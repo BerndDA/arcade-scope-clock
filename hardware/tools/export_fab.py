@@ -11,6 +11,7 @@ everything with an LCSC number that isn't DNP. The rest is listed as hand-solder
 import collections
 import csv
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -26,6 +27,26 @@ FAB = B.path("fab")
 INNER = [f"In{i}.Cu" for i in range(1, B.opt("COPPER_LAYERS", 2) - 1)]
 LAYERS = ",".join(["F.Cu", *INNER, "B.Cu", "F.Paste", "B.Paste", "F.Silkscreen", "B.Silkscreen",
                    "F.Mask", "B.Mask", "Edge.Cuts"])
+
+
+# JLC's assembly models don't all share KiCad's zero orientation. CPL rotation =
+# KiCad rotation + offset, by footprint name (first match wins). Offsets as in the
+# kicad-jlcpcb-tools rotation table; the SOIC one is confirmed by JLC's preview of the
+# circle generator (pin-1 dot bottom left without it). Per-board fixes for single parts:
+# placement.JLC_ROTATION = {ref: extra degrees}. Check every board in JLC's preview.
+JLC_ROTATIONS = [
+    (r"^SOT-223", 180), (r"^SOT-23", 180), (r"^SOT-89", 180), (r"^SOT-353", 180),
+    (r"^SOIC-", 270), (r"^SOP-", 270), (r"^TSSOP-", 270), (r"^SSOP-", 270), (r"^MSOP-", 270),
+    (r"^VSSOP-", 270), (r"^(V|W)?QFN-", 270), (r"^DFN-", 270), (r"^(L|T)QFP-", 270),
+    (r"^CP_Elec_", 180), (r"^CP_EIA-", 180),
+]
+
+
+def jlc_rotation(ref, footprint, rot):
+    name = footprint.split(":")[-1]
+    offset = next((o for pat, o in JLC_ROTATIONS if re.match(pat, name)), 0)
+    offset += B.opt("JLC_ROTATION", {}).get(ref, 0)
+    return (rot + offset) % 360
 
 
 def cli(*args):
@@ -77,8 +98,9 @@ def main():
             if r["Ref"] in placed:
                 found.add(r["Ref"])
                 layer = "Top" if r["Side"].lower().startswith("top") else "Bottom"
+                rot = jlc_rotation(r["Ref"], placed[r["Ref"]]["footprint"], float(r["Rot"]))
                 w.writerow([r["Ref"], f'{float(r["PosX"]):.4f}mm', f'{float(r["PosY"]):.4f}mm',
-                            layer, f'{float(r["Rot"]) % 360:.1f}'])
+                            layer, f'{rot:.1f}'])
     missing = set(placed) - found
     if missing:
         sys.exit(f"not in the position file: {sorted(missing)}")
