@@ -23,7 +23,7 @@ flowchart LR
     subgraph CTRL["Controller (Pico 2 W)"]
         PIO1["PIO: sin/cos squares, SYNC, DAC latch"]
         PIO2["PIO: octant blanking"]
-        CORE["Cores: display list (SPI), NTP + DS3231 RTC, UI"]
+        CORE["Cores: display list (SPI), NTP time, UI"]
     end
     subgraph GEN["Circle generator"]
         BPF["Bandpass filters: sine + cosine"] --> MUX["Shape mux (Y): cos / sin / −sin"]
@@ -62,17 +62,22 @@ A Raspberry Pi Pico 2 W replaces Clock II's two AVRs: its PIO state machines pro
 - **PIO 1, orbit timing:** steps through 8 states per orbit at about 32 kHz (one orbit ≈ 31 µs). It outputs the sine and cosine square waves (90° apart), the SYNC pulse and the DAC latch strobe at the orbit boundary.
 - **PIO 2, blanking:** takes an 8-bit octant mask per orbit from a FIFO and drives BLANK octant by octant, which draws arcs.
 - **Core 0, display list:** for each shape it sends the size and position values (SPI) and the shape selection (2 GPIOs) to the circle generator, timed to the orbit. It repeats large shapes for several orbits to keep brightness even.
-- **Core 1, time and UI:** NTP over Wi-Fi, a DS3231 RTC with a coin cell as backup, a rotary encoder and button for settings, and a slow drift of the whole picture to avoid burn-in.
+- **Core 1, time and UI:** NTP over Wi-Fi, a rotary encoder and button for settings, and a slow drift of the whole picture to avoid burn-in.
+
+**No RTC.** NTP sets the time whenever Wi-Fi is up, and syncing every hour hides the crystal's drift of a few seconds a day. Without network (for example right after a power cut, while the router boots), the clock shows "--:--" until the first sync. An I2C header is on the board, so a DS3231 module or a light sensor for night dimming can be added later.
+
+**Link to the circle generator.** A 2×10 IDC ribbon carries 11 signals: the sine and cosine square waves, SYNC, BLANK, LDAC, SPI clock and data, two DAC chip selects and two mux selects. It also carries +5 V from the generator's supply, which powers the Pico through a Schottky diode into VSYS. The signals leave the controller as 5 V logic through 74HCT541 buffers, because the generator's DACs run at 5 V (the MCP4922 needs 3.5 V for a high), and each has a 33 Ω series resistor. Wire order equals pin order, with a ground wire beside every fast signal. Pin assignment and pinout: `hardware/controller/tools/design.py`.
 
 Budget: at a 50 Hz refresh you get about 640 orbits per frame. That's plenty for six digits, a date line and an analog face.
 
 | Part | Qty | Notes |
 | --- | --- | --- |
 | Raspberry Pi Pico 2 W | 1 | RP2350 + Wi-Fi; 3.3 V logic |
-| DS3231 RTC module | 1 | With CR2032 holder |
-| Rotary encoder with push switch | 1 | Settings |
-| 74HC245 or 74AHC buffer | 1 | Buffers logic going to the analog board |
-| 2×5 IDC header + ribbon | 1 | To the circle generator |
+| Rotary encoder with push switch | 1 | Settings; on a 4-wire cable to the front panel |
+| 74HCT541 buffer | 2 | 3.3 V GPIO to 5 V logic for the circle generator |
+| 2×10 IDC header + ribbon | 1 | To the circle generator, also brings +5 V |
+| B5819W Schottky diode | 1 | +5 V from the generator into VSYS |
+| 1×4 pin header | 1 | I2C, optional (DS3231 module or light sensor) |
 
 ## Circle generator board
 
