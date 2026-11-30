@@ -305,6 +305,9 @@ PWR_FLAGS = {
 # Checked against jlcsearch.tscircuit.com and lcsc.com on 2026-12-01. JLC basic parts
 # where there are any; the 0.1 % resistors and C0G caps are extended parts. THT parts
 # are hand-fitted (cheaper than JLC's THT assembly): their order numbers are in the MPN.
+# Cost: the SOIC ICs (U5, U7-U9, U11-U13, U18) are hand-soldered too: each IC type at JLC
+# costs an extended-part fee plus their minimum order quantity, and SOIC at 1.27 mm is
+# easy by hand. Buy them with the AD5415 (Mouser / Digi-Key) or from LCSC.
 JLC = {
     ('100R', 'Resistor_SMD:R_0603_1608Metric'): ('C22775', '0603WAF1000T5E'),
     ('100k', 'Resistor_SMD:R_0603_1608Metric'): ('C25803', '0603WAF1003T5E'),
@@ -331,14 +334,14 @@ BY_REF = {
     'FB2': ('C1017', 'GZ2012D601TF'),
     'U4': ('C5446', 'XC6206P332MR-G'),
     'U6': ('C10428', 'SN74LVC2G04DBVR'),
-    'U7': ('C4366899', 'OPA1655DR'),
-    'U18': ('C4366899', 'OPA1655DR'),
-    'U8': ('C192421', 'OPA1678IDR'),
-    'U11': ('C192421', 'OPA1678IDR'),
-    'U13': ('C192421', 'OPA1678IDR'),
-    'U9': ('C142533', 'DG409DY-T1-E3'),
-    'U12': ('C39851', 'MCP4922-E/SL'),
-    'U5': ('C544535', 'REF5025IDR'),
+    'U7': ('', 'OPA1655DR (hand-solder; LCSC C4366899)'),
+    'U18': ('', 'OPA1655DR (hand-solder; LCSC C4366899)'),
+    'U8': ('', 'OPA1678IDR (hand-solder; LCSC C192421)'),
+    'U11': ('', 'OPA1678IDR (hand-solder; LCSC C192421)'),
+    'U13': ('', 'OPA1678IDR (hand-solder; LCSC C192421)'),
+    'U9': ('', 'DG409DY-T1-E3 (hand-solder; LCSC C142533)'),
+    'U12': ('', 'MCP4922-E/SL (hand-solder; LCSC C39851)'),
+    'U5': ('', 'REF5025IDR (hand-solder; LCSC C544535)'),
     'U14': ('C10429', 'SN74LVC2G17DBVR'),
     'U15': ('C123302', 'SN74LVC1G123DCTR'),
     'U16': ('C7666', 'SN74LVC1G08DBVR'),

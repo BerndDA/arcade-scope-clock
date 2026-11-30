@@ -1777,7 +1777,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C192421"
+		(property "LCSC" ""
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -1789,7 +1789,7 @@
 				)
 			)
 		)
-		(property "MPN" "OPA1678IDR"
+		(property "MPN" "OPA1678IDR (hand-solder; LCSC C192421)"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -2160,7 +2160,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C544535"
+		(property "LCSC" ""
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -2172,7 +2172,7 @@
 				)
 			)
 		)
-		(property "MPN" "REF5025IDR"
+		(property "MPN" "REF5025IDR (hand-solder; LCSC C544535)"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -2542,7 +2542,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C39851"
+		(property "LCSC" ""
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -2554,7 +2554,7 @@
 				)
 			)
 		)
-		(property "MPN" "MCP4922-E/SL"
+		(property "MPN" "MCP4922-E/SL (hand-solder; LCSC C39851)"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -5210,7 +5210,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C4366899"
+		(property "LCSC" ""
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -5222,7 +5222,7 @@
 				)
 			)
 		)
-		(property "MPN" "OPA1655DR"
+		(property "MPN" "OPA1655DR (hand-solder; LCSC C4366899)"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -7693,7 +7693,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C192421"
+		(property "LCSC" ""
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -7705,7 +7705,7 @@
 				)
 			)
 		)
-		(property "MPN" "OPA1678IDR"
+		(property "MPN" "OPA1678IDR (hand-solder; LCSC C192421)"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -9643,7 +9643,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C142533"
+		(property "LCSC" ""
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -9655,7 +9655,7 @@
 				)
 			)
 		)
-		(property "MPN" "DG409DY-T1-E3"
+		(property "MPN" "DG409DY-T1-E3 (hand-solder; LCSC C142533)"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -11238,7 +11238,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C192421"
+		(property "LCSC" ""
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -11250,7 +11250,7 @@
 				)
 			)
 		)
-		(property "MPN" "OPA1678IDR"
+		(property "MPN" "OPA1678IDR (hand-solder; LCSC C192421)"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -20996,7 +20996,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C4366899"
+		(property "LCSC" ""
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -21008,7 +21008,7 @@
 				)
 			)
 		)
-		(property "MPN" "OPA1655DR"
+		(property "MPN" "OPA1655DR (hand-solder; LCSC C4366899)"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
