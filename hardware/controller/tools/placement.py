@@ -1,0 +1,58 @@
+"""Board outline and part placement for controller.kicad_pcb.
+
+Board coordinates in mm, origin at the top-left board corner, y down; rotation in
+degrees counter-clockwise (KiCad convention); side "F" (top) or "B" (bottom).
+
+Signals flow left to right: Pico 2 W | 74HCT541 buffers | 33 ohm series resistors |
+2x10 IDC to the circle generator. The Pico is turned 180 degrees, so its GP2-GP15
+column faces the buffers: the square waves, SYNC, BLANK and LDAC run short and straight
+to U2 (bottom), and only SPI and VSYS cross under the module. Its USB socket faces the
+bottom edge. J1 is turned too, so its fast pins (2-12) sit beside U2.
+Encoder and I2C headers are on the top edge.
+No case design yet: M3 holes in the corners, size to be revisited with the case.
+"""
+BOARD_W = 82.0
+BOARD_H = 62.0
+CORNER_R = 2.0
+
+PICO = (27.78, 58.5)            # pin 1 (rotated 180): pins 1-20 run up at x, 21-40 at x - 17.78
+U2 = (44.0, 44.0)               # fast signals: square waves, SYNC, BLANK, LDAC
+U3 = (44.0, 22.0)               # SPI, chip selects, mux selects
+J1 = (72.54, 48.0)              # pin 1 (rotated 180): odd pins at x, even at x - 2.54, going up
+RX = 57.0                       # series resistor column
+
+PLACE = {
+    "U1": (*PICO, 180, "F"),
+    "R1": (33.5, 33.0, 90, "F"),             # BLANK pull-down, between Pico and U2
+    "D1": (36.0, 58.5, 0, "F"),              # +5 V -> VSYS (pin 39, bottom left of the Pico)
+    "C2": (34.5, 54.5, 0, "F"),              # VSYS
+    "U2": (*U2, 0, "F"),
+    "U3": (*U3, 0, "F"),
+    "C3": (44.0, 35.0, 0, "F"),
+    "C4": (53.0, 13.0, 0, "F"),
+    "J1": (*J1, 180, "F"),
+    "C1": (72.0, 15.5, 0, "F"),              # +5 V bulk beside J1 pins 19/20
+    # encoder header, pull-ups and debounce caps
+    "J2": (34.0, 3.5, 270, "F"),
+    "R2": (34.0, 9.0, 90, "F"), "R3": (37.0, 9.0, 90, "F"), "R4": (40.0, 9.0, 90, "F"),
+    "C5": (43.0, 9.0, 90, "F"), "C6": (46.0, 9.0, 90, "F"), "C7": (49.0, 9.0, 90, "F"),
+    # I2C header and pull-ups
+    "J3": (58.0, 3.5, 270, "F"),
+    "R5": (58.0, 9.0, 90, "F"), "R6": (61.0, 9.0, 90, "F"),
+    # mounting holes
+    "H1": (3.5, 3.5, 0, "F"), "H2": (BOARD_W - 3.5, 3.5, 0, "F"),
+    "H3": (3.5, BOARD_H - 3.5, 0, "F"), "H4": (BOARD_W - 3.5, BOARD_H - 3.5, 0, "F"),
+}
+# series resistors beside their buffer's outputs
+for i in range(5):
+    PLACE[f"R{10 + i}"] = (RX, U2[1] - 4.0 + 2.0 * i, 0, "F")
+for i in range(6):
+    PLACE[f"R{15 + i}"] = (RX, U3[1] - 5.0 + 2.0 * i, 0, "F")
+
+# render_placement.py colours: the timing-critical nets first
+NET_COLORS = [
+    ("SIN_SQ", "#9b30d9", "square waves"), ("COS_SQ", "#9b30d9", "square waves"),
+    ("SYNC", "#e66101", "SYNC / BLANK / LDAC"), ("BLANK", "#e66101", "SYNC / BLANK / LDAC"),
+    ("LDAC", "#e66101", "SYNC / BLANK / LDAC"),
+    ("VSYS", "#1a9850", "VSYS"),
+]
