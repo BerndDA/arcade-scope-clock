@@ -1,0 +1,18 @@
+# Scope Clock
+
+A clock drawn by an analog circle generator: every digit, arc and line is one orbit of a clean sine/cosine pair, scaled and shifted by DACs. The clock is three boards joined by one fixed interface (X, Y, BLANK, SYNC). Today the display is an analog oscilloscope in XY mode. Later it will be a bare CRT on its own tube board.
+
+The design, interface levels, parts and build order are in [scope-clock-design.md](scope-clock-design.md).
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| [firmware/controller/](firmware/controller/) | Pico 2 W firmware (Pico SDK, C): PIO orbit timing and octant blanking, display list, NTP + DS3231, UI |
+| [firmware/spike/](firmware/spike/) | Bring-up experiments, one folder each (for example, square waves 90° apart, blanking pattern) |
+| [hardware/controller/](hardware/controller/) | Controller board: Pico 2 W, DS3231, encoder, logic buffer, 2×5 interface header |
+| [hardware/circle-generator/](hardware/circle-generator/) | Circle generator: bandpass filters, shape mux, multiplying/position DACs, output stage, spot killer |
+| [hardware/tube-board/](hardware/tube-board/) | Later: CRT, HV supply, deflection and blanking amplifiers. Not started |
+| [hardware/lib/](hardware/lib/) | Shared KiCad symbols and footprints that KiCad's own libraries don't have |
+| [hardware/tools/](hardware/tools/) | Board-independent generator scripts (S-expression I/O, autorouting, fab export, renders) |
+| [case/](case/) | Enclosure (OpenSCAD) and photo renders (Blender) |
