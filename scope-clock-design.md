@@ -53,7 +53,7 @@ The circle generator always outputs the same four signals. The scope reads them 
 | SYNC | 3.3 V pulse, one per orbit | logic | For triggering while debugging; the tube board can use it for a spot-killer |
 | GND | analog ground | — | One ground per signal in the cable |
 
-Connector: a 2×5 IDC header carrying all of the above, plus three BNCs (X, Y, Z) for the scope. Using the same header later means the tube board plugs straight in.
+Connector: a 2×5 IDC header (1 X, 3 Y, 5 BLANK, 7 SYNC, even pins and 9 GND, 10 free), plus three BNCs (X, Y, Z) for the scope. Using the same header later means the tube board plugs straight in.
 
 ## Controller board
 
@@ -83,29 +83,30 @@ Budget: at a 50 Hz refresh you get about 640 orbits per frame. That's plenty for
 
 This board turns two square waves into scaled, shifted sine shapes. Its quality decides how round your circles look, so spend the money here.
 
-1. **Square-wave shaping:** re-buffer the Pico's square waves with a CMOS gate powered from a clean 5 V reference, not the logic supply. The square wave's amplitude becomes the sine's amplitude, so supply noise would show as wobbling circles.
-2. **Bandpass filters (one for sine, one for cosine):** multiple-feedback bandpass at 32 kHz, Q of about 10–20, to extract the fundamental. Use op-amps with ≥ 10 MHz gain-bandwidth, C0G or polypropylene capacitors and 1% (or better) metal-film resistors. On one channel, add a trimmer in the shunt resistor (tunes the centre frequency, which sets the phase) and one for gain. If circles still look slightly lumpy from the 3rd harmonic, cascade two stages.
-3. **Inverter:** a unity-gain inverter makes −sine.
-4. **Shape mux (Y channel):** a dual 4:1 analog switch selects cosine (circle/ellipse), sine (rising line) or −sine (falling line). X always gets sine. The Pico switches it only at an orbit boundary.
-5. **Size, multiplying DACs:** one channel scales X and one scales Y. Equal settings give a circle, unequal an ellipse; a line's length and angle come from the two values. 12-bit gives finer sizes than Clock II's 8-bit.
-6. **Position DACs + summing amps:** two DAC channels set the X and Y centres. An op-amp summer per axis adds the scaled shape to its offset.
-7. **Output stage:** one op-amp buffer per axis with a gain trim and a centre trim, 100 Ω series resistor, out to the BNCs and the header at the interface levels.
-8. **Power:** ±12 V from a linear supply (or a low-noise module), local 5 V reference, star ground, and the analog and digital returns kept apart.
+1. **Square-wave shaping:** a 74LVC2G04, powered from the 2.5 V reference (REF5025), re-buffers the Pico's square waves into clean 2.5 V p-p squares. Their amplitude becomes the sine's amplitude, so it must come from the reference, not the logic supply (Clock II feeds them straight from its AVR).
+2. **Bandpass filters (one for sine, one for cosine):** multiple-feedback bandpass after Clock II's analog card: 12 kΩ in, 59 Ω to ground, two 2.2 nF C0G (1%), and 82 kΩ plus a 20 kΩ 25-turn trimmer in the feedback. That gives f₀ = 31.25 kHz, Q ≈ 20, a gain of about 3.8 (±6 V out) and the third harmonic at about −44 dB. **Both** filters have a tuning trimmer: each sets its own filter's phase at 31.25 kHz. These two are the only trimmers on the board. If circles still look lumpy from the third harmonic, cascade a second stage; if the filters drift with temperature, swap the OPA1678 for the pin-compatible OPA1612.
+3. **Inverter:** a unity-gain inverter (0.1% resistors) makes −sine.
+4. **Shape mux:** a DG409 at ±12 V. Its Y section selects cosine (circle/ellipse), sine (rising line), −sine (falling line) or 0 V with A1 A0 = 00/01/10/11. X always gets sine, but through the DG409's other section, so both axes see the same switch resistance and delay. The Pico switches it only at an orbit boundary.
+5. **Size, multiplying DACs:** an AD5415 (2× 12-bit, current output, reference ±10 V) in the datasheet's unipolar circuit, with an OPA1678 as current-to-voltage converter per channel and 2.2 pF across its feedback resistor. Equal settings give a circle, unequal an ellipse; a line's length and angle come from the two values. 12-bit gives finer sizes than Clock II's 8-bit AD7304.
+6. **Position DACs + summing amps:** an MCP4922 (0–2.5 V from the reference) sets the X and Y centres. An inverting summer per axis adds 0.4 × shape and 2 × position, centred by −2.5 V (the reference inverted by an op-amp). Both DACs load over SPI and update together when the shared LDAC goes low.
+7. **Output stage:** the summer drives the output through 100 Ω: ±2.5 V range, ±2.44 V largest circle. There are no gain or centre trimmers: sine/cosine amplitude match, size and centre are calibrated in firmware and stored in flash.
+8. **Power:** a 15 VAC wall transformer (no mains on the board), half-wave rectifiers to about ±20 V raw, L7812/L7912 for the analog ±12 V. An AP63205 buck (3.8–32 V in, 1.1 MHz, behind a ferrite) makes +5 V for the controller and the logic, so no 7805 heatsink is needed; the DACs get +5 V behind a second ferrite, and the interface logic +3.3 V from an LDO. Use 15 VAC, not 12: the 7812 needs about 14.5 V at the bottom of the ripple. Star ground, analog and digital returns kept apart, the buck in a board corner.
 
-| Function | Suggested part | Qty | Notes |
+| Function | Part | Qty | Notes |
 | --- | --- | --- | --- |
-| Bandpass + inverter + summing op-amps | OPA2140 / OPA1642 (dual) | 4–5 | ≥ 10 MHz GBW, low noise; NE5532 also works |
-| Filter capacitors | C0G/NP0 or polypropylene film | ~6 | 1% if you can get them |
-| Resistors | Metal film 0.1–1% | ~40 | Matched pairs in the two filters |
-| Shape mux | DG409 (or CD4052 at ±5 V) | 1 | Low on-resistance; switch during blanking |
-| Size DACs | AD5415 dual 12-bit multiplying DAC | 1 | Current output, needs an op-amp per channel; accepts a bipolar (AC) reference |
-| Position DACs | MCP4922 dual 12-bit | 1 | Has LDAC, so both channels update at the same moment |
-| Voltage reference | REF5025 / LM4040 2.5 V | 1 | For the position DACs and square-wave buffer |
-| Square-wave buffer | 74AC04 or 74LVC2G04 | 1 | Powered from the reference |
-| Trimmers | Multi-turn cermet | 6 | Gain and phase on the filters, gain and centre on the outputs |
-| Power | ±12 V linear supply, LM7805 / LDO | 1 set | Plus decoupling at every IC |
+| Op-amps: filters, inverter, −2.5 V, current-to-voltage, summers | OPA1678 (dual) | 4 | 16 MHz; OPA1612 for the filters if they drift |
+| Filter capacitors | 2.2 nF C0G 1% | 4 | Clock II: NP0 is essential, filters drift otherwise |
+| Filter tuning | 20 kΩ 25-turn cermet trimmer | 2 | The only trimmers |
+| Precision resistors | 0.1% thin film | ~12 | Inverter, −2.5 V, summers |
+| Shape mux | DG409 | 1 | ±12 V, logic high ≥ 2.4 V |
+| Size DACs | AD5415 | 1 | Current output, reference ±10 V |
+| Position DACs | MCP4922 | 1 | Has LDAC, shared with the AD5415 |
+| Voltage reference | REF5025 | 1 | Position DACs, square-wave buffer, −2.5 V |
+| Square-wave buffer | 74LVC2G04 | 1 | Powered from the reference; 5 V tolerant inputs |
+| Spot killer and blanking | 74LVC2G17, 74LVC1G123, 74LVC1G08, 74LVC1G86 | 1 each | 3.3 V logic, polarity jumper |
+| Power | L7812, L7912, AP63205, XC6206 3.3 V | 1 each | Plus 4700 µF / 2200 µF reservoir caps |
 
-Check each part's current price and stock; the AD5415 in particular isn't cheap, and an AD5429 (dual 8-bit) is a cheaper fallback. Make sure the DACs latch new values at the same moment (an LDAC pin or double buffering); otherwise write them during a blanked orbit.
+Check each part's current price and stock; the AD5415 in particular isn't cheap. Values and decisions in detail: `hardware/circle-generator/tools/design.py`.
 
 ## Blanking and beam protection
 
@@ -141,8 +142,8 @@ Plan for it now:
 Build and test one stage at a time, using the scope in normal (time-base) mode as a test instrument before switching it to XY.
 
 1. **Controller:** check the two square waves are exactly 90° apart, and check SYNC and the octant blanking pattern.
-2. **Filters:** check the sine and cosine for clean shape and equal amplitude; trim the gain.
-3. **First circle:** switch to XY. Turn the phase trimmer until the ellipse becomes a circle, and the gain trimmer until it's round rather than oval.
+2. **Filters:** check the sine and cosine for clean shape; turn each filter's trimmer for exactly 180° between its square wave and its sine (both filters invert).
+3. **First circle:** switch to XY. Fine-tune the trimmers until the tilted ellipse becomes an upright one, then set the firmware's Y/X amplitude calibration until it's round rather than oval.
 4. **Phase check of the whole chain:** select sine on both axes. You should see a thin 45° line; any opening into an ellipse is phase error in the filters, outputs or the scope's own XY channels.
 5. **DACs:** step the sizes and positions and check lines of every angle and small and large circles.
 6. **Blanking:** connect Z, set the polarity, then test arcs and the spot killer (unplug the controller: the screen must go dark).
