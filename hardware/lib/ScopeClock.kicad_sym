@@ -2,177 +2,129 @@
 	(version 20241209)
 	(generator "kicad_symbol_editor")
 	(generator_version "9.0")
-	(symbol "AD5415"
+	(symbol "DAC8812"
 		(pin_names (offset 1.016))
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(property "Reference" "U" (at -13.97 24.13 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Value" "AD5415" (at -13.97 -24.13 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Footprint" "Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm"
+		(property "Reference" "U" (at -13.97 13.97 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Value" "DAC8812" (at -13.97 -13.97 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Footprint" "Package_SO:TSSOP-16_4.4x5mm_P0.65mm"
 			(at 0 0 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Datasheet" "docs/datasheets/AD5415.pdf"
+		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/dac8812.pdf"
 			(at 0 0 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Description" "Dual 12-bit multiplying DAC, current output, SPI, VREF +-10 V (Analog Devices AD5415, TSSOP-24)"
+		(property "Description" "Dual 16-bit multiplying DAC, current output, SPI (18-bit words: A1 A0 D15..D0), VREF +-15 V, 10 MHz reference bandwidth (TI DAC8812, TSSOP-16)"
 			(at 0 0 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(symbol "AD5415_0_1"
+		(symbol "DAC8812_0_1"
 			(rectangle
-				(start -13.97 22.86)
-				(end 13.97 -22.86)
+				(start -13.97 12.7)
+				(end 13.97 -12.7)
 				(stroke (width 0.254) (type default))
 				(fill (type background))
 			)
 		)
-		(symbol "AD5415_1_1"
-			(pin input line
-				(at -16.51 20.32 0)
-				(length 2.54)
-				(name "~{SYNC}" (effects (font (size 1.27 1.27))))
-				(number "14" (effects (font (size 1.27 1.27))))
-			)
-			(pin input line
-				(at -16.51 17.78 0)
-				(length 2.54)
-				(name "SCLK" (effects (font (size 1.27 1.27))))
-				(number "11" (effects (font (size 1.27 1.27))))
-			)
-			(pin input line
-				(at -16.51 15.24 0)
-				(length 2.54)
-				(name "SDIN" (effects (font (size 1.27 1.27))))
-				(number "12" (effects (font (size 1.27 1.27))))
-			)
-			(pin output line
-				(at -16.51 12.7 0)
-				(length 2.54)
-				(name "SDO" (effects (font (size 1.27 1.27))))
-				(number "13" (effects (font (size 1.27 1.27))))
-			)
+		(symbol "DAC8812_1_1"
 			(pin input line
 				(at -16.51 10.16 0)
 				(length 2.54)
-				(name "~{LDAC}" (effects (font (size 1.27 1.27))))
-				(number "10" (effects (font (size 1.27 1.27))))
+				(name "~{CS}" (effects (font (size 1.27 1.27))))
+				(number "11" (effects (font (size 1.27 1.27))))
 			)
 			(pin input line
 				(at -16.51 7.62 0)
 				(length 2.54)
-				(name "~{CLR}" (effects (font (size 1.27 1.27))))
-				(number "15" (effects (font (size 1.27 1.27))))
-			)
-			(pin power_in line
-				(at -16.51 2.54 0)
-				(length 2.54)
-				(name "VDD" (effects (font (size 1.27 1.27))))
+				(name "CLK" (effects (font (size 1.27 1.27))))
 				(number "16" (effects (font (size 1.27 1.27))))
 			)
-			(pin power_in line
-				(at -16.51 0 0)
+			(pin input line
+				(at -16.51 5.08 0)
 				(length 2.54)
-				(name "GND" (effects (font (size 1.27 1.27))))
+				(name "SDI" (effects (font (size 1.27 1.27))))
 				(number "9" (effects (font (size 1.27 1.27))))
 			)
 			(pin input line
-				(at 16.51 20.32 180)
+				(at -16.51 2.54 0)
 				(length 2.54)
-				(name "VREFA" (effects (font (size 1.27 1.27))))
-				(number "8" (effects (font (size 1.27 1.27))))
+				(name "~{LDAC}" (effects (font (size 1.27 1.27))))
+				(number "15" (effects (font (size 1.27 1.27))))
 			)
-			(pin output line
-				(at 16.51 17.78 180)
+			(pin input line
+				(at -16.51 0 0)
 				(length 2.54)
-				(name "IOUT1A" (effects (font (size 1.27 1.27))))
-				(number "1" (effects (font (size 1.27 1.27))))
+				(name "~{RS}" (effects (font (size 1.27 1.27))))
+				(number "10" (effects (font (size 1.27 1.27))))
 			)
-			(pin passive line
-				(at 16.51 15.24 180)
+			(pin input line
+				(at -16.51 -2.54 0)
 				(length 2.54)
-				(name "IOUT2A" (effects (font (size 1.27 1.27))))
-				(number "2" (effects (font (size 1.27 1.27))))
+				(name "MSB" (effects (font (size 1.27 1.27))))
+				(number "14" (effects (font (size 1.27 1.27))))
 			)
-			(pin passive line
-				(at 16.51 12.7 180)
+			(pin power_in line
+				(at -16.51 -7.62 0)
 				(length 2.54)
-				(name "RFBA" (effects (font (size 1.27 1.27))))
-				(number "3" (effects (font (size 1.27 1.27))))
+				(name "VDD" (effects (font (size 1.27 1.27))))
+				(number "13" (effects (font (size 1.27 1.27))))
 			)
-			(pin passive line
+			(pin power_in line
+				(at -16.51 -10.16 0)
+				(length 2.54)
+				(name "DGND" (effects (font (size 1.27 1.27))))
+				(number "12" (effects (font (size 1.27 1.27))))
+			)
+			(pin input line
 				(at 16.51 10.16 180)
 				(length 2.54)
-				(name "R1A" (effects (font (size 1.27 1.27))))
-				(number "4" (effects (font (size 1.27 1.27))))
+				(name "VREFA" (effects (font (size 1.27 1.27))))
+				(number "2" (effects (font (size 1.27 1.27))))
 			)
-			(pin passive line
+			(pin output line
 				(at 16.51 7.62 180)
 				(length 2.54)
-				(name "R2A" (effects (font (size 1.27 1.27))))
-				(number "5" (effects (font (size 1.27 1.27))))
+				(name "IOUTA" (effects (font (size 1.27 1.27))))
+				(number "3" (effects (font (size 1.27 1.27))))
 			)
 			(pin passive line
 				(at 16.51 5.08 180)
 				(length 2.54)
-				(name "R2_3A" (effects (font (size 1.27 1.27))))
-				(number "6" (effects (font (size 1.27 1.27))))
+				(name "RFBA" (effects (font (size 1.27 1.27))))
+				(number "1" (effects (font (size 1.27 1.27))))
 			)
-			(pin passive line
+			(pin power_in line
 				(at 16.51 2.54 180)
 				(length 2.54)
-				(name "R3A" (effects (font (size 1.27 1.27))))
-				(number "7" (effects (font (size 1.27 1.27))))
+				(name "AGNDA" (effects (font (size 1.27 1.27))))
+				(number "4" (effects (font (size 1.27 1.27))))
 			)
 			(pin input line
 				(at 16.51 -2.54 180)
 				(length 2.54)
 				(name "VREFB" (effects (font (size 1.27 1.27))))
-				(number "17" (effects (font (size 1.27 1.27))))
+				(number "7" (effects (font (size 1.27 1.27))))
 			)
 			(pin output line
 				(at 16.51 -5.08 180)
 				(length 2.54)
-				(name "IOUT1B" (effects (font (size 1.27 1.27))))
-				(number "24" (effects (font (size 1.27 1.27))))
+				(name "IOUTB" (effects (font (size 1.27 1.27))))
+				(number "6" (effects (font (size 1.27 1.27))))
 			)
 			(pin passive line
 				(at 16.51 -7.62 180)
 				(length 2.54)
-				(name "IOUT2B" (effects (font (size 1.27 1.27))))
-				(number "23" (effects (font (size 1.27 1.27))))
+				(name "RFBB" (effects (font (size 1.27 1.27))))
+				(number "8" (effects (font (size 1.27 1.27))))
 			)
-			(pin passive line
+			(pin power_in line
 				(at 16.51 -10.16 180)
 				(length 2.54)
-				(name "RFBB" (effects (font (size 1.27 1.27))))
-				(number "22" (effects (font (size 1.27 1.27))))
-			)
-			(pin passive line
-				(at 16.51 -12.7 180)
-				(length 2.54)
-				(name "R1B" (effects (font (size 1.27 1.27))))
-				(number "21" (effects (font (size 1.27 1.27))))
-			)
-			(pin passive line
-				(at 16.51 -15.24 180)
-				(length 2.54)
-				(name "R2B" (effects (font (size 1.27 1.27))))
-				(number "20" (effects (font (size 1.27 1.27))))
-			)
-			(pin passive line
-				(at 16.51 -17.78 180)
-				(length 2.54)
-				(name "R2_3B" (effects (font (size 1.27 1.27))))
-				(number "19" (effects (font (size 1.27 1.27))))
-			)
-			(pin passive line
-				(at 16.51 -20.32 180)
-				(length 2.54)
-				(name "R3B" (effects (font (size 1.27 1.27))))
-				(number "18" (effects (font (size 1.27 1.27))))
+				(name "AGNDB" (effects (font (size 1.27 1.27))))
+				(number "5" (effects (font (size 1.27 1.27))))
 			)
 		)
 		(embedded_fonts no)

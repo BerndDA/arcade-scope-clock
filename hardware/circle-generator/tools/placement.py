@@ -10,8 +10,8 @@ GND pours on top and bottom.
   | J1 power in, +-12 V LDOs, +5VA       summers U13      BNC X ->
   | ------------------------------- SIN_A line -----------      |
   |      SIN filter | COS filter    inverter U8           BNC Y ->
-  |  U6 (identical copies)          mux U9  AD5415 U10    BNC Z ->
-  | J2                REF U5        I/V U11               J6    |
+  |  U6 (identical copies)          mux U9  DAC8812 U10   BNC Z ->
+  | J2                REF U5        I/V U11 (below U10)   J6    |
   | (controller)                    MCP4922 U12            disp. |
   |                3V3   blanking logic, spot killer, JP1        |
   +------------------------------------------------------------+
@@ -78,11 +78,13 @@ PLACE = {
     # ---------------------------------------------------------------- mux, size DAC, I/V
     "U9": (92.0, 42.0, 0, "F"),              # DG409
     "C25": (86.0, 49.0, 90, "F"), "C26": (98.0, 49.0, 90, "F"),
-    "U10": (104.0, 42.0, 0, "F"),            # AD5415
-    "C27": (101.0, 50.0, 90, "F"), "C28": (104.0, 50.0, 90, "F"),
-    "U11": (116.0, 38.0, 0, "F"),            # current-to-voltage
-    "C31": (116.0, 33.0, 0, "F"), "C32": (116.0, 43.0, 0, "F"),
-    "C29": (121.0, 34.0, 90, "F"), "C30": (121.0, 42.0, 90, "F"),
+    # DAC8812 turned 90 deg: its analog pins (1-8: X on the left, Y on the right) face down to
+    # the I/V op-amp U11 right below it (A = X left, B = Y right), digital pins face up
+    "U10": (104.0, 42.0, 90, "F"),           # DAC8812
+    "C27": (101.5, 35.3, 0, "F"), "C28": (105.5, 35.3, 0, "F"),   # VDD: 10 nF + 1 uF
+    "U11": (104.0, 52.0, 0, "F"),            # current-to-voltage
+    "C31": (100.5, 47.3, 0, "F"), "C32": (107.5, 47.3, 0, "F"),   # 6.8 pF across RFB
+    "C29": (110.0, 51.0, 90, "F"), "C30": (110.0, 54.5, 90, "F"),
     # position DAC
     "U12": (104.0, 60.0, 0, "F"),            # MCP4922
     "C36": (98.0, 60.0, 90, "F"),
@@ -226,13 +228,53 @@ def customize(board, ctx):
                          (r9[0], top), r9], 0.25)
     ctx.track("/COS_A", [ctx.pad("R6", "1"), ctx.pad("TP2", "1")], 0.25)
     sin_to_mux(ctx)
-    # GND pins whose pour piece is too small for a stitching via once routed (between an
-    # IC's pins): a track straight out of the part to a GND via, before routing
-    for ref, num, (ux, uy) in (("U12", "12", (1, 0)), ("C36", "2", (0, -1))):
+    # GND pins of the ICs: a short track straight out of the part to a GND via, before
+    # routing. Otherwise their pour piece between the pins can end up too small for a
+    # stitching via, and the pin isn't grounded (seen on U6, U10, U12). The filter
+    # op-amps' +inputs already have theirs (filter_tracks).
+    pcbnew = ctx.pcbnew
+    fanouts = [("C36", "2", (0, -1))]
+    for fp in board.GetFootprints():
+        ref = fp.GetReference()
+        if not ref.startswith("U") or ref in ("U7", "U18"):
+            continue
+        cx, cy = pcbnew.ToMM(fp.GetPosition().x), pcbnew.ToMM(fp.GetPosition().y)
+        for pad in fp.Pads():
+            if pad.GetNetname() != "GND" or pad.HasHole():
+                continue
+            px, py = pcbnew.ToMM(pad.GetPosition().x), pcbnew.ToMM(pad.GetPosition().y)
+            dx, dy = px - cx, py - cy
+            if abs(dx) < 0.3 and abs(dy) < 0.3:
+                continue                    # a centre pad
+            # out along the pad's long side (the pin's direction), away from the body
+            bb = pad.GetBoundingBox()
+            if bb.GetWidth() >= bb.GetHeight():
+                fanouts.append((ref, pad.GetNumber(), ((1 if dx > 0 else -1), 0)))
+            else:
+                fanouts.append((ref, pad.GetNumber(), (0, (1 if dy > 0 else -1))))
+    keep_clear = sin_to_mux_path(ctx)
+    for ref, num, (ux, uy) in fanouts:
         px, py = ctx.pad(ref, num)
         vx, vy = px + ux * 1.65, py + uy * 1.65
+        if any(_seg_dist(vx, vy, *a, *b) < 0.9 for a, b in zip(keep_clear, keep_clear[1:])):
+            continue                        # would sit on the pre-routed SIN_A line on In2
         ctx.track("GND", [(px, py), (vx, vy)], 0.3)
         ctx.via(vx, vy, "GND")
+
+
+def _seg_dist(px, py, ax, ay, bx, by):
+    dx, dy = bx - ax, by - ay
+    L = dx * dx + dy * dy
+    t = 0.0 if L == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / L))
+    return ((px - ax - t * dx) ** 2 + (py - ay - t * dy) ** 2) ** 0.5
+
+
+def sin_to_mux_path(ctx):
+    """The In2 part of sin_to_mux(): via by R9, down, diagonally to the via left of U9 pin 4."""
+    top = CHANNELS[0][0][1] - SIN_LINE_DY
+    r9, p4 = ctx.pad("R9", "1"), ctx.pad("U9", "4")
+    vx, tx = r9[0] + 2.825, p4[0] - 2.525
+    return [(vx, top), (vx, p4[1] - (tx - vx)), (tx, p4[1])]
 
 
 def sin_to_mux(ctx):

@@ -87,7 +87,7 @@ This board turns two square waves into scaled, shifted sine shapes. Its quality 
 2. **Bandpass filters (one for sine, one for cosine):** multiple-feedback bandpass after Clock II's analog card: 12 kΩ in, 59 Ω to ground, two 2.2 nF C0G (1%), and 82 kΩ plus a 20 kΩ 25-turn trimmer in the feedback. That gives f₀ = 31.25 kHz, Q ≈ 20, a gain of about 3.8 (±6 V out) and the third harmonic at about −44 dB. **Both** filters have a tuning trimmer: each sets its own filter's phase at 31.25 kHz. These two are the only trimmers on the board. Each filter has its own single OPA1655 (56 MHz, enough open-loop gain for Q ≈ 20), and the PCB carries the two filter channels as identical, pre-routed copies side by side, with no foreign tracks under them, so their stray capacitances and temperatures match. If circles still look lumpy from the third harmonic, cascade a second stage.
 3. **Inverter:** a unity-gain inverter (0.1% resistors) makes −sine.
 4. **Shape mux:** a DG409 at ±12 V. Its Y section selects cosine (circle/ellipse), sine (rising line), −sine (falling line) or 0 V with A1 A0 = 00/01/10/11. X always gets sine, but through the DG409's other section, so both axes see the same switch resistance and delay. The Pico switches it only at an orbit boundary.
-5. **Size, multiplying DACs:** an AD5415 (2× 12-bit, current output, reference ±10 V) in the datasheet's unipolar circuit, with an OPA1678 as current-to-voltage converter per channel and 2.2 pF across its feedback resistor. Equal settings give a circle, unequal an ellipse; a line's length and angle come from the two values. 12-bit gives finer sizes than Clock II's 8-bit AD7304.
+5. **Size, multiplying DACs:** a DAC8812 (TI, 2× 16-bit, current output, reference ±15 V, 10 MHz multiplying bandwidth), with an OPA1678 as current-to-voltage converter per channel and 6.8 pF across its internal 5 kΩ feedback resistor. Equal settings give a circle, unequal an ellipse; a line's length and angle come from the two values. 16-bit gives far finer sizes than Clock II's 8-bit AD7304. (The first design used an AD5415; JLC doesn't stock it.)
 6. **Position DACs + summing amps:** an MCP4922 (0–2.5 V from the reference) sets the X and Y centres. An inverting summer per axis adds 0.4 × shape and 2 × position, centred by −2.5 V (the reference inverted by an op-amp). Both DACs load over SPI and update together when the shared LDAC goes low.
 7. **Output stage:** the summer drives the output through 100 Ω: ±2.5 V range, ±2.44 V largest circle. There are no gain or centre trimmers: sine/cosine amplitude match, size and centre are calibrated in firmware and stored in flash.
 8. **Power:** from the separate power board (below): +5 V and ±14.5 V on a 5-pin JST-XH. L78L12/L79L12 on this board make the analog ±12 V right next to the op-amps; the DACs get +5 V behind a ferrite, the interface logic +3.3 V from an LDO. Star ground, analog and digital returns kept apart.
@@ -100,14 +100,14 @@ This board turns two square waves into scaled, shifted sine shapes. Its quality 
 | Filter tuning | 20 kΩ 25-turn cermet trimmer | 2 | The only trimmers |
 | Precision resistors | 0.1% thin film | ~12 | Inverter, −2.5 V, summers |
 | Shape mux | DG409 | 1 | ±12 V, logic high ≥ 2.4 V |
-| Size DACs | AD5415 | 1 | Current output, reference ±10 V |
-| Position DACs | MCP4922 | 1 | Has LDAC, shared with the AD5415 |
+| Size DACs | DAC8812 | 1 | 2× 16-bit, current output, reference ±15 V; SPI words: A1 A0 + 16 data bits |
+| Position DACs | MCP4922 | 1 | Has LDAC, shared with the DAC8812 |
 | Voltage reference | REF5025 | 1 | Position DACs, square-wave buffer, −2.5 V |
 | Square-wave buffer | 74LVC2G04 | 1 | Powered from the reference; 5 V tolerant inputs |
 | Spot killer and blanking | 74LVC2G17, 74LVC1G123, 74LVC1G08, 74LVC1G86 | 1 each | 3.3 V logic, polarity jumper |
 | Power | L78L12, L79L12 (SOT-89), XC6206 3.3 V | 1 each | ±14.5 V and +5 V from the power board |
 
-Check each part's current price and stock; the AD5415 in particular isn't cheap. JLC assembles the passives, regulators and small logic; the AD5415 (not stocked at JLC) and the SOIC ICs (OPA1678, DG409, MCP4922, REF5025) are hand-soldered; JLC also fits the two OPA1655 filter op-amps, which saves JLC's extended-part fees and minimum quantities. Buy them in one order with the AD5415. Values and decisions in detail: `hardware/circle-generator/tools/design.py`.
+Check each part's current price and stock before ordering. JLC assembles all SMD parts, the ICs included; only the through-hole parts (connectors, BNCs, trimmers, jumper) are hand-fitted. Hand-soldering the ICs would need a separate order that costs more than JLC's extended-part fees.
 
 ## Power board
 
