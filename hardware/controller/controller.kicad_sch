@@ -2441,7 +2441,7 @@
 		(uuid "820c0ddc-ca7a-5c2f-a6f4-f329ba86c6ad")
 		(property "Reference" "U2" (at 190.5 49.53 0) (effects (font (size 1.27 1.27))))
 		(property "Value" "74HCT541" (at 190.5 82.55 0) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "Package_SO:SOIC-20W_7.5x12.8mm_P1.27mm"
+		(property "Footprint" "Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm"
 			(at 198.12 66.04 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -2453,8 +2453,8 @@
 			(at 198.12 66.04 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "" (at 198.12 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "74HCT541D" (at 198.12 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C436096" (at 198.12 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "SN74HCT541PWR" (at 198.12 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "5504b918-fa7d-5a38-8a3c-9aa66d28c711"))
 		(pin "2" (uuid "910b052d-9a4f-5b3f-95fa-9cef6ae18371"))
 		(pin "3" (uuid "87fdc8ae-8bf5-510b-9d35-eb735eb506ab"))
@@ -2583,7 +2583,7 @@
 		(uuid "77431642-ca86-57a9-9a5b-bcc49ff04a1a")
 		(property "Reference" "U3" (at 190.5 166.37 0) (effects (font (size 1.27 1.27))))
 		(property "Value" "74HCT541" (at 190.5 199.39 0) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "Package_SO:SOIC-20W_7.5x12.8mm_P1.27mm"
+		(property "Footprint" "Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm"
 			(at 198.12 182.88 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -2595,8 +2595,8 @@
 			(at 198.12 182.88 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "" (at 198.12 182.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "74HCT541D" (at 198.12 182.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C436096" (at 198.12 182.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "SN74HCT541PWR" (at 198.12 182.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "9c5f1bf4-5d51-5af1-8e18-b1aa0044f1d3"))
 		(pin "2" (uuid "b47cf3d3-e785-5c34-8836-ea6946e26e68"))
 		(pin "3" (uuid "ed9f4ad9-fc46-5739-a553-1718fc18019b"))
@@ -3550,10 +3550,7 @@
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
 		(property "LCSC" "C57112" (at 304.8 198.12 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "CC0603KRX7R9BB103"
-			(at 304.8 198.12 0)
-			(effects (font (size 1.27 1.27)) (hide yes))
-		)
+		(property "MPN" "0603B103K500NT" (at 304.8 198.12 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "4bc7fd15-7824-5132-852b-2453da594af2"))
 		(pin "2" (uuid "684abc3b-a0c5-5ac8-891c-90dbd1cd6fa0"))
 		(instances
@@ -3659,10 +3656,7 @@
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
 		(property "LCSC" "C57112" (at 325.12 198.12 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "CC0603KRX7R9BB103"
-			(at 325.12 198.12 0)
-			(effects (font (size 1.27 1.27)) (hide yes))
-		)
+		(property "MPN" "0603B103K500NT" (at 325.12 198.12 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "02dea33e-5ff2-5344-9025-a5362242a86a"))
 		(pin "2" (uuid "ea7ea785-5727-5a99-b04d-363161469a58"))
 		(instances
@@ -3768,10 +3762,7 @@
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
 		(property "LCSC" "C57112" (at 345.44 198.12 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "CC0603KRX7R9BB103"
-			(at 345.44 198.12 0)
-			(effects (font (size 1.27 1.27)) (hide yes))
-		)
+		(property "MPN" "0603B103K500NT" (at 345.44 198.12 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "df69c3f8-7d3a-5de3-9bfd-a79fbdf5dd4e"))
 		(pin "2" (uuid "63fa39e3-3722-5dde-a989-52aa160d6749"))
 		(instances

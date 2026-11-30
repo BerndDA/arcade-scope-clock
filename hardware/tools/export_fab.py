@@ -87,7 +87,8 @@ def main():
     print(f"fab/{NAME}-bom.csv ({len(groups)} lines, {len(placed)} parts)")
     print(f"fab/{NAME}-cpl.csv ({len(found)} parts)")
     print("hand-soldered:", ", ".join(p["ref"] for p in design.PARTS
-                                      if p["ref"] not in placed and p["in_bom"] and not p["dnp"]))
+                                      if p["ref"] not in placed and p["in_bom"] and not p["dnp"]
+                                      and any(p["nets"].values())))      # not mounting holes
 
 
 if __name__ == "__main__":

@@ -302,10 +302,56 @@ PWR_FLAGS = {
 }
 
 # ---------------------------------------------------------------- JLCPCB part numbers
-# (value, footprint) -> (LCSC, MPN). From memory, NOT checked: verify before ordering.
+# Checked against jlcsearch.tscircuit.com and lcsc.com on 2026-12-01. JLC basic parts
+# where there are any; the 0.1 % resistors and C0G caps are extended parts. THT parts
+# are hand-fitted (cheaper than JLC's THT assembly): their order numbers are in the MPN.
 JLC = {
-    ("100nF", FP_C0603): ("C14663", "CC0603KRX7R9BB104"),
-    ("10k", FP_R0603): ("C25804", "0603WAF1002T5E"),
-    ("100k", FP_R0603): ("C25803", "0603WAF1003T5E"),
+    ('100R', 'Resistor_SMD:R_0603_1608Metric'): ('C22775', '0603WAF1000T5E'),
+    ('100k', 'Resistor_SMD:R_0603_1608Metric'): ('C25803', '0603WAF1003T5E'),
+    ('100nF', 'Capacitor_SMD:C_0603_1608Metric'): ('C14663', 'CC0603KRX7R9BB104'),
+    ('10k 0.1%', 'Resistor_SMD:R_0603_1608Metric'): ('C374544', 'AR03BTDX1002A010'),
+    ('10k', 'Resistor_SMD:R_0603_1608Metric'): ('C25804', '0603WAF1002T5E'),
+    ('10nF C0G', 'Capacitor_SMD:C_0805_2012Metric'): ('C237168', '0805N103J500CT'),
+    ('10uF 25V', 'Capacitor_SMD:C_1206_3216Metric'): ('C13585', 'CL31A106KBHNNNE'),
+    ('10uF', 'Capacitor_SMD:C_0805_2012Metric'): ('C15850', 'CL21A106KAYNNNE'),
+    ('12k 1%', 'Resistor_SMD:R_0603_1608Metric'): ('C22790', '0603WAF1202T5E'),
+    ('1uF 25V', 'Capacitor_SMD:C_0805_2012Metric'): ('C28323', 'CL21B105KBFNNNE'),
+    ('1uF', 'Capacitor_SMD:C_0603_1608Metric'): ('C15849', 'CL10A105KB8NNNC'),
+    ('2.2nF C0G 1%', 'Capacitor_SMD:C_0805_2012Metric'): ('C541569', 'CC0805FKNPO9BN222'),
+    ('2.2pF C0G', 'Capacitor_SMD:C_0603_1608Metric'): ('C961507', 'C0603N2R2J251T'),
+    ('20k 0.1%', 'Resistor_SMD:R_0603_1608Metric'): ('C154077', 'MCT06030D2002BP500'),
+    ('22uF', 'Capacitor_SMD:C_1206_3216Metric'): ('C12891', 'CL31A226KAHNNNE'),
+    ('49.9k 0.1%', 'Resistor_SMD:R_0603_1608Metric'): ('C705780', 'RT0603BRD0749K9L'),
+    ('59R 1%', 'Resistor_SMD:R_0603_1608Metric'): ('C321956', 'RS-03K59R0FT'),
+    ('82k 1%', 'Resistor_SMD:R_0603_1608Metric'): ('C23254', '0603WAF8202T5E'),
 }
-finish(jlc=JLC)
+BY_REF = {
+    'U1': ('C69601', 'L78L12ACUTR'),
+    'U2': ('C157399', 'L79L12ACUTR'),
+    'FB2': ('C1017', 'GZ2012D601TF'),
+    'U4': ('C5446', 'XC6206P332MR-G'),
+    'U6': ('C10428', 'SN74LVC2G04DBVR'),
+    'U7': ('C4366899', 'OPA1655DR'),
+    'U18': ('C4366899', 'OPA1655DR'),
+    'U8': ('C192421', 'OPA1678IDR'),
+    'U11': ('C192421', 'OPA1678IDR'),
+    'U13': ('C192421', 'OPA1678IDR'),
+    'U9': ('C142533', 'DG409DY-T1-E3'),
+    'U12': ('C39851', 'MCP4922-E/SL'),
+    'U5': ('C544535', 'REF5025IDR'),
+    'U14': ('C10429', 'SN74LVC2G17DBVR'),
+    'U15': ('C123302', 'SN74LVC1G123DCTR'),
+    'U16': ('C7666', 'SN74LVC1G08DBVR'),
+    'U17': ('C402161', 'SN74LVC1G86DBVR'),
+    'U10': ('', 'AD5415YRUZ (not at JLC: Mouser / Digi-Key, hand-solder)'),
+    'J1': ('', 'JST B5B-XH-A (LCSC C157991)'),
+    'J2': ('', '2x10 box header 2.54 (LCSC C160781)'),
+    'J6': ('', '2x5 box header 2.54 (LCSC C5665)'),
+    'J3': ('', 'Amphenol B6252HB-NPP3G-50 (LCSC C22457552)'),
+    'J4': ('', 'Amphenol B6252HB-NPP3G-50 (LCSC C22457552)'),
+    'J5': ('', 'Amphenol B6252HB-NPP3G-50 (LCSC C22457552)'),
+    'RV1': ('', 'Bourns 3296W-1-203LF (LCSC C34845)'),
+    'RV2': ('', 'Bourns 3296W-1-203LF (LCSC C34845)'),
+    'JP1': ('', '1x3 pin header 2.54 + jumper'),
+}
+finish(jlc=JLC, by_ref=BY_REF)

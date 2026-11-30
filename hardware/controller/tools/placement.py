@@ -15,6 +15,17 @@ BOARD_W = 82.0
 BOARD_H = 62.0
 CORNER_R = 2.0
 
+# 0.2 mm default tracks fit the TSSOP-20 buffers' 0.65 mm pitch without the router
+# necking them down (it did, to 0.11 mm, below JLC's 0.127 mm minimum)
+NET_CLASSES = [
+    ("Default", 0.2, 0.2, 0.6, 0.3),
+    ("Power", 0.4, 0.2, 0.8, 0.4),
+]
+
+# GND pads of ICs, connectors and capacitors connect to the pours solid: no thermal
+# spokes starved between tracks
+FULL_GND_PREFIXES = ("U", "J", "C")
+
 PICO = (27.78, 58.5)            # pin 1 (rotated 180): pins 1-20 run up at x, 21-40 at x - 17.78
 U2 = (44.0, 44.0)               # fast signals: square waves, SYNC, BLANK, LDAC
 U3 = (44.0, 22.0)               # SPI, chip selects, mux selects

@@ -20,7 +20,7 @@ CORNER_R = 2.0
 
 NET_CLASSES = [
     ("Default", 0.25, 0.2, 0.6, 0.3),
-    ("Power", 0.5, 0.2, 0.8, 0.4),
+    ("Power", 0.3, 0.2, 0.6, 0.3),     # 0.3 mm: fits the QFN's 0.5 mm pitch, > 1 A
 ]
 NETCLASS_PATTERNS = [("Power", n) for n in ("+5V", "+15V", "-15V", "/VBUS", "/SWP", "/SWN", "/VPOS", "/VNEG")]
 FULL_GND_PREFIXES = ("U", "J", "C")
