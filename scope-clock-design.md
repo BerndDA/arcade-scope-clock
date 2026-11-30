@@ -107,7 +107,7 @@ This board turns two square waves into scaled, shifted sine shapes. Its quality 
 | Spot killer and blanking | 74LVC2G17, 74LVC1G123, 74LVC1G08, 74LVC1G86 | 1 each | 3.3 V logic, polarity jumper |
 | Power | L78L12, L79L12 (SOT-89), XC6206 3.3 V | 1 each | ±14.5 V and +5 V from the power board |
 
-Check each part's current price and stock; the AD5415 in particular isn't cheap. JLC assembles the passives, regulators and small logic; the AD5415 (not stocked at JLC) and the SOIC ICs (OPA1655, OPA1678, DG409, MCP4922, REF5025) are hand-soldered, which saves JLC's extended-part fees and minimum quantities. Buy them in one order with the AD5415. Values and decisions in detail: `hardware/circle-generator/tools/design.py`.
+Check each part's current price and stock; the AD5415 in particular isn't cheap. JLC assembles the passives, regulators and small logic; the AD5415 (not stocked at JLC) and the SOIC ICs (OPA1678, DG409, MCP4922, REF5025) are hand-soldered; JLC also fits the two OPA1655 filter op-amps, which saves JLC's extended-part fees and minimum quantities. Buy them in one order with the AD5415. Values and decisions in detail: `hardware/circle-generator/tools/design.py`.
 
 ## Power board
 

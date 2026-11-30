@@ -305,9 +305,12 @@ PWR_FLAGS = {
 # Checked against jlcsearch.tscircuit.com and lcsc.com on 2026-12-01. JLC basic parts
 # where there are any; the 0.1 % resistors and C0G caps are extended parts. THT parts
 # are hand-fitted (cheaper than JLC's THT assembly): their order numbers are in the MPN.
-# Cost: the SOIC ICs (U5, U7-U9, U11-U13, U18) are hand-soldered too: each IC type at JLC
+# Cost: the SOIC ICs (U5, U8, U9, U11-U13) are hand-soldered too: each IC type at JLC
 # costs an extended-part fee plus their minimum order quantity, and SOIC at 1.27 mm is
 # easy by hand. Buy them with the AD5415 (Mouser / Digi-Key) or from LCSC.
+# The filter op-amps (U7, U18, OPA1655DR) stay with JLC: the SOIC-8 version was out of
+# stock at Mouser, and the pin-compatible OPA1611 would add a size-dependent offset
+# (bipolar inputs: ~60-350 nA through the 92k feedback).
 JLC = {
     ('100R', 'Resistor_SMD:R_0603_1608Metric'): ('C22775', '0603WAF1000T5E'),
     ('100k', 'Resistor_SMD:R_0603_1608Metric'): ('C25803', '0603WAF1003T5E'),
@@ -334,8 +337,8 @@ BY_REF = {
     'FB2': ('C1017', 'GZ2012D601TF'),
     'U4': ('C5446', 'XC6206P332MR-G'),
     'U6': ('C10428', 'SN74LVC2G04DBVR'),
-    'U7': ('', 'OPA1655DR (hand-solder; LCSC C4366899)'),
-    'U18': ('', 'OPA1655DR (hand-solder; LCSC C4366899)'),
+    'U7': ('C4366899', 'OPA1655DR'),
+    'U18': ('C4366899', 'OPA1655DR'),
     'U8': ('', 'OPA1678IDR (hand-solder; LCSC C192421)'),
     'U11': ('', 'OPA1678IDR (hand-solder; LCSC C192421)'),
     'U13': ('', 'OPA1678IDR (hand-solder; LCSC C192421)'),
