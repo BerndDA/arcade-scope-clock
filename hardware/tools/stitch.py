@@ -183,6 +183,65 @@ def main():
                 and all(math.hypot(x - hx, y - hy) >= 1.3 for hx, hy in holes)
                 and all(math.hypot(x - vx, y - vy) >= VIA_D + 0.25 for vx, vy in vias))
 
+    def fan_out(x0, y0, x1, y1, w=0.3):
+        """An island too small for a via (a GND pad between an IC's pins): via outside the
+        part, on a short track straight out from each SMD GND pad in the island."""
+        nonlocal islands
+        found = False
+        for fp in board.GetFootprints():
+            cx, cy = to_mm(fp.GetPosition())
+            for p in fp.Pads():
+                if p.GetNetname() != "GND" or p.HasHole() or not p.IsOnLayer(pcbnew.F_Cu):
+                    continue
+                px, py = to_mm(p.GetPosition())
+                if not (x0 - 0.5 <= px <= x1 + 0.5 and y0 - 0.5 <= py <= y1 + 0.5):
+                    continue
+                # out of the part first (along the axis where the pad is farther from its centre),
+                # then in under its body, then sideways
+                dx, dy = px - cx, py - cy
+                out_ = ((1 if dx > 0 else -1), 0) if abs(dx) >= abs(dy) else (0, (1 if dy > 0 else -1))
+                dirs = [out_, (-out_[0], -out_[1]), (out_[1], out_[0]), (-out_[1], -out_[0])]
+                bb = p.GetBoundingBox()
+                others = [b for b in boxes if b[4] != 0.05]     # pads of other nets
+                for ux, uy in dirs:
+                    half = pcbnew.ToMM(bb.GetWidth() if ux else bb.GetHeight()) / 2
+                    if place_via(fp, p, px, py, ux, uy, half, others, w):
+                        found = True
+                        break
+                else:
+                    print(f"{fp.GetReference()} pad {p.GetNumber()}: no free spot for a GND via within 3 mm")
+        return found
+
+    def place_via(fp, p, px, py, ux, uy, half, others, w):
+        """A GND via on a straight track from pad p in direction (ux, uy), if one fits."""
+        nonlocal islands
+        d = half + r + 0.25
+        while d < half + 3.0:
+            vx, vy = px + ux * d, py + uy * d
+            pts = [(px + ux * t, py + uy * t) for t in [half + 0.05 * k for k in range(int((d - half) / 0.05) + 1)]]
+            clear = all(seg_dist(sx, sy, *sg[:4]) >= sg[4] + w / 2 + CLEAR for sx, sy in pts for sg in segs) \
+                and all(box_dist(sx, sy, *b[:4]) >= w / 2 + b[4] for sx, sy in pts for b in others)
+            if clear and fits(vx, vy):
+                t = pcbnew.PCB_TRACK(board)
+                t.SetStart(p.GetPosition())
+                t.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(ORIGIN[0] + vx), pcbnew.FromMM(ORIGIN[1] + vy)))
+                t.SetWidth(pcbnew.FromMM(w))
+                t.SetLayer(pcbnew.F_Cu)
+                t.SetNet(gnd)
+                board.Add(t)
+                v = pcbnew.PCB_VIA(board)
+                v.SetPosition(t.GetEnd())
+                v.SetWidth(pcbnew.FromMM(VIA_D))
+                v.SetDrill(pcbnew.FromMM(VIA_DRILL))
+                v.SetNet(gnd)
+                board.Add(v)
+                vias.append((vx, vy))
+                islands += 1
+                print(f"fanned out {fp.GetReference()} pad {p.GetNumber()} to a GND via at ({vx:.2f}, {vy:.2f})")
+                return True
+            d += 0.1
+        return False
+
     islands = 0
     for ol in unstitched():
         bb = ol.BBox()
@@ -210,6 +269,8 @@ def main():
                     done = True
                 xx += 0.1
             yy += 0.1
+        if not done:
+            done = fan_out(x0, y0, x1, y1)
         if not done:
             print(f"no room for a via in the GND island at x {x0:.2f}..{x1:.2f}, y {y0:.2f}..{y1:.2f}")
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
