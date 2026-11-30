@@ -12,6 +12,7 @@ The design, interface levels, parts and build order are in [scope-clock-design.m
 | [firmware/spike/](firmware/spike/) | Bring-up experiments, one folder each (for example, square waves 90° apart, blanking pattern) |
 | [hardware/controller/](hardware/controller/) | Controller board: Pico 2 W, DS3231, encoder, logic buffer, 2×5 interface header |
 | [hardware/circle-generator/](hardware/circle-generator/) | Circle generator: bandpass filters, shape mux, multiplying/position DACs, output stage, spot killer |
+| [hardware/power/](hardware/power/) | Power board: USB-C 5 V in, ±14.5 V for the circle generator |
 | [hardware/tube-board/](hardware/tube-board/) | Later: CRT, HV supply, deflection and blanking amplifiers. Not started |
 | [hardware/lib/](hardware/lib/) | Shared KiCad symbols and footprints that KiCad's own libraries don't have |
 | [hardware/tools/](hardware/tools/) | Board-independent generator scripts (S-expression I/O, autorouting, fab export, renders) |

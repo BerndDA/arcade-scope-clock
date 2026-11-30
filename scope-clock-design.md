@@ -90,7 +90,7 @@ This board turns two square waves into scaled, shifted sine shapes. Its quality 
 5. **Size, multiplying DACs:** an AD5415 (2× 12-bit, current output, reference ±10 V) in the datasheet's unipolar circuit, with an OPA1678 as current-to-voltage converter per channel and 2.2 pF across its feedback resistor. Equal settings give a circle, unequal an ellipse; a line's length and angle come from the two values. 12-bit gives finer sizes than Clock II's 8-bit AD7304.
 6. **Position DACs + summing amps:** an MCP4922 (0–2.5 V from the reference) sets the X and Y centres. An inverting summer per axis adds 0.4 × shape and 2 × position, centred by −2.5 V (the reference inverted by an op-amp). Both DACs load over SPI and update together when the shared LDAC goes low.
 7. **Output stage:** the summer drives the output through 100 Ω: ±2.5 V range, ±2.44 V largest circle. There are no gain or centre trimmers: sine/cosine amplitude match, size and centre are calibrated in firmware and stored in flash.
-8. **Power:** a 15 VAC wall transformer (no mains on the board), half-wave rectifiers to about ±20 V raw, L7812/L7912 for the analog ±12 V. An AP63205 buck (3.8–32 V in, 1.1 MHz, behind a ferrite) makes +5 V for the controller and the logic, so no 7805 heatsink is needed; the DACs get +5 V behind a second ferrite, and the interface logic +3.3 V from an LDO. Use 15 VAC, not 12: the 7812 needs about 14.5 V at the bottom of the ripple. Star ground, analog and digital returns kept apart, the buck in a board corner.
+8. **Power:** from the separate power board (below): +5 V and ±14.5 V on a 5-pin JST-XH. L78L12/L79L12 on this board make the analog ±12 V right next to the op-amps; the DACs get +5 V behind a ferrite, the interface logic +3.3 V from an LDO. Star ground, analog and digital returns kept apart.
 
 | Function | Part | Qty | Notes |
 | --- | --- | --- | --- |
@@ -105,9 +105,20 @@ This board turns two square waves into scaled, shifted sine shapes. Its quality 
 | Voltage reference | REF5025 | 1 | Position DACs, square-wave buffer, −2.5 V |
 | Square-wave buffer | 74LVC2G04 | 1 | Powered from the reference; 5 V tolerant inputs |
 | Spot killer and blanking | 74LVC2G17, 74LVC1G123, 74LVC1G08, 74LVC1G86 | 1 each | 3.3 V logic, polarity jumper |
-| Power | L7812, L7912, AP63205, XC6206 3.3 V | 1 each | Plus 4700 µF / 2200 µF reservoir caps |
+| Power | L78L12, L79L12 (SOT-89), XC6206 3.3 V | 1 each | ±14.5 V and +5 V from the power board |
 
 Check each part's current price and stock; the AD5415 in particular isn't cheap. Values and decisions in detail: `hardware/circle-generator/tools/design.py`.
+
+## Power board
+
+A small 2-layer board (60 × 40 mm) between the USB-C supply and the circle generator, so no mains, transformer or switching converter sits on the analog board.
+
+- **Input:** USB-C, plain 5 V: 5.1 kΩ on CC1/CC2, no Power Delivery, so any USB-C charger, power bank or laptop port works. The clock draws about 0.6 A peak (≈ 0.3 A for the analog rails, ≈ 0.3 A for the Pico in Wi-Fi bursts). Polyfuse and TVS on VBUS.
+- **±14.5 V:** a TPS65131 (boost + inverting converter in one chip), power-save mode off so it always switches at its fixed ~1.25 MHz, far above the 31 kHz orbit. B5819W Schottkys (40 V), 4.7 µH inductors.
+- **Filtering:** an LC filter per rail (10 µH, 22 µF ceramic, 47 µF electrolytic for damping) cuts the switching ripple by about 70 dB before the cable; the 78L12/79L12 on the circle generator do the rest.
+- **Output:** JST-XH 5: +5 V, GND, +15 V, GND, −15 V. The +5 V goes on to the controller through the 2×10 ribbon.
+
+Values and decisions in detail: `hardware/power/tools/design.py`.
 
 ## Blanking and beam protection
 
