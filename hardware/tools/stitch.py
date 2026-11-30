@@ -95,8 +95,15 @@ def main():
             continue
         key = (round(pcbnew.ToMM(v.GetPosition().x), 3), round(pcbnew.ToMM(v.GetPosition().y), 3))
         if v.GetNetname() != "GND" and key in dangling:
-            # report only: DRC can call a via in a pad "dangling" although it connects
-            print(f"note: DRC calls the {v.GetNetname()} via at ({key[0] - ORIGIN[0]:.2f}, {key[1] - ORIGIN[1]:.2f}) dangling")
+            layers = ends.get((v.GetPosition().x, v.GetPosition().y, v.GetNetCode()), set())
+            in_pad = any(p.HitTest(v.GetPosition()) for fp in board.GetFootprints() for p in fp.Pads())
+            if len(layers) == 1 and not in_pad:
+                # tracks on one layer only meet here: the via is a router leftover, drop it
+                board.Remove(v)
+                removed += 1
+            else:
+                # report only: DRC can call a via in a pad "dangling" although it connects
+                print(f"note: DRC calls the {v.GetNetname()} via at ({key[0] - ORIGIN[0]:.2f}, {key[1] - ORIGIN[1]:.2f}) dangling")
         elif is_stitch(v) and not ends.get((v.GetPosition().x, v.GetPosition().y, v.GetNetCode())):
             board.Remove(v)
             restitched += 1

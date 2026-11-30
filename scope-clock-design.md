@@ -84,7 +84,7 @@ Budget: at a 50 Hz refresh you get about 640 orbits per frame. That's plenty for
 This board turns two square waves into scaled, shifted sine shapes. Its quality decides how round your circles look, so spend the money here.
 
 1. **Square-wave shaping:** a 74LVC2G04, powered from the 2.5 V reference (REF5025), re-buffers the Pico's square waves into clean 2.5 V p-p squares. Their amplitude becomes the sine's amplitude, so it must come from the reference, not the logic supply (Clock II feeds them straight from its AVR).
-2. **Bandpass filters (one for sine, one for cosine):** multiple-feedback bandpass after Clock II's analog card: 12 kΩ in, 59 Ω to ground, two 2.2 nF C0G (1%), and 82 kΩ plus a 20 kΩ 25-turn trimmer in the feedback. That gives f₀ = 31.25 kHz, Q ≈ 20, a gain of about 3.8 (±6 V out) and the third harmonic at about −44 dB. **Both** filters have a tuning trimmer: each sets its own filter's phase at 31.25 kHz. These two are the only trimmers on the board. If circles still look lumpy from the third harmonic, cascade a second stage; if the filters drift with temperature, swap the OPA1678 for the pin-compatible OPA1612.
+2. **Bandpass filters (one for sine, one for cosine):** multiple-feedback bandpass after Clock II's analog card: 12 kΩ in, 59 Ω to ground, two 2.2 nF C0G (1%), and 82 kΩ plus a 20 kΩ 25-turn trimmer in the feedback. That gives f₀ = 31.25 kHz, Q ≈ 20, a gain of about 3.8 (±6 V out) and the third harmonic at about −44 dB. **Both** filters have a tuning trimmer: each sets its own filter's phase at 31.25 kHz. These two are the only trimmers on the board. Each filter has its own single OPA1655 (56 MHz, enough open-loop gain for Q ≈ 20), and the PCB carries the two filter channels as identical, pre-routed copies side by side, with no foreign tracks under them, so their stray capacitances and temperatures match. If circles still look lumpy from the third harmonic, cascade a second stage.
 3. **Inverter:** a unity-gain inverter (0.1% resistors) makes −sine.
 4. **Shape mux:** a DG409 at ±12 V. Its Y section selects cosine (circle/ellipse), sine (rising line), −sine (falling line) or 0 V with A1 A0 = 00/01/10/11. X always gets sine, but through the DG409's other section, so both axes see the same switch resistance and delay. The Pico switches it only at an orbit boundary.
 5. **Size, multiplying DACs:** an AD5415 (2× 12-bit, current output, reference ±10 V) in the datasheet's unipolar circuit, with an OPA1678 as current-to-voltage converter per channel and 2.2 pF across its feedback resistor. Equal settings give a circle, unequal an ellipse; a line's length and angle come from the two values. 12-bit gives finer sizes than Clock II's 8-bit AD7304.
@@ -94,7 +94,8 @@ This board turns two square waves into scaled, shifted sine shapes. Its quality 
 
 | Function | Part | Qty | Notes |
 | --- | --- | --- | --- |
-| Op-amps: filters, inverter, −2.5 V, current-to-voltage, summers | OPA1678 (dual) | 4 | 16 MHz; OPA1612 for the filters if they drift |
+| Op-amps: filters | OPA1655 (single) | 2 | 56 MHz; one per filter, identical layout copies |
+| Op-amps: inverter, −2.5 V, current-to-voltage, summers | OPA1678 (dual) | 3 | 16 MHz |
 | Filter capacitors | 2.2 nF C0G 1% | 4 | Clock II: NP0 is essential, filters drift otherwise |
 | Filter tuning | 20 kΩ 25-turn cermet trimmer | 2 | The only trimmers |
 | Precision resistors | 0.1% thin film | ~12 | Inverter, −2.5 V, summers |
