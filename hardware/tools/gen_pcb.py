@@ -27,7 +27,7 @@ top-left board corner, y down, rotation CCW, side "F" or "B". Optional options
                        group (design.GROUPS) must sit in its block's area
     SILK               [(text, x, y, size, side)]; default: the title on the bottom (under LABEL)
     TITLE_AT           (x, y) of the bottom title, if the LABEL spot is too small for it
-    LABEL              (x, y, size): "ARCADE SCOPE CLOCK" and board name + revision on the top
+    LABEL              (x, y, size[, angle]): "ARCADE SCOPE CLOCK" and board name + revision on the top
                        silkscreen, centred at x, y (pick a free spot)
     FULL_GND_PREFIXES  references whose GND pads connect to the pour solid, not by spokes
     NET_CLASSES        [(name, track, clearance, via_d, via_drill)]; "Default" first
@@ -379,7 +379,7 @@ def main():
         add_keepout(board, rect_poly(x0, y0, x1, y1), name)
 
     # silkscreen
-    def text(s, x, y, size=1.0, side="F"):
+    def text(s, x, y, size=1.0, side="F", angle=0):
         layer = pcbnew.B_SilkS if side == "B" else pcbnew.F_SilkS
         t = pcbnew.PCB_TEXT(board)
         t.SetText(s)
@@ -388,6 +388,7 @@ def main():
         t.SetTextSize(pcbnew.VECTOR2I(pcbnew.FromMM(size), pcbnew.FromMM(size)))
         t.SetTextThickness(pcbnew.FromMM(size * 0.15))
         t.SetMirrored(side == "B")
+        t.SetTextAngleDegrees(angle)
         board.Add(t)
     title = f"{getattr(design, 'TITLE', B.name)} v{getattr(design, 'REV', '0.1')}"
     label = B.opt("LABEL")
@@ -396,8 +397,8 @@ def main():
     for s, x, y, size, side in B.opt("SILK", [(title, tx, ty, 1.0, "B")]):
         text(s, x, y, size, side)
     if label:
-        x, y, size = label
-        text(f"ARCADE SCOPE CLOCK\n{B.name} v{getattr(design, 'REV', '0.1')}", x, y, size, "F")
+        x, y, size, *angle = label
+        text(f"ARCADE SCOPE CLOCK\n{B.name} v{getattr(design, 'REV', '0.1')}", x, y, size, "F", *angle)
 
     hook = getattr(placement, "customize", None)
     if hook:
