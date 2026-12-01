@@ -21,7 +21,8 @@ SwE drives the gate through 22R, 1k pull-down, MMBT3906 for fast turn-off.
 - Vout = 1.25 V x (1 + 2M / 10k) = 251 V. 2 x 1M in 1206 (200 V each).
 - Final anode (g2, g4) and the plates' centre: HT / 2 = 125.5 V (2 x 100k, also the bleeder).
 Negative pumps from the MOSFET drain (a 0 -> ~255 V square wave): three stages give about
--255 (N1), -505 (N2) and -760 V (N3). 100 nF / 1 kV caps, RS1M diodes (1 kV).
+-255 (N1), -505 (N2) and -760 V (N3). 100 nF / 1 kV caps, RS1M diodes (1 kV); the holding
+caps are stacked (N1-GND, N2-N1, N3-N2), so each sees ~255 V.
 - Cathode K = N2 through 4.7k / 100 nF: about -490 V, so anode to cathode ~615 V (DG7-32:
   500 V typical, 800 V max; a little brighter and ~20 % less deflection than at 500 V).
 - Grid rail G_NEG = K - 120 V: 120 V zener from K, fed from N3 through 1M.
@@ -105,7 +106,7 @@ NOTES = [("UP TO 750 V: power off and discharge before touching", 50, 58),
 part("J1", "Connector:USB_C_Receptacle_USB2.0_16P", "USB-C (15 V PD)", FP_USBC, 12, 26, {
     "A4": "VBUS", "A9": "VBUS", "B4": "VBUS", "B9": "VBUS",
     "A1": "GND", "A12": "GND", "B1": "GND", "B12": "GND", "SH": "GND",
-    "A5": "CC1", "B5": "CC2", "A6": "USB_DP", "B6": "USB_DP", "A7": "USB_DM", "B7": "USB_DM",
+    "A5": "CC1", "B5": "CC2", "A6": None, "B6": None, "A7": None, "B7": None,   # no data: power only
     "A8": None, "B8": None,
 })
 R("R1", "5.1k", 22, 44, "CC1", "GND")
@@ -115,7 +116,7 @@ part("D1", "Device:D_Zener", "SMF16A", FP_SOD123F, 30, 16, {"1": "VIN15", "2": "
 C("C1", "22uF 25V", 34, 16, "VIN15", fp=FP_C1206)
 C("C2", "100nF", 38, 16, "VIN15")
 part("U1", "ScopeClock:CH224D", "CH224D", FP_QFN20, 34, 34, {
-    "2": "VIN15", "11": "CC1", "10": "CC2", "8": "USB_DP", "9": "USB_DM",
+    "2": "VIN15", "11": "CC1", "10": "CC2", "8": None, "9": None,
     "1": "PD_CFG", "19": "PD_CFG", "13": "PD_CFG", "12": "PD_CFG",
     "7": "PD_VDD", "5": None, "6": "GND", "14": "GND", "15": "GND", "21": "GND",
     "3": None, "4": None, "16": None, "17": None, "18": None, "20": None,
@@ -173,13 +174,15 @@ C("C12", "100nF 1kV", 116, 24, "ANODE", fp=FP_C1KV)
 # ---------------------------------------------------------------- negative pumps
 # stage n: Cp from the switch node to Pn; Da clamps Pn to the previous rail when the switch
 # is high; Db hands the negative peak to Nn, held by Cn to ground
+# The holding caps are stacked (Cockcroft-Walton): each sits between Nn and N(n-1), so it
+# sees only ~255 V and only the first one touches ground.
 prev = "GND"
 for n in (1, 2, 3):
     x = 54 + 20 * (n - 1)
     C(f"C{12 + 2 * n - 1}", "100nF 1kV", x, 40, "SW_HT", f"P{n}", fp=FP_C1KV)
     part(f"D{3 + 2 * n - 1}", "Device:D", "RS1M", FP_SMA, x + 6, 44, {"1": prev, "2": f"P{n}"})
     part(f"D{3 + 2 * n}", "Device:D", "RS1M", FP_SMA, x + 6, 50, {"1": f"P{n}", "2": f"N{n}"})
-    C(f"C{12 + 2 * n}", "100nF 1kV", x + 12, 50, f"N{n}", fp=FP_C1KV)
+    C(f"C{12 + 2 * n}", "100nF 1kV", x + 12, 50, prev, f"N{n}", fp=FP_C1KV)
     prev = f"N{n}"
 R("R16", "1M", 112, 40, "N1", "N1_BL", fp=FP_R1206)          # bleeders for N1
 R("R17", "1M", 112, 46, "N1_BL", "GND", fp=FP_R1206)
@@ -272,7 +275,7 @@ def deflection(ax, u, qa, y, ree):
     for side in (1, 2):                                       # 2 x 100k in parallel = 50k
         for k in range(2):
             R(nr(), "100k", 156 + 4 * k, y + 1 + 10 * (side - 1), "HT", f"{ax}_C{side}", fp=FP_R1206)
-        R(nr(), "1k", 160, y + 6 + 10 * (side - 1), f"{ax}_C{side}", f"PLATE_{ax}{side}")
+        R(nr(), "1k", 160, y + 6 + 10 * (side - 1), f"{ax}_C{side}", f"PLATE_{ax}{side}", fp=FP_R1206)
 
 
 deflection("X", "U7", ("Q6", "Q7", "Q8", "Q9"), 20, "2k")
@@ -308,6 +311,7 @@ JLC = {
     ('1M', FP_R1206): ('C17927', '1206W4F1004T5E'),
     ('100k', FP_R1206): ('C17900', '1206W4F1003T5E'),
     ('4.7k', FP_R1206): ('C17936', '1206W4F4701T5E'),
+    ('1k', FP_R1206): ('C4410', '1206W4F1001T5E'),
     ('100nF', FP_C0603): ('C14663', 'CC0603KRX7R9BB104'),
     ('1uF 50V', FP_C0603): ('C15849', 'CL10A105KB8NNNC'),
     ('220pF', FP_C0603): ('C1603', '0603B221K500NT'),

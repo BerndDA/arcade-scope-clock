@@ -4,8 +4,9 @@
 Runs under KiCad's bundled Python:  $KPY hardware/tools/stitch.py hardware/<board>
 
 1. Reports signal vias DRC calls dangling (it doesn't remove them).
-2. Places GND vias on a grid (placement.STITCH_STEP, default 2.5 mm) wherever they keep clear of other nets,
-   the keepouts (placement.KEEPOUTS) and the board edge, so the pieces of the
+2. Places GND vias on a grid (keeping placement.STITCH_CLEAR {net: mm} from those nets) (placement.STITCH_STEP, default 2.5 mm) wherever they keep clear of other nets,
+   the keepouts (placement.KEEPOUTS, plus placement.STITCH_EXCLUDE: areas without a GND
+   pour) and the board edge, so the pieces of the
    top and bottom GND pours are tied together (and to an inner GND plane, if any).
 3. Refills the zones, runs DRC and removes stitching vias DRC reports as
    dangling or in conflict, then saves.
@@ -31,6 +32,8 @@ PCB, CLI, ORIGIN = B.pcb, boardlib.CLI, boardlib.ORIGIN
 VIA_D, VIA_DRILL = B.opt("STITCH_VIA", (0.6, 0.3))
 STEP = B.opt("STITCH_STEP", 2.5)
 CLEAR = 0.25                      # copper clearance to other nets
+# placement.STITCH_CLEAR {net: mm}: larger clearances for some nets (high voltage)
+NET_CLEAR = B.opt("STITCH_CLEAR", {})
 EDGE = 0.6
 
 
@@ -115,7 +118,8 @@ def main():
             vias.append(to_mm(t.GetPosition()))
         elif t.GetNetname() != "GND":
             (ax, ay), (bx, by) = to_mm(t.GetStart()), to_mm(t.GetEnd())
-            segs.append((ax, ay, bx, by, pcbnew.ToMM(t.GetWidth()) / 2))
+            extra = max(0.0, NET_CLEAR.get(t.GetNetname(), CLEAR) - CLEAR)
+            segs.append((ax, ay, bx, by, pcbnew.ToMM(t.GetWidth()) / 2 + extra))
     for fp in board.GetFootprints():
         for p in fp.Pads():
             bb = p.GetBoundingBox()
@@ -123,10 +127,10 @@ def main():
             x1, y1 = to_mm(pcbnew.VECTOR2I(bb.GetRight(), bb.GetBottom()))
             gnd = p.GetNetname() == "GND"
             # GND pads: no via inside them (paste), other pads: full clearance
-            boxes.append((x0, y0, x1, y1, 0.05 if gnd else CLEAR))
+            boxes.append((x0, y0, x1, y1, 0.05 if gnd else max(CLEAR, NET_CLEAR.get(p.GetNetname(), CLEAR))))
             if p.HasHole():
                 holes.append(to_mm(p.GetPosition()))
-    keepouts = [k[:4] for k in B.opt("KEEPOUTS", [])]
+    keepouts = [k[:4] for k in B.opt("KEEPOUTS", [])] + [tuple(a) for a in B.opt("STITCH_EXCLUDE", [])]
     rule_areas = [z for z in board.Zones() if z.GetIsRuleArea() and z.GetDoNotAllowVias()]
     for fp in board.GetFootprints():
         rule_areas += [z for z in fp.Zones() if z.GetIsRuleArea() and z.GetDoNotAllowVias()]
