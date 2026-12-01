@@ -430,7 +430,8 @@ for ref, end in inputs.items():
     tube(f"coax_{ref}", (a, a + Vector((55, 0, 0)), b + Vector((0, -70, 0)), b), 2.7, M["rubber"], coax)
 
 # ---------------------------------------------------------------- labels for pcb-viewer.html
-# Empty nodes with glTF extras: viewer_note (title), viewer_note_text (shown on click),
+# Empty nodes with glTF extras: viewer_note (title), viewer_note_text (one line, shown first),
+# viewer_note_more (paragraphs, blank-line separated, in the side panel on click),
 # viewer_note_lift (mm above the part where the label sits). They hide with their group.
 def part_xy(board, ref):
     wx, wy = PLACE[board]
@@ -438,63 +439,126 @@ def part_xy(board, ref):
     return Vector((wx + px, wy + CONN[board]["h"] - py, 0))
 
 
-def note(parent, title, body, pos, lift=25.0):
+def note(parent, title, body, pos, lift=25.0, more=""):
     e = bpy.data.objects.new("note_" + title.replace(" ", "_"), None)
     scene.collection.objects.link(e)
     e.parent = parent
     e.matrix_world = Matrix.Translation(pos)
     e["viewer_note"] = title
     e["viewer_note_text"] = body
+    e["viewer_note_more"] = more.strip()
     e["viewer_note_lift"] = lift
     return e
 
 
-def part_note(board, refs, title, body, lift=25.0):
+def part_note(board, refs, title, body, lift=25.0, more=""):
     ps = [part_xy(board, r) for r in refs]
     c = sum(ps, Vector()) / len(ps)
     top = max(float(region(board, p.x - 2.5, p.x + 2.5, p.y - 2.5, p.y + 2.5)[:, 2].max()) for p in ps)
-    note(boards[board]["group"], title, body, (c.x, c.y, top + 0.5), lift)
+    note(boards[board]["group"], title, body, (c.x, c.y, top + 0.5), lift, more)
 
 
 CG, CT, PW = "circle-generator", "controller", "power"
-part_note(CT, ["U1"], "Pico 2 W", "Raspberry Pi Pico 2 W in sockets. PIO state machines time every orbit "
-          "(square waves, SYNC, DAC latch) and blank octants to draw arcs. Wi-Fi sets the time by NTP; "
-          "Bluetooth LE takes a gamepad for the arcade games.", 30)
-part_note(CT, ["U2", "U3"], "74HCT541 buffers", "3.3 V GPIO to 5 V logic for the circle generator. The "
-          "timing-critical signals share U2 so their delays match; 33 ohm resistors damp ringing on the ribbon.", 22)
-part_note(CT, ["J4"], "Expansion header", "Every free GPIO (GP0, 1, 9, 13, 20-22, 26-28; the last three analog), "
-          "2x 3V3, 4x GND: room for more encoders, buttons or a pot.", 18)
-part_note(CT, ["J2"], "Encoder", "Rotary encoder with push switch, on a cable to the front panel. RC-debounced.", 18)
-part_note(CG, ["U7", "RV1"], "Sine filter", "Turns the controller's square wave into a clean sine: multiple-feedback "
-          "bandpass at 31.25 kHz, Q about 20 (OPA1655, C0G capacitors). RV1 tunes it.", 34)
-part_note(CG, ["U18", "RV2"], "Cosine filter", "The same filter for the square wave 90 degrees later: the cosine. "
-          "RV2 tunes it so sine and cosine stay exactly 90 degrees apart (round circles).", 34)
-part_note(CG, ["U9"], "Shape mux", "DG409: picks what each orbit draws (circle, line or dot), switched by the "
-          "controller between orbits.", 26)
-part_note(CG, ["U10", "U11"], "Size DAC", "DAC8812: multiplies sine and cosine by a 16-bit size, X and Y separately "
-          "(circles, ellipses, arcs). The OPA1678 turns its output current into a voltage.", 40)
-part_note(CG, ["U12"], "Position DAC", "MCP4922, 12 bit: moves each shape to its place on the screen.", 22)
-part_note(CG, ["U5"], "2.5 V reference", "REF5025: the reference for the position DAC and the -2.5 V offset.", 18)
-part_note(CG, ["U13"], "Output summers", "Size + position -> the X and Y outputs, +-2.5 V. 0.1 % resistors keep "
-          "shapes where they belong.", 24)
-part_note(CG, ["U15", "U16", "U17"], "Spot killer", "Blanks the beam when the orbit stops (retriggerable one-shot), "
-          "so a still dot can't burn into the phosphor. JP1 sets the Z polarity.", 22)
-part_note(CG, ["J3", "J4", "J5"], "X / Y / Z out", "BNC outputs to the scope: X and Y for XY mode, Z blanks the beam "
-          "between shapes.", 28)
-part_note(CG, ["U1", "U2"], "+-12 V regulators", "L78L12 / L79L12: quiet +-12 V for the analog stages, from the "
-          "power board's +-14.5 V.", 22)
-part_note(PW, ["J1"], "USB-C in", "5 V from any USB-C charger (5.1k on CC asks for plain 5 V), through a "
-          "polyfuse and TVS diode.", 20)
-part_note(PW, ["U1"], "TPS65131", "Boost and inverting converter: +14.5 V and -14.5 V from 5 V, power save off "
-          "so it switches steadily at 1.25 MHz.", 26)
-part_note(PW, ["L3", "L4"], "LC filters", "10 uH + 22 uF + 47 uF per rail: the switching ripple drops by about "
-          "70 dB before the cable.", 22)
-note(ribbon, "Controller link", "2x10 ribbon: 11 signals with a GND wire beside every fast one, and +5 V that "
-     "also powers the Pico.", tuple(bezier(path, 0.5)), 12)
-note(power_cable, "Power cable", "JST XH: +5 V, GND, +15 V, GND, -15 V from the power board.",
-     tuple(bezier((starts[2], starts[2] + Vector((0, 0, 28)), stops[2] + Vector((0, 0, 28)), stops[2]), 0.5)), 10)
-note(scope, "Oscilloscope in XY mode", "CH1 = X, CH2 = Y, Z input = blanking. Every digit and arc is one orbit "
-     "of the sine/cosine pair, scaled and moved by the DACs.", (scx, yf - 6, scz + SH / 2 + 10), 20)
+
+# ---- controller
+part_note(CT, ["U1"], "Pico 2 W", "Raspberry Pi Pico 2 W: orbit timing, drawing, Wi-Fi time and Bluetooth gamepads.", 30, """
+Two PIO state machines do the hard timing. The first runs the orbit: 8 steps per orbit at 31.25 kHz (32 µs), producing the two square waves 90° apart, a SYNC pulse and the DAC latch strobe (LDAC) at every orbit boundary. The second takes an 8-bit octant mask per orbit and switches BLANK octant by octant: that is how arcs and partial circles are drawn.
+
+Core 0 walks the display list: for every shape it sends size and position over SPI and sets the two mux lines, so they take effect at the next orbit boundary. Core 1 does the rest: NTP time over Wi-Fi, the encoder and buttons, a slow drift of the whole picture against burn-in, and Bluetooth LE gamepads for the games.
+
+The Pico sits in sockets and runs from the circle generator's +5 V through a diode. Its own USB port stays free for flashing and can be plugged in while the clock runs.""")
+part_note(CT, ["U2", "U3"], "74HCT541 buffers", "3.3 V GPIO to 5 V logic for the circle generator.", 22, """
+The circle generator's DACs and logic run from 5 V, and the MCP4922 needs 3.5 V for a logic high, so the Pico's 3.3 V outputs go through two 74HCT541 buffers (HCT inputs accept 3.3 V levels).
+
+U2 carries the timing-critical signals: both square waves, SYNC, BLANK and LDAC. Sharing one package keeps their delays matched to a few nanoseconds. U3 carries SPI, the chip selects and the mux lines. Every output has a 33 Ω series resistor that damps reflections on the ribbon cable.
+
+A 10k pull-down keeps BLANK low (beam dark) while the Pico boots or is out of its socket.""")
+part_note(CT, ["J4"], "Expansion header", "Every free GPIO for controls not decided yet.", 18, """
+Pinout: 1 +3V3, 2 GND, 3 GP0, 4 GP1, 5 GP9, 6 GP13, 7 GP20, 8 GP21, 9 GP22, 10 GND, 11 GP26, 12 GP27, 13 GP28, 14 GND, 15 +3V3, 16 GND.
+
+Enough for two more encoders and four buttons. No pull-ups or debouncing on the board: the firmware enables the Pico's internal pull-ups and debounces. GP26-28 also read analog voltages (a pot, an LDR for night dimming); GP0/GP1 double as a debug UART.
+
+For many more inputs, an I/O expander (for example an MCP23017) fits on the I2C header J3 without using any more Pico pins.""")
+part_note(CT, ["J2"], "Encoder", "Rotary encoder with push switch, on a cable to the front panel.", 18, """
+4-wire cable: A, B, push switch and common. 10k pull-ups and 10 nF to ground give about 100 µs of debouncing; the firmware decodes the quadrature.""")
+
+# ---- circle generator
+part_note(CG, ["U7", "RV1"], "Sine filter", "Bandpass that turns the controller's square wave into a clean sine.", 34, """
+A square wave is a sine at its own frequency plus odd harmonics. This multiple-feedback bandpass at 31.25 kHz keeps the fundamental and pushes the third harmonic down by about 44 dB, leaving a clean sine of about ±6 V.
+
+The square wave is regenerated first: a 74LVC2G04 powered from the 2.5 V reference makes it exactly 2.5 V peak to peak, so noise on the logic supply doesn't change the circle size.
+
+Values: 12k input, 59 Ω shunt, two 2.2 nF C0G 1 % capacitors, 82k plus a 20k 25-turn trimmer in the feedback, OPA1655 op-amp. Centre 31.3 kHz, Q about 20. Based on the analog card of Oscilloscope Clock II.
+
+Why a trimmer: with Q about 20 the phase changes quickly near the centre frequency. A 1 % difference between the two filters shifts the phase by about 20°, and circles turn into tilted ellipses. RV1 tunes this filter, about 10° per turn.""")
+part_note(CG, ["U18", "RV2"], "Cosine filter", "The same filter for the second square wave, a quarter period later: the cosine.", 34, """
+An identical copy of the sine filter. Both channels are laid out as exact copies on the board, so even their stray capacitances match.
+
+Calibration: draw a circle and turn the trimmers until it is round, not a tilted ellipse; then sine and cosine are exactly 90° apart. The amplitudes of the two channels, the size and the centre are matched in firmware, not with trimmers.""")
+part_note(CG, ["U9"], "Shape mux", "DG409: picks the shape of each orbit, circle or line.", 26, """
+Every shape is one orbit of the sine/cosine pair. X always gets the sine; the DG409 picks what Y gets:
+- cosine: a circle (an ellipse or arc with other sizes and blanking)
+- sine: a rising diagonal line
+- minus sine: a falling diagonal line
+- 0 V: a horizontal line
+With different X and Y sizes from the size DAC, the lines can point in any direction; with X at zero, a vertical line.
+
+X also runs through the mux, although it never switches: X and Y then see the same switch resistance and delay. The controller changes the selection (MUX_A0, MUX_A1) between orbits.""")
+part_note(CG, ["U10", "U11"], "Size DAC", "DAC8812: scales sine and cosine with 16-bit codes, X and Y separately.", 40, """
+The DAC8812 is a multiplying DAC: its reference input takes the analog signal itself (sine or cosine, ±6 V), and the 16-bit code scales it. X_SHAPE = -X_REF x D / 65536, the same for Y. This sets the size of every shape, X and Y independently, so circles become ellipses and lines any length.
+
+Its outputs are currents; the OPA1678 dual op-amp (U11) turns them into voltages through the DAC's own feedback resistors, with 6.8 pF C0G across each for stability (0.3° of phase at 31 kHz).
+
+New codes arrive over SPI during an orbit and take effect together with the position DAC when LDAC goes low at the orbit boundary, so a shape never changes halfway round.""")
+part_note(CG, ["U12"], "Position DAC", "MCP4922: puts each shape in its place on the screen.", 22, """
+Two 12-bit voltage DACs on the 2.5 V reference: 0 to 2.5 V per axis, the centre of each shape, in 4096 steps across the screen.
+
+It shares SPI and LDAC with the size DAC, so size and position change together at the orbit boundary.""")
+part_note(CG, ["U5"], "2.5 V reference", "REF5025: the precision 2.5 V everything is measured against.", 18, """
+Precision 2.5 V from the +12 V rail. It powers the square-wave gate (so the filters get an exact amplitude) and is the reference of the position DAC. An op-amp inverts it to -2.5 V, which the summers use to centre the position range around 0 V.""")
+part_note(CG, ["U13"], "Output summers", "Adds size and position into the X and Y outputs.", 24, """
+One inverting summer per axis (OPA1678): X_DRV = -(0.4 x X_SHAPE + 2 x (X_POS - 1.25 V)), the same for Y. Full range ±2.5 V; the largest circle is ±2.44 V.
+
+0.1 % resistors keep the X and Y gains equal, so circles stay round and shapes land where the firmware puts them. 100 Ω in series protect the outputs from the cable.""")
+part_note(CG, ["U15", "U16", "U17"], "Spot killer", "Darkens the beam if the orbit stops, so the phosphor can't burn.", 22, """
+A CRT beam that stops moving burns a spot into the phosphor within seconds. The controller sends a SYNC pulse every orbit; a retriggerable one-shot (74LVC1G123) stays high only while these pulses keep coming. If they stop for about 100 µs (three orbits), the beam is blanked, whatever the controller says.
+
+The chain: SYNC and BLANK come in through a 74LVC2G17 with pull-downs (an unplugged controller means dark), then BLANK AND alive (74LVC1G08), then an XOR (74LVC1G86) with jumper JP1 to match the Z polarity of the scope or tube board.""")
+part_note(CG, ["J3", "J4", "J5"], "X / Y / Z out", "BNC outputs to the scope: X, Y and Z (blanking).", 28, """
+X and Y (±2.5 V) go to the scope's inputs in XY mode. Z goes to its intensity (Z-axis) input and darkens the beam between shapes and in the gaps of arcs.
+
+The same signals plus SYNC are also on the 2x5 header J6, for the CRT tube board later.""")
+part_note(CG, ["U1", "U2"], "±12 V regulators", "Quiet ±12 V for the analog stages, from the power board's ±14.5 V.", 22, """
+L78L12 and L79L12 make ±12 V for the op-amps, the mux and the reference, right next to them on the board. They also remove what's left of the switching ripple from the power board.
+
+The DACs get their own +5 V (+5VA) behind a ferrite bead; an XC6206 makes 3.3 V for the blanking logic.""")
+
+# ---- power board
+part_note(PW, ["J1"], "USB-C in", "5 V from any USB-C charger, power bank or laptop.", 20, """
+Plain 5 V, no USB Power Delivery: the 5.1k resistors on CC1 and CC2 ask any USB-C source for 5 V. A resettable 1.1 A polyfuse and an SMF5.0A TVS diode protect against shorts and spikes.
+
+The 5 V goes on unchanged to the circle generator and from there to the controller.""")
+part_note(PW, ["U1"], "TPS65131", "One chip, two converters: +14.5 V and -14.5 V from 5 V.", 26, """
+A boost converter makes +14.5 V, an inverting converter -14.5 V. Feedback dividers 330k/30k (+14.56 V) and 470k/39k (-14.62 V); B5819W Schottky diodes and 4.7 µH inductors; about 50 mA per rail.
+
+Power-save mode is off, so both converters switch continuously at about 1.25 MHz. In power-save mode they would burst at light load, at frequencies that could land near the orbit frequency and show up as wobble on the circles.""")
+part_note(PW, ["L3", "L4"], "LC filters", "Remove the switching ripple before the cable.", 22, """
+Each rail gets 10 µH, a 22 µF ceramic and a 47 µF electrolytic, whose resistance damps the LC resonance around 10 kHz. Together they cut the 1.25 MHz ripple by about 70 dB; the regulators on the circle generator clean up the rest.""")
+
+# ---- cables and scope
+note(ribbon, "Controller link", "2x10 ribbon: all signals from the controller, and +5 V back to it.", tuple(bezier(path, 0.5)), 12, """
+Pinout: 1 GND, 2 SIN_SQ, 3 GND, 4 COS_SQ, 5 GND, 6 SYNC, 7 GND, 8 BLANK, 9 GND, 10 LDAC, 11 GND, 12 SCK, 13 MOSI, 14 GND, 15 CS_SIZE, 16 CS_POS, 17 MUX_A0, 18 MUX_A1, 19 and 20 +5V.
+
+On a ribbon cable the wire order is the pin order, so every fast signal has a ground wire right next to it: little crosstalk and ringing.""")
+note(power_cable, "Power cable", "JST XH: +5 V and ±15 V from the power board.",
+     tuple(bezier((starts[2], starts[2] + Vector((0, 0, 28)), stops[2] + Vector((0, 0, 28)), stops[2]), 0.5)), 10, """
+Pin 1 +5 V, 2 GND, 3 +15 V, 4 GND, 5 -15 V (the ±14.5 V rails). JST XH, 2.5 mm pitch, keyed so it can't go in the wrong way round.""")
+note(scope, "Oscilloscope in XY mode", "Any analog scope with XY mode: CH1 = X, CH2 = Y, Z = blanking.", (scx, yf - 6, scz + SH / 2 + 10), 20, """
+In XY mode CH1 moves the beam horizontally and CH2 vertically. The Z (intensity) input, often on the back panel, blanks the beam between shapes; without it, faint lines connect the shapes.
+
+Everything is drawn from orbits: each digit is a few circles, arcs and lines, each one orbit of 32 µs. At 50 frames per second that is about 600 shapes per frame, enough for vector arcade games too.
+
+Later a bare CRT on its own tube board replaces the scope, using the same X, Y and Z signals.""")
 
 # ---------------------------------------------------------------- output
 for o, label, hidden in [(boards["controller"]["group"], "Controller", False),
