@@ -74,4 +74,4 @@ def customize(board, ctx):
 JLC_ROTATION = {"U1": 90, "C17": 180, "C18": 180}
 
 # board label on the top silkscreen (gen_pcb LABEL), in a free spot
-LABEL = (26.0, 35.5, 1.5)
+LABEL = (23.5, 35.5, 1.3)

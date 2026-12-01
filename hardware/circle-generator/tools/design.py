@@ -1,4 +1,4 @@
-"""The scope clock circle generator as data: every part, its pin -> net map and its place
+"""The arcade scope clock circle generator as data: every part, its pin -> net map and its place
 on the A3 sheet. hardware/tools/gen_schematic.py turns this into circle-generator.kicad_sch.
 
 Signal chain (see scope-clock-design.md, "Circle generator board"):
@@ -59,7 +59,7 @@ Blanking and beam protection (3.3 V logic, 74LVC: 5 V tolerant inputs):
 """
 from parts import *
 
-TITLE = "Scope clock circle generator"
+TITLE = "Arcade scope clock circle generator"
 REV = "0.1"
 PAPER = "A2"
 COMMENTS = ["Values and decisions: hardware/circle-generator/tools/design.py"]

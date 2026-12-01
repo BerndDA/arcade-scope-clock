@@ -1,4 +1,4 @@
-"""The scope clock controller as data: every part, its pin -> net map and its place on
+"""The arcade scope clock controller as data: every part, its pin -> net map and its place on
 the A3 sheet. hardware/tools/gen_schematic.py turns this into controller.kicad_sch,
 check_netlist.py compares KiCad's netlist against it.
 
@@ -36,7 +36,7 @@ is unplugged from its socket. The circle generator's spot killer is the real pro
 """
 from parts import *
 
-TITLE = "Scope clock controller"
+TITLE = "Arcade scope clock controller"
 REV = "0.1"
 COMMENTS = ["Pin assignment and decisions: hardware/controller/tools/design.py"]
 

@@ -25,8 +25,9 @@ top-left board corner, y down, rotation CCW, side "F" or "B". Optional options
     KEEPOUTS           [(x0, y0, x1, y1, name)]: no copper, tracks or vias on any layer
     BLOCKS             {group title: (x0, y0, x1, y1) or [boxes]}: each part of a schematic
                        group (design.GROUPS) must sit in its block's area
-    SILK               [(text, x, y, size, side)]; default: the title on the bottom
-    LABEL              (x, y, size): "SCOPE CLOCK" and board name + revision on the top
+    SILK               [(text, x, y, size, side)]; default: the title on the bottom (under LABEL)
+    TITLE_AT           (x, y) of the bottom title, if the LABEL spot is too small for it
+    LABEL              (x, y, size): "ARCADE SCOPE CLOCK" and board name + revision on the top
                        silkscreen, centred at x, y (pick a free spot)
     FULL_GND_PREFIXES  references whose GND pads connect to the pour solid, not by spokes
     NET_CLASSES        [(name, track, clearance, via_d, via_drill)]; "Default" first
@@ -389,12 +390,14 @@ def main():
         t.SetMirrored(side == "B")
         board.Add(t)
     title = f"{getattr(design, 'TITLE', B.name)} v{getattr(design, 'REV', '0.1')}"
-    for s, x, y, size, side in B.opt("SILK", [(title, W / 2, H / 2, 1.2, "B")]):
-        text(s, x, y, size, side)
     label = B.opt("LABEL")
+    # the title goes on the bottom, under the top label's spot (free of THT pads there)
+    tx, ty = B.opt("TITLE_AT", label[:2] if label else (W / 2, H / 2))
+    for s, x, y, size, side in B.opt("SILK", [(title, tx, ty, 1.0, "B")]):
+        text(s, x, y, size, side)
     if label:
         x, y, size = label
-        text(f"SCOPE CLOCK\n{B.name} v{getattr(design, 'REV', '0.1')}", x, y, size, "F")
+        text(f"ARCADE SCOPE CLOCK\n{B.name} v{getattr(design, 'REV', '0.1')}", x, y, size, "F")
 
     hook = getattr(placement, "customize", None)
     if hook:

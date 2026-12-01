@@ -1382,7 +1382,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C72043"
+		(property "LCSC" "C2986011"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -1394,7 +1394,7 @@
 				)
 			)
 		)
-		(property "MPN" "19-217/GHC-YR1S2/3T"
+		(property "MPN" "19-21SYGC/S530-E2/4T"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -9346,25 +9346,25 @@
 		(layer "Edge.Cuts")
 		(uuid "95ffaba3-8cff-4446-a3f3-6f18589032c0")
 	)
-	(gr_text "SCOPE CLOCK\npower v0.1"
-		(at 125.95 135.45 0)
+	(gr_text "ARCADE SCOPE CLOCK\npower v0.1"
+		(at 123.45 135.45 0)
 		(layer "F.SilkS")
-		(uuid "acb19183-34c8-47b1-ad05-1ecfa0521c44")
+		(uuid "35a8f23c-e987-4c79-9f60-159ffee4f6a5")
 		(effects
 			(font
-				(size 1.5 1.5)
-				(thickness 0.224999)
+				(size 1.3 1.3)
+				(thickness 0.195)
 			)
 		)
 	)
-	(gr_text "Scope clock power board: USB-C 5 V in, +-14.5 V out v0.1"
-		(at 130 120 0)
+	(gr_text "Arcade scope clock power board v0.1"
+		(at 123.45 135.45 0)
 		(layer "B.SilkS")
 		(uuid "336246c4-c5c0-4a73-afe6-68e52b54fcfc")
 		(effects
 			(font
-				(size 1.2 1.2)
-				(thickness 0.18)
+				(size 1 1)
+				(thickness 0.15)
 			)
 			(justify mirror)
 		)
