@@ -153,15 +153,29 @@ What it contains:
   | Size | face 67–71 mm, neck max 38 mm, 152–159 mm long (172 with pins), Duodecal 12-pin |
 
   A 50 mm wide picture therefore needs about 200 V peak-to-peak on the X plates and about 130 V on the Y plates. The low anode voltage keeps the HV supply small. The case ([case/](case/)) is drawn around this tube.
-- **High-voltage supply:** usually several hundred volts up to about 1–2 kV for acceleration and focus, plus filament power, intensity control and focus/astigmatism trims, all per the datasheet.
-- **Deflection amplifiers:** differential (push-pull) high-voltage amplifiers for X and Y, built with high-voltage transistors. They turn ±2.5 V into the plate swing the tube needs. Bandwidth should be well above the 32 kHz orbit, and X and Y should match, or circles turn into tilted ellipses. Clock II copies Forbes's deflection amp unchanged, which makes it a good starting point.
-- **Blanking amplifier:** the control grid sits near cathode potential, which is far from ground, so the blanking signal crosses an opto-isolator (as in both Forbes's design and Clock II).
-- **Safety:** an enclosed HV section, bleeder resistors on every HV capacitor, a mains-earthed chassis, and only ever measuring with power off and caps discharged.
+- **Power: its own USB-C cable.** The tube board has a USB-C socket with a CH224D PD trigger that requests **15 V** (56 kΩ set resistor), so a two-port USB-C PD charger feeds both boards: one port gives plain 5 V to the power board (unchanged), the other 15 V to the tube board. Budget about 7 W at 15 V (heater 1.9 W, deflection amps ~2.5 W, cathode/grid supplies ~0.5 W, at ~70 % converter efficiency); the 15 V port must offer 15 V (most do from about 30 W per port). Some multi-port chargers briefly drop all ports when a cable is plugged in, so plug both before switching on. In the scope phase only the 5 V cable is needed.
+- **High-voltage supplies,** following the Oscilloscope Clock II low-cost supply (MC34063 boost converters from 15 V, standard parts, no mains, no custom transformer), with Clock II's DG7-32 values:
+
+  | Rail | Value | Made by |
+  | --- | --- | --- |
+  | Deflection amp supply (HT) | +240 V | MC34063 boost, stabilised by two 120 V zeners |
+  | Final anode (g2, g4) and plate centre | +120 V | Centre tap of the HT zeners |
+  | Cathode | about −450 V | MC34063 boost (~360 V) into a negative doubler |
+  | Control grid (blanking) | down to about −120 V below the cathode | A second doubler stage |
+  | Focus (g3) | adjustable (0–120 V on the datasheet) | Pot on the cathode divider |
+  | Heater | 6.3 V, 0.3 A, **at cathode potential** | Isolated DC-DC module (≥ 1–3 kV isolation) |
+  | Blanking driver supply | +5 V above the cathode | Same isolated module |
+
+  Anode to cathode is then about 570 V, inside the DG7-32's 500 V typical / 800 V maximum.
+- **Deflection amplifiers:** the Forbes push-pull amplifier that Clock II copied unchanged: 300 V NPNs (MPSW42/MPSA42 class), DC-coupled, run from +240 V. The plates sit around the +120 V final anode, so the beam stays centred and astigmatism-free. Our ±2.5 V signals need a differential gain of about 40 (X: ~200 V p-p for a 50 mm picture) and 26 (Y: ~130 V p-p). Bandwidth well above 1 MHz, so the octant steps (every 4 µs) stay clean; X and Y must match, or circles turn into tilted ellipses.
+- **Blanking amplifier:** BLANK (from the circle generator, through its spot killer) crosses a fast opto-isolator (Clock II uses a 6N137) to a driver at cathode potential that swings the grid 0 to −120 V. Clock II's author notes his was "not fast enough": aim for edges well under 1 µs.
+- **Interface:** the same 2×5 header (X, Y, BLANK, SYNC, GND) as the scope connection, from the circle generator's J6.
+- **Safety:** the HV section in one corner under the case's HV cap, bleeder resistors on every HV capacitor, current limiting on the HV outputs, generous creepage (≥ 3–5 mm, slots in the board), and only ever measuring with power off and caps discharged. No mains anywhere in the clock.
 
 Plan for it now:
 
 - Keep the interface header and levels exactly as specified above.
-- Size the ±12 V supply with headroom, or plan for the tube board to have its own.
+- The tube board has its own 15 V supply (second USB-C cable), so the power board stays as it is.
 - Keep the spot killer on the circle generator board, not in firmware alone.
 - Keep the 32 kHz orbit; the tube's amplifiers will be designed around it.
 

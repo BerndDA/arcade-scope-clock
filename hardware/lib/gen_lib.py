@@ -21,6 +21,24 @@ FONT = ["effects", ["font", ["size", 1.27, 1.27]]]
 # (number, name, type); None leaves a one-pin gap
 SYMBOLS = [
     dict(
+        name="CH224D",
+        ref="U",
+        footprint="Package_DFN_QFN:QFN-20-1EP_3x3mm_P0.4mm_EP1.65x1.65mm",
+        datasheet="https://www.wch-ic.com/downloads/CH224DS1_PDF.html",
+        description="USB PD 3.0 sink controller (WCH CH224D, QFN-20 3x3): requests 5-20 V from a "
+                    "USB-C PD source. Single-resistor setting: DRV and CFG1-3 tied, Rset to GND "
+                    "(6.8k 9 V, 24k 12 V, 56k 15 V, open 20 V). VBUS max 24 V",
+        width=12,
+        left=[("2", "VBUS", "power_in"), None, ("11", "CC1", "bidirectional"), ("10", "CC2", "bidirectional"),
+              ("8", "DP", "bidirectional"), ("9", "DM", "bidirectional"), None,
+              ("1", "DRV", "output"), ("19", "CFG1", "input"), ("13", "CFG2", "input"), ("12", "CFG3", "input")],
+        right=[("7", "VDD", "power_out"), None, ("5", "GATE", "output"), ("6", "NMOS#", "input"),
+               ("14", "ISP", "input"), ("15", "ISN", "input"), None,
+               ("3", "NC", "no_connect"), ("4", "NC", "no_connect"), ("16", "NC", "no_connect"),
+               ("17", "NC", "no_connect"), ("18", "NC", "no_connect"), ("20", "NC", "no_connect"),
+               None, ("21", "GND", "power_in")],
+    ),
+    dict(
         name="DAC8812",
         ref="U",
         footprint="Package_SO:TSSOP-16_4.4x5mm_P0.65mm",
