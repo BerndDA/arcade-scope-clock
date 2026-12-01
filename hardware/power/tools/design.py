@@ -6,10 +6,12 @@ CC1/CC2 asks for plain 5 V) -> polyfuse -> TVS -> +5 V, which goes on to the cir
 generator (and from there to the controller) unchanged.
 
 TPS65131 (TI, SLVS493E, Figure 8-1) makes +-14.5 V from that 5 V:
-- boost: L1 4.7 uH, D2 Schottky, VPOS = 1.213 V x (1 + R3 / R4) = 1.213 x (1 + 953k / 86.6k)
-  = 14.56 V; C4 = 6.8 us / R3 ~ 6.8 pF across R3 (feedforward).
-- inverting: L2 4.7 uH, D3 Schottky, VNEG = -1.213 V x R6 / R7 = -1.213 x 1.24M / 105k
-  = -14.32 V (R7 goes to VREF, not GND); C9 = 7.5 us / R6 ~ 5.6 pF across R6.
+- boost: L1 4.7 uH, D2 Schottky, VPOS = 1.213 V x (1 + R3 / R4) = 1.213 x (1 + 330k / 30k)
+  = 14.56 V; C4 = 6.8 us / R3 ~ 20 pF across R3 (feedforward).
+- inverting: L2 4.7 uH, D3 Schottky, VNEG = -1.213 V x R6 / R7 = -1.213 x 470k / 39k
+  = -14.62 V (R7 goes to VREF, not GND); C9 = 7.5 us / R6 ~ 15 pF across R6.
+- Divider and compensation values are JLC basic parts (no extended-part fee).
+  CN: X7R is fine at 1-2 V.
 - PSP and PSN low: power-save mode off, so both converters switch continuously at their
   fixed ~1.25 MHz (no light-load bursts at audio / orbit frequencies).
 - ENP, ENN high (from the filtered VIN), BSW unused (no output-disconnect FET).
@@ -82,7 +84,7 @@ part("U1", "Regulator_Switching:TPS65131RGE", "TPS65131", FP_QFN24, 66, 42, {
 R("R5", "100R", 48, 54, "+5V", "VIN_F", rot=90)
 C("C8", "100nF", 54, 58, "VIN_F")
 C("C10", "220nF", 80, 60, "VREF")
-C("C11", "4.7nF C0G", 84, 60, "CN")
+C("C11", "4.7nF", 84, 60, "CN")
 C("C12", "10nF", 88, 60, "CP")
 # boost: +5V -> L1 -> SWP -> D2 -> VPOS
 C("C3", "4.7uF 10V", 46, 16, "+5V", fp=FP_C0805)
@@ -91,9 +93,9 @@ part("D2", "Device:D_Schottky", "B5819W", FP_SOD123, 62, 12, {"1": "VPOS", "2": 
      lcsc="C8598", mpn="B5819W")
 C("C5", "10uF 50V", 70, 16, "VPOS", fp=FP_C1206)
 C("C6", "10uF 50V", 74, 16, "VPOS", fp=FP_C1206)
-R("R3", "953k 1%", 82, 14, "VPOS", "FBP")
-R("R4", "86.6k 1%", 82, 24, "FBP", "GND")
-C("C4", "6.8pF C0G", 86, 14, "VPOS", "FBP")
+R("R3", "330k", 82, 14, "VPOS", "FBP")
+R("R4", "30k", 82, 24, "FBP", "GND")
+C("C4", "20pF C0G", 86, 14, "VPOS", "FBP")
 # inverting: +5V (INN) -> switch -> SWN; L2 SWN -> GND; D3 from VNEG (anode) to SWN
 C("C7", "4.7uF 10V", 46, 30, "+5V", fp=FP_C0805)
 part("L2", "Device:L", "4.7uH 1.5A", FP_L_POWER, 52, 70, {"1": "SWN", "2": "GND"}, rot=90)
@@ -101,9 +103,9 @@ part("D3", "Device:D_Schottky", "B5819W", FP_SOD123, 62, 70, {"1": "SWN", "2": "
      lcsc="C8598", mpn="B5819W")
 C("C13", "10uF 50V", 70, 68, "GND", "VNEG", fp=FP_C1206)
 C("C14", "10uF 50V", 74, 68, "GND", "VNEG", fp=FP_C1206)
-R("R6", "1.24M 1%", 82, 48, "VNEG", "FBN")
-R("R7", "105k 1%", 82, 38, "FBN", "VREF")
-C("C9", "5.6pF C0G", 86, 48, "VNEG", "FBN")
+R("R6", "470k", 82, 48, "VNEG", "FBN")
+R("R7", "39k", 82, 38, "FBN", "VREF")
+C("C9", "15pF C0G", 86, 48, "VNEG", "FBN")
 
 # ---------------------------------------------------------------- LC filters, output
 part("L3", "Device:L", "10uH", FP_L_FILTER, 98, 12, {"1": "VPOS", "2": "+15V"}, rot=90)
@@ -135,29 +137,29 @@ PWR_FLAGS = {
 # where there are any; the 0.1 % resistors and C0G caps are extended parts. THT parts
 # are hand-fitted (cheaper than JLC's THT assembly): their order numbers are in the MPN.
 JLC = {
-    ('1.24M 1%', 'Resistor_SMD:R_0603_1608Metric'): ('C322050', 'RS-03L1244FT'),
     ('100R', 'Resistor_SMD:R_0603_1608Metric'): ('C22775', '0603WAF1000T5E'),
     ('100nF', 'Capacitor_SMD:C_0603_1608Metric'): ('C14663', 'CC0603KRX7R9BB104'),
-    ('105k 1%', 'Resistor_SMD:R_0603_1608Metric'): ('C3016070', 'SCR0603F105K'),
     ('10nF', 'Capacitor_SMD:C_0603_1608Metric'): ('C57112', '0603B103K500NT'),
     ('10uF 50V', 'Capacitor_SMD:C_1206_3216Metric'): ('C13585', 'CL31A106KBHNNNE'),
     ('2.2k', 'Resistor_SMD:R_0603_1608Metric'): ('C4190', '0603WAF2201T5E'),
     ('220nF', 'Capacitor_SMD:C_0603_1608Metric'): ('C21120', 'CL10B224KA8NNNC'),
     ('22uF 25V', 'Capacitor_SMD:C_1206_3216Metric'): ('C12891', 'CL31A226KAHNNNE'),
     ('22uF', 'Capacitor_SMD:C_1206_3216Metric'): ('C12891', 'CL31A226KAHNNNE'),
-    ('4.7nF C0G', 'Capacitor_SMD:C_0603_1608Metric'): ('C3904926', 'C0603C472J5GACAUTO'),
+    ('4.7nF', 'Capacitor_SMD:C_0603_1608Metric'): ('C53987', '0603B472K500NT'),
     ('4.7uF 10V', 'Capacitor_SMD:C_0805_2012Metric'): ('C1779', 'CL21A475KAQNNNE'),
     ('5.1k', 'Resistor_SMD:R_0603_1608Metric'): ('C23186', '0603WAF5101T5E'),
-    ('5.6pF C0G', 'Capacitor_SMD:C_0603_1608Metric'): ('C1674', '0603CG5R6C500NT'),
-    ('6.8pF C0G', 'Capacitor_SMD:C_0603_1608Metric'): ('C1679', '0603CG6R8C500NT'),
-    ('86.6k 1%', 'Resistor_SMD:R_0603_1608Metric'): ('C304789', 'RS-03K8662FT'),
-    ('953k 1%', 'Resistor_SMD:R_0603_1608Metric'): ('C322033', 'RS-03K9533FT'),
+    ('15pF C0G', 'Capacitor_SMD:C_0603_1608Metric'): ('C1644', 'CL10C150JB8NNNC'),
+    ('20pF C0G', 'Capacitor_SMD:C_0603_1608Metric'): ('C1648', 'CL10C200JB8NNNC'),
+    ('30k', 'Resistor_SMD:R_0603_1608Metric'): ('C22984', '0603WAF3002T5E'),
+    ('39k', 'Resistor_SMD:R_0603_1608Metric'): ('C23153', '0603WAF3902T5E'),
+    ('330k', 'Resistor_SMD:R_0603_1608Metric'): ('C23137', '0603WAF3303T5E'),
+    ('470k', 'Resistor_SMD:R_0603_1608Metric'): ('C23178', '0603WAF4703T5E'),
 }
 BY_REF = {
     'J1': ('C165948', 'TYPE-C-31-M-12'),
     'F1': ('C71465', 'nSMD110'),
     'D1': ('C2688145', 'SMF5.0A'),
-    'D4': ('C2986011', '19-21SYGC/S530-E2/4T'),
+    'D4': ('C72043', '19-217/GHC-YR1S2/3T'),
     'U1': ('C87663', 'TPS65131RGER'),
     'L1': ('C18222028', 'MNR4030T4R7MT'),
     'L2': ('C18222028', 'MNR4030T4R7MT'),
