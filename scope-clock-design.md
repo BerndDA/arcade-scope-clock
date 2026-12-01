@@ -140,7 +140,19 @@ The tube board replaces the scope and reads the same X, Y, BLANK and SYNC signal
 
 What it contains:
 
-- **CRT and shield:** a small electrostatic-deflection scope tube (common choices are Soviet and older European types, e.g. the DG7 family) plus a mu-metal shield. Pick one you can get the datasheet for: it gives the voltages and the deflection sensitivity your amplifiers must meet.
+- **CRT and shield:** the **Philips/Valvo DG7-32**, a 7 cm round, green, low-voltage scope tube, plus a mu-metal shield. It's the most available small round tube in Europe: new old stock from German sellers, around €65–80. The DG7-32/01 has the same outline but more sensitive D1 plates, so check which one you have. Fallbacks: the Soviet 6LO1I (small rectangular screen, 1.2 kV, cheap and common) or 8LO39 (3" round, but 270 mm long, so the case grows). From the Philips datasheet (1957):
+
+  | | DG7-32 |
+  | --- | --- |
+  | Heater | 6.3 V, 300 mA, indirect |
+  | Final anode (g2, g4) | 500 V typical, 800 V max |
+  | Focus (g3) | 0 to 120 V |
+  | Cut-off (g1) | −50 to −100 V |
+  | Deflection, Y plates (D1) | 0.35–0.43 mm/V |
+  | Deflection, X plates (D2) | 0.22–0.30 mm/V |
+  | Size | face 67–71 mm, neck max 38 mm, 152–159 mm long (172 with pins), Duodecal 12-pin |
+
+  A 50 mm wide picture therefore needs about 200 V peak-to-peak on the X plates and about 130 V on the Y plates. The low anode voltage keeps the HV supply small. The case ([case/](case/)) is drawn around this tube.
 - **High-voltage supply:** usually several hundred volts up to about 1–2 kV for acceleration and focus, plus filament power, intensity control and focus/astigmatism trims, all per the datasheet.
 - **Deflection amplifiers:** differential (push-pull) high-voltage amplifiers for X and Y, built with high-voltage transistors. They turn ±2.5 V into the plate swing the tube needs. Bandwidth should be well above the 32 kHz orbit, and X and Y should match, or circles turn into tilted ellipses. Clock II copies Forbes's deflection amp unchanged, which makes it a good starting point.
 - **Blanking amplifier:** the control grid sits near cathode potential, which is far from ground, so the blanking signal crosses an opto-isolator (as in both Forbes's design and Clock II).

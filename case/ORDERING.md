@@ -2,7 +2,7 @@
 
 The case (acrylic variant) is made of three laser-cut sheets. The files come from `tools/export_case.sh` and live in [export/](export/).
 
-> **Before ordering:** the tube is still a placeholder. The saddles, the HV cap and the top plate's slots depend on the real tube, so set the `TUBE_*` values in [arcade_scope_clock_case.scad](arcade_scope_clock_case.scad) and re-export first.
+> **Before ordering:** the case is drawn for a DG7-32 tube from its datasheet. The saddles, the HV cap and the top plate's slots depend on it, so measure your tube (face and neck diameter, funnel length), adjust the `TUBE_*` values in [arcade_scope_clock_case.scad](arcade_scope_clock_case.scad) if needed, and re-export first.
 
 ## What to order
 

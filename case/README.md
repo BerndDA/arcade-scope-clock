@@ -4,7 +4,7 @@ The case follows **concept B long** (below): the CRT on two clear saddles on top
 
 ![Case assembly](export/assembly.png)
 
-**The tube is a placeholder** (a generic 3-inch electrostatic CRT: 76 mm face, about 210 mm long). Set the `TUBE_*` values in the .scad from the chosen tube's datasheet before ordering; the saddles, the cap and the grommet follow from them.
+**The tube is a Philips/Valvo DG7-32** (7 cm round, green, low voltage: 500 V on the final anode; the most available small round tube in Europe, new old stock from German sellers). The `TUBE_*` values come from its datasheet: face 67–71 mm, neck max 38 mm, 159 mm long without the pins, Duodecal 12-pin base; the funnel length is read off the drawing. Measure the real tube before ordering the clear parts: the saddles, the cap and the grommet follow from these values.
 
 Two kinds of base, set by `BASE_TYPE` in the .scad:
 - **`"acrylic"` (default): glossy black acrylic, 5 mm, laser-cut.** Floor and four walls with finger joints at the corners, tabs into slots in the floor and in the top plate, glued with acrylic cement. The labels are laser-engraved (frosted grey on the gloss). The boards sit on M3 brass standoffs screwed through the floor; the top plate screws into glued corner blocks with tapped M3 holes. Outside 220 × 247 × 53 mm.
@@ -26,7 +26,7 @@ Both have the same openings: encoder (M7) and power LED on the front, X/Y/Z BNCs
 
 **The clear parts**: the saddles stand in slots in the top plate (tabs, glued); the front saddle has two slots for a hook-and-loop strap over the tube. The HV cap is a glued 5-panel box whose side tabs sit in slots in the plate; its front has the hole for the tube's neck (fit a rubber edge trim), and the socket wires go down through a grommet in the plate to the tube board. Put an HV warning sticker on the cap.
 
-**Not decided yet**: the tube (all `TUBE_*` values), the tube board (a 120 × 90 mm stand-in with 4 M3 holes; its real outline and holes go into `tools/case_layout.py`), the encoder and LED part numbers (hole sizes), the BNC bulkhead thread (`BNC_HOLE`; check the Amphenol datasheet) and the Pico's USB height (it sits in sockets; estimated).
+**Not decided yet**: the tube board (a 120 × 90 mm stand-in with 4 M3 holes; its real outline and holes go into `tools/case_layout.py`), the encoder and LED part numbers (hole sizes), the BNC bulkhead thread (`BNC_HOLE`; check the Amphenol datasheet) and the Pico's USB height (it sits in sockets; estimated).
 
 ## Layout concepts with the tube
 
