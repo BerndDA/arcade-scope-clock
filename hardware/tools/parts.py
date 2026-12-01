@@ -31,10 +31,14 @@ FP_TRIM = "Potentiometer_THT:Potentiometer_Bourns_3296W_Vertical"
 PARTS = []
 
 
-def part(ref, lib_id, value, footprint, x, y, nets, dnp=False, lcsc="", mpn="", nc_rest=False, rot=0):
+def part(ref, lib_id, value, footprint, x, y, nets, dnp=False, lcsc="", mpn="", nc_rest=False, rot=0,
+         units=None):
+    """units: {unit: (x, y, rot)} for the other units of a multi-unit symbol (op-amp B,
+    power unit ...); (x, y, rot) is unit 1. Every unit with pins must be placed."""
     PARTS.append(dict(ref=ref, lib_id=lib_id, value=value, footprint=footprint,
                       x=x * G, y=y * G, nets=nets, dnp=dnp, lcsc=lcsc, mpn=mpn,
-                      nc_rest=nc_rest, rot=rot, in_bom=True))
+                      nc_rest=nc_rest, rot=rot, in_bom=True,
+                      units={u: (ux * G, uy * G, ur) for u, (ux, uy, ur) in (units or {}).items()}))
 
 
 def R(ref, value, x, y, top, bottom, fp=FP_R0603, **kw):

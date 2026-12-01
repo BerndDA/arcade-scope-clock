@@ -89,12 +89,23 @@ class Libs:
         return out
 
 
-def pins_of(sym):
-    """[(number, name, type, x, y, angle, hidden)] in symbol coordinates (y up), unit 1."""
+def units_in(sym):
+    """Unit numbers of a symbol that have pins of their own (unit 0 = common to all)."""
+    out = set()
+    for u in find(sym, "symbol"):
+        parts = u[1].rsplit("_", 2)
+        if parts[-2] != "0" and parts[-1] in ("0", "1") and find(u, "pin"):
+            out.add(int(parts[-2]))
+    return out or {1}
+
+
+def pins_of(sym, unit=1):
+    """[(number, name, type, x, y, angle, hidden)] in symbol coordinates (y up), for one unit
+    (its own pins plus those common to all units; body style 1 only)."""
     out = []
     for u in find(sym, "symbol"):
         parts = u[1].rsplit("_", 2)
-        if parts[-2] not in ("0", "1"):
+        if parts[-2] not in ("0", str(unit)) or parts[-1] not in ("0", "1"):
             continue
         for p in find(u, "pin"):
             at = find1(p, "at")
@@ -146,16 +157,24 @@ def power_sym(libs, net, x, y, outward, n):
             ["instances", ["project", Q(NAME), ["path", Q("/" + ROOT), ["reference", Q(ref)], ["unit", 1]]]]]
 
 
-def instance(libs, p, sym):
-    x, y, rot = r2(p["x"]), r2(p["y"]), p["rot"]
-    out = ["symbol", ["lib_id", Q(p["lib_id"])], ["at", x, y, rot], ["unit", 1],
+def part_units(p):
+    """{unit: (x, y, rot)} in sheet mm; unit 1 is the part's own position."""
+    return {1: (p["x"], p["y"], p["rot"]), **p.get("units", {})}
+
+
+def instance(libs, p, sym, unit=1):
+    x, y, rot = part_units(p)[unit]
+    x, y = r2(x), r2(y)
+    # unit 1 keeps the plain UUID: gen_pcb.py links the footprint to it
+    out = ["symbol", ["lib_id", Q(p["lib_id"])], ["at", x, y, rot], ["unit", unit],
            ["exclude_from_sim", "no"], ["in_bom", "yes" if p["in_bom"] else "no"], ["on_board", "yes"],
-           ["dnp", "yes" if p["dnp"] else "no"], ["uuid", uid("sym", p["ref"])]]
+           ["dnp", "yes" if p["dnp"] else "no"],
+           ["uuid", uid("sym", p["ref"]) if unit == 1 else uid("sym", p["ref"], unit)]]
     values = {"Reference": p["ref"], "Value": p["value"], "Footprint": p["footprint"]}
     # Rotated two-pin parts: keep reference and value upright and off the wires,
     # above/below a horizontal part, right of a vertical one.
     text_at = {}
-    pins = pins_of(sym)
+    pins = pins_of(sym, unit)
     if rot and len(pins) == 2:
         (_, _, _, ax, ay, _, _), (_, _, _, bx, by, _, _) = pins
         a_, b_ = place(ax, ay, rot, x, y), place(bx, by, rot, x, y)
@@ -182,9 +201,9 @@ def instance(libs, p, sym):
         out.append(["property", Q(name), Q(values.get(name, lp[2])), ["at", lx, ly, la], e])
     for k, v in (("LCSC", p["lcsc"]), ("MPN", p["mpn"])):
         out.append(["property", Q(k), Q(v), ["at", x, y, 0], FONT + [["hide", "yes"]]])
-    for num, *_ in pins_of(sym):
+    for num, *_ in pins_of(sym, unit):
         out.append(["pin", Q(num), ["uuid", uid("pin", p["ref"], num)]])
-    out.append(["instances", ["project", Q(NAME), ["path", Q("/" + ROOT), ["reference", Q(p["ref"])], ["unit", 1]]]])
+    out.append(["instances", ["project", Q(NAME), ["path", Q("/" + ROOT), ["reference", Q(p["ref"])], ["unit", unit]]]])
     return out
 
 
@@ -325,11 +344,16 @@ def main():
     # pin ends on the sheet, for the wiring
     pin_at, pin_net = {}, {}
     for p in design.PARTS:
-        for num, name, typ, px, py, ang, hidden in pins_of(libs.flat(p["lib_id"])):
-            pt = place(px, py, p["rot"], p["x"], p["y"])
-            pin_at[f"{p['ref']}.{num}"] = pt
-            if p["nets"].get(num):
-                pin_net.setdefault(pt, set()).add(p["nets"][num])
+        sym = libs.flat(p["lib_id"])
+        missing = units_in(sym) - set(part_units(p))
+        if missing:
+            problems.append(f"{p['ref']}: units {sorted(missing)} not placed (part(..., units={{...}}))")
+        for unit, (ux, uy, urot) in part_units(p).items():
+            for num, name, typ, px, py, ang, hidden in pins_of(sym, unit):
+                pt = place(px, py, urot, ux, uy)
+                pin_at[f"{p['ref']}.{num}"] = pt
+                if p["nets"].get(num):
+                    pin_net.setdefault(pt, set()).add(p["nets"][num])
     extra = list(pin_at.values()) + [Wiring.grid(q) for _, q, _ in getattr(design, "TAGS", [])
                                      if not isinstance(q, str)]
     extra += [(r2(x), r2(y)) for x, y in design.PWR_FLAGS.values()]
@@ -374,39 +398,41 @@ def main():
     for p in design.PARTS:
         sym = libs.flat(p["lib_id"])
         lib_symbols.setdefault(p["lib_id"], sym)
-        items.append(instance(libs, p, sym))
-        pins = pins_of(sym)
-        by_point = {}
-        for num, name, typ, px, py, ang, hidden in pins:
-            pt = place(px, py, p["rot"], p["x"], p["y"])
-            by_point.setdefault(pt, []).append((num, name, typ, ang, hidden))
-        known = {num for num, *_ in pins}
+        known = set()
+        for unit, (ux, uy, urot) in part_units(p).items():
+            items.append(instance(libs, p, sym, unit))
+            pins = pins_of(sym, unit)
+            known |= {num for num, *_ in pins}
+            by_point = {}
+            for num, name, typ, px, py, ang, hidden in pins:
+                pt = place(px, py, urot, ux, uy)
+                by_point.setdefault(pt, []).append((num, name, typ, ang, hidden))
+            for pt, group in by_point.items():
+                nets = {p["nets"][n] for n, *_ in group if n in p["nets"]}
+                unassigned = [n for n, _, typ, _, _ in group if n not in p["nets"] and typ != "no_connect"]
+                if unassigned and not p["nc_rest"]:
+                    problems.append(f"{p['ref']}: pins {unassigned} have no net")
+                if len(nets) > 1:
+                    problems.append(f"{p['ref']}: stacked pins {[g[0] for g in group]} on different nets {nets}")
+                    continue
+                net = next(iter(nets)) if nets else None
+                if all(typ == "no_connect" for _, _, typ, _, _ in group):
+                    continue
+                if wiring.on_wire(pt):
+                    if net is None:
+                        problems.append(f"{p['ref']}: unconnected pin at {pt} sits on a wire")
+                    continue
+                ang = group[0][3]
+                # pin angle points from the pin end into the body (symbol coords, CCW);
+                # outward on the sheet is the opposite direction, after rotation
+                outward = (ang + 180 + urot) % 360
+                if net is None:
+                    items.append(["no_connect", ["at", pt[0], pt[1]], ["uuid", uid("nc", p["ref"], pt)]])
+                else:
+                    attach(net, pt[0], pt[1], outward, p["ref"])
         for num in p["nets"]:
             if num not in known:
                 problems.append(f"{p['ref']}: no pin {num}")
-        for pt, group in by_point.items():
-            nets = {p["nets"][n] for n, *_ in group if n in p["nets"]}
-            unassigned = [n for n, _, typ, _, _ in group if n not in p["nets"] and typ != "no_connect"]
-            if unassigned and not p["nc_rest"]:
-                problems.append(f"{p['ref']}: pins {unassigned} have no net")
-            if len(nets) > 1:
-                problems.append(f"{p['ref']}: stacked pins {[g[0] for g in group]} on different nets {nets}")
-                continue
-            net = next(iter(nets)) if nets else None
-            if all(typ == "no_connect" for _, _, typ, _, _ in group):
-                continue
-            if wiring.on_wire(pt):
-                if net is None:
-                    problems.append(f"{p['ref']}: unconnected pin at {pt} sits on a wire")
-                continue
-            ang = group[0][3]
-            # pin angle points from the pin end into the body (symbol coords, CCW);
-            # outward on the sheet is the opposite direction, after rotation
-            outward = (ang + 180 + p["rot"]) % 360
-            if net is None:
-                items.append(["no_connect", ["at", pt[0], pt[1]], ["uuid", uid("nc", p["ref"], pt)]])
-            else:
-                attach(net, pt[0], pt[1], outward, p["ref"])
 
     # power flags
     lib_symbols["power:PWR_FLAG"] = libs.flat("power:PWR_FLAG")
