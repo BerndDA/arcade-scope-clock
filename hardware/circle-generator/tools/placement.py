@@ -37,6 +37,13 @@ STITCH_VIA = (0.6, 0.3)
 # paths for the decoupling caps, and no thermal spokes starved between tracks
 FULL_GND_PREFIXES = ("U", "J", "C")
 
+# JLC assembly: corrections on top of export_fab.py's per-package table, for parts whose
+# JLC model sits differently (seen in JLC's preview, 2026-12-01)
+JLC_ROTATION = {
+    "U14": 90,      # 74LVC2G17 (C10429): model lay across the pads, pin 1 top right
+    "U15": 270,     # 74LVC1G123 SSOP-8 (C123302): leads top/bottom, pin 1 bottom left
+}
+
 BNC_X = BOARD_W - 12.7          # centre pin x: housing front on the right edge
 
 PLACE = {
