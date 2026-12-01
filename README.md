@@ -8,9 +8,9 @@ The design, interface levels, parts and build order are in [scope-clock-design.m
 
 | Path | Contents |
 | --- | --- |
-| [firmware/controller/](firmware/controller/) | Pico 2 W firmware (Pico SDK, C): PIO orbit timing and octant blanking, display list, NTP + DS3231, UI |
+| [firmware/controller/](firmware/controller/) | Pico 2 W firmware (Pico SDK, C): PIO orbit timing and octant blanking, display list, NTP time, UI |
 | [firmware/spike/](firmware/spike/) | Bring-up experiments, one folder each (for example, square waves 90° apart, blanking pattern) |
-| [hardware/controller/](hardware/controller/) | Controller board: Pico 2 W, DS3231, encoder, logic buffer, 2×5 interface header |
+| [hardware/controller/](hardware/controller/) | Controller board: Pico 2 W, 74HCT541 buffers to 5 V logic, encoder and I2C headers, 2×10 link to the circle generator |
 | [hardware/circle-generator/](hardware/circle-generator/) | Circle generator: bandpass filters, shape mux, multiplying/position DACs, output stage, spot killer |
 | [hardware/power/](hardware/power/) | Power board: USB-C 5 V in, ±14.5 V for the circle generator |
 | [hardware/tube-board/](hardware/tube-board/) | Later: CRT, HV supply, deflection and blanking amplifiers. Not started |
