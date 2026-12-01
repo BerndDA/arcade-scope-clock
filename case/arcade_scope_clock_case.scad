@@ -89,7 +89,11 @@ CAP_Y1 = min(BASE_Y1 - 4 - (ACRYLIC_BASE ? 2 : 0), max(SOCKET_END + 30, GROMMET[
 
 TUBE_R = TUBE_FACE_D / 2;
 TUBE_Z = BASE_H + SADDLE_LIFT + TUBE_R;                                  // tube axis height
-SADDLES = [[TUBE_FACE_Y + 18, TUBE_R],                                   // [y, radius]: front at the face,
+// tube radius d mm behind the face: rim, then the funnel narrowing linearly to the neck
+function tube_r_at(d) = d <= TUBE_CYL_L ? TUBE_R
+    : TUBE_R - (TUBE_R - TUBE_NECK_D / 2) * min(1, (d - TUBE_CYL_L) / TUBE_FUNNEL_L);
+FRONT_SADDLE_D = 18;     // the DG7-32's rim is only 10 mm: the front saddle holds the funnel, inside the base
+SADDLES = [[TUBE_FACE_Y + FRONT_SADDLE_D, tube_r_at(FRONT_SADDLE_D)],    // [y, radius]: front on the funnel,
            [TUBE_FACE_Y + TUBE_CYL_L + TUBE_FUNNEL_L + 32, TUBE_NECK_D / 2]];   // rear on the neck
 CAP_H = TUBE_Z + max(TUBE_BASE_D, SOCKET_D) / 2 + 8 - BASE_H;           // above the plate
 CAP_NECK_HOLE = TUBE_NECK_D + 6;                                         // with an edge-trim grommet
@@ -169,15 +173,16 @@ module gusset(c) {
 function front_holes() = [[ENC_X, FRONT_Z, "round", ENC_HOLE], [LED_X, FRONT_Z, "round", LED_HOLE]];
 function front_labels() = [["ARCADE SCOPE CLOCK", NAME_X, FRONT_Z, 5.2],
                            ["SET", ENC_X, FRONT_Z - 13, 3.2], ["POWER", LED_X, FRONT_Z - 13, 3.2]];
-function right_holes() = [for (b = BNC) [b[1], BOARD_Z + b[2], "round", BNC_HOLE]];
-function right_labels() = [for (b = BNC) [b[0], b[1], BOARD_Z + b[2] + 11, 5]];
-function left_holes() = [[-USB_C[0], BOARD_Z + USB_C[1], "slot", USB_C_CUT],
+function right_holes() = concat([for (b = BNC) [b[1], BOARD_Z + b[2], "round", BNC_HOLE]],
+                                [[USB_C[0], BOARD_Z + USB_C[1], "slot", USB_C_CUT]]);
+function right_labels() = concat([for (b = BNC) [b[0], b[1], BOARD_Z + b[2] + 11, 5]],
+                                 [["5V", USB_C[0], BOARD_Z + USB_C[1] + USB_C_CUT[1] / 2 + 5, 4.5]]);
+function left_holes() = [[-TB_USB_C[0], BOARD_Z + TB_USB_C[1], "slot", USB_C_CUT],
                          [-PICO_USB[0], BOARD_Z + PICO_USB[1], "slot", PICO_USB_CUT]];
-function left_labels() = [["5V", -USB_C[0], BOARD_Z + USB_C[1] + USB_C_CUT[1] / 2 + 5, 4.5],
+function left_labels() = [["15V", -TB_USB_C[0], BOARD_Z + TB_USB_C[1] + USB_C_CUT[1] / 2 + 5, 4.5],
                           ["USB", -PICO_USB[0], BOARD_Z + PICO_USB[1] + PICO_USB_CUT[1] / 2 + 5, 4.5]];
-function back_holes() = concat([[-TB_USB_C[0], BOARD_Z + TB_USB_C[1], "slot", USB_C_CUT]],
-                               [for (x = [-12 : 8 : 60]) if (abs(x - TB_USB_C[0]) > 12) [-x, FLOOR + 12 + 12.5, "slot", [2.5, 25]]]);   // vents
-function back_labels() = [["15V", -TB_USB_C[0], BOARD_Z + TB_USB_C[1] + USB_C_CUT[1] / 2 + 5, 4.5]];
+function back_holes() = [for (x = [-12 : 8 : 60]) [-x, FLOOR + 12 + 12.5, "slot", [2.5, 25]]];   // vents
+function back_labels() = [];
 
 module wall_holes_2d(holes) {
     for (h = holes) translate([h[0], h[1]])
