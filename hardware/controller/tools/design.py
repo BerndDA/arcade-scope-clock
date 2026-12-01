@@ -36,7 +36,7 @@ COMMENTS = ["Pin assignment and decisions: hardware/controller/tools/design.py"]
 # Nets drawn with KiCad power symbols (power:<name>); all others get net labels.
 POWER_NETS = {"GND", "+5V", "+3V3"}
 
-FP_SOIC20W = "Package_SO:SOIC-20W_7.5x12.8mm_P1.27mm"
+FP_BUF = "Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm"   # SN74HCT541PWR: the SOIC-20 74HCT541D is out of stock at LCSC
 FP_SOD123 = "Diode_SMD:D_SOD-123"
 FP_IDC20 = "Connector_IDC:IDC-Header_2x10_P2.54mm_Vertical"
 FP_HDR4 = "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"
@@ -88,7 +88,7 @@ def buffer(ref, x, y, signals):
         else:
             nets[a] = "GND"
             nets[yo] = None
-    part(ref, "74xx:74HCT541", "74HCT541", FP_SOIC20W, x, y, nets, mpn="74HCT541D")
+    part(ref, "74xx:74HCT541", "74HCT541", FP_BUF, x, y, nets)
 
 
 U2_XY, U3_XY = (78, 26), (78, 72)
@@ -171,14 +171,20 @@ for ref, (x, y), used in (("U2", U2_XY, len(BUF_FAST)), ("U3", U3_XY, len(BUF_SL
     gnd_bus(pts, x - 7, (x - 7, y + 7))
 
 # ---------------------------------------------------------------- JLCPCB part numbers
-# (value, footprint) -> (LCSC, MPN). From memory of JLC's basic library: CHECK before
-# ordering (stock and basic/extended status change).
+# Checked against jlcsearch.tscircuit.com and lcsc.com on 2026-12-01. JLC basic parts
+# where there are any; the 0.1 % resistors and C0G caps are extended parts. THT parts
+# are hand-fitted (cheaper than JLC's THT assembly): their order numbers are in the MPN.
 JLC = {
-    ("10k", FP_R0603): ("C25804", "0603WAF1002T5E"),
-    ("4.7k", FP_R0603): ("C23162", "0603WAF4701T5E"),
-    ("33", FP_R0603): ("C23140", "0603WAF330JT5E"),
-    ("100nF", FP_C0603): ("C14663", "CC0603KRX7R9BB104"),
-    ("10nF", FP_C0603): ("C57112", "CC0603KRX7R9BB103"),
-    ("10uF", FP_C0805): ("C15850", "CL21A106KAYNNNE"),
+    ('100nF', 'Capacitor_SMD:C_0603_1608Metric'): ('C14663', 'CC0603KRX7R9BB104'),
+    ('10k', 'Resistor_SMD:R_0603_1608Metric'): ('C25804', '0603WAF1002T5E'),
+    ('10nF', 'Capacitor_SMD:C_0603_1608Metric'): ('C57112', '0603B103K500NT'),
+    ('10uF', 'Capacitor_SMD:C_0805_2012Metric'): ('C15850', 'CL21A106KAYNNNE'),
+    ('33', 'Resistor_SMD:R_0603_1608Metric'): ('C23140', '0603WAF330JT5E'),
+    ('4.7k', 'Resistor_SMD:R_0603_1608Metric'): ('C23162', '0603WAF4701T5E'),
 }
-finish(jlc=JLC)
+BY_REF = {
+    'U2': ('C436096', 'SN74HCT541PWR'),
+    'U3': ('C436096', 'SN74HCT541PWR'),
+    'D1': ('C8598', 'B5819W'),
+}
+finish(jlc=JLC, by_ref=BY_REF)

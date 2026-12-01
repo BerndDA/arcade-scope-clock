@@ -57,13 +57,17 @@ def TP(ref, net, x, y, fp=FP_TP, value=None):
     part(ref, "Connector:TestPoint", value or net, fp, x, y, {"1": net})
 
 
-def finish(jlc=None, not_in_bom=()):
-    """Fill in LCSC/MPN from jlc {(value, footprint): (lcsc, mpn)} and mark BOM exclusions.
+def finish(jlc=None, not_in_bom=(), by_ref=None):
+    """Fill in LCSC/MPN and mark BOM exclusions.
 
-    Test pads are never in the BOM. Check jlc entries against JLC's parts library and note
-    the date: stock and basic/extended status change.
+    jlc: {(value, footprint): (lcsc, mpn)} for passives; by_ref: {ref: (lcsc, mpn)} for
+    the other parts (overrides anything given in part()). A part with no LCSC number is
+    left for hand assembly (export_fab.py lists it). Test pads are never in the BOM.
+    Note the date the numbers were checked: stock and basic/extended status change.
     """
     for p in PARTS:
+        if by_ref and p["ref"] in by_ref:
+            p["lcsc"], p["mpn"] = by_ref[p["ref"]]
         if jlc and not p["lcsc"] and (p["value"], p["footprint"]) in jlc:
             p["lcsc"], mpn = jlc[(p["value"], p["footprint"])]
             p["mpn"] = p["mpn"] or mpn

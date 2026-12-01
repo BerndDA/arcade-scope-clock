@@ -131,9 +131,42 @@ PWR_FLAGS = {
 }
 
 # ---------------------------------------------------------------- JLCPCB part numbers
-# (value, footprint) -> (LCSC, MPN). From memory, NOT checked: verify before ordering.
+# Checked against jlcsearch.tscircuit.com and lcsc.com on 2026-12-01. JLC basic parts
+# where there are any; the 0.1 % resistors and C0G caps are extended parts. THT parts
+# are hand-fitted (cheaper than JLC's THT assembly): their order numbers are in the MPN.
 JLC = {
-    ("100nF", FP_C0603): ("C14663", "CC0603KRX7R9BB104"),
-    ("5.1k", FP_R0603): ("C23186", "0603WAF5101T5E"),
+    ('1.24M 1%', 'Resistor_SMD:R_0603_1608Metric'): ('C322050', 'RS-03L1244FT'),
+    ('100R', 'Resistor_SMD:R_0603_1608Metric'): ('C22775', '0603WAF1000T5E'),
+    ('100nF', 'Capacitor_SMD:C_0603_1608Metric'): ('C14663', 'CC0603KRX7R9BB104'),
+    ('105k 1%', 'Resistor_SMD:R_0603_1608Metric'): ('C3016070', 'SCR0603F105K'),
+    ('10nF', 'Capacitor_SMD:C_0603_1608Metric'): ('C57112', '0603B103K500NT'),
+    ('10uF 50V', 'Capacitor_SMD:C_1206_3216Metric'): ('C13585', 'CL31A106KBHNNNE'),
+    ('2.2k', 'Resistor_SMD:R_0603_1608Metric'): ('C4190', '0603WAF2201T5E'),
+    ('220nF', 'Capacitor_SMD:C_0603_1608Metric'): ('C21120', 'CL10B224KA8NNNC'),
+    ('22uF 25V', 'Capacitor_SMD:C_1206_3216Metric'): ('C12891', 'CL31A226KAHNNNE'),
+    ('22uF', 'Capacitor_SMD:C_1206_3216Metric'): ('C12891', 'CL31A226KAHNNNE'),
+    ('4.7nF C0G', 'Capacitor_SMD:C_0603_1608Metric'): ('C3904926', 'C0603C472J5GACAUTO'),
+    ('4.7uF 10V', 'Capacitor_SMD:C_0805_2012Metric'): ('C1779', 'CL21A475KAQNNNE'),
+    ('5.1k', 'Resistor_SMD:R_0603_1608Metric'): ('C23186', '0603WAF5101T5E'),
+    ('5.6pF C0G', 'Capacitor_SMD:C_0603_1608Metric'): ('C1674', '0603CG5R6C500NT'),
+    ('6.8pF C0G', 'Capacitor_SMD:C_0603_1608Metric'): ('C1679', '0603CG6R8C500NT'),
+    ('86.6k 1%', 'Resistor_SMD:R_0603_1608Metric'): ('C304789', 'RS-03K8662FT'),
+    ('953k 1%', 'Resistor_SMD:R_0603_1608Metric'): ('C322033', 'RS-03K9533FT'),
 }
-finish(jlc=JLC)
+BY_REF = {
+    'J1': ('C165948', 'TYPE-C-31-M-12'),
+    'F1': ('C71465', 'nSMD110'),
+    'D1': ('C2688145', 'SMF5.0A'),
+    'D4': ('C2986011', '19-21SYGC/S530-E2/4T'),
+    'U1': ('C87663', 'TPS65131RGER'),
+    'L1': ('C18222028', 'MNR4030T4R7MT'),
+    'L2': ('C18222028', 'MNR4030T4R7MT'),
+    'D2': ('C8598', 'B5819W'),
+    'D3': ('C8598', 'B5819W'),
+    'L3': ('C304184', 'CMI322513X100KT'),
+    'L4': ('C304184', 'CMI322513X100KT'),
+    'C17': ('C7469965', 'FVH025ADA470M0654'),
+    'C18': ('C7469965', 'FVH025ADA470M0654'),
+    'J2': ('', 'JST B5B-XH-A (LCSC C157991)'),
+}
+finish(jlc=JLC, by_ref=BY_REF)
