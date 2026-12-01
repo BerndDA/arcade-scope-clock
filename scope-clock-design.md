@@ -66,6 +66,8 @@ A Raspberry Pi Pico 2 W replaces Clock II's two AVRs: its PIO state machines pro
 
 **No RTC.** NTP sets the time whenever Wi-Fi is up, and syncing every hour hides the crystal's drift of a few seconds a day. Without network (for example right after a power cut, while the router boots), the clock shows "--:--" until the first sync. An I2C header is on the board, so a DS3231 module or a light sensor for night dimming can be added later.
 
+**Expansion header.** The physical controls aren't final yet, so a 2×8 header (J4) carries every free GPIO: GP0, GP1, GP9, GP13, GP20–22 and GP26–28 (the last three also analog), plus 2× 3V3 and 4× GND. That's enough for two more encoders and four buttons. Use the Pico's internal pull-ups and debounce in firmware. For more, an I/O expander goes on the I2C header.
+
 **Link to the circle generator.** A 2×10 IDC ribbon carries 11 signals: the sine and cosine square waves, SYNC, BLANK, LDAC, SPI clock and data, two DAC chip selects and two mux selects. It also carries +5 V from the generator's supply, which powers the Pico through a Schottky diode into VSYS. The signals leave the controller as 5 V logic through 74HCT541 buffers, because the generator's DACs run at 5 V (the MCP4922 needs 3.5 V for a high), and each has a 33 Ω series resistor. Wire order equals pin order, with a ground wire beside every fast signal. Pin assignment and pinout: `hardware/controller/tools/design.py`.
 
 Budget: at a 50 Hz refresh you get about 640 orbits per frame. That's plenty for six digits, a date line and an analog face.
@@ -78,6 +80,7 @@ Budget: at a 50 Hz refresh you get about 640 orbits per frame. That's plenty for
 | 2×10 IDC header + ribbon | 1 | To the circle generator, also brings +5 V |
 | B5819W Schottky diode | 1 | +5 V from the generator into VSYS |
 | 1×4 pin header | 1 | I2C, optional (DS3231 module or light sensor) |
+| 2×8 pin header, 2.54 mm | 1 | Expansion: free GPIOs for future controls |
 
 ## Circle generator board
 
