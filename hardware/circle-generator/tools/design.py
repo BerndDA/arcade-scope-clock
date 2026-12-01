@@ -24,8 +24,8 @@ Values, following Oscilloscope Clock II's analog card (s2_analogue2, 2012) and a
   Third harmonic after the filter: about -44 dB.
 - Both filters have a tuning trimmer (as in Clock II); they're the only trimmers. Sine/
   cosine amplitude match, size and centre are calibrated in firmware.
-- OPA1678 (16 MHz) everywhere; OPA1612 (40 MHz, same pinout) is the upgrade for the two
-  filters if their Q drifts with temperature.
+- OPA1655 (single, 56 MHz) for the two filters, one per channel: the PCB lays out both
+  filter channels as identical copies (placement.py). OPA1678 (dual, 16 MHz) elsewhere.
 - Clock II uses one AD7304 (quad 8-bit, voltage output) for size and position. Here: AD5415
   (2x 12-bit, current output, VREF +-10 V) for size, MCP4922 (2x 12-bit) for position;
   both load on SPI and update together on LDAC (low = update).
@@ -183,8 +183,22 @@ def bandpass(sig, x, y):
 
 bandpass("SIN", 100, 20)
 bandpass("COS", 100, 44)
-# U7: A = sine filter, B = cosine filter
-opamp("U7", (148, 22), (148, 46), (140, 56), ("SIN_A", "SIN_INV", "GND"), ("COS_A", "COS_INV", "GND"))
+# Filter op-amps: two single OPA1655 (56 MHz: ~1800x open-loop gain at 31 kHz, above the
+# 2 Q^2 ~ 800 a Q-20 bandpass wants), so both filter channels have identical footprints
+# and the PCB can carry them as exact copies. U7 = sine; U18 (cosine) is at the end of
+# this file to keep the reference numbering.
+FP_OPA1655 = FP_SOIC8
+
+
+def opamp1(ref, xy, out, minus, plus):
+    part(ref, "Amplifier_Operational:OPA1655D", "OPA1655", FP_OPA1655, *xy,
+         {"6": out, "2": minus, "3": plus, "7": "+12V", "4": "-12V", "1": None, "5": None, "8": None},
+         mpn="OPA1655DR")
+    c("100nF", xy[0] - 8, xy[1] + 8, "+12V")
+    c("100nF", xy[0] - 4, xy[1] + 8, "GND", "-12V")
+
+
+opamp1("U7", (148, 22), "SIN_A", "SIN_INV", "GND")
 NOTES += [("Only trimmers on the board: RV1/RV2 tune each filter to 31.25 kHz (phase)", 96, 60)]
 
 # ================================================================ mux, size DACs  (x 164-232, y 6-96)
@@ -297,6 +311,8 @@ for i, net in enumerate(("SIN_A", "COS_A", "NSIN_A", "X_REF", "Y_REF", "GND", "G
     TP(nref("TP"), net, 82 + 4 * i, 132)
 for i in range(4):
     part(nref("H"), "Mechanical:MountingHole", "M3", "MountingHole:MountingHole_3.2mm_M3", 82 + 4 * i, 150, {})
+
+opamp1("U18", (148, 46), "COS_A", "COS_INV", "GND")
 
 PWR_FLAGS = {
     "GND": (8 * G, 22 * G),
