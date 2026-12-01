@@ -31,11 +31,12 @@ LAYERS = ",".join(["F.Cu", *INNER, "B.Cu", "F.Paste", "B.Paste", "F.Silkscreen",
 
 # JLC's assembly models don't all share KiCad's zero orientation. CPL rotation =
 # KiCad rotation + offset, by footprint name (first match wins). Offsets as in the
-# kicad-jlcpcb-tools rotation table; the SOIC one is confirmed by JLC's preview of the
-# circle generator (pin-1 dot bottom left without it). Per-board fixes for single parts:
+# kicad-jlcpcb-tools rotation table; SOIC (270) and SOT-89 (0) are confirmed by JLC's
+# preview of the circle generator. Per-board fixes for single parts:
 # placement.JLC_ROTATION = {ref: extra degrees}. Check every board in JLC's preview.
 JLC_ROTATIONS = [
-    (r"^SOT-223", 180), (r"^SOT-23", 180), (r"^SOT-89", 180), (r"^SOT-353", 180),
+    (r"^SOT-89", 0),      # JLC preview: 180 put the tab on the wrong side (KiCad: pins left, tab right)
+    (r"^SOT-223", 180), (r"^SOT-23", 180), (r"^SOT-353", 180),
     (r"^SOIC-", 270), (r"^SOP-", 270), (r"^TSSOP-", 270), (r"^SSOP-", 270), (r"^MSOP-", 270),
     (r"^VSSOP-", 270), (r"^(V|W)?QFN-", 270), (r"^DFN-", 270), (r"^(L|T)QFP-", 270),
     (r"^CP_Elec_", 180), (r"^CP_EIA-", 180),
