@@ -1,14 +1,33 @@
 # Case
 
-3D-printed enclosure, made the same way as the matter_bridge cases (`~/matter_bridge/hardware/enocean-bridge-pcb/case/`):
+The case follows **concept B long** (below): the CRT on two clear saddles on top of a low 3D-printed base that holds all four boards under a clear top plate, with a clear cap over the tube's socket end.
 
-- `scope_clock_case.scad`: OpenSCAD, parametric. Choose a part with `-D 'part="..."'`; `"assembly"` is the preview.
-- `tools/export_case.sh`: writes all STLs and preview PNGs into this folder.
-- `tools/render_case.sh` + `render_case.py`: photo-style renders in Blender (Cycles), using the OpenSCAD STLs and the KiCad 3D exports (`.glb`) of the boards.
+![Case assembly](export/assembly.png)
 
-The case for the scope phase holds the controller and circle generator. It has BNC outputs (X, Y, Z) to the scope, the 2×5 interface header, the encoder and the power input. Board positions come from each board's `placement.py`, so keep the two in step.
+**The tube is a placeholder** (a generic 3-inch electrostatic CRT: 76 mm face, about 210 mm long). Set the `TUBE_*` values in the .scad from the chosen tube's datasheet before ordering; the saddles, the cap and the grommet follow from them.
 
-The tube-phase enclosure (CRT, mu-metal shield, enclosed HV section, earthed chassis) is a separate design. It comes later, together with [../hardware/tube-board/](../hardware/tube-board/).
+| File | What |
+| --- | --- |
+| [arcade_scope_clock_case.scad](arcade_scope_clock_case.scad) | The case, parametric. `-D 'part="..."'` picks a part; `"assembly"` (default) is the preview |
+| [case_layout.scad](case_layout.scad) | Board positions, mounting holes and connector heights, generated from the KiCad boards by `tools/case_layout.py` (don't edit) |
+| [tools/export_case.sh](tools/export_case.sh) | Regenerates the layout, then writes everything below into `export/` |
+| [export/base.stl](export/base.stl) | Base, 3D print: PETG or ASA (not PLA: the tube gets warm), 4 walls, 20 % infill, no supports |
+| [export/laser-3mm.dxf](export/laser-3mm.dxf) (.svg) | Top plate and the five HV cap panels, 3 mm clear acrylic |
+| [export/laser-6mm.dxf](export/laser-6mm.dxf) (.svg) | The two tube saddles, 6 mm clear acrylic |
+
+**The base** (216 × 247 × 55 mm) fits a 256 mm print bed, for example a Bambu X1/P1. It has:
+- printed standoffs with M3 heat-set inserts under every board, so the boards screw straight in
+- a ledge with corner blocks for the top plate (4 × M3 into inserts)
+- the encoder (M7 bushing), the power LED and the engraved name on the front
+- X/Y/Z BNC holes on the right (the board's bulkhead BNCs, with nuts)
+- USB-C 5 V and the Pico's micro-USB (flashing without opening the case) on the left
+- vent slots behind the tube board, and recesses for stick-on rubber feet
+
+**The acrylic parts**: the saddles stand in slots in the top plate (tabs, glued with acrylic cement); the front saddle has two slots for a hook-and-loop strap over the tube. The HV cap is a glued 5-panel box whose side tabs sit in slots in the plate; its front has the hole for the tube's neck (fit a rubber edge trim), and the socket wires go down through a grommet in the plate to the tube board. Put an HV warning sticker on the cap.
+
+**Ordering in Europe**: the base from any 3D-print service (Craftcloud compares many; JLC3DP can ride along with a PCB order) or your own printer; the DXFs go to a laser-cutting service (Formulor in Berlin, Sculpteo) or an acrylic cut-to-size shop that cuts from DXF.
+
+**Not decided yet**: the tube (all `TUBE_*` values), the tube board (a 120 × 90 mm stand-in with 4 M3 holes; its real outline and holes go into `tools/case_layout.py`), the encoder and LED part numbers (hole sizes), and the BNC bulkhead thread (`BNC_HOLE`; check the Amphenol datasheet).
 
 ## Layout concepts with the tube
 
