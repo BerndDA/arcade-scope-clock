@@ -39,15 +39,15 @@ SYMBOLS = [
                None, ("21", "GND", "power_in")],
     ),
     dict(
-        name="ISO_DCDC_SIP4",
+        name="ISO_DCDC_SIP6",
         ref="PS",
-        footprint="Converter_DCDC:Converter_DCDC_Murata_MEE3SxxxxSC_THT",
-        datasheet="https://www.murata.com/products/productdata/8807029325854/kdc-mee3.pdf",
-        description="Isolated DC-DC converter module, SIP-4 (Murata MEE3S / MEE1S pinout): "
-                    "1 -Vin, 2 +Vin, 3 -Vout, 4 +Vout. Keep a board slot between pins 2 and 3",
+        footprint="ScopeClock:Converter_DCDC_EVISUN_B_S-3WR2_SIP",
+        datasheet="https://www.lcsc.com/datasheet/C22388247.pdf",
+        description="Isolated 3 W DC-DC module, SIP 19.65 mm (EVISUN / Mornsun B_S-3WR2 pinout): "
+                    "1 +Vin, 2 GND, 4 0V, 6 +Vo; pins 3 and 5 absent. Keep a board slot between pins 2 and 4",
         width=10,
-        left=[("2", "+VIN", "power_in"), None, ("1", "-VIN", "power_in")],
-        right=[("4", "+VOUT", "power_out"), None, ("3", "-VOUT", "power_out")],
+        left=[("1", "+VIN", "power_in"), None, ("2", "GND", "power_in")],
+        right=[("6", "+VO", "power_out"), None, ("4", "0V", "power_out")],
     ),
     dict(
         name="DAC8812",

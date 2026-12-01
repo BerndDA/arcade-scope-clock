@@ -59,7 +59,7 @@ DRU = """(version 1)
   (condition "(A.memberOfFootprint('J4') && B.memberOfFootprint('J4')) || (A.memberOfFootprint('Q2') && B.memberOfFootprint('Q2')) || (A.memberOfFootprint('Q6') && B.memberOfFootprint('Q6')) || (A.memberOfFootprint('Q7') && B.memberOfFootprint('Q7')) || (A.memberOfFootprint('Q10') && B.memberOfFootprint('Q10')) || (A.memberOfFootprint('Q11') && B.memberOfFootprint('Q11'))"))
 """
 
-SLOT = (66.4 + DX, 47.5 + ROW2, 67.2 + DX, 70.0 + ROW2)       # isolation slot: opto input | output, on towards PS1
+SLOT = (66.4 + DX, 47.5 + ROW2, 67.2 + DX, 86.0)       # isolation slot: opto input | output, on towards PS1
 K_AREA = (67.6 + DX, 42.0 + ROW2, BOARD_W, BOARD_H)       # cathode side: K pour
 PUMP_AREA = (62.0 + DX, 0.0, BOARD_W, 42.0)         # charge pumps: no pour
 STITCH_EXCLUDE = [K_AREA, PUMP_AREA]
@@ -171,6 +171,12 @@ for _ref, (_x, _y, _r, _s) in list(PLACE.items()):
         PLACE[_ref] = (_x, _y + ROW2, _r, _s)
 PLACE["H3"] = (3.5, BOARD_H - 3.5, 0, "F")
 PLACE["H4"] = (BOARD_W - 3.5, BOARD_H - 3.5, 0, "F")
+# PS1 (B1509S-3WR2, pins 1 2 | 4 6): the gap between pins 2 and 4 on the slot line, the body
+# (6.1 mm below the pin row) over the slot's lower end; the heater buck and LDO make room
+PLACE["PS1"] = ((SLOT[0] + SLOT[2]) / 2 - 2 * 2.54, 81.0, 0, "F")
+for _ref in ("U4", "C23", "L2", "C24", "R21", "R22", "U5", "C25", "C26"):
+    _x, _y, _r, _s = PLACE[_ref]
+    PLACE[_ref] = (_x + 4.0, _y, _r, _s)
 PLACE["C19"] = (69.0 + DX, 46.0, 180, "F")      # cathode filter: K pad in the K area, GND pad in the corridor
 
 # render_placement.py colours

@@ -159,29 +159,29 @@
 		)
 		(embedded_fonts no)
 	)
-	(symbol "ISO_DCDC_SIP4"
+	(symbol "ISO_DCDC_SIP6"
 		(pin_names (offset 1.016))
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(property "Reference" "PS" (at -12.7 6.35 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Value" "ISO_DCDC_SIP4"
+		(property "Value" "ISO_DCDC_SIP6"
 			(at -12.7 -6.35 0)
 			(effects (font (size 1.27 1.27)) (justify left))
 		)
-		(property "Footprint" "Converter_DCDC:Converter_DCDC_Murata_MEE3SxxxxSC_THT"
+		(property "Footprint" "ScopeClock:Converter_DCDC_EVISUN_B_S-3WR2_SIP"
 			(at 0 0 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Datasheet" "https://www.murata.com/products/productdata/8807029325854/kdc-mee3.pdf"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/C22388247.pdf"
 			(at 0 0 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Description" "Isolated DC-DC converter module, SIP-4 (Murata MEE3S / MEE1S pinout): 1 -Vin, 2 +Vin, 3 -Vout, 4 +Vout. Keep a board slot between pins 2 and 3"
+		(property "Description" "Isolated 3 W DC-DC module, SIP 19.65 mm (EVISUN / Mornsun B_S-3WR2 pinout): 1 +Vin, 2 GND, 4 0V, 6 +Vo; pins 3 and 5 absent. Keep a board slot between pins 2 and 4"
 			(at 0 0 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(symbol "ISO_DCDC_SIP4_0_1"
+		(symbol "ISO_DCDC_SIP6_0_1"
 			(rectangle
 				(start -12.7 5.08)
 				(end 12.7 -5.08)
@@ -189,30 +189,30 @@
 				(fill (type background))
 			)
 		)
-		(symbol "ISO_DCDC_SIP4_1_1"
+		(symbol "ISO_DCDC_SIP6_1_1"
 			(pin power_in line
 				(at -15.24 2.54 0)
 				(length 2.54)
 				(name "+VIN" (effects (font (size 1.27 1.27))))
-				(number "2" (effects (font (size 1.27 1.27))))
+				(number "1" (effects (font (size 1.27 1.27))))
 			)
 			(pin power_in line
 				(at -15.24 -2.54 0)
 				(length 2.54)
-				(name "-VIN" (effects (font (size 1.27 1.27))))
-				(number "1" (effects (font (size 1.27 1.27))))
+				(name "GND" (effects (font (size 1.27 1.27))))
+				(number "2" (effects (font (size 1.27 1.27))))
 			)
 			(pin power_out line
 				(at 15.24 2.54 180)
 				(length 2.54)
-				(name "+VOUT" (effects (font (size 1.27 1.27))))
-				(number "4" (effects (font (size 1.27 1.27))))
+				(name "+VO" (effects (font (size 1.27 1.27))))
+				(number "6" (effects (font (size 1.27 1.27))))
 			)
 			(pin power_out line
 				(at 15.24 -2.54 180)
 				(length 2.54)
-				(name "-VOUT" (effects (font (size 1.27 1.27))))
-				(number "3" (effects (font (size 1.27 1.27))))
+				(name "0V" (effects (font (size 1.27 1.27))))
+				(number "4" (effects (font (size 1.27 1.27))))
 			)
 		)
 		(embedded_fonts no)

@@ -29,8 +29,9 @@ caps are stacked (N1-GND, N2-N1, N3-N2), so each sees ~255 V.
 - Focus g3: divider GND - 2 x 1M - 1M trimmer - K: 0 to ~160 V above the cathode
   (datasheet: 0-120 V).
 
-Cathode side (everything referenced to K, about -490 V): Murata MEE3S1509SC-type isolated
-module (15 V in, 9 V out, 3 W, 1 kV isolation, hand-fitted) makes V9K.
+Cathode side (everything referenced to K, about -490 V): EVISUN B1509S-3WR2 isolated module
+(LCSC C22388247: 15 V in, 9 V / 333 mA out, 3 W unregulated, 1500 V DC isolation for 1 min,
+SIP pins 1 / 2 | 4 / 6, hand-fitted) makes V9K.
 - Heater 6.1 V / 0.3 A: TPS54202H buck from V9K, 15 uH, FB 47k / 5.1k (0.596 V x 10.2).
   Heater at cathode potential (heater-cathode max 125 V).
 - +5 V (V5K): HT7550 LDO for the opto and the grid driver.
@@ -193,8 +194,8 @@ R("R19", "1M", 98, 52, "G_NEG", "N3", fp=FP_R1206)
 C("C20", "100nF 1kV", 104, 46, "K", "G_NEG", fp=FP_C1KV)
 
 # ================================================================ cathode side (at K)
-part("PS1", "ScopeClock:ISO_DCDC_SIP4", "MEE3S1509SC", "Converter_DCDC:Converter_DCDC_Murata_MEE3SxxxxSC_THT",
-     58, 68, {"2": "VIN15", "1": "GND", "4": "V9K", "3": "K"})
+part("PS1", "ScopeClock:ISO_DCDC_SIP6", "B1509S-3WR2", "ScopeClock:Converter_DCDC_EVISUN_B_S-3WR2_SIP",
+     58, 68, {"1": "VIN15", "2": "GND", "6": "V9K", "4": "K"})
 C("C21", "1uF 50V", 50, 74, "VIN15")
 C("C22", "10uF 50V", 66, 74, "V9K", "K", fp=FP_C1206)
 # heater buck, 9 V -> 6.1 V
@@ -289,8 +290,9 @@ PWR_FLAGS = {
 
 # ---------------------------------------------------------------- JLCPCB part numbers
 # Checked against jlcsearch.tscircuit.com on 2026-12-02 (stock and basic/extended change:
-# check at upload). The MC34063 wasn't in that index: its LCSC number is still to be filled
-# in. THT parts are hand-fitted: order numbers in the MPN.
+# check at upload). MC34063ADR2G (C32078) and the TWGMC HT7550 (C5279053, SOT-23: 1 GND,
+# 2 VOUT, 3 VIN, as the XC6206 symbol) checked on LCSC. THT parts are hand-fitted: order
+# numbers in the MPN.
 JLC = {
     ('5.1k', FP_R0603): ('C23186', '0603WAF5101T5E'),
     ('56k', FP_R0603): ('C23206', '0603WAF5602T5E'),
@@ -325,13 +327,13 @@ BY_REF = {
     'U1': ('C3975094', 'CH224D'),
     'D2': ('C2986011', '19-21SYGC/S530-E2/4T'),
     'U2': ('C69601', 'L78L12ACUTR'),
-    'U3': ('', 'MC34063ADR (SOIC-8): LCSC number to confirm'),
+    'U3': ('C32078', 'MC34063ADR2G'),
     'Q1': ('C7420354', 'MMBT3906'),
     'Q2': ('C5386', 'FQD2N60CTM'),
     'L1': ('C10145', 'SMDRH104R-221MT'),
     'D3': ('C412437', 'US1M'),
     'D10': ('C362293', 'BZD27C120P'),
-    'PS1': ('', 'Murata MEE3S1509SC (15 V -> 9 V, 3 W, 1 kV), or equivalent SIP-4'),
+    'PS1': ('', 'EVISUN B1509S-3WR2, 15 V -> 9 V 3 W isolated, SIP (LCSC C22388247)'),
     'U4': ('C527684', 'TPS54202HDDCR'),
     'L2': ('C6364795', 'ANR4020T150M'),
     'U5': ('C5279053', 'HT7550'),

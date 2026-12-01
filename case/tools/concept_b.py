@@ -7,10 +7,10 @@ Inputs in the work folder given after `--`: conn.json (hardware/tools/connectors
 Writes <name>.png (3/4 front view) and <name>-inside.png (top plate off), where <name> is
 concept-b (VARIANT=wide, the default) or concept-b-long (VARIANT=long).
 
-Still a concept: the controller, circle generator and power board are the real KiCad models,
-placed as in the system model (controller left of the circle generator, power board behind
-it). The tube board is a stand-in (120 x 90 mm, typical HV parts), the CRT a generic 3-inch
-electrostatic tube (76 mm face, 200 mm long). Scene units are mm, x right, y back, z up.
+The boards are the real KiCad models. In the long variant all four are placed as in
+case/case_layout.scad (the tube board turned so its USB-C goes through the back wall); the
+wide variant still has a 120 x 90 mm tube board stand-in. The CRT has the DG7-32's datasheet
+sizes (71 mm face, 159 mm long). Scene units are mm, x right, y back, z up.
 """
 import json
 import math
@@ -35,7 +35,8 @@ V = {
                  x0=-126.0, y0=-8.0, y1=189.0, tb=(-58.0, 92.0, 0, (108.0, 10.0), 0.0), face_y=-30.0,
                  enc_x=-62.0, led_x=-100.0, name_x=72.0, out="concept-b",
                  front=((-430, -560, 330), (5, 70, 55), 70), inside=((-200, -330, 640), (0, 85, 5), 58)),
-    "long": dict(place={"controller": (-101.0, 4.0, -90), "power": (-101.0, 94.0, 0), "circle-generator": (-37.0, 2.0, 0)},
+    "long": dict(place={"controller": (-101.0, 4.0, -90), "power": (-101.0, 94.0, 0), "circle-generator": (-37.0, 2.0, 0),
+                        "tube-board": (-20.0, 105.0, -90)},          # the real tube board, as in case_layout.py
                  x0=None, y0=-6.0, y1=241.0, tb=(-20.0, 105.0, 90, (16.0, 6.0), 8.0), face_y=-12.0,
                  enc_x=-55.0, led_x=-85.0, name_x=64.0, out="concept-b-long",
                  front=((-470, -520, 340), (0, 100, 55), 70), inside=((-230, -300, 680), (0, 112, 5), 56)),
@@ -51,7 +52,11 @@ BASE_Y0, BASE_Y1 = V["y0"], V["y1"]
 # and how far the bulk caps move back to make room for it (both in the board's own frame)
 TB = V["tb"]
 TUBE_X, TUBE_FACE_Y = 0.0, V["face_y"]
-TUBE_Z = BASE_H + 14.0 + 38.0            # tube axis: plate + saddle + face radius
+REAL_TB = "tube-board" in PLACE          # long: the routed tube board; wide: the old stand-in
+# DG7-32 (datasheet maxima): face 71 mm, rim 10, funnel 55, neck 38 mm x 76, base 18
+FACE_R, NECK_R, RIM_L, FUNNEL_L, NECK_L = 35.5, 19.0, 10.0, 55.0, 76.0
+TUBE_Z = BASE_H + 14.0 + FACE_R          # tube axis: plate + saddle + face radius
+GROMMET_XY = (-4.0, 167.0)               # case/case_layout.scad (long variant)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -305,7 +310,8 @@ for name, (wx, wy, turn) in PLACE.items():
     w_, h_ = CONN[name]["w"], CONN[name]["h"]
     holder.location = {0: (wx, wy, BOARD_Z), 90: (wx + h_, wy, BOARD_Z), -90: (wx, wy + w_, BOARD_Z)}[turn]
     holder.rotation_euler = (0, 0, math.radians(turn))
-    grab({"controller": "Controller", "power": "Power board", "circle-generator": "Circle generator"}[name])
+    grab({"controller": "Controller", "power": "Power board", "circle-generator": "Circle generator",
+          "tube-board": "Tube board"}[name])
     bpy.context.view_layer.update()
     chunks = []
     for o in parts:
@@ -395,6 +401,13 @@ usb_y, usb_z = part("power", "J1").y, BOARD_Z + 1.6 + 1.6
 box(BASE_X0 - 0.3, usb_y - 6, usb_z - 2.8, BASE_X0 + 0.5, usb_y + 6, usb_z + 2.8, M["plug"], bevel=1.4)
 box(BASE_X0 - 0.4, usb_y - 4.3, usb_z - 1.5, BASE_X0 + 0.5, usb_y + 4.3, usb_z + 1.5, M["nickel"], bevel=1.0)
 text("5V", (BASE_X0 - 0.05, usb_y, usb_z + 10), 4.5, M["silk"], rot=(math.radians(90), 0, math.radians(-90)), bold=True, depth=0.15)
+# back: the tube board's USB-C (15 V PD) through the wall
+if REAL_TB:
+    tusb = part("tube-board", "J1")
+    tz_usb = BOARD_Z + 1.6 + 1.6
+    box(tusb.x - 6, BASE_Y1 - 0.5, tz_usb - 2.8, tusb.x + 6, BASE_Y1 + 0.3, tz_usb + 2.8, M["plug"], bevel=1.4)
+    box(tusb.x - 4.3, BASE_Y1 - 0.5, tz_usb - 1.5, tusb.x + 4.3, BASE_Y1 + 0.4, tz_usb + 1.5, M["nickel"], bevel=1.0)
+    text("15V", (tusb.x, BASE_Y1 + 0.05, tz_usb + 10), 4.5, M["silk"], rot=(math.radians(90), 0, math.radians(180)), bold=True, depth=0.15)
 # the Pico's micro-USB (for firmware), where it ends up next to the left wall
 pico_usb = at("controller", (18.89, 61.5))
 if pico_usb.x - BASE_X0 < 12:
@@ -423,72 +436,75 @@ text("POWER", (led.x, BASE_Y0 - 0.05, led.z - 9), 3.0, M["silk"], depth=0.15)
 
 grab("Front and side panel parts")
 
-# ---------------------------------------------------------------- tube board (stand-in)
-# built in its own frame (lower-left corner at 0, 0), then placed and turned as a group
-tx, ty, tw, td = 0.0, 0.0, 120.0, 90.0
-TB_TURN, TB_HDR, CAPS_DY = TB[2], TB[3], TB[4]
-tz = BOARD_Z
-box(tx, ty, tz, tx + tw, ty + td, tz + 1.6, M["hvmask"], bevel=0.3, name="tube_board")
-for x in (tx + 4, tx + tw - 4):
-    for y in (ty + 4, ty + td - 4):
-        cyl((x, y, FLOOR), (x, y, tz), 2.6, M["brass"], verts=6)
-        cyl((x, y, tz + 1.6), (x, y, tz + 3.2), 2.8, M["nickel"], verts=6)
-s = tz + 1.6
-# HV corner fence (silk) under the socket
-for x0, y0, x1, y1 in ((tx + 40, ty + 50, tx + 116, ty + 50.8), (tx + 40, ty + 50, tx + 40.8, ty + 86)):
-    box(x0, y0, s, x1, y1, s + 0.05, M["warn"])
-text("HV", (tx + 108, ty + 56, s + 0.05), 5, M["warn"], rot=(0, 0, 0), bold=True, depth=0.05)
-# HV transformer (ferrite E core, taped bobbin)
-cx, cy = tx + 72, ty + 70
-box(cx - 13, cy - 10, s, cx + 13, cy + 10, s + 22, M["tape"], bevel=1.0)
-box(cx - 15, cy - 4, s, cx + 15, cy + 4, s + 26, M["ferrite"], bevel=0.4)
-box(cx - 15, cy - 11, s + 22, cx + 15, cy + 11, s + 26, M["ferrite"], bevel=0.4)
-box(cx - 15, cy - 11, s, cx + 15, cy + 11, s + 3, M["ferrite"], bevel=0.4)
-# multiplier: disc caps and diodes along the back
-for i in range(6):
-    x = tx + 50 + i * 10.5
-    o = cyl((x, ty + 82, s + 9), (x, ty + 84.5, s + 9), 5.5, M["disc"])
-    cyl((x - 1, ty + 83, s), (x - 1, ty + 83, s + 4), 0.3, M["pin"])
-    cyl((x + 1, ty + 83, s), (x + 1, ty + 83, s + 4), 0.3, M["pin"])
-    cyl((x + 3, ty + 77, s + 3), (x + 8, ty + 77, s + 3), 1.4, M["black"])
-    box(x + 4.6, ty + 75.5, s + 1.6, x + 5.2, ty + 78.5, s + 4.4, M["silk"])
-# bulk caps, regulators on a heatsink, HV resistor chain, deflection amps, trimmers
-for i, (x, y, r, h) in enumerate(((tx + 10, ty + 14 + CAPS_DY, 6.3, 20), (tx + 24, ty + 14 + CAPS_DY, 6.3, 20),
-                                   (tx + 10, ty + 30 + CAPS_DY, 5, 14), (tx + 22, ty + 30 + CAPS_DY, 5, 14))):
-    cyl((x, y, s), (x, y, s + h), r, M["cap"])
-    cyl((x, y, s + h), (x, y, s + h + 0.3), r - 0.4, M["alu"])
-box(tx + 40, ty + 30, s, tx + 66, ty + 34, s + 24, M["alu"], bevel=0.4)
-for k in range(7):
-    box(tx + 40 + k * 4.2, ty + 34, s, tx + 41.4 + k * 4.2, ty + 44, s + 24, M["alu"])
-for x in (tx + 46, tx + 59):
-    box(x - 5, ty + 26.5, s + 4, x + 5, ty + 30, s + 19, M["ic"])
-for i in range(8):
-    x = tx + 10 + i * 4
-    cyl((x, ty + 48, s + 3), (x, ty + 62, s + 3), 1.3, M["disc"] if i % 2 else M["tape"])
-for x, y in ((tx + 76, ty + 14), (tx + 76, ty + 30), (tx + 96, ty + 14), (tx + 96, ty + 30)):
-    box(x - 5, y - 3.5, s, x + 5, y + 3.5, s + 3.5, M["ic"], bevel=0.3)
-    for k in range(4):
-        for side in (-1, 1):
-            box(x - 4 + k * 2.54, y + side * 3.5, s, x - 3.4 + k * 2.54, y + side * 4.3, s + 2.5, M["pin"])
-for x in (tx + 86, tx + 106):
-    box(x - 4.7, ty + 40 - 4.7, s, x + 4.7, ty + 40 + 4.7, s + 5, M["trim"], bevel=0.5)
-    cyl((x, ty + 40, s + 5), (x, ty + 40, s + 6.2), 2.4, M["white"])
-box(TB_HDR[0] - 10.2, TB_HDR[1] - 4.5, s, TB_HDR[0] + 10.2, TB_HDR[1] + 4.5, s + 9, M["plug"])
+# ---------------------------------------------------------------- tube board (stand-in, wide variant)
+if REAL_TB:
+    s = BOARD_Z + 1.6
+else:
+    # built in its own frame (lower-left corner at 0, 0), then placed and turned as a group
+    tx, ty, tw, td = 0.0, 0.0, 120.0, 90.0
+    TB_TURN, TB_HDR, CAPS_DY = TB[2], TB[3], TB[4]
+    tz = BOARD_Z
+    box(tx, ty, tz, tx + tw, ty + td, tz + 1.6, M["hvmask"], bevel=0.3, name="tube_board")
+    for x in (tx + 4, tx + tw - 4):
+        for y in (ty + 4, ty + td - 4):
+            cyl((x, y, FLOOR), (x, y, tz), 2.6, M["brass"], verts=6)
+            cyl((x, y, tz + 1.6), (x, y, tz + 3.2), 2.8, M["nickel"], verts=6)
+    s = tz + 1.6
+    # HV corner fence (silk) under the socket
+    for x0, y0, x1, y1 in ((tx + 40, ty + 50, tx + 116, ty + 50.8), (tx + 40, ty + 50, tx + 40.8, ty + 86)):
+        box(x0, y0, s, x1, y1, s + 0.05, M["warn"])
+    text("HV", (tx + 108, ty + 56, s + 0.05), 5, M["warn"], rot=(0, 0, 0), bold=True, depth=0.05)
+    # HV transformer (ferrite E core, taped bobbin)
+    cx, cy = tx + 72, ty + 70
+    box(cx - 13, cy - 10, s, cx + 13, cy + 10, s + 22, M["tape"], bevel=1.0)
+    box(cx - 15, cy - 4, s, cx + 15, cy + 4, s + 26, M["ferrite"], bevel=0.4)
+    box(cx - 15, cy - 11, s + 22, cx + 15, cy + 11, s + 26, M["ferrite"], bevel=0.4)
+    box(cx - 15, cy - 11, s, cx + 15, cy + 11, s + 3, M["ferrite"], bevel=0.4)
+    # multiplier: disc caps and diodes along the back
+    for i in range(6):
+        x = tx + 50 + i * 10.5
+        o = cyl((x, ty + 82, s + 9), (x, ty + 84.5, s + 9), 5.5, M["disc"])
+        cyl((x - 1, ty + 83, s), (x - 1, ty + 83, s + 4), 0.3, M["pin"])
+        cyl((x + 1, ty + 83, s), (x + 1, ty + 83, s + 4), 0.3, M["pin"])
+        cyl((x + 3, ty + 77, s + 3), (x + 8, ty + 77, s + 3), 1.4, M["black"])
+        box(x + 4.6, ty + 75.5, s + 1.6, x + 5.2, ty + 78.5, s + 4.4, M["silk"])
+    # bulk caps, regulators on a heatsink, HV resistor chain, deflection amps, trimmers
+    for i, (x, y, r, h) in enumerate(((tx + 10, ty + 14 + CAPS_DY, 6.3, 20), (tx + 24, ty + 14 + CAPS_DY, 6.3, 20),
+                                       (tx + 10, ty + 30 + CAPS_DY, 5, 14), (tx + 22, ty + 30 + CAPS_DY, 5, 14))):
+        cyl((x, y, s), (x, y, s + h), r, M["cap"])
+        cyl((x, y, s + h), (x, y, s + h + 0.3), r - 0.4, M["alu"])
+    box(tx + 40, ty + 30, s, tx + 66, ty + 34, s + 24, M["alu"], bevel=0.4)
+    for k in range(7):
+        box(tx + 40 + k * 4.2, ty + 34, s, tx + 41.4 + k * 4.2, ty + 44, s + 24, M["alu"])
+    for x in (tx + 46, tx + 59):
+        box(x - 5, ty + 26.5, s + 4, x + 5, ty + 30, s + 19, M["ic"])
+    for i in range(8):
+        x = tx + 10 + i * 4
+        cyl((x, ty + 48, s + 3), (x, ty + 62, s + 3), 1.3, M["disc"] if i % 2 else M["tape"])
+    for x, y in ((tx + 76, ty + 14), (tx + 76, ty + 30), (tx + 96, ty + 14), (tx + 96, ty + 30)):
+        box(x - 5, y - 3.5, s, x + 5, y + 3.5, s + 3.5, M["ic"], bevel=0.3)
+        for k in range(4):
+            for side in (-1, 1):
+                box(x - 4 + k * 2.54, y + side * 3.5, s, x - 3.4 + k * 2.54, y + side * 4.3, s + 2.5, M["pin"])
+    for x in (tx + 86, tx + 106):
+        box(x - 4.7, ty + 40 - 4.7, s, x + 4.7, ty + 40 + 4.7, s + 5, M["trim"], bevel=0.5)
+        cyl((x, ty + 40, s + 5), (x, ty + 40, s + 6.2), 2.4, M["white"])
+    box(TB_HDR[0] - 10.2, TB_HDR[1] - 4.5, s, TB_HDR[0] + 10.2, TB_HDR[1] + 4.5, s + 9, M["plug"])
 
-grab("Tube board (stand-in)")
-tb_group = GROUPS[-1]
-tb_group.location = {0: (TB[0], TB[1], 0), 90: (TB[0] + td, TB[1], 0)}[TB_TURN]
-tb_group.rotation_euler = (0, 0, math.radians(TB_TURN))
-bpy.context.view_layer.update()
-
-
-def tbw(u, v, z):
-    """A point on the tube board (its own frame) in scene coordinates."""
-    return tb_group.matrix_world @ Vector((u, v, z))
+    grab("Tube board (stand-in)")
+    tb_group = GROUPS[-1]
+    tb_group.location = {0: (TB[0], TB[1], 0), 90: (TB[0] + td, TB[1], 0)}[TB_TURN]
+    tb_group.rotation_euler = (0, 0, math.radians(TB_TURN))
+    bpy.context.view_layer.update()
 
 
-tb_hdr = tbw(TB_HDR[0], TB_HDR[1], s)
-tb_across = (tb_group.matrix_world.to_3x3() @ Vector((1, 0, 0))).normalized()
+    def tbw(u, v, z):
+        """A point on the tube board (its own frame) in scene coordinates."""
+        return tb_group.matrix_world @ Vector((u, v, z))
+
+
+    tb_hdr = tbw(TB_HDR[0], TB_HDR[1], s)
+    tb_across = (tb_group.matrix_world.to_3x3() @ Vector((1, 0, 0))).normalized()
 
 # ---------------------------------------------------------------- the CRT
 fy, tz_ = TUBE_FACE_Y, TUBE_Z
@@ -499,51 +515,64 @@ def P(y, dx=0.0, dz=0.0):
     return (X + dx, y, tz_ + dz)
 
 
-FACE_R = 38.0
 # front: flat face plate, short cylinder, funnel (aquadag inside, so it reads black), neck
 cyl(P(fy), P(fy + 2.4), FACE_R - 1.2, M["faceglass"], name="faceplate")
 cyl(P(fy + 3.6), P(fy + 4.0), FACE_R - 2.5, M["phosphor"], name="phosphor")
-shell(cyl(P(fy), P(fy + 26), FACE_R, M["glass"], cap=False, name="face_wall"), 2.0)
-cyl(P(fy + 4), P(fy + 26), FACE_R - 2.2, M["aquadag"], cap=False)
-cyl(P(fy + 26), P(fy + 86), FACE_R, M["aquadag"], r2=15.0, cap=False, name="funnel")
-shell(cyl(P(fy + 26), P(fy + 86), FACE_R + 0.6, M["glass"], r2=15.6, cap=False), 0.6)
-shell(cyl(P(fy + 86), P(fy + 182), 15.0, M["glass"], cap=False, name="neck"), 1.2)
+y_fun, y_neck = fy + RIM_L, fy + RIM_L + FUNNEL_L
+shell(cyl(P(fy), P(y_fun), FACE_R, M["glass"], cap=False, name="face_wall"), 2.0)
+cyl(P(fy + 4), P(y_fun), FACE_R - 2.2, M["aquadag"], cap=False)
+cyl(P(y_fun), P(y_neck), FACE_R, M["aquadag"], r2=NECK_R, cap=False, name="funnel")
+shell(cyl(P(y_fun), P(y_neck), FACE_R + 0.6, M["glass"], r2=NECK_R + 0.6, cap=False), 0.6)
+shell(cyl(P(y_neck), P(y_neck + NECK_L), NECK_R, M["glass"], cap=False, name="neck"), 1.2)
 # electron gun inside the neck: cathode, G1, anodes, then Y and X deflection plates
-gy = fy + 182
+gy = y_neck + NECK_L
+G = 0.62                                               # the gun, shortened to the DG7-32's 76 mm neck
 for y0, y1, r, m in ((gy - 4, gy - 16, 4.0, M["nickel"]), (gy - 17, gy - 21, 5.5, M["nickel"]), (gy - 23, gy - 38, 6.0, M["steel"]),
                      (gy - 40, gy - 44, 6.5, M["nickel"]), (gy - 46, gy - 60, 6.0, M["steel"]), (gy - 62, gy - 66, 6.5, M["nickel"])):
-    cyl(P(y0), P(y1), r, m)
+    cyl(P(gy - G * (gy - y0)), P(gy - G * (gy - y1)), r, m)
 for y in (gy - 13, gy - 39, gy - 61):
-    cyl(P(y), P(y - 0.4), 12.8, M["mica"])
+    cyl(P(gy - G * (gy - y)), P(gy - G * (gy - y) - 0.4), 12.8, M["mica"])
 for side in (-1, 1):                                   # Y plates (horizontal), then X plates (vertical), flared
-    box(X - 5, gy - 88, tz_ + side * 3.5 - 0.3, X + 5, gy - 70, tz_ + side * 3.5 + 0.3, M["nickel"])
-    box(X + side * 4 - 0.3, gy - 108, tz_ - 6, X + side * 4 + 0.3, gy - 92, tz_ + 6, M["nickel"])
+    box(X - 5, gy - G * 88, tz_ + side * 3.5 - 0.3, X + 5, gy - G * 70, tz_ + side * 3.5 + 0.3, M["nickel"])
+    box(X + side * 4 - 0.3, gy - G * 108, tz_ - 6, X + side * 4 + 0.3, gy - G * 92, tz_ + 6, M["nickel"])
 for k in range(3):                                     # support rods
     a = math.radians(90 + k * 120)
-    cyl(P(gy - 2, 9.5 * math.cos(a), 9.5 * math.sin(a)), P(gy - 105, 9.5 * math.cos(a), 9.5 * math.sin(a)), 0.9, M["glass"])
+    cyl(P(gy - 2, 9.5 * math.cos(a), 9.5 * math.sin(a)), P(gy - G * 105, 9.5 * math.cos(a), 9.5 * math.sin(a)), 0.9, M["glass"])
 # getter spot near the base, base (bakelite) with key, pins
-cyl(P(gy - 2), P(gy + 1), 15.2, M["steel"])
-cyl(P(gy), P(gy + 16), 17.0, M["bakelite"], name="tube_base")
+cyl(P(gy - 2), P(gy + 1), NECK_R - 1.5, M["steel"])
+cyl(P(gy), P(gy + 16), NECK_R, M["bakelite"], name="tube_base")
 box(X - 1.2, gy + 16, tz_ - 1.2, X + 1.2, gy + 21, tz_ + 1.2, M["bakelite"])
 for k in range(12):
     a = k * 2 * math.pi / 12
     cyl(P(gy + 16, 9 * math.cos(a), 9 * math.sin(a)), P(gy + 21, 9 * math.cos(a), 9 * math.sin(a)), 0.7, M["pin"], verts=12)
 # socket on the back of the tube, with solder lugs and the wires down to the tube board
 sock = gy + 21
-cyl(P(sock), P(sock + 9), 19, M["bakelite"], name="socket")
+cyl(P(sock), P(sock + 9), NECK_R + 3, M["bakelite"], name="socket")
 grab("CRT")
 wires = []
-grommet = tbw(62, 74, 0)                  # in the top plate, right above the wire ends
+if REAL_TB:                               # to J3 (h, h/k, k, g1, g3) and J4 (D1, D1', a, D2, D2')
+    grommet = Vector((*GROMMET_XY, 0))
+    wire_ends = [pad("tube-board", j, str(n)) for j in ("J3", "J4") for n in range(1, 6)]
+    wire_ends = [Vector((e.x, e.y, top("tube-board", e, 1.5) + 1.0)) for e in wire_ends]
+else:
+    grommet = tbw(62, 74, 0)              # in the top plate, right above the wire ends
+    wire_ends = [tbw(62 + (k - 4.5) * 2.2, 76 - (k % 2) * 3, s + 1) for k in range(10)]
 cols = ("red", "white", "blue", "yellow", "green", "orange", "black", "red", "white", "blue")
 for k in range(10):
     a = k * 2 * math.pi / 12 + math.pi
     lug = Vector(P(sock + 11, 9 * math.cos(a), 9 * math.sin(a)))
     box(lug.x - 0.8, lug.y - 2, lug.z - 0.3, lug.x + 0.8, lug.y + 2, lug.z + 0.3, M["pin"])
-    end = tbw(62 + (k - 4.5) * 2.2, 76 - (k % 2) * 3, s + 1)
+    end = wire_ends[k]
     mid = Vector((grommet.x + (k - 4.5) * 1.3, grommet.y, BASE_H + 2))
     curve_obj("hvwire%d" % k, [(lug, lug + Vector((0, 8, 0)), mid + Vector((0, 0, 12)), mid)], 0.55, M[cols[k]], bezier=True)
     curve_obj("hvwire%db" % k, [(mid, mid + Vector((0, 0, -12)), end + Vector((0, 0, 18)), end)], 0.55, M[cols[k]], bezier=True)
 cyl((grommet.x, grommet.y, BASE_H - 3.5), (grommet.x, grommet.y, BASE_H + 1.5), 8, M["rubber"])      # grommet
+if REAL_TB:                               # JST XH housings on the tube board
+    for j in ("J3", "J4"):
+        ps = [pad("tube-board", j, str(n)) for n in range(1, 6)]
+        zt = max(top("tube-board", q, 1.5) for q in ps)
+        xs, ys = [q.x for q in ps], [q.y for q in ps]
+        box(min(xs) - 2.9, min(ys) - 2.5, zt - 3.0, max(xs) + 2.9, max(ys) + 2.5, zt + 1.0, M["white"], bevel=0.3)
 
 grab("Tube socket wires")
 
@@ -603,14 +632,14 @@ def saddle(y, r, name):
     return o
 
 
-saddle(fy + 18, FACE_R, "front_saddle")
-saddle(fy + 118, 15.0, "rear_saddle")
+saddle(fy + 6, FACE_R, "front_saddle")
+saddle(y_neck + 30, NECK_R, "rear_saddle")
 # strap over the front saddle
-arc = [(X + (FACE_R + 1.4) * math.cos(a), fy + 18, tz_ + (FACE_R + 1.4) * math.sin(a)) for a in np.linspace(math.radians(-20), math.radians(200), 80)]
+arc = [(X + (FACE_R + 1.4) * math.cos(a), fy + 6, tz_ + (FACE_R + 1.4) * math.sin(a)) for a in np.linspace(math.radians(-20), math.radians(200), 80)]
 curve_obj("strap", [arc], 0.8, M["alu"])
 for side in (-1, 1):
     a = math.radians(-20 if side > 0 else 200)
-    p = Vector((X + (FACE_R + 1.4) * math.cos(a), fy + 18, tz_ + (FACE_R + 1.4) * math.sin(a)))
+    p = Vector((X + (FACE_R + 1.4) * math.cos(a), fy + 6, tz_ + (FACE_R + 1.4) * math.sin(a)))
     cyl(p + Vector((0, -4, 0)), p + Vector((0, 4, 0)), 1.6, M["steel"])
 grab("Saddles and strap")
 # clear cap over the socket end (the HV lives here)
@@ -618,9 +647,9 @@ cap_y0, cap_y1 = gy - 18, BASE_Y1 - 4
 hvcap = box(X - 30, cap_y0, BASE_H, X + 30, cap_y1, tz_ + 30, M["acrylic"], bevel=6.0, name="hv_cap")
 hvcap_in = box(X - 27, cap_y0 + 3, BASE_H - 1, X + 27, cap_y1 - 3, tz_ + 27, None, name="hv_cap_in")
 cut(hvcap, hvcap_in)
-neck_hole = cyl((X, cap_y0 - 2, tz_), (X, cap_y0 + 5, tz_), 16.5, None)
+neck_hole = cyl((X, cap_y0 - 2, tz_), (X, cap_y0 + 5, tz_), NECK_R + 1.5, None)
 cut(hvcap, neck_hole)
-cyl((X, cap_y0 - 0.5, tz_), (X, cap_y0 + 3.5, tz_), 17.5, M["rubber"], cap=False)
+cyl((X, cap_y0 - 0.5, tz_), (X, cap_y0 + 3.5, tz_), NECK_R + 2.5, M["rubber"], cap=False)
 for x in (X - 26, X + 26):
     for y in (cap_y0 + 5, cap_y1 - 5):
         cyl((x, y, BASE_H), (x, y, BASE_H + 4), 2.2, M["steel"])
@@ -665,8 +694,15 @@ plug(bb_b, zb)
 grab("Ribbon controller - circle generator (2x10)")
 a, ax_a, bb_a = header("circle-generator", "J6")
 za = top("circle-generator", a) + 1.0
-b = Vector((tb_hdr.x, tb_hdr.y, s + 9.5))
-ribbon("ribbon_cg_tb", [a + Vector((0, 0, za - a.z)), a + Vector((0, 0, za - a.z + 18)), b + Vector((0, -20, 22)), b], 10, ax_a, tb_across)
+if REAL_TB:
+    b, ax_b, bb_b = header("tube-board", "J2")
+    zb = top("tube-board", b) + 1.0
+    b = b + Vector((0, 0, zb - b.z))
+    ribbon("ribbon_cg_tb", [a + Vector((0, 0, za - a.z)), a + Vector((0, 0, za - a.z + 18)), b + Vector((0, 0, 22)), b], 10, ax_a, ax_b)
+    plug(bb_b, zb)
+else:
+    b = Vector((tb_hdr.x, tb_hdr.y, s + 9.5))
+    ribbon("ribbon_cg_tb", [a + Vector((0, 0, za - a.z)), a + Vector((0, 0, za - a.z + 18)), b + Vector((0, -20, 22)), b], 10, ax_a, tb_across)
 plug(bb_a, za)
 # power J2 -> circle generator J1 (5 wires in JST-XH housings)
 grab("Ribbon circle generator - tube board (2x5)")

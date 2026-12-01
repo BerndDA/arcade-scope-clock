@@ -127,7 +127,7 @@ module base() {
         translate([0, BASE_Y0, 0]) rotate([90, 0, 0]) wall_features_3d(front_holes(), front_labels());
         translate([BASE_X1, 0, 0]) rotate([90, 0, 90]) wall_features_3d(right_holes(), right_labels());
         translate([BASE_X0, 0, 0]) rotate([90, 0, -90]) wall_features_3d(left_holes(), left_labels());
-        translate([0, BASE_Y1, 0]) rotate([90, 0, 180]) wall_features_3d(back_holes(), []);
+        translate([0, BASE_Y1, 0]) rotate([90, 0, 180]) wall_features_3d(back_holes(), back_labels());
         // underside: rubber feet
         for (x = [BASE_X0 + 18, BASE_X1 - 18], y = [BASE_Y0 + 18, BASE_Y1 - 18])
             translate([x, y, -0.01]) cylinder(d = FOOT_D, h = 1);
@@ -175,7 +175,9 @@ function left_holes() = [[-USB_C[0], BOARD_Z + USB_C[1], "slot", USB_C_CUT],
                          [-PICO_USB[0], BOARD_Z + PICO_USB[1], "slot", PICO_USB_CUT]];
 function left_labels() = [["5V", -USB_C[0], BOARD_Z + USB_C[1] + USB_C_CUT[1] / 2 + 5, 4.5],
                           ["USB", -PICO_USB[0], BOARD_Z + PICO_USB[1] + PICO_USB_CUT[1] / 2 + 5, 4.5]];
-function back_holes() = [for (x = [-12 : 8 : 60]) [-x, FLOOR + 12 + 12.5, "slot", [2.5, 25]]];   // vents
+function back_holes() = concat([[-TB_USB_C[0], BOARD_Z + TB_USB_C[1], "slot", USB_C_CUT]],
+                               [for (x = [-12 : 8 : 60]) if (abs(x - TB_USB_C[0]) > 12) [-x, FLOOR + 12 + 12.5, "slot", [2.5, 25]]]);   // vents
+function back_labels() = [["15V", -TB_USB_C[0], BOARD_Z + TB_USB_C[1] + USB_C_CUT[1] / 2 + 5, 4.5]];
 
 module wall_holes_2d(holes) {
     for (h = holes) translate([h[0], h[1]])
@@ -314,7 +316,7 @@ function wall_row(i) = OD + GAP + WALL + i * (WALL_H + WALL + PLATE_T + GAP);
 module laser_black(engrave = false) {
     if (!engrave) translate([-BASE_X0, -BASE_Y0]) floor_2d();
     translate([0, wall_row(0)]) if (engrave) wall_engrave_2d(front_labels(), BASE_X0); else wall_front_2d();
-    translate([0, wall_row(1)]) if (!engrave) wall_back_2d();
+    translate([0, wall_row(1)]) if (engrave) wall_engrave_2d(back_labels(), -BASE_X1); else wall_back_2d();
     translate([OW + GAP, 0]) {
         translate([0, WALL]) if (engrave) wall_engrave_2d(right_labels(), BASE_Y0); else wall_right_2d();
         translate([0, WALL_H + 2 * WALL + PLATE_T + GAP]) if (engrave) wall_engrave_2d(left_labels(), -BASE_Y1); else wall_left_2d();

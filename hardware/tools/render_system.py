@@ -1,5 +1,5 @@
-"""The Arcade Scope Clock as one 3D scene (Blender): the three boards, the cables between
-them and an oscilloscope in XY mode showing the clock.
+"""The Arcade Scope Clock as one 3D scene (Blender): the four boards, the cables between
+them, an oscilloscope in XY mode showing a game, and the DG7-32 tube on its tube board.
 
     hardware/tools/render_system.sh            (exports the inputs, then runs this in Blender)
 
@@ -10,7 +10,7 @@ a quick preview still.
 
 Scene units are mm, x right, y away from the viewer, z up. The boards lie side by side:
 controller left, power board behind it, circle generator in the middle, the scope behind
-them. Cable ends follow the connector pads; connector heights and the BNC barrels are read
+them, the tube board in front with the tube lying beside it. Cable ends follow the connector pads; connector heights and the BNC barrels are read
 from the KiCad models. The scope is a generic stand-in (no real model or brand).
 """
 import json
@@ -28,7 +28,8 @@ MODE = args[2] if len(args) > 2 else "glb"
 CONN = json.load(open(os.path.join(WORK, "conn.json")))
 
 # board placement: lower-left corner in scene mm
-PLACE = {"circle-generator": (0.0, 0.0), "controller": (-97.0, 3.0), "power": (-97.0, 80.0)}
+PLACE = {"circle-generator": (0.0, 0.0), "controller": (-97.0, 3.0), "power": (-97.0, 80.0),
+         "tube-board": (10.0, -110.0)}
 SCOPE_X0, SCOPE_X1, SCOPE_Y0, SCOPE_DEPTH, SCOPE_H = 10.0, 350.0, 165.0, 200.0, 190.0
 FEET = 10.0
 SCOPE_INPUTS = {"J3": (240.0, "X  CH1"), "J4": (280.0, "Y  CH2"), "J5": (320.0, "Z IN")}
@@ -73,6 +74,12 @@ M = {
     "orange": mat("wire_orange", (0.95, 0.42, 0.04), rough=0.45),
     "blue": mat("wire_blue", (0.05, 0.2, 0.8), rough=0.45),
     "led": mat("power_led", (0.2, 1.0, 0.3), emit=(0.2, 1.0, 0.3), strength=3.0),
+    "yellow": mat("wire_yellow", (0.9, 0.75, 0.05), rough=0.45),
+    "white": mat("wire_white", (0.9, 0.9, 0.88), rough=0.45),
+    "glass": mat("tube_glass", (0.1, 0.11, 0.12), metal=0.3, rough=0.12),
+    "phosphor": mat("phosphor", (0.03, 0.09, 0.05), rough=0.1, emit=(0.02, 0.12, 0.05), strength=0.6),
+    "bakelite": mat("bakelite", (0.06, 0.04, 0.03), rough=0.5),
+    "saddle": mat("saddle", (0.15, 0.15, 0.16), rough=0.5),
 }
 
 
@@ -146,6 +153,19 @@ def tube(name, pts, r, material, parent):
     return o
 
 
+def cone(name, p0, p1, r0, r1, material, parent, verts=48):
+    p0, p1 = Vector(p0), Vector(p1)
+    d = p1 - p0
+    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r0, radius2=r1, depth=d.length, location=(p0 + p1) / 2)
+    o = bpy.context.object
+    o.name = name
+    o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+    bpy.ops.object.shade_smooth()
+    o.data.materials.append(material)
+    o.parent = parent
+    return o
+
+
 def bezier(pts, t):
     p0, p1, p2, p3 = [Vector(p) for p in pts]
     u = 1 - t
@@ -165,6 +185,41 @@ def strip(name, pts, width, thick, across, twist, material, parent, offset=0.0, 
         th = twist * t
         a = (math.cos(th) * a0 + math.sin(th) * tan.cross(a0)).normalized()
         nrm = tan.cross(a).normalized()
+        c = c + offset * a
+        for sa, sn in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            verts.append(c + sa * width / 2 * a + sn * thick / 2 * nrm)
+        if i:
+            b0, b1 = 4 * (i - 1), 4 * i
+            for k in range(4):
+                faces.append((b0 + k, b0 + (k + 1) % 4, b1 + (k + 1) % 4, b1 + k))
+    faces += [(3, 2, 1, 0), (4 * n, 4 * n + 1, 4 * n + 2, 4 * n + 3)]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(v) for v in verts], [], faces)
+    me.update()
+    o = bpy.data.objects.new(name, me)
+    scene.collection.objects.link(o)
+    o.data.materials.append(material)
+    o.parent = parent
+    return o
+
+
+def ribbon_strip(name, pts, width, thick, a_start, a_end, material, parent, offset=0.0, n=120):
+    """Like strip(), for any path: the width direction is carried along the path without
+    spinning (rotation-minimising frame), plus an even twist so it ends along a_end."""
+    cs = [bezier(pts, i / n) for i in range(n + 1)]
+    tans = [(bezier(pts, min(i / n + 1e-3, 1)) - bezier(pts, max(i / n - 1e-3, 0))).normalized() for i in range(n + 1)]
+    frames, a = [], Vector(a_start)
+    for t in tans:
+        a = (a - a.dot(t) * t).normalized()
+        frames.append(a.copy())
+    tn, af = tans[-1], frames[-1]
+    ae = (Vector(a_end) - Vector(a_end).dot(tn) * tn).normalized()
+    tw = math.atan2(tn.dot(af.cross(ae)), af.dot(ae))
+    verts, faces = [], []
+    for i, (c, t, a0) in enumerate(zip(cs, tans, frames)):
+        th = tw * i / n
+        a = (math.cos(th) * a0 + math.sin(th) * t.cross(a0)).normalized()
+        nrm = t.cross(a).normalized()
         c = c + offset * a
         for sa, sn in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
             verts.append(c + sa * width / 2 * a + sn * thick / 2 * nrm)
@@ -464,6 +519,72 @@ for ref, end in inputs.items():
     b = Vector((end.x, end.y - 32, end.z))
     tube(f"coax_{ref}", (a, a + Vector((55, 0, 0)), b + Vector((0, -70, 0)), b), 2.7, M["rubber"], coax)
 
+# ---------------------------------------------------------------- tube board: 2x5 ribbon, USB-C 15 V, tube wires
+TB = "tube-board"
+tlink = group("tube_ribbon", cables)
+ends = []
+for board, ref in (("circle-generator", "J6"), (TB, "J2")):
+    c, row, length, top = idc_end(board, ref)
+    o = box(f"idc_plug_{board}", -length / 2, -3.3, top - 3.0, length / 2, 3.3, top + 6.0, M["plug"], tlink, bevel=0.4)
+    o.matrix_world = Matrix.Translation((c.x, c.y, 0)) @ row.to_track_quat("X", "Z").to_matrix().to_4x4()
+    ends.append((Vector((c.x, c.y, top + 6.0)), row))
+(s6, row6), (e2, row2) = ends
+# the ribbon leaves each plug across its pin rows (both rows run front to back), over the generator's edge
+tpath = (s6 - Vector((3.6, 0, 0)), s6 + Vector((-30, 0, 16)), e2 + Vector((30, 0, 16)), e2 + Vector((3.6, 0, 0)))
+ribbon_strip("ribbon_2x5", tpath, 12.7, 0.9, -row6, -row2, M["ribbon"], tlink)
+ribbon_strip("ribbon_2x5_wire1", tpath, 1.27, 0.95, -row6, -row2, M["stripe"], tlink, offset=6.35 - 0.635)
+
+tusb = group("tube_usb_cable", cables)
+tb_usb = [p for p in pads(TB, "J1")]
+yc = sum(p.y for p in tb_usb) / len(tb_usb)
+mouth, zc = PLACE[TB][0] - 1.0, 1.6 + 1.63
+box("usb_c_receptacle", mouth, yc - 4.47, 1.6, mouth + 7.35, yc + 4.47, 1.6 + 3.26, M["metal"], boards[TB]["group"], bevel=0.8)
+box("usb_c_plug", mouth - 21, yc - 6.1, zc - 3.2, mouth - 0.6, yc + 6.1, zc + 3.2, M["plug"], tusb, bevel=1.2)
+p0 = Vector((mouth - 21, yc, zc))
+tube("usb_c_cable_15v", (p0, p0 + Vector((-45, 0, 0)), Vector((-180, yc - 60, 2)), Vector((-230, yc - 80, 2))), 2.0, M["rubber"], tusb)
+
+# the DG7-32 lying beside the board, face to the front, in two saddles (datasheet sizes)
+crt = group("dg7_32", root)
+TX, TZ, SOCK_Y = 215.0, 45.0, -22.0
+y_base1 = SOCK_Y - 14                     # socket 14 mm
+y_neck1 = y_base1 - 18                    # Duodecal base 18 mm
+y_fun1 = y_neck1 - 76                     # neck 76 mm, 38 mm across
+y_cyl1 = y_fun1 - 55                      # funnel 55 mm
+y_face = y_cyl1 - 10                      # rim 10 mm, face 71 mm across
+cyl("socket", (TX, SOCK_Y, TZ), (TX, y_base1, TZ), 22.0, M["bakelite"], crt)
+cyl("tube_base", (TX, y_base1, TZ), (TX, y_neck1, TZ), 19.0, M["bakelite"], crt)
+cyl("neck", (TX, y_neck1, TZ), (TX, y_fun1, TZ), 19.0, M["glass"], crt)
+cone("funnel", (TX, y_fun1, TZ), (TX, y_cyl1, TZ), 19.0, 35.5, M["glass"], crt)
+cyl("rim", (TX, y_cyl1, TZ), (TX, y_face, TZ), 35.5, M["glass"], crt, verts=64)
+cyl("face", (TX, y_face + 0.4, TZ), (TX, y_face - 0.3, TZ), 33.5, M["phosphor"], crt, verts=64)
+for rr, zoff in ((20.0, 0.0), (5.0, 9.0)):              # a lit ring and a small one: the clock's orbits
+    bpy.ops.mesh.primitive_torus_add(major_radius=rr, minor_radius=0.35, major_segments=96, minor_segments=8,
+                                     location=(TX, y_face - 0.5, TZ + zoff), rotation=(math.pi / 2, 0, 0))
+    o = bpy.context.object
+    o.name = "trace_ring"
+    o.data.materials.append(M["trace"])
+    o.parent = crt
+box("saddle_front", TX - 30, y_cyl1 + 8, 0, TX + 30, y_cyl1 + 16, TZ - 30.0, M["saddle"], crt, bevel=1.0)
+box("saddle_back", TX - 16, y_fun1 + 20, 0, TX + 16, y_fun1 + 28, TZ - 19.0, M["saddle"], crt, bevel=1.0)
+
+twires = group("tube_wires", cables)
+TUBE_WIRES = {"J3": ["red", "black", "black", "blue", "orange"],      # h, h/k, k, g1, g3
+              "J4": ["yellow", "yellow", "red", "white", "white"]}    # D1, D1', a, D2, D2'
+k = 0
+for ref, colors in TUBE_WIRES.items():
+    ps = pads(TB, ref)
+    top = top_of(TB, ref)
+    row = (ps[-1] - ps[0]).normalized()
+    c = sum(ps, Vector()) / len(ps)
+    o = box(f"xh_plug_{ref}", -7.0, -2.9, top - 2.5, 7.0, 2.9, top + 3.5, M["jst"], twires, bevel=0.3)
+    o.matrix_world = Matrix.Translation((c.x, c.y, 0)) @ row.to_track_quat("X", "Z").to_matrix().to_4x4()
+    for p, col in zip(ps, colors):
+        a = Vector((p.x, p.y, top + 3.5))
+        ang = math.radians(k * 36)                      # around the socket's back
+        b = Vector((TX + 12 * math.cos(ang), SOCK_Y, TZ + 12 * math.sin(ang)))
+        tube(f"tube_wire_{ref}_{k}", (a, a + Vector((0, 0, 45)), b + Vector((0, 45, 0)), b), 0.7, M[col], twires)
+        k += 1
+
 # ---------------------------------------------------------------- Bluetooth gamepad (not wired)
 pad = group("gamepad", root)
 M["pad"] = mat("gamepad", (0.13, 0.13, 0.15), rough=0.45)
@@ -478,7 +599,7 @@ box("dpad_v", -42, -12, 14, -34, 12, 17, M["dpad"], pad, bevel=0.8)
 cyl("button_a", (36, -8, 13), (36, -8, 17), 5.5, M["btn_a"], pad)
 cyl("button_b", (49, 4, 13), (49, 4, 17), 5.5, M["btn_b"], pad)
 cyl("pad_led", (0, 14, 14), (0, 14, 14.6), 1.6, M["led"], pad, verts=16)
-pad.location = (205.0, -95.0, 0.0)
+pad.location = (-70.0, -185.0, 0.0)
 pad.rotation_euler = (0, 0, math.radians(12))
 bpy.context.view_layer.update()
 
@@ -581,7 +702,7 @@ The chain: SYNC and BLANK come in through a 74LVC2G17 with pull-downs (an unplug
 part_note(CG, ["J3", "J4", "J5"], "X / Y / Z out", "BNC outputs to the scope: X, Y and Z (blanking).", 28, """
 X and Y (±2.5 V) go to the scope's inputs in XY mode. Z goes to its intensity (Z-axis) input and darkens the beam between shapes and in the gaps of arcs.
 
-The same signals plus SYNC are also on the 2x5 header J6, for the CRT tube board later.""")
+The same signals plus SYNC are also on the 2x5 header J6, for the tube board.""")
 part_note(CG, ["U1", "U2"], "±12 V regulators", "Quiet ±12 V for the analog stages, from the power board's ±14.5 V.", 22, """
 L78L12 and L79L12 make ±12 V for the op-amps, the mux and the reference, right next to them on the board. They also remove what's left of the switching ripple from the power board.
 
@@ -598,6 +719,38 @@ A boost converter makes +14.5 V, an inverting converter -14.5 V. Feedback divide
 Power-save mode is off, so both converters switch continuously at about 1.25 MHz. In power-save mode they would burst at light load, at frequencies that could land near the orbit frequency and show up as wobble on the circles.""")
 part_note(PW, ["L3", "L4"], "LC filters", "Remove the switching ripple before the cable.", 22, """
 Each rail gets 10 µH, a 22 µF ceramic and a 47 µF electrolytic, whose resistance damps the LC resonance around 10 kHz. Together they cut the 1.25 MHz ripple by about 70 dB; the regulators on the circle generator clean up the rest.""")
+
+# ---- tube board
+part_note(TB, ["J1", "U1"], "USB-C 15 V in", "Its own USB-C: the CH224D asks a PD charger for 15 V.", 22, """
+A second USB-C cable, separate from the 5 V one: a charger with two ports (one 15 V PD-capable) runs the whole clock. The CH224D negotiates 15 V (Rset 56k); a 1.1 A polyfuse and an SMF16A TVS protect the input, an L78L12 makes +12 V for the deflection op-amps.
+
+Without PD (a plain 5 V port) the CH224D gets no 15 V and the high voltage stays off.""")
+part_note(TB, ["U3", "Q2", "L1"], "HT boost +251 V", "MC34063 with a 600 V MOSFET: +251 V for the deflection amplifiers.", 26, """
+The Oscilloscope Clock II low-cost approach: no mains, no custom transformer. An MC34063 drives an FQD2N60C through a 220 µH inductor at about 70 kHz in discontinuous mode; 2 x 1M / 10k feedback gives 251 V. Half of it (2 x 100k) is the final anode, +125 V.
+
+The MOSFET's drain swings 0 to 255 V: that square wave also drives the negative charge pumps.""")
+part_note(TB, ["C13", "C18"], "Negative pumps", "Three charge-pump stages: -255, -505 and -760 V.", 30, """
+Each stage is 100 nF / 1 kV and two RS1M diodes; the holding capacitors are stacked, so none sees more than about 255 V. The cathode (K) comes from the second stage through 4.7k: about -490 V, so 615 V from cathode to final anode. A 120 V zener from K, fed from the third stage, makes the grid rail 120 V below the cathode.
+
+There is no GND copper in this area, and up to 760 V: power off and discharge before touching.""")
+part_note(TB, ["PS1"], "Isolated supply", "EVISUN B1509S-3WR2: 15 V in, 9 V out at cathode potential (1500 V isolation).", 26, """
+The heater and the blanking driver sit at the cathode, about -490 V. This 3 W isolated module makes 9 V there; a TPS54202H buck turns it into the 6.1 V / 0.3 A heater supply and an HT7550 into +5 V.
+
+The board slot under the module separates the ground side from the cathode side. The module is hand-fitted (SIP, LCSC C22388247).""")
+part_note(TB, ["U6"], "Blanking", "6N137 opto: BLANK crosses into the cathode side and switches the grid.", 22, """
+BLANK high (beam on) lights the 6N137's LED; on the cathode side its output turns on an MMBTA92 that pulls the grid driver up to the brightness setting (trimmer RV1: -6 to -60 V from the cathode). Beam off is -120 V, below the tube's cut-off. An MMBTA42 / MMBTA92 emitter follower drives the grid, for edges of about 0.5 µs.
+
+Cable unplugged or controller off: LED off, beam off. RV2 sets the focus.""")
+part_note(TB, ["U7", "U8"], "Deflection amplifiers", "Long-tailed pairs of 300 V PZTA42: ±2.5 V in, up to ±125 V on the plates.", 26, """
+One pair per axis, each emitter on a 2.5 mA current sink (MMBT3904), the gain set by the resistor between the emitters: X 50 (2k), Y 33 (3k), because the tube's X plates are less sensitive. 50k collector loads from +251 V keep the plates centred at the final anode's 125 V.
+
+An OPA1678 per axis feeds the bases. With ~15 pF of plates and wiring the bandwidth is about 200 kHz, the same on both axes.""")
+note(crt, "DG7-32 tube", "7 cm electrostatic CRT with green phosphor, driven by the tube board.", (TX, (y_face + y_cyl1) / 2, TZ + 36), 24, """
+Philips/Valvo DG7-32: 7 cm face, about 16 cm long, Duodecal base, heater 6.3 V / 0.3 A. Deflection sensitivity about 0.26 mm/V (X) and 0.39 mm/V (Y) at 500 V, which is why the amplifiers have different gains.
+
+Its socket wires carry up to about 490 V below and 190 V above ground. In the case the tube lies on top, and the wires come down through a grommet to the tube board.""")
+note(tlink, "Tube link", "2x5 ribbon from the circle generator's J6: X, Y, BLANK and SYNC.", tuple(bezier(tpath, 0.5)), 12, """
+Pinout: 1 X, 3 Y, 5 BLANK, 7 SYNC; 2, 4, 6, 8, 9 GND; 10 free. The same signals as the BNC outputs, so the scope and the tube can run at the same time.""")
 
 # ---- cables and scope
 note(ribbon, "Controller link", "2x10 ribbon: all signals from the controller, and +5 V back to it.", tuple(bezier(path, 0.5)), 12, """
@@ -616,19 +769,23 @@ In XY mode CH1 moves the beam horizontally and CH2 vertically. The Z (intensity)
 
 Everything is drawn from orbits: each digit of the clock, each ring, line and spark of a game is one orbit of 32 µs. At 50 frames per second that is about 600 shapes per frame. The scene on the screen here is a game: a ship firing at drifting rings.
 
-Later a bare CRT on its own tube board replaces the scope, using the same X, Y and Z signals.""")
+The tube board in front drives a bare DG7-32 from the same X, Y and Z signals; scope and tube can run side by side.""")
 
 # ---------------------------------------------------------------- output
 for o, label, hidden in [(boards["controller"]["group"], "Controller", False),
                          (boards["circle-generator"]["group"], "Circle generator", False),
                          (boards["power"]["group"], "Power board", False),
+                         (boards[TB]["group"], "Tube board", False), (crt, "DG7-32 tube", False),
+                         (tlink, "Ribbon cable (2x5)", False), (twires, "Tube wires", False),
+                         (tusb, "USB-C cable 15 V", False),
                          (ribbon, "Ribbon cable (2x10)", False), (power_cable, "Power cable (JST XH)", False),
                          (usb, "USB-C cable", False), (coax, "Coax cables X / Y / Z", False),
                          (scope, "Oscilloscope", False), (pad, "Bluetooth gamepad", False)]:
     o["viewer_label"] = label
     o["viewer_hidden"] = hidden
 usb["viewer_noframe"] = True
-for o in (ribbon, power_cable, usb, coax):          # flat list for the viewer: cables directly under root
+tusb["viewer_noframe"] = True
+for o in (ribbon, power_cable, usb, coax, tlink, twires, tusb):          # flat list for the viewer: cables directly under root
     mw = o.matrix_world.copy()
     o.parent = root
     o.matrix_world = mw
@@ -650,8 +807,8 @@ scene.world = world
 world.use_nodes = True
 world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.8, 0.82, 0.86, 1)
 world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
-box("table", -420, -200, -2, 520, 700, 0, mat("table", (0.42, 0.33, 0.24), rough=0.6), root)
-target = Vector((90, 160, 40))
+box("table", -420, -320, -2, 520, 700, 0, mat("table", (0.42, 0.33, 0.24), rough=0.6), root)
+target = Vector((90, 80, 40))
 for name, loc, power in (("key", (300, -500, 700), 3.5e6), ("fill", (-600, -300, 400), 1.5e6)):
     l = bpy.data.lights.new(name, "AREA")
     l.size = 400

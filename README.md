@@ -1,14 +1,14 @@
 # Arcade Scope Clock
 
-A clock drawn by an analog circle generator: every digit, arc and line is one orbit of a clean sine/cosine pair, scaled and shifted by DACs. Between the hours it plays vector arcade games with a Bluetooth gamepad. The clock is three boards joined by one fixed interface (X, Y, BLANK, SYNC). Today the display is an analog oscilloscope in XY mode. Later it will be a bare CRT on its own tube board.
+A clock drawn by an analog circle generator: every digit, arc and line is one orbit of a clean sine/cosine pair, scaled and shifted by DACs. Between the hours it plays vector arcade games with a Bluetooth gamepad. The clock is three boards joined by one fixed interface (X, Y, BLANK, SYNC). The display is an analog oscilloscope in XY mode, or a bare DG7-32 CRT on its own high-voltage tube board (routed, not built yet).
 
 The design, interface levels, parts and build order are in [scope-clock-design.md](scope-clock-design.md).
 
-![The three boards, wired up to an oscilloscope in XY mode](hardware/arcade-scope-clock.png)
+![The four boards, wired up to an oscilloscope in XY mode and the DG7-32 tube](hardware/arcade-scope-clock.png)
 
 **[Open the 3D model in your browser](https://berndda.github.io/arcade-scope-clock/)** (GitHub Pages; labels on the main parts, click one for an explanation).
 
-The 3D model [hardware/arcade-scope-clock.glb](hardware/arcade-scope-clock.glb) shows the boards, cables and scope; offline: open [hardware/pcb-viewer.html](hardware/pcb-viewer.html) in a browser and drop the file on it. Labels name the main parts; click one for a short explanation. `hardware/tools/render_system.sh` rebuilds it (KiCad and Blender).
+The 3D model [hardware/arcade-scope-clock.glb](hardware/arcade-scope-clock.glb) shows the boards, cables, scope and tube; offline: open [hardware/pcb-viewer.html](hardware/pcb-viewer.html) in a browser and drop the file on it. Labels name the main parts; click one for a short explanation. `hardware/tools/render_system.sh` rebuilds it (KiCad and Blender).
 
 ## Layout
 
@@ -19,7 +19,7 @@ The 3D model [hardware/arcade-scope-clock.glb](hardware/arcade-scope-clock.glb) 
 | [hardware/controller/](hardware/controller/) | Controller board: Pico 2 W, 74HCT541 buffers to 5 V logic, encoder, I2C and GPIO expansion headers, 2×10 link to the circle generator |
 | [hardware/circle-generator/](hardware/circle-generator/) | Circle generator: bandpass filters, shape mux, multiplying/position DACs, output stage, spot killer |
 | [hardware/power/](hardware/power/) | Power board: USB-C 5 V in, ±14.5 V for the circle generator |
-| [hardware/tube-board/](hardware/tube-board/) | Later: CRT, HV supply, deflection and blanking amplifiers. Not started |
+| [hardware/tube-board/](hardware/tube-board/) | DG7-32 CRT driver (up to ~750 V): own USB-C 15 V PD input, HT boost and negative pumps, isolated heater and blanking, deflection amplifiers. Routed |
 | [hardware/lib/](hardware/lib/) | Shared KiCad symbols and footprints that KiCad's own libraries don't have |
 | [hardware/tools/](hardware/tools/) | Board-independent generator scripts (S-expression I/O, autorouting, fab export, renders) |
 | [case/](case/) | Enclosure (OpenSCAD) and photo renders (Blender) |
