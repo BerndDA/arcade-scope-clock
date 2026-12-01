@@ -9,7 +9,7 @@ Signal chain (see scope-clock-design.md, "Circle generator board"):
     -> unity inverter: NSIN_A
     -> DG409: X always gets SIN_A (through section a, so X and Y see the same switch);
        Y gets COS_A / SIN_A / NSIN_A / 0 V by MUX_A1..A0 = 00 / 01 / 10 / 11
-    -> AD5415 (12-bit multiplying DAC, unipolar): X_SHAPE = -X_REF * Dx / 4096, same for Y
+    -> DAC8812 (16-bit multiplying DAC): X_SHAPE = -X_REF * Dx / 65536, same for Y
     -> inverting summer per axis: X_DRV = -(0.4 * X_SHAPE + 2 * (X_POS - 1.25 V))
        X_POS from the MCP4922 (0..2.5 V); -2.5 V through 20k centres it
     -> 100 ohm -> X_OUT / Y_OUT: +-2.5 V range, +-2.44 V largest circle (interface levels)
@@ -26,16 +26,21 @@ Values, following Oscilloscope Clock II's analog card (s2_analogue2, 2012) and a
   cosine amplitude match, size and centre are calibrated in firmware.
 - OPA1655 (single, 56 MHz) for the two filters, one per channel: the PCB lays out both
   filter channels as identical copies (placement.py). OPA1678 (dual, 16 MHz) elsewhere.
-- Clock II uses one AD7304 (quad 8-bit, voltage output) for size and position. Here: AD5415
-  (2x 12-bit, current output, VREF +-10 V) for size, MCP4922 (2x 12-bit) for position;
-  both load on SPI and update together on LDAC (low = update).
+- Clock II uses one AD7304 (quad 8-bit, voltage output) for size and position. Here: DAC8812
+  (2x 16-bit, current output, VREF +-15 V) for size, MCP4922 (2x 12-bit) for position;
+  both load on SPI and update together on LDAC (low = update). (First design: AD5415,
+  replaced because JLC doesn't stock it; the DAC8812 is in stock and has 16 bits.)
 
-AD5415 notes (datasheet Rev. F, docs/datasheets/AD5415.pdf):
-- Unipolar wiring per Figure 34: R1x and RFBx to the op-amp output, R2x, R2_3x, R3x to
-  AGND, IOUT2x to AGND; 1-2 pF across RFB for fast op-amps (here 2.2 pF C0G).
-- 16-bit words, C3..C0 + 12 data bits, falling SCLK edge by default.
-  0011 = load input register A, 0110 = load input register B (then LDAC low updates both),
-  1101 = control word (disable SDO / daisy-chain at start-up: SDO isn't connected).
+DAC8812 notes (TI SBAS349F, https://www.ti.com/lit/ds/symlink/dac8812.pdf):
+- RFBx to the I/V op-amp output, IOUTx to its -input, AGNDx to GND: VOUT = -VREF x D/65536.
+  Reference inputs 5k +-20 % (the DG409's ~100 R on-resistance takes ~2 %, the same on X
+  and Y), multiplying bandwidth 10 MHz. CFB 4-20 pF suggested: 6.8 pF C0G (0.3 deg at
+  31 kHz with the 5k RFB).
+- 18-bit words, MSB first, rising CLK edge: A1 A0 D15..D0; A1 A0 = 01 DAC A (X), 10 DAC B
+  (Y), 11 both. CS high loads the input register, LDAC low (level) copies both to the DACs.
+- RS (reset) high = inactive; MSB = GND: power-on and reset give zero scale (no shape).
+- VDD only drives the switches; TI wants it clean: +5VA (behind a ferrite) with 10 nF and
+  1 uF at the pin, as the datasheet suggests.
 
 Power: from the separate power board (hardware/power) over J1: +5 V (USB-C, for the
 controller and the logic) and +-14.5 V (TPS65131 behind LC filters). L78L12 / L79L12 here
@@ -66,7 +71,7 @@ FP_SOT23_3 = "Package_TO_SOT_SMD:SOT-23-3"
 FP_SOT23_5 = "Package_TO_SOT_SMD:SOT-23-5"
 FP_SOT23_6 = "Package_TO_SOT_SMD:SOT-23-6"
 FP_SSOP8 = "Package_SO:SSOP-8_2.95x2.8mm_P0.65mm"
-FP_TSSOP24 = "Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm"
+FP_TSSOP16 = "Package_SO:TSSOP-16_4.4x5mm_P0.65mm"
 FP_FB = "Inductor_SMD:L_0805_2012Metric"
 FP_BNC = "Connector_Coaxial:BNC_Amphenol_B6252HB-NPP3G-50_Horizontal"
 FP_IDC20 = "Connector_IDC:IDC-Header_2x10_P2.54mm_Vertical"
@@ -181,7 +186,7 @@ opamp1("U7", (148, 22), "SIN_A", "SIN_INV", "GND")
 NOTES += [("Only trimmers on the board: RV1/RV2 tune each filter to 31.25 kHz (phase)", 96, 60)]
 
 # ================================================================ mux, size DACs  (x 164-232, y 6-96)
-group("Shape mux, size DACs (AD5415, unipolar)", 164, 6, 229, 96)
+group("Shape mux, size DACs (DAC8812)", 164, 6, 229, 96)
 part("U9", "ScopeClock:DG409", "DG409", FP_SOIC16, 186, 26,
      {"4": "SIN_A", "5": "SIN_A", "6": "SIN_A", "7": "SIN_A", "8": "X_REF",
       "13": "COS_A", "12": "SIN_A", "11": "NSIN_A", "10": "GND", "9": "Y_REF",
@@ -191,20 +196,18 @@ c("100nF", 204, 14, "+12V")
 c("100nF", 208, 14, "GND", "-12V")
 NOTES += [("Y: A1 A0 = 00 cos (circle), 01 sin (/), 10 -sin (\\), 11 0 V", 168, 44),
           ("X: always sin, through section a for equal delay", 168, 46)]
-part("U10", "ScopeClock:AD5415", "AD5415", FP_TSSOP24, 186, 72,
-     {"14": "CS_SIZE", "11": "SCK", "12": "MOSI", "13": None, "10": "LDAC", "15": "+5VA",
-      "16": "+5VA", "9": "GND",
-      "8": "X_REF", "1": "X_IOUT", "2": "GND", "3": "X_SHAPE", "4": "X_SHAPE",
-      "5": "GND", "6": "GND", "7": "GND",
-      "17": "Y_REF", "24": "Y_IOUT", "23": "GND", "22": "Y_SHAPE", "21": "Y_SHAPE",
-      "20": "GND", "19": "GND", "18": "GND"},
-     mpn="AD5415YRUZ")
-c("100nF", 172, 88, "+5VA")
-c("10uF", 176, 88, "+5VA", fp=FP_C0805)
-# U11: current-to-voltage for the AD5415 (A = X, B = Y), 2.2 pF across RFB
+part("U10", "ScopeClock:DAC8812", "DAC8812", FP_TSSOP16, 186, 72,
+     {"11": "CS_SIZE", "16": "SCK", "9": "MOSI", "15": "LDAC", "10": "+5VA", "14": "GND",
+      "13": "+5VA", "12": "GND",
+      "2": "X_REF", "3": "X_IOUT", "1": "X_SHAPE", "4": "GND",
+      "7": "Y_REF", "6": "Y_IOUT", "8": "Y_SHAPE", "5": "GND"},
+     mpn="DAC8812IBPWR")
+c("10nF", 172, 88, "+5VA")
+c("1uF", 176, 88, "+5VA")
+# U11: current-to-voltage for the DAC8812 (A = X, B = Y), 6.8 pF across RFB
 opamp("U11", (220, 58), (220, 76), (212, 88), ("X_SHAPE", "X_IOUT", "GND"), ("Y_SHAPE", "Y_IOUT", "GND"))
-c("2.2pF C0G", 220, 52, "X_IOUT", "X_SHAPE", rot=90)
-c("2.2pF C0G", 220, 70, "Y_IOUT", "Y_SHAPE", rot=90)
+c("6.8pF C0G", 220, 52, "X_IOUT", "X_SHAPE", rot=90)
+c("6.8pF C0G", 220, 70, "Y_IOUT", "Y_SHAPE", rot=90)
 
 # ================================================================ reference, position DAC  (x 4-74, y 66-120)
 group("2.5 V reference, -2.5 V, position DAC", 4, 66, 74, 120)
@@ -305,13 +308,11 @@ PWR_FLAGS = {
 # Checked against jlcsearch.tscircuit.com and lcsc.com on 2026-12-01. JLC basic parts
 # where there are any; the 0.1 % resistors and C0G caps are extended parts. THT parts
 # are hand-fitted (cheaper than JLC's THT assembly): their order numbers are in the MPN.
-# Cost: the SOIC ICs (U5, U8, U9, U11-U13) are hand-soldered too: each IC type at JLC
-# costs an extended-part fee plus their minimum order quantity, and SOIC at 1.27 mm is
-# easy by hand. Buy them with the AD5415 (Mouser / Digi-Key) or from LCSC.
-# The filter op-amps (U7, U18, OPA1655DR) stay with JLC: the SOIC-8 version was out of
-# stock at Mouser, and the pin-compatible OPA1611 would add a size-dependent offset
-# (bipolar inputs: ~60-350 nA through the 92k feedback).
+# All ICs are assembled by JLC: hand-soldering them meant a separate Mouser order that
+# cost more than JLC's extended-part fees (and the AD5415, not stocked at JLC, is replaced
+# by the DAC8812, which is).
 JLC = {
+    ('10nF', 'Capacitor_SMD:C_0603_1608Metric'): ('C57112', '0603B103K500NT'),
     ('100R', 'Resistor_SMD:R_0603_1608Metric'): ('C22775', '0603WAF1000T5E'),
     ('100k', 'Resistor_SMD:R_0603_1608Metric'): ('C25803', '0603WAF1003T5E'),
     ('100nF', 'Capacitor_SMD:C_0603_1608Metric'): ('C14663', 'CC0603KRX7R9BB104'),
@@ -324,7 +325,7 @@ JLC = {
     ('1uF 25V', 'Capacitor_SMD:C_0805_2012Metric'): ('C28323', 'CL21B105KBFNNNE'),
     ('1uF', 'Capacitor_SMD:C_0603_1608Metric'): ('C15849', 'CL10A105KB8NNNC'),
     ('2.2nF C0G 1%', 'Capacitor_SMD:C_0805_2012Metric'): ('C541569', 'CC0805FKNPO9BN222'),
-    ('2.2pF C0G', 'Capacitor_SMD:C_0603_1608Metric'): ('C961507', 'C0603N2R2J251T'),
+    ('6.8pF C0G', 'Capacitor_SMD:C_0603_1608Metric'): ('C1679', '0603CG6R8C500NT'),
     ('20k 0.1%', 'Resistor_SMD:R_0603_1608Metric'): ('C154077', 'MCT06030D2002BP500'),
     ('22uF', 'Capacitor_SMD:C_1206_3216Metric'): ('C12891', 'CL31A226KAHNNNE'),
     ('49.9k 0.1%', 'Resistor_SMD:R_0603_1608Metric'): ('C705780', 'RT0603BRD0749K9L'),
@@ -339,17 +340,17 @@ BY_REF = {
     'U6': ('C10428', 'SN74LVC2G04DBVR'),
     'U7': ('C4366899', 'OPA1655DR'),
     'U18': ('C4366899', 'OPA1655DR'),
-    'U8': ('', 'OPA1678IDR (hand-solder; LCSC C192421)'),
-    'U11': ('', 'OPA1678IDR (hand-solder; LCSC C192421)'),
-    'U13': ('', 'OPA1678IDR (hand-solder; LCSC C192421)'),
-    'U9': ('', 'DG409DY-T1-E3 (hand-solder; LCSC C142533)'),
-    'U12': ('', 'MCP4922-E/SL (hand-solder; LCSC C39851)'),
-    'U5': ('', 'REF5025IDR (hand-solder; LCSC C544535)'),
+    'U8': ('C192421', 'OPA1678IDR'),
+    'U11': ('C192421', 'OPA1678IDR'),
+    'U13': ('C192421', 'OPA1678IDR'),
+    'U9': ('C142533', 'DG409DY-T1-E3'),
+    'U12': ('C39851', 'MCP4922-E/SL'),
+    'U5': ('C544535', 'REF5025IDR'),
     'U14': ('C10429', 'SN74LVC2G17DBVR'),
     'U15': ('C123302', 'SN74LVC1G123DCTR'),
     'U16': ('C7666', 'SN74LVC1G08DBVR'),
     'U17': ('C402161', 'SN74LVC1G86DBVR'),
-    'U10': ('', 'AD5415YRUZ (not at JLC: Mouser / Digi-Key, hand-solder)'),
+    'U10': ('C2876998', 'DAC8812IBPWR'),
     'J1': ('', 'JST B5B-XH-A (LCSC C157991)'),
     'J2': ('', '2x10 box header 2.54 (LCSC C160781)'),
     'J6': ('', '2x5 box header 2.54 (LCSC C5665)'),

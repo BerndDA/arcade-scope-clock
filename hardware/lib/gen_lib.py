@@ -21,21 +21,20 @@ FONT = ["effects", ["font", ["size", 1.27, 1.27]]]
 # (number, name, type); None leaves a one-pin gap
 SYMBOLS = [
     dict(
-        name="AD5415",
+        name="DAC8812",
         ref="U",
-        footprint="Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm",
-        datasheet="docs/datasheets/AD5415.pdf",
-        description="Dual 12-bit multiplying DAC, current output, SPI, VREF +-10 V (Analog Devices AD5415, TSSOP-24)",
+        footprint="Package_SO:TSSOP-16_4.4x5mm_P0.65mm",
+        datasheet="https://www.ti.com/lit/ds/symlink/dac8812.pdf",
+        description="Dual 16-bit multiplying DAC, current output, SPI (18-bit words: A1 A0 D15..D0), "
+                    "VREF +-15 V, 10 MHz reference bandwidth (TI DAC8812, TSSOP-16)",
         width=11,
-        left=[("14", "~{SYNC}", "input"), ("11", "SCLK", "input"), ("12", "SDIN", "input"),
-              ("13", "SDO", "output"), ("10", "~{LDAC}", "input"), ("15", "~{CLR}", "input"),
-              None, ("16", "VDD", "power_in"), ("9", "GND", "power_in")],
-        right=[("8", "VREFA", "input"), ("1", "IOUT1A", "output"), ("2", "IOUT2A", "passive"),
-               ("3", "RFBA", "passive"), ("4", "R1A", "passive"), ("5", "R2A", "passive"),
-               ("6", "R2_3A", "passive"), ("7", "R3A", "passive"), None,
-               ("17", "VREFB", "input"), ("24", "IOUT1B", "output"), ("23", "IOUT2B", "passive"),
-               ("22", "RFBB", "passive"), ("21", "R1B", "passive"), ("20", "R2B", "passive"),
-               ("19", "R2_3B", "passive"), ("18", "R3B", "passive")],
+        left=[("11", "~{CS}", "input"), ("16", "CLK", "input"), ("9", "SDI", "input"),
+              ("15", "~{LDAC}", "input"), ("10", "~{RS}", "input"), ("14", "MSB", "input"),
+              None, ("13", "VDD", "power_in"), ("12", "DGND", "power_in")],
+        right=[("2", "VREFA", "input"), ("3", "IOUTA", "output"), ("1", "RFBA", "passive"),
+               ("4", "AGNDA", "power_in"), None,
+               ("7", "VREFB", "input"), ("6", "IOUTB", "output"), ("8", "RFBB", "passive"),
+               ("5", "AGNDB", "power_in")],
     ),
     dict(
         name="DG409",
