@@ -337,6 +337,14 @@
     "netclass_patterns": [
       {
         "netclass": "Power",
+        "pattern": "+15V"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "-15V"
+      },
+      {
+        "netclass": "Power",
         "pattern": "+12V"
       },
       {
@@ -354,18 +362,6 @@
       {
         "netclass": "Power",
         "pattern": "+3V3"
-      },
-      {
-        "netclass": "Power",
-        "pattern": "/RAW_*"
-      },
-      {
-        "netclass": "Power",
-        "pattern": "/AC_*"
-      },
-      {
-        "netclass": "Power",
-        "pattern": "/BUCK_*"
       }
     ]
   },

@@ -37,14 +37,12 @@ AD5415 notes (datasheet Rev. F, docs/datasheets/AD5415.pdf):
   0011 = load input register A, 0110 = load input register B (then LDAC low updates both),
   1101 = control word (disable SDO / daisy-chain at start-up: SDO isn't connected).
 
-Power: 15 VAC wall transformer (no mains on the board) -> half-wave rectifiers -> RAW_P
-~ +20 V, RAW_N ~ -20 V. L7812 / L7912 for the analog rails. AP63205 buck (3.8-32 V in,
-1.1 MHz) makes +5 V for the controller (Pico 2 W, up to ~300 mA in Wi-Fi bursts) and the
-logic, behind a ferrite on its input. +5VA (DAC supplies, mux enable) is +5 V behind a
-second ferrite. REF5025 (from +12 V) makes +2V5 for the square-wave gate and the position
-DACs; an op-amp inverts it to -2V5 for centring. +3V3 (XC6206) for the interface logic.
-Use 15 VAC, not 12: the 7812 needs ~14.5 V at the bottom of the ripple. An unloaded
-15 VAC transformer can reach ~28 V on RAW_P: below the AP63205's 32 V and the caps' 35 V.
+Power: from the separate power board (hardware/power) over J1: +5 V (USB-C, for the
+controller and the logic) and +-14.5 V (TPS65131 behind LC filters). L78L12 / L79L12 here
+make the analog +-12 V right next to the op-amps. +5VA (DAC supplies, mux enable) is +5 V
+behind a ferrite. REF5025 (from +12 V) makes +2V5 for the square-wave gate and the
+position DACs; an op-amp inverts it to -2V5 for centring. +3V3 (XC6206) for the interface
+logic.
 
 Blanking and beam protection (3.3 V logic, 74LVC: 5 V tolerant inputs):
 - SYNC and BLANK from the controller through a 74LVC2G17, 100k pull-downs: an unplugged
@@ -61,28 +59,19 @@ REV = "0.1"
 PAPER = "A2"
 COMMENTS = ["Values and decisions: hardware/circle-generator/tools/design.py"]
 
-POWER_NETS = {"GND", "+12V", "-12V", "+5V", "+5VA", "+3V3", "+2V5"}   # -2V5 is a label: an op-amp drives it
+POWER_NETS = {"GND", "+15V", "-15V", "+12V", "-12V", "+5V", "+5VA", "+3V3", "+2V5"}   # -2V5 is a label: an op-amp drives it
 
 FP_SOIC8 = "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
 FP_SOT23_3 = "Package_TO_SOT_SMD:SOT-23-3"
 FP_SOT23_5 = "Package_TO_SOT_SMD:SOT-23-5"
 FP_SOT23_6 = "Package_TO_SOT_SMD:SOT-23-6"
-FP_TSOT23_6 = "Package_TO_SOT_SMD:TSOT-23-6"
 FP_SSOP8 = "Package_SO:SSOP-8_2.95x2.8mm_P0.65mm"
 FP_TSSOP24 = "Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm"
-FP_TO220 = "Package_TO_SOT_THT:TO-220-3_Vertical"
-FP_SMA = "Diode_SMD:D_SMA"
-FP_CP_4700 = "Capacitor_THT:CP_Radial_D16.0mm_P7.50mm"
-FP_CP_2200 = "Capacitor_THT:CP_Radial_D12.5mm_P5.00mm"
-FP_CP_47 = "Capacitor_SMD:CP_Elec_6.3x5.4"
 FP_FB = "Inductor_SMD:L_0805_2012Metric"
-FP_L_BUCK = "Inductor_SMD:L_Bourns-SRN4018"
-FP_FUSE = "Fuse:Fuse_1812_4532Metric"
 FP_BNC = "Connector_Coaxial:BNC_Amphenol_B6252HB-NPP3G-50_Horizontal"
 FP_IDC20 = "Connector_IDC:IDC-Header_2x10_P2.54mm_Vertical"
 FP_IDC10 = "Connector_IDC:IDC-Header_2x05_P2.54mm_Vertical"
 FP_HDR3 = "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical"
-FP_TERM2 = "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal"
 
 # ---------------------------------------------------------------- helpers
 _count = {}
@@ -100,10 +89,6 @@ def r(value, x, y, a, b, **kw):
 
 def c(value, x, y, a, b="GND", **kw):
     C(nref("C"), value, x, y, a, b, **kw)
-
-
-def cp(value, fp, x, y, plus, minus):
-    part(nref("C"), "Device:C_Polarized", value, fp, x, y, {"1": plus, "2": minus})
 
 
 def opamp(ref, a_xy, b_xy, pwr_xy, a, b):
@@ -124,30 +109,25 @@ def group(title, x0, y0, x1, y1):
 
 
 # ================================================================ power  (x 4-74, y 6-62)
-group("Power: 15 VAC in, +-12 V linear, 5 V buck, 3.3 V", 4, 6, 74, 62)
-part("J1", "Connector:Screw_Terminal_01x02", "15 VAC", FP_TERM2, 8, 16, {"1": "AC_RAW", "2": "GND"})
-part("F1", "Device:Polyfuse", "0.5A hold", FP_FUSE, 16, 12, {"1": "AC_RAW", "2": "AC_IN"}, rot=90)
-part("D1", "Device:D", "M7", FP_SMA, 26, 12, {"1": "RAW_P", "2": "AC_IN"}, mpn="M7 (1N4007, SMA)")
-part("D2", "Device:D", "M7", FP_SMA, 26, 22, {"1": "AC_IN", "2": "RAW_N"}, mpn="M7 (1N4007, SMA)")
-cp("4700uF 35V", FP_CP_4700, 34, 14, "RAW_P", "GND")
-cp("2200uF 35V", FP_CP_2200, 34, 24, "GND", "RAW_N")
-c("330nF", 40, 14, "RAW_P", fp=FP_C0805)
-c("330nF", 40, 24, "GND", "RAW_N", fp=FP_C0805)
-part("U1", "Regulator_Linear:L7812", "L7812", FP_TO220, 52, 12, {"1": "RAW_P", "2": "GND", "3": "+12V"})
-part("U2", "Regulator_Linear:L7912", "L7912", FP_TO220, 52, 24, {"1": "GND", "2": "RAW_N", "3": "-12V"})
-cp("47uF 25V", FP_CP_47, 64, 14, "+12V", "GND")
-cp("47uF 25V", FP_CP_47, 64, 24, "GND", "-12V")
-# buck: RAW_P -> FB1 -> BUCK_IN -> AP63205 (fixed 5 V) -> L1 -> +5 V
-part("FB1", "Device:FerriteBead", "600R@100MHz 2A", FP_FB, 12, 38, {"1": "RAW_P", "2": "BUCK_IN"})
-c("10uF 50V", 18, 40, "BUCK_IN", fp=FP_C1206)
-c("100nF 50V", 22, 40, "BUCK_IN")
-part("U3", "Regulator_Switching:AP63205WU", "AP63205WU", FP_TSOT23_6, 34, 40,
-     {"3": "BUCK_IN", "2": "BUCK_IN", "4": "GND", "5": "BUCK_SW", "6": "BUCK_BST", "1": "+5V"},
-     mpn="AP63205WU-7")
-c("100nF", 46, 36, "BUCK_BST", "BUCK_SW")
-part("L1", "Device:L", "6.8uH", FP_L_BUCK, 52, 40, {"1": "BUCK_SW", "2": "+5V"}, rot=90)
-c("22uF", 62, 42, "+5V", fp=FP_C1206)
-c("22uF", 66, 42, "+5V", fp=FP_C1206)
+group("Power in (from the power board): +5 V, +-15 V; +-12 V LDOs, 3.3 V", 4, 6, 74, 62)
+# J1 from the power board (hardware/power): +5 V straight from USB-C, +-14.5 V from its
+# TPS65131 behind LC filters. The analog rails are regulated here, next to their loads.
+FP_JST5 = "Connector_JST:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical"
+FP_SOT89 = "Package_TO_SOT_SMD:SOT-89-3"
+part("J1", "Connector_Generic:Conn_01x05", "Power in", FP_JST5, 8, 20,
+     {"1": "+5V", "2": "GND", "3": "+15V", "4": "GND", "5": "-15V"}, mpn="JST B5B-XH-A")
+C("C1", "22uF", 16, 24, "+5V", fp=FP_C1206)
+part("U1", "Regulator_Linear:L78L12_SOT89", "L78L12", FP_SOT89, 36, 14,
+     {"3": "+15V", "2": "GND", "1": "+12V"}, mpn="L78L12ACUTR")
+part("U2", "Regulator_Linear:L79L12_SOT89", "L79L12", FP_SOT89, 36, 30,
+     {"1": "GND", "2": "-15V", "3": "-12V"}, mpn="L79L12ACUTR")
+C("C2", "1uF 25V", 26, 16, "+15V", fp=FP_C0805)
+C("C3", "1uF 25V", 26, 32, "GND", "-15V", fp=FP_C0805)
+C("C4", "10uF 25V", 48, 16, "+12V", fp=FP_C1206)
+C("C5", "10uF 25V", 48, 32, "GND", "-12V", fp=FP_C1206)
+C("C6", "100nF", 54, 16, "+12V")
+C("C7", "100nF", 54, 32, "GND", "-12V")
+_count["C"] = 11      # C8-C11 free: keeps the numbering of the rest of the board
 # +5VA: +5 V behind a ferrite, for the DACs and the mux enable
 part("FB2", "Device:FerriteBead", "600R@100MHz", FP_FB, 12, 54, {"1": "+5V", "2": "+5VA"})
 c("10uF", 18, 56, "+5VA", fp=FP_C0805)
@@ -157,8 +137,7 @@ part("U4", "Regulator_Linear:XC6206PxxxMR", "XC6206P332MR", FP_SOT23_3, 46, 54,
      {"3": "+5V", "1": "GND", "2": "+3V3"}, lcsc="C5446", mpn="XC6206P332MR")
 c("1uF", 38, 56, "+5V")
 c("1uF", 54, 56, "+3V3")
-NOTES += [("15 VAC, not 12: L7812 needs ~14.5 V at the ripple's bottom", 6, 31),
-          ("AP63205: 3.8-32 V in, 1.1 MHz; keep it in a board corner", 6, 33)]
+NOTES += [("+-14.5 V in: the 78L12 / 79L12 need ~1.7 V headroom", 6, 40)]
 
 # ================================================================ filters  (x 78-160, y 6-62)
 group("Square waves (2.5 V p-p) and bandpass filters, f0 = 31.25 kHz, Q ~ 20", 78, 6, 160, 62)
@@ -315,11 +294,10 @@ for i in range(4):
 opamp1("U18", (148, 46), "COS_A", "COS_INV", "GND")
 
 PWR_FLAGS = {
-    "GND": (8 * G, 22 * G),
-    "RAW_P": (30 * G, 8 * G),
-    "RAW_N": (30 * G, 28 * G),
-    "BUCK_IN": (16 * G, 34 * G),
-    "+5V": (58 * G, 36 * G),
+    "GND": (8 * G, 28 * G),
+    "+5V": (16 * G, 10 * G),     # from J1 (passive pins)
+    "+15V": (22 * G, 10 * G),
+    "-15V": (22 * G, 38 * G),
     "+5VA": (16 * G, 50 * G),
 }
 
