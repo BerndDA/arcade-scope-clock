@@ -429,6 +429,73 @@ for ref, end in inputs.items():
     b = Vector((end.x, end.y - 32, end.z))
     tube(f"coax_{ref}", (a, a + Vector((55, 0, 0)), b + Vector((0, -70, 0)), b), 2.7, M["rubber"], coax)
 
+# ---------------------------------------------------------------- labels for pcb-viewer.html
+# Empty nodes with glTF extras: viewer_note (title), viewer_note_text (shown on click),
+# viewer_note_lift (mm above the part where the label sits). They hide with their group.
+def part_xy(board, ref):
+    wx, wy = PLACE[board]
+    px, py = CONN[board]["parts"][ref]
+    return Vector((wx + px, wy + CONN[board]["h"] - py, 0))
+
+
+def note(parent, title, body, pos, lift=25.0):
+    e = bpy.data.objects.new("note_" + title.replace(" ", "_"), None)
+    scene.collection.objects.link(e)
+    e.parent = parent
+    e.matrix_world = Matrix.Translation(pos)
+    e["viewer_note"] = title
+    e["viewer_note_text"] = body
+    e["viewer_note_lift"] = lift
+    return e
+
+
+def part_note(board, refs, title, body, lift=25.0):
+    ps = [part_xy(board, r) for r in refs]
+    c = sum(ps, Vector()) / len(ps)
+    top = max(float(region(board, p.x - 2.5, p.x + 2.5, p.y - 2.5, p.y + 2.5)[:, 2].max()) for p in ps)
+    note(boards[board]["group"], title, body, (c.x, c.y, top + 0.5), lift)
+
+
+CG, CT, PW = "circle-generator", "controller", "power"
+part_note(CT, ["U1"], "Pico 2 W", "Raspberry Pi Pico 2 W in sockets. PIO state machines time every orbit "
+          "(square waves, SYNC, DAC latch) and blank octants to draw arcs. Wi-Fi sets the time by NTP; "
+          "Bluetooth LE takes a gamepad for the arcade games.", 30)
+part_note(CT, ["U2", "U3"], "74HCT541 buffers", "3.3 V GPIO to 5 V logic for the circle generator. The "
+          "timing-critical signals share U2 so their delays match; 33 ohm resistors damp ringing on the ribbon.", 22)
+part_note(CT, ["J4"], "Expansion header", "Every free GPIO (GP0, 1, 9, 13, 20-22, 26-28; the last three analog), "
+          "2x 3V3, 4x GND: room for more encoders, buttons or a pot.", 18)
+part_note(CT, ["J2"], "Encoder", "Rotary encoder with push switch, on a cable to the front panel. RC-debounced.", 18)
+part_note(CG, ["U7", "RV1"], "Sine filter", "Turns the controller's square wave into a clean sine: multiple-feedback "
+          "bandpass at 31.25 kHz, Q about 20 (OPA1655, C0G capacitors). RV1 tunes it.", 34)
+part_note(CG, ["U18", "RV2"], "Cosine filter", "The same filter for the square wave 90 degrees later: the cosine. "
+          "RV2 tunes it so sine and cosine stay exactly 90 degrees apart (round circles).", 34)
+part_note(CG, ["U9"], "Shape mux", "DG409: picks what each orbit draws (circle, line or dot), switched by the "
+          "controller between orbits.", 26)
+part_note(CG, ["U10", "U11"], "Size DAC", "DAC8812: multiplies sine and cosine by a 16-bit size, X and Y separately "
+          "(circles, ellipses, arcs). The OPA1678 turns its output current into a voltage.", 40)
+part_note(CG, ["U12"], "Position DAC", "MCP4922, 12 bit: moves each shape to its place on the screen.", 22)
+part_note(CG, ["U5"], "2.5 V reference", "REF5025: the reference for the position DAC and the -2.5 V offset.", 18)
+part_note(CG, ["U13"], "Output summers", "Size + position -> the X and Y outputs, +-2.5 V. 0.1 % resistors keep "
+          "shapes where they belong.", 24)
+part_note(CG, ["U15", "U16", "U17"], "Spot killer", "Blanks the beam when the orbit stops (retriggerable one-shot), "
+          "so a still dot can't burn into the phosphor. JP1 sets the Z polarity.", 22)
+part_note(CG, ["J3", "J4", "J5"], "X / Y / Z out", "BNC outputs to the scope: X and Y for XY mode, Z blanks the beam "
+          "between shapes.", 28)
+part_note(CG, ["U1", "U2"], "+-12 V regulators", "L78L12 / L79L12: quiet +-12 V for the analog stages, from the "
+          "power board's +-14.5 V.", 22)
+part_note(PW, ["J1"], "USB-C in", "5 V from any USB-C charger (5.1k on CC asks for plain 5 V), through a "
+          "polyfuse and TVS diode.", 20)
+part_note(PW, ["U1"], "TPS65131", "Boost and inverting converter: +14.5 V and -14.5 V from 5 V, power save off "
+          "so it switches steadily at 1.25 MHz.", 26)
+part_note(PW, ["L3", "L4"], "LC filters", "10 uH + 22 uF + 47 uF per rail: the switching ripple drops by about "
+          "70 dB before the cable.", 22)
+note(ribbon, "Controller link", "2x10 ribbon: 11 signals with a GND wire beside every fast one, and +5 V that "
+     "also powers the Pico.", tuple(bezier(path, 0.5)), 12)
+note(power_cable, "Power cable", "JST XH: +5 V, GND, +15 V, GND, -15 V from the power board.",
+     tuple(bezier((starts[2], starts[2] + Vector((0, 0, 28)), stops[2] + Vector((0, 0, 28)), stops[2]), 0.5)), 10)
+note(scope, "Oscilloscope in XY mode", "CH1 = X, CH2 = Y, Z input = blanking. Every digit and arc is one orbit "
+     "of the sine/cosine pair, scaled and moved by the DACs.", (scx, yf - 6, scz + SH / 2 + 10), 20)
+
 # ---------------------------------------------------------------- output
 for o, label, hidden in [(boards["controller"]["group"], "Controller", False),
                          (boards["circle-generator"]["group"], "Circle generator", False),

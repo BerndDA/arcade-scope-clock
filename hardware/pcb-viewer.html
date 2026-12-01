@@ -5,7 +5,7 @@
 <!--
   Offline viewer for 3D board models (GLB, plus STL), e.g. arcade-scope-clock.glb
   from `hardware/tools/render_system.sh`. Open the file in a browser and drop a model on it.
-  Served over HTTP, ?model=<url> loads one directly. three.js r128 + OrbitControls + GLTFLoader + DRACOLoader inline (MIT), Draco decoder (Apache-2.0).
+  Served over HTTP, ?model=<url> loads one directly. Nodes with a viewer_note extra show as labels (Labels button). three.js r128 + OrbitControls + GLTFLoader + DRACOLoader inline (MIT), Draco decoder (Apache-2.0).
 -->
 <style>
 html,body{margin:0;height:100%;background:#1b1d22;color:#e8e8e8;font:14px system-ui,sans-serif;overflow:hidden}
@@ -30,9 +30,18 @@ body.dragging #drop{display:flex;background:rgba(61,111,217,.25)}
 body.dragging #drop .box{border-color:#6ea8ff;color:#fff}
 body.loaded #drop{display:none}
 body.loaded.dragging #drop{display:flex}
+#nlines,#notes{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#nlines line{stroke:#6ea8ff;stroke-width:1.2}
+#nlines circle{fill:#6ea8ff}
+.note{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;background:rgba(27,29,34,.9);border:1px solid #3d6fd9;border-radius:7px;padding:3px 8px;font-size:12px;white-space:nowrap;user-select:none}
+.note:hover{border-color:#6ea8ff}
+.note .t{display:none;white-space:normal;width:250px;margin-top:4px;color:#cfd3da;line-height:1.35}
+.note.open{z-index:2}.note.open .t{display:block}
+#b-notes{display:none}body.has-notes #b-notes{display:inline-block}
 #err{position:fixed;top:60px;left:10px;right:10px;color:#ff8a8a;font-size:13px}
 </style></head><body>
 <canvas id="c"></canvas>
+<svg id="nlines"></svg><div id="notes"></div>
 <div id="ui">
   <label class="btn primary">Open model…<input id="file" type="file" accept=".glb,.stl,*/*" multiple hidden></label>
   <div id="tabs"></div>
@@ -41,6 +50,7 @@ body.loaded.dragging #drop{display:flex}
   <button id="b-spin">Spin</button>
   <button id="b-wire">Wireframe</button>
   <button id="b-reset">Reset view</button>
+  <button id="b-notes" class="on">Labels</button>
 </div>
 <div id="parts"></div>
 <div id="drop"><div class="box"><b>Drop a GLB or STL file here</b>or use “Open model…” above · e.g. arcade-scope-clock.glb</div></div>
@@ -5480,7 +5490,10 @@ async function addBuffer(name,buf){
   });
   /* explode order: by height, the lowest part stays put */
   [...parts].sort((a,b)=>a.z-b.z).forEach((p,i)=>p.rank=i);
-  models.push({name:name.replace(/\.exe$/i,''),root,unit,parts,tri:stats(obj)});
+  /* labels: empty nodes with glTF extras viewer_note (title), viewer_note_text, viewer_note_lift (mm) */
+  const notes=[];
+  obj.traverse(o=>{const u=o.userData||{};if(u.viewer_note)notes.push({node:o,title:u.viewer_note,text:u.viewer_note_text||'',lift:+u.viewer_note_lift||25});});
+  models.push({name:name.replace(/\.exe$/i,''),root,unit,parts,notes,tri:stats(obj)});
   select(models.length-1);
 }
 function renderTabs(){
@@ -5527,7 +5540,7 @@ function select(i){
   m.size=s;m.max=Math.max(s.x,s.y,s.z);
   if(grid)scene.remove(grid);
   grid=new THREE.GridHelper(Math.ceil(m.max*3/10)*10||10,20,0x444a55,0x2c3038);grid.rotation.x=Math.PI/2;scene.add(grid);
-  explode=0;applyExplode();renderParts();
+  explode=0;applyExplode();renderParts();buildNotes();
   frame();
   $('info').textContent=`${m.name}: ${s.x.toFixed(1)} × ${s.y.toFixed(1)} × ${s.z.toFixed(1)} mm · ${Math.round(m.tri).toLocaleString()} triangles · drag to orbit, right-drag to pan, scroll to zoom`;
   document.body.classList.add('loaded');
@@ -5551,9 +5564,62 @@ function view(dir){
   ctl.target.copy(c);ctl.update();
 }
 function frame(){view('default');}
+/* Labels: an HTML box per note, lifted above its part, with a leader line down to it. They follow
+   the part's visibility (parts list, explode) and switch off with the Labels button. */
+let showNotes=true;
+const NS='http://www.w3.org/2000/svg';
+function buildNotes(){
+  const m=models[cur],box=$('notes'),svg=$('nlines');box.innerHTML='';svg.innerHTML='';
+  document.body.classList.toggle('has-notes',!!(m&&m.notes.length));
+  if(!m)return;
+  m.notes.forEach(n=>{
+    const d=document.createElement('div');d.className='note';
+    const h=document.createElement('b');h.textContent=n.title;
+    const t=document.createElement('div');t.className='t';t.textContent=n.text;
+    d.append(h,t);d.title='click for details';
+    d.onclick=()=>d.classList.toggle('open');
+    box.appendChild(d);
+    const l=document.createElementNS(NS,'line'),c=document.createElementNS(NS,'circle');c.setAttribute('r',2.5);
+    svg.append(l,c);
+    n.el=d;n.line=l;n.dot=c;
+  });
+}
+function shown(o){for(;o;o=o.parent)if(!o.visible)return false;return true;}
+const _a=new THREE.Vector3(),_b=new THREE.Vector3();
+function updateNotes(){
+  const m=models[cur];if(!m||!m.notes.length)return;
+  const W=innerWidth,H=innerHeight,vis=[];
+  m.notes.forEach(n=>{
+    n.node.getWorldPosition(_a);
+    _b.copy(_a);_b.z+=n.lift;
+    _a.project(cam);_b.project(cam);
+    const v=showNotes&&shown(n.node)&&_a.z<1&&_b.z<1;
+    n.el.style.display=n.line.style.display=n.dot.style.display=v?'':'none';
+    if(!v)return;
+    n.ax=(_a.x+1)/2*W;n.ay=(1-_a.y)/2*H;n.x=(_b.x+1)/2*W;n.y=(1-_b.y)/2*H;
+    n.w=n.el.offsetWidth;n.h=n.el.offsetHeight;
+    vis.push(n);
+  });
+  /* de-overlap: from the lowest label up, a label that covers one already placed moves above it */
+  vis.sort((p,q)=>q.y-p.y);
+  const placed=[];
+  vis.forEach(n=>{
+    for(let moved=true,k=0;moved&&k<40;k++){
+      moved=false;
+      for(const p of placed){
+        if(Math.abs(n.x-p.x)<(n.w+p.w)/2+4&&n.y>p.y-p.h-3&&n.y-n.h<p.y+3){n.y=p.y-p.h-4;moved=true;}
+      }
+    }
+    placed.push(n);
+    n.el.style.left=n.x+'px';n.el.style.top=n.y+'px';
+    n.line.setAttribute('x1',n.ax);n.line.setAttribute('y1',n.ay);n.line.setAttribute('x2',n.x);n.line.setAttribute('y2',n.y);
+    n.dot.setAttribute('cx',n.ax);n.dot.setAttribute('cy',n.ay);
+  });
+}
 $('file').onchange=e=>{addFiles([...e.target.files]);e.target.value='';};
 $('b-wire').onclick=e=>{wire=!wire;const m=models[cur];if(m)m.root.traverse(o=>{if(o.isMesh)[].concat(o.material).forEach(mt=>mt.wireframe=wire);});e.target.classList.toggle('on',wire);};
 $('b-reset').onclick=frame;
+$('b-notes').onclick=e=>{showNotes=!showNotes;e.target.classList.toggle('on',showNotes);};
 $('b-top').onclick=()=>view('top');
 $('b-bottom').onclick=()=>view('bottom');
 $('b-spin').onclick=e=>{ctl.autoRotate=!ctl.autoRotate;e.target.classList.toggle('on',ctl.autoRotate);};
@@ -5569,6 +5635,6 @@ cam.position.set(60,-80,50);ctl.update();
 const q=new URLSearchParams(location.search).get('model');
 if(q)fetch(q).then(x=>{if(!x.ok)throw new Error('HTTP '+x.status);return x.arrayBuffer();})
   .then(b=>addBuffer(q.split('/').pop(),b)).then(()=>{renderTabs();const v=new URLSearchParams(location.search).get('view');if(v)view(v);}).catch(e=>{$('err').textContent=q+': '+e.message;});
-(function loop(){requestAnimationFrame(loop);ctl.update();r.render(scene,cam);})();
+(function loop(){requestAnimationFrame(loop);ctl.update();r.render(scene,cam);updateNotes();})();
 })();
 </script></body></html>
