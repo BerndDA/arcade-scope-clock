@@ -8,8 +8,8 @@ Writes <name>.png (3/4 front view) and <name>-inside.png (top plate off), where 
 concept-b (VARIANT=wide, the default) or concept-b-long (VARIANT=long).
 
 The boards are the real KiCad models. In the long variant all four are placed as in
-case/case_layout.scad (tube board behind the controller, its USB-C 15 V through the left wall;
-power board turned behind the circle generator, its USB-C 5 V through the right wall); the
+case/case_layout.scad (tube board and power board side by side behind the circle generator,
+both turned so their USB-C sockets go through the back wall); the
 wide variant still has a 120 x 90 mm tube board stand-in. The CRT has the DG7-32's datasheet
 sizes (71 mm face, 159 mm long). Scene units are mm, x right, y back, z up.
 """
@@ -36,9 +36,9 @@ V = {
                  x0=-126.0, y0=-8.0, y1=189.0, tb=(-58.0, 92.0, 0, (108.0, 10.0), 0.0), face_y=-30.0,
                  enc_x=-62.0, led_x=-100.0, name_x=72.0, out="concept-b",
                  front=((-430, -560, 330), (5, 70, 55), 70), inside=((-200, -330, 640), (0, 85, 5), 58)),
-    "long": dict(place={"controller": (-101.0, 4.0, -90), "power": (43.0, 94.0, 180), "circle-generator": (-37.0, 2.0, 0),
-                        "tube-board": (-101.0, 93.0, 0)},            # as in case_layout.py
-                 x0=None, y0=-6.0, y1=203.0, tb=(-20.0, 105.0, 90, (16.0, 6.0), 8.0), face_y=-12.0,
+    "long": dict(place={"controller": (-101.0, 4.0, -90), "power": (-63.1, 173.0, -90), "circle-generator": (-37.0, 2.0, 0),
+                        "tube-board": (-20.0, 105.0, -90)},            # as in case_layout.py
+                 x0=None, y0=-6.0, y1=241.0, tb=(-20.0, 105.0, 90, (16.0, 6.0), 8.0), face_y=-12.0,
                  enc_x=-55.0, led_x=-85.0, name_x=64.0, out="concept-b-long",
                  front=((-470, -520, 340), (0, 100, 55), 70), inside=((-230, -300, 680), (0, 112, 5), 56)),
 }[VARIANT]
@@ -400,9 +400,16 @@ for (y, z, _), lbl in zip(bnc, ("X", "Y", "Z")):
 # USB-C sockets: power board J1 (5 V) and, in the long variant, tube board J1 (15 V PD), each
 # through the wall its board edge faces
 def usb_socket(board, label):
+    """A USB-C socket and its label on whichever wall (left, right, back) the board's J1 is next to."""
     c = part(board, "J1")
     z = BOARD_Z + 1.6 + 1.6
-    right = c.x > 0
+    wall = min((c.x - BASE_X0, "left"), (BASE_X1 - c.x, "right"), (BASE_Y1 - c.y, "back"))[1]
+    if wall == "back":
+        box(c.x - 6, BASE_Y1 - 0.5, z - 2.8, c.x + 6, BASE_Y1 + 0.3, z + 2.8, M["plug"], bevel=1.4)
+        box(c.x - 4.3, BASE_Y1 - 0.5, z - 1.5, c.x + 4.3, BASE_Y1 + 0.4, z + 1.5, M["nickel"], bevel=1.0)
+        text(label, (c.x, BASE_Y1 + 0.05, z + 10), 4.5, M["silk"], rot=(math.radians(90), 0, math.radians(180)), bold=True, depth=0.15)
+        return
+    right = wall == "right"
     xw = BASE_X1 if right else BASE_X0
     sgn = 1 if right else -1
     box(xw - sgn * 0.5, c.y - 6, z - 2.8, xw + sgn * 0.3, c.y + 6, z + 2.8, M["plug"], bevel=1.4)
@@ -650,7 +657,9 @@ for side in (-1, 1):
     cyl(p + Vector((0, -4, 0)), p + Vector((0, 4, 0)), 1.6, M["steel"])
 grab("Saddles and strap")
 # clear cap over the socket end (the HV lives here)
-cap_y0, cap_y1 = gy - 18, BASE_Y1 - 4
+cap_y0 = gy - 18
+# as the case's CAP_Y1: just long enough for the socket and its wires, not the whole base
+cap_y1 = min(BASE_Y1 - 4, max(gy + 18 + 20 + 30, GROMMET_XY[1] + 15)) if REAL_TB else BASE_Y1 - 4
 hvcap = box(X - 30, cap_y0, BASE_H, X + 30, cap_y1, tz_ + 30, M["acrylic"], bevel=6.0, name="hv_cap")
 hvcap_in = box(X - 27, cap_y0 + 3, BASE_H - 1, X + 27, cap_y1 - 3, tz_ + 27, None, name="hv_cap_in")
 cut(hvcap, hvcap_in)

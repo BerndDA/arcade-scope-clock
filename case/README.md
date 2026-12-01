@@ -7,10 +7,10 @@ The case follows **concept B long** (below): the CRT on two clear saddles on top
 **The tube is a Philips/Valvo DG7-32** (7 cm round, green, low voltage: 500 V on the final anode; the most available small round tube in Europe, new old stock from German sellers). The `TUBE_*` values come from its datasheet: face 67–71 mm, neck max 38 mm, 159 mm long without the pins, Duodecal 12-pin base; the funnel length is read off the drawing. Measure the real tube before ordering the clear parts: the saddles, the cap and the grommet follow from these values.
 
 Two kinds of base, set by `BASE_TYPE` in the .scad:
-- **`"acrylic"` (default): glossy black acrylic, 5 mm, laser-cut.** Floor and four walls with finger joints at the corners, tabs into slots in the floor and in the top plate, glued with acrylic cement. The labels are laser-engraved (frosted grey on the gloss). The boards sit on M3 brass standoffs screwed through the floor; the top plate screws into glued corner blocks with tapped M3 holes. Outside 220 × 209 × 53 mm.
-- **`"printed"`: one 3D print** (PETG or ASA, no supports) with printed posts and M3 heat-set inserts, a ledge and corner blocks for the plate, engraved labels and recesses for rubber feet. 216 × 209 × 55 mm, fits a 256 mm bed. See [export/assembly-printed.png](export/assembly-printed.png).
+- **`"acrylic"` (default): glossy black acrylic, 5 mm, laser-cut.** Floor and four walls with finger joints at the corners, tabs into slots in the floor and in the top plate, glued with acrylic cement. The labels are laser-engraved (frosted grey on the gloss). The boards sit on M3 brass standoffs screwed through the floor; the top plate screws into glued corner blocks with tapped M3 holes. Outside 220 × 247 × 53 mm.
+- **`"printed"`: one 3D print** (PETG or ASA, no supports) with printed posts and M3 heat-set inserts, a ledge and corner blocks for the plate, engraved labels and recesses for rubber feet. 216 × 247 × 55 mm, fits a 256 mm bed. See [export/assembly-printed.png](export/assembly-printed.png).
 
-Both have the same openings: encoder (M7) and power LED on the front, X/Y/Z BNCs and the power board's USB-C 5 V on the right, the tube board's USB-C 15 V and the Pico's micro-USB (flashing without opening the case) on the left, vent slots at the back.
+Both have the same openings: encoder (M7) and power LED on the front, X/Y/Z BNCs on the right, the Pico's micro-USB (flashing without opening the case) on the left, both USB-C inputs (5 V power board, 15 V tube board) and vent slots at the back.
 
 **How to order the acrylic parts: [ORDERING.md](ORDERING.md)** (shops in Europe, file conventions, what to check, the other hardware).
 
@@ -26,7 +26,7 @@ Both have the same openings: encoder (M7) and power LED on the front, X/Y/Z BNCs
 
 **The clear parts**: the saddles stand in slots in the top plate (tabs, glued); the front saddle has two slots for a hook-and-loop strap over the tube. The HV cap is a glued 5-panel box whose side tabs sit in slots in the plate; its front has the hole for the tube's neck (fit a rubber edge trim), and the socket wires go down through a grommet in the plate to the tube board. Put an HV warning sticker on the cap.
 
-The tube board (128 × 88 mm) sits behind the controller at the left wall, its USB-C there; the power board is turned 180° behind the circle generator, its USB-C through the right wall. That keeps the base at 209 mm deep, the least the tube's socket cover allows. **Not decided yet**: the encoder and LED part numbers (hole sizes), the BNC bulkhead thread (`BNC_HOLE`; check the Amphenol datasheet) and the Pico's USB height (it sits in sockets; estimated).
+The tube board (128 × 88 mm) and the power board stand side by side behind the circle generator, both turned so their USB-C sockets go through the back wall. The HV cover over the tube's socket stays as short as before; only the base is longer. **Not decided yet**: the encoder and LED part numbers (hole sizes), the BNC bulkhead thread (`BNC_HOLE`; check the Amphenol datasheet) and the Pico's USB height (it sits in sockets; estimated).
 
 ## Layout concepts with the tube
 
@@ -51,8 +51,8 @@ The controller, circle generator and power board are the real KiCad models. They
 
 - **Base**: 3D-printed, with a clear acrylic top plate so the boards show. Brass standoffs, rubber feet.
 - **Front**: the encoder (on its cable to controller J2), a power LED, the name.
-- **Sides**: the X/Y/Z BNCs come straight off the circle generator through the right wall, so an external scope still works. USB-C 15 V (tube board) goes through the left wall, USB-C 5 V (power board) through the right wall behind the BNCs.
-- **Tube board** (the routed board, 128 × 88 mm, in the long variant; still a stand-in in the wide one): it lies behind the controller at the left wall, under the tube's socket, its own USB-C (15 V PD) through that wall. It is fed from the circle generator's J6 by a 10-way ribbon, the same 2×5 interface the scope would use; the socket wires come down through the grommet to its J3 and J4.
+- **Sides**: the X/Y/Z BNCs come straight off the circle generator through the right wall, so an external scope still works. Both USB-C inputs (5 V power board, 15 V tube board) go through the back wall.
+- **Tube board** (the routed board, 128 × 88 mm, in the long variant; still a stand-in in the wide one): it lies behind the circle generator, turned 90°, under the tube's socket, its own USB-C (15 V PD) through the back wall. It is fed from the circle generator's J6 by a 10-way ribbon, the same 2×5 interface the scope would use; the socket wires come down through the grommet to its J3 and J4.
 - **Tube**: on two clear saddles with felt lining and a strap over the front one. The socket wires drop through a grommet straight to the tube board. A clear cap with an HV label covers the socket end.
 
 ### Concept B, long: the tube along the case
@@ -63,9 +63,9 @@ The controller, circle generator and power board are the real KiCad models. They
 The same parts in a narrow, deep base, so the tube runs along the long side. Overall about 216 × 253 × 145 mm, with the tube face standing 6 mm out past the front. That is 34 mm narrower and 33 mm deeper than the wide version. The table area is almost the same, but the tube now covers most of the base's length, so it looks more like one object.
 
 - The controller is turned 90° (clockwise, seen from above) so it fits beside the circle generator. Its J1 is then at the front, close to the circle generator's J2, and the 20-way ribbon twists a quarter turn between them. The Pico's micro-USB is about 4 mm inside the left wall, so a hole there lets you flash firmware without opening the case. The Pico W's antenna end then points to the middle of the case, next to the circle generator and under the tube's funnel. Check the gamepad's range there; turned the other way round (90° counter-clockwise), the antenna sits at the left wall instead, but the USB faces the circle generator.
-- The power board sits behind the circle generator, turned 180°, so its USB-C 5 V goes through the right wall.
-- The tube board lies behind the controller, not turned: USB-C 15 V at the left wall, the HV corner (pumps, cathode side) at the back right under the tube's socket cover, J3 and J4 on either side of the grommet. The base ends at 209 mm, set by the socket cover.
-- Encoder, LED and name on the front, BNCs and USB-C 5 V on the right, USB-C 15 V and the Pico's USB on the left.
+- The power board sits beside the tube board, turned 90° too, its USB-C 5 V also through the back wall.
+- The tube board lies behind the circle generator, turned 90° clockwise: USB-C 15 V at the back wall, the tube connectors J3 and J4 below the grommet, the 2×5 input towards the circle generator.
+- Encoder, LED and name on the front, BNCs on the right, the Pico's USB on the left, both USB-C inputs at the back.
 
 3D model: [concept-b-long.glb](concept-b-long.glb). Open it [in the browser](https://berndda.github.io/arcade-scope-clock/hardware/pcb-viewer.html?model=../case/concept-b-long.glb) (GitHub Pages), or offline: drop it on [../hardware/pcb-viewer.html](../hardware/pcb-viewer.html). Every part and every cable is its own row in the part list, so you can hide the top plate, the HV cap or the tube and follow each cable. Clear parts are drawn half-transparent there, not as glass.
 
