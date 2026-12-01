@@ -15,8 +15,8 @@ trap 'rm -rf "$WORK"' EXIT
 BOARDS="controller circle-generator power"
 
 "$KPY" hardware/tools/connectors_json.py "$WORK/conn.json" hardware/controller hardware/circle-generator hardware/power 2>/dev/null
-# copper (tracks, pours) only in the GLB: Blender's preview draws it through the mask in patches
-COPPER="--include-tracks --include-zones"
+# copper tracks only in the GLB: Blender's preview draws it through the mask in patches
+COPPER="--include-tracks"           # no pours: under the see-through mask they wash the board out
 [ "$1" = "png" ] && COPPER=""
 for b in $BOARDS; do
   origin=$(python3 -c "import json,sys; o=json.load(open('$WORK/conn.json'))['$b']['origin']; print(f'{o[0]}x{o[1]}mm')")
