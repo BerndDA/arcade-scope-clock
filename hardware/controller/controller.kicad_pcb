@@ -8967,6 +8967,17 @@
 		(layer "Edge.Cuts")
 		(uuid "472b4a94-94dc-458d-b8c0-6406c4966ce2")
 	)
+	(gr_text "SCOPE CLOCK\ncontroller v0.1"
+		(at 115.95 104.45 0)
+		(layer "F.SilkS")
+		(uuid "cff3a144-a4a0-4d3b-91c5-196bdc5082fc")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
 	(gr_text "Scope clock controller v0.1"
 		(at 141 131 0)
 		(layer "B.SilkS")

@@ -23402,6 +23402,17 @@
 		(layer "Edge.Cuts")
 		(uuid "3dcd290f-32c4-4751-a4a2-529fec16112b")
 	)
+	(gr_text "SCOPE CLOCK\ncircle-generator v0.1"
+		(at 129.95 169.95 0)
+		(layer "F.SilkS")
+		(uuid "141451b0-6510-40f1-9183-971b156faf5f")
+		(effects
+			(font
+				(size 2 2)
+				(thickness 0.3)
+			)
+		)
+	)
 	(gr_text "Scope clock circle generator v0.1"
 		(at 170 144 0)
 		(layer "B.SilkS")

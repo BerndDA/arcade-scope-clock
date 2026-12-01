@@ -290,3 +290,6 @@ def sin_to_mux(ctx):
               layer=ctx.pcbnew.In2_Cu)
     ctx.via(tx, p4[1], "/SIN_A")
     ctx.track("/SIN_A", [(tx, p4[1]), p4], 0.25)
+
+# board label on the top silkscreen (gen_pcb LABEL), in a free spot
+LABEL = (30.0, 70.0, 2.0)
