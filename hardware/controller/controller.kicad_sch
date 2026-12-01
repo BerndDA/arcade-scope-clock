@@ -2479,30 +2479,30 @@
 			(project "controller" (path "/d61298f5-9aa3-5b02-8dc6-ef3c9bc188b1" (reference "U2") (unit 1)))
 		)
 	)
-	(label "SIN_SQ_3V3"
+	(label "LDAC_3V3"
 		(at 185.42 53.34 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "f8f3b879-7a61-5ffa-9373-c0228908f06e")
+		(uuid "d46e042d-2844-5ed4-a096-8db897e1f1a8")
 	)
-	(label "COS_SQ_3V3"
+	(label "BLANK_3V3"
 		(at 185.42 55.88 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "e6690f2e-16b9-585f-8591-e1910f7941f1")
+		(uuid "dd3acef5-1baf-5ec2-8a77-f8837aaddc35")
 	)
 	(label "SYNC_3V3"
 		(at 185.42 58.42 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
 		(uuid "82e2926d-3d7a-50a2-809a-c53c274bae56")
 	)
-	(label "BLANK_3V3"
+	(label "COS_SQ_3V3"
 		(at 185.42 60.96 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "d89be2cd-1650-54cb-8c85-e5449afd7dc8")
+		(uuid "3564040a-8a8f-5e8e-a7b7-a494066519b1")
 	)
-	(label "LDAC_3V3"
+	(label "SIN_SQ_3V3"
 		(at 185.42 63.5 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "e0dad91f-3fd6-51ce-885f-64c2400b5068")
+		(uuid "7ba685fa-358c-5102-853b-99cc6c8499d7")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -2527,30 +2527,30 @@
 	(no_connect (at 210.82 71.12) (uuid "07abc820-7d0f-54ba-ab05-1d5f89d18844"))
 	(no_connect (at 210.82 68.58) (uuid "cf1b92c0-1885-58a2-8c38-a340a3ba2e4d"))
 	(no_connect (at 210.82 66.04) (uuid "efe11f4f-fbbf-5e8a-ab8d-cb02a2938bb3"))
-	(label "LDAC_B"
+	(label "SIN_SQ_B"
 		(at 210.82 63.5 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "f94eadf3-d050-5d90-8ef5-c112a8a50941")
+		(uuid "d472b2bf-2080-5f1d-9d55-6a80ea574960")
 	)
-	(label "BLANK_B"
+	(label "COS_SQ_B"
 		(at 210.82 60.96 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "c202fc8e-455e-5f26-b5eb-2dcb82b76cfa")
+		(uuid "9af87d29-e743-5423-8d4c-d0d69b088c20")
 	)
 	(label "SYNC_B"
 		(at 210.82 58.42 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
 		(uuid "ffa66787-31f1-5150-84c3-48dd3fca3665")
 	)
-	(label "COS_SQ_B"
+	(label "BLANK_B"
 		(at 210.82 55.88 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "866d9fa7-47c0-5935-962f-25c7d3382112")
+		(uuid "cbb09c61-1303-5645-9288-9cb4e66b7b99")
 	)
-	(label "SIN_SQ_B"
+	(label "LDAC_B"
 		(at 210.82 53.34 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "b1725cbe-e705-5a9a-a02e-540bd56920e3")
+		(uuid "fc334a1d-fdf9-5d3a-9c2b-c4c139cd29ca")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -2621,35 +2621,35 @@
 			(project "controller" (path "/d61298f5-9aa3-5b02-8dc6-ef3c9bc188b1" (reference "U3") (unit 1)))
 		)
 	)
-	(label "SCK_3V3"
+	(label "MUX_A1_3V3"
 		(at 185.42 170.18 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "faca3436-be4a-5197-a280-2772d314c00b")
-	)
-	(label "MOSI_3V3"
-		(at 185.42 172.72 180)
-		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "59bce5b6-85a8-51e7-92cb-6fc1ad3989c2")
-	)
-	(label "CS_SIZE_3V3"
-		(at 185.42 175.26 180)
-		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "f9ca604e-f5a5-554a-87b5-d575300fd0e9")
-	)
-	(label "CS_POS_3V3"
-		(at 185.42 177.8 180)
-		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "8fbdec5f-720f-5dd7-9289-e02cfa1738dc")
+		(uuid "10e4417c-0ee3-58be-9bbd-cd8f4676d15a")
 	)
 	(label "MUX_A0_3V3"
+		(at 185.42 172.72 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "9990636d-ed78-50c9-a293-1d7cb7a8e623")
+	)
+	(label "CS_POS_3V3"
+		(at 185.42 175.26 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "09db3778-efc6-5df3-b7a6-568851a0476c")
+	)
+	(label "CS_SIZE_3V3"
+		(at 185.42 177.8 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "81c1c545-129a-5edd-bd9b-eebb84b95b6c")
+	)
+	(label "MOSI_3V3"
 		(at 185.42 180.34 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "cf44b9e6-aa3d-5d5c-96a2-5dc85c9c5728")
+		(uuid "f6d17de7-093f-5d36-b090-81279ad632cf")
 	)
-	(label "MUX_A1_3V3"
+	(label "SCK_3V3"
 		(at 185.42 182.88 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "638569e0-8d45-50f2-8908-866629427205")
+		(uuid "02cf89e2-a55b-55e0-a373-9b7ab705c564")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -2673,35 +2673,35 @@
 	)
 	(no_connect (at 210.82 187.96) (uuid "05b1f024-d562-5a95-bb4d-d4652017d67a"))
 	(no_connect (at 210.82 185.42) (uuid "652ff705-4eed-56fc-a61e-14ee1a10f887"))
-	(label "MUX_A1_B"
+	(label "SCK_B"
 		(at 210.82 182.88 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "814a5292-e08c-5eb6-9acd-135fa1f8e577")
-	)
-	(label "MUX_A0_B"
-		(at 210.82 180.34 0)
-		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "4b4eb6d9-5852-5422-b972-232bd558a518")
-	)
-	(label "CS_POS_B"
-		(at 210.82 177.8 0)
-		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "6ab38db3-0cc9-5cf3-951b-be4c9c9c1a94")
-	)
-	(label "CS_SIZE_B"
-		(at 210.82 175.26 0)
-		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "6da74f18-96a2-5ca0-a58f-caabffa8e7ce")
+		(uuid "e3a1c5f3-82b8-5ecb-8a9c-c1215bf7028f")
 	)
 	(label "MOSI_B"
+		(at 210.82 180.34 0)
+		(effects (font (size 1.27 1.27)) (justify left bottom))
+		(uuid "362f557e-7854-557f-8cad-7309d1a54e65")
+	)
+	(label "CS_SIZE_B"
+		(at 210.82 177.8 0)
+		(effects (font (size 1.27 1.27)) (justify left bottom))
+		(uuid "979f9b3b-9048-5077-9d9e-58adba3909e0")
+	)
+	(label "CS_POS_B"
+		(at 210.82 175.26 0)
+		(effects (font (size 1.27 1.27)) (justify left bottom))
+		(uuid "2c355fb6-44f7-543b-bfb7-9c3985f8cc2f")
+	)
+	(label "MUX_A0_B"
 		(at 210.82 172.72 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "3246ae81-db65-5219-a2a5-fcfe36745508")
+		(uuid "28a80ee4-ee40-5299-9ebb-b3a4fca3b7e3")
 	)
-	(label "SCK_B"
+	(label "MUX_A1_B"
 		(at 210.82 170.18 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "547c9c25-1728-56cd-9d85-73f97314a470")
+		(uuid "c3554d65-b06c-5035-8d2c-c736d20be785")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -2890,15 +2890,15 @@
 			(project "controller" (path "/d61298f5-9aa3-5b02-8dc6-ef3c9bc188b1" (reference "R10") (unit 1)))
 		)
 	)
-	(label "SIN_SQ_B"
+	(label "LDAC_B"
 		(at 250.19 40.64 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "ae1a061b-9b39-5d2a-ad48-268a4ce6f4d5")
+		(uuid "82e1fda5-f0b7-5bcb-8254-fde952299a7d")
 	)
-	(label "SIN_SQ"
+	(label "LDAC"
 		(at 257.81 40.64 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "32dd4ad7-f3df-59f8-abbb-6673e3e0bb73")
+		(uuid "ae1cbdac-028d-5dcc-82bc-a52a516dff57")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -2925,15 +2925,15 @@
 			(project "controller" (path "/d61298f5-9aa3-5b02-8dc6-ef3c9bc188b1" (reference "R11") (unit 1)))
 		)
 	)
-	(label "COS_SQ_B"
+	(label "BLANK_B"
 		(at 250.19 50.8 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "eebd99af-08ff-590d-89fe-3370781c3e5b")
+		(uuid "0defa0b9-b62e-521d-ac38-46c2a89f607a")
 	)
-	(label "COS_SQ"
+	(label "BLANK"
 		(at 257.81 50.8 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "30180f7b-0d4c-5298-bba5-08af3dbd8c13")
+		(uuid "adb708e6-9643-562b-a94b-e014ac0e7d5c")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -2995,15 +2995,15 @@
 			(project "controller" (path "/d61298f5-9aa3-5b02-8dc6-ef3c9bc188b1" (reference "R13") (unit 1)))
 		)
 	)
-	(label "BLANK_B"
+	(label "COS_SQ_B"
 		(at 250.19 71.12 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "1fe7219a-77ac-5527-86c1-21f756bbedcf")
+		(uuid "782aa9da-df2a-55dd-b288-9545134b0741")
 	)
-	(label "BLANK"
+	(label "COS_SQ"
 		(at 257.81 71.12 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "fa81d210-1b97-50dc-a63d-fa3e54af6bc6")
+		(uuid "8eae2989-d026-5d18-b981-0ca0e8c1b639")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -3030,15 +3030,15 @@
 			(project "controller" (path "/d61298f5-9aa3-5b02-8dc6-ef3c9bc188b1" (reference "R14") (unit 1)))
 		)
 	)
-	(label "LDAC_B"
+	(label "SIN_SQ_B"
 		(at 250.19 81.28 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "f2674cea-043b-525a-ad30-47603719dbee")
+		(uuid "5d35187e-89e1-5b25-b41b-255c86339659")
 	)
-	(label "LDAC"
+	(label "SIN_SQ"
 		(at 257.81 81.28 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "d97f41c3-abac-5efc-a708-f8816b537cd0")
+		(uuid "b48807b6-964a-51ed-8785-1a510ed547ca")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -3065,15 +3065,15 @@
 			(project "controller" (path "/d61298f5-9aa3-5b02-8dc6-ef3c9bc188b1" (reference "R15") (unit 1)))
 		)
 	)
-	(label "SCK_B"
+	(label "MUX_A1_B"
 		(at 250.19 152.4 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "d4d37c51-fc43-5338-96fa-915180136cc6")
+		(uuid "b852a6a3-4516-5f38-a1ce-36b56edfe5cc")
 	)
-	(label "SCK"
+	(label "MUX_A1"
 		(at 257.81 152.4 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "90314250-4b4f-5bdd-b0bf-7033e4f44fa9")
+		(uuid "457d40a5-cba5-5817-93a7-07bfe46e9acb")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -3100,15 +3100,15 @@
 			(project "controller" (path "/d61298f5-9aa3-5b02-8dc6-ef3c9bc188b1" (reference "R16") (unit 1)))
 		)
 	)
-	(label "MOSI_B"
+	(label "MUX_A0_B"
 		(at 250.19 162.56 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "11a396d1-fa28-5c73-b545-a2a2289e7288")
+		(uuid "af4a68ae-a233-52aa-b41d-7c78baef5c8b")
 	)
-	(label "MOSI"
+	(label "MUX_A0"
 		(at 257.81 162.56 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "c02288ff-e12a-570f-be27-8c681121c53a")
+		(uuid "8bc60d68-e8e2-598c-bfce-2d0702e4e66b")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -3135,15 +3135,15 @@
 			(project "controller" (path "/d61298f5-9aa3-5b02-8dc6-ef3c9bc188b1" (reference "R17") (unit 1)))
 		)
 	)
-	(label "CS_SIZE_B"
+	(label "CS_POS_B"
 		(at 250.19 172.72 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "b42b0829-e799-51d8-8fce-fede92aa05a3")
+		(uuid "5f6db56f-a749-5f1d-903c-5cd1c443b322")
 	)
-	(label "CS_SIZE"
+	(label "CS_POS"
 		(at 257.81 172.72 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "ebbcf5f7-a545-564a-97d8-48e631642f8b")
+		(uuid "277da9b1-21ae-5d29-96d5-72e06297dc75")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -3170,15 +3170,15 @@
 			(project "controller" (path "/d61298f5-9aa3-5b02-8dc6-ef3c9bc188b1" (reference "R18") (unit 1)))
 		)
 	)
-	(label "CS_POS_B"
+	(label "CS_SIZE_B"
 		(at 250.19 182.88 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "924f3bbe-9228-5b7c-bb9a-007b0fce56ba")
+		(uuid "572a85c1-5078-5330-9fa8-b89c878346f4")
 	)
-	(label "CS_POS"
+	(label "CS_SIZE"
 		(at 257.81 182.88 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "fd013134-333a-5966-96c0-7303b237ea3f")
+		(uuid "8c313e0d-dbcb-5fab-af04-40c1cd632cf3")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -3205,15 +3205,15 @@
 			(project "controller" (path "/d61298f5-9aa3-5b02-8dc6-ef3c9bc188b1" (reference "R19") (unit 1)))
 		)
 	)
-	(label "MUX_A0_B"
+	(label "MOSI_B"
 		(at 250.19 193.04 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "c331c23d-f56e-5465-aaab-ce469ee4d06c")
+		(uuid "6203572c-f97b-51ee-bd37-8200fd2a4734")
 	)
-	(label "MUX_A0"
+	(label "MOSI"
 		(at 257.81 193.04 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "6bc549bd-454d-52c2-a158-6a7a26d82162")
+		(uuid "6d43d612-8374-5bc3-a96a-a558ca507f31")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -3240,15 +3240,15 @@
 			(project "controller" (path "/d61298f5-9aa3-5b02-8dc6-ef3c9bc188b1" (reference "R20") (unit 1)))
 		)
 	)
-	(label "MUX_A1_B"
+	(label "SCK_B"
 		(at 250.19 203.2 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "0c4c09d1-cf01-527b-b3d0-85543c2c58e9")
+		(uuid "8dae1b8f-02ef-5aa0-bb20-f641d9cc1ead")
 	)
-	(label "MUX_A1"
+	(label "SCK"
 		(at 257.81 203.2 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "5ebcb0d1-d91f-5bd8-9f10-48b383386c8b")
+		(uuid "51aa44d8-782a-5c64-b349-941a6b3b4506")
 	)
 	(symbol
 		(lib_id "Connector_Generic:Conn_02x10_Odd_Even")

@@ -72,8 +72,10 @@ C("C2", "10uF", 34, 96, "VSYS", fp=FP_C0805)
 # ---------------------------------------------------------------- buffers
 # 74HCT541: Y_n = A_n, outputs enabled with G1 = G2 = low. Powered from the generator's
 # +5 V, so the logic levels match its supply. Unused inputs to GND.
-BUF_FAST = ["SIN_SQ", "COS_SQ", "SYNC", "BLANK", "LDAC"]
-BUF_SLOW = ["SCK", "MOSI", "CS_SIZE", "CS_POS", "MUX_A0", "MUX_A1"]
+# Channel order follows the board: J1 is turned 180 degrees on the PCB, so its pin 2 is at
+# the bottom. Listing the signals in J1's top-to-bottom order keeps the tracks from crossing.
+BUF_FAST = ["LDAC", "BLANK", "SYNC", "COS_SQ", "SIN_SQ"]
+BUF_SLOW = ["MUX_A1", "MUX_A0", "CS_POS", "CS_SIZE", "MOSI", "SCK"]
 
 
 def buffer(ref, x, y, signals):
