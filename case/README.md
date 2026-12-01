@@ -1,33 +1,32 @@
 # Case
 
-The case follows **concept B long** (below): the CRT on two clear saddles on top of a low 3D-printed base that holds all four boards under a clear top plate, with a clear cap over the tube's socket end.
+The case follows **concept B long** (below): the CRT on two clear saddles on top of a low base that holds all four boards under a clear top plate, with a clear cap over the tube's socket end.
 
 ![Case assembly](export/assembly.png)
 
 **The tube is a placeholder** (a generic 3-inch electrostatic CRT: 76 mm face, about 210 mm long). Set the `TUBE_*` values in the .scad from the chosen tube's datasheet before ordering; the saddles, the cap and the grommet follow from them.
+
+Two kinds of base, set by `BASE_TYPE` in the .scad:
+- **`"acrylic"` (default): glossy black acrylic, 5 mm, laser-cut.** Floor and four walls with finger joints at the corners, tabs into slots in the floor and in the top plate, glued with acrylic cement. The labels are laser-engraved (frosted grey on the gloss). The boards sit on M3 brass standoffs screwed through the floor; the top plate screws into glued corner blocks with tapped M3 holes. Outside 220 × 247 × 53 mm.
+- **`"printed"`: one 3D print** (PETG or ASA, no supports) with printed posts and M3 heat-set inserts, a ledge and corner blocks for the plate, engraved labels and recesses for rubber feet. 216 × 247 × 55 mm, fits a 256 mm bed. See [export/assembly-printed.png](export/assembly-printed.png).
+
+Both have the same openings: encoder (M7) and power LED on the front, X/Y/Z BNCs on the right, USB-C 5 V and the Pico's micro-USB (flashing without opening the case) on the left, vent slots at the back.
+
+**How to order the acrylic parts: [ORDERING.md](ORDERING.md)** (shops in Europe, file conventions, what to check, the other hardware).
 
 | File | What |
 | --- | --- |
 | [arcade_scope_clock_case.scad](arcade_scope_clock_case.scad) | The case, parametric. `-D 'part="..."'` picks a part; `"assembly"` (default) is the preview |
 | [case_layout.scad](case_layout.scad) | Board positions, mounting holes and connector heights, generated from the KiCad boards by `tools/case_layout.py` (don't edit) |
 | [tools/export_case.sh](tools/export_case.sh) | Regenerates the layout, then writes everything below into `export/` |
-| [export/base.stl](export/base.stl) | Base, 3D print: PETG or ASA (not PLA: the tube gets warm), 4 walls, 20 % infill, no supports |
-| [export/laser-3mm.dxf](export/laser-3mm.dxf) (.svg) | Top plate and the five HV cap panels, 3 mm clear acrylic |
-| [export/laser-6mm.dxf](export/laser-6mm.dxf) (.svg) | The two tube saddles, 6 mm clear acrylic |
+| [export/laser-black-5mm.svg](export/laser-black-5mm.svg) | Acrylic base, black 5 mm: red = cut, black = engrave (also as separate `-cut` / `-engrave` DXF and SVG) |
+| [export/laser-clear-3mm.dxf](export/laser-clear-3mm.dxf) (.svg) | Top plate and the five HV cap panels, 3 mm clear acrylic |
+| [export/laser-clear-6mm.dxf](export/laser-clear-6mm.dxf) (.svg) | The two tube saddles, 6 mm clear acrylic |
+| [export/base-printed.stl](export/base-printed.stl) | The printed base instead of the acrylic one |
 
-**The base** (216 × 247 × 55 mm) fits a 256 mm print bed, for example a Bambu X1/P1. It has:
-- printed standoffs with M3 heat-set inserts under every board, so the boards screw straight in
-- a ledge with corner blocks for the top plate (4 × M3 into inserts)
-- the encoder (M7 bushing), the power LED and the engraved name on the front
-- X/Y/Z BNC holes on the right (the board's bulkhead BNCs, with nuts)
-- USB-C 5 V and the Pico's micro-USB (flashing without opening the case) on the left
-- vent slots behind the tube board, and recesses for stick-on rubber feet
+**The clear parts**: the saddles stand in slots in the top plate (tabs, glued); the front saddle has two slots for a hook-and-loop strap over the tube. The HV cap is a glued 5-panel box whose side tabs sit in slots in the plate; its front has the hole for the tube's neck (fit a rubber edge trim), and the socket wires go down through a grommet in the plate to the tube board. Put an HV warning sticker on the cap.
 
-**The acrylic parts**: the saddles stand in slots in the top plate (tabs, glued with acrylic cement); the front saddle has two slots for a hook-and-loop strap over the tube. The HV cap is a glued 5-panel box whose side tabs sit in slots in the plate; its front has the hole for the tube's neck (fit a rubber edge trim), and the socket wires go down through a grommet in the plate to the tube board. Put an HV warning sticker on the cap.
-
-**Ordering in Europe**: the base from any 3D-print service (Craftcloud compares many; JLC3DP can ride along with a PCB order) or your own printer; the DXFs go to a laser-cutting service (Formulor in Berlin, Sculpteo) or an acrylic cut-to-size shop that cuts from DXF.
-
-**Not decided yet**: the tube (all `TUBE_*` values), the tube board (a 120 × 90 mm stand-in with 4 M3 holes; its real outline and holes go into `tools/case_layout.py`), the encoder and LED part numbers (hole sizes), and the BNC bulkhead thread (`BNC_HOLE`; check the Amphenol datasheet).
+**Not decided yet**: the tube (all `TUBE_*` values), the tube board (a 120 × 90 mm stand-in with 4 M3 holes; its real outline and holes go into `tools/case_layout.py`), the encoder and LED part numbers (hole sizes), the BNC bulkhead thread (`BNC_HOLE`; check the Amphenol datasheet) and the Pico's USB height (it sits in sockets; estimated).
 
 ## Layout concepts with the tube
 
