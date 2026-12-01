@@ -1,0 +1,20 @@
+# macOS
+.DS_Store
+
+# Firmware build output (Pico SDK / CMake)
+build*/
+*.log
+
+# Python
+__pycache__/
+.venv/
+
+# KiCad local state and backups
+*.kicad_prl
+*-backups/
+fp-info-cache
+\#auto_saved_files#
+*.kicad_pcb.pre-autoroute
+
+# Freerouting attempts (route.py), regenerated on every run
+autoroute/

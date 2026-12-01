@@ -1,0 +1,55 @@
+# Hardware
+
+One KiCad 10 project per board. Each board is generated from Python data, the same way as in the matter_bridge project (`~/matter_bridge/hardware/enocean-bridge-pcb/`). The scripts are shared: they live once in [tools/](tools/) and take the board folder as their first argument.
+
+## Board folder
+
+```
+hardware/<board>/
+  tools/design.py       the circuit as data: parts, pin -> net, sheet positions (source of truth)
+  tools/placement.py    outline, part placement, board options, optional customize() hook
+  <board>.kicad_sch / .kicad_pcb / .kicad_pro    generated, then refined in KiCad
+  fab/                  Gerbers, BOM, CPL for JLCPCB
+```
+
+The board name is the folder name. `design.py` starts with `from parts import *` (helpers in [tools/parts.py](tools/parts.py)) and ends with `finish(...)`. The shared folder is on the import path when the scripts run.
+
+## Pipeline
+
+`KPY` is KiCad's bundled Python, needed wherever `pcbnew` is used:
+`KPY=/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3`
+
+| Step | Command (from the repository root) | What it does |
+| --- | --- | --- |
+| Schematic | `python3 hardware/tools/gen_schematic.py hardware/<board>` | Writes the `.kicad_sch` and library tables from `design.py`. Edit `design.py`, not the schematic |
+| Check | `python3 hardware/tools/check_netlist.py hardware/<board>` | Compares KiCad's netlist against `design.py` |
+| PCB | `$KPY hardware/tools/gen_pcb.py hardware/<board>` | Outline, footprints with nets, zones, keepouts, net classes and JLCPCB rules. Refuses to overwrite a routed board (`--force`) |
+| Placement picture | `$KPY hardware/tools/render_placement.py hardware/<board>` | Courtyards, blocks, keepouts and ratsnest before routing (needs `rsvg-convert`) |
+| Route | `python3 hardware/tools/route.py hardware/<board>` | Freerouting with several strategies, then `stitch.py` (GND vias) and DRC; keeps the best result |
+| Fab | `python3 hardware/tools/export_fab.py hardware/<board>` | Gerbers + drill (zipped), BOM and CPL in `fab/` |
+| Pictures | `hardware/tools/render_png.sh hardware/<board>` | Schematic PNG and 3D top/bottom renders (needs `pdftoppm`) |
+
+[tools/board.py](tools/board.py) holds the shared conventions: KiCad paths, the board folder, and stable UUIDs per board (so regenerating doesn't churn the files).
+
+## Board options
+
+These go in `placement.py`. All are optional, and the defaults suit a 2-layer JLCPCB board; [tools/gen_pcb.py](tools/gen_pcb.py) lists them in full. The ones you'll most likely set:
+
+- `COPPER_LAYERS`: 2 or 4. The JLC rules and the fab layers follow it.
+- `ZONES`: `[(layer, net)]`. Default: GND on both sides. A 4-layer board could use `[("F.Cu","GND"), ("In1.Cu","GND"), ("In2.Cu","+12V"), ("B.Cu","GND")]` together with `PLANE_LAYERS = "In1|In2"`, which keeps the router off the planes.
+- `KEEPOUTS`, `BLOCKS`, `SILK`, `CORNER_R`, `NET_CLASSES`, `NETCLASS_PATTERNS`, `RULES`, `DRU`, `STITCH_VIA`, `NET_COLORS`.
+- `customize(board, ctx)`: draws by hand anything that must not be autorouted. For the circle generator, that could be short, symmetric filter paths or a guarded analog track. `ctx` has `pad`, `track`, `via`, `add_zone`, `add_keepout` and `add_track_keepout`.
+
+## Boards
+
+- [controller/](controller/): Pico 2 W, DS3231 RTC, rotary encoder, 74HC245 buffer, 2×5 IDC header to the circle generator.
+- [circle-generator/](circle-generator/): the analog board. Round circles depend on it: keep the filter pairs matched, use C0G capacitors, a star ground, and keep analog and digital returns separate. It also carries the spot killer, so the tube board is protected later too.
+- [tube-board/](tube-board/): later, and a separate high-voltage project. It reads the same 2×5 interface as the scope.
+
+## Library
+
+[lib/](lib/): `ScopeClock.kicad_sym` and `ScopeClock.pretty/` for parts KiCad doesn't have (Pico 2 W module, DS3231 module, BNC footprints if needed). Every library in this folder is added to each board's library tables automatically.
+
+## Tools on this Mac
+
+KiCad 10.0.8, OpenSCAD, Blender, Java (for Freerouting, downloaded on first use to `~/.cache/freerouting`), `rsvg-convert` and `pdftoppm` are all installed.
