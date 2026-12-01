@@ -1,8 +1,13 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Arcade Scope Clock 3D</title>
-<!-- GitHub Pages entry: opens the 3D viewer with the system model loaded -->
-<meta http-equiv="refresh" content="0; url=hardware/pcb-viewer.html?model=arcade-scope-clock.glb">
+<!-- GitHub Pages entry: opens the 3D viewer with the system model loaded. The ?v= stamp makes
+     browsers fetch the current files instead of a cached copy (Pages caches for 10 minutes). -->
+<script>
+const v=Date.now();
+location.replace('hardware/pcb-viewer.html?v='+v+'&model='+encodeURIComponent('arcade-scope-clock.glb?v='+v));
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=hardware/pcb-viewer.html?model=arcade-scope-clock.glb"></noscript>
 <style>body{background:#1b1d22;color:#e8e8e8;font:15px system-ui,sans-serif;padding:24px}a{color:#6ea8ff}</style>
 </head><body>
 <p>Opening the 3D model… <a href="hardware/pcb-viewer.html?model=arcade-scope-clock.glb">continue</a></p>
