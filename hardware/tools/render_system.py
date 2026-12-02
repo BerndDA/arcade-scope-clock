@@ -214,10 +214,10 @@ root = group("arcade_scope_clock")
 boards = {}
 for name, (wx, wy) in PLACE.items():
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(WORK, name + ".glb"))
+    bpy.ops.import_scene.gltf(filepath=os.path.join(WORK, name + ".glb"), merge_vertices=True)
     parts = [o for o in bpy.data.objects if o not in before]
-    # KiCad's silkscreen and solder mask are see-through: both opaque here (copper pours are
-    # and tracks are left out of the export: under an opaque mask they only cost size)
+    # As in matter_bridge's render_case.py: silkscreen opaque white, solder mask darker and
+    # denser, so tracks and pours still show a little through it
     for m in {s.material for o in parts for s in getattr(o, "material_slots", []) if s.material}:
         p = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if m.use_nodes else None
         if p is None or p.inputs["Alpha"].is_linked:
@@ -226,15 +226,23 @@ for name, (wx, wy) in PLACE.items():
         if p.inputs["Alpha"].default_value >= 1.0:
             # the FR4 body (KiCad's pale olive) shows through the mask where both meet: same green
             if abs(r - 0.42) < 0.04 and abs(g - 0.45) < 0.04 and abs(b - 0.29) < 0.04:
-                p.inputs["Base Color"].default_value = (0.03, 0.16, 0.07, 1.0)
+                p.inputs["Base Color"].default_value = (0.02, 0.08, 0.035, 1.0)
             continue
         if min(r, g, b) > 0.9:
             p.inputs["Alpha"].default_value = 1.0
             p.inputs["Roughness"].default_value = 0.7
         elif g > r and g > b:
-            p.inputs["Base Color"].default_value = (0.03, 0.16, 0.07, 1.0)
-            p.inputs["Alpha"].default_value = 1.0          # opaque: see-through masks render patchy
+            p.inputs["Base Color"].default_value = (0.02, 0.11, 0.045, 1.0)
+            # see-through in the GLB; EEVEE (png preview) sorts it badly: opaque there
+            p.inputs["Alpha"].default_value = 0.93 if MODE == "glb" else 1.0
             p.inputs["Roughness"].default_value = 0.35
+    # the board layers (copper of both sides, mask, silkscreen) are the big meshes, with many
+    # coplanar triangles: merging those keeps every outline (parts' models are far smaller)
+    for o in parts:
+        if o.type == "MESH" and len(o.data.vertices) > 20000:
+            d = o.modifiers.new("planar", "DECIMATE")
+            d.decimate_type = "DISSOLVE"
+            d.angle_limit = math.radians(1)
     g = group(name.replace("-", "_"), root)
     holder = group(name.replace("-", "_") + "_board", g)
     for o in parts:
@@ -435,11 +443,15 @@ for o in (ribbon, power_cable, usb, coax):          # flat list for the viewer: 
     mw = o.matrix_world.copy()
     o.parent = root
     o.matrix_world = mw
+bpy.data.objects.remove(cables)                      # now empty: keep it out of the viewer's list
 
 if MODE == "glb":
     root.scale = (0.001, 0.001, 0.001)              # glTF works in metres
+    # Draco: the copper makes the plain GLB ~45 MB; pcb-viewer.html has the decoder inline
     bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_apply=True, export_yup=True,
-                              export_extras=True)
+                              export_extras=True, export_draco_mesh_compression_enable=True,
+                              export_draco_mesh_compression_level=6, export_draco_position_quantization=16,
+                              export_draco_normal_quantization=10)
     print("wrote", OUT)
     sys.exit(0)
 
