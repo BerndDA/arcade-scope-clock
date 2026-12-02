@@ -1,0 +1,7 @@
+(version 1)
+(rule "cathode side to everything else"
+  (constraint clearance (min 1.5mm))
+  (condition "A.NetClass == 'HVN' && B.NetClass != 'HVN' && !A.memberOfFootprint('PS1') && !B.memberOfFootprint('PS1')"))
+(rule "HT side to low voltage"
+  (constraint clearance (min 1.0mm))
+  (condition "A.NetClass == 'HVP' && (B.NetClass == 'Default' || B.NetClass == 'Power') && !A.memberOfFootprint('Q2') && !A.memberOfFootprint('Q6') && !A.memberOfFootprint('Q7') && !A.memberOfFootprint('Q10') && !A.memberOfFootprint('Q11')"))
