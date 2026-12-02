@@ -23402,10 +23402,10 @@
 		(layer "Edge.Cuts")
 		(uuid "3dcd290f-32c4-4751-a4a2-529fec16112b")
 	)
-	(gr_text "SCOPE CLOCK\ncircle-generator v0.1"
+	(gr_text "ARCADE SCOPE CLOCK\ncircle-generator v0.1"
 		(at 129.95 169.95 0)
 		(layer "F.SilkS")
-		(uuid "141451b0-6510-40f1-9183-971b156faf5f")
+		(uuid "24d5b3fd-a616-4be6-b535-b4ccbaaedd92")
 		(effects
 			(font
 				(size 2 2)
@@ -23413,14 +23413,14 @@
 			)
 		)
 	)
-	(gr_text "Scope clock circle generator v0.1"
-		(at 170 144 0)
+	(gr_text "Arcade scope clock circle generator v0.1"
+		(at 129.95 169.95 0)
 		(layer "B.SilkS")
 		(uuid "400a6936-c3bd-4b23-a403-8399a4e83883")
 		(effects
 			(font
-				(size 1.2 1.2)
-				(thickness 0.18)
+				(size 1 1)
+				(thickness 0.15)
 			)
 			(justify mirror)
 		)

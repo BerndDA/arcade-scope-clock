@@ -1,6 +1,6 @@
-# Scope Clock
+# Arcade Scope Clock
 
-A clock drawn by an analog circle generator: every digit, arc and line is one orbit of a clean sine/cosine pair, scaled and shifted by DACs. The clock is three boards joined by one fixed interface (X, Y, BLANK, SYNC). Today the display is an analog oscilloscope in XY mode. Later it will be a bare CRT on its own tube board.
+A clock drawn by an analog circle generator: every digit, arc and line is one orbit of a clean sine/cosine pair, scaled and shifted by DACs. Between the hours it plays vector arcade games with a Bluetooth gamepad. The clock is three boards joined by one fixed interface (X, Y, BLANK, SYNC). Today the display is an analog oscilloscope in XY mode. Later it will be a bare CRT on its own tube board.
 
 The design, interface levels, parts and build order are in [scope-clock-design.md](scope-clock-design.md).
 

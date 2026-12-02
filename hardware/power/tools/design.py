@@ -1,4 +1,4 @@
-"""The scope clock power board as data: every part, its pin -> net map and its place on
+"""The arcade scope clock power board as data: every part, its pin -> net map and its place on
 the A3 sheet. hardware/tools/gen_schematic.py turns this into power.kicad_sch.
 
 USB-C in (5 V from any charger, power bank or laptop port: no Power Delivery; 5.1k on
@@ -27,10 +27,10 @@ J2 to the circle generator's J1: 1 +5V, 2 GND, 3 +15V, 4 GND, 5 -15V (JST XH 5).
 """
 from parts import *
 
-TITLE = "Scope clock power board: USB-C 5 V in, +-14.5 V out"
+TITLE = "Arcade scope clock power board"
 REV = "0.1"
 PAPER = "A3"
-COMMENTS = ["Values and decisions: hardware/power/tools/design.py"]
+COMMENTS = ["USB-C 5 V in, +-14.5 V out", "Values and decisions: hardware/power/tools/design.py"]
 
 POWER_NETS = {"GND", "+5V", "+15V", "-15V"}
 

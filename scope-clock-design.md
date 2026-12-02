@@ -1,4 +1,4 @@
-# Scope Clock – Modular Analog Design
+# Arcade Scope Clock – Modular Analog Design
 
 Dec 1, 2026 · Bernd
 
@@ -63,6 +63,7 @@ A Raspberry Pi Pico 2 W replaces Clock II's two AVRs: its PIO state machines pro
 - **PIO 2, blanking:** takes an 8-bit octant mask per orbit from a FIFO and drives BLANK octant by octant, which draws arcs.
 - **Core 0, display list:** for each shape it sends the size and position values (SPI) and the shape selection (2 GPIOs) to the circle generator, timed to the orbit. It repeats large shapes for several orbits to keep brightness even.
 - **Core 1, time and UI:** NTP over Wi-Fi, a rotary encoder and button for settings, and a slow drift of the whole picture to avoid burn-in.
+- **Games:** a Bluetooth LE gamepad pairs with the Pico 2 W's radio (BTstack, for example via Bluepad32), so no extra hardware. Games draw through the same display list as the clock. At 31.25 kHz per orbit and 50–60 frames per second, that's roughly 500–600 primitives (circles, arcs, lines) per frame.
 
 **No RTC.** NTP sets the time whenever Wi-Fi is up, and syncing every hour hides the crystal's drift of a few seconds a day. Without network (for example right after a power cut, while the router boots), the clock shows "--:--" until the first sync. An I2C header is on the board, so a DS3231 module or a light sensor for night dimming can be added later.
 

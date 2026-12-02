@@ -8967,10 +8967,10 @@
 		(layer "Edge.Cuts")
 		(uuid "472b4a94-94dc-458d-b8c0-6406c4966ce2")
 	)
-	(gr_text "SCOPE CLOCK\ncontroller v0.1"
+	(gr_text "ARCADE SCOPE CLOCK\ncontroller v0.1"
 		(at 115.95 104.45 0)
 		(layer "F.SilkS")
-		(uuid "cff3a144-a4a0-4d3b-91c5-196bdc5082fc")
+		(uuid "d2668be8-d349-4d8a-8711-bf9d9e7b8973")
 		(effects
 			(font
 				(size 1 1)
@@ -8978,14 +8978,14 @@
 			)
 		)
 	)
-	(gr_text "Scope clock controller v0.1"
-		(at 141 131 0)
+	(gr_text "Arcade scope clock controller v0.1"
+		(at 146.95 130.45 0)
 		(layer "B.SilkS")
 		(uuid "b3ac0173-0cfe-4560-9fe1-d2d356f6e07c")
 		(effects
 			(font
-				(size 1.2 1.2)
-				(thickness 0.18)
+				(size 1 1)
+				(thickness 0.15)
 			)
 			(justify mirror)
 		)
