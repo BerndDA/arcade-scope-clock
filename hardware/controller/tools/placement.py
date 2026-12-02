@@ -71,5 +71,5 @@ NET_COLORS = [
 ]
 
 # board label on the top silkscreen (gen_pcb LABEL), in a free spot
-LABEL = (16.0, 4.5, 1.0)
+LABEL = (4.8, 31.0, 1.5, 90)      # left of the Pico, reading upwards
 TITLE_AT = (47.0, 30.5)          # bottom title: the label corner is too narrow for it

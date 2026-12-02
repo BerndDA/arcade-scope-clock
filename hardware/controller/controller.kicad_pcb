@@ -8968,13 +8968,13 @@
 		(uuid "472b4a94-94dc-458d-b8c0-6406c4966ce2")
 	)
 	(gr_text "ARCADE SCOPE CLOCK\ncontroller v0.1"
-		(at 115.95 104.45 0)
+		(at 104.75 130.95 90)
 		(layer "F.SilkS")
 		(uuid "d2668be8-d349-4d8a-8711-bf9d9e7b8973")
 		(effects
 			(font
-				(size 1 1)
-				(thickness 0.15)
+				(size 1.5 1.5)
+				(thickness 0.224999)
 			)
 		)
 	)
