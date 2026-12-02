@@ -8,6 +8,10 @@ The design, interface levels, parts and build order are in [scope-clock-design.m
 
 **[Open the 3D model in your browser](https://berndda.github.io/arcade-scope-clock/)** (GitHub Pages; labels on the main parts, click one for an explanation).
 
+The case in 3D, also in the browser:
+- **[The acrylic case](https://berndda.github.io/arcade-scope-clock/hardware/pcb-viewer.html?model=../case/acrylic-case.glb)**, as it will be built: black laser-cut base, clear top plate, saddles and HV cap, with all four boards, the tube and the cables ([case/acrylic-case.glb](case/acrylic-case.glb), details in [case/](case/README.md))
+- **[Concept B long](https://berndda.github.io/arcade-scope-clock/hardware/pcb-viewer.html?model=../case/concept-b-long.glb)**, the layout concept the case grew from ([case/concept-b-long.glb](case/concept-b-long.glb))
+
 The 3D model [hardware/arcade-scope-clock.glb](hardware/arcade-scope-clock.glb) shows the boards, cables, scope and tube; offline: open [hardware/pcb-viewer.html](hardware/pcb-viewer.html) in a browser and drop the file on it. Labels name the main parts; click one for a short explanation. `hardware/tools/render_system.sh` rebuilds it (KiCad and Blender).
 
 ## Layout
