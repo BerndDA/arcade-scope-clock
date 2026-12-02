@@ -29,7 +29,7 @@ CONN = json.load(open(os.path.join(WORK, "conn.json")))
 
 # board placement: lower-left corner in scene mm
 PLACE = {"circle-generator": (0.0, 0.0), "controller": (-97.0, 3.0), "power": (-97.0, 80.0)}
-SCOPE_X0, SCOPE_X1, SCOPE_Y0, SCOPE_DEPTH, SCOPE_H = 10.0, 350.0, 175.0, 380.0, 190.0
+SCOPE_X0, SCOPE_X1, SCOPE_Y0, SCOPE_DEPTH, SCOPE_H = 10.0, 350.0, 165.0, 200.0, 190.0
 FEET = 10.0
 SCOPE_INPUTS = {"J3": (240.0, "X  CH1"), "J4": (280.0, "Y  CH2"), "J5": (320.0, "Z IN")}
 INPUT_Z = FEET + 32.0
@@ -226,16 +226,16 @@ for name, (wx, wy) in PLACE.items():
         if p.inputs["Alpha"].default_value >= 1.0:
             # the FR4 body (KiCad's pale olive) shows through the mask where both meet: same green
             if abs(r - 0.42) < 0.04 and abs(g - 0.45) < 0.04 and abs(b - 0.29) < 0.04:
-                p.inputs["Base Color"].default_value = (0.02, 0.08, 0.035, 1.0)
+                p.inputs["Base Color"].default_value = (0.01, 0.05, 0.02, 1.0)   # dark: copper stands out
             continue
         if min(r, g, b) > 0.9:
             p.inputs["Alpha"].default_value = 1.0
             p.inputs["Roughness"].default_value = 0.7
         elif g > r and g > b:
-            p.inputs["Base Color"].default_value = (0.02, 0.11, 0.045, 1.0)
-            # see-through in the GLB; EEVEE (png preview) sorts it badly: opaque there
-            p.inputs["Alpha"].default_value = 0.93 if MODE == "glb" else 1.0
-            p.inputs["Roughness"].default_value = 0.35
+            p.inputs["Base Color"].default_value = (0.004, 0.05, 0.016, 1.0)
+            # see-through in the GLB, so the copper shows; EEVEE (png preview) sorts it badly: opaque there
+            p.inputs["Alpha"].default_value = 0.62 if MODE == "glb" else 1.0
+            p.inputs["Roughness"].default_value = 0.55       # less glare from above
     # the board layers (copper of both sides, mask, silkscreen) are the big meshes, with many
     # coplanar triangles: merging those keeps every outline (parts' models are far smaller)
     for o in parts:
@@ -354,7 +354,7 @@ X0, X1, Y0, Y1, Z1 = SCOPE_X0, SCOPE_X1, SCOPE_Y0, SCOPE_Y0 + SCOPE_DEPTH, FEET 
 box("case", X0, Y0, FEET, X1, Y1, Z1, M["scope"], scope, bevel=4.0)
 box("front_panel", X0 + 4, Y0 - 1.2, FEET + 4, X1 - 4, Y0 + 1, Z1 - 4, M["panel"], scope, bevel=1.0)
 for fx in (X0 + 25, X1 - 25):
-    for fy in (Y0 + 30, Y1 - 30):
+    for fy in (Y0 + 25, Y1 - 25):
         box("foot", fx - 12, fy - 8, 0, fx + 12, fy + 8, FEET, M["rubber"], scope, bevel=1.5)
 # handle along the top
 for hx in (X0 + 60, X1 - 60):
