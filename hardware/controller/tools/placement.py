@@ -7,7 +7,8 @@ Signals flow left to right: Pico 2 W | 74HCT541 buffers | 33 ohm series resistor
 2x10 IDC to the circle generator. The Pico is turned 180 degrees, so its GP2-GP15
 column faces the buffers: the square waves, SYNC, BLANK and LDAC run short and straight
 to U2 (bottom), and only SPI and VSYS cross under the module. Its USB socket faces the
-bottom edge. J1 is turned too, so its fast pins (2-12) sit beside U2.
+bottom edge. J1 has the same orientation as the circle generator's J2 (pin 1 at the top), so
+the ribbon runs flat between the plugs, without a twist.
 Encoder and I2C headers are on the top edge, the 2x8 expansion header on the bottom edge.
 No case design yet: M3 holes in the corners, size to be revisited with the case.
 """
@@ -29,7 +30,7 @@ FULL_GND_PREFIXES = ("U", "J", "C")
 PICO = (27.78, 58.5)            # pin 1 (rotated 180): pins 1-20 run up at x, 21-40 at x - 17.78
 U2 = (44.0, 44.0)               # fast signals: square waves, SYNC, BLANK, LDAC
 U3 = (44.0, 22.0)               # SPI, chip selects, mux selects
-J1 = (72.54, 48.0)              # pin 1 (rotated 180): odd pins at x, even at x - 2.54, going up
+J1 = (70.0, 25.14)              # pin 1: odd pins at x, even at x + 2.54, going down (as the generator's J2)
 RX = 57.0                       # series resistor column
 
 PLACE = {
@@ -41,8 +42,8 @@ PLACE = {
     "U3": (*U3, 0, "F"),
     "C3": (44.0, 35.0, 0, "F"),
     "C4": (53.0, 13.0, 0, "F"),
-    "J1": (*J1, 180, "F"),
-    "C1": (72.0, 15.5, 0, "F"),              # +5 V bulk beside J1 pins 19/20
+    "J1": (*J1, 0, "F"),
+    "C1": (63.5, 51.0, 90, "F"),             # +5 V bulk beside J1 pins 19/20
     # encoder header, pull-ups and debounce caps
     "J2": (34.0, 3.5, 270, "F"),
     "R2": (34.0, 9.0, 90, "F"), "R3": (37.0, 9.0, 90, "F"), "R4": (40.0, 9.0, 90, "F"),
@@ -73,3 +74,24 @@ NET_COLORS = [
 # board label on the top silkscreen (gen_pcb LABEL), in a free spot
 LABEL = (4.8, 31.0, 1.5, 90)      # left of the Pico, reading upwards
 TITLE_AT = (47.0, 30.5)          # bottom title: the label corner is too narrow for it
+
+
+def customize(board, ctx):
+    """GND pins of the buffers out to a via before routing (as on the circle generator):
+    otherwise the pour piece at a pin can end up boxed in by the input tracks, with no
+    room for a stitching via (U2 pin 1 after J1 was turned). Pins 1 (G1), 10 (GND) and 19
+    (G2) get a via 1.65 mm out; the unused inputs tied to GND sit next to pin 10 and join
+    it along the pin row."""
+    pcbnew = ctx.pcbnew
+    for ref in ("U2", "U3"):
+        fp = board.FindFootprintByReference(ref)
+        cx = pcbnew.ToMM(fp.GetPosition().x)
+        gnd = sorted((int(p.GetNumber()) for p in fp.Pads() if p.GetNetname() == "GND"))
+        inputs = [n for n in gnd if 2 <= n <= 9]
+        if inputs:
+            ctx.track("GND", [ctx.pad(ref, str(min(inputs))), ctx.pad(ref, "10")], 0.25)
+        for num in ("1", "10", "19"):
+            px, py = ctx.pad(ref, num)
+            ux = 1 if px > cx else -1
+            ctx.track("GND", [(px, py), (px + ux * 1.65, py)], 0.3)
+            ctx.via(px + ux * 1.65, py, "GND")

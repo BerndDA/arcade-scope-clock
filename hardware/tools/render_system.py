@@ -313,9 +313,12 @@ for board, ref in (("controller", "J1"), ("circle-generator", "J2")):
     o.matrix_world = Matrix.Translation((c.x, c.y, 0)) @ row.to_track_quat("X", "Z").to_matrix().to_4x4()
     ends.append((Vector((c.x, c.y, plug_z1)), row))
 (s, row_s), (e, row_e) = ends
-rise = 32.0
-path = (s, s + Vector((0, 0, rise)), e + Vector((0, 0, rise)), e)
-# wire 1 (red stripe) sits at pin 1 on both plugs: the cable turns by the angle between the rows
+# an IDC cable lies across the top of each plug: from the far side of the controller's plug,
+# in a low arc, over the generator's plug. Both headers have pin 1 at the same end, so the
+# ribbon runs flat; if they didn't, it would need a half twist (twist = angle between rows).
+sx = Vector((1 if e.x > s.x else -1, 0, 0))
+s, e = s - 3.6 * sx, e + 3.6 * sx
+path = (s, s + 22 * sx + Vector((0, 0, 12)), e - 22 * sx + Vector((0, 0, 12)), e)
 twist = math.atan2(row_s.cross(row_e).z, row_s.dot(row_e))
 strip("ribbon", path, 25.4, 0.9, -row_s, twist, M["ribbon"], ribbon)
 strip("ribbon_wire1", path, 1.27, 0.95, -row_s, twist, M["stripe"], ribbon, offset=12.7 - 0.635)
