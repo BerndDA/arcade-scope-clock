@@ -5659,7 +5659,7 @@ cam.position.set(60,-80,50);ctl.update();
 /* served over HTTP: ?model=arcade-scope-clock.glb[&view=top|bottom] */
 const q=new URLSearchParams(location.search).get('model');
 if(q)fetch(q).then(x=>{if(!x.ok)throw new Error('HTTP '+x.status);return x.arrayBuffer();})
-  .then(b=>addBuffer(q.split('/').pop(),b)).then(()=>{renderTabs();const v=new URLSearchParams(location.search).get('view');if(v)view(v);}).catch(e=>{$('err').textContent=q+': '+e.message;});
+  .then(b=>addBuffer(q.split('?')[0].split('/').pop(),b)).then(()=>{renderTabs();const v=new URLSearchParams(location.search).get('view');if(v)view(v);}).catch(e=>{$('err').textContent=q+': '+e.message;});
 (function loop(){requestAnimationFrame(loop);ctl.update();r.render(scene,cam);updateNotes();})();
 })();
 </script></body></html>
