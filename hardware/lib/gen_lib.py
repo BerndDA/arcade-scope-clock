@@ -39,6 +39,17 @@ SYMBOLS = [
                None, ("21", "GND", "power_in")],
     ),
     dict(
+        name="ISO_DCDC_SIP4",
+        ref="PS",
+        footprint="Converter_DCDC:Converter_DCDC_Murata_MEE3SxxxxSC_THT",
+        datasheet="https://www.murata.com/products/productdata/8807029325854/kdc-mee3.pdf",
+        description="Isolated DC-DC converter module, SIP-4 (Murata MEE3S / MEE1S pinout): "
+                    "1 -Vin, 2 +Vin, 3 -Vout, 4 +Vout. Keep a board slot between pins 2 and 3",
+        width=10,
+        left=[("2", "+VIN", "power_in"), None, ("1", "-VIN", "power_in")],
+        right=[("4", "+VOUT", "power_out"), None, ("3", "-VOUT", "power_out")],
+    ),
+    dict(
         name="DAC8812",
         ref="U",
         footprint="Package_SO:TSSOP-16_4.4x5mm_P0.65mm",
