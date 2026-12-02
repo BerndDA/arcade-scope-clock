@@ -6,7 +6,9 @@ The design, interface levels, parts and build order are in [scope-clock-design.m
 
 ![The three boards, wired up to an oscilloscope in XY mode](hardware/arcade-scope-clock.png)
 
-The 3D model [hardware/arcade-scope-clock.glb](hardware/arcade-scope-clock.glb) shows the boards, cables and scope: open [hardware/pcb-viewer.html](hardware/pcb-viewer.html) in a browser and drop the file on it. Labels name the main parts; click one for a short explanation. `hardware/tools/render_system.sh` rebuilds it (KiCad and Blender).
+**[Open the 3D model in your browser](https://bernda.github.io/arcade-scope-clock/)** (GitHub Pages; labels on the main parts, click one for an explanation).
+
+The 3D model [hardware/arcade-scope-clock.glb](hardware/arcade-scope-clock.glb) shows the boards, cables and scope; offline: open [hardware/pcb-viewer.html](hardware/pcb-viewer.html) in a browser and drop the file on it. Labels name the main parts; click one for a short explanation. `hardware/tools/render_system.sh` rebuilds it (KiCad and Blender).
 
 ## Layout
 
