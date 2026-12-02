@@ -34,9 +34,13 @@ body.loaded.dragging #drop{display:flex}
 #nlines line{stroke:#6ea8ff;stroke-width:1.2}
 #nlines circle{fill:#6ea8ff}
 .note{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;background:rgba(27,29,34,.9);border:1px solid #3d6fd9;border-radius:7px;padding:3px 8px;font-size:12px;white-space:nowrap;user-select:none}
-.note:hover{border-color:#6ea8ff}
-.note .t{display:none;white-space:normal;width:250px;margin-top:4px;color:#cfd3da;line-height:1.35}
-.note.open{z-index:2}.note.open .t{display:block}
+.note:hover,.note.sel{border-color:#6ea8ff;background:#2a4d99}
+#notepanel{position:fixed;top:64px;right:10px;width:min(380px,calc(100% - 40px));max-height:calc(100% - 120px);overflow:auto;display:none;background:rgba(27,29,34,.95);border:1px solid #3d6fd9;border-radius:10px;padding:12px 16px 14px;line-height:1.45;font-size:13.5px;color:#d8dbe0}
+body.note-open #notepanel{display:block}
+#notepanel h3{margin:0 24px 6px 0;font-size:16px;color:#fff}
+#notepanel .lead{margin:0 0 10px;color:#9fc0ff}
+#notepanel p{margin:0 0 9px}#notepanel ul{margin:0 0 9px;padding-left:18px}
+#np-close{position:absolute;top:8px;right:8px;padding:2px 9px;font-size:16px;line-height:1.2}
 #b-notes{display:none}body.has-notes #b-notes{display:inline-block}
 #err{position:fixed;top:60px;left:10px;right:10px;color:#ff8a8a;font-size:13px}
 </style></head><body>
@@ -53,6 +57,7 @@ body.loaded.dragging #drop{display:flex}
   <button id="b-notes" class="on">Labels</button>
 </div>
 <div id="parts"></div>
+<div id="notepanel"><button id="np-close" title="close">×</button><h3></h3><div class="lead"></div><div class="more"></div></div>
 <div id="drop"><div class="box"><b>Drop a GLB or STL file here</b>or use “Open model…” above · e.g. arcade-scope-clock.glb</div></div>
 <div id="err"></div>
 <div id="info"></div>
@@ -5492,7 +5497,7 @@ async function addBuffer(name,buf){
   [...parts].sort((a,b)=>a.z-b.z).forEach((p,i)=>p.rank=i);
   /* labels: empty nodes with glTF extras viewer_note (title), viewer_note_text, viewer_note_lift (mm) */
   const notes=[];
-  obj.traverse(o=>{const u=o.userData||{};if(u.viewer_note)notes.push({node:o,title:u.viewer_note,text:u.viewer_note_text||'',lift:+u.viewer_note_lift||25});});
+  obj.traverse(o=>{const u=o.userData||{};if(u.viewer_note)notes.push({node:o,title:u.viewer_note,text:u.viewer_note_text||'',more:u.viewer_note_more||'',lift:+u.viewer_note_lift||25});});
   models.push({name:name.replace(/\.exe$/i,''),root,unit,parts,notes,tri:stats(obj)});
   select(models.length-1);
 }
@@ -5570,19 +5575,38 @@ let showNotes=true;
 const NS='http://www.w3.org/2000/svg';
 function buildNotes(){
   const m=models[cur],box=$('notes'),svg=$('nlines');box.innerHTML='';svg.innerHTML='';
+  openIdx=-1;document.body.classList.remove('note-open');
   document.body.classList.toggle('has-notes',!!(m&&m.notes.length));
   if(!m)return;
   m.notes.forEach(n=>{
     const d=document.createElement('div');d.className='note';
     const h=document.createElement('b');h.textContent=n.title;
-    const t=document.createElement('div');t.className='t';t.textContent=n.text;
-    d.append(h,t);d.title='click for details';
-    d.onclick=()=>d.classList.toggle('open');
+    d.append(h);d.title=n.text+' (click for details)';
+    d.onclick=()=>openNote(m.notes.indexOf(n));
     box.appendChild(d);
     const l=document.createElementNS(NS,'line'),c=document.createElementNS(NS,'circle');c.setAttribute('r',2.5);
     svg.append(l,c);
     n.el=d;n.line=l;n.dot=c;
   });
+}
+/* side panel: title, one-line summary, then paragraphs (blank-line separated; "- " lines are a list) */
+let openIdx=-1;
+function openNote(i){
+  const m=models[cur];
+  if(!m||i===openIdx||i<0){openIdx=-1;document.body.classList.remove('note-open');if(m)m.notes.forEach(n=>n.el.classList.remove('sel'));return;}
+  openIdx=i;const n=m.notes[i],pn=$('notepanel');
+  m.notes.forEach((x,k)=>x.el.classList.toggle('sel',k===i));
+  pn.querySelector('h3').textContent=n.title;
+  pn.querySelector('.lead').textContent=n.text;
+  const more=pn.querySelector('.more');more.innerHTML='';
+  n.more.split(/\n\s*\n/).forEach(par=>{
+    const lines=par.split('\n');let ul=null,p=null;
+    lines.forEach(l=>{
+      if(/^- /.test(l)){if(!ul){ul=document.createElement('ul');more.appendChild(ul);p=null;}const li=document.createElement('li');li.textContent=l.slice(2);ul.appendChild(li);}
+      else if(l.trim()){if(!p){p=document.createElement('p');more.appendChild(p);ul=null;}p.textContent+=(p.textContent?' ':'')+l.trim();}
+    });
+  });
+  pn.scrollTop=0;document.body.classList.add('note-open');
 }
 function shown(o){for(;o;o=o.parent)if(!o.visible)return false;return true;}
 const _a=new THREE.Vector3(),_b=new THREE.Vector3();
@@ -5619,7 +5643,8 @@ function updateNotes(){
 $('file').onchange=e=>{addFiles([...e.target.files]);e.target.value='';};
 $('b-wire').onclick=e=>{wire=!wire;const m=models[cur];if(m)m.root.traverse(o=>{if(o.isMesh)[].concat(o.material).forEach(mt=>mt.wireframe=wire);});e.target.classList.toggle('on',wire);};
 $('b-reset').onclick=frame;
-$('b-notes').onclick=e=>{showNotes=!showNotes;e.target.classList.toggle('on',showNotes);};
+$('b-notes').onclick=e=>{showNotes=!showNotes;e.target.classList.toggle('on',showNotes);if(!showNotes)openNote(-1);};
+$('np-close').onclick=()=>openNote(-1);
 $('b-top').onclick=()=>view('top');
 $('b-bottom').onclick=()=>view('bottom');
 $('b-spin').onclick=e=>{ctl.autoRotate=!ctl.autoRotate;e.target.classList.toggle('on',ctl.autoRotate);};
