@@ -641,13 +641,13 @@ Two PIO state machines do the hard timing. The first runs the orbit: 8 steps per
 
 Core 0 walks the display list: for every shape it sends size and position over SPI and sets the two mux lines, so they take effect at the next orbit boundary. Core 1 does the rest: NTP time over Wi-Fi, the encoder and buttons, a slow drift of the whole picture against burn-in, and Bluetooth LE gamepads for the games.
 
-The Pico sits in sockets and runs from the circle generator's +5 V through a diode. Its own USB port stays free for flashing and can be plugged in while the clock runs.""")
+The Pico is soldered flat on its pin headers and runs from the circle generator's +5 V through a diode. Its own USB port stays free for flashing and can be plugged in while the clock runs.""")
 part_note(CT, ["U2", "U3"], "74HCT541 buffers", "3.3 V GPIO to 5 V logic for the circle generator.", 22, """
 The circle generator's DACs and logic run from 5 V, and the MCP4922 needs 3.5 V for a logic high, so the Pico's 3.3 V outputs go through two 74HCT541 buffers (HCT inputs accept 3.3 V levels).
 
 U2 carries the timing-critical signals: both square waves, SYNC, BLANK and LDAC. Sharing one package keeps their delays matched to a few nanoseconds. U3 carries SPI, the chip selects and the mux lines. Every output has a 33 Ω series resistor that damps reflections on the ribbon cable.
 
-A 10k pull-down keeps BLANK low (beam dark) while the Pico boots or is out of its socket.""")
+A 10k pull-down keeps BLANK low (beam dark) while the Pico boots or is held in reset.""")
 part_note(CT, ["J4"], "Expansion header", "Every free GPIO for controls not decided yet.", 18, """
 Pinout: 1 +3V3, 2 GND, 3 GP0, 4 GP1, 5 GP9, 6 GP13, 7 GP20, 8 GP21, 9 GP22, 10 GND, 11 GP26, 12 GP27, 13 GP28, 14 GND, 15 +3V3, 16 GND.
 

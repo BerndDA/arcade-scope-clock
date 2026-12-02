@@ -13,7 +13,7 @@ HOLES = [["controller", "H1", -42.45, 82.55], ["controller", "H2", -42.45, 7.55]
 // BNC sockets through the right wall: [label, y, dz]
 BNC = [["X", 74.05, 8.28], ["Y", 56.05, 8.28], ["Z", 38.05, 8.28]];
 USB_C = [-43.05, 3.20];      // power board J1 (5 V), back wall: [x, dz]
-PICO_USB = [67.21, 15.10];   // Pico micro-USB, left wall: [y, dz] (height estimated)
+PICO_USB = [67.21, 6.50];   // Pico micro-USB, left wall: [y, dz] (Pico soldered flat)
 TB_USB_C = [54.05, 3.20];    // tube board J1 (15 V PD), back wall: [x, dz]
 GROMMET = [-4.00, 167.00];   // socket wires down to the tube board
 ENC_X = -55.0;

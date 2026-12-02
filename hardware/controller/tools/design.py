@@ -3,7 +3,8 @@ the A3 sheet. hardware/tools/gen_schematic.py turns this into controller.kicad_s
 check_netlist.py compares KiCad's netlist against it.
 
 What's on the board (see scope-clock-design.md, "Controller board"):
-- Raspberry Pi Pico 2 W in sockets (2x20 female headers), so it can be swapped.
+- Raspberry Pi Pico 2 W on its pin headers, soldered flat to the board (no sockets: the
+  case's USB hole is at that height). Flashing goes through its own micro-USB.
 - Two 74HCT541 buffers: 3.3 V GPIO in, 5 V logic out to the circle generator. The
   generator's DACs run from 5 V (MCP4922: V_IH = 0.7 VDD = 3.5 V), so 3.3 V logic isn't
   enough. Timing-critical signals (square waves, SYNC, BLANK, LDAC) share one package so
@@ -32,7 +33,7 @@ J4 (2x8, 2.54 mm): 1 +3V3, 2 GND, 3 GP0, 4 GP1, 5 GP9, 6 GP13, 7 GP20, 8 GP21,
   9 GP22, 10 GND, 11 GP26, 12 GP27, 13 GP28, 14 GND, 15 +3V3, 16 GND.
 
 BLANK has a pull-down before the buffer, so the beam stays dark while the Pico boots or
-is unplugged from its socket. The circle generator's spot killer is the real protection.
+is held in reset. The circle generator's spot killer is the real protection.
 """
 from parts import *
 
@@ -149,7 +150,7 @@ PWR_FLAGS = {
     "VSYS": (44 * G, 88 * G),    # D1 into the Pico's VSYS input
 }
 GROUPS = [
-    ("Pico 2 W (socketed)", 4, 8, 58, 80),
+    ("Pico 2 W (soldered)", 4, 8, 58, 80),
     ("Power: +5 V from the generator", 4, 82, 58, 112),
     ("74HCT541 buffers, 3.3 V -> 5 V", 60, 8, 112, 112),
     ("To the circle generator (2x10 IDC)", 114, 8, 160, 58),

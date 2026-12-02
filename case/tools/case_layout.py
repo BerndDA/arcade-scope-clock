@@ -26,7 +26,8 @@ GROMMET = (-4.0, 167.0)    # top plate, just behind the tube socket: the socket 
 # heights from the 3D models (measured on the KiCad GLB export):
 BNC_AXIS = 8.28             # BNC_Amphenol_B6252HB: barrel axis above the board's underside, on pad 1
 USB_C_AXIS = 3.2            # HRO TYPE-C-31-M-12 (no KiCad model): centre above the board's underside
-PICO_USB_AXIS = 15.1        # Pico 2 W in 8.5 mm sockets: micro-USB centre above the board's underside (estimate)
+PICO_USB_AXIS = 6.5         # Pico 2 W soldered flat on its 2.54 mm pin headers: micro-USB centre above the
+                            # board's underside, from the KiCad model (concept_b.py prints it)
 
 BASE_Y0, BASE_Y1 = -6.0, 241.0          # back wall 3 mm behind the tube and power boards
 FRONT = dict(enc_x=-55.0, led_x=-85.0, name_x=31.0)    # name: centred between the knob and the right edge
@@ -72,7 +73,7 @@ def main():
            "// BNC sockets through the right wall: [label, y, dz]",
            "BNC = [" + ", ".join(f'["{l}", {f(y)}, {f(z)}]' for l, y, z in bnc) + "];",
            f"USB_C = [{f(usb_c[0])}, {f(usb_c[1])}];      // power board J1 (5 V), back wall: [x, dz]",
-           f"PICO_USB = [{f(pico[0])}, {f(pico[1])}];   // Pico micro-USB, left wall: [y, dz] (height estimated)",
+           f"PICO_USB = [{f(pico[0])}, {f(pico[1])}];   // Pico micro-USB, left wall: [y, dz] (Pico soldered flat)",
            f"TB_USB_C = [{f(tb_usb[0])}, {f(tb_usb[1])}];    // tube board J1 (15 V PD), back wall: [x, dz]",
            f"GROMMET = [{f(grommet[0])}, {f(grommet[1])}];   // socket wires down to the tube board",
            f"ENC_X = {FRONT['enc_x']};", f"LED_X = {FRONT['led_x']};", f"NAME_X = {FRONT['name_x']};"]

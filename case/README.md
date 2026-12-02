@@ -30,7 +30,7 @@ Both have the same openings: encoder (M7) and power LED on the front, X/Y/Z BNCs
 
 **The clear parts**: the saddles stand in slots in the top plate (tabs, glued); the front saddle has two slots for a hook-and-loop strap over the tube. The HV cap is a glued 5-panel box whose side tabs sit in slots in the plate; its front has the hole for the tube's neck (fit a rubber edge trim), and the socket wires go down through a grommet in the plate to the tube board. Put an HV warning sticker on the cap.
 
-The tube board (128 × 88 mm) and the power board stand side by side behind the circle generator, both turned so their USB-C sockets go through the back wall. The HV cover over the tube's socket stays as short as before; only the base is longer. **Not decided yet**: the encoder and LED part numbers (hole sizes), the BNC bulkhead thread (`BNC_HOLE`; check the Amphenol datasheet) and the Pico's USB height (it sits in sockets; estimated).
+The tube board (128 × 88 mm) and the power board stand side by side behind the circle generator, both turned so their USB-C sockets go through the back wall. The HV cover over the tube's socket stays as short as before; only the base is longer. **Not decided yet**: the encoder and LED part numbers (hole sizes), the BNC bulkhead thread (`BNC_HOLE`; check the Amphenol datasheet). The Pico is soldered flat on its 2.54 mm pin headers (no sockets), and its USB hole is at that height.
 
 ## Layout concepts with the tube
 
