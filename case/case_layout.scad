@@ -17,5 +17,6 @@ PICO_USB = [67.21, 6.50];   // Pico micro-USB, left wall: [y, dz] (Pico soldered
 TB_USB_C = [54.05, 3.20];    // tube board J1 (15 V PD), back wall: [x, dz]
 GROMMET = [-4.00, 167.00];   // socket wires down to the tube board
 ENC_X = -55.0;
-LED_X = -85.0;
+LED_X = -72.0;
+SW_X = -90.0;   // power switch
 NAME_X = 31.0;

@@ -403,6 +403,10 @@
       },
       {
         "netclass": "Power",
+        "pattern": "/VPD"
+      },
+      {
+        "netclass": "Power",
         "pattern": "/VSENSE"
       },
       {

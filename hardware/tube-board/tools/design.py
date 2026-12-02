@@ -11,6 +11,10 @@ THIS BOARD CARRIES UP TO ABOUT 750 V. Treat every net below as lethal until meas
 Power: own USB-C socket, CH224D asks a PD charger for 15 V (Rset 56k, DRV and CFG1-3 tied,
 datasheet 6.3). 5.1k on CC1/CC2 as in WCH's reference. Polyfuse 1.1 A / 33 V, TVS SMF16A.
 L78L12 makes +12 V for the deflection op-amps.
+J5 (2-pin, 2.54 mm) is the power switch, after the fuse (VPD -> VIN15): a jumper for use
+without the case; in the case, two wires to one pole of the front panel's 2-pole switch (the
+other pole switches the power board's J3). The CH224D stays on VPD, so the charger keeps
+its 15 V while the board is off; D2 shows VIN15.
 
 HT, +251 V (deflection amplifiers), MC34063 boost with an external 600 V MOSFET (the Clock II
 low-cost supply's approach): VSENSE = VIN15 through Rsc = 3 x 1R (Ipk limit ~1 A) feeds the
@@ -89,6 +93,7 @@ FP_C1KV = "Capacitor_THT:C_Disc_D7.5mm_W5.0mm_P5.00mm"
 FP_CP400 = "Capacitor_THT:CP_Radial_D8.0mm_P3.50mm"
 FP_OPTO = "Package_DIP:SMDIP-8_W9.53mm"
 FP_IDC10 = "Connector_IDC:IDC-Header_2x05_P2.54mm_Vertical"
+FP_HDR2 = "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
 FP_JST5 = "Connector_JST:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical"
 FP_QFN20 = "Package_DFN_QFN:QFN-20-1EP_3x3mm_P0.4mm_EP1.65x1.65mm"
 
@@ -112,17 +117,19 @@ part("J1", "Connector:USB_C_Receptacle_USB2.0_16P", "USB-C (15 V PD)", FP_USBC, 
 })
 R("R1", "5.1k", 22, 44, "CC1", "GND")
 R("R2", "5.1k", 26, 44, "CC2", "GND")
-part("F1", "Device:Polyfuse", "1.1A 33V", FP_FUSE, 24, 10, {"1": "VBUS", "2": "VIN15"}, rot=90)
-part("D1", "Device:D_Zener", "SMF16A", FP_SOD123F, 30, 16, {"1": "VIN15", "2": "GND"})
+part("F1", "Device:Polyfuse", "1.1A 33V", FP_FUSE, 24, 10, {"1": "VBUS", "2": "VPD"}, rot=90)
+part("D1", "Device:D_Zener", "SMF16A", FP_SOD123F, 30, 16, {"1": "VPD", "2": "GND"})
+# power switch: a jumper, or two wires to one pole of the case's switch
+part("J5", "Connector_Generic:Conn_01x02", "Power switch", FP_HDR2, 42, 10, {"1": "VPD", "2": "VIN15"})
 C("C1", "22uF 25V", 34, 16, "VIN15", fp=FP_C1206)
 C("C2", "100nF", 38, 16, "VIN15")
 part("U1", "ScopeClock:CH224D", "CH224D", FP_QFN20, 34, 34, {
-    "2": "VIN15", "11": "CC1", "10": "CC2", "8": None, "9": None,
+    "2": "VPD", "11": "CC1", "10": "CC2", "8": None, "9": None,
     "1": "PD_CFG", "19": "PD_CFG", "13": "PD_CFG", "12": "PD_CFG",
     "7": "PD_VDD", "5": None, "6": "GND", "14": "GND", "15": "GND", "21": "GND",
     "3": None, "4": None, "16": None, "17": None, "18": None, "20": None,
 })
-C("C3", "1uF 50V", 20, 32, "VIN15")
+C("C3", "1uF 50V", 20, 32, "VPD")
 C("C4", "1uF 50V", 44, 26, "PD_VDD")
 R("R3", "56k", 44, 40, "PD_CFG", "GND")                     # 15 V
 part("D2", "Device:LED", "green", FP_LED, 8, 50, {"1": "LED_K", "2": "VIN15"})
@@ -285,6 +292,7 @@ deflection("Y", "U8", ("Q10", "Q11", "Q12", "Q13"), 64, "3k")
 PWR_FLAGS = {
     "GND": (10 * G, 58 * G),
     "VIN15": (40 * G, 8 * G),
+    "VPD": (30 * G, 8 * G),       # through the polyfuse
     "VBUS": (18 * G, 8 * G),
 }
 
@@ -345,6 +353,7 @@ BY_REF = {
     'J2': ('', '2x5 box header 2.54 (LCSC C5665)'),
     'J3': ('', 'JST B5B-XH-A (LCSC C157991)'),
     'J4': ('', 'JST B5B-XH-A (LCSC C157991)'),
+    'J5': ('', '2.54 mm pin header 1x02, plus a jumper (or a 2-pin Dupont housing to the switch)'),
 }
 for n in range(3, 10):
     BY_REF[f"D{n}"] = BY_REF.get(f"D{n}") or ('C7420358', 'RS1M')

@@ -30,6 +30,7 @@ top-left board corner, y down, rotation CCW, side "F" or "B". Optional options
     LABEL              (x, y, size[, angle]): "ARCADE SCOPE CLOCK" and board name + revision on the top
                        silkscreen, centred at x, y (pick a free spot)
     FULL_GND_PREFIXES  references whose GND pads connect to the pour solid, not by spokes
+    FULL_GND_REFS      the same for single parts (exact references)
     NET_CLASSES        [(name, track, clearance, via_d, via_drill)]; "Default" first
     NETCLASS_PATTERNS  [(netclass, pattern)]; default: power nets other than GND -> Power
     RULES              dict merged over the default board rules
@@ -327,6 +328,7 @@ def main():
     board.Add(edge)
 
     full_gnd = tuple(B.opt("FULL_GND_PREFIXES", ("U", "J")))
+    full_gnd_refs = set(B.opt("FULL_GND_REFS", ()))
     missing = []
     for p in design.PARTS:
         ref = p["ref"]
@@ -362,7 +364,7 @@ def main():
         for pad in fp.Pads():
             net = sch["pins"].get((ref, pad.GetNumber()))
             # ICs and connectors: solid pour connection on GND (spokes get starved between tracks)
-            if net == "GND" and ref.startswith(full_gnd):
+            if net == "GND" and (ref.startswith(full_gnd) or ref in full_gnd_refs):
                 pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
             if net:
                 pad.SetNet(nets[net])

@@ -22,7 +22,7 @@ NET_CLASSES = [
     ("Default", 0.25, 0.2, 0.6, 0.3),
     ("Power", 0.3, 0.2, 0.6, 0.3),     # 0.3 mm: fits the QFN's 0.5 mm pitch, > 1 A
 ]
-NETCLASS_PATTERNS = [("Power", n) for n in ("+5V", "+15V", "-15V", "/VBUS", "/SWP", "/SWN", "/VPOS", "/VNEG")]
+NETCLASS_PATTERNS = [("Power", n) for n in ("+5V", "+15V", "-15V", "/VBUS", "/VFUSE", "/SWP", "/SWN", "/VPOS", "/VNEG")]
 FULL_GND_PREFIXES = ("U", "J", "C")
 
 U1 = (30.0, 20.0)
@@ -34,6 +34,7 @@ PLACE = {
     "C1": (17.5, 15.5, 90, "F"), "C2": (20.0, 15.5, 90, "F"),
     "D1": (17.5, 24.5, 90, "F"),
     "D4": (9.0, 33.0, 0, "F"), "R8": (13.0, 33.0, 0, "F"),
+    "J3": (11.5, 5.5, 90, "F"),              # power switch header, pins along the top edge
     # TPS65131
     "U1": (*U1, 0, "F"),
     "R5": (23.0, 24.0, 90, "F"), "C8": (26.0, 26.0, 0, "F"),     # VIN filter
