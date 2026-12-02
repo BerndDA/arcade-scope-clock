@@ -374,28 +374,60 @@ for i in range(11):
 for i in range(9):
     z = scz - SH / 2 + i * SH / 8
     box("grat_h", scx - SW / 2, ys - 0.1, z - 0.2, scx + SW / 2, ys, z + 0.2, M["grat"], scope)
-text("clock_trace", "12:34", scx, ys - 0.3, scz - 2, 30, M["trace"], scope, depth=0.1)
-# a ring around the digits, drawn like the circle generator would: one orbit
-ring = bpy.data.curves.new("ring", "CURVE")
-ring.dimensions = "3D"
-ring.bevel_depth = 0.45
-ring.resolution_u = 64
-sp = ring.splines.new("POLY")
-sp.points.add(127)
-for i, pt in enumerate(sp.points):
-    a = 2 * math.pi * i / 128
-    pt.co = (scx + 50 * math.cos(a), ys - 0.3, scz + 40 * math.sin(a), 1)
-sp.use_cyclic_u = True
-ro = bpy.data.objects.new("orbit_trace", ring)
-scene.collection.objects.link(ro)
-for s in bpy.context.selected_objects:
-    s.select_set(False)
-bpy.context.view_layer.objects.active = ro
-ro.select_set(True)
-bpy.ops.object.convert(target="MESH")
-ro = bpy.context.object
-ro.data.materials.append(M["trace"])
-ro.parent = scope
+# the screen shows a vector game, drawn from what the circle generator makes: rings (orbits),
+# lines and short arcs. An original scene: a ship firing at drifting rings, sparks, a score.
+TRACE_Y = ys - 0.3
+
+
+def trace_poly(name, pts, closed=False, r=0.35):
+    """A glowing polyline on the screen; pts in screen mm from its centre (u right, v up)."""
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions = "3D"
+    cu.bevel_depth = r
+    cu.bevel_resolution = 2
+    sp = cu.splines.new("POLY")
+    sp.points.add(len(pts) - 1)
+    for pt, (u, v) in zip(sp.points, pts):
+        pt.co = (scx + u, TRACE_Y, scz + v, 1)
+    sp.use_cyclic_u = closed
+    o = bpy.data.objects.new(name, cu)
+    scene.collection.objects.link(o)
+    for x in bpy.context.selected_objects:
+        x.select_set(False)
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    o = bpy.context.object
+    o.data.materials.append(M["trace"])
+    o.parent = scope
+    return o
+
+
+def trace_ring(name, u, v, rad, n=64, r=0.35):
+    return trace_poly(name, [(u + rad * math.cos(2 * math.pi * k / n), v + rad * math.sin(2 * math.pi * k / n))
+                             for k in range(n)], closed=True, r=r)
+
+
+def rot(pts, a, du, dv, k=1.0):
+    c, s_ = math.cos(a), math.sin(a)
+    return [(du + k * (x * c - y * s_), dv + k * (x * s_ + y * c)) for x, y in pts]
+
+
+SHIP = [(0, 6), (-4, -4), (0, -1.5), (4, -4)]
+trace_poly("ship", rot(SHIP, math.radians(-35), -30, -18), closed=True)
+for i, (u, v, rad) in enumerate([(24, 16, 10), (40, -18, 6), (-38, 22, 5), (8, -32, 4), (47, 30, 3)]):
+    trace_ring(f"orb{i}", u, v, rad)
+trace_ring("orb_core", 24, 16, 4)                       # a ring inside a ring: the big one
+for i, t in enumerate((0.25, 0.45, 0.65)):               # shots from the ship towards the big ring
+    trace_ring(f"shot{i}", -26 + t * 44, -13 + t * 25, 0.7, n=12, r=0.45)
+for k in range(8):                                       # sparks: a ring just hit
+    a = 2 * math.pi * k / 8 + 0.3
+    trace_poly(f"spark{k}", [(-8 + 3.5 * math.cos(a), 34 + 3.5 * math.sin(a)), (-8 + 7 * math.cos(a), 34 + 7 * math.sin(a))])
+text("score", "0420", scx - 42, TRACE_Y, scz + 40, 8, M["trace"], scope, depth=0.1)
+for i in range(3):                                       # ships left
+    trace_poly(f"life{i}", rot(SHIP, 0, 36 + 8 * i, 40, 0.6), closed=True, r=0.3)
+trace_poly("ground", [(-60, -44), (-40, -41), (-25, -44), (-5, -40), (15, -43), (35, -40), (60, -43)])
+
 
 # controls: knobs right of the screen, inputs below them, power switch and LED left
 yk = Y0 - 1.2
@@ -429,6 +461,24 @@ for ref, end in inputs.items():
     b = Vector((end.x, end.y - 32, end.z))
     tube(f"coax_{ref}", (a, a + Vector((55, 0, 0)), b + Vector((0, -70, 0)), b), 2.7, M["rubber"], coax)
 
+# ---------------------------------------------------------------- Bluetooth gamepad (not wired)
+pad = group("gamepad", root)
+M["pad"] = mat("gamepad", (0.13, 0.13, 0.15), rough=0.45)
+M["dpad"] = mat("dpad", (0.05, 0.05, 0.06), rough=0.4)
+M["btn_a"] = mat("button_a", (0.75, 0.08, 0.06), rough=0.3)
+M["btn_b"] = mat("button_b", (0.08, 0.2, 0.75), rough=0.3)
+box("pad_body", -45, -24, 0, 45, 24, 14, M["pad"], pad, bevel=6)
+for gx in (-46, 46):
+    cyl("pad_grip", (gx, -4, 0.5), (gx, -4, 13.5), 23, M["pad"], pad, verts=48)
+box("dpad_h", -50, -4, 14, -26, 4, 17, M["dpad"], pad, bevel=0.8)
+box("dpad_v", -42, -12, 14, -34, 12, 17, M["dpad"], pad, bevel=0.8)
+cyl("button_a", (36, -8, 13), (36, -8, 17), 5.5, M["btn_a"], pad)
+cyl("button_b", (49, 4, 13), (49, 4, 17), 5.5, M["btn_b"], pad)
+cyl("pad_led", (0, 14, 14), (0, 14, 14.6), 1.6, M["led"], pad, verts=16)
+pad.location = (205.0, -95.0, 0.0)
+pad.rotation_euler = (0, 0, math.radians(12))
+bpy.context.view_layer.update()
+
 # ---------------------------------------------------------------- labels for pcb-viewer.html
 # Empty nodes with glTF extras: viewer_note (title), viewer_note_text (one line, shown first),
 # viewer_note_more (paragraphs, blank-line separated, in the side panel on click),
@@ -454,7 +504,8 @@ def note(parent, title, body, pos, lift=25.0, more=""):
 def part_note(board, refs, title, body, lift=25.0, more=""):
     ps = [part_xy(board, r) for r in refs]
     c = sum(ps, Vector()) / len(ps)
-    top = max(float(region(board, p.x - 2.5, p.x + 2.5, p.y - 2.5, p.y + 2.5)[:, 2].max()) for p in ps)
+    zs = [region(board, p.x - 2.5, p.x + 2.5, p.y - 2.5, p.y + 2.5)[:, 2] for p in ps]
+    top = max([float(z.max()) for z in zs if len(z)] + [1.6])      # parts without a 3D model: board top
     note(boards[board]["group"], title, body, (c.x, c.y, top + 0.5), lift, more)
 
 
@@ -553,10 +604,14 @@ On a ribbon cable the wire order is the pin order, so every fast signal has a gr
 note(power_cable, "Power cable", "JST XH: +5 V and ±15 V from the power board.",
      tuple(bezier((starts[2], starts[2] + Vector((0, 0, 28)), stops[2] + Vector((0, 0, 28)), stops[2]), 0.5)), 10, """
 Pin 1 +5 V, 2 GND, 3 +15 V, 4 GND, 5 -15 V (the ±14.5 V rails). JST XH, 2.5 mm pitch, keyed so it can't go in the wrong way round.""")
-note(scope, "Oscilloscope in XY mode", "Any analog scope with XY mode: CH1 = X, CH2 = Y, Z = blanking.", (scx, yf - 6, scz + SH / 2 + 10), 20, """
+note(pad, "Bluetooth gamepad", "Not wired: pairs with the Pico 2 W over Bluetooth LE.", tuple(pad.matrix_world @ Vector((0, 0, 17))), 22, """
+The Pico 2 W's radio does Bluetooth LE as well as Wi-Fi. A gamepad library such as Bluepad32 on top of the Pico SDK's BTstack pairs common controllers; this stand-in has just what the games need: a direction pad and two buttons.
+
+No extra hardware on the boards. Wi-Fi for the clock's NTP time and Bluetooth share the radio without trouble.""")
+note(scope, "Oscilloscope in XY mode", "Any analog scope with XY mode, here running a game: CH1 = X, CH2 = Y, Z = blanking.", (scx, yf - 6, scz + SH / 2 + 10), 20, """
 In XY mode CH1 moves the beam horizontally and CH2 vertically. The Z (intensity) input, often on the back panel, blanks the beam between shapes; without it, faint lines connect the shapes.
 
-Everything is drawn from orbits: each digit is a few circles, arcs and lines, each one orbit of 32 µs. At 50 frames per second that is about 600 shapes per frame, enough for vector arcade games too.
+Everything is drawn from orbits: each digit of the clock, each ring, line and spark of a game is one orbit of 32 µs. At 50 frames per second that is about 600 shapes per frame. The scene on the screen here is a game: a ship firing at drifting rings.
 
 Later a bare CRT on its own tube board replaces the scope, using the same X, Y and Z signals.""")
 
@@ -566,7 +621,7 @@ for o, label, hidden in [(boards["controller"]["group"], "Controller", False),
                          (boards["power"]["group"], "Power board", False),
                          (ribbon, "Ribbon cable (2x10)", False), (power_cable, "Power cable (JST XH)", False),
                          (usb, "USB-C cable", False), (coax, "Coax cables X / Y / Z", False),
-                         (scope, "Oscilloscope", False)]:
+                         (scope, "Oscilloscope", False), (pad, "Bluetooth gamepad", False)]:
     o["viewer_label"] = label
     o["viewer_hidden"] = hidden
 usb["viewer_noframe"] = True
