@@ -12,7 +12,7 @@ The case (acrylic variant) is made of three laser-cut sheets. The files come fro
 | Clear 3 mm | **Clear acrylic, 3 mm** | 346 × 342 mm | Top plate, 5 HV cap panels | [laser-clear-3mm.dxf](export/laser-clear-3mm.dxf) / [.svg](export/laser-clear-3mm.svg) |
 | Clear 6 mm | **Clear acrylic, 6 mm** | 174 × 54 mm | Front and rear tube saddle | [laser-clear-6mm.dxf](export/laser-clear-6mm.dxf) / [.svg](export/laser-clear-6mm.svg) |
 
-- **Engraving** is only on the black sheet: the name, SET, POWER, X/Y/Z, 5V and USB. It's drawn on the walls' outside faces, so it must be engraved with the sheet **as drawn (not mirrored), on the top face**. On black gloss acrylic the engraving comes out frosted grey.
+- **Engraving** is only on the black sheet: the name, SET, POWER, X/Y/Z, 5V, USB and 15V. It's drawn on the walls' outside faces, so it must be engraved with the sheet **as drawn (not mirrored), on the top face**. On black gloss acrylic the engraving comes out frosted grey.
 - **Colours in the SVG:** red hairline (#FF0000, 0.01 mm) = cut; black fill = engrave. That is the most common convention, but every shop has its own rules. Check them and change the two colour constants in [tools/laser_svg.py](tools/laser_svg.py), or send the separate DXFs and name them "cut" and "engrave".
 - **Units are millimetres.** After uploading, check that the preview shows the floor at 220 × 247 mm. SVG imports in particular sometimes come out scaled.
 

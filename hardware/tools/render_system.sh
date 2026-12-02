@@ -1,6 +1,6 @@
 #!/bin/sh
-# The whole system as one 3D model: the three boards, the cables between them and an
-# oscilloscope in XY mode showing the clock.
+# The whole system as one 3D model: the four boards, the cables between them, an
+# oscilloscope in XY mode and the DG7-32 tube on the tube board.
 #   hardware/tools/render_system.sh          -> hardware/arcade-scope-clock.glb
 #   hardware/tools/render_system.sh png OUT  -> a quick preview still (EEVEE) instead
 # Open the GLB in hardware/pcb-viewer.html (drop it on the page) or any glTF viewer.
@@ -12,9 +12,9 @@ KPY=${KPY:-/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Ve
 BLENDER=${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
-BOARDS="controller circle-generator power"
+BOARDS="controller circle-generator power tube-board"
 
-"$KPY" hardware/tools/connectors_json.py "$WORK/conn.json" hardware/controller hardware/circle-generator hardware/power 2>/dev/null
+"$KPY" hardware/tools/connectors_json.py "$WORK/conn.json" hardware/controller hardware/circle-generator hardware/power hardware/tube-board 2>/dev/null
 # copper tracks only in the GLB: Blender's preview draws it through the mask in patches
 COPPER="--include-tracks"           # no pours: under the see-through mask they wash the board out
 [ "$1" = "png" ] && COPPER=""

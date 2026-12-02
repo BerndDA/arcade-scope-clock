@@ -7,13 +7,14 @@ BASE_Y0 = -6.00;
 BASE_Y1 = 241.00;
 
 // boards: [name, x0, y0, x1, y1]
-BOARDS = [["controller", -101.00, 4.00, -38.90, 86.10], ["power", -101.00, 94.00, -40.90, 134.10], ["circle-generator", -37.00, 2.00, 103.10, 90.10], ["tube-board", -20.00, 105.00, 70.00, 225.00]];
+BOARDS = [["controller", -101.00, 4.00, -38.90, 86.10], ["power", -101.00, 94.00, -40.90, 134.10], ["circle-generator", -37.00, 2.00, 103.10, 90.10], ["tube-board", -20.00, 105.00, 68.10, 233.10]];
 // M3 mounting holes: [board, ref, x, y]
-HOLES = [["controller", "H1", -42.45, 82.55], ["controller", "H2", -42.45, 7.55], ["controller", "H3", -97.45, 82.55], ["controller", "H4", -97.45, 7.55], ["power", "H1", -97.45, 130.55], ["power", "H2", -44.45, 130.55], ["power", "H3", -97.45, 97.55], ["power", "H4", -44.45, 97.55], ["circle-generator", "H1", -33.45, 86.55], ["circle-generator", "H2", 99.55, 86.55], ["circle-generator", "H3", -33.45, 5.55], ["circle-generator", "H4", 99.55, 5.55], ["tube-board", "H1", 66.00, 109.00], ["tube-board", "H2", 66.00, 221.00], ["tube-board", "H3", -16.00, 109.00], ["tube-board", "H4", -16.00, 221.00]];
+HOLES = [["controller", "H1", -42.45, 82.55], ["controller", "H2", -42.45, 7.55], ["controller", "H3", -97.45, 82.55], ["controller", "H4", -97.45, 7.55], ["power", "H1", -97.45, 130.55], ["power", "H2", -44.45, 130.55], ["power", "H3", -97.45, 97.55], ["power", "H4", -44.45, 97.55], ["circle-generator", "H1", -33.45, 86.55], ["circle-generator", "H2", 99.55, 86.55], ["circle-generator", "H3", -33.45, 5.55], ["circle-generator", "H4", 99.55, 5.55], ["tube-board", "H1", 64.55, 229.55], ["tube-board", "H2", 64.55, 108.55], ["tube-board", "H3", -16.45, 229.55], ["tube-board", "H4", -16.45, 108.55]];
 // BNC sockets through the right wall: [label, y, dz]
 BNC = [["X", 74.05, 8.28], ["Y", 56.05, 8.28], ["Z", 38.05, 8.28]];
 USB_C = [114.05, 3.20];      // power board J1, left wall: [y, dz]
 PICO_USB = [67.21, 15.10];   // Pico micro-USB, left wall: [y, dz] (height estimated)
+TB_USB_C = [54.05, 3.20];    // tube board J1 (15 V PD), back wall: [x, dz]
 GROMMET = [-4.00, 167.00];   // socket wires down to the tube board
 ENC_X = -55.0;
 LED_X = -85.0;

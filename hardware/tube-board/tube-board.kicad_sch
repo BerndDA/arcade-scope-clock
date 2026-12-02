@@ -2218,29 +2218,29 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "ScopeClock:ISO_DCDC_SIP4"
+		(symbol "ScopeClock:ISO_DCDC_SIP6"
 			(pin_names (offset 1.016))
 			(exclude_from_sim no)
 			(in_bom yes)
 			(on_board yes)
 			(property "Reference" "PS" (at -12.7 6.35 0) (effects (font (size 1.27 1.27)) (justify left)))
-			(property "Value" "ISO_DCDC_SIP4"
+			(property "Value" "ISO_DCDC_SIP6"
 				(at -12.7 -6.35 0)
 				(effects (font (size 1.27 1.27)) (justify left))
 			)
-			(property "Footprint" "Converter_DCDC:Converter_DCDC_Murata_MEE3SxxxxSC_THT"
+			(property "Footprint" "ScopeClock:Converter_DCDC_EVISUN_B_S-3WR2_SIP"
 				(at 0 0 0)
 				(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 			)
-			(property "Datasheet" "https://www.murata.com/products/productdata/8807029325854/kdc-mee3.pdf"
+			(property "Datasheet" "https://www.lcsc.com/datasheet/C22388247.pdf"
 				(at 0 0 0)
 				(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 			)
-			(property "Description" "Isolated DC-DC converter module, SIP-4 (Murata MEE3S / MEE1S pinout): 1 -Vin, 2 +Vin, 3 -Vout, 4 +Vout. Keep a board slot between pins 2 and 3"
+			(property "Description" "Isolated 3 W DC-DC module, SIP 19.65 mm (EVISUN / Mornsun B_S-3WR2 pinout): 1 +Vin, 2 GND, 4 0V, 6 +Vo; pins 3 and 5 absent. Keep a board slot between pins 2 and 4"
 				(at 0 0 0)
 				(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 			)
-			(symbol "ISO_DCDC_SIP4_0_1"
+			(symbol "ISO_DCDC_SIP6_0_1"
 				(rectangle
 					(start -12.7 5.08)
 					(end 12.7 -5.08)
@@ -2248,30 +2248,30 @@
 					(fill (type background))
 				)
 			)
-			(symbol "ISO_DCDC_SIP4_1_1"
+			(symbol "ISO_DCDC_SIP6_1_1"
 				(pin power_in line
 					(at -15.24 2.54 0)
 					(length 2.54)
 					(name "+VIN" (effects (font (size 1.27 1.27))))
-					(number "2" (effects (font (size 1.27 1.27))))
+					(number "1" (effects (font (size 1.27 1.27))))
 				)
 				(pin power_in line
 					(at -15.24 -2.54 0)
 					(length 2.54)
-					(name "-VIN" (effects (font (size 1.27 1.27))))
-					(number "1" (effects (font (size 1.27 1.27))))
+					(name "GND" (effects (font (size 1.27 1.27))))
+					(number "2" (effects (font (size 1.27 1.27))))
 				)
 				(pin power_out line
 					(at 15.24 2.54 180)
 					(length 2.54)
-					(name "+VOUT" (effects (font (size 1.27 1.27))))
-					(number "4" (effects (font (size 1.27 1.27))))
+					(name "+VO" (effects (font (size 1.27 1.27))))
+					(number "6" (effects (font (size 1.27 1.27))))
 				)
 				(pin power_out line
 					(at 15.24 -2.54 180)
 					(length 2.54)
-					(name "-VOUT" (effects (font (size 1.27 1.27))))
-					(number "3" (effects (font (size 1.27 1.27))))
+					(name "0V" (effects (font (size 1.27 1.27))))
+					(number "4" (effects (font (size 1.27 1.27))))
 				)
 			)
 			(embedded_fonts no)
@@ -4886,11 +4886,8 @@
 			(at 157.48 50.8 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "" (at 157.48 50.8 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "MC34063ADR (SOIC-8): LCSC number to confirm"
-			(at 157.48 50.8 0)
-			(effects (font (size 1.27 1.27)) (hide yes))
-		)
+		(property "LCSC" "C32078" (at 157.48 50.8 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "MC34063ADR2G" (at 157.48 50.8 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "576375f6-a397-525c-b2ec-8bac6399e504"))
 		(pin "2" (uuid "2062336d-d586-57c4-b146-40067cebc0e1"))
 		(pin "3" (uuid "d976f6df-b021-5dcc-8a37-44474ac1a178"))
@@ -6760,7 +6757,7 @@
 		(uuid "79c55923-75be-5295-a34d-97f19c8b1e7e")
 	)
 	(symbol
-		(lib_id "ScopeClock:ISO_DCDC_SIP4")
+		(lib_id "ScopeClock:ISO_DCDC_SIP6")
 		(at 147.32 172.72 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -6769,31 +6766,31 @@
 		(dnp no)
 		(uuid "db234269-534a-5027-8017-94b881d7c73d")
 		(property "Reference" "PS1" (at 134.62 166.37 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Value" "MEE3S1509SC"
+		(property "Value" "B1509S-3WR2"
 			(at 134.62 179.07 0)
 			(effects (font (size 1.27 1.27)) (justify left))
 		)
-		(property "Footprint" "Converter_DCDC:Converter_DCDC_Murata_MEE3SxxxxSC_THT"
+		(property "Footprint" "ScopeClock:Converter_DCDC_EVISUN_B_S-3WR2_SIP"
 			(at 147.32 172.72 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Datasheet" "https://www.murata.com/products/productdata/8807029325854/kdc-mee3.pdf"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/C22388247.pdf"
 			(at 147.32 172.72 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Description" "Isolated DC-DC converter module, SIP-4 (Murata MEE3S / MEE1S pinout): 1 -Vin, 2 +Vin, 3 -Vout, 4 +Vout. Keep a board slot between pins 2 and 3"
+		(property "Description" "Isolated 3 W DC-DC module, SIP 19.65 mm (EVISUN / Mornsun B_S-3WR2 pinout): 1 +Vin, 2 GND, 4 0V, 6 +Vo; pins 3 and 5 absent. Keep a board slot between pins 2 and 4"
 			(at 147.32 172.72 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
 		(property "LCSC" "" (at 147.32 172.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "Murata MEE3S1509SC (15 V -> 9 V, 3 W, 1 kV), or equivalent SIP-4"
+		(property "MPN" "EVISUN B1509S-3WR2, 15 V -> 9 V 3 W isolated, SIP (LCSC C22388247)"
 			(at 147.32 172.72 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(pin "2" (uuid "35507b11-46f3-5136-9313-1c46ba7539b1"))
 		(pin "1" (uuid "5edf9d33-e84f-5a24-b58e-48f40224a0a5"))
+		(pin "2" (uuid "35507b11-46f3-5136-9313-1c46ba7539b1"))
+		(pin "6" (uuid "532eccb3-4b5e-5250-9ba7-2aadb24aac19"))
 		(pin "4" (uuid "c6c4929c-0944-5ced-95a7-27806e715200"))
-		(pin "3" (uuid "1519042b-f200-56d1-86f1-a5c774c56fbd"))
 		(instances
 			(project "tube-board" (path "/6f29a1c8-1e62-55f5-8ab5-9151bd9dea9b" (reference "PS1") (unit 1)))
 		)

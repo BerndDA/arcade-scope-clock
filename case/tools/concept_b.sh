@@ -14,8 +14,8 @@ BLENDER=${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
-"$KPY" hardware/tools/connectors_json.py "$WORK/conn.json" hardware/controller hardware/circle-generator hardware/power 2>/dev/null
-for b in controller circle-generator power; do
+"$KPY" hardware/tools/connectors_json.py "$WORK/conn.json" hardware/controller hardware/circle-generator hardware/power hardware/tube-board 2>/dev/null
+for b in controller circle-generator power tube-board; do
   origin=$(python3 -c "import json; o=json.load(open('$WORK/conn.json'))['$b']['origin']; print(f'{o[0]}x{o[1]}mm')")
   "$KICAD_CLI" pcb export glb -f --no-dnp --include-pads --include-silkscreen --include-soldermask \
     --user-origin "$origin" -o "$WORK/$b.glb" "hardware/$b/$b.kicad_pcb" >/dev/null 2>&1
