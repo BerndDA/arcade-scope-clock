@@ -42,7 +42,7 @@ These go in `placement.py`. All are optional, and the defaults suit a 2-layer JL
 
 ## Boards
 
-- [controller/](controller/): Pico 2 W (socketed), two 74HCT541 buffers to 5 V logic, encoder and I2C headers, 2×10 IDC to the circle generator. 2 layers, 82 × 62 mm.
+- [controller/](controller/): Pico 2 W (socketed), two 74HCT541 buffers to 5 V logic, encoder, I2C and GPIO expansion headers, 2×10 IDC to the circle generator. 2 layers, 82 × 62 mm.
 - [circle-generator/](circle-generator/): the analog board, 4 layers, 140 × 88 mm. Round circles depend on it: keep the filter pairs matched, use C0G capacitors, a star ground, and keep analog and digital returns separate. It also carries the spot killer, so the tube board is protected later too.
 - [power/](power/): USB-C 5 V in, TPS65131 for ±14.5 V, LC filters, JST-XH 5 out to the circle generator. 2 layers, 60 × 40 mm.
 - [tube-board/](tube-board/): later, and a separate high-voltage project. It reads the same 2×5 interface as the scope.

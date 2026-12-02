@@ -14,6 +14,9 @@ What's on the board (see scope-clock-design.md, "Controller board"):
   with RC debouncing.
 - J3: I2C header for an optional DS3231 RTC module or a light sensor. No RTC on the
   board: NTP over Wi-Fi sets the time.
+- J4: 2x8 expansion header with every free GPIO, for controls not decided yet (more
+  encoders, buttons; GP26-28 also take analog inputs such as a pot or an LDR). No pull-ups
+  or debouncing on the board: use the Pico's internal pull-ups and debounce in firmware.
 
 Pin assignment (firmware/controller must match):
   GP2 SIN_SQ, GP3 COS_SQ, GP4 SYNC, GP5 LDAC   PIO orbit program, consecutive pins
@@ -22,7 +25,11 @@ Pin assignment (firmware/controller must match):
   GP16 CS_POS, GP17 CS_SIZE, GP18 SCK, GP19 MOSI   SPI0 to the DACs (CS by software/PIO)
   GP10 ENC_A, GP11 ENC_B, GP12 ENC_SW          encoder, active low
   GP14 SDA, GP15 SCL                           I2C1
-  GP0/GP1 free for a debug UART; GP23-25, GP29 are used inside the Pico W module.
+  GP0, GP1, GP9, GP13, GP20-22, GP26-28    J4 expansion (GP0/GP1 also a debug UART)
+  GP23-25, GP29 are used inside the Pico W module.
+
+J4 (2x8, 2.54 mm): 1 +3V3, 2 GND, 3 GP0, 4 GP1, 5 GP9, 6 GP13, 7 GP20, 8 GP21,
+  9 GP22, 10 GND, 11 GP26, 12 GP27, 13 GP28, 14 GND, 15 +3V3, 16 GND.
 
 BLANK has a pull-down before the buffer, so the beam stays dark while the Pico boots or
 is unplugged from its socket. The circle generator's spot killer is the real protection.
@@ -40,6 +47,7 @@ FP_BUF = "Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm"   # SN74HCT541PWR: the SOIC-20 
 FP_SOD123 = "Diode_SMD:D_SOD-123"
 FP_IDC20 = "Connector_IDC:IDC-Header_2x10_P2.54mm_Vertical"
 FP_HDR4 = "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"
+FP_HDR2x8 = "Connector_PinHeader_2.54mm:PinHeader_2x08_P2.54mm_Vertical"
 
 # ---------------------------------------------------------------- Pico 2 W
 PICO = {
@@ -52,10 +60,11 @@ PICO = {
     "14": "ENC_A", "15": "ENC_B", "16": "ENC_SW",                           # GP10..GP12
     "19": "SDA", "20": "SCL",                                               # GP14, GP15
     "21": "CS_POS_3V3", "22": "CS_SIZE_3V3", "24": "SCK_3V3", "25": "MOSI_3V3",  # GP16..GP19
-    # free: GP0, GP1 (debug UART), GP9, GP13, GP20-22, GP26-28;
+    # expansion header J4: every free GPIO
+    "1": "GP0", "2": "GP1", "12": "GP9", "17": "GP13", "26": "GP20", "27": "GP21",
+    "29": "GP22", "31": "GP26", "32": "GP27", "34": "GP28",
     # RUN, 3V3_EN (internal pull-up), ADC_VREF and VBUS unused
-    "1": None, "2": None, "12": None, "17": None, "26": None, "27": None, "29": None,
-    "30": None, "31": None, "32": None, "34": None, "35": None, "37": None, "40": None,
+    "30": None, "35": None, "37": None, "40": None,
 }
 part("U1", "MCU_Module:RaspberryPi_Pico_W", "Pico 2 W", "Module:RaspberryPi_Pico_Common_THT",
      32, 46, PICO, mpn="SC1634")
@@ -124,6 +133,11 @@ part("J3", "Connector_Generic:Conn_01x04", "I2C (optional RTC)", FP_HDR4, 154, 9
      {"1": "GND", "2": "+3V3", "3": "SDA", "4": "SCL"})
 R("R5", "4.7k", 128, 88, "+3V3", "SDA")
 R("R6", "4.7k", 136, 88, "+3V3", "SCL")
+# expansion: every free GPIO, with 3V3 and a GND for every few wires
+part("J4", "Connector_Generic:Conn_02x08_Odd_Even", "Expansion (free GPIO)", FP_HDR2x8, 140, 106, {
+    "1": "+3V3", "2": "GND", "3": "GP0", "4": "GP1", "5": "GP9", "6": "GP13",
+    "7": "GP20", "8": "GP21", "9": "GP22", "10": "GND", "11": "GP26", "12": "GP27",
+    "13": "GP28", "14": "GND", "15": "+3V3", "16": "GND"})
 
 # ---------------------------------------------------------------- mounting
 for i in range(4):
@@ -139,7 +153,7 @@ GROUPS = [
     ("Power: +5 V from the generator", 4, 82, 58, 112),
     ("74HCT541 buffers, 3.3 V -> 5 V", 60, 8, 112, 112),
     ("To the circle generator (2x10 IDC)", 114, 8, 160, 58),
-    ("Encoder, I2C (optional RTC)", 114, 60, 160, 97),
+    ("Encoder, I2C (optional RTC), expansion", 114, 60, 160, 114),
 ]
 NOTES = [
     ("BLANK pull-down: beam dark while the Pico boots", 6, 26),

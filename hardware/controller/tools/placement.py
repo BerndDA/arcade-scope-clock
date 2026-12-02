@@ -8,7 +8,7 @@ Signals flow left to right: Pico 2 W | 74HCT541 buffers | 33 ohm series resistor
 column faces the buffers: the square waves, SYNC, BLANK and LDAC run short and straight
 to U2 (bottom), and only SPI and VSYS cross under the module. Its USB socket faces the
 bottom edge. J1 is turned too, so its fast pins (2-12) sit beside U2.
-Encoder and I2C headers are on the top edge.
+Encoder and I2C headers are on the top edge, the 2x8 expansion header on the bottom edge.
 No case design yet: M3 holes in the corners, size to be revisited with the case.
 """
 BOARD_W = 82.0
@@ -50,6 +50,8 @@ PLACE = {
     # I2C header and pull-ups
     "J3": (58.0, 3.5, 270, "F"),
     "R5": (58.0, 9.0, 90, "F"), "R6": (61.0, 9.0, 90, "F"),
+    # expansion header along the bottom edge, below the buffers (pin 1 at the left)
+    "J4": (43.0, 58.5, 90, "F"),
     # mounting holes
     "H1": (3.5, 3.5, 0, "F"), "H2": (BOARD_W - 3.5, 3.5, 0, "F"),
     "H3": (3.5, BOARD_H - 3.5, 0, "F"), "H4": (BOARD_W - 3.5, BOARD_H - 3.5, 0, "F"),
