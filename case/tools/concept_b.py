@@ -8,7 +8,8 @@ Writes <name>.png (3/4 front view) and <name>-inside.png (top plate off), where 
 concept-b (VARIANT=wide, the default) or concept-b-long (VARIANT=long).
 
 The boards are the real KiCad models. In the long variant all four are placed as in
-case/case_layout.scad (the tube board turned so its USB-C goes through the back wall); the
+case/case_layout.scad (tube board behind the controller, its USB-C 15 V through the left wall;
+power board turned behind the circle generator, its USB-C 5 V through the right wall); the
 wide variant still has a 120 x 90 mm tube board stand-in. The CRT has the DG7-32's datasheet
 sizes (71 mm face, 159 mm long). Scene units are mm, x right, y back, z up.
 """
@@ -35,9 +36,9 @@ V = {
                  x0=-126.0, y0=-8.0, y1=189.0, tb=(-58.0, 92.0, 0, (108.0, 10.0), 0.0), face_y=-30.0,
                  enc_x=-62.0, led_x=-100.0, name_x=72.0, out="concept-b",
                  front=((-430, -560, 330), (5, 70, 55), 70), inside=((-200, -330, 640), (0, 85, 5), 58)),
-    "long": dict(place={"controller": (-101.0, 4.0, -90), "power": (-101.0, 94.0, 0), "circle-generator": (-37.0, 2.0, 0),
-                        "tube-board": (-20.0, 105.0, -90)},          # the real tube board, as in case_layout.py
-                 x0=None, y0=-6.0, y1=241.0, tb=(-20.0, 105.0, 90, (16.0, 6.0), 8.0), face_y=-12.0,
+    "long": dict(place={"controller": (-101.0, 4.0, -90), "power": (43.0, 94.0, 180), "circle-generator": (-37.0, 2.0, 0),
+                        "tube-board": (-101.0, 93.0, 0)},            # as in case_layout.py
+                 x0=None, y0=-6.0, y1=203.0, tb=(-20.0, 105.0, 90, (16.0, 6.0), 8.0), face_y=-12.0,
                  enc_x=-55.0, led_x=-85.0, name_x=64.0, out="concept-b-long",
                  front=((-470, -520, 340), (0, 100, 55), 70), inside=((-230, -300, 680), (0, 112, 5), 56)),
 }[VARIANT]
@@ -308,7 +309,7 @@ for name, (wx, wy, turn) in PLACE.items():
             o.parent = holder
     holder.scale = (1000, 1000, 1000)
     w_, h_ = CONN[name]["w"], CONN[name]["h"]
-    holder.location = {0: (wx, wy, BOARD_Z), 90: (wx + h_, wy, BOARD_Z), -90: (wx, wy + w_, BOARD_Z)}[turn]
+    holder.location = {0: (wx, wy, BOARD_Z), 180: (wx + w_, wy + h_, BOARD_Z), 90: (wx + h_, wy, BOARD_Z), -90: (wx, wy + w_, BOARD_Z)}[turn]
     holder.rotation_euler = (0, 0, math.radians(turn))
     grab({"controller": "Controller", "power": "Power board", "circle-generator": "Circle generator",
           "tube-board": "Tube board"}[name])
@@ -328,7 +329,7 @@ def at(board, xy):
     wx, wy, turn = PLACE[board]
     w_, h_ = CONN[board]["w"], CONN[board]["h"]
     u, v = xy[0], h_ - xy[1]
-    x, y = {0: (wx + u, wy + v), 90: (wx + h_ - v, wy + u), -90: (wx + v, wy + w_ - u)}[turn]
+    x, y = {0: (wx + u, wy + v), 180: (wx + w_ - u, wy + h_ - v), 90: (wx + h_ - v, wy + u), -90: (wx + v, wy + w_ - u)}[turn]
     return Vector((x, y, BOARD_Z))
 
 
@@ -396,18 +397,22 @@ for y, z, tip in bnc:
 for (y, z, _), lbl in zip(bnc, ("X", "Y", "Z")):
     text(lbl, (BASE_X1 + 0.05, y, z + 13), 5, M["silk"], rot=(math.radians(90), 0, math.radians(90)), bold=True, depth=0.15)
 
-# left side: USB-C through the wall at the power board's J1
-usb_y, usb_z = part("power", "J1").y, BOARD_Z + 1.6 + 1.6
-box(BASE_X0 - 0.3, usb_y - 6, usb_z - 2.8, BASE_X0 + 0.5, usb_y + 6, usb_z + 2.8, M["plug"], bevel=1.4)
-box(BASE_X0 - 0.4, usb_y - 4.3, usb_z - 1.5, BASE_X0 + 0.5, usb_y + 4.3, usb_z + 1.5, M["nickel"], bevel=1.0)
-text("5V", (BASE_X0 - 0.05, usb_y, usb_z + 10), 4.5, M["silk"], rot=(math.radians(90), 0, math.radians(-90)), bold=True, depth=0.15)
-# back: the tube board's USB-C (15 V PD) through the wall
+# USB-C sockets: power board J1 (5 V) and, in the long variant, tube board J1 (15 V PD), each
+# through the wall its board edge faces
+def usb_socket(board, label):
+    c = part(board, "J1")
+    z = BOARD_Z + 1.6 + 1.6
+    right = c.x > 0
+    xw = BASE_X1 if right else BASE_X0
+    sgn = 1 if right else -1
+    box(xw - sgn * 0.5, c.y - 6, z - 2.8, xw + sgn * 0.3, c.y + 6, z + 2.8, M["plug"], bevel=1.4)
+    box(xw - sgn * 0.5, c.y - 4.3, z - 1.5, xw + sgn * 0.4, c.y + 4.3, z + 1.5, M["nickel"], bevel=1.0)
+    text(label, (xw + sgn * 0.05, c.y, z + 10), 4.5, M["silk"], rot=(math.radians(90), 0, math.radians(90 if right else -90)), bold=True, depth=0.15)
+
+
+usb_socket("power", "5V")
 if REAL_TB:
-    tusb = part("tube-board", "J1")
-    tz_usb = BOARD_Z + 1.6 + 1.6
-    box(tusb.x - 6, BASE_Y1 - 0.5, tz_usb - 2.8, tusb.x + 6, BASE_Y1 + 0.3, tz_usb + 2.8, M["plug"], bevel=1.4)
-    box(tusb.x - 4.3, BASE_Y1 - 0.5, tz_usb - 1.5, tusb.x + 4.3, BASE_Y1 + 0.4, tz_usb + 1.5, M["nickel"], bevel=1.0)
-    text("15V", (tusb.x, BASE_Y1 + 0.05, tz_usb + 10), 4.5, M["silk"], rot=(math.radians(90), 0, math.radians(180)), bold=True, depth=0.15)
+    usb_socket("tube-board", "15V")
 # the Pico's micro-USB (for firmware), where it ends up next to the left wall
 pico_usb = at("controller", (18.89, 61.5))
 if pico_usb.x - BASE_X0 < 12:
@@ -632,14 +637,16 @@ def saddle(y, r, name):
     return o
 
 
-saddle(fy + 6, FACE_R, "front_saddle")
+FRONT_D = 18.0                         # the rim is only 10 mm: the front saddle holds the funnel, inside the base
+front_r = FACE_R - (FACE_R - NECK_R) * (FRONT_D - RIM_L) / FUNNEL_L
+saddle(fy + FRONT_D, front_r, "front_saddle")
 saddle(y_neck + 30, NECK_R, "rear_saddle")
 # strap over the front saddle
-arc = [(X + (FACE_R + 1.4) * math.cos(a), fy + 6, tz_ + (FACE_R + 1.4) * math.sin(a)) for a in np.linspace(math.radians(-20), math.radians(200), 80)]
+arc = [(X + (front_r + 1.4) * math.cos(a), fy + FRONT_D, tz_ + (front_r + 1.4) * math.sin(a)) for a in np.linspace(math.radians(-20), math.radians(200), 80)]
 curve_obj("strap", [arc], 0.8, M["alu"])
 for side in (-1, 1):
     a = math.radians(-20 if side > 0 else 200)
-    p = Vector((X + (FACE_R + 1.4) * math.cos(a), fy + 6, tz_ + (FACE_R + 1.4) * math.sin(a)))
+    p = Vector((X + (front_r + 1.4) * math.cos(a), fy + FRONT_D, tz_ + (front_r + 1.4) * math.sin(a)))
     cyl(p + Vector((0, -4, 0)), p + Vector((0, 4, 0)), 1.6, M["steel"])
 grab("Saddles and strap")
 # clear cap over the socket end (the HV lives here)

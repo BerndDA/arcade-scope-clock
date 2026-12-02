@@ -8,13 +8,13 @@ The case (acrylic variant) is made of three laser-cut sheets. The files come fro
 
 | Sheet | Material | Size of the layout | Parts | Files |
 | --- | --- | --- | --- | --- |
-| Black base | **Black acrylic (PMMA), glossy, 5 mm** | 477 × 371 mm | Floor, 4 walls, 12 corner blocks | [laser-black-5mm.svg](export/laser-black-5mm.svg) (cut + engrave in one file), or [laser-black-5mm-cut.dxf](export/laser-black-5mm-cut.dxf) + [laser-black-5mm-engrave.dxf](export/laser-black-5mm-engrave.dxf) |
-| Clear 3 mm | **Clear acrylic, 3 mm** | 346 × 342 mm | Top plate, 5 HV cap panels | [laser-clear-3mm.dxf](export/laser-clear-3mm.dxf) / [.svg](export/laser-clear-3mm.svg) |
-| Clear 6 mm | **Clear acrylic, 6 mm** | 174 × 54 mm | Front and rear tube saddle | [laser-clear-6mm.dxf](export/laser-clear-6mm.dxf) / [.svg](export/laser-clear-6mm.svg) |
+| Black base | **Black acrylic (PMMA), glossy, 5 mm** | 439 × 333 mm | Floor, 4 walls, 12 corner blocks | [laser-black-5mm.svg](export/laser-black-5mm.svg) (cut + engrave in one file), or [laser-black-5mm-cut.dxf](export/laser-black-5mm-cut.dxf) + [laser-black-5mm-engrave.dxf](export/laser-black-5mm-engrave.dxf) |
+| Clear 3 mm | **Clear acrylic, 3 mm** | 346 × 343 mm | Top plate, 5 HV cap panels | [laser-clear-3mm.dxf](export/laser-clear-3mm.dxf) / [.svg](export/laser-clear-3mm.svg) |
+| Clear 6 mm | **Clear acrylic, 6 mm** | 177 × 51 mm | Front and rear tube saddle | [laser-clear-6mm.dxf](export/laser-clear-6mm.dxf) / [.svg](export/laser-clear-6mm.svg) |
 
 - **Engraving** is only on the black sheet: the name, SET, POWER, X/Y/Z, 5V, USB and 15V. It's drawn on the walls' outside faces, so it must be engraved with the sheet **as drawn (not mirrored), on the top face**. On black gloss acrylic the engraving comes out frosted grey.
 - **Colours in the SVG:** red hairline (#FF0000, 0.01 mm) = cut; black fill = engrave. That is the most common convention, but every shop has its own rules. Check them and change the two colour constants in [tools/laser_svg.py](tools/laser_svg.py), or send the separate DXFs and name them "cut" and "engrave".
-- **Units are millimetres.** After uploading, check that the preview shows the floor at 220 × 247 mm. SVG imports in particular sometimes come out scaled.
+- **Units are millimetres.** After uploading, check that the preview shows the floor at 220 × 209 mm. SVG imports in particular sometimes come out scaled.
 
 ## Where to order (Europe)
 
