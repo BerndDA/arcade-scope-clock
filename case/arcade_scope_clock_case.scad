@@ -14,6 +14,9 @@
 //   part = "laser_3mm" | "laser_6mm"         clear parts: top plate + HV cap / the two saddles
 //   part = "top_plate" | "saddle_front" | "saddle_rear" | "cap_side" | "cap_end" | "cap_front" | "cap_top"
 //          | "floor" | "wall_front" | "wall_back" | "wall_left" | "wall_right"    single parts (2D)
+//   part = "asm_black" | "asm_engrave" | "asm_plate" | "asm_saddles" | "asm_cap"
+//                                            the assembled acrylic case in 3D (STL), for the Blender
+//                                            renders (tools/render_case.sh)
 //   tools/export_case.sh                     writes all of them, plus preview PNGs
 //
 // Board positions, mounting holes and connector heights come from the KiCad boards via
@@ -369,23 +372,36 @@ module acrylic_base_3d() {
     for (c = CORNERS) translate([c[0], c[1], PLATE_Z - 3 * WALL]) linear_extrude(3 * WALL) corner_block_2d();
 }
 
+// the engraved labels of the acrylic base, 0.3 mm into each wall's outside face
+ENGRAVE_D = 0.3;
+module acrylic_engrave_3d() {
+    module e() { translate([0, 0, WALL - ENGRAVE_D]) linear_extrude(ENGRAVE_D + 0.05) children(); }
+    translate([BASE_X0, BASE_Y0 + WALL, FLOOR]) rotate([90, 0, 0]) e() wall_engrave_2d(front_labels(), BASE_X0);
+    translate([BASE_X1, BASE_Y1 - WALL, FLOOR]) rotate([90, 0, 180]) e() wall_engrave_2d(back_labels(), -BASE_X1);
+    translate([BASE_X1 - WALL, BASE_Y0, FLOOR]) rotate([90, 0, 90]) e() wall_engrave_2d(right_labels(), BASE_Y0);
+    translate([BASE_X0 + WALL, BASE_Y1, FLOOR]) rotate([90, 0, -90]) e() wall_engrave_2d(left_labels(), -BASE_Y1);
+}
+
+module top_plate_3d() { translate([0, 0, PLATE_Z]) linear_extrude(PLATE_T) top_plate_2d(); }
+module saddles_3d() {
+    upright(SADDLES[0][0], SADDLE_T) saddle_2d(SADDLES[0][1], strap = true);
+    upright(SADDLES[1][0], SADDLE_T) saddle_2d(SADDLES[1][1]);
+}
+module hv_cap_3d() {
+    for (x = [-CAP_W / 2, CAP_W / 2 - CAP_T]) translate([x, CAP_Y0, BASE_H])
+        rotate([90, 0, 90]) linear_extrude(CAP_T) cap_side_2d();
+    translate([-CAP_W / 2 + CAP_T, CAP_Y0 + CAP_T, BASE_H]) rotate([90, 0, 0]) linear_extrude(CAP_T) cap_front_2d();
+    translate([-CAP_W / 2 + CAP_T, CAP_Y1, BASE_H]) rotate([90, 0, 0]) linear_extrude(CAP_T) cap_end_2d();
+    translate([-CAP_W / 2, CAP_Y0, BASE_H + CAP_H - CAP_T]) linear_extrude(CAP_T) cap_top_2d();
+}
+
 ACRYLIC = [0.75, 0.88, 1.0, 0.35];
 
 module assembly() {
-    if (ACRYLIC_BASE) color([0.03, 0.03, 0.035]) acrylic_base_3d();
+    if (ACRYLIC_BASE) { color([0.03, 0.03, 0.035]) acrylic_base_3d(); color([0.6, 0.6, 0.6]) acrylic_engrave_3d(); }
     else color([0.12, 0.12, 0.13]) base();
     boards();
-    color(ACRYLIC) translate([0, 0, PLATE_Z]) linear_extrude(PLATE_T) top_plate_2d();
-    color(ACRYLIC) {
-        upright(SADDLES[0][0], SADDLE_T) saddle_2d(SADDLES[0][1], strap = true);
-        upright(SADDLES[1][0], SADDLE_T) saddle_2d(SADDLES[1][1]);
-        // HV cap
-        for (x = [-CAP_W / 2, CAP_W / 2 - CAP_T]) translate([x, CAP_Y0, BASE_H])
-            rotate([90, 0, 90]) linear_extrude(CAP_T) cap_side_2d();
-        translate([-CAP_W / 2 + CAP_T, CAP_Y0 + CAP_T, BASE_H]) rotate([90, 0, 0]) linear_extrude(CAP_T) cap_front_2d();
-        translate([-CAP_W / 2 + CAP_T, CAP_Y1, BASE_H]) rotate([90, 0, 0]) linear_extrude(CAP_T) cap_end_2d();
-        translate([-CAP_W / 2, CAP_Y0, BASE_H + CAP_H - CAP_T]) linear_extrude(CAP_T) cap_top_2d();
-    }
+    color(ACRYLIC) { top_plate_3d(); saddles_3d(); hv_cap_3d(); }
     tube();
 }
 
@@ -406,4 +422,10 @@ else if (part == "cap_front") cap_front_2d();
 else if (part == "cap_top") cap_top_2d();
 else if (part == "laser_3mm") laser_3mm();
 else if (part == "laser_6mm") laser_6mm();
+// the assembled acrylic case in 3D, one STL per material (case/tools/render_case.sh renders them)
+else if (part == "asm_black") acrylic_base_3d();
+else if (part == "asm_engrave") acrylic_engrave_3d();
+else if (part == "asm_plate") top_plate_3d();
+else if (part == "asm_saddles") saddles_3d();
+else if (part == "asm_cap") hv_cap_3d();
 else assembly();

@@ -1,6 +1,6 @@
 <?xml version="1.0" standalone="no"?>
 <svg width="477mm" height="371mm" viewBox="-1 -370 477 371" xmlns="http://www.w3.org/2000/svg" version="1.1">
-<title>laser sheet: red = cut, black = engrave</title>
+<title>laser sheet: blue = cut, black = engrave</title>
 <g id="engrave">
 <path d="
 M 52.9493,-341.484 L 52.2535,-341.484 L 52.2179,-341.395 L 52.1762,-341.308 L 52.1284,-341.223 L 52.0745,-341.141
@@ -1178,6 +1178,6 @@ M 307.77,-14.4036 L 307.294,-14.4742 L 306.828,-14.591 L 306.375,-14.753 L 305.9
  L 313.126,-18.7997 L 313.056,-18.3241 L 312.939,-17.8576 L 312.777,-17.4049 L 312.571,-16.9702 L 312.324,-16.5577
  L 312.038,-16.1715 L 311.715,-15.8152 L 311.359,-15.4922 L 310.972,-15.2058 L 310.56,-14.9586 L 310.125,-14.753
  L 309.672,-14.591 L 309.206,-14.4742 L 308.73,-14.4036 L 308.25,-14.38 z
-" fill="none" stroke="#FF0000" stroke-width="0.01"/>
+" fill="none" stroke="#0000FF" stroke-width="0.01"/>
 </g>
 </svg>

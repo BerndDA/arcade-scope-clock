@@ -1,7 +1,7 @@
 <?xml version="1.0" standalone="no"?>
-<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg width="393mm" height="315mm" viewBox="16 -342 393 315" xmlns="http://www.w3.org/2000/svg" version="1.1">
-<title>OpenSCAD Model</title>
+<svg width="477mm" height="371mm" viewBox="-1 -370 477 371" xmlns="http://www.w3.org/2000/svg" version="1.1">
+<title>laser sheet: black = engrave</title>
+<g id="engrave">
 <path d="
 M 52.9493,-341.484 L 52.2535,-341.484 L 52.2179,-341.395 L 52.1762,-341.308 L 52.1284,-341.223 L 52.0745,-341.141
  L 52.0145,-341.062 L 51.9484,-340.985 L 51.8761,-340.91 L 51.7978,-340.838 L 51.7134,-340.769 L 51.6266,-340.703
@@ -596,5 +596,6 @@ M 290.745,-29.8788 L 292.572,-32.7643 L 291.416,-32.7643 L 290.27,-30.7977 L 289
 M 308.243,-29.5126 L 309.345,-27.7936 L 310.555,-27.7936 L 308.857,-30.3502 L 310.403,-32.7643 L 309.24,-32.7643
  L 308.263,-31.1672 L 307.267,-32.7643 L 306.093,-32.7643 L 307.633,-30.3875 L 305.934,-27.7936 L 307.138,-27.7936
  z
-" stroke="black" fill="none" stroke-width="0.35"/>
+" fill="#000000" stroke="none" fill-rule="evenodd"/>
+</g>
 </svg>

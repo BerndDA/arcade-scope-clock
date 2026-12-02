@@ -2,7 +2,8 @@
 
 The case follows **concept B long** (below): the CRT on two clear saddles on top of a low base that holds all four boards under a clear top plate, with a clear cap over the tube's socket end.
 
-![Case assembly](export/assembly.png)
+![The acrylic case, rendered](acrylic-case.png)
+![The acrylic case, top plate off](acrylic-case-inside.png)
 
 **The tube is a Philips/Valvo DG7-32** (7 cm round, green, low voltage: 500 V on the final anode; the most available small round tube in Europe, new old stock from German sellers). The `TUBE_*` values come from its datasheet: face 67–71 mm, neck max 38 mm, 159 mm long without the pins, Duodecal 12-pin base; the funnel length is read off the drawing. Measure the real tube before ordering the clear parts: the saddles, the cap and the grommet follow from these values.
 
@@ -19,10 +20,13 @@ Both have the same openings: encoder (M7) and power LED on the front, X/Y/Z BNCs
 | [arcade_scope_clock_case.scad](arcade_scope_clock_case.scad) | The case, parametric. `-D 'part="..."'` picks a part; `"assembly"` (default) is the preview |
 | [case_layout.scad](case_layout.scad) | Board positions, mounting holes and connector heights, generated from the KiCad boards by `tools/case_layout.py` (don't edit) |
 | [tools/export_case.sh](tools/export_case.sh) | Regenerates the layout, then writes everything below into `export/` |
-| [export/laser-black-5mm.svg](export/laser-black-5mm.svg) | Acrylic base, black 5 mm: red = cut, black = engrave (also as separate `-cut` / `-engrave` DXF and SVG) |
+| [export/laser-black-5mm.svg](export/laser-black-5mm.svg) | Acrylic base, black 5 mm: blue = cut, black = engrave (also as separate `-cut` / `-engrave` DXF and SVG) |
 | [export/laser-clear-3mm.dxf](export/laser-clear-3mm.dxf) (.svg) | Top plate and the five HV cap panels, 3 mm clear acrylic |
 | [export/laser-clear-6mm.dxf](export/laser-clear-6mm.dxf) (.svg) | The two tube saddles, 6 mm clear acrylic |
 | [export/base-printed.stl](export/base-printed.stl) | The printed base instead of the acrylic one |
+| [acrylic-case.png](acrylic-case.png), [-inside](acrylic-case-inside.png) | The acrylic case rendered with the real boards, tube and cables (above); OpenSCAD's own preview: [export/assembly.png](export/assembly.png) |
+| [acrylic-case.glb](acrylic-case.glb) | The same as a 3D model, [in the browser](https://berndda.github.io/arcade-scope-clock/hardware/pcb-viewer.html?model=../case/acrylic-case.glb) or dropped on [../hardware/pcb-viewer.html](../hardware/pcb-viewer.html) |
+| [tools/render_case.sh](tools/render_case.sh) | Writes those three: the laser-cut parts come from the .scad (`part="asm_*"`, in place, one STL per material), the rest from `tools/concept_b.py` (`VARIANT=acrylic`). `glb` for the model only, `SAMPLES=64` for a quick look |
 
 **The clear parts**: the saddles stand in slots in the top plate (tabs, glued); the front saddle has two slots for a hook-and-loop strap over the tube. The HV cap is a glued 5-panel box whose side tabs sit in slots in the plate; its front has the hole for the tube's neck (fit a rubber edge trim), and the socket wires go down through a grommet in the plate to the tube board. Put an HV warning sticker on the cap.
 
