@@ -19,30 +19,33 @@ The slot runs between the 6N137's input and output pads and on past the isolated
 module, so the cathode side's creepage to ground is the slot, not the board surface.
 USB-C on the left edge: in the case, that edge goes to a wall.
 
-Clearances come from net classes and custom rules (DRU below): PUMP nets (the charge-pump
-nodes, up to 760 V to ground) 1 mm to anything; HVN (the cathode side, ~490 V below
-ground) 1.5 mm to anything not HVN; HVP (HT, anode, plates, collectors) 1 mm to low-voltage
-nets. Footprints whose own pins are closer (transistor pinouts, the module's 2.54 mm SIP)
-are exempt, the parts are rated for it. The cathode side gets a K pour instead of GND,
-the pump area no pour.
+Clearances: PUMP nets (the charge-pump nodes, up to 760 V to ground) and HVP (HT, anode,
+plates, collectors) 1 mm to anything, as net classes, so Freerouting keeps them too; HVN
+(the cathode side, ~490 V below ground) 1.5 mm to anything not HVN, as a DRC rule (the
+router only knows net classes; placement and the slot keep that side apart). Pins within
+one HV footprint (transistors, J4, the module's 2.54 mm SIP) are exempt: the parts are
+rated for it. The cathode side gets a K pour instead of GND; the GND pour leaves the pump
+area out (no rule area: Freerouting would treat it as a keepout).
 """
-BOARD_W = 120.0
-BOARD_H = 80.0
+BOARD_W = 128.0
+DX = 8.0                       # everything right of the deflection block sits 8 mm further right
+BOARD_H = 88.0
+ROW2 = 8.0                     # the bottom row sits 8 mm lower: a corridor for VIN15, HT, VB
 CORNER_R = 2.0
 
 NET_CLASSES = [
     ("Default", 0.25, 0.2, 0.6, 0.3),
     ("Power", 0.4, 0.2, 0.6, 0.3),
-    ("HVP", 0.3, 0.3, 0.6, 0.3),
+    ("HVP", 0.3, 1.1, 0.8, 0.3),        # 1 mm (+0.1 for the router's rounding): the router keeps it too
     ("HVN", 0.3, 0.3, 0.6, 0.3),
-    ("PUMP", 0.4, 1.0, 0.8, 0.4),
+    ("PUMP", 0.4, 1.1, 0.8, 0.3),
 ]
 HVP = ["HT", "SW_HT", "ANODE", "FB_M", "X_C1", "X_C2", "Y_C1", "Y_C2",
        "PLATE_X1", "PLATE_X2", "PLATE_Y1", "PLATE_Y2"]
 PUMP = ["P1", "P2", "P3", "N1", "N2", "N3", "N1_BL"]
 HVN = ["K", "G_NEG", "V9K", "V5K", "HTR", "HSW", "HBST", "HFB", "HEN", "BLK_O", "Q3B", "Q3C",
        "BRT", "DRV", "GRID", "G1_OUT", "F_M", "F_TOP", "F_WIP", "G3_OUT"]
-NETCLASS_PATTERNS = ([("Power", f"/{n}") for n in ("VBUS", "VIN15", "VSENSE")] + [("Power", "+12V")]
+NETCLASS_PATTERNS = ([("Power", f"/{n}") for n in ("VBUS", "VSENSE")] + [("Power", "+12V")]
                      + [("HVP", f"/{n}") for n in HVP] + [("PUMP", f"/{n}") for n in PUMP]
                      + [("HVN", f"/{n}") for n in HVN])
 FULL_GND_PREFIXES = ("U", "J", "C")
@@ -50,15 +53,17 @@ FULL_GND_PREFIXES = ("U", "J", "C")
 DRU = """(version 1)
 (rule "cathode side to everything else"
   (constraint clearance (min 1.5mm))
-  (condition "A.NetClass == 'HVN' && B.NetClass != 'HVN' && !A.memberOfFootprint('PS1') && !B.memberOfFootprint('PS1')"))
-(rule "HT side to low voltage"
-  (constraint clearance (min 1.0mm))
-  (condition "A.NetClass == 'HVP' && (B.NetClass == 'Default' || B.NetClass == 'Power') && !A.memberOfFootprint('Q2') && !A.memberOfFootprint('Q6') && !A.memberOfFootprint('Q7') && !A.memberOfFootprint('Q10') && !A.memberOfFootprint('Q11')"))
+  (condition "A.NetClass == 'HVN' && B.NetClass != 'HVN' && B.NetClass != 'PUMP' && !A.memberOfFootprint('PS1') && !B.memberOfFootprint('PS1') && !(A.memberOfFootprint('R18') && B.NetName == '/N2') && !(A.memberOfFootprint('R19') && B.NetName == '/N3') && !(A.memberOfFootprint('R30') && B.NetName == 'GND')"))
+(rule "pins of one HV part"
+  (constraint clearance (min 0.2mm))
+  (condition "(A.memberOfFootprint('J4') && B.memberOfFootprint('J4')) || (A.memberOfFootprint('Q2') && B.memberOfFootprint('Q2')) || (A.memberOfFootprint('Q6') && B.memberOfFootprint('Q6')) || (A.memberOfFootprint('Q7') && B.memberOfFootprint('Q7')) || (A.memberOfFootprint('Q10') && B.memberOfFootprint('Q10')) || (A.memberOfFootprint('Q11') && B.memberOfFootprint('Q11'))"))
 """
 
-SLOT = (66.4, 47.5, 67.2, 70.0)        # isolation slot: opto input | output, on towards PS1
-K_AREA = (67.6, 42.0, BOARD_W, BOARD_H)        # cathode side: K pour
-PUMP_AREA = (62.0, 0.0, BOARD_W, 42.0)         # charge pumps: no pour
+SLOT = (66.4 + DX, 47.5 + ROW2, 67.2 + DX, 70.0 + ROW2)       # isolation slot: opto input | output, on towards PS1
+K_AREA = (67.6 + DX, 42.0 + ROW2, BOARD_W, BOARD_H)       # cathode side: K pour
+PUMP_AREA = (62.0 + DX, 0.0, BOARD_W, 42.0)         # charge pumps: no pour
+STITCH_EXCLUDE = [K_AREA, PUMP_AREA]
+STITCH_CLEAR = {f"/{n}": 1.1 for n in HVP + PUMP} | {f"/{n}": 1.6 for n in HVN}          # stitch.py: no GND vias where there's no GND pour
 
 PLACE = {
     # ---- 15 V in (top left)
@@ -88,13 +93,13 @@ PLACE = {
     "C13": (68.0, 9.0, 90, "F"), "D4": (68.0, 17.0, 90, "F"), "D5": (73.5, 17.0, 90, "F"), "C14": (73.5, 30.0, 90, "F"),
     "C15": (84.0, 9.0, 90, "F"), "D6": (84.0, 17.0, 90, "F"), "D7": (89.5, 17.0, 90, "F"), "C16": (89.5, 30.0, 90, "F"),
     "C17": (100.0, 9.0, 90, "F"), "D8": (100.0, 17.0, 90, "F"), "D9": (105.5, 17.0, 90, "F"), "C18": (105.5, 30.0, 90, "F"),
-    "R16": (79.0, 25.0, 90, "F"), "R17": (79.0, 30.5, 90, "F"),
-    "R18": (95.0, 25.0, 90, "F"), "C19": (95.0, 36.5, 0, "F"),
+    "R16": (64.0, 26.0, 90, "F"), "R17": (64.0, 31.5, 90, "F"),     # N1 bleeder, near the GND pour
+    "R18": (95.0, 25.0, 90, "F"),
     "D10": (112.0, 20.0, 90, "F"), "R19": (112.0, 26.5, 90, "F"), "C20": (112.0, 36.0, 90, "F"),
-    "TP3": (100.0, 41.0, 0, "F"), "TP4": (116.5, 31.0, 0, "F"),
-    # ---- deflection (bottom left): X at y 42-60, Y at y 62-80
-    "R33": (3.5, 60.0, 0, "F"), "R34": (7.5, 60.0, 0, "F"), "C28": (11.5, 60.0, 0, "F"),
-    "R35": (15.5, 60.0, 0, "F"), "R36": (19.5, 60.0, 0, "F"), "C29": (23.5, 60.0, 0, "F"),
+    "TP3": (106.0, 44.0, 0, "F"), "TP4": (116.5, 31.0, 0, "F"),
+    # ---- deflection (bottom left): X band from y 41, Y band from y 60 (+ ROW2)
+    "R33": (3.5, 41.0, 0, "F"), "R34": (7.5, 41.0, 0, "F"), "C28": (11.5, 41.0, 0, "F"),     # VB / VBIAS, above the bands
+    "R35": (15.5, 41.0, 0, "F"), "R36": (19.5, 41.0, 0, "F"), "C29": (23.5, 41.0, 0, "F"),
     "J4": (45.5, 46.0, 270, "F"),
     # ---- low-voltage strip (bottom middle)
     "J2": (52.5, 50.0, 0, "F"), "TP1": (56.0, 70.0, 0, "F"),
@@ -121,7 +126,9 @@ PLACE = {
 
 
 def _axis(prefix_u, refs, y):
-    """One deflection axis (refs in design.py order) in a 20 mm band starting at y."""
+    """One deflection axis (refs in design.py order) in a 20 mm band starting at y. The
+    current sinks, their resistors and REE sit left of the PZTA42 pair, by the emitter pins;
+    only the collector tabs face right, to the loads and plate resistors."""
     u, c, r = refs
     PLACE[u] = (8.0, y + 8.0, 0, "F")
     PLACE[c] = (8.0, y + 2.5, 0, "F")
@@ -130,27 +137,41 @@ def _axis(prefix_u, refs, y):
     PLACE[rvb] = (3.0, y + 9.0, 90, "F")
     PLACE[rf] = (13.0, y + 4.0, 0, "F")
     PLACE[rg] = (13.0, y + 12.0, 0, "F")
-    PLACE[rb1] = (17.0, y + 6.0, 0, "F")
-    PLACE[rb2] = (17.0, y + 10.0, 0, "F")
-    PLACE[ree] = (30.0, y + 8.0, 90, "F")
-    PLACE[rs1] = (34.0, y + 3.0, 90, "F")
-    PLACE[rs2] = (34.0, y + 14.0, 90, "F")
-    PLACE[l1a] = (37.0, y + 2.0, 90, "F")
-    PLACE[l1b] = (40.0, y + 2.0, 90, "F")
-    PLACE[p1] = (37.0, y + 7.0, 0, "F")
-    PLACE[l2a] = (37.0, y + 11.0, 90, "F")
-    PLACE[l2b] = (40.0, y + 11.0, 90, "F")
-    PLACE[p2] = (37.0, y + 16.0, 0, "F")
+    PLACE[rb1] = (17.5, y + 1.7, 0, "F")
+    PLACE[rb2] = (17.5, y + 11.7, 0, "F")
+    PLACE[ree] = (24.2, y + 11.0, 90, "F")
+    PLACE[rs1] = (17.5, y + 6.0, 0, "F")
+    PLACE[rs2] = (17.5, y + 16.0, 0, "F")
+    PLACE[l1a] = (38.0, y + 1.5, 90, "F")
+    PLACE[l1b] = (41.0, y + 1.5, 90, "F")
+    PLACE[p1] = (39.5, y + 6.0, 0, "F")
+    PLACE[l2a] = (38.0, y + 10.5, 90, "F")
+    PLACE[l2b] = (41.0, y + 10.5, 90, "F")
+    PLACE[p2] = (39.5, y + 15.0, 0, "F")
 
 
-_axis("X", ("U7", "C70", [f"R{n}" for n in range(37, 52)]), 42.0)
-_axis("Y", ("U8", "C80", [f"R{n}" for n in range(52, 67)]), 62.0)
+# everything right of the deflection block: DX further right
+for _ref, (_x, _y, _r, _s) in list(PLACE.items()):
+    if _x >= 43.5 and not _ref.startswith("H"):
+        PLACE[_ref] = (_x + DX, _y, _r, _s)
+PLACE["J4"] = (48.5, 44.0, 270, "F")       # plates connector, right of the deflection block
+
+_axis("X", ("U7", "C70", [f"R{n}" for n in range(37, 52)]), 41.0)
+_axis("Y", ("U8", "C80", [f"R{n}" for n in range(52, 67)]), 60.0)
 # pair and sinks: X Q6/Q7 (pair), Q8/Q9 (sinks); Y Q10/Q11, Q12/Q13
-for (qa, qb, sa, sb), y in ((("Q6", "Q7", "Q8", "Q9"), 42.0), (("Q10", "Q11", "Q12", "Q13"), 62.0)):
-    PLACE[qa] = (24.0, y + 4.0, 0, "F")
-    PLACE[qb] = (24.0, y + 13.0, 0, "F")
-    PLACE[sa] = (31.0, y + 3.0, 0, "F")
-    PLACE[sb] = (31.0, y + 14.0, 0, "F")
+for (qa, qb, sa, sb), y in ((("Q6", "Q7", "Q8", "Q9"), 41.0), (("Q10", "Q11", "Q12", "Q13"), 60.0)):
+    PLACE[qa] = (30.0, y + 4.0, 0, "F")
+    PLACE[qb] = (30.0, y + 14.0, 0, "F")
+    PLACE[sa] = (21.5, y + 7.0, 0, "F")
+    PLACE[sb] = (21.5, y + 17.0, 0, "F")
+
+# the bottom row: everything below y 42 moves down into place, leaving the corridor free
+for _ref, (_x, _y, _r, _s) in list(PLACE.items()):
+    if _y >= 41.9 and not _ref.startswith("H"):
+        PLACE[_ref] = (_x, _y + ROW2, _r, _s)
+PLACE["H3"] = (3.5, BOARD_H - 3.5, 0, "F")
+PLACE["H4"] = (BOARD_W - 3.5, BOARD_H - 3.5, 0, "F")
+PLACE["C19"] = (69.0 + DX, 46.0, 180, "F")      # cathode filter: K pad in the K area, GND pad in the corridor
 
 # render_placement.py colours
 NET_COLORS = [
@@ -160,14 +181,23 @@ NET_COLORS = [
     ("X_IN", "#1a9850", "X / Y in"), ("Y_IN", "#1a9850", "X / Y in"),
 ]
 
-LABEL = (55.0, 41.5, 1.0)
-TITLE_AT = (22.0, 61.0)
+LABEL = (59.5, 46.5, 1.0)
+TITLE_AT = (22.0, 69.0)
 
 
 def customize(board, ctx):
-    """The isolation slot (Edge.Cuts), a K pour under the cathode side and no pour in the
-    charge-pump area (both layers)."""
+    """The isolation slot (Edge.Cuts), a K pour under the cathode side, and the GND pours
+    cut back to leave the charge-pump area without copper (both layers)."""
     pcbnew = ctx.pcbnew
+    # VIN15 leaves the CH224D's 0.4 mm-pitch pin 2 on a pre-drawn 0.2 mm stub (no router neck-down)
+    px, py = ctx.pad("U1", "2")
+    cx, cy = ctx.pad("C3", "1")
+    ctx.track("/VIN15", [(px, py), (px - 1.2, py), (px - 1.2, cy), (cx, cy)], 0.2)
+    ctx.track("/VIN15", [(px - 1.2, cy), (cx, cy)], 0.4)
+    # R15's GND end sits in the corridor, where the F.Cu pour is thin: its own via
+    px, py = ctx.pad("R15", "2")
+    ctx.track("GND", [(px, py), (px + 0.8, py + 1.6)], 0.4)
+    ctx.via(px + 0.8, py + 1.6, "GND")
     x0, y0, x1, y1 = SLOT
     slot = pcbnew.PCB_SHAPE(board)
     slot.SetShape(pcbnew.SHAPE_T_RECT)
@@ -178,14 +208,12 @@ def customize(board, ctx):
     board.Add(slot)
     for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
         ctx.add_zone(layer, "/K", ctx.rect_poly(*K_AREA), priority=1, name="K")
-    z = pcbnew.ZONE(board)
-    z.SetIsRuleArea(True)
-    z.SetLayerSet(pcbnew.LSET.AllCuMask())
-    z.SetDoNotAllowZoneFills(True)
-    z.SetDoNotAllowTracks(False)
-    z.SetDoNotAllowVias(False)
-    z.SetDoNotAllowPads(False)
-    z.SetDoNotAllowFootprints(False)
-    z.Outline().AddOutline(ctx.rect_poly(*PUMP_AREA))
-    z.SetZoneName("no pour: charge pumps")
-    board.Add(z)
+    px0, py0 = PUMP_AREA[:2]
+    chain = pcbnew.SHAPE_LINE_CHAIN()
+    for x, y in ((0, 0), (px0, 0), (px0, PUMP_AREA[3]), (BOARD_W, PUMP_AREA[3]), (BOARD_W, BOARD_H), (0, BOARD_H)):
+        chain.Append(ctx.mm(x, y))
+    chain.SetClosed(True)
+    for z in board.Zones():
+        if z.GetNetname() == "GND":
+            z.Outline().RemoveAllContours()
+            z.Outline().AddOutline(chain)
