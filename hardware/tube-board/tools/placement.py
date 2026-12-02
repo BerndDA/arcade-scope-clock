@@ -187,6 +187,13 @@ NET_COLORS = [
     ("X_IN", "#1a9850", "X / Y in"), ("Y_IN", "#1a9850", "X / Y in"),
 ]
 
+# CPL corrections on top of export_fab's footprint table, from JLC's preview:
+# the 6N137 (SMDIP-8), FQD2N60C (TO-252) and TPS54202H (TSOT-23-6) models sit a
+# quarter turn clockwise short, the HT7550 (SOT-23) a quarter turn the other way,
+# and the RS1M (SMA) models have the cathode band on the opposite end to the US1M
+JLC_ROTATION = {"U6": 270, "Q2": 270, "U4": 270, "U5": 90,
+                **{f"D{n}": 180 for n in range(4, 10)}}
+
 LABEL = (59.5, 46.5, 1.0)
 TITLE_AT = (22.0, 69.0)
 
