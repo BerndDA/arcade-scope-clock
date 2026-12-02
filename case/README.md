@@ -24,7 +24,7 @@ Both have the same openings: the power switch (2-pole, M12 toggle), power LED an
 | [export/laser-clear-3mm.dxf](export/laser-clear-3mm.dxf) (.svg) | Top plate and the five HV cap panels, 3 mm clear acrylic |
 | [export/laser-clear-6mm.dxf](export/laser-clear-6mm.dxf) (.svg) | The two tube saddles, 6 mm clear acrylic |
 | [export/base-printed.stl](export/base-printed.stl) | The printed base instead of the acrylic one |
-| [acrylic-case.png](acrylic-case.png), [-inside](acrylic-case-inside.png) | The acrylic case rendered with the real boards, tube and cables (above); OpenSCAD's own preview: [export/assembly.png](export/assembly.png) |
+| [acrylic-case.png](acrylic-case.png), [-inside](acrylic-case-inside.png) | The acrylic case rendered with the real boards, tube and cables (above), a vector game on the screen and the Bluetooth gamepad in front; OpenSCAD's own preview: [export/assembly.png](export/assembly.png) |
 | [acrylic-case.glb](acrylic-case.glb) | The same as a 3D model, [in the browser](https://berndda.github.io/arcade-scope-clock/hardware/pcb-viewer.html?model=../case/acrylic-case.glb) or dropped on [../hardware/pcb-viewer.html](../hardware/pcb-viewer.html) |
 | [tools/render_case.sh](tools/render_case.sh) | Writes those three: the laser-cut parts come from the .scad (`part="asm_*"`, in place, one STL per material), the rest from `tools/concept_b.py` (`VARIANT=acrylic`). `glb` for the model only, `SAMPLES=64` for a quick look |
 
