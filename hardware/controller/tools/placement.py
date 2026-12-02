@@ -69,3 +69,6 @@ NET_COLORS = [
     ("LDAC", "#e66101", "SYNC / BLANK / LDAC"),
     ("VSYS", "#1a9850", "VSYS"),
 ]
+
+# board label on the top silkscreen (gen_pcb LABEL), in a free spot
+LABEL = (16.0, 4.5, 1.0)

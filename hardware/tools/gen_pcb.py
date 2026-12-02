@@ -26,6 +26,8 @@ top-left board corner, y down, rotation CCW, side "F" or "B". Optional options
     BLOCKS             {group title: (x0, y0, x1, y1) or [boxes]}: each part of a schematic
                        group (design.GROUPS) must sit in its block's area
     SILK               [(text, x, y, size, side)]; default: the title on the bottom
+    LABEL              (x, y, size): "SCOPE CLOCK" and board name + revision on the top
+                       silkscreen, centred at x, y (pick a free spot)
     FULL_GND_PREFIXES  references whose GND pads connect to the pour solid, not by spokes
     NET_CLASSES        [(name, track, clearance, via_d, via_drill)]; "Default" first
     NETCLASS_PATTERNS  [(netclass, pattern)]; default: power nets other than GND -> Power
@@ -389,6 +391,10 @@ def main():
     title = f"{getattr(design, 'TITLE', B.name)} v{getattr(design, 'REV', '0.1')}"
     for s, x, y, size, side in B.opt("SILK", [(title, W / 2, H / 2, 1.2, "B")]):
         text(s, x, y, size, side)
+    label = B.opt("LABEL")
+    if label:
+        x, y, size = label
+        text(f"SCOPE CLOCK\n{B.name} v{getattr(design, 'REV', '0.1')}", x, y, size, "F")
 
     hook = getattr(placement, "customize", None)
     if hook:

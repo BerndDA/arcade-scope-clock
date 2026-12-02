@@ -37,7 +37,7 @@ These go in `placement.py`. All are optional, and the defaults suit a 2-layer JL
 
 - `COPPER_LAYERS`: 2 or 4. The JLC rules and the fab layers follow it.
 - `ZONES`: `[(layer, net)]`. Default: GND on both sides. A 4-layer board could use `[("F.Cu","GND"), ("In1.Cu","GND"), ("In2.Cu","+12V"), ("B.Cu","GND")]` together with `PLANE_LAYERS = "In1|In2"`, which keeps the router off the planes.
-- `KEEPOUTS`, `BLOCKS`, `SILK`, `CORNER_R`, `NET_CLASSES`, `NETCLASS_PATTERNS`, `RULES`, `DRU`, `STITCH_VIA`, `NET_COLORS`.
+- `KEEPOUTS`, `BLOCKS`, `SILK`, `LABEL`, `CORNER_R`, `NET_CLASSES`, `NETCLASS_PATTERNS`, `RULES`, `DRU`, `STITCH_VIA`, `NET_COLORS`.
 - `customize(board, ctx)`: draws by hand anything that must not be autorouted. For the circle generator, that could be short, symmetric filter paths or a guarded analog track. `ctx` has `pad`, `track`, `via`, `add_zone`, `add_keepout` and `add_track_keepout`.
 
 ## Boards

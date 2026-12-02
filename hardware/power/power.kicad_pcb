@@ -9346,6 +9346,17 @@
 		(layer "Edge.Cuts")
 		(uuid "95ffaba3-8cff-4446-a3f3-6f18589032c0")
 	)
+	(gr_text "SCOPE CLOCK\npower v0.1"
+		(at 125.95 135.45 0)
+		(layer "F.SilkS")
+		(uuid "acb19183-34c8-47b1-ad05-1ecfa0521c44")
+		(effects
+			(font
+				(size 1.5 1.5)
+				(thickness 0.224999)
+			)
+		)
+	)
 	(gr_text "Scope clock power board: USB-C 5 V in, +-14.5 V out v0.1"
 		(at 130 120 0)
 		(layer "B.SilkS")

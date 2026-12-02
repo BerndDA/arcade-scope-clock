@@ -72,3 +72,6 @@ def customize(board, ctx):
 # CPL corrections on top of export_fab's footprint table, from JLC's preview:
 # U1's QFN model has pin 1 a quarter turn off, C17/C18's + was on the wrong side
 JLC_ROTATION = {"U1": 90, "C17": 180, "C18": 180}
+
+# board label on the top silkscreen (gen_pcb LABEL), in a free spot
+LABEL = (26.0, 35.5, 1.5)
