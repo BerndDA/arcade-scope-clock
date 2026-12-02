@@ -4,8 +4,9 @@
     $KPY hardware/tools/connectors_json.py out.json hardware/<board> [hardware/<board> ...]
 
 Per board: KiCad's board origin (left, bottom of the outline, for kicad-cli's --user-origin),
-size, and for every J* footprint its pads in board coordinates (mm from the left edge, y
-down from the top edge, as in placement.py).
+size, every footprint's position ("parts", for the viewer's labels) and for every J*
+footprint its pads, all in board coordinates (mm from the left edge, y down from the top
+edge, as in placement.py).
 """
 import json
 import os
@@ -20,9 +21,10 @@ for folder in sys.argv[2:]:
     bb = board.GetBoardEdgesBoundingBox()
     left, top = pcbnew.ToMM(bb.GetLeft()), pcbnew.ToMM(bb.GetTop())
     w, h = pcbnew.ToMM(bb.GetWidth()), pcbnew.ToMM(bb.GetHeight())
-    conns = {}
+    conns, parts = {}, {}
     for f in board.GetFootprints():
         ref = f.GetReference()
+        parts[ref] = [round(pcbnew.ToMM(f.GetPosition().x) - left, 3), round(pcbnew.ToMM(f.GetPosition().y) - top, 3)]
         if not ref.startswith("J"):
             continue
         conns[ref] = {
@@ -32,6 +34,6 @@ for folder in sys.argv[2:]:
                                      round(pcbnew.ToMM(p.GetPosition().y) - top, 3)]
                      for p in f.Pads() if p.GetNumber()},
         }
-    out[name] = {"origin": [left, top + h], "w": w, "h": h, "connectors": conns}
+    out[name] = {"origin": [left, top + h], "w": w, "h": h, "connectors": conns, "parts": parts}
 with open(sys.argv[1], "w") as f:
     json.dump(out, f, indent=1)
