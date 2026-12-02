@@ -4,6 +4,10 @@ A clock drawn by an analog circle generator: every digit, arc and line is one or
 
 The design, interface levels, parts and build order are in [scope-clock-design.md](scope-clock-design.md).
 
+![The three boards, wired up to an oscilloscope in XY mode](hardware/arcade-scope-clock.png)
+
+The 3D model [hardware/arcade-scope-clock.glb](hardware/arcade-scope-clock.glb) shows the boards, cables and scope: open [hardware/pcb-viewer.html](hardware/pcb-viewer.html) in a browser and drop the file on it. `hardware/tools/render_system.sh` rebuilds it (KiCad and Blender).
+
 ## Layout
 
 | Path | Contents |

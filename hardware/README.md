@@ -28,6 +28,7 @@ The board name is the folder name. `design.py` starts with `from parts import *`
 | Route | `python3 hardware/tools/route.py hardware/<board>` | Freerouting with several strategies, then `stitch.py` (GND vias) and DRC; keeps the best result |
 | Fab | `python3 hardware/tools/export_fab.py hardware/<board>` | Gerbers + drill (zipped), BOM and CPL in `fab/` |
 | Pictures | `hardware/tools/render_png.sh hardware/<board>` | Schematic PNG and 3D top/bottom renders (needs `pdftoppm`) |
+| System model | `hardware/tools/render_system.sh` | All three boards with cables and an oscilloscope as `arcade-scope-clock.glb` (for `pcb-viewer.html`); `png <file>` renders a preview still. Needs Blender |
 
 [tools/board.py](tools/board.py) holds the shared conventions: KiCad paths, the board folder, and stable UUIDs per board (so regenerating doesn't churn the files).
 
