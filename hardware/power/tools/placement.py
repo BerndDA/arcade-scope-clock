@@ -68,3 +68,7 @@ def customize(board, ctx):
     for dx in (-0.6, 0.6):
         for dy in (-0.6, 0.6):
             ctx.via(U1[0] + dx, U1[1] + dy, "GND", d=0.6, drill=0.3)
+
+# CPL corrections on top of export_fab's footprint table, from JLC's preview:
+# U1's QFN model has pin 1 a quarter turn off, C17/C18's + was on the wrong side
+JLC_ROTATION = {"U1": 90, "C17": 180, "C18": 180}
