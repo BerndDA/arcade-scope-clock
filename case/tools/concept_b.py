@@ -1,0 +1,798 @@
+"""Concept B in more detail: the CRT on clear saddles above a low base that holds all four boards.
+
+    case/tools/concept_b.sh        (exports the board models from KiCad, then runs this in Blender)
+
+Inputs in the work folder given after `--`: conn.json (hardware/tools/connectors_json.py) and
+<board>.glb (KiCad 3D export, origin at the board's lower-left corner), then the output folder.
+Writes <name>.png (3/4 front view) and <name>-inside.png (top plate off), where <name> is
+concept-b (VARIANT=wide, the default) or concept-b-long (VARIANT=long).
+
+Still a concept: the controller, circle generator and power board are the real KiCad models,
+placed as in the system model (controller left of the circle generator, power board behind
+it). The tube board is a stand-in (120 x 90 mm, typical HV parts), the CRT a generic 3-inch
+electrostatic tube (76 mm face, 200 mm long). Scene units are mm, x right, y back, z up.
+"""
+import json
+import math
+import os
+import sys
+
+import bpy
+import numpy as np
+from mathutils import Vector
+
+args = sys.argv[sys.argv.index("--") + 1:]
+WORK, OUTDIR = args[0], args[1]
+CONN = json.load(open(os.path.join(WORK, "conn.json")))
+
+# Two variants (VARIANT=wide|long). Boards: lower-left corner of the (turned) board in scene mm,
+# and the turn in degrees (counter-clockwise seen from above).
+#   wide: the tube across the short side of a wide base; boards as in the system model
+#   long: the tube along the long side of a narrow, deep base; the controller turned 90 degrees
+VARIANT = os.environ.get("VARIANT", "wide")
+V = {
+    "wide": dict(place={"controller": (-119.0, 3.0, 0), "power": (-119.0, 80.0, 0), "circle-generator": (-22.0, 0.0, 0)},
+                 x0=-126.0, y0=-8.0, y1=189.0, tb=(-58.0, 92.0, 0, (108.0, 10.0), 0.0), face_y=-30.0,
+                 enc_x=-62.0, led_x=-100.0, name_x=72.0, out="concept-b",
+                 front=((-430, -560, 330), (5, 70, 55), 70), inside=((-200, -330, 640), (0, 85, 5), 58)),
+    "long": dict(place={"controller": (-101.0, 4.0, -90), "power": (-101.0, 94.0, 0), "circle-generator": (-37.0, 2.0, 0)},
+                 x0=None, y0=-6.0, y1=241.0, tb=(-20.0, 105.0, 90, (16.0, 6.0), 8.0), face_y=-12.0,
+                 enc_x=-55.0, led_x=-85.0, name_x=64.0, out="concept-b-long",
+                 front=((-470, -520, 340), (0, 100, 55), 70), inside=((-230, -300, 680), (0, 112, 5), 56)),
+}[VARIANT]
+PLACE = V["place"]
+FLOOR = 3.0                 # base floor thickness
+STANDOFF = 6.0              # brass standoffs under every board
+BOARD_Z = FLOOR + STANDOFF
+BASE_H = 55.0               # base height, top plate flush
+WALL = 3.0
+BASE_Y0, BASE_Y1 = V["y0"], V["y1"]
+# tube board (120 x 90 mm): lower-left corner of the (turned) board, turn, its 2x5 input header
+# and how far the bulk caps move back to make room for it (both in the board's own frame)
+TB = V["tb"]
+TUBE_X, TUBE_FACE_Y = 0.0, V["face_y"]
+TUBE_Z = BASE_H + 14.0 + 38.0            # tube axis: plate + saddle + face radius
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+
+
+# ---------------------------------------------------------------- materials
+def mat(name, color, metal=0.0, rough=0.5, emit=None, strength=1.0, trans=0.0, ior=1.5, alpha=1.0, coat=0.0):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    p = m.node_tree.nodes["Principled BSDF"]
+    p.inputs["Base Color"].default_value = (*color, 1)
+    p.inputs["Metallic"].default_value = metal
+    p.inputs["Roughness"].default_value = rough
+    p.inputs["Transmission Weight"].default_value = trans
+    p.inputs["IOR"].default_value = ior
+    p.inputs["Alpha"].default_value = alpha
+    p.inputs["Coat Weight"].default_value = coat
+    if emit:
+        p.inputs["Emission Color"].default_value = (*emit, 1)
+        p.inputs["Emission Strength"].default_value = strength
+    return m
+
+
+M = {
+    "pla": mat("pla", (0.045, 0.047, 0.052), rough=0.62),
+    "acrylic": mat("acrylic", (0.93, 0.97, 1.0), rough=0.03, trans=1.0, ior=1.49),
+    "edge": mat("acrylic_edge", (0.55, 0.85, 0.95), rough=0.05, trans=0.85, ior=1.49),
+    "glass": mat("glass", (0.95, 0.98, 0.97), rough=0.02, trans=1.0, ior=1.5),
+    "faceglass": mat("face_glass", (0.85, 0.95, 0.9), rough=0.02, trans=1.0, ior=1.5),
+    "aquadag": mat("aquadag", (0.012, 0.012, 0.013), rough=0.35, coat=0.6),
+    "phosphor": mat("phosphor", (0.06, 0.08, 0.07), rough=0.6),
+    "trace": mat("trace", (0.35, 1.0, 0.45), emit=(0.3, 1.0, 0.4), strength=14.0),
+    "bakelite": mat("bakelite", (0.03, 0.025, 0.02), rough=0.35),
+    "pin": mat("pin", (0.85, 0.82, 0.7), metal=1.0, rough=0.2),
+    "nickel": mat("nickel", (0.8, 0.8, 0.78), metal=1.0, rough=0.22),
+    "steel": mat("steel", (0.55, 0.56, 0.58), metal=1.0, rough=0.35),
+    "brass": mat("brass", (0.83, 0.65, 0.32), metal=1.0, rough=0.3),
+    "alu": mat("alu", (0.82, 0.83, 0.85), metal=1.0, rough=0.28),
+    "mica": mat("mica", (0.85, 0.8, 0.65), rough=0.4, trans=0.5),
+    "rubber": mat("rubber", (0.02, 0.02, 0.02), rough=0.8),
+    "ribbon": mat("ribbon", (0.62, 0.63, 0.66), rough=0.55),
+    "stripe": mat("ribbon_stripe", (0.75, 0.05, 0.05), rough=0.55),
+    "plug": mat("plug", (0.06, 0.06, 0.07), rough=0.45),
+    "jst": mat("jst", (0.93, 0.92, 0.86), rough=0.5),
+    "red": mat("wire_red", (0.75, 0.04, 0.03), rough=0.45),
+    "black": mat("wire_black", (0.03, 0.03, 0.03), rough=0.45),
+    "blue": mat("wire_blue", (0.04, 0.18, 0.75), rough=0.45),
+    "yellow": mat("wire_yellow", (0.9, 0.7, 0.05), rough=0.45),
+    "white": mat("wire_white", (0.85, 0.85, 0.82), rough=0.45),
+    "green": mat("wire_green", (0.05, 0.5, 0.15), rough=0.45),
+    "orange": mat("wire_orange", (0.95, 0.42, 0.04), rough=0.45),
+    "hvmask": mat("hv_mask", (0.32, 0.02, 0.02), rough=0.45, coat=0.3),
+    "fr4": mat("fr4", (0.55, 0.5, 0.3), rough=0.6),
+    "ferrite": mat("ferrite", (0.13, 0.13, 0.14), rough=0.6),
+    "tape": mat("tape", (0.95, 0.75, 0.1), rough=0.45),
+    "cap": mat("ecap", (0.04, 0.06, 0.25), rough=0.35),
+    "disc": mat("disc_cap", (0.1, 0.25, 0.6), rough=0.4),
+    "ic": mat("ic", (0.03, 0.03, 0.03), rough=0.45),
+    "trim": mat("trimmer", (0.1, 0.3, 0.75), rough=0.4),
+    "silk": mat("silk", (0.95, 0.95, 0.92), rough=0.6),
+    "warn": mat("warn", (0.98, 0.78, 0.05), rough=0.5),
+    "led": mat("led", (0.2, 1.0, 0.3), emit=(0.2, 1.0, 0.3), strength=6.0),
+    "floor": mat("floor", (0.62, 0.6, 0.57), rough=0.55),
+    "felt": mat("felt", (0.02, 0.02, 0.02), rough=0.95),
+}
+
+
+# ---------------------------------------------------------------- helpers
+def done(o, material, smooth=False):
+    if material:
+        o.data.materials.append(material)
+    if smooth:
+        for poly in o.data.polygons:
+            poly.use_smooth = len(poly.vertices) == 4      # sides only: flat caps stay flat
+    return o
+
+
+def box(x0, y0, z0, x1, y1, z1, material, bevel=0.0, name="box"):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+    o = bpy.context.object
+    o.name = name
+    o.scale = (abs(x1 - x0), abs(y1 - y0), abs(z1 - z0))
+    bpy.ops.object.transform_apply(scale=True)
+    if bevel:
+        b = o.modifiers.new("bevel", "BEVEL")
+        b.width, b.segments = bevel, 4
+        b.limit_method = "ANGLE"
+    return done(o, material)
+
+
+def cyl(p0, p1, r, material, r2=None, verts=48, cap=True, name="cyl"):
+    p0, p1 = Vector(p0), Vector(p1)
+    d = p1 - p0
+    fill = "NGON" if cap else "NOTHING"
+    if r2 is None:
+        bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=d.length, location=(p0 + p1) / 2, end_fill_type=fill)
+    else:
+        bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r, radius2=r2, depth=d.length, location=(p0 + p1) / 2, end_fill_type=fill)
+    o = bpy.context.object
+    o.name = name
+    o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+    return done(o, material, smooth=True)
+
+
+def shell(o, thick):
+    s = o.modifiers.new("shell", "SOLIDIFY")
+    s.thickness = thick
+    return o
+
+
+def cut(target, cutter):
+    """Boolean difference; the cutter stays as a hidden helper."""
+    b = target.modifiers.new("cut", "BOOLEAN")
+    b.operation, b.object, b.solver = "DIFFERENCE", cutter, "EXACT"
+    CUTTERS.append(cutter)
+    cutter.hide_render = True
+    cutter.hide_viewport = True
+    return target
+
+
+def curve_obj(name, splines, r, material, closed=False, bezier=False):
+    """Round wire(s) along polylines or Bezier segments (start, handle, handle, end)."""
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions = "3D"
+    cu.bevel_depth = r
+    cu.bevel_resolution = 3
+    cu.resolution_u = 24
+    cu.use_fill_caps = True
+    for pts in splines:
+        if bezier:
+            sp = cu.splines.new("BEZIER")
+            sp.bezier_points.add(1)
+            a, b = sp.bezier_points
+            a.co, a.handle_right, b.handle_left, b.co = [Vector(p) for p in pts]
+            a.handle_left = a.co - (a.handle_right - a.co)
+            b.handle_right = b.co + (b.co - b.handle_left)
+        else:
+            sp = cu.splines.new("POLY")
+            sp.points.add(len(pts) - 1)
+            for p, q in zip(sp.points, pts):
+                p.co = (*q, 1)
+            sp.use_cyclic_u = closed
+    o = bpy.data.objects.new(name, cu)
+    scene.collection.objects.link(o)
+    o.data.materials.append(material)
+    return o
+
+
+def bez(pts, t):
+    p0, p1, p2, p3 = [Vector(p) for p in pts]
+    u = 1 - t
+    return u ** 3 * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t ** 3 * p3
+
+
+def strip(name, pts, width, thick, across, material, offset=0.0, n=80, across1=None):
+    """A flat ribbon along a Bezier path; `across` is the width direction."""
+    verts, faces = [], []
+    for i in range(n + 1):
+        t = i / n
+        c = bez(pts, t)
+        tan = (bez(pts, min(t + 1e-3, 1)) - bez(pts, max(t - 1e-3, 0))).normalized()
+        a = across if across1 is None else (across * (1 - t) + across1 * t)
+        a = (a - a.dot(tan) * tan).normalized()
+        nrm = tan.cross(a).normalized()
+        c = c + offset * a
+        for sa, sn in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            verts.append(c + sa * width / 2 * a + sn * thick / 2 * nrm)
+        if i:
+            b0, b1 = 4 * (i - 1), 4 * i
+            for k in range(4):
+                faces.append((b0 + k, b0 + (k + 1) % 4, b1 + (k + 1) % 4, b1 + k))
+    faces += [(3, 2, 1, 0), (4 * n, 4 * n + 1, 4 * n + 2, 4 * n + 3)]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(v) for v in verts], [], faces)
+    o = bpy.data.objects.new(name, me)
+    scene.collection.objects.link(o)
+    return done(o, material)
+
+
+def ribbon(name, pts, wires, across, across1=None):
+    pitch = 1.27
+    strip(name, pts, wires * pitch, 0.9, across, M["ribbon"], across1=across1)
+    strip(name + "_stripe", pts, pitch, 0.95, across, M["stripe"], offset=-(wires - 1) * pitch / 2, across1=across1)
+
+
+FONT = "/System/Library/Fonts/Supplemental/Arial.ttf"
+
+
+def text(body, loc, size, material, rot=(math.radians(90), 0, 0), bold=False, depth=0.3):
+    bpy.ops.object.text_add(location=loc, rotation=rot)
+    o = bpy.context.object
+    o.data.body = body
+    o.data.size = size
+    o.data.align_x, o.data.align_y = "CENTER", "CENTER"
+    o.data.extrude = depth
+    path = FONT.replace("Arial.ttf", "Arial Bold.ttf") if bold else FONT
+    if os.path.exists(path):
+        o.data.font = bpy.data.fonts.load(path)
+    o.data.materials.append(material)
+    return o
+
+
+# ---------------------------------------------------------------- groups for the GLB
+# Everything made between two grab() calls goes into one named group: one row in the viewer's
+# part list (hardware/pcb-viewer.html reads the viewer_label extra).
+GROUPS, CUTTERS = [], []
+_mark = set(bpy.data.objects)
+
+
+def grab(label):
+    global _mark
+    new = [o for o in bpy.data.objects if o not in _mark and o.parent is None and o.type not in ("CAMERA", "LIGHT")]
+    if label and new:
+        g = bpy.data.objects.new(label.split(" (")[0].lower().replace(" ", "_").replace(",", ""), None)
+        scene.collection.objects.link(g)
+        g["viewer_label"] = label
+        for o in new:
+            o.parent = g
+        GROUPS.append(g)
+    _mark = set(bpy.data.objects)
+
+
+# ---------------------------------------------------------------- the three real boards
+verts = {}
+for name, (wx, wy, turn) in PLACE.items():
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(WORK, name + ".glb"), merge_vertices=True)
+    parts = [o for o in bpy.data.objects if o not in before]
+    for m in {s.material for o in parts for s in getattr(o, "material_slots", []) if s.material}:
+        p = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if m.use_nodes else None
+        if p is None or p.inputs["Alpha"].is_linked:
+            continue
+        r, g, b, _ = p.inputs["Base Color"].default_value
+        if p.inputs["Alpha"].default_value >= 1.0:
+            if abs(r - 0.42) < 0.04 and abs(g - 0.45) < 0.04 and abs(b - 0.29) < 0.04:
+                p.inputs["Base Color"].default_value = (0.01, 0.05, 0.02, 1.0)
+            continue
+        if min(r, g, b) > 0.9:
+            p.inputs["Alpha"].default_value = 1.0
+            p.inputs["Roughness"].default_value = 0.7
+        elif g > r and g > b:
+            p.inputs["Base Color"].default_value = (0.006, 0.07, 0.022, 1.0)
+            p.inputs["Alpha"].default_value = 1.0
+            p.inputs["Roughness"].default_value = 0.45
+    holder = bpy.data.objects.new(name + "_board", None)
+    scene.collection.objects.link(holder)
+    for o in parts:
+        if o.parent is None:
+            o.parent = holder
+    holder.scale = (1000, 1000, 1000)
+    w_, h_ = CONN[name]["w"], CONN[name]["h"]
+    holder.location = {0: (wx, wy, BOARD_Z), 90: (wx + h_, wy, BOARD_Z), -90: (wx, wy + w_, BOARD_Z)}[turn]
+    holder.rotation_euler = (0, 0, math.radians(turn))
+    grab({"controller": "Controller", "power": "Power board", "circle-generator": "Circle generator"}[name])
+    bpy.context.view_layer.update()
+    chunks = []
+    for o in parts:
+        if o.type == "MESH" and len(o.data.vertices):
+            co = np.empty(len(o.data.vertices) * 3)
+            o.data.vertices.foreach_get("co", co)
+            mw = np.array(o.matrix_world)
+            chunks.append(co.reshape(-1, 3) @ mw[:3, :3].T + mw[:3, 3])
+    verts[name] = np.vstack(chunks)
+
+
+def at(board, xy):
+    """Board coordinates (mm from the left edge, y down from the top edge) to scene."""
+    wx, wy, turn = PLACE[board]
+    w_, h_ = CONN[board]["w"], CONN[board]["h"]
+    u, v = xy[0], h_ - xy[1]
+    x, y = {0: (wx + u, wy + v), 90: (wx + h_ - v, wy + u), -90: (wx + v, wy + w_ - u)}[turn]
+    return Vector((x, y, BOARD_Z))
+
+
+def pad(board, ref, num):
+    return at(board, CONN[board]["connectors"][ref]["pads"][num])
+
+
+def part(board, ref):
+    return at(board, CONN[board]["parts"][ref])
+
+
+def top(board, xy, r=3.0):
+    v = verts[board]
+    sel = v[(abs(v[:, 0] - xy.x) < r) & (abs(v[:, 1] - xy.y) < r)]
+    return float(sel[:, 2].max()) if len(sel) else BOARD_Z + 1.6
+
+
+# standoffs under the mounting holes
+for name in PLACE:
+    for h in ("H1", "H2", "H3", "H4"):
+        if h in CONN[name]["parts"]:
+            c = part(name, h)
+            cyl((c.x, c.y, FLOOR), (c.x, c.y, BOARD_Z), 2.6, M["brass"], verts=6)
+            cyl((c.x, c.y, BOARD_Z + 1.6), (c.x, c.y, BOARD_Z + 3.2), 2.8, M["nickel"], verts=6)
+
+# BNC barrels: where they leave the circle generator, for the side wall and the nuts
+cg = verts["circle-generator"]
+cg_edge = PLACE["circle-generator"][0] + CONN["circle-generator"]["w"]
+bnc = []
+for ref in ("J3", "J4", "J5"):
+    y = pad("circle-generator", ref, "1").y
+    sel = cg[(cg[:, 0] > cg_edge + 2) & (abs(cg[:, 1] - y) < 8)]
+    bnc.append((y, float((sel[:, 2].min() + sel[:, 2].max()) / 2), float(sel[:, 0].max())))
+BASE_X1 = cg_edge + 2.0 + WALL                   # right wall just past the board edge, barrels poke through
+BASE_X0 = V["x0"] if V["x0"] is not None else -BASE_X1
+
+grab("Standoffs")
+
+# ---------------------------------------------------------------- base
+outer = box(BASE_X0, BASE_Y0, 0, BASE_X1, BASE_Y1, BASE_H, M["pla"], bevel=4.0, name="base")
+inner = box(BASE_X0 + WALL, BASE_Y0 + WALL, FLOOR, BASE_X1 - WALL, BASE_Y1 - WALL, BASE_H + 20, None, name="base_inner")
+cut(outer, inner)
+# ledge and clear top plate, flush with the rim
+for x0, x1, y0, y1 in ((BASE_X0 + WALL, BASE_X1 - WALL, BASE_Y0 + WALL, BASE_Y0 + WALL + 2),
+                       (BASE_X0 + WALL, BASE_X1 - WALL, BASE_Y1 - WALL - 2, BASE_Y1 - WALL)):
+    box(x0, y0, BASE_H - 5, x1, y1, BASE_H - 3, M["pla"])
+grab("Base (3D printed)")
+plate = box(BASE_X0 + WALL + 0.3, BASE_Y0 + WALL + 0.3, BASE_H - 3, BASE_X1 - WALL - 0.3, BASE_Y1 - WALL - 0.3, BASE_H, M["acrylic"], bevel=0.6, name="top_plate")
+plate_screws = []
+for x in (BASE_X0 + 9, BASE_X1 - 9):
+    for y in (BASE_Y0 + 9, BASE_Y1 - 9):
+        plate_screws.append(cyl((x, y, BASE_H), (x, y, BASE_H + 1.2), 2.6, M["steel"]))
+grab("Top plate (acrylic)")
+for x in (BASE_X0 + 18, BASE_X1 - 18):
+    for y in (BASE_Y0 + 18, BASE_Y1 - 18):
+        cyl((x, y, -0.01), (x, y, -4), 7, M["rubber"])
+grab("Feet")
+floor = box(-2000, -2000, -4.02, 2000, 2000, -4, M["floor"])
+grab(None)
+
+# right side: BNC nuts and washers on the outside of the wall
+for y, z, tip in bnc:
+    cyl((BASE_X1, y, z), (BASE_X1 + 0.8, y, z), 7.5, M["nickel"])
+    cyl((BASE_X1 + 0.8, y, z), (BASE_X1 + 3.0, y, z), 7.6, M["nickel"], verts=6)
+for (y, z, _), lbl in zip(bnc, ("X", "Y", "Z")):
+    text(lbl, (BASE_X1 + 0.05, y, z + 13), 5, M["silk"], rot=(math.radians(90), 0, math.radians(90)), bold=True, depth=0.15)
+
+# left side: USB-C through the wall at the power board's J1
+usb_y, usb_z = part("power", "J1").y, BOARD_Z + 1.6 + 1.6
+box(BASE_X0 - 0.3, usb_y - 6, usb_z - 2.8, BASE_X0 + 0.5, usb_y + 6, usb_z + 2.8, M["plug"], bevel=1.4)
+box(BASE_X0 - 0.4, usb_y - 4.3, usb_z - 1.5, BASE_X0 + 0.5, usb_y + 4.3, usb_z + 1.5, M["nickel"], bevel=1.0)
+text("5V", (BASE_X0 - 0.05, usb_y, usb_z + 10), 4.5, M["silk"], rot=(math.radians(90), 0, math.radians(-90)), bold=True, depth=0.15)
+# the Pico's micro-USB (for firmware), where it ends up next to the left wall
+pico_usb = at("controller", (18.89, 61.5))
+if pico_usb.x - BASE_X0 < 12:
+    pz = top("controller", pico_usb, 2.5) - 1.5
+    box(BASE_X0 - 0.3, pico_usb.y - 5.5, pz - 2.6, BASE_X0 + 0.5, pico_usb.y + 5.5, pz + 2.6, M["plug"], bevel=1.2)
+    box(BASE_X0 - 0.4, pico_usb.y - 4.0, pz - 1.4, BASE_X0 + 0.5, pico_usb.y + 4.0, pz + 1.4, M["nickel"], bevel=0.6)
+    text("USB", (BASE_X0 - 0.05, pico_usb.y, pz + 9), 4.0, M["silk"], rot=(math.radians(90), 0, math.radians(-90)), bold=True, depth=0.15)
+
+# front: encoder (on a cable to the controller's J2), power LED, name
+enc = Vector((V["enc_x"], BASE_Y0, 30.0))
+cyl(enc + Vector((0, WALL + 0.01, 0)), enc + Vector((0, WALL + 7, 0)), 6.5, M["steel"])          # body behind the wall
+box(enc.x - 7, enc.y + WALL + 7, enc.z - 7, enc.x + 7, enc.y + WALL + 13, enc.z + 7, M["fr4"])
+cyl(enc + Vector((0, 0.01, 0)), enc + Vector((0, -2, 0)), 5.5, M["nickel"], verts=6)
+knob = cyl(enc + Vector((0, -2, 0)), enc + Vector((0, -17, 0)), 9, M["alu"], r2=8.4, verts=64)
+cyl(enc + Vector((0, -16.9, 0)), enc + Vector((0, -17.4, 0)), 6.5, M["steel"])
+for i in range(30):                                     # knurl
+    a = i * 2 * math.pi / 30
+    o = cyl(enc + Vector((9.0 * math.cos(a), -3, 9.0 * math.sin(a))), enc + Vector((8.5 * math.cos(a), -16, 8.5 * math.sin(a))), 0.5, M["alu"], verts=8)
+box(enc.x - 0.6, enc.y - 17.5, enc.z + 4, enc.x + 0.6, enc.y - 17.3, enc.z + 7.5, M["silk"])
+led = Vector((V["led_x"], BASE_Y0, 30.0))
+cyl(led + Vector((0, 0.5, 0)), led + Vector((0, -1.5, 0)), 2.6, M["nickel"])
+cyl(led + Vector((0, -1.5, 0)), led + Vector((0, -3.2, 0)), 1.6, M["led"])
+text("ARCADE SCOPE CLOCK", (V["name_x"], BASE_Y0 - 0.05, 32), 5.2, M["silk"], bold=True, depth=0.15)
+text("SET", (enc.x, BASE_Y0 - 0.05, enc.z - 17), 3.5, M["silk"], depth=0.15)
+text("POWER", (led.x, BASE_Y0 - 0.05, led.z - 9), 3.0, M["silk"], depth=0.15)
+
+grab("Front and side panel parts")
+
+# ---------------------------------------------------------------- tube board (stand-in)
+# built in its own frame (lower-left corner at 0, 0), then placed and turned as a group
+tx, ty, tw, td = 0.0, 0.0, 120.0, 90.0
+TB_TURN, TB_HDR, CAPS_DY = TB[2], TB[3], TB[4]
+tz = BOARD_Z
+box(tx, ty, tz, tx + tw, ty + td, tz + 1.6, M["hvmask"], bevel=0.3, name="tube_board")
+for x in (tx + 4, tx + tw - 4):
+    for y in (ty + 4, ty + td - 4):
+        cyl((x, y, FLOOR), (x, y, tz), 2.6, M["brass"], verts=6)
+        cyl((x, y, tz + 1.6), (x, y, tz + 3.2), 2.8, M["nickel"], verts=6)
+s = tz + 1.6
+# HV corner fence (silk) under the socket
+for x0, y0, x1, y1 in ((tx + 40, ty + 50, tx + 116, ty + 50.8), (tx + 40, ty + 50, tx + 40.8, ty + 86)):
+    box(x0, y0, s, x1, y1, s + 0.05, M["warn"])
+text("HV", (tx + 108, ty + 56, s + 0.05), 5, M["warn"], rot=(0, 0, 0), bold=True, depth=0.05)
+# HV transformer (ferrite E core, taped bobbin)
+cx, cy = tx + 72, ty + 70
+box(cx - 13, cy - 10, s, cx + 13, cy + 10, s + 22, M["tape"], bevel=1.0)
+box(cx - 15, cy - 4, s, cx + 15, cy + 4, s + 26, M["ferrite"], bevel=0.4)
+box(cx - 15, cy - 11, s + 22, cx + 15, cy + 11, s + 26, M["ferrite"], bevel=0.4)
+box(cx - 15, cy - 11, s, cx + 15, cy + 11, s + 3, M["ferrite"], bevel=0.4)
+# multiplier: disc caps and diodes along the back
+for i in range(6):
+    x = tx + 50 + i * 10.5
+    o = cyl((x, ty + 82, s + 9), (x, ty + 84.5, s + 9), 5.5, M["disc"])
+    cyl((x - 1, ty + 83, s), (x - 1, ty + 83, s + 4), 0.3, M["pin"])
+    cyl((x + 1, ty + 83, s), (x + 1, ty + 83, s + 4), 0.3, M["pin"])
+    cyl((x + 3, ty + 77, s + 3), (x + 8, ty + 77, s + 3), 1.4, M["black"])
+    box(x + 4.6, ty + 75.5, s + 1.6, x + 5.2, ty + 78.5, s + 4.4, M["silk"])
+# bulk caps, regulators on a heatsink, HV resistor chain, deflection amps, trimmers
+for i, (x, y, r, h) in enumerate(((tx + 10, ty + 14 + CAPS_DY, 6.3, 20), (tx + 24, ty + 14 + CAPS_DY, 6.3, 20),
+                                   (tx + 10, ty + 30 + CAPS_DY, 5, 14), (tx + 22, ty + 30 + CAPS_DY, 5, 14))):
+    cyl((x, y, s), (x, y, s + h), r, M["cap"])
+    cyl((x, y, s + h), (x, y, s + h + 0.3), r - 0.4, M["alu"])
+box(tx + 40, ty + 30, s, tx + 66, ty + 34, s + 24, M["alu"], bevel=0.4)
+for k in range(7):
+    box(tx + 40 + k * 4.2, ty + 34, s, tx + 41.4 + k * 4.2, ty + 44, s + 24, M["alu"])
+for x in (tx + 46, tx + 59):
+    box(x - 5, ty + 26.5, s + 4, x + 5, ty + 30, s + 19, M["ic"])
+for i in range(8):
+    x = tx + 10 + i * 4
+    cyl((x, ty + 48, s + 3), (x, ty + 62, s + 3), 1.3, M["disc"] if i % 2 else M["tape"])
+for x, y in ((tx + 76, ty + 14), (tx + 76, ty + 30), (tx + 96, ty + 14), (tx + 96, ty + 30)):
+    box(x - 5, y - 3.5, s, x + 5, y + 3.5, s + 3.5, M["ic"], bevel=0.3)
+    for k in range(4):
+        for side in (-1, 1):
+            box(x - 4 + k * 2.54, y + side * 3.5, s, x - 3.4 + k * 2.54, y + side * 4.3, s + 2.5, M["pin"])
+for x in (tx + 86, tx + 106):
+    box(x - 4.7, ty + 40 - 4.7, s, x + 4.7, ty + 40 + 4.7, s + 5, M["trim"], bevel=0.5)
+    cyl((x, ty + 40, s + 5), (x, ty + 40, s + 6.2), 2.4, M["white"])
+box(TB_HDR[0] - 10.2, TB_HDR[1] - 4.5, s, TB_HDR[0] + 10.2, TB_HDR[1] + 4.5, s + 9, M["plug"])
+
+grab("Tube board (stand-in)")
+tb_group = GROUPS[-1]
+tb_group.location = {0: (TB[0], TB[1], 0), 90: (TB[0] + td, TB[1], 0)}[TB_TURN]
+tb_group.rotation_euler = (0, 0, math.radians(TB_TURN))
+bpy.context.view_layer.update()
+
+
+def tbw(u, v, z):
+    """A point on the tube board (its own frame) in scene coordinates."""
+    return tb_group.matrix_world @ Vector((u, v, z))
+
+
+tb_hdr = tbw(TB_HDR[0], TB_HDR[1], s)
+tb_across = (tb_group.matrix_world.to_3x3() @ Vector((1, 0, 0))).normalized()
+
+# ---------------------------------------------------------------- the CRT
+fy, tz_ = TUBE_FACE_Y, TUBE_Z
+X = TUBE_X
+
+
+def P(y, dx=0.0, dz=0.0):
+    return (X + dx, y, tz_ + dz)
+
+
+FACE_R = 38.0
+# front: flat face plate, short cylinder, funnel (aquadag inside, so it reads black), neck
+cyl(P(fy), P(fy + 2.4), FACE_R - 1.2, M["faceglass"], name="faceplate")
+cyl(P(fy + 3.6), P(fy + 4.0), FACE_R - 2.5, M["phosphor"], name="phosphor")
+shell(cyl(P(fy), P(fy + 26), FACE_R, M["glass"], cap=False, name="face_wall"), 2.0)
+cyl(P(fy + 4), P(fy + 26), FACE_R - 2.2, M["aquadag"], cap=False)
+cyl(P(fy + 26), P(fy + 86), FACE_R, M["aquadag"], r2=15.0, cap=False, name="funnel")
+shell(cyl(P(fy + 26), P(fy + 86), FACE_R + 0.6, M["glass"], r2=15.6, cap=False), 0.6)
+shell(cyl(P(fy + 86), P(fy + 182), 15.0, M["glass"], cap=False, name="neck"), 1.2)
+# electron gun inside the neck: cathode, G1, anodes, then Y and X deflection plates
+gy = fy + 182
+for y0, y1, r, m in ((gy - 4, gy - 16, 4.0, M["nickel"]), (gy - 17, gy - 21, 5.5, M["nickel"]), (gy - 23, gy - 38, 6.0, M["steel"]),
+                     (gy - 40, gy - 44, 6.5, M["nickel"]), (gy - 46, gy - 60, 6.0, M["steel"]), (gy - 62, gy - 66, 6.5, M["nickel"])):
+    cyl(P(y0), P(y1), r, m)
+for y in (gy - 13, gy - 39, gy - 61):
+    cyl(P(y), P(y - 0.4), 12.8, M["mica"])
+for side in (-1, 1):                                   # Y plates (horizontal), then X plates (vertical), flared
+    box(X - 5, gy - 88, tz_ + side * 3.5 - 0.3, X + 5, gy - 70, tz_ + side * 3.5 + 0.3, M["nickel"])
+    box(X + side * 4 - 0.3, gy - 108, tz_ - 6, X + side * 4 + 0.3, gy - 92, tz_ + 6, M["nickel"])
+for k in range(3):                                     # support rods
+    a = math.radians(90 + k * 120)
+    cyl(P(gy - 2, 9.5 * math.cos(a), 9.5 * math.sin(a)), P(gy - 105, 9.5 * math.cos(a), 9.5 * math.sin(a)), 0.9, M["glass"])
+# getter spot near the base, base (bakelite) with key, pins
+cyl(P(gy - 2), P(gy + 1), 15.2, M["steel"])
+cyl(P(gy), P(gy + 16), 17.0, M["bakelite"], name="tube_base")
+box(X - 1.2, gy + 16, tz_ - 1.2, X + 1.2, gy + 21, tz_ + 1.2, M["bakelite"])
+for k in range(12):
+    a = k * 2 * math.pi / 12
+    cyl(P(gy + 16, 9 * math.cos(a), 9 * math.sin(a)), P(gy + 21, 9 * math.cos(a), 9 * math.sin(a)), 0.7, M["pin"], verts=12)
+# socket on the back of the tube, with solder lugs and the wires down to the tube board
+sock = gy + 21
+cyl(P(sock), P(sock + 9), 19, M["bakelite"], name="socket")
+grab("CRT")
+wires = []
+grommet = tbw(62, 74, 0)                  # in the top plate, right above the wire ends
+cols = ("red", "white", "blue", "yellow", "green", "orange", "black", "red", "white", "blue")
+for k in range(10):
+    a = k * 2 * math.pi / 12 + math.pi
+    lug = Vector(P(sock + 11, 9 * math.cos(a), 9 * math.sin(a)))
+    box(lug.x - 0.8, lug.y - 2, lug.z - 0.3, lug.x + 0.8, lug.y + 2, lug.z + 0.3, M["pin"])
+    end = tbw(62 + (k - 4.5) * 2.2, 76 - (k % 2) * 3, s + 1)
+    mid = Vector((grommet.x + (k - 4.5) * 1.3, grommet.y, BASE_H + 2))
+    curve_obj("hvwire%d" % k, [(lug, lug + Vector((0, 8, 0)), mid + Vector((0, 0, 12)), mid)], 0.55, M[cols[k]], bezier=True)
+    curve_obj("hvwire%db" % k, [(mid, mid + Vector((0, 0, -12)), end + Vector((0, 0, 18)), end)], 0.55, M[cols[k]], bezier=True)
+cyl((grommet.x, grommet.y, BASE_H - 3.5), (grommet.x, grommet.y, BASE_H + 1.5), 8, M["rubber"])      # grommet
+
+grab("Tube socket wires")
+
+# clock on the phosphor (10:10:32), slightly in front of the screen layer
+SY = fy + 3.1
+
+
+def pt(u, v):
+    return (X + u, SY, tz_ + v)
+
+
+traces = []
+for i in range(60):
+    a = math.pi / 2 - i * math.pi / 30
+    r0 = 26.5 if i % 15 == 0 else (28.5 if i % 5 == 0 else 30.0)
+    traces.append([pt(r0 * math.cos(a), r0 * math.sin(a)), pt(31 * math.cos(a), 31 * math.sin(a))])
+traces.append([pt(33 * math.cos(t * math.pi / 48), 33 * math.sin(t * math.pi / 48)) for t in range(97)])
+
+
+def hand(angle, length, width):
+    a = math.pi / 2 - angle
+    c, s_ = math.cos(a), math.sin(a)
+    n = (-s_, c)
+    return [pt(0, 0), pt(length * 0.22 * c + width * n[0], length * 0.22 * s_ + width * n[1]), pt(length * c, length * s_),
+            pt(length * 0.22 * c - width * n[0], length * 0.22 * s_ - width * n[1]), pt(0, 0)]
+
+
+traces.append(hand(2 * math.pi * (10 + 10 / 60) / 12, 16, 2.2))
+traces.append(hand(2 * math.pi * 10.5 / 60, 24, 1.7))
+sa = 2 * math.pi * 32 / 60
+traces.append([pt(-6 * math.sin(sa), -6 * math.cos(sa)), pt(27 * math.sin(sa), 27 * math.cos(sa))])
+traces.append([pt(1.3 * math.cos(t * math.pi / 8), 1.3 * math.sin(t * math.pi / 8)) for t in range(17)])
+curve_obj("clock", traces, 0.32, M["trace"])
+glow = bpy.data.lights.new("phosphor_glow", "POINT")
+glow.color, glow.energy, glow.shadow_soft_size = (0.35, 1.0, 0.45), 6000, 20
+gl = bpy.data.objects.new("phosphor_glow", glow)
+scene.collection.objects.link(gl)
+gl.location = P(fy - 10)
+
+grab("Clock on the screen")
+
+# ---------------------------------------------------------------- saddles, strap, HV cap
+
+
+def saddle(y, r, name):
+    z_cut = tz_
+    o = box(X - r - 14, y - 3, BASE_H, X + r + 14, y + 3, z_cut - r * 0.15, M["acrylic"], bevel=0.8, name=name)
+    c = cyl((X, y - 6, z_cut), (X, y + 6, z_cut), r + 2.0, None, verts=96)
+    cut(o, c)
+    o2 = box(X - r - 18, y - 8, BASE_H, X + r + 18, y + 8, BASE_H + 2.5, M["acrylic"], bevel=0.6)   # foot
+    for side in (-1, 1):
+        cyl((X + side * (r + 13), y, BASE_H + 2.5), (X + side * (r + 13), y, BASE_H + 4), 2.4, M["steel"])
+    # felt lining
+    arc = [(X + (r + 1.0) * math.cos(a), y, z_cut + (r + 1.0) * math.sin(a))
+           for a in np.linspace(math.radians(200), math.radians(340), 40)]
+    curve_obj(name + "_felt", [arc], 1.0, M["felt"])
+    return o
+
+
+saddle(fy + 18, FACE_R, "front_saddle")
+saddle(fy + 118, 15.0, "rear_saddle")
+# strap over the front saddle
+arc = [(X + (FACE_R + 1.4) * math.cos(a), fy + 18, tz_ + (FACE_R + 1.4) * math.sin(a)) for a in np.linspace(math.radians(-20), math.radians(200), 80)]
+curve_obj("strap", [arc], 0.8, M["alu"])
+for side in (-1, 1):
+    a = math.radians(-20 if side > 0 else 200)
+    p = Vector((X + (FACE_R + 1.4) * math.cos(a), fy + 18, tz_ + (FACE_R + 1.4) * math.sin(a)))
+    cyl(p + Vector((0, -4, 0)), p + Vector((0, 4, 0)), 1.6, M["steel"])
+grab("Saddles and strap")
+# clear cap over the socket end (the HV lives here)
+cap_y0, cap_y1 = gy - 18, BASE_Y1 - 4
+hvcap = box(X - 30, cap_y0, BASE_H, X + 30, cap_y1, tz_ + 30, M["acrylic"], bevel=6.0, name="hv_cap")
+hvcap_in = box(X - 27, cap_y0 + 3, BASE_H - 1, X + 27, cap_y1 - 3, tz_ + 27, None, name="hv_cap_in")
+cut(hvcap, hvcap_in)
+neck_hole = cyl((X, cap_y0 - 2, tz_), (X, cap_y0 + 5, tz_), 16.5, None)
+cut(hvcap, neck_hole)
+cyl((X, cap_y0 - 0.5, tz_), (X, cap_y0 + 3.5, tz_), 17.5, M["rubber"], cap=False)
+for x in (X - 26, X + 26):
+    for y in (cap_y0 + 5, cap_y1 - 5):
+        cyl((x, y, BASE_H), (x, y, BASE_H + 4), 2.2, M["steel"])
+# warning label on the cap's side
+lab_x = X + 30.05
+verts_tri = [(lab_x, cap_y0 + 30 + 9 * math.cos(math.radians(90 + k * 120)), tz_ + 4 + 9 * math.sin(math.radians(90 + k * 120))) for k in range(3)]
+me = bpy.data.meshes.new("warn")
+me.from_pydata(verts_tri, [], [(0, 1, 2)])
+w = bpy.data.objects.new("warn", me)
+scene.collection.objects.link(w)
+w.data.materials.append(M["warn"])
+s_ = w.modifiers.new("t", "SOLIDIFY")
+s_.thickness = 0.3
+text("!", (lab_x + 0.4, cap_y0 + 30, tz_ + 3), 8, M["black"], rot=(math.radians(90), 0, math.radians(90)), bold=True, depth=0.1)
+text("HIGH VOLTAGE", (lab_x + 0.2, cap_y0 + 30, tz_ - 10), 3.4, M["silk"], rot=(math.radians(90), 0, math.radians(90)), bold=True, depth=0.1)
+
+grab("HV cap")
+
+# ---------------------------------------------------------------- cables between the boards
+def header(board, ref):
+    """Centre, long-axis direction and the plug box of a pin header, from its pads."""
+    ps = [at(board, p) for p in CONN[board]["connectors"][ref]["pads"].values()]
+    xs, ys = [p.x for p in ps], [p.y for p in ps]
+    c = Vector(((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, BOARD_Z))
+    axis = Vector((1, 0, 0)) if max(xs) - min(xs) > max(ys) - min(ys) else Vector((0, 1, 0))
+    return c, axis, (min(xs) - 2.5, min(ys) - 2.5, max(xs) + 2.5, max(ys) + 2.5)
+
+
+def plug(bb, z):
+    box(bb[0], bb[1], z - 1.0, bb[2], bb[3], z + 4.0, M["plug"])
+
+
+# controller J1 -> circle generator J2 (20-way ribbon)
+a, ax_a, bb_a = header("controller", "J1")
+b, ax_b, bb_b = header("circle-generator", "J2")
+za = top("controller", a) + 1.0
+zb = top("circle-generator", b) + 1.0
+ribbon("ribbon_ctl_cg", [a + Vector((0, 0, za - a.z)), a + Vector((0, 0, za - a.z + 14)), b + Vector((0, 0, zb - b.z + 14)), b + Vector((0, 0, zb - b.z))], 20, ax_a, ax_b)
+plug(bb_a, za)
+plug(bb_b, zb)
+# circle generator J6 (2x5 interface) -> tube board, the same signals as the BNCs
+grab("Ribbon controller - circle generator (2x10)")
+a, ax_a, bb_a = header("circle-generator", "J6")
+za = top("circle-generator", a) + 1.0
+b = Vector((tb_hdr.x, tb_hdr.y, s + 9.5))
+ribbon("ribbon_cg_tb", [a + Vector((0, 0, za - a.z)), a + Vector((0, 0, za - a.z + 18)), b + Vector((0, -20, 22)), b], 10, ax_a, tb_across)
+plug(bb_a, za)
+# power J2 -> circle generator J1 (5 wires in JST-XH housings)
+grab("Ribbon circle generator - tube board (2x5)")
+pa = [pad("power", "J2", str(k)) for k in range(1, 6)]
+pb = [pad("circle-generator", "J1", str(k)) for k in range(1, 6)]
+for k, (p, q) in enumerate(zip(pa, pb)):
+    zp, zq = top("power", p, 1.5) + 0.5, top("circle-generator", q, 1.5) + 0.5
+    m = M[("red", "black", "black", "black", "blue")[k]]
+    curve_obj("pwr%d" % k, [(p + Vector((0, 0, zp - p.z)), p + Vector((0, 0, zp - p.z + 20)), q + Vector((0, 0, zq - q.z + 20)), q + Vector((0, 0, zq - q.z)))], 0.7, m, bezier=True)
+for ps in (pa, pb):
+    c = sum(ps, Vector()) / 5
+    lo, hi = min(p.y for p in ps), max(p.y for p in ps)
+    lx, hx = min(p.x for p in ps), max(p.x for p in ps)
+    box(lx - 2.5, lo - 2.5, BOARD_Z + 1.6, hx + 2.5, hi + 2.5, BOARD_Z + 1.6 + 9.5, M["jst"])
+# encoder -> controller J2 (4 wires)
+grab("Power cable (JST XH)")
+for k in range(4):
+    p = pad("controller", "J2", str(k + 1))
+    zp = top("controller", p, 1.5) + 0.5
+    e = enc + Vector(((k - 1.5) * 2.5, WALL + 13, -5))
+    curve_obj("enc%d" % k, [(e, e + Vector((0, 12, 0)), p + Vector((0, 0, zp - p.z + 20)), p + Vector((0, 0, zp - p.z)))], 0.55,
+              M[("yellow", "green", "white", "black")[k]], bezier=True)
+
+grab("Encoder cable")
+
+# ---------------------------------------------------------------- GLB (GLB=1): the model for the viewer
+if os.environ.get("GLB"):
+    # modifiers (booleans, bevels, shells), curves and text become plain meshes, then the
+    # boolean cutters and the floor go
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in scene.objects:
+        if o.type in ("MESH", "CURVE", "FONT") and o not in CUTTERS:
+            o.select_set(True)
+    bpy.context.view_layer.objects.active = next(o for o in scene.objects if o.select_get())
+    bpy.ops.object.convert(target="MESH")
+    for o in CUTTERS + [floor]:
+        bpy.data.objects.remove(o)
+    # the viewer's three.js draws glTF transmission as opaque white: see-through by alpha instead
+    for m in bpy.data.materials:
+        p = m.node_tree.nodes.get("Principled BSDF") if m.use_nodes else None
+        if p is not None and p.inputs["Transmission Weight"].default_value > 0:
+            p.inputs["Transmission Weight"].default_value = 0.0
+            p.inputs["Alpha"].default_value = 0.35 if m.name == "mica" else 0.16
+            p.inputs["Roughness"].default_value = 0.1
+            for attr, val in (("surface_render_method", "BLENDED"), ("blend_method", "BLEND")):
+                try:
+                    setattr(m, attr, val)
+                except Exception:
+                    pass
+    root = bpy.data.objects.new("arcade_scope_clock_" + V["out"].replace("-", "_"), None)
+    scene.collection.objects.link(root)
+    for g in GROUPS:
+        g.parent = root
+    root.scale = (0.001, 0.001, 0.001)              # glTF works in metres
+    out = os.path.join(OUTDIR, V["out"] + ".glb")
+    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_apply=True, export_yup=True,
+                              export_extras=True, export_draco_mesh_compression_enable=True,
+                              export_draco_mesh_compression_level=6, export_draco_position_quantization=16,
+                              export_draco_normal_quantization=10)
+    print("wrote", out)
+    sys.exit(0)
+
+# ---------------------------------------------------------------- lights, cameras, render
+target = Vector((0, 70, 60))
+
+
+def area(name, loc, energy, size, color=(1, 1, 1)):
+    l = bpy.data.lights.new(name, "AREA")
+    l.size, l.energy, l.color = size, energy, color
+    o = bpy.data.objects.new(name, l)
+    scene.collection.objects.link(o)
+    o.location = loc
+    o.rotation_euler = (target - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+
+
+area("key", (-450, -500, 650), 3.2e6, 500)
+area("fill", (600, -300, 300), 9e5, 600, (0.85, 0.9, 1.0))
+area("rim", (150, 700, 450), 1.6e6, 400)
+w = bpy.data.worlds.new("w")
+scene.world = w
+w.use_nodes = True
+w.node_tree.nodes["Background"].inputs["Color"].default_value = (0.75, 0.76, 0.78, 1)
+w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.25
+
+scene.render.engine = "CYCLES"
+prefs = bpy.context.preferences.addons["cycles"].preferences
+try:
+    prefs.compute_device_type = "METAL"
+    prefs.get_devices()
+    for d in prefs.devices:
+        d.use = True
+    scene.cycles.device = "GPU"
+except Exception:
+    pass
+scene.cycles.samples = int(os.environ.get("SAMPLES", "256"))
+scene.cycles.use_denoising = True
+scene.cycles.max_bounces = 16
+scene.cycles.transmission_bounces = 16
+scene.cycles.transparent_max_bounces = 16
+scene.render.resolution_x, scene.render.resolution_y = 2000, 1300
+scene.view_settings.view_transform = "AgX"
+scene.view_settings.look = "AgX - Medium High Contrast"
+
+
+def shoot(fname, loc, look_at, lens, hide=()):
+    cam = bpy.data.cameras.new(fname)
+    cam.lens, cam.clip_end = lens, 20000
+    cam.dof.use_dof = True
+    cam.dof.aperture_fstop = 11
+    co = bpy.data.objects.new(fname, cam)
+    scene.collection.objects.link(co)
+    co.location = loc
+    co.rotation_euler = (Vector(look_at) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    cam.dof.focus_distance = (Vector(look_at) - Vector(loc)).length
+    scene.camera = co
+    for o in hide:
+        o.hide_render = True
+    scene.render.filepath = os.path.join(OUTDIR, fname + ".png")
+    bpy.ops.render.render(write_still=True)
+    for o in hide:
+        o.hide_render = False
+    print("wrote", scene.render.filepath)
+
+
+only = os.environ.get("VIEW", "")
+if only in ("", "front"):
+    shoot(V["out"], *V["front"])
+if only in ("", "inside"):
+    shoot(V["out"] + "-inside", *V["inside"], hide=[plate] + plate_screws)
