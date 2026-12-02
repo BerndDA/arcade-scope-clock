@@ -173,16 +173,16 @@ module gusset(c) {
 function front_holes() = [[ENC_X, FRONT_Z, "round", ENC_HOLE], [LED_X, FRONT_Z, "round", LED_HOLE]];
 function front_labels() = [["ARCADE SCOPE CLOCK", NAME_X, FRONT_Z, 5.2],
                            ["SET", ENC_X, FRONT_Z - 13, 3.2], ["POWER", LED_X, FRONT_Z - 13, 3.2]];
-function right_holes() = concat([for (b = BNC) [b[1], BOARD_Z + b[2], "round", BNC_HOLE]],
-                                [[USB_C[0], BOARD_Z + USB_C[1], "slot", USB_C_CUT]]);
-function right_labels() = concat([for (b = BNC) [b[0], b[1], BOARD_Z + b[2] + 11, 5]],
-                                 [["5V", USB_C[0], BOARD_Z + USB_C[1] + USB_C_CUT[1] / 2 + 5, 4.5]]);
-function left_holes() = [[-TB_USB_C[0], BOARD_Z + TB_USB_C[1], "slot", USB_C_CUT],
-                         [-PICO_USB[0], BOARD_Z + PICO_USB[1], "slot", PICO_USB_CUT]];
-function left_labels() = [["15V", -TB_USB_C[0], BOARD_Z + TB_USB_C[1] + USB_C_CUT[1] / 2 + 5, 4.5],
-                          ["USB", -PICO_USB[0], BOARD_Z + PICO_USB[1] + PICO_USB_CUT[1] / 2 + 5, 4.5]];
-function back_holes() = [for (x = [-12 : 8 : 60]) [-x, FLOOR + 12 + 12.5, "slot", [2.5, 25]]];   // vents
-function back_labels() = [];
+function right_holes() = [for (b = BNC) [b[1], BOARD_Z + b[2], "round", BNC_HOLE]];
+function right_labels() = [for (b = BNC) [b[0], b[1], BOARD_Z + b[2] + 11, 5]];
+function left_holes() = [[-PICO_USB[0], BOARD_Z + PICO_USB[1], "slot", PICO_USB_CUT]];
+function left_labels() = [["USB", -PICO_USB[0], BOARD_Z + PICO_USB[1] + PICO_USB_CUT[1] / 2 + 5, 4.5]];
+// back: both USB-C inputs (power board 5 V, tube board 15 V), vent slots between and beside them
+function back_holes() = concat([for (u = [USB_C, TB_USB_C]) [-u[0], BOARD_Z + u[1], "slot", USB_C_CUT]],
+                               [for (x = [-12 : 8 : 92]) if (abs(x - USB_C[0]) > 12 && abs(x - TB_USB_C[0]) > 12)
+                                    [-x, FLOOR + 12 + 12.5, "slot", [2.5, 25]]]);
+function back_labels() = [["5V", -USB_C[0], BOARD_Z + USB_C[1] + USB_C_CUT[1] / 2 + 5, 4.5],
+                          ["15V", -TB_USB_C[0], BOARD_Z + TB_USB_C[1] + USB_C_CUT[1] / 2 + 5, 4.5]];
 
 module wall_holes_2d(holes) {
     for (h = holes) translate([h[0], h[1]])

@@ -4,17 +4,17 @@
 // heights (dz) are above the boards' underside; the case adds its own standoff height
 CG_EDGE = 103.10;   // right edge of the circle generator
 BASE_Y0 = -6.00;
-BASE_Y1 = 203.00;
+BASE_Y1 = 241.00;
 
 // boards: [name, x0, y0, x1, y1]
-BOARDS = [["controller", -101.00, 4.00, -38.90, 86.10], ["power", 43.00, 94.00, 103.10, 134.10], ["circle-generator", -37.00, 2.00, 103.10, 90.10], ["tube-board", -101.00, 93.00, 27.10, 181.10]];
+BOARDS = [["controller", -101.00, 4.00, -38.90, 86.10], ["power", -63.10, 173.00, -23.00, 233.10], ["circle-generator", -37.00, 2.00, 103.10, 90.10], ["tube-board", -20.00, 105.00, 68.10, 233.10]];
 // M3 mounting holes: [board, ref, x, y]
-HOLES = [["controller", "H1", -42.45, 82.55], ["controller", "H2", -42.45, 7.55], ["controller", "H3", -97.45, 82.55], ["controller", "H4", -97.45, 7.55], ["power", "H1", 99.55, 97.55], ["power", "H2", 46.55, 97.55], ["power", "H3", 99.55, 130.55], ["power", "H4", 46.55, 130.55], ["circle-generator", "H1", -33.45, 86.55], ["circle-generator", "H2", 99.55, 86.55], ["circle-generator", "H3", -33.45, 5.55], ["circle-generator", "H4", 99.55, 5.55], ["tube-board", "H1", -97.45, 177.55], ["tube-board", "H2", 23.55, 177.55], ["tube-board", "H3", -97.45, 96.55], ["tube-board", "H4", 23.55, 96.55]];
+HOLES = [["controller", "H1", -42.45, 82.55], ["controller", "H2", -42.45, 7.55], ["controller", "H3", -97.45, 82.55], ["controller", "H4", -97.45, 7.55], ["power", "H1", -26.55, 229.55], ["power", "H2", -26.55, 176.55], ["power", "H3", -59.55, 229.55], ["power", "H4", -59.55, 176.55], ["circle-generator", "H1", -33.45, 86.55], ["circle-generator", "H2", 99.55, 86.55], ["circle-generator", "H3", -33.45, 5.55], ["circle-generator", "H4", 99.55, 5.55], ["tube-board", "H1", 64.55, 229.55], ["tube-board", "H2", 64.55, 108.55], ["tube-board", "H3", -16.45, 229.55], ["tube-board", "H4", -16.45, 108.55]];
 // BNC sockets through the right wall: [label, y, dz]
 BNC = [["X", 74.05, 8.28], ["Y", 56.05, 8.28], ["Z", 38.05, 8.28]];
-USB_C = [114.05, 3.20];      // power board J1 (5 V), right wall: [y, dz]
+USB_C = [-43.05, 3.20];      // power board J1 (5 V), back wall: [x, dz]
 PICO_USB = [67.21, 15.10];   // Pico micro-USB, left wall: [y, dz] (height estimated)
-TB_USB_C = [167.05, 3.20];    // tube board J1 (15 V PD), left wall: [y, dz]
+TB_USB_C = [54.05, 3.20];    // tube board J1 (15 V PD), back wall: [x, dz]
 GROMMET = [-4.00, 167.00];   // socket wires down to the tube board
 ENC_X = -55.0;
 LED_X = -85.0;
