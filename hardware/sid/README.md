@@ -4,7 +4,7 @@ An add-on for the arcade scope clock: a Commodore 64 SID (MOS 6581 or 8580) for 
 
 The circuit as data, with every value and the reason for it: [tools/design.py](tools/design.py). Placement: [tools/placement.py](tools/placement.py).
 
-**Size and place in the case:** 80 × 64 mm, 2 layers. It fits in the base behind the controller, in the free area of about 85 × 87 mm left of the tube board. It is turned so its right edge, with the line-out jack and the USB-C, faces the case's left wall.
+**Size and place in the case:** 80 × 72 mm, 2 layers. It fits in the base behind the controller, in the free area of about 85 × 87 mm left of the tube board. It is turned so its right edge, with the line-out jack and the USB-C, faces the case's left wall.
 
 ## What's on the board
 
@@ -12,7 +12,7 @@ The circuit as data, with every value and the reason for it: [tools/design.py](t
 | --- | --- | --- |
 | Ribbon from the controller | J1 (2×8 box header) | Same pinout as the controller's J4, pin 1 to pin 1 |
 | Address and data | 2× 74HC595 at 3.3 V | Loaded over SPI1, write-only |
-| SID | 28-pin socket | 6581, 8580 or a replacement (ARMSID, SwinSID, FPGASID) |
+| SID | 28-pin ZIF socket (or a plain DIP-28 socket) | 6581, 8580 or a replacement (ARMSID, SwinSID, FPGASID) |
 | SID supply (VDD) | MT3608 boost to 14.7 V, LC filter, L78L12 and 78L09 | JP1 picks 12 V (6581) or 9 V (8580) |
 | 5 V input | J2 (JST, from the power board) or J6 (USB-C, 5.1 kΩ on CC1/CC2, 1.1 A polyfuse, TVS) | JP4 picks one: 1–2 = J2, 2–3 = USB-C |
 | SID logic supply (VCC) | +5 V behind ferrite FB1 | 100 mA max |
@@ -20,6 +20,15 @@ The circuit as data, with every value and the reason for it: [tools/design.py](t
 | Audio | 1 kΩ source resistor, 10 µF coupling | Line out on a 3.5 mm jack (J3), mono on both channels |
 | Speaker amplifier | PAM8302 class-D, about 1 W into 8 Ω | Speaker on J4; RV1 sets the maximum level |
 | Buttons | J5 | GP0, GP1, GP9 and GP13, which the ribbon takes off the controller's J4 |
+
+## The socket
+
+U1 is a **zero insertion force (ZIF) socket**, a 3M Textool 228-1277-00-0602J: lift the lever, drop the chip in, lower the lever. Swapping a 6581 for an 8580 or a replacement chip then bends no pins and wears out no socket.
+
+- **Size:** 25 × 64 mm. The lever's cam end reaches 23 mm past pin 1, towards the board's top edge. A clone works if it fits the same holes (600 mil rows, 2.54 mm pitch) and stays inside that outline; check the distance from pin 1 to the lever end on its datasheet.
+- **Or a plain socket:** the holes are 1.0 mm on the same grid, so an ordinary 28-pin DIP socket (600 mil, turned pins or dual leaf) solders into the same pads.
+- **Height in the case:** with the lever up, a ZIF stands about 30 mm above the board, and the top plate is about 37 mm above it. Change chips with the top plate off.
+- KiCad has no 3D model for it, so the 3D renders show only its pads and outline.
 
 ## How the Pico drives it
 
@@ -73,7 +82,7 @@ Until OE# goes low, the 595 outputs float. The pull-downs then keep the SID in r
    - **6581:** JP1 on 1–2 (12 V); JP2 and JP3 open.
    - **8580:** JP1 on 2–3 (9 V); JP2 and JP3 fitted. **12 V destroys an 8580.**
    - **Replacement chips:** follow their manual. Most run on either supply.
-3. Fit the chip in the socket, with pin 1 at the notch mark.
+3. Lift the ZIF lever, drop the chip in with pin 1 towards the lever end (the silkscreen's pin-1 mark), and lower the lever.
 4. Turn RV1 to the middle, then set the volume in firmware with the SID's 4-bit master volume (register $18).
 
 ## Building and ordering

@@ -506,6 +506,14 @@ if "sid" in PLACE:
     box(x0, j.y - 3, BOARD_Z + 1.6, x0 + 12, j.y + 3, BOARD_Z + 6.6, M["plug"], bevel=0.3, name="jack_pj320d")
     cyl((x0 + 0.5, j.y, BOARD_Z + 4.1), (x0 - 0.05, j.y, BOARD_Z + 4.1), 2.2, M["nickel"], name="jack_ring")
     cyl((x0 + 0.5, j.y, BOARD_Z + 4.1), (x0 - 0.1, j.y, BOARD_Z + 4.1), 1.8, M["black"], name="jack_mouth")
+    # nor for its ZIF socket (U1, 3M 228-1277): the body over the footprint's outline, 25 x 64 mm
+    # (the lever's cam end towards the board's top edge), 10 mm high, the lever down beside it
+    zb = BOARD_Z + 1.6
+    c0, c1 = at("sid", (28.0 - 5.5, 25.0 - 23.36)), at("sid", (28.0 + 19.57, 25.0 + 40.34))
+    box(min(c0.x, c1.x), min(c0.y, c1.y), zb, max(c0.x, c1.x), max(c0.y, c1.y), zb + 10, M["ic"], bevel=0.6, name="zif_socket")
+    l0, l1 = at("sid", (28.0 + 18.6, 25.0 - 21.0)), at("sid", (28.0 + 18.6, 25.0 + 38.0))
+    cyl((l0.x, l0.y, zb + 5), (l1.x, l1.y, zb + 5), 0.8, M["steel"], name="zif_lever")
+    cyl((l0.x, l0.y, zb + 5), (l0.x + (l0 - l1).normalized().x * 6, l0.y + (l0 - l1).normalized().y * 6, zb + 5), 2.2, M["plug"], name="zif_handle")
 if pico_usb.x - BASE_X0 < 12 and not ACR:
     pz = pico_usb_z
     box(BASE_X0 - 0.3, pico_usb.y - 5.5, pz - 2.6, BASE_X0 + 0.5, pico_usb.y + 5.5, pz + 2.6, M["plug"], bevel=1.2)

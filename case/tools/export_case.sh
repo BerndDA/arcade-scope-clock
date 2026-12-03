@@ -13,7 +13,7 @@ cd "$(dirname "$0")/../.."
 KPY=${KPY:-/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3}
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
-"$KPY" hardware/tools/connectors_json.py "$WORK/conn.json" hardware/controller hardware/circle-generator hardware/power hardware/tube-board hardware/sid hardware/sid-zif 2>/dev/null
+"$KPY" hardware/tools/connectors_json.py "$WORK/conn.json" hardware/controller hardware/circle-generator hardware/power hardware/tube-board hardware/sid 2>/dev/null
 python3 case/tools/case_layout.py "$WORK/conn.json" > case/case_layout.scad
 
 cd case

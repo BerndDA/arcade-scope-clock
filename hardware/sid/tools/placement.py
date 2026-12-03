@@ -3,25 +3,27 @@
 Board coordinates in mm, origin at the top-left board corner, y down; rotation in
 degrees counter-clockwise (KiCad convention); side "F" (top) or "B" (bottom).
 
-80 x 64 mm: it fits in the case behind the controller (free area about 85 x 87 mm),
-turned so its right edge, with the line out and the USB-C, faces the case's left wall.
+80 x 72 mm: it fits in the case behind the controller, turned so its right edge, with the
+line out and the USB-C, faces the case's left wall. The ZIF socket (3M 228-1277) takes a
+25 x 64 mm column in the middle, its lever end at the top edge (a plain DIP-28 socket fits
+the same holes).
 
   +----------------------------------------------+
-  | JP2 JP3       JP4 J2 +5V  boost   L1  D1      |
-  | J1     filter +-------+ VDD caps   LC         |
-  | (ribbon caps  |  SID  | +5VA   L78L12 78L09   |
-  |  from   R's   | socket| audio  JP1            |
-  |  J4)   U3     |       | RV1          line out J3 ->
-  |        (addr) +-------+ PAM8302               |
-  | J5 buttons  J4 speaker  U2 (data)    USB-C J6 ->
+  |      JP2 C10 +--------+ JP4 J2 +5V  boost L1 D1|
+  |  J1  JP3 C11 | lever  |  VDD/VCC   LC          |
+  | (rib-    C8  |  cam   |  caps FB1  L78L12 78L09|
+  |  bon)    C9  |--------|  audio     JP1         |
+  |    R1-R5 TP1 |  ZIF   |  RV1        line out J3 ->
+  |  C1 C3 U3    | socket |  PAM8302               |
+  |     U2 (data)|        |             USB-C J6 ->
+  | J5 buttons   +--------+  J4 speaker     F2 D2  |
   +----------------------------------------------+
 
-2 layers, GND poured on both. Logic on the left, the SID in the middle, its supplies
-top right and the audio below them: the boost's switch node (L1, D1, U4) stays at the
-top edge, away from the audio path.
+2 layers, GND poured on both. The 595s sit left of the socket: U3's address lines go
+straight across to pins 9-13, U2's data lines run under the socket to pins 15-22.
 """
 BOARD_W = 80.0
-BOARD_H = 64.0
+BOARD_H = 72.0
 CORNER_R = 2.0
 
 NET_CLASSES = [
@@ -33,30 +35,33 @@ NETCLASS_PATTERNS = [("Power", n) for n in ("+5V", "/+5V_EXT", "/+5V_USB", "/VBU
 FULL_GND_PREFIXES = ("U", "J", "C")
 FULL_GND_REFS = ("R15", "R16")    # CC pull-downs beside the USB-C: no room for two thermal spokes
 
-SID = (28.0, 8.0)               # pin 1; pins 1-14 run down at x, 15-28 up at x + 15.24
+SID = (28.0, 25.0)              # ZIF pin 1; pins 1-14 run down at x, 15-28 up at x + 15.24.
+                                # Its body: x - 5.5 .. x + 19.6, y - 23.4 .. y + 40.3 (lever end up)
 PLACE = {
     # ribbon from the controller's J4 (pin 1 at the top) and the button header
     "J1": (7.0, 14.0, 0, "F"),
     "C1": (10.0, 42.0, 90, "F"),
-    "R4": (17.0, 19.0, 0, "F"),              # OE# pull-up
-    "R1": (17.0, 22.0, 0, "F"),              # PHI2 33 ohm
-    "R2": (17.0, 25.0, 0, "F"),              # CS# 33 ohm
-    "R3": (17.0, 28.0, 0, "F"),              # CS# pull-up
-    "TP1": (21.0, 22.0, 0, "F"),
-    "J5": (9.0, 60.0, 90, "F"),
-    # shift registers: U3 (address) beside the socket's A0-A4, U2 (data) below its D0-D7
-    "U3": (20.0, 38.0, 0, "F"), "C3": (15.0, 40.0, 90, "F"),
-    "U2": (36.0, 50.0, 270, "F"), "C2": (42.5, 52.0, 90, "F"),
-    "R5": (24.5, 24.0, 90, "F"),             # RES# pull-down
-    # the SID and its filter caps (pins 1-4 at the top of the left row)
+    "J5": (9.0, 69.5, 90, "F"),
+    # filter caps for pins 1-4, with the 8580 jumpers, in the strip left of the socket
+    "JP2": (15.0, 9.0, 90, "F"), "JP3": (15.0, 13.0, 90, "F"),
+    "C10": (21.0, 10.0, 90, "F"), "C11": (21.0, 14.0, 90, "F"),
+    "C8": (21.0, 18.5, 90, "F"), "C9": (21.0, 22.5, 90, "F"),
+    # PHI2 / CS# series resistors and pull-ups, RES# pull-down
+    "R4": (15.5, 27.5, 0, "F"),              # OE# pull-up
+    "R1": (20.5, 27.5, 0, "F"),              # PHI2 33 ohm
+    "R3": (15.5, 30.5, 0, "F"),              # CS# pull-up
+    "R2": (20.5, 30.5, 0, "F"),              # CS# 33 ohm
+    "TP1": (15.5, 33.6, 0, "F"),
+    "R5": (20.5, 33.5, 0, "F"),              # RES# pull-down
+    # shift registers: U3 (address) beside pins 5-13, U2 (data) below it
+    "C3": (18.5, 36.2, 0, "F"), "U3": (18.5, 43.0, 0, "F"),
+    "C2": (13.0, 55.0, 90, "F"), "U2": (18.5, 55.0, 0, "F"),
+    # the SID in its ZIF socket
     "U1": (*SID, 0, "F"),
-    "C10": (20.5, 9.3, 90, "F"), "C8": (23.5, 9.3, 90, "F"),
-    "C11": (20.5, 14.4, 90, "F"), "C9": (23.5, 14.4, 90, "F"),
-    "JP2": (15.0, 4.0, 90, "F"), "JP3": (21.5, 4.0, 90, "F"),
-    "C4": (47.5, 11.0, 90, "F"), "C5": (51.5, 12.0, 90, "F"),          # VDD (pin 28)
-    "C12": (47.5, 15.0, 90, "F"),                                       # EXT IN (pin 26)
-    "C6": (47.5, 19.0, 90, "F"), "C7": (50.5, 19.0, 90, "F"),          # VCC (pin 25)
-    "FB1": (54.0, 18.5, 90, "F"),
+    "C4": (49.0, 24.5, 90, "F"), "C5": (52.0, 24.0, 90, "F"),          # VDD (pin 28)
+    "C12": (49.0, 29.0, 90, "F"),                                       # EXT IN (pin 26)
+    "C6": (49.0, 33.0, 90, "F"), "C7": (52.0, 33.0, 90, "F"),          # VCC (pin 25)
+    "FB1": (55.0, 33.0, 90, "F"),
     # 5 V in (J2 from the power board, JP4 picks it or the USB-C) and the VDD supply
     "JP4": (51.5, 2.8, 0, "F"),              # 1-2 J2 (pin 1 at the top), 2-3 USB-C
     "J2": (57.0, 4.5, 0, "F"),
@@ -72,12 +77,12 @@ PLACE = {
     "U5": (63.0, 22.0, 0, "F"), "C18": (67.5, 22.0, 90, "F"),
     "U6": (72.5, 22.0, 0, "F"), "C19": (77.5, 22.0, 90, "F"),
     "JP1": (60.0, 28.0, 90, "F"), "TP2": (68.5, 28.0, 0, "F"),
-    # audio; line out and USB-C on the right edge (openings outwards)
-    "R10": (47.5, 24.0, 90, "F"),
-    "C20": (51.0, 26.0, 0, "F"),
-    "R11": (54.0, 29.0, 90, "F"),
-    "R12": (56.0, 32.5, 0, "F"),
-    "TP3": (50.5, 30.0, 0, "F"),
+    # audio: SID_OUT (pin 27) front end beside the VDD caps; line out and USB-C on the right edge
+    "R10": (49.0, 37.5, 90, "F"),
+    "C20": (52.5, 28.5, 0, "F"),
+    "R11": (56.0, 28.5, 90, "F"),
+    "R12": (58.0, 35.5, 0, "F"),
+    "TP3": (55.5, 25.0, 0, "F"),
     "J3": (71.3, 40.0, 180, "F"),
     "RV1": (58.0, 40.0, 0, "F"),
     "R13": (50.0, 46.0, 0, "F"), "C21": (54.0, 46.0, 0, "F"),
@@ -85,7 +90,7 @@ PLACE = {
     "U7": (60.0, 47.5, 0, "F"),
     "C23": (58.0, 53.0, 0, "F"), "C24": (62.0, 53.0, 0, "F"),
     "R6": (50.0, 52.0, 0, "F"),              # AMP_EN pull-down
-    "J4": (32.0, 59.5, 0, "F"),              # speaker
+    "J4": (52.0, 62.0, 0, "F"),              # speaker
     "J6": (75.8, 51.5, 90, "F"),
     "F2": (68.0, 58.5, 90, "F"), "D2": (64.0, 58.5, 90, "F"),
     "R15": (67.5, 52.0, 0, "F"), "R16": (67.5, 54.5, 0, "F"),
@@ -101,15 +106,14 @@ NET_COLORS = [
 ]
 
 # board label on the top silkscreen (gen_pcb LABEL), in a free spot
-LABEL = (50.0, 61.0, 1.3)
-TITLE_AT = (62.0, 33.5)          # bottom title: under the label it ran over J4's pads
+LABEL = (61.0, 68.0, 1.3)
+TITLE_AT = (36.0, 68.5)          # bottom title: under the label it ran into H4
 
 
 def customize(board, ctx):
-    """GND pins of the ICs out to a via before routing (as on the controller): otherwise
-    the pour piece at a pin can end up boxed in by signal tracks, with no room for a
-    stitching via (the PAM8302's pin 7 was, once, fenced in by its own +5V track).
-    Each pin gets a short track 1.65 mm straight out of the package and a via."""
+    """GND pins of the ICs out to a via before routing (as on the controller), so
+    no pour piece at a pin ends up boxed in by signal tracks. Each pin gets a short track
+    1.65 mm straight out of the package and a via."""
     from board import ORIGIN
     pcbnew = ctx.pcbnew
     for ref, num in (("U7", "7"), ("U2", "8"), ("U3", "8")):

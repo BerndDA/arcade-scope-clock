@@ -60,7 +60,7 @@ from parts import *
 
 TITLE = "Arcade scope clock SID sound board"
 REV = "0.1"
-COMMENTS = ["MOS 6581 / 8580 on the controller's J4", "Values and decisions: hardware/sid/tools/design.py"]
+COMMENTS = ["MOS 6581 / 8580 in a ZIF socket, on the controller's J4", "Values and decisions: hardware/sid/tools/design.py"]
 
 # Nets drawn with KiCad power symbols (power:<name>); all others get net labels.
 POWER_NETS = {"GND", "+5V", "+5VA", "+3V3", "+12V", "+9V", "+15V"}
@@ -81,6 +81,7 @@ FP_FB = "Inductor_SMD:L_0805_2012Metric"
 FP_USBC = "Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12"
 FP_FUSE = "Fuse:Fuse_1206_3216Metric"
 FP_SOD123F = "Diode_SMD:D_SOD-123F"
+FP_ZIF28 = "Socket:DIP_Socket-28_W11.9mm_W12.7mm_W15.24mm_W17.78mm_W18.5mm_3M_228-1277-00-0602J"
 
 GROUPS = [
     ("From the controller's J4 (ribbon), buttons out", 4, 6, 40, 66),
@@ -127,7 +128,10 @@ R("R5", "10k", 80, 56, "RES#", "GND")             # SID held in reset while the 
 R("R6", "10k", 86, 56, "AMP_EN", "GND")           # amplifier off likewise
 
 # ---------------------------------------------------------------- SID
-part("U1", "ScopeClock:SID_6581", "6581 / 8580", "Package_DIP:DIP-28_W15.24mm_Socket", 124, 28, {
+# U1's footprint is a 3M Textool 228-1277 ZIF socket (25 x 64 mm with the lever's cam end, which
+# reaches 23 mm past pin 1): lift the lever, drop the chip in, lower it. Its 1.0 mm holes on the
+# same 600 mil grid also take a plain DIP-28 socket instead.
+part("U1", "ScopeClock:SID_6581", "6581 / 8580", FP_ZIF28, 124, 28, {
     "5": "RES#", "6": "PHI2", "7": "GND", "8": "CS#",
     "9": "A0", "10": "A1", "11": "A2", "12": "A3", "13": "A4",
     "15": "D0", "16": "D1", "17": "D2", "18": "D3", "19": "D4", "20": "D5", "21": "D6", "22": "D7",
@@ -272,7 +276,7 @@ BY_REF = {
     'D1': ('C8598', 'B5819W'),
     'FB1': ('C1017', 'GZ2012D601TF'),
     'J3': ('C431535', 'PJ-320D'),
-    'U1': ('', '28-pin DIP socket, 600 mil (15.24 mm), turned pins; the SID goes in it'),
+    'U1': ('', '3M 228-1277-00-0602J ZIF socket, 28-pin, 600 mil; the SID goes in it'),
     'J1': ('', 'Box header 2x8, 2.54 mm (LCSC C2977594)'),
     'J2': ('', 'JST B2B-XH-A (LCSC C158012)'),
     'J6': ('C165948', 'TYPE-C-31-M-12'),
@@ -290,7 +294,8 @@ finish(jlc=JLC, by_ref=BY_REF)
 
 # ---------------------------------------------------------------- order list (tools/order_list.py)
 ORDER_NOTES = {
-    "U1": "28-pin DIP socket, 600 mil, turned pins",
+    "U1": ("ZIF socket 28-pin, 600 mil: 3M Textool 228-1277-00-0602J (a same-size clone works if the "
+           "distance from pin 1 to the lever end is 23 mm or less). Or a plain DIP-28 socket, 600 mil, in the same holes"),
     "C10": "22 nF C0G (NP0) 0805, 50 V, e.g. Samsung CL21C223JBFNNNE; or add an LCSC number in JLC's BOM step",
     "C11": "22 nF C0G (NP0) 0805, 50 V, e.g. Samsung CL21C223JBFNNNE; or add an LCSC number in JLC's BOM step",
 }
