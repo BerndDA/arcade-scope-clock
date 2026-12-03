@@ -61,7 +61,7 @@ Until OE# goes low, the 595 outputs float. The pull-downs then keep the SID in r
   - The Pico's VBUS only has power when its own USB is plugged in. VSYS sits behind the controller's D1 at about 4.7 V, which is below the 6581's 4.75 V minimum.
 - **Current:** about 0.5 A at full volume (SID 0.1 A, boost 0.15 A, amplifier up to 0.3 A). On J2 this adds to the rest on the power board's 1.1 A polyfuse; if it trips, turn RV1 down or switch to USB-C.
 - **Speaker:** 8 Ω, 1–2 W, about 40 mm, on J4. Its magnet bends the DG7-32's beam, so keep it away from the tube, and above all from the electron gun at the end of the neck.
-  - **Where:** flat under the top plate in the case's right rear corner, between the tube board and the right wall. It points up and plays through a hole pattern in the clear plate, with its magnet facing down. That's about 15 cm from the gun.
+  - **Where:** flat under the top plate in the case's left rear corner, between the power board and the left wall, just behind this board. It points up and plays through a hole pattern in the clear plate, with its magnet facing down. That's about 13 cm from the gun. The case has the grille, and the openings for the line out and the USB-C in the left wall.
   - **Never directly under the tube:** a magnet's field is twice as strong along its axis as to the side, so a speaker there would aim its field at the beam.
   - **If the picture still moves:** glue a bucking magnet to the back of the speaker magnet, with like poles facing so the two repel, or put a steel cup over it.
   - **Test before mounting:** play a loud low tone and bring the speaker slowly toward the tube while watching the circles. Twist the two speaker wires together.

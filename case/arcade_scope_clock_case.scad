@@ -78,6 +78,10 @@ SW_HOLE = 12.2;          // power switch: a 2-pole mains toggle with an M12 bush
 BNC_HOLE = 9.8;
 USB_C_CUT = [13, 8];     // USB-C plug overmold
 PICO_USB_CUT = [12, 8];  // micro-USB plug overmold
+JACK_HOLE = 7;           // 3.5 mm plug (SID line out)
+SID_USB_C_CUT = [12, 8]; // SID board USB-C: 1 mm narrower, for a 1.75 mm web to the jack hole
+SPK_HOLE = 3;            // speaker grille in the top plate: 3 mm holes on a 5 mm hexagonal grid
+SPK_PITCH = 5;
 FONT = "Arial:style=Bold";
 FINGERS = 5;             // acrylic base: finger joints per wall corner
 JOINT_TAB = 20;          // acrylic base: tabs into the floor (and the plate)
@@ -181,8 +185,13 @@ function front_labels() = [["ARCADE SCOPE CLOCK", NAME_X, FRONT_Z, 5.2],
                            ["SET", ENC_X, FRONT_Z - 13, 3.2], ["POWER", SW_X, FRONT_Z - 13, 3.2]];
 function right_holes() = [for (b = BNC) [b[1], BOARD_Z + b[2], "round", BNC_HOLE]];
 function right_labels() = [for (b = BNC) [b[0], b[1], BOARD_Z + b[2] + 11, 5]];
-function left_holes() = [[-PICO_USB[0], BOARD_Z + PICO_USB[1], "slot", PICO_USB_CUT]];
-function left_labels() = [["USB", -PICO_USB[0], BOARD_Z + PICO_USB[1] + PICO_USB_CUT[1] / 2 + 5, 4.5]];
+// left: the Pico's micro-USB; the SID board's line out and USB-C (5 V)
+function left_holes() = [[-PICO_USB[0], BOARD_Z + PICO_USB[1], "slot", PICO_USB_CUT],
+                         [-SID_JACK[0], BOARD_Z + SID_JACK[1], "round", JACK_HOLE],
+                         [-SID_USB_C[0], BOARD_Z + SID_USB_C[1], "slot", SID_USB_C_CUT]];
+function left_labels() = [["USB", -PICO_USB[0], BOARD_Z + PICO_USB[1] + PICO_USB_CUT[1] / 2 + 5, 4.5],
+                          ["AUDIO", -SID_JACK[0] + 3, BOARD_Z + SID_JACK[1] + USB_C_CUT[1] / 2 + 5, 3.6],
+                          ["5V", -SID_USB_C[0] - 3, BOARD_Z + SID_USB_C[1] + USB_C_CUT[1] / 2 + 5, 3.6]];
 // back: both USB-C inputs (power board 5 V, tube board 15 V), vent slots between and beside them
 function back_holes() = concat([for (u = [USB_C, TB_USB_C]) [-u[0], BOARD_Z + u[1], "slot", USB_C_CUT]],
                                [for (x = [-12 : 8 : 92]) if (abs(x - USB_C[0]) > 12 && abs(x - TB_USB_C[0]) > 12)
@@ -262,10 +271,21 @@ module top_plate_2d() {
         if (ACRYLIC_BASE) wall_tab_slots();
         for (c = CORNERS) translate(c) circle(d = M3);
         translate(GROMMET) circle(d = 12);                       // rubber grommet for the socket wires
+        speaker_grille_2d();
         for (s = SADDLES) for (x = saddle_tabs(s[1]))            // saddle tabs
             translate([x, s[0]]) square([TAB_L + 0.3, SADDLE_T + 0.3], center = true);
         for (sx = [-1, 1], y = cap_tabs())                       // HV cap side tabs
             translate([sx * (CAP_W / 2 - CAP_T / 2), y]) square([CAP_T + 0.3, 15.3], center = true);
+    }
+}
+
+// SID speaker under the plate, facing up: holes inside the cone's diameter (0.8 x the speaker)
+module speaker_grille_2d() {
+    r = SPEAKER[2] * 0.4 - SPK_HOLE / 2;
+    n = ceil(r / SPK_PITCH) + 1;
+    for (i = [-n : n], j = [-n : n]) {
+        p = [(i + (j % 2) / 2) * SPK_PITCH, j * SPK_PITCH * sqrt(3) / 2];
+        if (norm(p) <= r) translate([SPEAKER[0] + p[0], SPEAKER[1] + p[1]]) circle(d = SPK_HOLE, $fn = 24);
     }
 }
 
@@ -358,7 +378,7 @@ module tube() {
 
 module boards() {
     cols = [["controller", [0.15, 0.3, 0.65]], ["power", [0.65, 0.4, 0.1]],
-            ["circle-generator", [0.1, 0.45, 0.2]], ["tube-board", [0.6, 0.1, 0.08]]];
+            ["circle-generator", [0.1, 0.45, 0.2]], ["tube-board", [0.6, 0.1, 0.08]], ["sid", [0.45, 0.1, 0.5]]];
     for (b = BOARDS) color(cols[search([b[0]], cols)[0]][1])
         translate([b[1], b[2], BOARD_Z]) cube([b[3] - b[1], b[4] - b[2], 1.6]);
     color([0.8, 0.8, 0.8]) for (b = BNC)                     // BNC barrels
