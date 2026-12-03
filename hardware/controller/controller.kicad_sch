@@ -4660,7 +4660,7 @@
 		(fill (type none))
 		(uuid "968168a3-372f-5498-bf3a-3aaae3172bad")
 	)
-	(text "Pico 2 W (socketed)"
+	(text "Pico 2 W (soldered)"
 		(exclude_from_sim no)
 		(at 11.684 24.384 0)
 		(effects (font (size 2.2 2.2) (thickness 0.44) (bold yes)) (justify left bottom))

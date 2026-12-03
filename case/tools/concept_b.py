@@ -294,6 +294,44 @@ def grab(label):
 
 
 # ---------------------------------------------------------------- the three real boards
+def at(board, xy):
+    """Board coordinates (mm from the left edge, y down from the top edge) to scene."""
+    wx, wy, turn = PLACE[board]
+    w_, h_ = CONN[board]["w"], CONN[board]["h"]
+    u, v = xy[0], h_ - xy[1]
+    x, y = {0: (wx + u, wy + v), 180: (wx + w_ - u, wy + h_ - v), 90: (wx + h_ - v, wy + u), -90: (wx + v, wy + w_ - u)}[turn]
+    return Vector((x, y, BOARD_Z))
+
+
+def pad(board, ref, num):
+    return at(board, CONN[board]["connectors"][ref]["pads"][num])
+
+
+def part(board, ref):
+    return at(board, CONN[board]["parts"][ref])
+
+
+def usb_receptacle(board):
+    """KiCad has no model for the HRO TYPE-C-31-M-12 (J1): its shell, 8.94 x 3.26 mm, 7.35 deep,
+    the mouth 1 mm past the board edge it faces."""
+    if "J1" not in CONN[board]["parts"]:
+        return
+    pads_ = CONN[board].get("connectors", {}).get("J1", {}).get("pads")
+    c = sum((at(board, p) for p in pads_.values()), Vector()) / len(pads_) if pads_ else part(board, "J1")
+    wx, wy, turn = PLACE[board]
+    dx, dy = (CONN[board]["w"], CONN[board]["h"]) if turn in (0, 180) else (CONN[board]["h"], CONN[board]["w"])
+    edge = min((c.x - wx, "left"), (wx + dx - c.x, "right"), (c.y - wy, "front"), (wy + dy - c.y, "back"))[1]
+    z0, z1, hw, d = BOARD_Z + 1.6, BOARD_Z + 1.6 + 3.26, 4.47, 7.35
+    if edge in ("back", "front"):
+        e = wy + dy + 1.0 if edge == "back" else wy - 1.0
+        ya, yb = (e - d, e) if edge == "back" else (e, e + d)
+        box(c.x - hw, ya, z0, c.x + hw, yb, z1, M["nickel"], bevel=0.8, name="usb_c_receptacle")
+    else:
+        e = wx + dx + 1.0 if edge == "right" else wx - 1.0
+        xa, xb = (e - d, e) if edge == "right" else (e, e + d)
+        box(xa, c.y - hw, z0, xb, c.y + hw, z1, M["nickel"], bevel=0.8, name="usb_c_receptacle")
+
+
 verts = {}
 for name, (wx, wy, turn) in PLACE.items():
     before = set(bpy.data.objects)
@@ -324,6 +362,8 @@ for name, (wx, wy, turn) in PLACE.items():
     w_, h_ = CONN[name]["w"], CONN[name]["h"]
     holder.location = {0: (wx, wy, BOARD_Z), 180: (wx + w_, wy + h_, BOARD_Z), 90: (wx + h_, wy, BOARD_Z), -90: (wx, wy + w_, BOARD_Z)}[turn]
     holder.rotation_euler = (0, 0, math.radians(turn))
+    if name in ("power", "tube-board"):
+        usb_receptacle(name)
     grab({"controller": "Controller", "power": "Power board", "circle-generator": "Circle generator",
           "tube-board": "Tube board"}[name])
     bpy.context.view_layer.update()
@@ -335,23 +375,6 @@ for name, (wx, wy, turn) in PLACE.items():
             mw = np.array(o.matrix_world)
             chunks.append(co.reshape(-1, 3) @ mw[:3, :3].T + mw[:3, 3])
     verts[name] = np.vstack(chunks)
-
-
-def at(board, xy):
-    """Board coordinates (mm from the left edge, y down from the top edge) to scene."""
-    wx, wy, turn = PLACE[board]
-    w_, h_ = CONN[board]["w"], CONN[board]["h"]
-    u, v = xy[0], h_ - xy[1]
-    x, y = {0: (wx + u, wy + v), 180: (wx + w_ - u, wy + h_ - v), 90: (wx + h_ - v, wy + u), -90: (wx + v, wy + w_ - u)}[turn]
-    return Vector((x, y, BOARD_Z))
-
-
-def pad(board, ref, num):
-    return at(board, CONN[board]["connectors"][ref]["pads"][num])
-
-
-def part(board, ref):
-    return at(board, CONN[board]["parts"][ref])
 
 
 def top(board, xy, r=3.0):
@@ -464,8 +487,14 @@ if REAL_TB and not ACR:
     usb_socket("tube-board", "15V")
 # the Pico's micro-USB (for firmware), where it ends up next to the left wall
 pico_usb = at("controller", (18.89, 61.5))
+# its top: the receptacle's flat top has only corner vertices, so look in a window as wide as the plug
+_v = verts["controller"]
+_sel = _v[(abs(_v[:, 0] - pico_usb.x) < 6) & (abs(_v[:, 1] - pico_usb.y) < 6)]
+pico_usb_z = float(_sel[:, 2].max()) - 1.35          # centre: half the receptacle's 2.7 mm below its top
+print(f"wrote check: Pico micro-USB centre {pico_usb_z - BOARD_Z:.2f} mm above the controller's underside "
+      f"(case_layout.py PICO_USB_AXIS: the case hole)")
 if pico_usb.x - BASE_X0 < 12 and not ACR:
-    pz = top("controller", pico_usb, 2.5) - 1.5
+    pz = pico_usb_z
     box(BASE_X0 - 0.3, pico_usb.y - 5.5, pz - 2.6, BASE_X0 + 0.5, pico_usb.y + 5.5, pz + 2.6, M["plug"], bevel=1.2)
     box(BASE_X0 - 0.4, pico_usb.y - 4.0, pz - 1.4, BASE_X0 + 0.5, pico_usb.y + 4.0, pz + 1.4, M["nickel"], bevel=0.6)
     text("USB", (BASE_X0 - 0.05, pico_usb.y, pz + 9), 4.0, M["silk"], rot=(math.radians(90), 0, math.radians(-90)), bold=True, depth=0.15)
