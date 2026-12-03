@@ -6,7 +6,8 @@
 Copper layers from placement.COPPER_LAYERS (default 2). Gerbers follow JLC's KiCad
 recommendations (no X2, Protel extensions, solder mask subtracted from silkscreen);
 drill is one Excellon file in mm. The BOM and CPL list only the parts JLC assembles:
-everything with an LCSC number that isn't DNP. The rest is listed as hand-soldered.
+everything with an LCSC number that isn't DNP. The rest is listed as hand-soldered, and
+order_list.py writes fab/<board>-order.md: what to order besides the JLC assembly.
 """
 import collections
 import csv
@@ -19,6 +20,7 @@ import tempfile
 import zipfile
 
 import board
+import order_list
 
 B, _ = board.parse()
 design = B.design
@@ -112,6 +114,7 @@ def main():
     print("hand-soldered:", ", ".join(p["ref"] for p in design.PARTS
                                       if p["ref"] not in placed and p["in_bom"] and not p["dnp"]
                                       and any(p["nets"].values())))      # not mounting holes
+    order_list.write(B)
 
 
 if __name__ == "__main__":

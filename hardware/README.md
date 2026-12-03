@@ -9,7 +9,7 @@ hardware/<board>/
   tools/design.py       the circuit as data: parts, pin -> net, sheet positions (source of truth)
   tools/placement.py    outline, part placement, board options, optional customize() hook
   <board>.kicad_sch / .kicad_pcb / .kicad_pro    generated, then refined in KiCad
-  fab/                  Gerbers, BOM, CPL for JLCPCB
+  fab/                  Gerbers, BOM, CPL for JLCPCB; <board>-order.md: what else to order
 ```
 
 The board name is the folder name. `design.py` starts with `from parts import *` (helpers in [tools/parts.py](tools/parts.py)) and ends with `finish(...)`. The shared folder is on the import path when the scripts run.
@@ -26,7 +26,8 @@ The board name is the folder name. `design.py` starts with `from parts import *`
 | PCB | `$KPY hardware/tools/gen_pcb.py hardware/<board>` | Outline, footprints with nets, zones, keepouts, net classes and JLCPCB rules. Refuses to overwrite a routed board (`--force`) |
 | Placement picture | `$KPY hardware/tools/render_placement.py hardware/<board>` | Courtyards, blocks, keepouts and ratsnest before routing (needs `rsvg-convert`) |
 | Route | `python3 hardware/tools/route.py hardware/<board>` | Freerouting with several strategies, then `stitch.py` (GND vias) and DRC; keeps the best result |
-| Fab | `python3 hardware/tools/export_fab.py hardware/<board>` | Gerbers + drill (zipped), BOM and CPL in `fab/` |
+| Fab | `python3 hardware/tools/export_fab.py hardware/<board>` | Gerbers + drill (zipped), BOM and CPL in `fab/`, and the order list below |
+| Order list | `python3 hardware/tools/order_list.py hardware/<board>` | `fab/<board>-order.md`: the hand-fitted parts and everything off the board (cables, housings, the tube), from `design.py` (`ORDER_NOTES`, `ORDER_EXTRAS`). No KiCad needed |
 | Pictures | `hardware/tools/render_png.sh hardware/<board>` | Schematic PNG and 3D top/bottom renders (needs `pdftoppm`) |
 | System model | `hardware/tools/render_system.sh` | All three boards with cables and an oscilloscope as `arcade-scope-clock.glb` (Draco-compressed, about 5 MB; `pcb-viewer.html` has the decoder built in); `png <file>` renders a preview still. Needs Blender |
 

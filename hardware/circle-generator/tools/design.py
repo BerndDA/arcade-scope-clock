@@ -362,3 +362,10 @@ BY_REF = {
     'JP1': ('', '1x3 pin header 2.54 + jumper'),
 }
 finish(jlc=JLC, by_ref=BY_REF)
+
+# ---------------------------------------------------------------- order list (tools/order_list.py)
+ORDER_EXTRAS = [
+    (2, "IDC socket 2×5, 2.54 mm, for 1.27 mm ribbon", "", "Ribbon J6 to the tube board's J2"),
+    ("~15 cm", "Flat ribbon cable, 10-way, 1.27 mm", "", "Ribbon J6 to the tube board's J2"),
+    (3, "BNC–BNC cable", "only with an oscilloscope as the display", "X, Y, Z to the scope"),
+]

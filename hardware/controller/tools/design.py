@@ -203,3 +203,17 @@ BY_REF = {
     'D1': ('C8598', 'B5819W'),
 }
 finish(jlc=JLC, by_ref=BY_REF)
+
+# ---------------------------------------------------------------- order list (tools/order_list.py)
+ORDER_NOTES = {
+    "J1": "2x10 box header 2.54 (LCSC C160781)",     # the same as the circle generator's J2
+}
+ORDER_EXTRAS = [
+    (2, "Pin header 1×20, 2.54 mm, male", "only if the Pico comes without headers fitted",
+     "Pico 2 W, soldered flat onto the board"),
+    (2, "IDC socket 2×10, 2.54 mm, for 1.27 mm ribbon", "", "Ribbon to the circle generator's J2"),
+    ("~15 cm", "Flat ribbon cable, 20-way, 1.27 mm", "", "Ribbon to the circle generator's J2"),
+    (1, "Rotary encoder with push switch", "not chosen yet (the case has an M7 hole)", "Settings, front panel"),
+    (1, "Knob for the encoder", "", "Front panel"),
+    (1, "Dupont housing 1×4, 2.54 mm, + 4 crimp contacts, 4 stranded wires", "", "Encoder to J2"),
+]
