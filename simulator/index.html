@@ -1260,7 +1260,7 @@ function harmonic(c, n, pw) {
 }
 function sceneSound(dl, dt) {
   const v = audio.viz;
-  if (!audio.on || !v) { dl.text('SID', 0, .3, .32); dl.text('SOUND OFF', 0, -.12, .11); dl.text('PRESS ENABLE SOUND', 0, -.36, .08); return; }
+  if (!audio.on || !v) { dl.text('SID', 0, .3, .32); dl.text('SOUND OFF', 0, -.12, .11); dl.text(S.sound ? 'CLICK TO START SOUND' : 'PRESS ENABLE SOUND', 0, -.36, .08); return; }
   const r = v.regs, vol = (r[0x18] & 15) / 15, info = audio.info || {};
   if (info.mode === 'tune') { dl.text(cleanText(info.name).slice(0, 22), 0, .9, .08); dl.text(cleanText(info.author).slice(0, 26), 0, .78, .06); }
   else dl.text(v.mode === 'driver' ? 'CLOCK SOUND DRIVER' : 'SID IDLE', 0, .86, .09);
@@ -1320,17 +1320,34 @@ const S = {
   scene: 'digital', display: 'tube', speed: 1, drift: true, h12: false,
   bright: 1, focus: 1.3, bloom: .7, persist: .025,
   quad: 0, dxy: 0, h3db: -44, blank: 0, leak: 0,
-  chip: '6581', vol: .7, chimeQ: true, gameSnd: true,
+  chip: '6581', vol: .7, chimeQ: true, gameSnd: true, sound: false,
 };
 const HW_DEFAULTS = { quad: 0, dxy: 0, h3db: -44, blank: 0, leak: 0 };
-// Start options from the URL, e.g. index.html#scene=analog&display=scope
+const S_DEFAULTS = { ...S };
+// Settings live in the URL, e.g. index.html#scene=analog&display=scope: reload or bookmark to come back
 for (const [k, v] of new URLSearchParams(location.hash.slice(1))) {
   if (!(k in S)) continue;
-  S[k] = typeof S[k] === 'number' ? +v : typeof S[k] === 'boolean' ? v === '1' || v === 'true' : v;
+  if (typeof S[k] === 'number') { if (v !== '' && isFinite(+v)) S[k] = +v; }
+  else S[k] = typeof S[k] === 'boolean' ? v === '1' || v === 'true' : v;
 }
+let lastHash = null;
+function saveHash() {
+  const q = new URLSearchParams();
+  for (const k of Object.keys(S)) {
+    let v = S[k];
+    if (v === S_DEFAULTS[k]) continue;
+    q.set(k, typeof v === 'boolean' ? (v ? '1' : '0') : typeof v === 'number' ? String(+v.toPrecision(4)) : v);
+  }
+  const h = q.toString();
+  if (h !== lastHash) { lastHash = h; history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); }
+}
+addEventListener('hashchange', () => location.reload());   // a pasted link in the same tab
+for (const ev of ['input', 'change', 'click']) document.getElementById('panel').addEventListener(ev, () => setTimeout(saveHash, 0));
 document.getElementById('speed').value = String(S.speed);
 document.getElementById('drift').checked = S.drift;
 document.getElementById('h12').checked = S.h12;
+document.getElementById('chimeQ').checked = S.chimeQ;
+document.getElementById('gameSnd').checked = S.gameSnd;
 document.getElementById('gamehelp').hidden = S.scene !== 'game';
 document.getElementById('runnerhelp').hidden = S.scene !== 'runner';
 const SLIDERS = {
@@ -1402,7 +1419,10 @@ document.getElementById('gameSnd').onchange = e => S.gameSnd = e.target.checked;
 // ---------------------------------------------------------------------------
 const audio = { ctx: null, node: null, on: false, viz: null, info: null, sentVol: -1, sentChip: '' };
 const sidInfo = document.getElementById('sidInfo'), sndOn = document.getElementById('sndOn');
-function syncSnd() { sndOn.classList.toggle('on', audio.on); sndOn.textContent = audio.on ? 'Sound on (click to mute)' : 'Enable sound'; }
+function syncSnd() {
+  sndOn.classList.toggle('on', audio.on);
+  sndOn.textContent = audio.on ? 'Sound on (click to mute)' : S.sound ? 'Sound: click anywhere to start' : 'Enable sound';
+}
 async function ensureAudio() {
   try {
     if (!audio.ctx) {
@@ -1452,11 +1472,24 @@ function onAudioMsg(m) {
   }
 }
 sndOn.onclick = async () => {
-  if (audio.on) { audio.ctx.suspend(); return; }
+  if (audio.on) { audio.ctx.suspend(); S.sound = false; syncSnd(); saveHash(); return; }
+  S.sound = true; saveHash();
   await ensureAudio();
 };
+// Sound was on when the link was saved: browsers only allow audio after a click or key press, so start at the first one
+if (S.sound) {
+  ensureAudio();
+  syncSnd();
+  const start = e => {
+    if (e.target === sndOn) return;   // the button handles its own click
+    if (audio.ctx && audio.ctx.state !== 'running') audio.ctx.resume();
+    removeEventListener('pointerdown', start, true); removeEventListener('keydown', start, true);
+  };
+  addEventListener('pointerdown', start, true); addEventListener('keydown', start, true);
+}
 const hour12 = d => d.getHours() % 12 || 12;
 document.querySelectorAll('[data-snd]').forEach(b => b.onclick = async () => {
+  S.sound = true;
   if (!await ensureAudio()) return;
   const k = b.dataset.snd;
   if (k === 'demo') { sidCmd({ cmd: 'demo' }); setScene('sound'); }
@@ -1464,7 +1497,9 @@ document.querySelectorAll('[data-snd]').forEach(b => b.onclick = async () => {
   else sidCmd({ cmd: 'chime', kind: k, hour: hour12(new Date()) });
 });
 async function loadSid(file) {
-  if (!file || !await ensureAudio()) return;
+  if (!file) return;
+  S.sound = true;
+  if (!await ensureAudio()) return;
   const buf = await file.arrayBuffer();
   sidCmd({ cmd: 'load', data: buf }, [buf]);
   setScene('sound');
@@ -1860,6 +1895,7 @@ function frame(now) {
   imp.quad = S.quad * Math.PI / 180; imp.dxy = S.dxy * Math.PI / 180;
   imp.h3 = Math.pow(10, S.h3db / 20); imp.beta = S.blank * Math.PI / 180; imp.leak = S.leak;
   audioFrame();
+  if (now - statT > 250) saveHash();
   segCount = 0;
   let decay, G = S.bright * .033 * view.unit * (S.focus * view.unit / 250), head = null;
   if (S.speed >= 1) {
