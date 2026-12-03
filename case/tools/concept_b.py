@@ -17,7 +17,8 @@ The boards are the real KiCad models. In the long variant all four are placed as
 case/case_layout.scad (tube board and power board side by side behind the circle generator,
 both turned so their USB-C sockets go through the back wall); the
 wide variant still has a 120 x 90 mm tube board stand-in. The CRT has the DG7-32's datasheet
-sizes (71 mm face, 159 mm long). Scene units are mm, x right, y back, z up.
+sizes (71 mm face, 159 mm long) and shows the vector game from the system model; the Bluetooth
+gamepad lies on the table in front. Scene units are mm, x right, y back, z up.
 """
 import json
 import math
@@ -41,12 +42,12 @@ V = {
     "wide": dict(place={"controller": (-119.0, 3.0, 0), "power": (-119.0, 80.0, 0), "circle-generator": (-22.0, 0.0, 0)},
                  x0=-126.0, y0=-8.0, y1=189.0, tb=(-58.0, 92.0, 0, (108.0, 10.0), 0.0), face_y=-30.0,
                  enc_x=-62.0, led_x=-100.0, name_x=72.0, out="concept-b",
-                 front=((-430, -560, 330), (5, 70, 55), 70), inside=((-200, -330, 640), (0, 85, 5), 58)),
+                 front=((-430, -560, 330), (5, 55, 35), 60), inside=((-200, -330, 640), (0, 85, 5), 58)),
     "long": dict(place={"controller": (-101.0, 4.0, -90), "power": (-63.1, 173.0, -90), "circle-generator": (-37.0, 2.0, 0),
                         "tube-board": (-20.0, 105.0, -90)},            # as in case_layout.py
                  x0=None, y0=-6.0, y1=241.0, tb=(-20.0, 105.0, 90, (16.0, 6.0), 8.0), face_y=-12.0,
                  enc_x=-55.0, led_x=-72.0, sw_x=-90.0, name_x=64.0, out="concept-b-long",
-                 front=((-470, -520, 340), (0, 100, 55), 70), inside=((-230, -300, 680), (0, 112, 5), 56)),
+                 front=((-470, -520, 340), (-5, 80, 30), 60), inside=((-230, -300, 680), (0, 112, 5), 56)),
 }
 V["acrylic"] = dict(V["long"], out="acrylic-case", floor=5.0, wall=5.0, base_h=53.0, front_z=28.5)
 V = V[VARIANT]
@@ -68,6 +69,7 @@ REAL_TB = "tube-board" in PLACE          # long: the routed tube board; wide: th
 FACE_R, NECK_R, RIM_L, FUNNEL_L, NECK_L = 35.5, 19.0, 10.0, 55.0, 76.0
 TUBE_Z = BASE_H + 14.0 + FACE_R          # tube axis: plate + saddle + face radius
 GROMMET_XY = (-4.0, 167.0)               # case/case_layout.scad (long variant)
+PAD_AT, PAD_TURN = (-75.0, BASE_Y0 - 72.0, -4.0), -22.0     # gamepad on the table (floor at z = -4)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -675,43 +677,47 @@ if REAL_TB:                               # JST XH housings on the tube board
 
 grab("Tube socket wires")
 
-# clock on the phosphor (10:10:32), slightly in front of the screen layer
+# a vector game on the phosphor, slightly in front of the screen layer: the scene on the scope in
+# the system model (hardware/tools/render_system.py), scaled into the round face. Rings (orbits),
+# lines and short arcs, as the circle generator draws them: a ship firing at drifting rings,
+# sparks where one was hit, the score and the ships left.
 SY = fy + 3.1
+GK = 0.42                                              # scope screen mm -> tube face mm
 
 
 def pt(u, v):
-    return (X + u, SY, tz_ + v)
+    return (X + GK * u, SY, tz_ + GK * v)
 
 
-traces = []
-for i in range(60):
-    a = math.pi / 2 - i * math.pi / 30
-    r0 = 26.5 if i % 15 == 0 else (28.5 if i % 5 == 0 else 30.0)
-    traces.append([pt(r0 * math.cos(a), r0 * math.sin(a)), pt(31 * math.cos(a), 31 * math.sin(a))])
-traces.append([pt(33 * math.cos(t * math.pi / 48), 33 * math.sin(t * math.pi / 48)) for t in range(97)])
+def ring(u, v, rad, n=48):
+    return [pt(u + rad * math.cos(2 * math.pi * k / n), v + rad * math.sin(2 * math.pi * k / n)) for k in range(n + 1)]
 
 
-def hand(angle, length, width):
-    a = math.pi / 2 - angle
+def rot(pts, a, du, dv, k=1.0):
     c, s_ = math.cos(a), math.sin(a)
-    n = (-s_, c)
-    return [pt(0, 0), pt(length * 0.22 * c + width * n[0], length * 0.22 * s_ + width * n[1]), pt(length * c, length * s_),
-            pt(length * 0.22 * c - width * n[0], length * 0.22 * s_ - width * n[1]), pt(0, 0)]
+    return [(du + k * (x * c - y * s_), dv + k * (x * s_ + y * c)) for x, y in pts]
 
 
-traces.append(hand(2 * math.pi * (10 + 10 / 60) / 12, 16, 2.2))
-traces.append(hand(2 * math.pi * 10.5 / 60, 24, 1.7))
-sa = 2 * math.pi * 32 / 60
-traces.append([pt(-6 * math.sin(sa), -6 * math.cos(sa)), pt(27 * math.sin(sa), 27 * math.cos(sa))])
-traces.append([pt(1.3 * math.cos(t * math.pi / 8), 1.3 * math.sin(t * math.pi / 8)) for t in range(17)])
-curve_obj("clock", traces, 0.32, M["trace"])
+SHIP = [(0, 6), (-4, -4), (0, -1.5), (4, -4), (0, 6)]
+traces = [[pt(*q) for q in rot(SHIP, math.radians(-35), -30, -18)]]
+traces += [ring(u, v, rad) for u, v, rad in ((24, 16, 10), (40, -18, 6), (-38, 22, 5), (8, -32, 4), (47, 30, 3), (24, 16, 4))]
+for t in (0.25, 0.45, 0.65):                           # shots from the ship towards the big ring
+    traces.append(ring(-26 + t * 44, -13 + t * 25, 0.9, n=12))
+for k in range(8):                                     # sparks: a ring just hit
+    a = 2 * math.pi * k / 8 + 0.3
+    traces.append([pt(-8 + 3.5 * math.cos(a), 34 + 3.5 * math.sin(a)), pt(-8 + 7 * math.cos(a), 34 + 7 * math.sin(a))])
+for i in range(3):                                     # ships left
+    traces.append([pt(*q) for q in rot(SHIP, 0, 30 + 8 * i, 44, 0.6)])
+traces.append([pt(u, v) for u, v in ((-62, -40), (-40, -37), (-25, -40), (-5, -36), (15, -39), (35, -36), (62, -39))])
+curve_obj("vector_game", traces, 0.3, M["trace"])
+text("0420", pt(-24, 44), 3.4, M["trace"], depth=0.05)
 glow = bpy.data.lights.new("phosphor_glow", "POINT")
 glow.color, glow.energy, glow.shadow_soft_size = (0.35, 1.0, 0.45), 6000, 20
 gl = bpy.data.objects.new("phosphor_glow", glow)
 scene.collection.objects.link(gl)
 gl.location = P(fy - 10)
 
-grab("Clock on the screen")
+grab("Vector game on the screen")
 
 # ---------------------------------------------------------------- saddles, strap, HV cap
 
@@ -876,6 +882,27 @@ for k in range(4):
 
 grab("Encoder cable")
 
+# ---------------------------------------------------------------- Bluetooth gamepad (not wired)
+# as in the system model: on the table in front of the case, turned a little towards the viewer
+M["pad"] = mat("gamepad", (0.13, 0.13, 0.15), rough=0.45)
+M["dpad"] = mat("dpad", (0.05, 0.05, 0.06), rough=0.4)
+M["btn_a"] = mat("button_a", (0.75, 0.08, 0.06), rough=0.3)
+M["btn_b"] = mat("button_b", (0.08, 0.2, 0.75), rough=0.3)
+GX, GY, GR = 36.0, -2.0, 22.0                          # grip centres (x = +-GX) and radius
+box(-GX, -22, 0, GX, 22, 14, M["pad"], bevel=6, name="pad_body")
+for gx in (-GX, GX):
+    cyl((gx, GY, 0.5), (gx, GY, 13.5), GR, M["pad"], name="pad_grip")
+box(-GX - 12, GY - 4, 14, -GX + 12, GY + 4, 17, M["dpad"], bevel=0.8, name="dpad_h")      # cross centred on the left grip
+box(-GX - 4, GY - 12, 14, -GX + 4, GY + 12, 17, M["dpad"], bevel=0.8, name="dpad_v")
+cyl((GX - 5.5, GY - 5.5, 13), (GX - 5.5, GY - 5.5, 17), 5.0, M["btn_a"], name="button_a")  # A and B centred on the right grip
+cyl((GX + 5.5, GY + 5.5, 13), (GX + 5.5, GY + 5.5, 17), 5.0, M["btn_b"], name="button_b")
+cyl((0, 12, 14), (0, 12, 14.6), 1.6, M["led"], verts=16, name="pad_led")
+grab("Bluetooth gamepad")
+pad_group = GROUPS[-1]
+pad_group.location = PAD_AT
+pad_group.rotation_euler = (0, 0, math.radians(PAD_TURN))
+bpy.context.view_layer.update()
+
 # ---------------------------------------------------------------- GLB (GLB=1): the model for the viewer
 if os.environ.get("GLB"):
     # modifiers (booleans, bevels, shells), curves and text become plain meshes, then the
@@ -979,4 +1006,4 @@ only = os.environ.get("VIEW", "")
 if only in ("", "front"):
     shoot(V["out"], *V["front"])
 if only in ("", "inside"):
-    shoot(V["out"] + "-inside", *V["inside"], hide=[plate] + plate_screws)
+    shoot(V["out"] + "-inside", *V["inside"], hide=[plate] + plate_screws + list(pad_group.children))   # the pad would only show its edge
