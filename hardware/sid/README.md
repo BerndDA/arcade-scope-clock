@@ -19,7 +19,37 @@ The circuit as data, with every value and the reason for it: [tools/design.py](t
 | Filter capacitors | 470 pF C0G; 22 nF more through JP2 and JP3 | Fit JP2 and JP3 for an 8580 |
 | Audio | 1 kΩ source resistor, 10 µF coupling | Line out on a 3.5 mm jack (J3), mono on both channels |
 | Speaker amplifier | PAM8302 class-D, about 1 W into 8 Ω | Speaker on J4; RV1 sets the maximum level |
-| Buttons | J5 | GP0, GP1, GP9 and GP13, which the ribbon takes off the controller's J4 |
+| Free GPIOs | J5 | GP0, GP1, GP9 and GP13 passed through: the ribbon covers the controller's whole J4, so they come out here |
+
+## Connections
+
+Every connector and jumper on the board. "Controller J4" is the pin at the other end of the ribbon, pin 1 to pin 1.
+
+| On this board | Pin | Signal | Goes to / setting |
+| --- | --- | --- | --- |
+| **J1** ribbon, 2×8 box header | 1, 15 | +3V3 | Controller J4 pins 1, 15: the Pico's 3.3 V, for the 595s and J5 |
+| | 2, 10, 14, 16 | GND | Controller J4: the logic ground (also for the 5 V from J6) |
+| | 3, 4, 5, 6 | GP0, GP1, GP9, GP13 | Not used here: passed through to J5 |
+| | 7 | PHI2 (GP20) | SID clock, 1 MHz from a PWM slice (150 MHz ÷ 150), through 33 Ω |
+| | 8 | CS# (GP21) | SID chip select, through 33 Ω, pulled high on the board |
+| | 9 | OE# (GP22) | Output enable of both 595s, pulled high on the board |
+| | 11 | SCK (GP26) | SPI1 clock to both 595s |
+| | 12 | SER (GP27) | SPI1 TX into U2, the first 595 in the chain |
+| | 13 | RCLK (GP28) | Latch of both 595s |
+| **J5** free GPIOs, 1×6 pin header | 1 | +3V3 | For buttons or pull-ups |
+| | 2, 3 | GP0, GP1 | Buttons, or the Pico's debug UART (UART0 TX, RX) |
+| | 4, 5 | GP9, GP13 | Buttons |
+| | 6 | GND | |
+| **J2** +5 V in, JST XH 2-pin | 1 | +5 V | Wire to the underside of the power board's J2 pin 1 (used with JP4 on 1–2) |
+| | 2 | GND | Wire to the power board's J2 pin 2 |
+| **J6** +5 V in, USB-C | VBUS, GND | +5 V | Any 5 V USB port (used with JP4 on 2–3); 5.1 kΩ on CC1/CC2, 1.1 A polyfuse, TVS |
+| **J3** line out, 3.5 mm jack | tip, ring | LINE | The SID's audio, mono on both channels, AC-coupled |
+| | sleeve | GND | |
+| **J4** speaker, JST XH 2-pin | 1, 2 | SPK+, SPK− | 8 Ω, 1–2 W speaker (bridged output: neither wire is GND) |
+| **JP4** 5 V source, 1×3 | 1–2 / 2–3 | +5 V | 1–2: from J2 (power board). 2–3: from J6 (USB-C). Never both |
+| **JP1** VDD, 1×3 | 1–2 / 2–3 | VDD | 1–2: 12 V (6581). 2–3: 9 V (8580). Open: no VDD |
+| **JP2**, **JP3** 8580 filter, 1×2 | 1–2 | CAP1, CAP2 | Fitted: 22 nF more on the filter caps, for an 8580. Open for a 6581 |
+| **TP1**, **TP2**, **TP3** test pads | | PHI2, VDD, AUDIO | Clock, SID supply and audio, for a scope or meter |
 
 ## The socket
 
@@ -36,14 +66,7 @@ U1 is a **zero insertion force (ZIF) socket**: lift the lever, drop the chip in,
 
 The SID's inputs are TTL level (the datasheet's VIH is 2.0 V), so the Pico's 3.3 V logic drives it directly. R/W is tied low, so the SID never drives its data bus and no 5 V can reach the Pico.
 
-| Controller J4 pin | GPIO | Signal |
-| --- | --- | --- |
-| 7 | GP20 | PHI2: 1 MHz from a PWM slice (150 MHz ÷ 150) |
-| 8 | GP21 | CS#, pulled high on the board |
-| 9 | GP22 | OE# of both 595s, pulled high on the board |
-| 11 | GP26 | SPI1 SCK |
-| 12 | GP27 | SPI1 TX → 595 data in |
-| 13 | GP28 | 595 latch (RCLK) |
+It uses six of the Pico's pins, all on the ribbon (see J1 in [Connections](#connections)): GP20 PHI2, GP21 CS#, GP22 OE#, GP26 SPI1 SCK, GP27 SPI1 TX and GP28 the latch.
 
 **Writing a register:**
 1. Shift out 16 bits, MSB first: `SPARE AMP_EN RES# A4 A3 A2 A1 A0 D7 … D0`.

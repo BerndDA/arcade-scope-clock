@@ -506,14 +506,55 @@ if "sid" in PLACE:
     box(x0, j.y - 3, BOARD_Z + 1.6, x0 + 12, j.y + 3, BOARD_Z + 6.6, M["plug"], bevel=0.3, name="jack_pj320d")
     cyl((x0 + 0.5, j.y, BOARD_Z + 4.1), (x0 - 0.05, j.y, BOARD_Z + 4.1), 2.2, M["nickel"], name="jack_ring")
     cyl((x0 + 0.5, j.y, BOARD_Z + 4.1), (x0 - 0.1, j.y, BOARD_Z + 4.1), 1.8, M["black"], name="jack_mouth")
-    # nor for its ZIF socket (U1, 3M 228-1277): the body over the footprint's outline, 25 x 64 mm
-    # (the lever's cam end towards the board's top edge), 10 mm high, the lever down beside it
+    # nor for its ZIF socket (U1): a Reichelt TEX 28 (Textool type, 50.4 x 22.9 mm), its lever end
+    # towards the board's top edge, the lever closed along one side; a 6581 in it
     zb = BOARD_Z + 1.6
-    c0, c1 = at("sid", (28.0 - 5.5, 25.0 - 23.36)), at("sid", (28.0 + 19.57, 25.0 + 40.34))
-    box(min(c0.x, c1.x), min(c0.y, c1.y), zb, max(c0.x, c1.x), max(c0.y, c1.y), zb + 10, M["ic"], bevel=0.6, name="zif_socket")
-    l0, l1 = at("sid", (28.0 + 18.6, 25.0 - 21.0)), at("sid", (28.0 + 18.6, 25.0 + 38.0))
-    cyl((l0.x, l0.y, zb + 5), (l1.x, l1.y, zb + 5), 0.8, M["steel"], name="zif_lever")
-    cyl((l0.x, l0.y, zb + 5), (l0.x + (l0 - l1).normalized().x * 6, l0.y + (l0 - l1).normalized().y * 6, zb + 5), 2.2, M["plug"], name="zif_handle")
+    M["zif"] = mat("zif_socket", (0.075, 0.075, 0.08), rough=0.55)
+    M["sidchip"] = mat("sid_chip", (0.035, 0.033, 0.032), rough=0.65)
+    M["marking"] = mat("chip_marking", (0.62, 0.62, 0.6), rough=0.7)
+
+    def sbox(u0, v0, u1, v1, z0, z1, m, bevel=0.0, name="box"):
+        """A box given in SID board coordinates (mm from the left edge, down from the top)."""
+        a, b = at("sid", (u0, v0)), at("sid", (u1, v1))
+        return box(min(a.x, b.x), min(a.y, b.y), z0, max(a.x, b.x), max(a.y, b.y), z1, m, bevel=bevel, name=name)
+
+    PX, PY0, ROW = 28.0, 25.0, 15.24                    # pin 1; rows 15.24 mm apart, 2.54 mm pitch
+    cx, last = PX + ROW / 2, PY0 + 13 * 2.54
+    v0, v1 = last + 3.5 - 50.4, last + 3.5              # lever end 3.5 + 13.8 mm block past the pins
+    ZH = 7.5                                            # body height
+    sbox(cx - 11.45, v0 + 13.0, cx + 11.45, v1, zb, zb + ZH, M["zif"], bevel=0.5, name="zif_body")
+    sbox(cx - 11.45, v0, cx + 11.45, v0 + 13.2, zb, zb + ZH - 1.0, M["zif"], bevel=0.5, name="zif_lever_block")
+    sbox(cx - 9.6, v0 + 13.6, cx + 9.6, v1 - 0.6, zb + ZH - 0.2, zb + ZH + 0.35, M["zif"], bevel=0.3, name="zif_slide")
+    for k in range(14):                                 # contact slots, beside the chip's legs
+        v = PY0 + k * 2.54
+        for u in (PX, PX + ROW):
+            sbox(u - 0.9, v - 0.55, u + 0.9, v + 0.55, zb + ZH + 0.3, zb + ZH + 0.4, M["black"], name="zif_slot")
+    for v in (v0 + 6.5, v1 - 2.2):                      # the two screws
+        c = at("sid", (cx, v))
+        cyl((c.x, c.y, zb + ZH - (1.0 if v < PY0 else 0) + 0.35), (c.x, c.y, zb + ZH - (1.0 if v < PY0 else 0) - 0.3), 1.3, M["nickel"], name="zif_screw")
+    # the lever: pivot in the block, closed along the top edge beside the pin-15..28 row
+    zl = zb + ZH + 0.9
+    p0, p1 = at("sid", (cx + 10.55, v0 + 5.0)), at("sid", (cx + 10.55, v1 - 7.0))
+    cyl((p0.x, p0.y, zl), (p1.x, p1.y, zl), 0.7, M["steel"], name="zif_lever")
+    cyl((p0.x, p0.y, zb + ZH - 1.0), (p0.x, p0.y, zl + 0.8), 1.5, M["zif"], name="zif_pivot")
+    d = (p1 - p0).normalized()
+    cyl((p1.x, p1.y, zl), (p1.x + d.x * 6.5, p1.y + d.y * 6.5, zl), 1.7, M["plug"], name="zif_knob")
+    # the SID: DIP-28, 600 mil, 36.8 x 13.6 x 3.6 mm, legs into the socket, notch at pin 1
+    zc = zb + ZH + 0.5
+    sbox(cx - 6.8, PY0 - 1.9, cx + 6.8, last + 1.9, zc + 0.6, zc + 4.2, M["sidchip"], bevel=0.35, name="sid_chip")
+    for k in range(14):
+        v = PY0 + k * 2.54
+        for u, s_ in ((PX, 1), (PX + ROW, -1)):
+            sbox(u - 0.15 if s_ > 0 else u - 0.15, v - 0.25, u + 0.15, v + 0.25, zb + ZH, zc + 2.0, M["pin"], name="sid_leg")
+            sbox(min(u, cx - s_ * 6.8), v - 0.25, max(u, cx - s_ * 6.8), v + 0.25, zc + 1.6, zc + 2.0, M["pin"], name="sid_leg")
+    n = at("sid", (cx, PY0 - 1.9))
+    cyl((n.x, n.y, zc + 4.25), (n.x, n.y, zc + 3.6), 1.2, M["black"], name="sid_notch")
+    dot = at("sid", (PX + 1.6, PY0 + 0.6))
+    cyl((dot.x, dot.y, zc + 4.25), (dot.x, dot.y, zc + 3.9), 0.6, M["black"], name="sid_pin1_dot")
+    mid = at("sid", (cx, PY0 + 16.5))
+    for txt, off, size in (("6581 R4", 1.6, 2.4), ("2984", -1.9, 1.7)):
+        text(txt, (mid.x + off, mid.y, zc + 4.2), size, M["marking"], rot=(0, 0, math.radians(90)), depth=0.03)
+    grab("SID chip in its ZIF socket, line-out jack (no KiCad models)")
 if pico_usb.x - BASE_X0 < 12 and not ACR:
     pz = pico_usb_z
     box(BASE_X0 - 0.3, pico_usb.y - 5.5, pz - 2.6, BASE_X0 + 0.5, pico_usb.y + 5.5, pz + 2.6, M["plug"], bevel=1.2)
@@ -915,7 +956,11 @@ if "sid" in PLACE:
         p, q = pad("power", "J2", str(k)), pad("sid", "J2", str(k))
         zq = top("sid", q, 1.5) + 0.5
         u = Vector((p.x, p.y, BOARD_Z - 0.6))
-        curve_obj("sid5v%d" % k, [(u, u + Vector((-6, -12, -2)), q + Vector((0, 0, zq - q.z + 18)), q + Vector((0, 0, zq - q.z)))], 0.6, M[m], bezier=True)
+        t = q + Vector((0, 0, zq - q.z))
+        h = Vector((t.x - u.x, t.y - u.y, 0)).normalized()
+        mid = (u + t) / 2 + Vector((0, 0, 34 - (u.z + t.z) / 2))      # over the SID chip in its socket
+        curve_obj("sid5v%d" % k, [(u, u + Vector((-8, -10, 0)), mid - h * 25, mid),
+                                  (mid, mid + h * 25, t + Vector((0, 0, 22)), t)], 0.6, M[m], bezier=True)
     ps = [pad("sid", "J2", n) for n in ("1", "2")]
     box(min(p.x for p in ps) - 2.5, min(p.y for p in ps) - 2.5, BOARD_Z + 1.6, max(p.x for p in ps) + 2.5, max(p.y for p in ps) + 2.5, BOARD_Z + 1.6 + 9.5, M["jst"])
     grab("SID power (from under the power board's J2)")
