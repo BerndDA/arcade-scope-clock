@@ -276,7 +276,7 @@ BY_REF = {
     'D1': ('C8598', 'B5819W'),
     'FB1': ('C1017', 'GZ2012D601TF'),
     'J3': ('C431535', 'PJ-320D'),
-    'U1': ('', '3M 228-1277-00-0602J ZIF socket, 28-pin, 600 mil; the SID goes in it'),
+    'U1': ('', 'ZIF socket, 28-pin, 600 mil (Reichelt TEX 28 or 3M 228-1277-00-0602J); the SID goes in it'),
     'J1': ('', 'Box header 2x8, 2.54 mm (LCSC C2977594)'),
     'J2': ('', 'JST B2B-XH-A (LCSC C158012)'),
     'J6': ('C165948', 'TYPE-C-31-M-12'),
@@ -294,8 +294,9 @@ finish(jlc=JLC, by_ref=BY_REF)
 
 # ---------------------------------------------------------------- order list (tools/order_list.py)
 ORDER_NOTES = {
-    "U1": ("ZIF socket 28-pin, 600 mil: 3M Textool 228-1277-00-0602J (a same-size clone works if the "
-           "distance from pin 1 to the lever end is 23 mm or less). Or a plain DIP-28 socket, 600 mil, in the same holes"),
+    "U1": ("ZIF socket 28-pin, 600 mil: Reichelt TEX 28 (50.4 x 22.9 mm; mount the lever towards the board's "
+           "top edge, and check that the end without the lever reaches no more than 7 mm past the last pin). "
+           "Or 3M Textool 228-1277-00-0602J, or a plain DIP-28 socket, 600 mil, in the same holes"),
     "C10": "22 nF C0G (NP0) 0805, 50 V, e.g. Samsung CL21C223JBFNNNE; or add an LCSC number in JLC's BOM step",
     "C11": "22 nF C0G (NP0) 0805, 50 V, e.g. Samsung CL21C223JBFNNNE; or add an LCSC number in JLC's BOM step",
 }
