@@ -250,10 +250,6 @@
         {
           "diameter": 0.6,
           "drill": 0.3
-        },
-        {
-          "diameter": 0.8,
-          "drill": 0.4
         }
       ],
       "zones_allow_external_fillets": false
@@ -328,8 +324,8 @@
         "schematic_color": "rgba(0, 0, 0, 0.000)",
         "track_width": 0.4,
         "tuning_profile": "",
-        "via_diameter": 0.8,
-        "via_drill": 0.4,
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
         "wire_width": 6
       }
     ],
@@ -342,6 +338,18 @@
       {
         "netclass": "Power",
         "pattern": "+5V"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/+5V_EXT"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/+5V_USB"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/VBUS"
       },
       {
         "netclass": "Power",

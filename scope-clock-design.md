@@ -184,7 +184,7 @@ Plan for it now:
 A C64 SID (6581 or 8580) for clock chimes and game sounds, on its own board: [hardware/sid/](hardware/sid/README.md). It plugs onto the controller's J4 expansion header with a 16-way ribbon, so the controller as built needs no change.
 
 - **Write-only.** Two 74HC595s hold the address and data. They are loaded over SPI1 (GP26, GP27) and latched with GP28. GP20 is the 1 MHz PHI2 clock from a PWM slice, GP21 is CS#, and GP22 turns the 595 outputs on. The SID's inputs are TTL level, so 3.3 V drives them. With R/W tied low, the SID never drives its bus back at the Pico.
-- **Own supplies.** +5 V comes from two wires on the power board's J2, not through the circle generator, whose DACs share that rail. A small boost converter makes VDD: 12 V for a 6581 or 9 V for an 8580, chosen with a jumper.
+- **Own supplies.** +5 V comes either from two wires on the power board's J2 or from the board's own USB-C socket, picked with a jumper. It never runs through the circle generator, whose DACs share that rail. A small boost converter makes VDD: 12 V for a 6581 or 9 V for an 8580, chosen with a jumper.
 - **Out:** a line-out jack and a PAM8302 for an 8 Ω speaker. The speaker has to sit away from the tube, because its magnet bends the beam.
 - **Free pins:** GP0, GP1, GP9 and GP13 come out again on the SID board for buttons.
 

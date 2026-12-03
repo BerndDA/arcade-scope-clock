@@ -24,8 +24,16 @@ Logic: write-only, all at 3.3 V.
 - GP0, GP1, GP9 and GP13, which the ribbon takes off the controller, come out again on
   J5 for buttons.
 
-Power: +5 V on J2 straight from the power board (two wires soldered to the underside of
-its J2, pins 1 +5V and 2 GND). Not from the controller or the Pico: that current would
+Power: +5 V from one of two inputs, chosen with JP4 (never both: that would tie the USB
+charger's 5 V to the power board's):
+- JP4 1-2: J2, straight from the power board (two wires soldered to the underside of its
+  J2, pins 1 +5V and 2 GND).
+- JP4 2-3: J6, its own USB-C (5.1k on CC1/CC2 asks for plain 5 V, no PD), behind a
+  1.1 A polyfuse and a TVS, as on the power board. Takes the SID's load off the power
+  board's fuse.
+No diode OR: its 0.3-0.4 V drop would put the 6581's VCC below its 4.75 V minimum.
+The ribbon's GND ties the board to the controller either way.
+Not from the controller or the Pico: that current would
 flow through the circle generator, whose DACs run from the same +5 V behind only a ferrite,
 and back through its star ground. The Pico's VBUS only has power from its own USB, and
 VSYS sits behind the controller's D1 at about 4.7 V, below the 6581's 4.75 V minimum.
@@ -70,6 +78,9 @@ FP_SOD123 = "Diode_SMD:D_SOD-123"
 FP_L_POWER = "Inductor_SMD:L_Sunlord_SWPA4030S"
 FP_L_FILTER = "Inductor_SMD:L_1210_3225Metric"
 FP_FB = "Inductor_SMD:L_0805_2012Metric"
+FP_USBC = "Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12"
+FP_FUSE = "Fuse:Fuse_1206_3216Metric"
+FP_SOD123F = "Diode_SMD:D_SOD-123F"
 
 GROUPS = [
     ("From the controller's J4 (ribbon), buttons out", 4, 6, 40, 66),
@@ -82,7 +93,7 @@ NOTES = [
     ("Shift 16 bits MSB first: SPARE AMP_EN RES# A4..A0 D7..D0", 44, 64),
     ("JP1: 1-2 = 12 V (6581), 2-3 = 9 V (8580). No jumper = no VDD", 6, 110),
     ("JP2 + JP3 fitted: 22 nF filter caps for an 8580", 100, 64.5),
-    ("+5 V from the power board's J2 underside, not from the controller", 6, 72),
+    ("+5 V: JP4 1-2 = J2 (power board), 2-3 = J6 (USB-C). Never from the controller", 6, 72),
 ]
 
 # ---------------------------------------------------------------- from the controller
@@ -139,10 +150,24 @@ C("C12", "1uF", 146, 34, "EXT_IN")                # EXT IN AC-grounded
 TP("TP1", "PHI2", 100, 12)
 
 # ---------------------------------------------------------------- power
-part("J2", "Connector_Generic:Conn_01x02", "+5 V from power board", FP_JST2, 10, 84,
-     {"1": "+5V", "2": "GND"})
-C("C13", "22uF", 18, 90, "+5V", fp=FP_C1206)
-part("FB1", "Device:FerriteBead", "600R@100MHz", FP_FB, 26, 100, {"1": "+5V", "2": "+5VA"})
+part("J2", "Connector_Generic:Conn_01x02", "+5 V from power board", FP_JST2, 11, 80,
+     {"1": "+5V_EXT", "2": "GND"})
+# or USB-C: 5.1k on CC1/CC2 asks any source for plain 5 V (as on the power board)
+part("J6", "Connector:USB_C_Receptacle_USB2.0_16P", "USB-C 5 V", FP_USBC, 12, 96, {
+    "A4": "VBUS", "A9": "VBUS", "B4": "VBUS", "B9": "VBUS",
+    "A1": "GND", "A12": "GND", "B1": "GND", "B12": "GND", "SH": "GND",
+    "A5": "CC1", "B5": "CC2",
+    "A6": None, "B6": None, "A7": None, "B7": None, "A8": None, "B8": None,
+})
+R("R15", "5.1k", 26, 104, "CC1", "GND")
+R("R16", "5.1k", 30, 104, "CC2", "GND")
+part("F2", "Device:Polyfuse", "1.1A hold", FP_FUSE, 26, 86, {"1": "VBUS", "2": "+5V_USB"}, rot=90)
+part("D2", "Device:D_Zener", "SMF5.0A", FP_SOD123F, 30, 97, {"1": "+5V_USB", "2": "GND"}, mpn="SMF5.0A (TVS)")
+# source select: 1-2 J2, 2-3 USB-C
+part("JP4", "Connector_Generic:Conn_01x03", "5 V: J2 / USB-C", FP_HDR3, 22, 76,
+     {"1": "+5V_EXT", "2": "+5V", "3": "+5V_USB"})
+C("C13", "22uF", 30, 76, "+5V", fp=FP_C1206)
+part("FB1", "Device:FerriteBead", "600R@100MHz", FP_FB, 36, 104, {"1": "+5V", "2": "+5VA"})
 # MT3608 boost: +5 V -> L1 -> SW -> D1 -> VBOOST = 0.6 V x (1 + 47k / 2k) = 14.7 V
 part("U4", "Regulator_Switching:MT3608", "MT3608", FP_SOT23_6, 42, 84, {
     "5": "+5V", "4": "+5V", "1": "SW", "2": "GND", "3": "FB", "6": None})
@@ -197,10 +222,13 @@ for i in range(4):
          6 + 4 * i, 62, {})
 
 PWR_FLAGS = {
-    "+5V": (14 * G, 78 * G),       # from J2 (passive pins)
+    "+5V": (36 * G, 76 * G),       # through JP4 (passive pins)
+    "+5V_EXT": (6 * G, 76 * G),    # from J2
+    "+5V_USB": (36 * G, 86 * G),   # through F2
+    "VBUS": (20 * G, 82 * G),      # from J6
     "+3V3": (10 * G, 12 * G),      # from J1
     "GND": (10 * G, 46 * G),
-    "+5VA": (30 * G, 96 * G),      # behind FB1
+    "+5VA": (40 * G, 108 * G),     # behind FB1
     "VBOOST": (56 * G, 72 * G),    # D1 output
     "+15V": (70 * G, 72 * G),      # behind L2
     "VDD": (66 * G, 108 * G),      # through JP1
@@ -226,6 +254,7 @@ JLC = {
     ('33', 'Resistor_SMD:R_0603_1608Metric'): ('C23140', '0603WAF330JT5E'),
     ('100', 'Resistor_SMD:R_0603_1608Metric'): ('C22775', '0603WAF1000T5E'),
     ('1k', 'Resistor_SMD:R_0603_1608Metric'): ('C21190', '0603WAF1001T5E'),
+    ('5.1k', 'Resistor_SMD:R_0603_1608Metric'): ('C23186', '0603WAF5101T5E'),
     ('2k', 'Resistor_SMD:R_0603_1608Metric'): ('C22975', '0603WAF2001T5E'),
     ('10k', 'Resistor_SMD:R_0603_1608Metric'): ('C25804', '0603WAF1002T5E'),
     ('47k', 'Resistor_SMD:R_0603_1608Metric'): ('C25819', '0603WAF4702T5E'),
@@ -246,6 +275,10 @@ BY_REF = {
     'U1': ('', '28-pin DIP socket, 600 mil (15.24 mm), turned pins; the SID goes in it'),
     'J1': ('', 'Box header 2x8, 2.54 mm (LCSC C2977594)'),
     'J2': ('', 'JST B2B-XH-A (LCSC C158012)'),
+    'J6': ('C165948', 'TYPE-C-31-M-12'),
+    'F2': ('C71465', 'nSMD110'),
+    'D2': ('C2688145', 'SMF5.0A'),
+    'JP4': ('', '2.54 mm pin header 1x03, plus a jumper'),
     'J4': ('', 'JST B2B-XH-A (LCSC C158012)'),
     'J5': ('', '2.54 mm pin header 1x06'),
     'JP1': ('', '2.54 mm pin header 1x03, plus a jumper'),
@@ -273,5 +306,6 @@ ORDER_EXTRAS = [
      "+5 V and GND from the underside of the power board's J2 (pins 1 and 2) to J2"),
     (1, "Speaker, 8 Ω, 1–2 W, about 40 mm", "keep it away from the tube: its magnet bends the beam",
      "Sound"),
-    (3, "Jumper, 2.54 mm", "", "JP1 (VDD), JP2 and JP3 (8580 filter)"),
+    (4, "Jumper, 2.54 mm", "", "JP1 (VDD), JP2 and JP3 (8580 filter), JP4 (5 V source)"),
+    (1, "USB-C cable and a 5 V charger port", "only when J6 is used instead of J2", "5 V in"),
 ]

@@ -1,6 +1,6 @@
 # SID sound board
 
-An add-on for the arcade scope clock: a Commodore 64 SID (MOS 6581 or 8580) for clock chimes and game sounds. It works with the controller as built: a 16-way ribbon plugs onto the controller's J4 expansion header, and two wires bring +5 V from the power board. Nothing on the other boards changes.
+An add-on for the arcade scope clock: a Commodore 64 SID (MOS 6581 or 8580) for clock chimes and game sounds. It works with the controller as built: a 16-way ribbon plugs onto the controller's J4 expansion header. +5 V comes either on two wires from the power board or from the board's own USB-C socket. Nothing on the other boards changes.
 
 The circuit as data, with every value and the reason for it: [tools/design.py](tools/design.py). Placement: [tools/placement.py](tools/placement.py).
 
@@ -12,6 +12,7 @@ The circuit as data, with every value and the reason for it: [tools/design.py](t
 | Address and data | 2× 74HC595 at 3.3 V | Loaded over SPI1, write-only |
 | SID | 28-pin socket | 6581, 8580 or a replacement (ARMSID, SwinSID, FPGASID) |
 | SID supply (VDD) | MT3608 boost to 14.7 V, LC filter, L78L12 and 78L09 | JP1 picks 12 V (6581) or 9 V (8580) |
+| 5 V input | J2 (JST, from the power board) or J6 (USB-C, 5.1 kΩ on CC1/CC2, 1.1 A polyfuse, TVS) | JP4 picks one: 1–2 = J2, 2–3 = USB-C |
 | SID logic supply (VCC) | +5 V behind ferrite FB1 | 100 mA max |
 | Filter capacitors | 470 pF C0G; 22 nF more through JP2 and JP3 | Fit JP2 and JP3 for an 8580 |
 | Audio | 1 kΩ source resistor, 10 µF coupling | Line out on a 3.5 mm jack (J3), mono on both channels |
@@ -51,15 +52,17 @@ Until OE# goes low, the 595 outputs float. The pull-downs then keep the SID in r
 ## Wiring
 
 - **Ribbon:** a 16-way IDC ribbon from the controller's J4 to J1. The controller's J4 is a plain pin header with no key, so line up the socket's pin 1 marker with pin 1 on the board.
-- **+5 V:** solder two wires to the underside of the **power board's J2**: pin 1 (+5 V) and pin 2 (GND), the end nearest the board edge. They go to a 2-pin JST XH plug on this board's J2.
+- **+5 V, one of two inputs, chosen with JP4.** Never fit JP4 so that both are joined: that would tie the USB charger's 5 V to the power board's. There's no diode to combine them, because its 0.3–0.4 V drop would put the 6581 below its 4.75 V minimum.
+  - **JP4 on 1–2, J2:** solder two wires to the underside of the **power board's J2**: pin 1 (+5 V) and pin 2 (GND), the end nearest the board edge. They go to a 2-pin JST XH plug on this board's J2.
+  - **JP4 on 2–3, J6 (USB-C):** any 5 V USB port, such as a spare port on the charger. This board then has its own 1.1 A polyfuse and takes nothing from the power board's fuse. GND still joins the controller through the ribbon, as it must for the logic.
   - Don't take the power from the controller or the Pico. That current would flow through the circle generator, whose DACs run from the same +5 V behind only a ferrite, and back through its star ground.
   - The Pico's VBUS only has power when its own USB is plugged in. VSYS sits behind the controller's D1 at about 4.7 V, which is below the 6581's 4.75 V minimum.
-- **Current:** about 0.5 A at full volume (SID 0.1 A, boost 0.15 A, amplifier up to 0.3 A), added to the rest on the power board's 1.1 A polyfuse. If the polyfuse trips, turn RV1 down.
+- **Current:** about 0.5 A at full volume (SID 0.1 A, boost 0.15 A, amplifier up to 0.3 A). On J2 this adds to the rest on the power board's 1.1 A polyfuse; if it trips, turn RV1 down or switch to USB-C.
 - **Speaker:** 8 Ω, 1–2 W, on J4. Keep it well away from the DG7-32. Its magnet bends the beam, and the circles go out of round.
 
 ## Before the first power-on
 
-1. Remove all jumpers, then power on without the chip. Check VDD at TP2 with JP1 on 1–2 (about 12 V) and on 2–3 (about 9 V), then remove JP1 again.
+1. Remove all jumpers except JP4 (set to the 5 V input you use), then power on without the chip. Check VDD at TP2 with JP1 on 1–2 (about 12 V) and on 2–3 (about 9 V), then remove JP1 again.
 2. Set the jumpers for the chip you have:
    - **6581:** JP1 on 1–2 (12 V); JP2 and JP3 open.
    - **8580:** JP1 on 2–3 (9 V); JP2 and JP3 fitted. **12 V destroys an 8580.**

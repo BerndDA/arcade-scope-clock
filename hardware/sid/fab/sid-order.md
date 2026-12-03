@@ -2,7 +2,7 @@
 
 Written by `hardware/tools/order_list.py` from `tools/design.py`; don't edit, change the design and rerun.
 
-**JLCPCB** makes the board and places 46 parts: upload `sid-gerbers.zip`, `sid-bom.csv` and `sid-cpl.csv` from this folder. Everything below is ordered separately.
+**JLCPCB** makes the board and places 51 parts: upload `sid-gerbers.zip`, `sid-bom.csv` and `sid-cpl.csv` from this folder. Everything below is ordered separately.
 
 ## Hand-fitted parts on the board
 
@@ -14,7 +14,7 @@ Written by `hardware/tools/order_list.py` from `tools/design.py`; don't edit, ch
 | 2 | 22 nF C0G (NP0) 0805, 50 V, e.g. Samsung CL21C223JBFNNNE; or add an LCSC number in JLC's BOM step | C10, C11 | 22nF C0G |
 | 2 | 2.54 mm pin header 1x02, plus a jumper (8580 only) | JP2, JP3 | 8580 filter 1, 8580 filter 2 |
 | 2 | JST B2B-XH-A ([LCSC C158012](https://www.lcsc.com/product-detail/C158012.html)) | J2, J4 | +5 V from power board, Speaker 8R |
-| 1 | 2.54 mm pin header 1x03, plus a jumper | JP1 | VDD: 12 V / 9 V |
+| 2 | 2.54 mm pin header 1x03, plus a jumper | JP4, JP1 | 5 V: J2 / USB-C, VDD: 12 V / 9 V |
 | 1 | Bourns 3296W-1-103LF | RV1 | 10k |
 
 ## Also needed
@@ -28,6 +28,7 @@ Written by `hardware/tools/order_list.py` from `tools/design.py`; don't edit, ch
 | 4 | JST XH crimp contact | JST SXH-001T-P0.6 | Power and speaker cables |
 | ~30 cm | Stranded wire, red and black, 0.25 mm² |  | +5 V and GND from the underside of the power board's J2 (pins 1 and 2) to J2 |
 | 1 | Speaker, 8 Ω, 1–2 W, about 40 mm | keep it away from the tube: its magnet bends the beam | Sound |
-| 3 | Jumper, 2.54 mm |  | JP1 (VDD), JP2 and JP3 (8580 filter) |
+| 4 | Jumper, 2.54 mm |  | JP1 (VDD), JP2 and JP3 (8580 filter), JP4 (5 V source) |
+| 1 | USB-C cable and a 5 V charger port | only when J6 is used instead of J2 | 5 V in |
 
 Case hardware (standoffs, screws, switch, ...): [case/ORDERING.md](../../../case/ORDERING.md).
