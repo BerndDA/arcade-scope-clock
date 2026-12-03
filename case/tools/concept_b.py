@@ -45,7 +45,7 @@ V = {
     "long": dict(place={"controller": (-101.0, 4.0, -90), "power": (-63.1, 173.0, -90), "circle-generator": (-37.0, 2.0, 0),
                         "tube-board": (-20.0, 105.0, -90)},            # as in case_layout.py
                  x0=None, y0=-6.0, y1=241.0, tb=(-20.0, 105.0, 90, (16.0, 6.0), 8.0), face_y=-12.0,
-                 enc_x=-55.0, led_x=-85.0, name_x=64.0, out="concept-b-long",
+                 enc_x=-55.0, led_x=-72.0, sw_x=-90.0, name_x=64.0, out="concept-b-long",
                  front=((-470, -520, 340), (0, 100, 55), 70), inside=((-230, -300, 680), (0, 112, 5), 56)),
 }
 V["acrylic"] = dict(V["long"], out="acrylic-case", floor=5.0, wall=5.0, base_h=53.0, front_z=28.5)
@@ -516,7 +516,22 @@ cyl(led + Vector((0, -1.5, 0)), led + Vector((0, -3.2, 0)), 1.6, M["led"])
 if not ACR:
     text("ARCADE SCOPE CLOCK", (V["name_x"], BASE_Y0 - 0.05, 32), 5.2, M["silk"], bold=True, depth=0.15)
     text("SET", (enc.x, BASE_Y0 - 0.05, enc.z - 17), 3.5, M["silk"], depth=0.15)
-    text("POWER", (led.x, BASE_Y0 - 0.05, led.z - 9), 3.0, M["silk"], depth=0.15)
+    text("POWER", ((V["sw_x"] if V.get("sw_x") else led.x), BASE_Y0 - 0.05, led.z - (13 if V.get("sw_x") else 9)), 3.0, M["silk"], depth=0.15)
+# power switch (long layout): a 2-pole mains toggle, M12 bushing and a bat lever (up = on); its
+# body behind the wall, two wire pairs to the power board's J3 and the tube board's J5
+if V.get("sw_x"):
+    sw = Vector((V["sw_x"], BASE_Y0, FRONT_Z))
+    box(sw.x - 9, sw.y + WALL + 0.5, sw.z - 10, sw.x + 9, sw.y + WALL + 22, sw.z + 10, M["bakelite"], bevel=1.0)
+    for dx in (-4.5, 4.5):
+        for dz in (-5.5, 0.0, 5.5):
+            box(sw.x + dx - 1.2, sw.y + WALL + 22, sw.z + dz - 0.3, sw.x + dx + 1.2, sw.y + WALL + 27, sw.z + dz + 0.3, M["brass"])
+    cyl(sw + Vector((0, WALL + 0.5, 0)), sw + Vector((0, -6, 0)), 6.0, M["nickel"], verts=48)       # bushing
+    cyl(sw + Vector((0, 0.01, 0)), sw + Vector((0, -2.5, 0)), 8.5, M["nickel"], verts=6)             # hex nut
+    cyl(sw + Vector((0, -2.5, 0)), sw + Vector((0, -3.2, 0)), 8.8, M["nickel"], verts=48)            # washer
+    tip = sw + Vector((0, -6, 0))
+    end = tip + Vector((0, -21 * math.cos(math.radians(18)), 21 * math.sin(math.radians(18))))
+    cyl(tip, end, 1.8, M["nickel"], r2=3.2, verts=32)                                               # bat lever
+    cyl(end, end + (end - tip).normalized() * 1.2, 3.2, M["nickel"], r2=2.4, verts=32)
 
 grab("Front and side panel parts")
 

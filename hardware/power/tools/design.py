@@ -2,8 +2,13 @@
 the A3 sheet. hardware/tools/gen_schematic.py turns this into power.kicad_sch.
 
 USB-C in (5 V from any charger, power bank or laptop port: no Power Delivery; 5.1k on
-CC1/CC2 asks for plain 5 V) -> polyfuse -> TVS -> +5 V, which goes on to the circle
+CC1/CC2 asks for plain 5 V) -> polyfuse -> TVS -> J3 -> +5 V, which goes on to the circle
 generator (and from there to the controller) unchanged.
+
+J3 (2-pin, 2.54 mm) is the power switch, in series with the whole board's current (up to
+about 1 A): a jumper for use without the case; in the case, two wires to one pole of the
+front panel's 2-pole switch (the other pole switches the tube board's J5). D4 shows +5 V,
+so it is off when the switch is.
 
 TPS65131 (TI, SLVS493E, Figure 8-1) makes +-14.5 V from that 5 V:
 - boost: L1 4.7 uH, D2 Schottky, VPOS = 1.213 V x (1 + R3 / R4) = 1.213 x (1 + 330k / 30k)
@@ -43,13 +48,15 @@ FP_L_FILTER = "Inductor_SMD:L_1210_3225Metric"
 FP_CP_47 = "Capacitor_SMD:CP_Elec_6.3x5.4"
 FP_FUSE = "Fuse:Fuse_1206_3216Metric"
 FP_JST5 = "Connector_JST:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical"
+FP_HDR2 = "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
 
 GROUPS = [
     ("USB-C 5 V in", 4, 6, 40, 76),
     ("TPS65131: +14.5 V boost, -14.5 V inverting, power save off", 42, 6, 92, 76),
     ("LC filters, output", 94, 6, 114, 76),
 ]
-NOTES = [("No PD: 5.1k on CC1/CC2 asks any USB-C source for 5 V", 6, 74)]
+NOTES = [("No PD: 5.1k on CC1/CC2 asks any USB-C source for 5 V", 6, 74),
+         ("J3: power switch (jumper = on)", 6, 56)]
 
 # ---------------------------------------------------------------- USB-C in
 part("J1", "Connector:USB_C_Receptacle_USB2.0_16P", "USB-C", FP_USBC, 14, 30, {
@@ -60,8 +67,10 @@ part("J1", "Connector:USB_C_Receptacle_USB2.0_16P", "USB-C", FP_USBC, 14, 30, {
 }, lcsc="C165948", mpn="HRO TYPE-C-31-M-12")
 R("R1", "5.1k", 30, 46, "CC1", "GND")
 R("R2", "5.1k", 34, 46, "CC2", "GND")
-part("F1", "Device:Polyfuse", "1.1A hold", FP_FUSE, 30, 16, {"1": "VBUS", "2": "+5V"}, rot=90)
-part("D1", "Device:D_Zener", "SMF5.0A", FP_SOD123F, 36, 22, {"1": "+5V", "2": "GND"}, mpn="SMF5.0A (TVS)")
+part("F1", "Device:Polyfuse", "1.1A hold", FP_FUSE, 30, 16, {"1": "VBUS", "2": "VFUSE"}, rot=90)
+part("D1", "Device:D_Zener", "SMF5.0A", FP_SOD123F, 36, 22, {"1": "VFUSE", "2": "GND"}, mpn="SMF5.0A (TVS)")
+# power switch: a jumper, or two wires to one pole of the case's switch
+part("J3", "Connector_Generic:Conn_01x02", "Power switch", FP_HDR2, 24, 64, {"1": "VFUSE", "2": "+5V"})
 C("C1", "22uF", 30, 58, "+5V", fp=FP_C1206)
 C("C2", "100nF", 34, 58, "+5V")
 part("D4", "Device:LED", "green", FP_LED, 14, 62, {"1": "LED_K", "2": "+5V"})
@@ -125,6 +134,7 @@ PWR_FLAGS = {
     "VBUS": (24 * G, 12 * G),
     "GND": (20 * G, 50 * G),
     "+5V": (40 * G, 12 * G),
+    "VFUSE": (34 * G, 12 * G),     # through the polyfuse
     "VIN_F": (52 * G, 50 * G),     # through R5 (RC filter)
     "VPOS": (66 * G, 8 * G),       # diode outputs: passive pins
     "VNEG": (66 * G, 76 * G),
@@ -170,5 +180,6 @@ BY_REF = {
     'C17': ('C7469965', 'FVH025ADA470M0654'),
     'C18': ('C7469965', 'FVH025ADA470M0654'),
     'J2': ('', 'JST B5B-XH-A (LCSC C157991)'),
+    'J3': ('', '2.54 mm pin header 1x02, plus a jumper (or a 2-pin Dupont housing to the switch)'),
 }
 finish(jlc=JLC, by_ref=BY_REF)

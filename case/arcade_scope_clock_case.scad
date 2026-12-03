@@ -73,6 +73,8 @@ BOSS_D = 8;              // printed posts under the boards (with inserts)
 FOOT_D = 12.5;           // printed base: recesses for stick-on rubber feet
 ENC_HOLE = 7.3;          // encoder bushing (M7), LED holder, BNC bulkhead thread (3/8"-32)
 LED_HOLE = 6.2;
+SW_HOLE = 12.2;          // power switch: a 2-pole mains toggle with an M12 bushing (for a rocker, make this
+                         // a [w, h] cutout and the hole "slot" in front_holes())
 BNC_HOLE = 9.8;
 USB_C_CUT = [13, 8];     // USB-C plug overmold
 PICO_USB_CUT = [12, 8];  // micro-USB plug overmold
@@ -173,9 +175,10 @@ module gusset(c) {
 // Each wall in its outside view: u to the right, v = height above the base's underside.
 //   front: u = x;  right: u = y;  left: u = -y;  back: u = -x
 // holes: [u, v, kind, size]  kind "round" (size = diameter) | "slot" (size = [w, h])
-function front_holes() = [[ENC_X, FRONT_Z, "round", ENC_HOLE], [LED_X, FRONT_Z, "round", LED_HOLE]];
+function front_holes() = [[ENC_X, FRONT_Z, "round", ENC_HOLE], [LED_X, FRONT_Z, "round", LED_HOLE],
+                          [SW_X, FRONT_Z, "round", SW_HOLE]];
 function front_labels() = [["ARCADE SCOPE CLOCK", NAME_X, FRONT_Z, 5.2],
-                           ["SET", ENC_X, FRONT_Z - 13, 3.2], ["POWER", LED_X, FRONT_Z - 13, 3.2]];
+                           ["SET", ENC_X, FRONT_Z - 13, 3.2], ["POWER", SW_X, FRONT_Z - 13, 3.2]];
 function right_holes() = [for (b = BNC) [b[1], BOARD_Z + b[2], "round", BNC_HOLE]];
 function right_labels() = [for (b = BNC) [b[0], b[1], BOARD_Z + b[2] + 11, 5]];
 function left_holes() = [[-PICO_USB[0], BOARD_Z + PICO_USB[1], "slot", PICO_USB_CUT]];

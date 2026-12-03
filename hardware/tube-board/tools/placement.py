@@ -45,10 +45,11 @@ HVP = ["HT", "SW_HT", "ANODE", "FB_M", "X_C1", "X_C2", "Y_C1", "Y_C2",
 PUMP = ["P1", "P2", "P3", "N1", "N2", "N3", "N1_BL"]
 HVN = ["K", "G_NEG", "V9K", "V5K", "HTR", "HSW", "HBST", "HFB", "HEN", "BLK_O", "Q3B", "Q3C",
        "BRT", "DRV", "GRID", "G1_OUT", "F_M", "F_TOP", "F_WIP", "G3_OUT"]
-NETCLASS_PATTERNS = ([("Power", f"/{n}") for n in ("VBUS", "VSENSE")] + [("Power", "+12V")]
+NETCLASS_PATTERNS = ([("Power", f"/{n}") for n in ("VBUS", "VPD", "VSENSE")] + [("Power", "+12V")]
                      + [("HVP", f"/{n}") for n in HVP] + [("PUMP", f"/{n}") for n in PUMP]
                      + [("HVN", f"/{n}") for n in HVN])
 FULL_GND_PREFIXES = ("U", "J", "C")
+FULL_GND_REFS = ("R3",)        # its GND pad sits among the CH224D's tracks: spokes get starved
 
 DRU = """(version 1)
 (rule "cathode side to everything else"
@@ -71,6 +72,7 @@ PLACE = {
     "R1": (11.0, 9.0, 90, "F"), "R2": (11.0, 19.0, 90, "F"),
     "F1": (15.0, 14.0, 90, "F"),
     "D1": (19.0, 8.0, 90, "F"), "C1": (19.0, 19.0, 90, "F"), "C2": (22.0, 19.0, 90, "F"),
+    "J5": (22.0, 3.8, 0, "F"),               # power switch header, between D1 and R5
     "U1": (14.0, 26.0, 0, "F"), "C3": (10.0, 26.0, 90, "F"), "C4": (18.0, 29.5, 0, "F"),
     "R3": (18.0, 23.5, 0, "F"),
     "D2": (4.0, 32.0, 0, "F"), "R4": (8.0, 32.0, 0, "F"),
@@ -202,11 +204,15 @@ def customize(board, ctx):
     """The isolation slot (Edge.Cuts), a K pour under the cathode side, and the GND pours
     cut back to leave the charge-pump area without copper (both layers)."""
     pcbnew = ctx.pcbnew
-    # VIN15 leaves the CH224D's 0.4 mm-pitch pin 2 on a pre-drawn 0.2 mm stub (no router neck-down)
+    # VPD leaves the CH224D's 0.4 mm-pitch pin 2 on a pre-drawn 0.2 mm stub (no router neck-down)
     px, py = ctx.pad("U1", "2")
     cx, cy = ctx.pad("C3", "1")
-    ctx.track("/VIN15", [(px, py), (px - 1.2, py), (px - 1.2, cy), (cx, cy)], 0.2)
-    ctx.track("/VIN15", [(px - 1.2, cy), (cx, cy)], 0.4)
+    ctx.track("/VPD", [(px, py), (px - 1.2, py), (px - 1.2, cy), (cx, cy)], 0.2)
+    ctx.track("/VPD", [(px - 1.2, cy), (cx, cy)], 0.4)
+    # C4's GND end gets boxed in by the CH224D's tracks: its own via, just below it
+    px, py = ctx.pad("C4", "2")
+    ctx.track("GND", [(px, py), (px + 0.8, py + 2.0)], 0.4)
+    ctx.via(px + 0.8, py + 2.0, "GND")
     # R15's GND end sits in the corridor, where the F.Cu pour is thin: its own via
     px, py = ctx.pad("R15", "2")
     ctx.track("GND", [(px, py), (px + 0.8, py + 1.6)], 0.4)

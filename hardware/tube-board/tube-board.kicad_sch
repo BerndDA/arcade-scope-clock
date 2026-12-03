@@ -656,6 +656,94 @@
 			)
 			(embedded_fonts no)
 		)
+		(symbol "Connector_Generic:Conn_01x02"
+			(pin_names (offset 1.016) (hide yes))
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "J"
+				(at 0 2.54 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects (font (size 1.27 1.27)))
+			)
+			(property "Value" "Conn_01x02"
+				(at 0 -5.08 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects (font (size 1.27 1.27)))
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects (font (size 1.27 1.27)))
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects (font (size 1.27 1.27)))
+			)
+			(property "Description" "Generic connector, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects (font (size 1.27 1.27)))
+			)
+			(property "ki_keywords" "connector"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects (font (size 1.27 1.27)))
+			)
+			(property "ki_fp_filters" "Connector*:*_1x??_*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects (font (size 1.27 1.27)))
+			)
+			(symbol "Conn_01x02_1_1"
+				(rectangle
+					(start -1.27 1.27)
+					(end 1.27 -3.81)
+					(stroke (width 0.254) (type default))
+					(fill (type background))
+				)
+				(rectangle
+					(start -1.27 0.127)
+					(end 0 -0.127)
+					(stroke (width 0.1524) (type default))
+					(fill (type none))
+				)
+				(rectangle
+					(start -1.27 -2.413)
+					(end 0 -2.667)
+					(stroke (width 0.1524) (type default))
+					(fill (type none))
+				)
+				(pin passive line
+					(at -5.08 0 0)
+					(length 3.81)
+					(name "Pin_1" (effects (font (size 1.27 1.27))))
+					(number "1" (effects (font (size 1.27 1.27))))
+				)
+				(pin passive line
+					(at -5.08 -2.54 0)
+					(length 3.81)
+					(name "Pin_2" (effects (font (size 1.27 1.27))))
+					(number "2" (effects (font (size 1.27 1.27))))
+				)
+			)
+			(embedded_fonts no)
+		)
 		(symbol "Device:C"
 			(pin_numbers (hide yes))
 			(pin_names (offset 0.254))
@@ -3660,10 +3748,10 @@
 		(effects (font (size 1.27 1.27)) (justify right bottom))
 		(uuid "6b32c9f8-0912-5e81-9a5a-7d620cdd4ab1")
 	)
-	(label "VIN15"
+	(label "VPD"
 		(at 64.77 25.4 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "b877058e-ef0e-5a44-81c8-78d3184ea83c")
+		(uuid "9835c7a7-f468-5288-be3c-374e1aa50460")
 	)
 	(symbol
 		(lib_id "Device:D_Zener")
@@ -3693,10 +3781,10 @@
 			(project "tube-board" (path "/6f29a1c8-1e62-55f5-8ab5-9151bd9dea9b" (reference "D1") (unit 1)))
 		)
 	)
-	(label "VIN15"
+	(label "VPD"
 		(at 72.39 40.64 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "43c8f5b9-9417-530e-8e50-b23951ad8a35")
+		(uuid "11b5bfbf-9de0-559b-bb88-cd008af2521a")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -3717,6 +3805,47 @@
 				(path "/6f29a1c8-1e62-55f5-8ab5-9151bd9dea9b" (reference "#PWR005") (unit 1))
 			)
 		)
+	)
+	(symbol
+		(lib_id "Connector_Generic:Conn_01x02")
+		(at 106.68 25.4 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "91be14b3-ecd7-5be1-92c4-2ffa895bafd9")
+		(property "Reference" "J5" (at 106.68 22.86 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "Power switch" (at 106.68 30.48 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
+			(at 106.68 25.4 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
+		(property "Datasheet" "" (at 106.68 25.4 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Generic connector, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 106.68 25.4 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
+		(property "LCSC" "" (at 106.68 25.4 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "2.54 mm pin header 1x02, plus a jumper (or a 2-pin Dupont housing to the switch)"
+			(at 106.68 25.4 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
+		(pin "1" (uuid "e8d8f17b-2906-5c8b-9054-a5efda531b3c"))
+		(pin "2" (uuid "55158feb-2f68-5fe3-92ab-3ba796052944"))
+		(instances
+			(project "tube-board" (path "/6f29a1c8-1e62-55f5-8ab5-9151bd9dea9b" (reference "J5") (unit 1)))
+		)
+	)
+	(label "VPD"
+		(at 101.6 25.4 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "6e412913-b1c1-5dd8-8cfc-f606df81163d")
+	)
+	(label "VIN15"
+		(at 101.6 27.94 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "7a8330c8-50f1-5f84-9fcf-340944d060dc")
 	)
 	(symbol
 		(lib_id "Device:C")
@@ -3877,10 +4006,10 @@
 			(project "tube-board" (path "/6f29a1c8-1e62-55f5-8ab5-9151bd9dea9b" (reference "U1") (unit 1)))
 		)
 	)
-	(label "VIN15"
+	(label "VPD"
 		(at 68.58 68.58 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "1f025d97-31f6-5b78-9b69-51ff65d4459f")
+		(uuid "6172ff22-24ed-53f3-b1da-8855ba95b7ac")
 	)
 	(label "CC1"
 		(at 68.58 73.66 180)
@@ -4028,10 +4157,10 @@
 			(project "tube-board" (path "/6f29a1c8-1e62-55f5-8ab5-9151bd9dea9b" (reference "C3") (unit 1)))
 		)
 	)
-	(label "VIN15"
+	(label "VPD"
 		(at 50.8 77.47 90)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "e5d3e0d0-c025-5176-89df-5585399398f7")
+		(uuid "eb12aa50-5599-5d75-a04f-c9402e19e860")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -10640,6 +10769,29 @@
 		(at 101.6 20.32 270)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
 		(uuid "9c780f6a-d43e-5836-bd91-20aea0d778e8")
+	)
+	(symbol
+		(lib_id "power:PWR_FLAG")
+		(at 76.2 20.32 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp no)
+		(uuid "c87b3a11-ecd7-53a8-9f4f-1007a987bd6b")
+		(property "Reference" "#FLG04" (at 76.2 14.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "PWR_FLAG" (at 76.2 16.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Footprint" "" (at 76.2 20.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 76.2 20.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "9d5eb5e9-8e28-517e-8ac3-03d640be5f5a"))
+		(instances
+			(project "tube-board" (path "/6f29a1c8-1e62-55f5-8ab5-9151bd9dea9b" (reference "#FLG04") (unit 1)))
+		)
+	)
+	(label "VPD"
+		(at 76.2 20.32 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "963f7d7b-829d-5b2d-883f-6a7520bdbae1")
 	)
 	(rectangle
 		(start 10.16 15.24)

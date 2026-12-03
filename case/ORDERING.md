@@ -47,3 +47,5 @@ The case (acrylic variant) is made of three laser-cut sheets. The files come fro
 | Self-adhesive felt, 2 mm | small piece | Saddle linings |
 | Rubber feet, self-adhesive | 4 | Underside |
 | HV warning sticker | 1 | HV cap |
+| Power switch: 2-pole toggle (DPST or DPDT), mains type, M12 bushing, ≥ 2 A | 1 | Front panel, 12.2 mm hole (`SW_HOLE`). Not an illuminated one: a mains lamp won't light at 5–15 V. A rocker works too: change `SW_HOLE` to its cutout |
+| 2-pin Dupont housings + crimp contacts, and stranded wire, 0.25–0.5 mm² | 2 | Switch to power board J3 (5 V, up to ~1 A) and tube board J5 (15 V): one pole each |
