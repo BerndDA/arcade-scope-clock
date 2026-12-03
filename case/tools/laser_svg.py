@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""Merge OpenSCAD's cut and engrave SVGs of one laser sheet into one file for the laser shop.
+"""Recolour OpenSCAD's laser SVGs for the laser shop, and merge a cut and an engrave layer.
 
-    python3 case/tools/laser_svg.py cut.svg engrave.svg out.svg
+    python3 case/tools/laser_svg.py out.svg --cut cut.svg [--engrave engrave.svg]
+    python3 case/tools/laser_svg.py out.svg --engrave engrave.svg --frame cut.svg
 
-Cut lines: thin red strokes, no fill (#FF0000, 0.01 mm). Engraving: black fill (#000000), no
-stroke. That is the most common convention; check the shop's own colour rules and change the
-two constants if they differ. Both inputs use OpenSCAD's absolute coordinates, so the engrave
-paths land exactly on the cut parts; the cut file's size and viewBox are kept.
+Colours as Formulor wants them (and most shops): cut = blue hairline (RGB 0,0,255, 0.01 mm), no
+fill; engrave = black filled areas, no stroke (black and grey areas are engraved, red/green/magenta
+would be vector engraving, white stays blank). Another shop: change the two constants. Both
+inputs use OpenSCAD's absolute coordinates, so the engrave paths land exactly on the cut parts;
+the size and viewBox of the cut file (or of --frame) are kept, so a separate engrave file lines up
+with its cut file. out.svg may be one of the inputs.
 """
+import argparse
 import re
-import sys
 
-CUT = 'fill="none" stroke="#FF0000" stroke-width="0.01"'
-ENGRAVE = 'fill="#000000" stroke="none"'
+CUT = 'fill="none" stroke="#0000FF" stroke-width="0.01"'
+ENGRAVE = 'fill="#000000" stroke="none" fill-rule="evenodd"'
 
 
 def paths(svg):
@@ -20,13 +23,24 @@ def paths(svg):
 
 
 def main():
-    cut, eng, out = sys.argv[1:4]
-    c = open(cut).read()
-    header = re.search(r"<svg [^>]*>", c).group(0)
-    body = [f'<g id="engrave">'] + [f'<path d="{d}" {ENGRAVE} fill-rule="evenodd"/>' for d in paths(open(eng).read())]
-    body += ["</g>", '<g id="cut">'] + [f'<path d="{d}" {CUT}/>' for d in paths(c)] + ["</g>"]
-    with open(out, "w") as f:
-        f.write('<?xml version="1.0" standalone="no"?>\n' + header + "\n<title>laser sheet: red = cut, black = engrave</title>\n"
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out")
+    ap.add_argument("--cut")
+    ap.add_argument("--engrave")
+    ap.add_argument("--frame", help="take the page size and viewBox from this SVG")
+    a = ap.parse_args()
+    cut = open(a.cut).read() if a.cut else ""
+    eng = open(a.engrave).read() if a.engrave else ""
+    header = re.search(r"<svg [^>]*>", open(a.frame).read() if a.frame else (cut or eng)).group(0)
+    body, title = [], []
+    if eng:
+        body += ['<g id="engrave">'] + [f'<path d="{d}" {ENGRAVE}/>' for d in paths(eng)] + ["</g>"]
+        title.append("black = engrave")
+    if cut:
+        body += ['<g id="cut">'] + [f'<path d="{d}" {CUT}/>' for d in paths(cut)] + ["</g>"]
+        title.insert(0, "blue = cut")
+    with open(a.out, "w") as f:
+        f.write('<?xml version="1.0" standalone="no"?>\n' + header + f"\n<title>laser sheet: {', '.join(title)}</title>\n"
                 + "\n".join(body) + "\n</svg>\n")
 
 

@@ -13,7 +13,7 @@ The case (acrylic variant) is made of three laser-cut sheets. The files come fro
 | Clear 6 mm | **Clear acrylic, 6 mm** | 172 × 51 mm | Front and rear tube saddle | [laser-clear-6mm.dxf](export/laser-clear-6mm.dxf) / [.svg](export/laser-clear-6mm.svg) |
 
 - **Engraving** is only on the black sheet: the name, SET, POWER, X/Y/Z, 5V, USB and 15V. It's drawn on the walls' outside faces, so it must be engraved with the sheet **as drawn (not mirrored), on the top face**. On black gloss acrylic the engraving comes out frosted grey.
-- **Colours in the SVG:** red hairline (#FF0000, 0.01 mm) = cut; black fill = engrave. That is the most common convention, but every shop has its own rules. Check them and change the two colour constants in [tools/laser_svg.py](tools/laser_svg.py), or send the separate DXFs and name them "cut" and "engrave".
+- **Colours in the SVGs** follow Formulor's rules: blue hairline (RGB 0,0,255, 0.01 mm) = cut; black filled areas = engrave (in the black sheet only). All three SVGs are coloured that way, and the separate `-cut` / `-engrave` SVGs of the black sheet share its page, so they line up. Other shops have their own rules: check them and change the two colour constants in [tools/laser_svg.py](tools/laser_svg.py), or send the separate DXFs and name them "cut" and "engrave".
 - **Units are millimetres.** After uploading, check that the preview shows the floor at 220 × 247 mm. SVG imports in particular sometimes come out scaled.
 
 ## Where to order (Europe)
@@ -21,7 +21,7 @@ The case (acrylic variant) is made of three laser-cut sheets. The files come fro
 | Option | Good for | Notes |
 | --- | --- | --- |
 | **[Sculpteo](https://www.sculpteo.com/lasercutting/)** (France) | All three sheets, cut and engrave in one order | Online upload of 2D vector files; acrylic up to 10 mm (1, 3, 5, 8 and 10 mm in Europe); cutting and engraving set after upload; no minimum order. Check the black acrylic colours on the [acrylic page](https://pro.sculpteo.com/en/lasercutting/laser-cutting-materials/acrylic-material/) and the [design guidelines](https://info.sculpteo.com/hubfs/Material%20comparisons/Laser%20cutting%20materials%20design%20guidelines.pdf) |
-| **Formulor** (Berlin) | All three sheets, German shop | Laser cutting from your own drawing, many acrylic colours and thicknesses. Uses its own templates and colour rules: check them before uploading |
+| **Formulor** (Berlin) | All three sheets, German shop | Laser cutting from your own drawing, many acrylic colours and thicknesses. Upload the three SVGs as they are (blue = cut, black = engrave, as Formulor wants); the price shows in the preview. Check that each layout fits the sheet size you pick |
 | **[Xometry](https://www.xometry.com/capabilities/sheet-cutting/acrylic-laser-cutting-service/)** | Larger or more professional orders | Acrylic laser cutting with opaque black in gloss finish. Check delivery and material availability in Europe (Xometry Europe) |
 | **[Elecrow](https://www.elecrow.com/acrylic-cutting.html)** (China) | Cheap, if delivery time doesn't matter | Black acrylic available. Files uploaded as zip/rar. Engraving on request by e-mail. Ships from China (customs, import VAT) |
 | **Local FabLab / makerspace** | Cheapest, and you can try the fit first | Cut it yourself on their CO₂ laser (5 mm acrylic is fine for most). Bring your own sheets, for example from an acrylic shop or the [Bambu Lab EU store](https://eu.store.bambulab.com/fr-fr/products/bambu-opaque-glossy-acrylic-sheet) (glossy black sheets) |

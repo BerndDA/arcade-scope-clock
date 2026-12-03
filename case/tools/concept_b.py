@@ -5,7 +5,13 @@
 Inputs in the work folder given after `--`: conn.json (hardware/tools/connectors_json.py) and
 <board>.glb (KiCad 3D export, origin at the board's lower-left corner), then the output folder.
 Writes <name>.png (3/4 front view) and <name>-inside.png (top plate off), where <name> is
-concept-b (VARIANT=wide, the default) or concept-b-long (VARIANT=long).
+concept-b (VARIANT=wide, the default), concept-b-long (VARIANT=long) or acrylic-case
+(VARIANT=acrylic).
+
+VARIANT=acrylic is the case as it will be built (case/arcade_scope_clock_case.scad): the long
+layout with the laser-cut parts imported from OpenSCAD (asm_*.stl in $STL_DIR, see
+tools/render_case.sh): glossy black 5 mm base with finger joints and engraved labels, clear
+top plate, saddles and HV cap with their tabs, a hook-and-loop strap through the front saddle.
 
 The boards are the real KiCad models. In the long variant all four are placed as in
 case/case_layout.scad (tube board and power board side by side behind the circle generator,
@@ -41,13 +47,17 @@ V = {
                  x0=None, y0=-6.0, y1=241.0, tb=(-20.0, 105.0, 90, (16.0, 6.0), 8.0), face_y=-12.0,
                  enc_x=-55.0, led_x=-85.0, name_x=64.0, out="concept-b-long",
                  front=((-470, -520, 340), (0, 100, 55), 70), inside=((-230, -300, 680), (0, 112, 5), 56)),
-}[VARIANT]
+}
+V["acrylic"] = dict(V["long"], out="acrylic-case", floor=5.0, wall=5.0, base_h=53.0, front_z=28.5)
+V = V[VARIANT]
+ACR = VARIANT == "acrylic"
 PLACE = V["place"]
-FLOOR = 3.0                 # base floor thickness
-STANDOFF = 6.0              # brass standoffs under every board
+FLOOR = V.get("floor", 3.0)         # base floor thickness (acrylic: 5 mm black)
+STANDOFF = 6.0                      # brass standoffs under every board
 BOARD_Z = FLOOR + STANDOFF
-BASE_H = 55.0               # base height, top plate flush
-WALL = 3.0
+BASE_H = V.get("base_h", 55.0)      # base height, top plate flush (acrylic: floor + 45 mm walls + 3 mm plate)
+WALL = V.get("wall", 3.0)
+FRONT_Z = V.get("front_z", 30.0)    # encoder and LED height
 BASE_Y0, BASE_Y1 = V["y0"], V["y1"]
 # tube board (120 x 90 mm): lower-left corner of the (turned) board, turn, its 2x5 input header
 # and how far the bulk caps move back to make room for it (both in the board's own frame)
@@ -122,6 +132,9 @@ M = {
     "led": mat("led", (0.2, 1.0, 0.3), emit=(0.2, 1.0, 0.3), strength=6.0),
     "floor": mat("floor", (0.62, 0.6, 0.57), rough=0.55),
     "felt": mat("felt", (0.02, 0.02, 0.02), rough=0.95),
+    "blackacr": mat("black_acrylic", (0.008, 0.008, 0.009), rough=0.06, coat=1.0),
+    "engrave": mat("engraved", (0.42, 0.42, 0.42), rough=0.9),
+    "velcro": mat("velcro", (0.015, 0.015, 0.017), rough=0.95),
 }
 
 
@@ -369,24 +382,51 @@ BASE_X0 = V["x0"] if V["x0"] is not None else -BASE_X1
 grab("Standoffs")
 
 # ---------------------------------------------------------------- base
-outer = box(BASE_X0, BASE_Y0, 0, BASE_X1, BASE_Y1, BASE_H, M["pla"], bevel=4.0, name="base")
-inner = box(BASE_X0 + WALL, BASE_Y0 + WALL, FLOOR, BASE_X1 - WALL, BASE_Y1 - WALL, BASE_H + 20, None, name="base_inner")
-cut(outer, inner)
-# ledge and clear top plate, flush with the rim
-for x0, x1, y0, y1 in ((BASE_X0 + WALL, BASE_X1 - WALL, BASE_Y0 + WALL, BASE_Y0 + WALL + 2),
-                       (BASE_X0 + WALL, BASE_X1 - WALL, BASE_Y1 - WALL - 2, BASE_Y1 - WALL)):
-    box(x0, y0, BASE_H - 5, x1, y1, BASE_H - 3, M["pla"])
-grab("Base (3D printed)")
-plate = box(BASE_X0 + WALL + 0.3, BASE_Y0 + WALL + 0.3, BASE_H - 3, BASE_X1 - WALL - 0.3, BASE_Y1 - WALL - 0.3, BASE_H, M["acrylic"], bevel=0.6, name="top_plate")
+def stl(name, material, label=None):
+    """One of the case parts exported from OpenSCAD (asm_<name>.stl, mm, already in place)."""
+    bpy.ops.wm.stl_import(filepath=os.path.join(os.environ.get("STL_DIR", WORK), "asm_%s.stl" % name))
+    o = bpy.context.object
+    o.name = name
+    for poly in o.data.polygons:
+        poly.use_smooth = False
+    return done(o, material)
+
+
 plate_screws = []
-for x in (BASE_X0 + 9, BASE_X1 - 9):
-    for y in (BASE_Y0 + 9, BASE_Y1 - 9):
-        plate_screws.append(cyl((x, y, BASE_H), (x, y, BASE_H + 1.2), 2.6, M["steel"]))
-grab("Top plate (acrylic)")
-for x in (BASE_X0 + 18, BASE_X1 - 18):
-    for y in (BASE_Y0 + 18, BASE_Y1 - 18):
-        cyl((x, y, -0.01), (x, y, -4), 7, M["rubber"])
-grab("Feet")
+if ACR:
+    # the laser-cut case as drawn in case/arcade_scope_clock_case.scad
+    stl("base", M["blackacr"])
+    stl("labels", M["engrave"])
+    grab("Base (black acrylic, engraved)")
+    plate = stl("top_plate", M["acrylic"])
+    ix0, ix1, iy0, iy1 = BASE_X0 + WALL, BASE_X1 - WALL, BASE_Y0 + WALL, BASE_Y1 - WALL
+    for x in (ix0 + 6, ix1 - 6):                   # into the stacked corner blocks
+        for y in (iy0 + 6, iy1 - 6):
+            plate_screws.append(cyl((x, y, BASE_H), (x, y, BASE_H + 1.6), 2.8, M["steel"]))
+    grab("Top plate (clear acrylic)")
+    for x in (BASE_X0 + 18, BASE_X1 - 18):
+        for y in (BASE_Y0 + 18, BASE_Y1 - 18):
+            cyl((x, y, -0.01), (x, y, -4), 6.25, M["rubber"])
+    grab("Feet")
+else:
+    outer = box(BASE_X0, BASE_Y0, 0, BASE_X1, BASE_Y1, BASE_H, M["pla"], bevel=4.0, name="base")
+    inner = box(BASE_X0 + WALL, BASE_Y0 + WALL, FLOOR, BASE_X1 - WALL, BASE_Y1 - WALL, BASE_H + 20, None, name="base_inner")
+    cut(outer, inner)
+    # ledge and clear top plate, flush with the rim
+    for x0, x1, y0, y1 in ((BASE_X0 + WALL, BASE_X1 - WALL, BASE_Y0 + WALL, BASE_Y0 + WALL + 2),
+                           (BASE_X0 + WALL, BASE_X1 - WALL, BASE_Y1 - WALL - 2, BASE_Y1 - WALL)):
+        box(x0, y0, BASE_H - 5, x1, y1, BASE_H - 3, M["pla"])
+    grab("Base (3D printed)")
+    plate = box(BASE_X0 + WALL + 0.3, BASE_Y0 + WALL + 0.3, BASE_H - 3, BASE_X1 - WALL - 0.3, BASE_Y1 - WALL - 0.3, BASE_H, M["acrylic"], bevel=0.6, name="top_plate")
+    plate_screws = []
+    for x in (BASE_X0 + 9, BASE_X1 - 9):
+        for y in (BASE_Y0 + 9, BASE_Y1 - 9):
+            plate_screws.append(cyl((x, y, BASE_H), (x, y, BASE_H + 1.2), 2.6, M["steel"]))
+    grab("Top plate (acrylic)")
+    for x in (BASE_X0 + 18, BASE_X1 - 18):
+        for y in (BASE_Y0 + 18, BASE_Y1 - 18):
+            cyl((x, y, -0.01), (x, y, -4), 7, M["rubber"])
+    grab("Feet")
 floor = box(-2000, -2000, -4.02, 2000, 2000, -4, M["floor"])
 grab(None)
 
@@ -394,7 +434,7 @@ grab(None)
 for y, z, tip in bnc:
     cyl((BASE_X1, y, z), (BASE_X1 + 0.8, y, z), 7.5, M["nickel"])
     cyl((BASE_X1 + 0.8, y, z), (BASE_X1 + 3.0, y, z), 7.6, M["nickel"], verts=6)
-for (y, z, _), lbl in zip(bnc, ("X", "Y", "Z")):
+for (y, z, _), lbl in zip(bnc, ("X", "Y", "Z")) if not ACR else ():      # acrylic: engraved, in asm_labels
     text(lbl, (BASE_X1 + 0.05, y, z + 13), 5, M["silk"], rot=(math.radians(90), 0, math.radians(90)), bold=True, depth=0.15)
 
 # USB-C sockets: power board J1 (5 V) and, in the long variant, tube board J1 (15 V PD), each
@@ -417,19 +457,21 @@ def usb_socket(board, label):
     text(label, (xw + sgn * 0.05, c.y, z + 10), 4.5, M["silk"], rot=(math.radians(90), 0, math.radians(90 if right else -90)), bold=True, depth=0.15)
 
 
-usb_socket("power", "5V")
-if REAL_TB:
+# acrylic: the openings are cut in the walls and the sockets sit on the boards behind them
+if not ACR:
+    usb_socket("power", "5V")
+if REAL_TB and not ACR:
     usb_socket("tube-board", "15V")
 # the Pico's micro-USB (for firmware), where it ends up next to the left wall
 pico_usb = at("controller", (18.89, 61.5))
-if pico_usb.x - BASE_X0 < 12:
+if pico_usb.x - BASE_X0 < 12 and not ACR:
     pz = top("controller", pico_usb, 2.5) - 1.5
     box(BASE_X0 - 0.3, pico_usb.y - 5.5, pz - 2.6, BASE_X0 + 0.5, pico_usb.y + 5.5, pz + 2.6, M["plug"], bevel=1.2)
     box(BASE_X0 - 0.4, pico_usb.y - 4.0, pz - 1.4, BASE_X0 + 0.5, pico_usb.y + 4.0, pz + 1.4, M["nickel"], bevel=0.6)
     text("USB", (BASE_X0 - 0.05, pico_usb.y, pz + 9), 4.0, M["silk"], rot=(math.radians(90), 0, math.radians(-90)), bold=True, depth=0.15)
 
 # front: encoder (on a cable to the controller's J2), power LED, name
-enc = Vector((V["enc_x"], BASE_Y0, 30.0))
+enc = Vector((V["enc_x"], BASE_Y0, FRONT_Z))
 cyl(enc + Vector((0, WALL + 0.01, 0)), enc + Vector((0, WALL + 7, 0)), 6.5, M["steel"])          # body behind the wall
 box(enc.x - 7, enc.y + WALL + 7, enc.z - 7, enc.x + 7, enc.y + WALL + 13, enc.z + 7, M["fr4"])
 cyl(enc + Vector((0, 0.01, 0)), enc + Vector((0, -2, 0)), 5.5, M["nickel"], verts=6)
@@ -439,12 +481,13 @@ for i in range(30):                                     # knurl
     a = i * 2 * math.pi / 30
     o = cyl(enc + Vector((9.0 * math.cos(a), -3, 9.0 * math.sin(a))), enc + Vector((8.5 * math.cos(a), -16, 8.5 * math.sin(a))), 0.5, M["alu"], verts=8)
 box(enc.x - 0.6, enc.y - 17.5, enc.z + 4, enc.x + 0.6, enc.y - 17.3, enc.z + 7.5, M["silk"])
-led = Vector((V["led_x"], BASE_Y0, 30.0))
+led = Vector((V["led_x"], BASE_Y0, FRONT_Z))
 cyl(led + Vector((0, 0.5, 0)), led + Vector((0, -1.5, 0)), 2.6, M["nickel"])
 cyl(led + Vector((0, -1.5, 0)), led + Vector((0, -3.2, 0)), 1.6, M["led"])
-text("ARCADE SCOPE CLOCK", (V["name_x"], BASE_Y0 - 0.05, 32), 5.2, M["silk"], bold=True, depth=0.15)
-text("SET", (enc.x, BASE_Y0 - 0.05, enc.z - 17), 3.5, M["silk"], depth=0.15)
-text("POWER", (led.x, BASE_Y0 - 0.05, led.z - 9), 3.0, M["silk"], depth=0.15)
+if not ACR:
+    text("ARCADE SCOPE CLOCK", (V["name_x"], BASE_Y0 - 0.05, 32), 5.2, M["silk"], bold=True, depth=0.15)
+    text("SET", (enc.x, BASE_Y0 - 0.05, enc.z - 17), 3.5, M["silk"], depth=0.15)
+    text("POWER", (led.x, BASE_Y0 - 0.05, led.z - 9), 3.0, M["silk"], depth=0.15)
 
 grab("Front and side panel parts")
 
@@ -646,29 +689,74 @@ def saddle(y, r, name):
 
 FRONT_D = 18.0                         # the rim is only 10 mm: the front saddle holds the funnel, inside the base
 front_r = FACE_R - (FACE_R - NECK_R) * (FRONT_D - RIM_L) / FUNNEL_L
-saddle(fy + FRONT_D, front_r, "front_saddle")
-saddle(y_neck + 30, NECK_R, "rear_saddle")
-# strap over the front saddle
-arc = [(X + (front_r + 1.4) * math.cos(a), fy + FRONT_D, tz_ + (front_r + 1.4) * math.sin(a)) for a in np.linspace(math.radians(-20), math.radians(200), 80)]
-curve_obj("strap", [arc], 0.8, M["alu"])
-for side in (-1, 1):
-    a = math.radians(-20 if side > 0 else 200)
-    p = Vector((X + (front_r + 1.4) * math.cos(a), fy + FRONT_D, tz_ + (front_r + 1.4) * math.sin(a)))
-    cyl(p + Vector((0, -4, 0)), p + Vector((0, 4, 0)), 1.6, M["steel"])
-grab("Saddles and strap")
+if ACR:
+    # 6 mm clear saddles (tabs through the top plate), 2 mm felt in the cut-outs; a hook-and-loop
+    # strap over the funnel, through the two slots in the front saddle
+    stl("saddles", M["acrylic"])
+    rear_y = fy + RIM_L + FUNNEL_L + 32
+
+    def band(name, pts, y, width, thick, material):
+        """A flat band along a polyline in the x-z plane (pts: (x, z)), width along y, thickness
+        outwards for a clockwise arc (seen with x right, z up)."""
+        vs, fs = [], []
+        for i, (x, z) in enumerate(pts):
+            x0, z0 = pts[max(i - 1, 0)]
+            x1, z1 = pts[min(i + 1, len(pts) - 1)]
+            t = Vector((x1 - x0, 0, z1 - z0)).normalized()
+            n = Vector((-t.z, 0, t.x))
+            c = Vector((x, y, z))
+            for sy, sn in ((-1, 0), (1, 0), (1, 1), (-1, 1)):
+                vs.append(c + Vector((0, sy * width / 2, 0)) + sn * thick * n)
+            if i:
+                b0, b1 = 4 * (i - 1), 4 * i
+                fs += [(b0 + k, b0 + (k + 1) % 4, b1 + (k + 1) % 4, b1 + k) for k in range(4)]
+        k = 4 * (len(pts) - 1)
+        fs += [(3, 2, 1, 0), (k, k + 1, k + 2, k + 3)]
+        me = bpy.data.meshes.new(name)
+        me.from_pydata([tuple(v) for v in vs], [], fs)
+        o = bpy.data.objects.new(name, me)
+        scene.collection.objects.link(o)
+        return done(o, material)
+
+    for y, r in ((fy + FRONT_D, front_r), (rear_y, NECK_R)):       # felt, 2 mm, in the cut-outs
+        band("felt", [(X + r * math.cos(a), tz_ + r * math.sin(a)) for a in np.linspace(math.radians(-15), math.radians(-165), 40)],
+             y, 6.0, 2.0, M["felt"])
+    # strap: 10 mm wide, over the rim just in front of the saddle, down into the saddle's slots
+    sy_ = fy + FRONT_D - 3 - 6
+    rs = FACE_R + 0.4
+    slot_z = tz_ - front_r * 0.35
+    arc = [(X + rs * math.cos(a), tz_ + rs * math.sin(a)) for a in np.linspace(math.radians(192), math.radians(-12), 70)]
+    band("strap", [(X - front_r - 7, slot_z - 4)] + arc + [(X + front_r + 7, slot_z - 4)], sy_, 10.0, 1.2, M["velcro"])
+    grab("Saddles (clear acrylic) and strap")
+else:
+    saddle(fy + FRONT_D, front_r, "front_saddle")
+    saddle(y_neck + 30, NECK_R, "rear_saddle")
+    # strap over the front saddle
+    arc = [(X + (front_r + 1.4) * math.cos(a), fy + FRONT_D, tz_ + (front_r + 1.4) * math.sin(a)) for a in np.linspace(math.radians(-20), math.radians(200), 80)]
+    curve_obj("strap", [arc], 0.8, M["alu"])
+    for side in (-1, 1):
+        a = math.radians(-20 if side > 0 else 200)
+        p = Vector((X + (front_r + 1.4) * math.cos(a), fy + FRONT_D, tz_ + (front_r + 1.4) * math.sin(a)))
+        cyl(p + Vector((0, -4, 0)), p + Vector((0, 4, 0)), 1.6, M["steel"])
+    grab("Saddles and strap")
 # clear cap over the socket end (the HV lives here)
 cap_y0 = gy - 18
 # as the case's CAP_Y1: just long enough for the socket and its wires, not the whole base
 cap_y1 = min(BASE_Y1 - 4, max(gy + 18 + 20 + 30, GROMMET_XY[1] + 15)) if REAL_TB else BASE_Y1 - 4
-hvcap = box(X - 30, cap_y0, BASE_H, X + 30, cap_y1, tz_ + 30, M["acrylic"], bevel=6.0, name="hv_cap")
-hvcap_in = box(X - 27, cap_y0 + 3, BASE_H - 1, X + 27, cap_y1 - 3, tz_ + 27, None, name="hv_cap_in")
-cut(hvcap, hvcap_in)
-neck_hole = cyl((X, cap_y0 - 2, tz_), (X, cap_y0 + 5, tz_), NECK_R + 1.5, None)
-cut(hvcap, neck_hole)
-cyl((X, cap_y0 - 0.5, tz_), (X, cap_y0 + 3.5, tz_), NECK_R + 2.5, M["rubber"], cap=False)
-for x in (X - 26, X + 26):
-    for y in (cap_y0 + 5, cap_y1 - 5):
-        cyl((x, y, BASE_H), (x, y, BASE_H + 4), 2.2, M["steel"])
+if ACR:                                   # glued 3 mm box, side tabs through the plate; edge trim in the neck hole
+    stl("hv_cap", M["acrylic"])
+    trim = cyl((X, cap_y0 - 0.8, tz_), (X, cap_y0 + 3.8, tz_), 22 + 1.2, M["rubber"], cap=False)
+    shell(trim, 2.4)
+else:
+    hvcap = box(X - 30, cap_y0, BASE_H, X + 30, cap_y1, tz_ + 30, M["acrylic"], bevel=6.0, name="hv_cap")
+    hvcap_in = box(X - 27, cap_y0 + 3, BASE_H - 1, X + 27, cap_y1 - 3, tz_ + 27, None, name="hv_cap_in")
+    cut(hvcap, hvcap_in)
+    neck_hole = cyl((X, cap_y0 - 2, tz_), (X, cap_y0 + 5, tz_), NECK_R + 1.5, None)
+    cut(hvcap, neck_hole)
+    cyl((X, cap_y0 - 0.5, tz_), (X, cap_y0 + 3.5, tz_), NECK_R + 2.5, M["rubber"], cap=False)
+    for x in (X - 26, X + 26):
+        for y in (cap_y0 + 5, cap_y1 - 5):
+            cyl((x, y, BASE_H), (x, y, BASE_H + 4), 2.2, M["steel"])
 # warning label on the cap's side
 lab_x = X + 30.05
 verts_tri = [(lab_x, cap_y0 + 30 + 9 * math.cos(math.radians(90 + k * 120)), tz_ + 4 + 9 * math.sin(math.radians(90 + k * 120))) for k in range(3)]

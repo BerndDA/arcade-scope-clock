@@ -1,9 +1,9 @@
 #!/bin/sh
 # Case files for ordering and printing, into case/export/ (see ../ORDERING.md):
-#   laser-black-5mm.svg               acrylic base, black 5 mm: red = cut, black = engrave (one file)
+#   laser-black-5mm.svg               acrylic base, black 5 mm: blue = cut, black = engrave (one file)
 #   laser-black-5mm-cut.dxf/.svg      ... the same as separate cut and engrave files
 #   laser-black-5mm-engrave.dxf/.svg
-#   laser-clear-3mm.dxf / .svg        top plate + HV cap panels, 3 mm clear acrylic
+#   laser-clear-3mm.dxf / .svg        top plate + HV cap panels, 3 mm clear acrylic (SVG: blue = cut)
 #   laser-clear-6mm.dxf / .svg        the two tube saddles, 6 mm clear acrylic
 #   base-printed.stl                  the printed base instead (BASE_TYPE=printed)
 #   assembly.png (acrylic base), assembly-printed.png, laser-*.png   previews
@@ -26,9 +26,12 @@ for p in cut engrave; do
   part=laser_black; [ $p = engrave ] && part=laser_black_engrave
   for ext in dxf svg; do run -o export/laser-black-5mm-$p.$ext -D "part=\"$part\"" $SCAD; done
 done
-python3 tools/laser_svg.py export/laser-black-5mm-cut.svg export/laser-black-5mm-engrave.svg export/laser-black-5mm.svg
+python3 tools/laser_svg.py export/laser-black-5mm.svg --cut export/laser-black-5mm-cut.svg --engrave export/laser-black-5mm-engrave.svg
+python3 tools/laser_svg.py export/laser-black-5mm-cut.svg --cut export/laser-black-5mm-cut.svg
+python3 tools/laser_svg.py export/laser-black-5mm-engrave.svg --engrave export/laser-black-5mm-engrave.svg --frame export/laser-black-5mm-cut.svg
 for t in 3mm 6mm; do
   for ext in dxf svg; do run -o export/laser-clear-$t.$ext -D "part=\"laser_$t\"" $SCAD; done
+  python3 tools/laser_svg.py export/laser-clear-$t.svg --cut export/laser-clear-$t.svg
 done
 PNG="--imgsize=1400,1000 --viewall --autocenter --projection=o --colorscheme=Tomorrow"
 for p in laser_black:laser-black-5mm laser_3mm:laser-clear-3mm laser_6mm:laser-clear-6mm; do

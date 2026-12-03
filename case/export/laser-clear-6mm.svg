@@ -1,7 +1,7 @@
 <?xml version="1.0" standalone="no"?>
-<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
 <svg width="172mm" height="51mm" viewBox="-1 -50 172 51" xmlns="http://www.w3.org/2000/svg" version="1.1">
-<title>OpenSCAD Model</title>
+<title>laser sheet: blue = cut</title>
+<g id="cut">
 <path d="
 M 120.2,-3 L 154.2,-3 L 154.2,-0 L 166.2,-0 L 166.2,-3 L 168.2,-3
  L 168.396,-3.00963 L 168.59,-3.03843 L 168.781,-3.08612 L 168.965,-3.15224 L 169.143,-3.23616 L 169.311,-3.33706
@@ -41,5 +41,6 @@ M 16,-3 L 78.2,-3 L 78.2,-0 L 90.2,-0 L 90.2,-3 L 92.2,-3
  L 1.80397,-3.00963 L 2,-3 L 4,-3 L 4,-0 L 16,-0 z
 M 5.5,-45.915 L 8.5,-45.915 L 8.5,-35.915 L 5.5,-35.915 z
 M 85.7,-45.915 L 88.7,-45.915 L 88.7,-35.915 L 85.7,-35.915 z
-" stroke="black" fill="none" stroke-width="0.35"/>
+" fill="none" stroke="#0000FF" stroke-width="0.01"/>
+</g>
 </svg>
