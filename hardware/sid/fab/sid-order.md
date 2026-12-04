@@ -10,7 +10,7 @@ Written by `hardware/tools/order_list.py` from `tools/design.py`; don't edit, ch
 | --- | --- | --- | --- |
 | 1 | Box header 2x8, 2.54 mm ([LCSC C2977594](https://www.lcsc.com/product-detail/C2977594.html)) | J1 | From controller J4 |
 | 1 | 2.54 mm pin header 1x06 | J5 | Buttons (GP0 GP1 GP9 GP13) |
-| 1 | 28-pin DIP socket, 600 mil, turned pins | U1 | 6581 / 8580 |
+| 1 | ZIF socket 28-pin, 600 mil: 3M Textool 228-1277-00-0602J (a same-size clone works if the distance from pin 1 to the lever end is 23 mm or less). Or a plain DIP-28 socket, 600 mil, in the same holes | U1 | 6581 / 8580 |
 | 2 | 22 nF C0G (NP0) 0805, 50 V, e.g. Samsung CL21C223JBFNNNE; or add an LCSC number in JLC's BOM step | C10, C11 | 22nF C0G |
 | 2 | 2.54 mm pin header 1x02, plus a jumper (8580 only) | JP2, JP3 | 8580 filter 1, 8580 filter 2 |
 | 2 | JST B2B-XH-A ([LCSC C158012](https://www.lcsc.com/product-detail/C158012.html)) | J2, J4 | +5 V from power board, Speaker 8R |
