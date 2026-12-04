@@ -99,6 +99,12 @@ PLACE = {
     "H3": (3.5, BOARD_H - 3.5, 0, "F"), "H4": (BOARD_W - 3.5, BOARD_H - 3.5, 0, "F"),
 }
 
+# JLC's part models, checked in their assembly preview (export_fab.py adds these to its defaults)
+JLC_ROTATION = {
+    "U4": 90,       # MT3608 SOT-23-6 (C84817): model lay across the pads, pin 1 top right
+    "U6": 180,      # 78L09 SOT-89 (C22458782): tab on the pin side, pin 1 bottom right (U5's L78L12 is fine)
+}
+
 NET_COLORS = [
     ("PHI2", "#9b30d9", "PHI2 / CS#"), ("CS#", "#9b30d9", "PHI2 / CS#"),
     ("SW", "#e66101", "boost switch node"),
