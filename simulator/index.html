@@ -81,7 +81,7 @@
     <header id="topbar">
       <h1>Arcade Scope Clock <span class="sub">display simulator</span> <span class="info" tabindex="0" data-tip="Every shape is one orbit of the circle generator's sine/cosine pair, scaled and placed by the DACs and cut into arcs by octant blanking.">ⓘ</span></h1>
       <div class="seg" id="scene">
-        <button data-v="digital">Digital</button><button data-v="analog">Analog</button><button data-v="game">Game</button><button data-v="runner">Jump &amp; run</button><button data-v="diver">3D tunnel</button><button data-v="test">Test pattern</button><button data-v="font">Font</button><button data-v="sound">Sound</button>
+        <button data-v="digital">Digital</button><button data-v="analog">Analog</button><button data-v="game">Game</button><button data-v="runner">Jump &amp; run</button><button data-v="diver">3D tunnel</button><button data-v="sculpt">Sculpture</button><button data-v="test">Test pattern</button><button data-v="font">Font</button><button data-v="sound">Sound</button>
       </div>
       <p class="hint" id="runnerhelp" hidden><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to run, <kbd>Space</kbd> or <kbd>↑</kbd> to jump (hold for higher). Stomp the sparks, grab the rings, reach the spinning exit. The levels are ASCII maps in the <code>LEVELS</code> list, easy to edit.</p>
       <div id="fonthelp" hidden>
@@ -91,6 +91,16 @@
         <div id="fontTextRow" style="margin-top:6px"><input type="text" id="fontText" spellcheck="false"></div>
         <p class="hint" id="fontInfo"></p>
         <p class="hint"><kbd>←</kbd><kbd>→</kbd> step, <kbd>Space</kbd> loop or pause, or type a character to jump to it. The glyphs are the <code>FONT</code> table in <code>js/display.js</code>: lines and octant-masked ellipses in a cell 1 wide and 2 high.</p>
+      </div>
+      <div id="sculhelp" hidden>
+        <div style="display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap">
+          <div class="seg" id="sculObj"><button data-v="globe">Globe</button><button data-v="vase">Vase</button><button data-v="knot">Knot</button></div>
+          <div class="seg"><button id="sculLess">−</button><button disabled style="cursor:default">detail <b id="sculDetailVal"></b></button><button id="sculMore">+</button></div>
+          <label class="chk" style="margin:0"><input type="checkbox" id="sculMer"> Meridians and profile lines (line chains)</label>
+          <label class="chk" style="margin:0"><input type="checkbox" id="sculHide"> Hide the back (octant blanking)</label>
+        </div>
+        <p class="hint" id="sculInfo"></p>
+        <p class="hint"><kbd>←</kbd><kbd>→</kbd> turn, <kbd>↑</kbd><kbd>↓</kbd> tip, <kbd>+</kbd><kbd>−</kbd> detail, <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> object, <kbd>M</kbd> meridians, <kbd>H</kbd> hide the back. Horizontal rings stay upright ellipses at any angle: one orbit each. Everything else is a chain of lines. Push the detail until the frame goes over 625 orbits and starts to flicker.</p>
       </div>
       <p class="hint" id="diverhelp" hidden><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to steer around the tunnel wall, <kbd>Space</kbd> to start. Fly through the gaps in the gates and grab the spinning cubes. Every ring is one orbit; a gate is a ring with octant blanking, and the 8 lanes are the 8 octants.</p>
       <p class="hint" id="gamehelp" hidden><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to move the turret, <kbd>Space</kbd> to fire. A gamepad works too. Keep the rocks off the core: each shield segment is one octant of its circle.</p>
@@ -130,6 +140,7 @@
     <p class="hint" id="sidDiag" hidden></p>
     <label class="chk"><input type="checkbox" id="chimeQ" checked> Westminster chime every quarter hour</label>
     <label class="chk"><input type="checkbox" id="gameSnd" checked> Game sounds</label>
+    <label class="chk"><input type="checkbox" id="music" checked> Game music (jump &amp; run)</label>
 
     <h2>Picture</h2>
     <div id="pictureSliders"></div>
@@ -166,6 +177,7 @@
 <script src="js/ring-diver.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/font-scene.js"></script>
+<script src="js/sculpture.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/beam.js"></script>
 <script src="js/render.js"></script>

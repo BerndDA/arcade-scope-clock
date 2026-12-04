@@ -468,18 +468,94 @@ function demoTune() {
   }
   return s.track([0, 1, 2], { global: true, loop: LOOP });
 }
+// Beam Runner theme: 16 bars at 150 BPM (a sixteenth = 5 frames at 50 Hz), A minor, written for this game.
+// Voice 0: offbeat chord arpeggios and a noise hi-hat. Voice 1: filtered saw bass. Voice 2: pulse lead.
+function runnerTheme() {
+  const s = new Seq(), ST = 5, BAR = 16 * ST;
+  const CH = { Am: ['A', 'C', 'E'], F: ['F', 'A', 'C'], C: ['C', 'E', 'G'], G: ['G', 'B', 'D'], E: ['E', 'G#', 'B'], Em: ['E', 'G', 'B'] };
+  const PROG = ['Am', 'F', 'C', 'G', 'Am', 'F', 'C', 'E', 'F', 'G', 'Em', 'Am', 'F', 'G', 'C', 'E'];
+  const MEL = [
+    [[0, 'A4', 2], [2, 'C5', 2], [4, 'E5', 3], [7, 'D5', 1], [8, 'C5', 2], [10, 'E5', 2], [12, 'A5', 4]],
+    [[0, 'G5', 2], [2, 'F5', 2], [4, 'E5', 2], [6, 'C5', 2], [8, 'A4', 4], [12, 'C5', 2], [14, 'D5', 2]],
+    [[0, 'E5', 3], [3, 'G5', 1], [4, 'E5', 2], [6, 'D5', 2], [8, 'C5', 2], [10, 'D5', 2], [12, 'E5', 2], [14, 'G5', 2]],
+    [[0, 'D5', 6], [6, 'B4', 2], [8, 'G4', 4], [12, 'B4', 2], [14, 'D5', 2]],
+    [[0, 'A4', 2], [2, 'C5', 2], [4, 'E5', 3], [7, 'D5', 1], [8, 'C5', 2], [10, 'E5', 2], [12, 'C6', 4]],
+    [[0, 'B5', 2], [2, 'A5', 2], [4, 'G5', 2], [6, 'F5', 2], [8, 'E5', 2], [10, 'F5', 2], [12, 'A5', 4]],
+    [[0, 'G5', 2], [2, 'E5', 2], [4, 'C5', 2], [6, 'E5', 2], [8, 'G5', 3], [11, 'A5', 1], [12, 'G5', 2], [14, 'E5', 2]],
+    [[0, 'D5', 2], [2, 'B4', 2], [4, 'G#4', 2], [6, 'B4', 2], [8, 'E5', 8]],
+    [[0, 'C6', 4], [4, 'A5', 2], [6, 'F5', 2], [8, 'C5', 4], [12, 'F5', 2], [14, 'A5', 2]],
+    [[0, 'B5', 4], [4, 'G5', 2], [6, 'D5', 2], [8, 'B4', 4], [12, 'D5', 2], [14, 'G5', 2]],
+    [[0, 'G5', 3], [3, 'F#5', 1], [4, 'E5', 2], [6, 'B4', 2], [8, 'E5', 2], [10, 'G5', 2], [12, 'B5', 4]],
+    [[0, 'A5', 6], [6, 'E5', 2], [8, 'C5', 2], [10, 'E5', 2], [12, 'A5', 2], [14, 'B5', 2]],
+    [[0, 'C6', 2], [2, 'B5', 2], [4, 'A5', 2], [6, 'F5', 2], [8, 'A5', 2], [10, 'C6', 2], [12, 'F6', 4]],
+    [[0, 'D6', 2], [2, 'C6', 2], [4, 'B5', 2], [6, 'G5', 2], [8, 'B5', 2], [10, 'D6', 2], [12, 'G6', 4]],
+    [[0, 'E6', 4], [4, 'D6', 2], [6, 'C6', 2], [8, 'G5', 2], [10, 'E5', 2], [12, 'C5', 2], [14, 'E5', 2]],
+    [[0, 'G#5', 4], [4, 'B5', 4], [8, 'E5', 4], [12, 'G#4', 2], [14, 'B4', 2]],
+  ];
+  const LOOP = PROG.length * BAR;
+  s.w(0, 0x17, 0xA2).w(0, 0x18, 0x1F);                       // resonance 10, filter on voice 1 (bass), low-pass, volume 15
+  PROG.forEach((name, bar) => {
+    const f0 = bar * BAR, ch = CH[name], root = ch[0];
+    // Bass: eighths bouncing between octave 2 and 3
+    for (let k = 0; k < 8; k++) s.note(f0 + k * 2 * ST, 1, hz(root + (k % 2 ? '3' : '2')), 2 * ST - 3, 0x20, 0x08, 0x40);
+    // Hi-hat on the beats, chord arpeggio on the offbeat eighths (three notes, one per frame)
+    for (let b = 0; b < 4; b++) {
+      const t = f0 + b * 4 * ST;
+      s.freq(t, 0, 7000).env(t, 0, 0x00, 0x00).ctrl(t, 0, 0x81).ctrl(t + 1, 0, 0x80);
+      const a = t + 2 * ST;
+      s.pw(a, 0, 0x300).env(a, 0, 0x00, 0x70).ctrl(a, 0, 0x41);
+      for (let i = 0; i < 2 * ST - 1; i++) s.freq(a + i, 0, hz(ch[i % 3] + '4') * (ch[i % 3] < root ? 2 : 1));
+      s.ctrl(a + 2 * ST - 1, 0, 0x40);
+    }
+    // Lead
+    for (const [st, n, len] of MEL[bar]) {
+      const t = f0 + st * ST, h = hz(n);
+      s.note(t, 2, h, len * ST - 2, 0x40, 0x08, 0xA6);
+      if (len >= 4) for (let i = 8; i < len * ST; i++) s.freq(t + i, 2, h * (1 + .005 * Math.sin((i - 8) * .8)));
+    }
+  });
+  // Slow sweeps: lead pulse width and bass filter cutoff
+  for (let i = 0; i < LOOP; i += 2) {
+    const ph = i / LOOP * TAU_W;
+    s.pw(i, 2, 0x700 + Math.round(0x500 * Math.sin(ph * 8)));
+    const fc = 0x1C0 + Math.round(0x160 * (.5 + .5 * Math.sin(ph * 4)));
+    s.w(i, 0x15, fc & 7).w(i, 0x16, fc >> 3);
+  }
+  return s.track([0, 1, 2], { music: true, loop: LOOP });
+}
+const TAU_W = 2 * Math.PI;
+
 class Driver {
   constructor(sid) { this.sid = sid; this.tracks = []; }
   clear() { this.tracks = []; }
+  // Music keeps running under sound effects: an effect borrows its voices, and the music's writes
+  // to them are skipped until the effect ends. Its next note takes the voice back.
   start(t) {
     let resetGlobal = false;
-    this.tracks = this.tracks.filter(o => { const hit = o.voices.some(v => t.voices.includes(v)); if (hit && o.global) resetGlobal = true; return !hit; });
+    if (t.music) this.tracks = this.tracks.filter(o => !o.music && !o.global);
+    else this.tracks = this.tracks.filter(o => {
+      if (o.music && !t.global) return true;
+      const hit = o.voices.some(v => t.voices.includes(v)); if (hit && (o.global || o.music)) resetGlobal = true; return !hit;
+    });
     if (resetGlobal && !t.global) { this.sid.write(0x17, 0); this.sid.write(0x18, 0x0F); }
+    if (!t.music && this.tracks.some(o => o.music)) for (const v of t.voices) this.sid.write(v * 7 + 4, 0);   // gate off, so the effect starts with a fresh attack
     t.pos = 0; t.frame = 0; this.tracks.push(t);
   }
+  stopMusic() {
+    if (!this.tracks.some(o => o.music)) return;
+    this.tracks = this.tracks.filter(o => !o.music);
+    for (let v = 0; v < 3; v++) this.sid.write(v * 7 + 4, 0);
+    this.sid.write(0x17, 0); this.sid.write(0x18, 0x0F);
+  }
   tick() {
+    const busy = new Set();
+    for (const t of this.tracks) if (!t.music) for (const v of t.voices) busy.add(v);
     for (const t of this.tracks) {
-      while (t.pos < t.ev.length && t.ev[t.pos][0] <= t.frame) { const e = t.ev[t.pos++]; this.sid.write(e[1], e[2]); }
+      while (t.pos < t.ev.length && t.ev[t.pos][0] <= t.frame) {
+        const e = t.ev[t.pos++];
+        if (t.music && e[1] < 21 && busy.has((e[1] / 7) | 0)) continue;
+        this.sid.write(e[1], e[2]);
+      }
       t.frame++;
       if (t.loop && t.frame >= t.loop) { t.frame = 0; t.pos = 0; }
     }
@@ -513,6 +589,7 @@ class SidPlayer extends AudioWorkletProcessor {
         case 'sfx': if (SFX[m.name]) { this.toDriver(); this.driver.start(SFX[m.name]()); } break;
         case 'chime': this.toDriver(); this.driver.start(chime(m.kind, m.hour)); break;
         case 'demo': this.toDriver(); this.driver.start(demoTune()); break;
+        case 'music': if (m.on) { this.toDriver(); this.driver.start(runnerTheme()); } else if (this.mode === 'driver') this.driver.stopMusic(); break;
         case 'stop': this.mode = 'idle'; this.sid.reset(); this.driver.clear(); this.info(); break;
         case 'model': this.sid.model = m.model; this.sid.fcCache = -1; break;
         case 'volume': this.vol = m.v; break;

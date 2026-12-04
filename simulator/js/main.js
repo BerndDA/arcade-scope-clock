@@ -33,6 +33,7 @@ function buildFrame(dt) {
   else if (S.scene === 'test') sceneTest(dl);
   else if (S.scene === 'sound') sceneSound(dl, Math.min(dt, .1));
   else if (S.scene === 'font') sceneFont(dl, Math.min(dt, .1));
+  else if (S.scene === 'sculpt') sceneSculpt(dl, Math.min(dt, .1));
   else if (S.scene === 'diver') { diver.update(Math.min(dt, .05), readInput()); diver.draw(dl); }
   else if (S.scene === 'runner') { runner.update(Math.min(dt, .05), readInput()); runner.draw(dl); }
   else { game.update(Math.min(dt, .05), readInput()); game.draw(dl); }
