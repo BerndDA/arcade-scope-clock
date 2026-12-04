@@ -23,9 +23,9 @@ CORNER_R = 2.0
 
 NET_CLASSES = [
     ("Default", 0.2, 0.2, 0.6, 0.3),    # 0.2 mm fits the MSOP-8 pitch without necking
-    ("Power", 0.4, 0.2, 0.8, 0.4),
+    ("Power", 0.4, 0.2, 0.6, 0.3),
 ]
-NETCLASS_PATTERNS = [("Power", n) for n in ("+5V", "+5VA", "+3V3", "/VBOOST", "/SW", "+15V", "+12V", "+9V",
+NETCLASS_PATTERNS = [("Power", n) for n in ("+5V", "/+5V_EXT", "/+5V_USB", "/VBUS", "+5VA", "+3V3", "/VBOOST", "/SW", "+15V", "+12V", "+9V",
                                             "/VDD", "/SPK_P", "/SPK_N")]
 FULL_GND_PREFIXES = ("U", "J", "C")
 
@@ -55,6 +55,11 @@ PLACE = {
     "FB1": (60.5, 20.5, 90, "F"),
     # +5 V in and the VDD supply, along the top
     "J2": (57.0, 4.5, 0, "F"),
+    "JP4": (51.5, 2.8, 0, "F"),              # 5 V source: 1-2 J2 (pin 1 at the top), 2-3 USB-C
+    # or 5 V from USB-C on the right edge, below the line out
+    "J6": (95.8, 47.0, 90, "F"),
+    "F2": (88.8, 42.5, 90, "F"), "D2": (91.8, 38.8, 0, "F"),
+    "R15": (88.5, 48.0, 0, "F"), "R16": (88.5, 50.5, 0, "F"),
     "C13": (64.5, 5.0, 90, "F"),
     "L1": (69.0, 6.0, 0, "F"),
     "U4": (68.0, 12.0, 0, "F"), "C14": (63.0, 10.5, 90, "F"),
