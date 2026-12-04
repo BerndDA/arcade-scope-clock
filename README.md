@@ -8,6 +8,8 @@ The design, interface levels, parts and build order are in [scope-clock-design.m
 
 **[Open the 3D model in your browser](https://berndda.github.io/arcade-scope-clock/)** (GitHub Pages; labels on the main parts, click one for an explanation).
 
+**[Display simulator](https://berndda.github.io/arcade-scope-clock/simulator/)** ([simulator/index.html](simulator/index.html), one file, opens offline too): the clock faces, two small vector games (a shooter and a jump & run with ASCII-map levels) and a test pattern, drawn the way the hardware draws them. Each shape is one orbit with its DAC codes, mux setting and octant mask. It runs on a scope or DG7-32 phosphor, in real time or in slow motion, with sliders for filter phase errors, third harmonic, blanking timing and leakage. A built-in SID emulation (6502, SID, PSID loader) plays the clock's chimes, the game sounds, a demo tune or any dropped `.sid` file, and the Sound scene draws what is playing using only the SID registers the firmware writes.
+
 The case in 3D, also in the browser:
 - **[The acrylic case](https://berndda.github.io/arcade-scope-clock/hardware/pcb-viewer.html?model=../case/acrylic-case.glb)**, as it will be built: black laser-cut base, clear top plate, saddles and HV cap, with all four boards, the tube and the cables ([case/acrylic-case.glb](case/acrylic-case.glb), details in [case/](case/README.md))
 - **[Concept B long](https://berndda.github.io/arcade-scope-clock/hardware/pcb-viewer.html?model=../case/concept-b-long.glb)**, the layout concept the case grew from ([case/concept-b-long.glb](case/concept-b-long.glb))
