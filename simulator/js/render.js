@@ -2,6 +2,17 @@
 'use strict';
 
 // ---------------------------------------------------------------------------
+// Beam colour: per-channel tone-map weights. Bright lines saturate towards white,
+// as on a real screen. Green differs between the scope (P31) and the DG7-32.
+const PHOSPHORS = {
+  green: { scope: { col: [.28, 1, .55], name: 'P31 green phosphor' }, tube: { col: [.42, 1, .32], name: 'green phosphor' } },
+  blue: { col: [.25, .6, 1], name: 'P11 blue phosphor' },
+  amber: { col: [1, .5, .1], name: 'P134 amber phosphor' },
+  white: { col: [.85, .92, 1], name: 'P4 white phosphor' },
+};
+function phosphor() { const p = PHOSPHORS[S.phos] || PHOSPHORS.green; return p.col ? p : p[S.display === 'tube' ? 'tube' : 'scope']; }
+
+// ---------------------------------------------------------------------------
 // WebGL2: phosphor accumulation, glow, tone mapping
 // ---------------------------------------------------------------------------
 const glCanvas = document.getElementById('gl'), ovCanvas = document.getElementById('overlay');
@@ -170,8 +181,9 @@ function render(decay, G, head) {
   const tube = S.display === 'tube';
   gl.uniform1f(progOut.u.G, G / FMT.k); gl.uniform1f(progOut.u.bloomAmt, S.bloom * 1.6);
   gl.uniform1f(progOut.u.tube, tube ? 1 : 0);
-  gl.uniform3fv(progOut.u.col, tube ? [.42, 1, .32] : [.28, 1, .55]);
-  gl.uniform3fv(progOut.u.glass, tube ? [.012, .02, .014] : [.008, .014, .011]);
+  const col = phosphor().col;
+  gl.uniform3fv(progOut.u.col, col);
+  gl.uniform3fv(progOut.u.glass, col.map(c => (tube ? .01 : .007) + c * (tube ? .01 : .007)));
   gl.uniform2f(progOut.u.res, view.w, view.h);
   gl.uniform4f(progOut.u.head, head ? head.x : -1e4, head ? head.y : -1e4, head ? 6 : 0, sigma * 1.4);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -201,9 +213,9 @@ function layout() {
   bloomB = makeFBO(Math.ceil(view.w / 4), Math.ceil(view.h / 4));
   liveReset();
   drawFaceplate();
-  document.getElementById('caption').textContent = tube
-    ? 'Philips DG7-32 · 7 cm screen · 50 mm picture · green phosphor'
-    : 'Oscilloscope in XY mode · Z input for blanking · P31 phosphor';
+  document.getElementById('caption').textContent = (tube
+    ? 'Philips DG7-32 · 7 cm screen · 50 mm picture · '
+    : 'Oscilloscope in XY mode · Z input for blanking · ') + phosphor().name;
 }
 function drawFaceplate() {
   const c = ovCanvas.getContext('2d'), W = view.w, H = view.h;

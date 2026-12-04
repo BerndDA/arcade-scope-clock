@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const S = {
   scene: 'digital', display: 'tube', speed: 1, drift: true, h12: false,
-  bright: 1, focus: 1.3, bloom: .7, persist: .025,
+  phos: 'green', bright: 1, focus: 1.3, bloom: .7, persist: .025,
   quad: 0, dxy: 0, h3db: -44, blank: 0, leak: 0,
   chip: '6581', vol: .7, chimeQ: true, gameSnd: true, sound: false,
   glyph: 'A', fontMode: 'one', fontAuto: true, fontGuides: true, fontText: 'The quick brown fox jumps over the lazy dog',
@@ -40,6 +40,7 @@ document.getElementById('gameSnd').checked = S.gameSnd;
 document.getElementById('gamehelp').hidden = S.scene !== 'game';
 document.getElementById('runnerhelp').hidden = S.scene !== 'runner';
 document.getElementById('fonthelp').hidden = S.scene !== 'font';
+document.getElementById('diverhelp').hidden = S.scene !== 'diver';
 const SLIDERS = {
   pictureSliders: [
     { k: 'bright', label: 'Brightness', min: .2, max: 3, step: .01, fmt: v => v.toFixed(2) },
@@ -90,15 +91,18 @@ function segGroup(id, key, onChange) {
 function onScene() {
   if (S.scene === 'game') game.reset(true);
   if (S.scene === 'runner') runner.reset(true);
+  if (S.scene === 'diver') diver.reset(true);
   document.getElementById('gamehelp').hidden = S.scene !== 'game';
   document.getElementById('runnerhelp').hidden = S.scene !== 'runner';
   document.getElementById('fonthelp').hidden = S.scene !== 'font';
+  document.getElementById('diverhelp').hidden = S.scene !== 'diver';
   liveReset();
 }
 const syncScene = segGroup('scene', 'scene', onScene);
 function setScene(v) { if (S.scene !== v) { S.scene = v; syncScene(); onScene(); } }
 const syncChip = segGroup('chip', 'chip');
 segGroup('display', 'display', () => { layout(); });
+segGroup('phos', 'phos', () => { layout(); });
 document.getElementById('speed').onchange = e => { S.speed = +e.target.value; liveReset(); clearAccum(); };
 document.getElementById('drift').onchange = e => S.drift = e.target.checked;
 document.getElementById('h12').onchange = e => S.h12 = e.target.checked;
