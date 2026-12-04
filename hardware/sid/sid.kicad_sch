@@ -4813,8 +4813,11 @@
 			(at 294.64 127 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "" (at 294.64 127 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "" (at 294.64 127 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C77069" (at 294.64 127 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "GRM21B5C1H223JA01L"
+			(at 294.64 127 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
 		(pin "1" (uuid "749991b6-addc-5067-a3fe-ceb339e2aec7"))
 		(pin "2" (uuid "40edbd37-6cc2-5940-8b40-91d01c272143"))
 		(instances
@@ -4854,8 +4857,11 @@
 			(at 294.64 147.32 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "" (at 294.64 147.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "" (at 294.64 147.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C77069" (at 294.64 147.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "GRM21B5C1H223JA01L"
+			(at 294.64 147.32 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
 		(pin "1" (uuid "24eca7eb-40c0-554f-b463-6eef16488ae5"))
 		(pin "2" (uuid "9ee80927-1861-59ee-95ef-52f75579d1ef"))
 		(instances

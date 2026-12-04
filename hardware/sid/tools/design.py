@@ -244,8 +244,9 @@ PWR_FLAGS = {
 # 78L09 C22458782 (8.7k), PAM8302AASCR C113367 (18k), SLW4030S220MST C206327 (6k),
 # 470 pF C0G C342912 (3k), PJ-320D C431535 (79k), GZ2012D601TF C1017 (basic, 613k).
 # The basic resistors and capacitors are JLC's usual basic parts; the ones already used on
-# the other boards are copied from there. 22 nF C0G 0805: not found in jlcsearch's index,
-# pick one in JLC's BOM step (or fit film caps by hand). THT parts are hand-fitted.
+# the other boards are copied from there. 22 nF C0G 0805: Murata GRM21B5C1H223JA01L C77069
+# (extended, 44.5k in stock on JLC's own parts search, 2026-12-04; jlcsearch lists it without
+# stock). THT parts are hand-fitted.
 JLC = {
     ('100nF', 'Capacitor_SMD:C_0603_1608Metric'): ('C14663', 'CC0603KRX7R9BB104'),
     ('1uF', 'Capacitor_SMD:C_0603_1608Metric'): ('C15849', 'CL10A105KB8NNNC'),
@@ -255,6 +256,7 @@ JLC = {
     ('22uF', 'Capacitor_SMD:C_1206_3216Metric'): ('C12891', 'CL31A226KAHNNNE'),
     ('22uF 25V', 'Capacitor_SMD:C_1206_3216Metric'): ('C12891', 'CL31A226KAHNNNE'),
     ('470pF C0G', 'Capacitor_SMD:C_0603_1608Metric'): ('C342912', 'CGA3E2C0G1H471JT0Y0N'),
+    ('22nF C0G', 'Capacitor_SMD:C_0805_2012Metric'): ('C77069', 'GRM21B5C1H223JA01L'),
     ('33', 'Resistor_SMD:R_0603_1608Metric'): ('C23140', '0603WAF330JT5E'),
     ('100', 'Resistor_SMD:R_0603_1608Metric'): ('C22775', '0603WAF1000T5E'),
     ('1k', 'Resistor_SMD:R_0603_1608Metric'): ('C21190', '0603WAF1001T5E'),
@@ -297,8 +299,6 @@ ORDER_NOTES = {
     "U1": ("ZIF socket 28-pin, 600 mil: Reichelt TEX 28 (50.4 x 22.9 mm; mount the lever towards the board's "
            "top edge, and check that the end without the lever reaches no more than 7 mm past the last pin). "
            "Or 3M Textool 228-1277-00-0602J, or a plain DIP-28 socket, 600 mil, in the same holes"),
-    "C10": "22 nF C0G (NP0) 0805, 50 V, e.g. Samsung CL21C223JBFNNNE; or add an LCSC number in JLC's BOM step",
-    "C11": "22 nF C0G (NP0) 0805, 50 V, e.g. Samsung CL21C223JBFNNNE; or add an LCSC number in JLC's BOM step",
 }
 ORDER_EXTRAS = [
     (1, "SID chip: MOS 6581 or 8580, or a replacement (ARMSID, SwinSID, FPGASID)",
