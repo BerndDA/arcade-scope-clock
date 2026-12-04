@@ -192,12 +192,12 @@ function render(decay, G, head) {
 // ---------------------------------------------------------------------------
 // Layout and faceplate
 // ---------------------------------------------------------------------------
-const stage = document.getElementById('stage'), screenEl = document.getElementById('screen'), bezel = document.getElementById('bezel');
+const screenArea = document.getElementById('screenArea'), screenEl = document.getElementById('screen'), bezel = document.getElementById('bezel');
 function layout() {
   const tube = S.display === 'tube';
   bezel.classList.toggle('tube', tube);
-  const r = stage.getBoundingClientRect();
-  const aw = r.width - 100, ah = r.height - 120;
+  const r = screenArea.getBoundingClientRect(), pad = tube ? 50 : 42;   // bezel padding and a little air
+  const aw = r.width - pad, ah = r.height - pad;
   let w, h;
   if (tube) { w = h = Math.max(200, Math.min(aw, ah)); }
   else { w = Math.max(250, Math.min(aw, ah * 1.25)); h = w / 1.25; }
@@ -235,4 +235,5 @@ function drawFaceplate() {
     c.fillStyle = g; c.beginPath(); c.arc(W / 2, H / 2, W / 2, 0, TAU); c.fill();
   }
 }
-addEventListener('resize', layout);
+// Refit when the window or the area changes, e.g. when a scene's help text above the screen changes height
+new ResizeObserver(() => layout()).observe(screenArea);
