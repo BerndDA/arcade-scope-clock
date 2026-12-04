@@ -23,9 +23,11 @@ The circuit as data, with every value and the reason for it: [tools/design.py](t
 
 ## The socket
 
-U1 is a **zero insertion force (ZIF) socket**, a 3M Textool 228-1277-00-0602J: lift the lever, drop the chip in, lower the lever. Swapping a 6581 for an 8580 or a replacement chip then bends no pins and wears out no socket.
+U1 is a **zero insertion force (ZIF) socket**: lift the lever, drop the chip in, lower the lever. Swapping a 6581 for an 8580 or a replacement chip then bends no pins and wears out no socket.
 
-- **Size:** 25 × 64 mm. The lever's cam end reaches 23 mm past pin 1, towards the board's top edge. A clone works if it fits the same holes (600 mil rows, 2.54 mm pitch) and stays inside that outline; check the distance from pin 1 to the lever end on its datasheet.
+- **Which one:** a **Reichelt TEX 28** (Textool type, 50.4 × 22.9 mm, rows 15.24 mm apart). The footprint is drawn for the larger 3M Textool 228-1277-00-0602J, which fits too.
+- **Room on the board:** 25 × 64 mm. Past pin 1, towards the board's top edge, there are 23 mm for the lever end; past the last pin at the other end only 7 mm, before J4, J5 and the edge. So mount the socket with its lever towards the top edge. Its contacts are all alike, so it fits either way round; the chip's pin 1 follows the board's pin-1 mark, not the socket.
+- **TEX 28 check:** measure from the last pin to the end without the lever; it must be 7 mm or less. Its contacts are rated 100 mA. Pin 14, the SID's only ground, carries up to about 140 mA (VCC and VDD together); at its 20 mΩ that's 3 mV and under 1 mW, which is harmless.
 - **Or a plain socket:** the holes are 1.0 mm on the same grid, so an ordinary 28-pin DIP socket (600 mil, turned pins or dual leaf) solders into the same pads.
 - **Height in the case:** with the lever up, a ZIF stands about 30 mm above the board, and the top plate is about 37 mm above it. Change chips with the top plate off.
 - KiCad has no 3D model for it, so the 3D renders show only its pads and outline.
