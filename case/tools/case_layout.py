@@ -2,7 +2,7 @@
 """Board positions for the case, as OpenSCAD constants: case/case_layout.scad.
 
     case/tools/export_case.sh            (runs this; or by hand:)
-    $KPY hardware/tools/connectors_json.py conn.json hardware/controller hardware/circle-generator hardware/power hardware/tube-board hardware/sid
+    $KPY hardware/tools/connectors_json.py conn.json hardware/controller hardware/circle-generator hardware/power hardware/tube-board hardware/sid hardware/sid-zif
     python3 case/tools/case_layout.py conn.json > case/case_layout.scad
 
 The layout is concept B long (case/tools/concept_b.py, VARIANT=long): the tube runs front to
@@ -22,6 +22,9 @@ PLACE = {
     "tube-board": (-20.0, 105.0, -90),    # behind the circle generator, USB-C (J1) to the back wall
     "sid": (-104.5, 98.0, 180),           # behind the controller, line out (J3) and USB-C (J6) to the left wall
 }
+# boards that can go in another board's place: their mounting holes are added to the floor too
+# (sid-zif: the SID board with a ZIF socket, 8 mm longer towards the back; J3, J6, H1 and H2 match)
+ALTERNATIVES = {"sid-zif": "sid"}
 GROMMET = (-4.0, 167.0)    # top plate, just behind the tube socket: the socket wires come down here
 SPEAKER = (-84.0, 202.0, 40.0)  # top plate, left rear corner: [x, y, speaker diameter]. Beside the power board,
                                 # behind the SID board, clear of the corner block, about 13 cm from the electron gun
@@ -51,13 +54,19 @@ def main():
         return {0: (wx + u, wy + v), 180: (wx + w - u, wy + h - v), 90: (wx + h - v, wy + u), -90: (wx + v, wy + w - u)}[turn]
 
     rects, holes = [], []
+    for alt, base in ALTERNATIVES.items():
+        if alt in conn:
+            PLACE[alt] = PLACE[base]
     for name, (wx, wy, turn) in PLACE.items():
         w, h = conn[name]["w"], conn[name]["h"]
         dx, dy = (w, h) if turn in (0, 180) else (h, w)
-        rects.append((name, wx, wy, wx + dx, wy + dy))
+        if name not in ALTERNATIVES:
+            rects.append((name, wx, wy, wx + dx, wy + dy))
         for ref, xy in sorted(conn[name]["parts"].items()):
             if ref.startswith("H") and ref[1:].isdigit():
-                holes.append((name, ref, *at(name, xy)))
+                x, y = at(name, xy)
+                if not any(abs(x - h[2]) < 0.5 and abs(y - h[3]) < 0.5 for h in holes):
+                    holes.append((name, ref, x, y))
 
     cg = "circle-generator"
     cg_edge = PLACE[cg][0] + conn[cg]["w"]                  # the right wall goes just past it
