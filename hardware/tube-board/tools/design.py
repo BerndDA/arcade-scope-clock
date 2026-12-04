@@ -367,3 +367,14 @@ for ref in ("Q8", "Q9", "Q12", "Q13"):
 for ref in ("U7", "U8"):
     BY_REF[ref] = ('C192421', 'OPA1678IDR')
 finish(jlc=JLC, by_ref=BY_REF)
+
+# ---------------------------------------------------------------- order list (tools/order_list.py)
+ORDER_EXTRAS = [
+    (1, "CRT Philips/Valvo DG7-32", "new old stock", "The display"),
+    (1, "Duodecal (B12A) 12-pin tube socket with solder lugs", "", "On the tube's base"),
+    (2, "JST XH housing, 5-pin", "JST XHP-5", "Socket wires to J3 and J4"),
+    (10, "JST XH crimp contact", "JST SXH-001T-P0.6", "Socket wires to J3 and J4"),
+    ("10 × ~25 cm", "HV wire, stranded, silicone or PTFE, rated ≥ 1 kV, several colours", "",
+     "Socket to J3/J4: up to ~600 V between the groups"),
+    (1, "USB-C cable", "", "15 V in, from the charger's second port"),
+]

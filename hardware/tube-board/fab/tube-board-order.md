@@ -1,0 +1,31 @@
+# Order list: tube-board
+
+Written by `hardware/tools/order_list.py` from `tools/design.py`; don't edit, change the design and rerun.
+
+**JLCPCB** makes the board and places 121 parts: upload `tube-board-gerbers.zip`, `tube-board-bom.csv` and `tube-board-cpl.csv` from this folder. Everything below is ordered separately.
+
+## Hand-fitted parts on the board
+
+| Qty | Part / order number | Refs | What for |
+| --- | --- | --- | --- |
+| 1 | 2.54 mm pin header 1x02, plus a jumper (or a 2-pin Dupont housing to the switch) | J5 | Power switch |
+| 1 | 2x5 box header 2.54 ([LCSC C5665](https://www.lcsc.com/product-detail/C5665.html)) | J2 | From circle generator J6 |
+| 2 | JST B5B-XH-A ([LCSC C157991](https://www.lcsc.com/product-detail/C157991.html)) | J3, J4 | Tube: h, h/k, k, g1, g3, Tube: D1, D1', a, D2, D2' |
+| 1 | EGS2GM4R7F12OT, 4.7 uF 400 V radial ([LCSC C112470](https://www.lcsc.com/product-detail/C112470.html)) | C10 | 4.7uF 400V |
+| 10 | RDER73A104K5E1H03A, 100 nF 1 kV X7R, 5 mm ([LCSC C1620052](https://www.lcsc.com/product-detail/C1620052.html)) | C11, C12, C13, C14, C15, C16, C17, C18, C19, C20 | 100nF 1kV |
+| 1 | EVISUN B1509S-3WR2, 15 V -> 9 V 3 W isolated, SIP ([LCSC C22388247](https://www.lcsc.com/product-detail/C22388247.html)) | PS1 | B1509S-3WR2 |
+| 1 | Bourns 3296W-1-503LF | RV1 | 50k brightness |
+| 1 | Bourns 3296W-1-105LF | RV2 | 1M focus |
+
+## Also needed
+
+| Qty | Part | Order number / note | What for |
+| --- | --- | --- | --- |
+| 1 | CRT Philips/Valvo DG7-32 | new old stock | The display |
+| 1 | Duodecal (B12A) 12-pin tube socket with solder lugs |  | On the tube's base |
+| 2 | JST XH housing, 5-pin | JST XHP-5 | Socket wires to J3 and J4 |
+| 10 | JST XH crimp contact | JST SXH-001T-P0.6 | Socket wires to J3 and J4 |
+| 10 × ~25 cm | HV wire, stranded, silicone or PTFE, rated ≥ 1 kV, several colours |  | Socket to J3/J4: up to ~600 V between the groups |
+| 1 | USB-C cable |  | 15 V in, from the charger's second port |
+
+Case hardware (standoffs, screws, switch, ...): [case/ORDERING.md](../../../case/ORDERING.md).
