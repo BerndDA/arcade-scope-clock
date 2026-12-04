@@ -1,0 +1,74 @@
+# SID sound board
+
+An add-on for the arcade scope clock: a Commodore 64 SID (MOS 6581 or 8580) for clock chimes and game sounds. It works with the controller as built: a 16-way ribbon plugs onto the controller's J4 expansion header, and two wires bring +5 V from the power board. Nothing on the other boards changes.
+
+The circuit as data, with every value and the reason for it: [tools/design.py](tools/design.py). Placement: [tools/placement.py](tools/placement.py).
+
+## What's on the board
+
+| Block | Parts | Notes |
+| --- | --- | --- |
+| Ribbon from the controller | J1 (2×8 box header) | Same pinout as the controller's J4, pin 1 to pin 1 |
+| Address and data | 2× 74HC595 at 3.3 V | Loaded over SPI1, write-only |
+| SID | 28-pin socket | 6581, 8580 or a replacement (ARMSID, SwinSID, FPGASID) |
+| SID supply (VDD) | MT3608 boost to 14.7 V, LC filter, L78L12 and 78L09 | JP1 picks 12 V (6581) or 9 V (8580) |
+| SID logic supply (VCC) | +5 V behind ferrite FB1 | 100 mA max |
+| Filter capacitors | 470 pF C0G; 22 nF more through JP2 and JP3 | Fit JP2 and JP3 for an 8580 |
+| Audio | 1 kΩ source resistor, 10 µF coupling | Line out on a 3.5 mm jack (J3), mono on both channels |
+| Speaker amplifier | PAM8302 class-D, about 1 W into 8 Ω | Speaker on J4; RV1 sets the maximum level |
+| Buttons | J5 | GP0, GP1, GP9 and GP13, which the ribbon takes off the controller's J4 |
+
+## How the Pico drives it
+
+The SID's inputs are TTL level (the datasheet's VIH is 2.0 V), so the Pico's 3.3 V logic drives it directly. R/W is tied low, so the SID never drives its data bus and no 5 V can reach the Pico.
+
+| Controller J4 pin | GPIO | Signal |
+| --- | --- | --- |
+| 7 | GP20 | PHI2: 1 MHz from a PWM slice (150 MHz ÷ 150) |
+| 8 | GP21 | CS#, pulled high on the board |
+| 9 | GP22 | OE# of both 595s, pulled high on the board |
+| 11 | GP26 | SPI1 SCK |
+| 12 | GP27 | SPI1 TX → 595 data in |
+| 13 | GP28 | 595 latch (RCLK) |
+
+**Writing a register:**
+1. Shift out 16 bits, MSB first: `SPARE AMP_EN RES# A4 A3 A2 A1 A0 D7 … D0`.
+2. Pulse RCLK to latch them.
+3. Pull CS# low for about 2 µs. That always spans a full PHI2 cycle, and the SID stores the value on PHI2's falling edge.
+
+**Start-up:**
+1. Start PHI2.
+2. Write a word with RES# = 0, then drive OE# low.
+3. After at least 10 µs, write RES# = 1.
+4. Set AMP_EN = 1 about 10 ms after power-up (the PAM8302 datasheet's advice against a pop).
+
+Until OE# goes low, the 595 outputs float. The pull-downs then keep the SID in reset and the amplifier off, so nothing sounds while the Pico boots.
+
+**Pitch:** a PAL C64 runs at 985 kHz and an NTSC one at 1.023 MHz, so frequency tables written for those need scaling to 1.000 MHz.
+
+**Load:** register writes are cheap. A player that updates 25 registers 50 times a second fits on core 1 next to the time and UI code. Playing real `.sid` tunes needs a small 6502 emulator, because those files are 6502 programs.
+
+## Wiring
+
+- **Ribbon:** a 16-way IDC ribbon from the controller's J4 to J1. The controller's J4 is a plain pin header with no key, so line up the socket's pin 1 marker with pin 1 on the board.
+- **+5 V:** solder two wires to the underside of the **power board's J2**: pin 1 (+5 V) and pin 2 (GND), the end nearest the board edge. They go to a 2-pin JST XH plug on this board's J2.
+  - Don't take the power from the controller or the Pico. That current would flow through the circle generator, whose DACs run from the same +5 V behind only a ferrite, and back through its star ground.
+  - The Pico's VBUS only has power when its own USB is plugged in. VSYS sits behind the controller's D1 at about 4.7 V, which is below the 6581's 4.75 V minimum.
+- **Current:** about 0.5 A at full volume (SID 0.1 A, boost 0.15 A, amplifier up to 0.3 A), added to the rest on the power board's 1.1 A polyfuse. If the polyfuse trips, turn RV1 down.
+- **Speaker:** 8 Ω, 1–2 W, on J4. Keep it well away from the DG7-32. Its magnet bends the beam, and the circles go out of round.
+
+## Before the first power-on
+
+1. Remove all jumpers, then power on without the chip. Check VDD at TP2 with JP1 on 1–2 (about 12 V) and on 2–3 (about 9 V), then remove JP1 again.
+2. Set the jumpers for the chip you have:
+   - **6581:** JP1 on 1–2 (12 V); JP2 and JP3 open.
+   - **8580:** JP1 on 2–3 (9 V); JP2 and JP3 fitted. **12 V destroys an 8580.**
+   - **Replacement chips:** follow their manual. Most run on either supply.
+3. Fit the chip in the socket, with pin 1 at the notch mark.
+4. Turn RV1 to the middle, then set the volume in firmware with the SID's 4-bit master volume (register $18).
+
+## Building and ordering
+
+Same pipeline as the other boards (see [../README.md](../README.md)). JLCPCB places the SMD parts. The socket, headers, JST connectors, trimmer and the chip itself are fitted by hand: see `fab/sid-order.md` once `export_fab.py` has run.
+
+Buy SID chips from a seller who tests them: many "new" 6581s and 8580s are relabelled or dead. A replacement chip is a cheap way to bring the board up first.

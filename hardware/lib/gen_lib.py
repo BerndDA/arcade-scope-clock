@@ -82,6 +82,31 @@ SYMBOLS = [
                ("9", "Db", "passive"), None, None, None, ("15", "GND", "power_in"),
                None, ("3", "V-", "power_in")],
     ),
+    dict(
+        name="SID_6581",
+        ref="U",
+        footprint="Package_DIP:DIP-28_W15.24mm_Socket",
+        datasheet="http://www.6502.org/documents/datasheets/mos/mos_6581_sid.pdf",
+        description="MOS 6581 / 8580 Sound Interface Device (C64 SID), DIP-28. Inputs TTL level "
+                    "(VIH 2 V). VDD 12 V (6581) or 9 V (8580), VCC 5 V. AUDIO OUT is an open source "
+                    "follower at ~6 V DC: 1k to GND, AC-coupled. Filter caps between CAP1A/B and "
+                    "CAP2A/B: 470 pF (6581) or 22 nF (8580)",
+        width=12,
+        left=[("5", "~{RES}", "input"), ("6", "PHI2", "input"), ("7", "R/~{W}", "input"),
+              ("8", "~{CS}", "input"), None,
+              ("9", "A0", "input"), ("10", "A1", "input"), ("11", "A2", "input"),
+              ("12", "A3", "input"), ("13", "A4", "input"), None,
+              ("15", "D0", "bidirectional"), ("16", "D1", "bidirectional"),
+              ("17", "D2", "bidirectional"), ("18", "D3", "bidirectional"),
+              ("19", "D4", "bidirectional"), ("20", "D5", "bidirectional"),
+              ("21", "D6", "bidirectional"), ("22", "D7", "bidirectional")],
+        right=[("28", "VDD", "power_in"), ("25", "VCC", "power_in"), None,
+               ("1", "CAP1A", "passive"), ("2", "CAP1B", "passive"),
+               ("3", "CAP2A", "passive"), ("4", "CAP2B", "passive"), None,
+               ("26", "EXT_IN", "passive"), ("27", "AUDIO_OUT", "output"), None,
+               ("24", "POTX", "passive"), ("23", "POTY", "passive"),
+               None, None, None, None, None, ("14", "GND", "power_in")],
+    ),
 ]
 
 
