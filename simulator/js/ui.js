@@ -9,6 +9,7 @@ const S = {
   bright: 1, focus: 1.3, bloom: .7, persist: .025,
   quad: 0, dxy: 0, h3db: -44, blank: 0, leak: 0,
   chip: '6581', vol: .7, chimeQ: true, gameSnd: true, sound: false,
+  glyph: 'A', fontMode: 'one', fontAuto: true, fontGuides: true, fontText: 'The quick brown fox jumps over the lazy dog',
 };
 const HW_DEFAULTS = { quad: 0, dxy: 0, h3db: -44, blank: 0, leak: 0 };
 const S_DEFAULTS = { ...S };
@@ -38,6 +39,7 @@ document.getElementById('chimeQ').checked = S.chimeQ;
 document.getElementById('gameSnd').checked = S.gameSnd;
 document.getElementById('gamehelp').hidden = S.scene !== 'game';
 document.getElementById('runnerhelp').hidden = S.scene !== 'runner';
+document.getElementById('fonthelp').hidden = S.scene !== 'font';
 const SLIDERS = {
   pictureSliders: [
     { k: 'bright', label: 'Brightness', min: .2, max: 3, step: .01, fmt: v => v.toFixed(2) },
@@ -90,6 +92,7 @@ function onScene() {
   if (S.scene === 'runner') runner.reset(true);
   document.getElementById('gamehelp').hidden = S.scene !== 'game';
   document.getElementById('runnerhelp').hidden = S.scene !== 'runner';
+  document.getElementById('fonthelp').hidden = S.scene !== 'font';
   liveReset();
 }
 const syncScene = segGroup('scene', 'scene', onScene);

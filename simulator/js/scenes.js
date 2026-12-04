@@ -63,7 +63,7 @@ const SID_CLOCK = 985248;
 const bands = new Float32Array(16);
 const sidHz = (r, v) => (r[v * 7] | r[v * 7 + 1] << 8) * SID_CLOCK / 16777216;
 function cutoffHz(r) { const fc = (r[0x15] & 7) | r[0x16] << 3; return S.chip === '8580' ? 30 + fc * 5.8 : 220 + 11000 * Math.pow(fc / 2047, 1.8); }
-const cleanText = t => String(t || '').toUpperCase().split('').map(c => FONT[c] ? c : ' ').join('').replace(/\s+/g, ' ').trim();
+const cleanText = t => String(t || '').split('').map(c => glyphOf(c) ? c : ' ').join('').replace(/\s+/g, ' ').trim();
 function waveName(c) { const n = []; if (c & 0x10) n.push('TRI'); if (c & 0x20) n.push('SAW'); if (c & 0x40) n.push('PUL'); if (c & 0x80) n.push('NOI'); return n.join('+'); }
 function waveVal(c, ph, pw) {     // combined waveforms AND their bits; min() is close enough for a picture
   let w = 1, any = false;
