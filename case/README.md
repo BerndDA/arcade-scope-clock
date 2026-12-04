@@ -1,6 +1,6 @@
 # Case
 
-The case follows **concept B long** (below): the CRT on two clear saddles on top of a low base that holds all four boards under a clear top plate, with a clear cap over the tube's socket end.
+The case follows **concept B long** (below): the CRT on two clear saddles on top of a low base that holds all the boards under a clear top plate, with a clear cap over the tube's socket end.
 
 ![The acrylic case, rendered](acrylic-case.png)
 ![The acrylic case, top plate off](acrylic-case-inside.png)
@@ -11,7 +11,7 @@ Two kinds of base, set by `BASE_TYPE` in the .scad:
 - **`"acrylic"` (default): glossy black acrylic, 5 mm, laser-cut.** Floor and four walls with finger joints at the corners, tabs into slots in the floor and in the top plate, glued with acrylic cement. The labels are laser-engraved (frosted grey on the gloss). The boards sit on M3 brass standoffs screwed through the floor; the top plate screws into glued corner blocks with tapped M3 holes. Outside 220 × 247 × 53 mm.
 - **`"printed"`: one 3D print** (PETG or ASA, no supports) with printed posts and M3 heat-set inserts, a ledge and corner blocks for the plate, engraved labels and recesses for rubber feet. 216 × 247 × 55 mm, fits a 256 mm bed. See [export/assembly-printed.png](export/assembly-printed.png).
 
-Both have the same openings: the power switch (2-pole, M12 toggle), power LED and encoder (M7) on the front, X/Y/Z BNCs on the right, the Pico's micro-USB (flashing without opening the case) on the left, both USB-C inputs (5 V power board, 15 V tube board) and vent slots at the back.
+Both have the same openings: the power switch (2-pole, M12 toggle), power LED and encoder (M7) on the front, X/Y/Z BNCs on the right, the Pico's micro-USB (flashing without opening the case) and the SID board's line out and USB-C on the left, both USB-C inputs (5 V power board, 15 V tube board) and vent slots at the back.
 
 **How to order the acrylic parts: [ORDERING.md](ORDERING.md)** (shops in Europe, file conventions, what to check, the other hardware).
 
@@ -28,7 +28,7 @@ Both have the same openings: the power switch (2-pole, M12 toggle), power LED an
 | [acrylic-case.glb](acrylic-case.glb) | The same as a 3D model, [in the browser](https://berndda.github.io/arcade-scope-clock/hardware/pcb-viewer.html?model=../case/acrylic-case.glb) or dropped on [../hardware/pcb-viewer.html](../hardware/pcb-viewer.html) |
 | [tools/render_case.sh](tools/render_case.sh) | Writes those three: the laser-cut parts come from the .scad (`part="asm_*"`, in place, one STL per material), the rest from `tools/concept_b.py` (`VARIANT=acrylic`). `glb` for the model only, `SAMPLES=64` for a quick look |
 
-**The clear parts**: the saddles stand in slots in the top plate (tabs, glued); the front saddle has two slots for a hook-and-loop strap over the tube. The HV cap is a glued 5-panel box whose side tabs sit in slots in the plate; its front has the hole for the tube's neck (fit a rubber edge trim), and the socket wires go down through a grommet in the plate to the tube board. Put an HV warning sticker on the cap.
+**The clear parts**: the saddles stand in slots in the top plate (tabs, glued); the front saddle has two slots for a hook-and-loop strap over the tube. The HV cap is a glued 5-panel box whose side tabs sit in slots in the plate; its front has the hole for the tube's neck (fit a rubber edge trim), and the socket wires go down through a grommet in the plate to the tube board. Put an HV warning sticker on the cap. In the plate's left rear corner, a grille of 3 mm holes sits over the SID board's speaker.
 
 The tube board (128 × 88 mm) and the power board stand side by side behind the circle generator, both turned so their USB-C sockets go through the back wall. The HV cover over the tube's socket stays as short as before; only the base is longer. **Power switch**: one pole switches the power board's 5 V (its J3), the other the tube board's 15 V (its J5); both headers sit right after the boards' fuses and carry the full current. Without the case, a jumper on each header does the same. **Not decided yet**: the encoder and LED part numbers (hole sizes), the BNC bulkhead thread (`BNC_HOLE`; check the Amphenol datasheet). The Pico is soldered flat on its 2.54 mm pin headers (no sockets), and its USB hole is at that height.
 
@@ -69,6 +69,7 @@ The same parts in a narrow, deep base, so the tube runs along the long side. Ove
 - The controller is turned 90° (clockwise, seen from above) so it fits beside the circle generator. Its J1 is then at the front, close to the circle generator's J2, and the 20-way ribbon twists a quarter turn between them. The Pico's micro-USB is about 4 mm inside the left wall, so a hole there lets you flash firmware without opening the case. The Pico W's antenna end then points to the middle of the case, next to the circle generator and under the tube's funnel. Check the gamepad's range there; turned the other way round (90° counter-clockwise), the antenna sits at the left wall instead, but the USB faces the circle generator.
 - The power board sits beside the tube board, turned 90° too, its USB-C 5 V also through the back wall.
 - The tube board lies behind the circle generator, turned 90° clockwise: USB-C 15 V at the back wall, the tube connectors J3 and J4 below the grommet, the 2×5 input towards the circle generator.
+- The SID sound board (optional, [../hardware/sid/](../hardware/sid/README.md)) lies behind the controller, turned 180°: its line out and USB-C go through the left wall. A 16-way ribbon comes from the controller's J4. Its 40 mm speaker hangs under the top plate in the left rear corner, beside the power board, cone up and magnet down, about 13 cm from the electron gun.
 - Encoder, LED and name on the front, BNCs on the right, the Pico's USB on the left, both USB-C inputs at the back.
 
 3D model: [concept-b-long.glb](concept-b-long.glb). Open it [in the browser](https://berndda.github.io/arcade-scope-clock/hardware/pcb-viewer.html?model=../case/concept-b-long.glb) (GitHub Pages), or offline: drop it on [../hardware/pcb-viewer.html](../hardware/pcb-viewer.html). Every part and every cable is its own row in the part list, so you can hide the top plate, the HV cap or the tube and follow each cable. Clear parts are drawn half-transparent there, not as glass.

@@ -1,4 +1,4 @@
-"""Concept B in more detail: the CRT on clear saddles above a low base that holds all four boards.
+"""Concept B in more detail: the CRT on clear saddles above a low base that holds all the boards.
 
     case/tools/concept_b.sh        (exports the board models from KiCad, then runs this in Blender)
 
@@ -13,7 +13,7 @@ layout with the laser-cut parts imported from OpenSCAD (asm_*.stl in $STL_DIR, s
 tools/render_case.sh): glossy black 5 mm base with finger joints and engraved labels, clear
 top plate, saddles and HV cap with their tabs, a hook-and-loop strap through the front saddle.
 
-The boards are the real KiCad models. In the long variant all four are placed as in
+The boards are the real KiCad models. In the long variant all five (with the SID sound board) are placed as in
 case/case_layout.scad (tube board and power board side by side behind the circle generator,
 both turned so their USB-C sockets go through the back wall); the
 wide variant still has a 120 x 90 mm tube board stand-in. The CRT has the DG7-32's datasheet
@@ -44,7 +44,7 @@ V = {
                  enc_x=-62.0, led_x=-100.0, name_x=72.0, out="concept-b",
                  front=((-430, -560, 330), (5, 55, 35), 60), inside=((-200, -330, 640), (0, 85, 5), 58)),
     "long": dict(place={"controller": (-101.0, 4.0, -90), "power": (-63.1, 173.0, -90), "circle-generator": (-37.0, 2.0, 0),
-                        "tube-board": (-20.0, 105.0, -90)},            # as in case_layout.py
+                        "tube-board": (-20.0, 105.0, -90), "sid": (-104.5, 98.0, 180)},   # as in case_layout.py
                  x0=None, y0=-6.0, y1=241.0, tb=(-20.0, 105.0, 90, (16.0, 6.0), 8.0), face_y=-12.0,
                  enc_x=-55.0, led_x=-72.0, sw_x=-90.0, name_x=64.0, out="concept-b-long",
                  front=((-470, -520, 340), (-5, 80, 30), 60), inside=((-230, -300, 680), (0, 112, 5), 56)),
@@ -69,6 +69,7 @@ REAL_TB = "tube-board" in PLACE          # long: the routed tube board; wide: th
 FACE_R, NECK_R, RIM_L, FUNNEL_L, NECK_L = 35.5, 19.0, 10.0, 55.0, 76.0
 TUBE_Z = BASE_H + 14.0 + FACE_R          # tube axis: plate + saddle + face radius
 GROMMET_XY = (-4.0, 167.0)               # case/case_layout.scad (long variant)
+SPEAKER = (-84.0, 202.0, 40.0)            # case_layout.py: SID speaker under the top plate, [x, y, diameter]
 PAD_AT, PAD_TURN = (-75.0, BASE_Y0 - 72.0, -4.0), -22.0     # gamepad on the table (floor at z = -4)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -313,13 +314,13 @@ def part(board, ref):
     return at(board, CONN[board]["parts"][ref])
 
 
-def usb_receptacle(board):
-    """KiCad has no model for the HRO TYPE-C-31-M-12 (J1): its shell, 8.94 x 3.26 mm, 7.35 deep,
-    the mouth 1 mm past the board edge it faces."""
-    if "J1" not in CONN[board]["parts"]:
+def usb_receptacle(board, ref="J1"):
+    """KiCad has no model for the HRO TYPE-C-31-M-12 (J1, on the SID board J6): its shell,
+    8.94 x 3.26 mm, 7.35 deep, the mouth 1 mm past the board edge it faces."""
+    if ref not in CONN[board]["parts"]:
         return
-    pads_ = CONN[board].get("connectors", {}).get("J1", {}).get("pads")
-    c = sum((at(board, p) for p in pads_.values()), Vector()) / len(pads_) if pads_ else part(board, "J1")
+    pads_ = CONN[board].get("connectors", {}).get(ref, {}).get("pads")
+    c = sum((at(board, p) for p in pads_.values()), Vector()) / len(pads_) if pads_ else part(board, ref)
     wx, wy, turn = PLACE[board]
     dx, dy = (CONN[board]["w"], CONN[board]["h"]) if turn in (0, 180) else (CONN[board]["h"], CONN[board]["w"])
     edge = min((c.x - wx, "left"), (wx + dx - c.x, "right"), (c.y - wy, "front"), (wy + dy - c.y, "back"))[1]
@@ -366,8 +367,10 @@ for name, (wx, wy, turn) in PLACE.items():
     holder.rotation_euler = (0, 0, math.radians(turn))
     if name in ("power", "tube-board"):
         usb_receptacle(name)
+    if name == "sid":
+        usb_receptacle(name, "J6")
     grab({"controller": "Controller", "power": "Power board", "circle-generator": "Circle generator",
-          "tube-board": "Tube board"}[name])
+          "tube-board": "Tube board", "sid": "SID sound board"}[name])
     bpy.context.view_layer.update()
     chunks = []
     for o in parts:
@@ -495,6 +498,14 @@ _sel = _v[(abs(_v[:, 0] - pico_usb.x) < 6) & (abs(_v[:, 1] - pico_usb.y) < 6)]
 pico_usb_z = float(_sel[:, 2].max()) - 1.35          # centre: half the receptacle's 2.7 mm below its top
 print(f"wrote check: Pico micro-USB centre {pico_usb_z - BOARD_Z:.2f} mm above the controller's underside "
       f"(case_layout.py PICO_USB_AXIS: the case hole)")
+if "sid" in PLACE:
+    # KiCad has no model for the SID board's PJ-320D jack (J3): its body, 12 x 6 x 5 mm, from the
+    # board edge it faces (the left wall) inwards, the plug axis on the footprint's origin
+    j = part("sid", "J3")
+    x0 = PLACE["sid"][0]
+    box(x0, j.y - 3, BOARD_Z + 1.6, x0 + 12, j.y + 3, BOARD_Z + 6.6, M["plug"], bevel=0.3, name="jack_pj320d")
+    cyl((x0 + 0.5, j.y, BOARD_Z + 4.1), (x0 - 0.05, j.y, BOARD_Z + 4.1), 2.2, M["nickel"], name="jack_ring")
+    cyl((x0 + 0.5, j.y, BOARD_Z + 4.1), (x0 - 0.1, j.y, BOARD_Z + 4.1), 1.8, M["black"], name="jack_mouth")
 if pico_usb.x - BASE_X0 < 12 and not ACR:
     pz = pico_usb_z
     box(BASE_X0 - 0.3, pico_usb.y - 5.5, pz - 2.6, BASE_X0 + 0.5, pico_usb.y + 5.5, pz + 2.6, M["plug"], bevel=1.2)
@@ -881,6 +892,43 @@ for k in range(4):
               M[("yellow", "green", "white", "black")[k]], bezier=True)
 
 grab("Encoder cable")
+
+if "sid" in PLACE:
+    # controller J4 -> SID board J1 (16-way ribbon, pin 1 to pin 1)
+    a, ax_a, bb_a = header("controller", "J4")
+    b, ax_b, bb_b = header("sid", "J1")
+    za, zb = top("controller", a) + 1.0, top("sid", b) + 1.0
+    ribbon("ribbon_ctl_sid", [a + Vector((0, 0, za - a.z)), a + Vector((0, 0, za - a.z + 16)), b + Vector((0, 0, zb - b.z + 16)), b + Vector((0, 0, zb - b.z))], 16, ax_a, ax_b)
+    plug(bb_a, za)
+    plug(bb_b, zb)
+    grab("Ribbon controller - SID board (2x8)")
+    # +5 V and GND: soldered under the power board's J2 pins 1 and 2, to the SID board's J2 (JST XH)
+    for k, m in ((1, "red"), (2, "black")):
+        p, q = pad("power", "J2", str(k)), pad("sid", "J2", str(k))
+        zq = top("sid", q, 1.5) + 0.5
+        u = Vector((p.x, p.y, BOARD_Z - 0.6))
+        curve_obj("sid5v%d" % k, [(u, u + Vector((-6, -12, -2)), q + Vector((0, 0, zq - q.z + 18)), q + Vector((0, 0, zq - q.z)))], 0.6, M[m], bezier=True)
+    ps = [pad("sid", "J2", n) for n in ("1", "2")]
+    box(min(p.x for p in ps) - 2.5, min(p.y for p in ps) - 2.5, BOARD_Z + 1.6, max(p.x for p in ps) + 2.5, max(p.y for p in ps) + 2.5, BOARD_Z + 1.6 + 9.5, M["jst"])
+    grab("SID power (from under the power board's J2)")
+    # speaker: under the top plate in the left rear corner, cone up, magnet down
+    sx, sy, sd = SPEAKER
+    zt = BASE_H - 3.0                                   # underside of the plate
+    ring = [Vector((sx + (sd / 2 - 1.2) * math.cos(a), sy + (sd / 2 - 1.2) * math.sin(a), zt - 1.2))
+            for a in (i * 2 * math.pi / 48 for i in range(48))]
+    curve_obj("speaker_frame", [ring], 1.2, M["steel"], closed=True)
+    cyl((sx, sy, zt - 1.5), (sx, sy, zt - 9.0), sd * 0.4, M["ferrite"], r2=sd * 0.16, cap=False, name="speaker_cone")
+    cyl((sx, sy, zt - 9.0), (sx, sy, zt - 15.0), sd * 0.28, M["steel"], name="speaker_magnet")
+    cyl((sx, sy, zt - 1.4), (sx, sy, zt - 2.6), sd * 0.12, M["plug"], name="speaker_dustcap")
+    grab("Speaker (8 ohm, 40 mm, under the top plate)")
+    # twisted pair from the SID board's J4, back to the speaker behind it
+    q = [pad("sid", "J4", n) for n in ("1", "2")]
+    for k, (pq, m) in enumerate(zip(q, ("red", "black"))):
+        zq = top("sid", pq, 1.5) + 0.5
+        e = Vector((sx + 8 + 2 * k, sy - 8, zt - 12))
+        curve_obj("spk%d" % k, [(pq + Vector((0, 0, zq - pq.z)), pq + Vector((0, 0, zq - pq.z + 25)), e + Vector((10, -25, 4)), e)], 0.45, M[m], bezier=True)
+    box(min(p.x for p in q) - 2.5, min(p.y for p in q) - 2.5, BOARD_Z + 1.6, max(p.x for p in q) + 2.5, max(p.y for p in q) + 2.5, BOARD_Z + 1.6 + 9.5, M["jst"])
+    grab("Speaker cable")
 
 # ---------------------------------------------------------------- Bluetooth gamepad (not wired)
 # as in the system model: on the table in front of the case, turned a little towards the viewer
