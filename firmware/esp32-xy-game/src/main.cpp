@@ -13,6 +13,7 @@
 #include "draw.h"
 #include "game.h"
 #include "runner.h"
+#include "pad.h"
 
 static const int PIN_LEFT = 32, PIN_RIGHT = 33, PIN_FIRE = 27, PIN_BOOT = 0, PIN_Z = 4;
 static const int SETTLE_DEFAULT = 3;   // dark points after a jump, in µs at the default speed
@@ -115,7 +116,8 @@ static void help() {
   Serial.println("  [ / ]  fewer / more dark settle points after a jump");
   Serial.println("  o  stroke order: as drawn (steady) or nearest first (shorter jumps)");
   Serial.println("  Settings are saved.");
-  Serial.println("  g  next game (or hold both direction buttons for 1 s)");
+  Serial.println("  g  next game (or hold both direction buttons for 1 s, or Start on the pad)");
+  Serial.println("  b  show the ODROID-GO pad's reports");
   Serial.println("  ?  this help");
 }
 
@@ -144,6 +146,7 @@ static void key(char c) {
     case '-': if (periodCycles > CPU_MHZ / 2) periodCycles -= CPU_MHZ / 4; Serial.printf("%.2f us per point\n", periodCycles / (float)CPU_MHZ); break;
     case 'z': case 'Z': zMode = (zMode + 1) % 3; printZ(); break;
     case '[': if (settle > 0) settle = settle - 1; printZ(); break;
+    case 'b': case 'B': { static bool on = false; on = !on; padSetLog(on); Serial.printf("pad reports %s\n", on ? "shown" : "hidden"); return; }
     case 'g': case 'G': switchTo = (gameIdx + 1) % NUM_GAMES; return;   // saved when the loop switches
     case 'o': case 'O': greedyOrder = !greedyOrder; Serial.printf("stroke order: %s\n", greedyOrder ? "nearest first" : "as drawn"); break;
     case ']': if (settle < 20) settle = settle + 1; printZ(); break;
@@ -186,6 +189,16 @@ static void gameTask(void *) {
     in.left = !digitalRead(PIN_LEFT) || (int32_t)(holdL - now) > 0;
     in.right = !digitalRead(PIN_RIGHT) || (int32_t)(holdR - now) > 0;
     in.fire = !digitalRead(PIN_FIRE) || !digitalRead(PIN_BOOT) || (int32_t)(holdF - now) > 0;
+    // ODROID-GO pad: d-pad left/right, A, B or d-pad up fire, Start = next game
+    PadState pad = padState();
+    static bool startPrev = false;
+    if (pad.connected) {
+      in.left |= pad.left; in.right |= pad.right;
+      in.fire |= pad.up || (pad.buttons & 0x03);
+      bool start = pad.buttons & 0x08;
+      if (start && !startPrev) switchTo = (gameIdx + 1) % NUM_GAMES;
+      startPrev = start;
+    }
     uint32_t t0 = micros();
     // Both direction buttons held for a second: the next game
     bool both = !digitalRead(PIN_LEFT) && !digitalRead(PIN_RIGHT);
@@ -240,5 +253,6 @@ void setup() {
   dacWrite(25, 128); dacWrite(26, 128);
   dac1Base = READ_PERI_REG(RTC_IO_PAD_DAC1_REG) & ~(RTC_IO_PDAC1_DAC << RTC_IO_PDAC1_DAC_S);
   dac2Base = READ_PERI_REG(RTC_IO_PAD_DAC2_REG) & ~(RTC_IO_PDAC2_DAC << RTC_IO_PDAC2_DAC_S);
+  padBegin();
   xTaskCreatePinnedToCore(gameTask, "game", 8192, nullptr, 2, nullptr, 0);
 }

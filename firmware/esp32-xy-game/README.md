@@ -11,7 +11,7 @@ It is a stand-in for the clock, not a preview of its picture. The clock draws wi
 | GPIO25 (DAC1) | X: on the HM 412 input II ("Hor. Inp.") |
 | GPIO26 (DAC2) | Y: input I |
 | GND | both probe grounds |
-| GPIO4 (optional) | Z input (blanking), if the scope has one (the HM 412 has none on the front) |
+| GPIO4 (optional) | Z input (blanking), if the scope has one (the HM 412 has it on the back) |
 
 Optional buttons to GND (internal pull-ups): GPIO32 left, GPIO33 right, GPIO27 fire. The board's BOOT button also fires.
 
@@ -33,7 +33,7 @@ In XY mode the X amplifier of many older scopes has much less bandwidth than Y. 
 
 Many older scopes, Hamegs included, have a Z (intensity modulation) input, usually a BNC socket on the back marked "Z" or "Z-Mod". A voltage there darkens the beam. Connect GPIO4 to it (the centre pin; the shell goes to GND).
 
-1. Press `z` until the monitor shows the polarity that works: with the right one the lines between shapes disappear. With the wrong one you see *only* the jumps, as faint dots and lines. On most Hamegs a high level is dark.
+1. Press `z` until the monitor shows the polarity that works: with the right one the lines between shapes disappear. With the wrong one you see *only* the jumps, as faint dots and lines. On the HM 412 low is dark (`z` until "on, low = dark").
 2. If the start of strokes looks smeared or a short tail of the jump is still visible, the Z amplifier or the DACs are slower than 3 µs: press `]` for more settle points. If the strokes look fine, `[` gives fewer.
 
 What it does: after every jump between strokes the frame has a few dark points at the new stroke's start. Core 1 sets GPIO4 before it writes the DACs, so the beam goes dark as the jump begins and comes back once the DACs have settled. Strokes that touch (jumps of a DAC step or two) stay lit. Between passes, and while it waits for a frame, the beam is dark. With `z` off the pin stays low and no dark points are added (without a Z input they would only be bright dots).
@@ -53,12 +53,23 @@ The monitor shows a key list and every 5 s the points per frame and how often th
 
 ## Controls
 
+**Best: the [ODROID-GO gamepad](../odroid-go-gamepad/README.md)** over Bluetooth. Switch it on; the ESP32 searches for "Scope Clock Pad", pairs and connects by itself, and reconnects after the pad was off. The ESP32's blue LED (GPIO2) blinks while it searches and stays on when connected. The pad can only be connected to one host: disconnect it on the Mac first.
+
+| ODROID-GO | |
+| --- | --- |
+| d-pad left/right | turn, run |
+| A, B, d-pad up | fire, jump, start a game |
+| Start | next game |
+
+Keyboard and buttons work at the same time:
+
 | Key in the serial monitor | Button | |
 | --- | --- | --- |
 | `a`, left arrow | GPIO32 | turn left, run left |
 | `d`, right arrow | GPIO33 | turn right, run right |
 | space, `w`, up arrow | BOOT, GPIO27 | fire, jump (hold for higher), start a game |
 | `g` | both direction buttons for 1 s | next game |
+| `b` | | show the pad's reports (for debugging) |
 | `t` | | test pattern on/off |
 | `x`, `1`, `2` | | swap X/Y, mirror X, mirror Y |
 | `+`, `-` | | beam slower/faster (default 1 µs per point) |

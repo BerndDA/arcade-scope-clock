@@ -16,7 +16,7 @@ The front panel of the HM 412, redrawn from the manual's "Frontbild" as SVG. For
 - **Calibrated:** the centre knobs of AMPL. I/II at **C**, VARIABLE at **Cal.**. The screen is 10 × 8 cm; the scales are per cm.
 - **Magnifier:** pull X-POS. for ×5. The fastest time base is 0.5 µs/cm, 0.1 µs/cm with ×5.
 - **Push buttons:** read as "out/in": `Mono/Dual` out is mono, in is dual; `Alt/Chop` out alternates; `AC/DC` (trigger coupling) out is AC; `+/−` out triggers on the rising edge. This follows the labels, not the manual's text; if a button does the opposite, fix the setup file.
-- **Not on the front:** a Z input (intensity modulation). If there is one, it is on the back.
+- **Z input** (intensity modulation): on the back. **Low is dark**; tested with the ESP32 game's Z blanking.
 
 ## Making a new picture
 
