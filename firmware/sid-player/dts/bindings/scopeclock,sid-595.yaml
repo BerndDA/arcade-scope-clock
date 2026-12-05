@@ -1,0 +1,25 @@
+description: |
+  Scope clock SID board (hardware/sid): a 6581/8580 behind two 74HC595.
+  The 595 chain is an SPI device whose chip select is the latch RCLK
+  (active low: it rises at the end of the transfer and latches the word).
+  16 bits MSB first: SPARE AMP_EN RES# A4..A0 D7..D0.
+
+compatible: "scopeclock,sid-595"
+
+include: spi-device.yaml
+
+properties:
+  sid-cs-gpios:
+    type: phandle-array
+    required: true
+    description: SID CS#, pulsed low for one PHI2 cycle per register write.
+
+  oe-gpios:
+    type: phandle-array
+    required: true
+    description: OE# of both 595s (pulled high on the board).
+
+  pwms:
+    type: phandle-array
+    required: true
+    description: PHI2, 1 MHz.
