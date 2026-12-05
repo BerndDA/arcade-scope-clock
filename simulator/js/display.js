@@ -1,0 +1,129 @@
+// Hardware model, vector font and display list
+'use strict';
+
+// ============================================================================
+// Hardware model (scope-clock-design.md)
+//   One orbit = 8 PIO states at 31.25 kHz = 32 µs. X always gets the sine,
+//   the DG409 gives Y cos (circle/ellipse), sin (rising line), −sin (falling
+//   line) or 0 V. A DAC8812 (16 bit) scales X and Y, an MCP4922 (12 bit)
+//   sets the centre. An 8-bit octant mask blanks eighths of the orbit.
+//   Coordinates here: ±1 = ±2.5 V at the X/Y outputs.
+// ============================================================================
+const ORBIT_HZ = 31250, ORBIT_S = 1 / ORBIT_HZ;
+const FRAME_S = 1 / 50, ORBITS_PER_FRAME = Math.round(FRAME_S * ORBIT_HZ);   // 625
+const MUX_COS = 0, MUX_SIN = 1, MUX_NSIN = 2, MUX_ZERO = 3;
+const SIZE_FULL = 0.96;          // ±6 V filter output × 0.4 summer gain / 2.5 V
+const LREF = 0.45;               // path length per orbit that sets the brightness target
+const TAU = Math.PI * 2, HALF_PI = Math.PI / 2, OCT = Math.PI / 4;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+const sizeCode = a => clamp(Math.round(a / SIZE_FULL * 65535), 0, 65535);
+const posCode = v => clamp(Math.round((v + 1) / 2 * 4095), 0, 4095);
+const sizeVal = c => c / 65535 * SIZE_FULL;
+const posVal = c => c / 4095 * 2 - 1;
+
+// Octant convention: octant 0 starts at the circle's leftmost point and the
+// beam runs clockwise over the top, so 0x0F is the top half (as in the doc).
+// In orbit phase φ the beam sits at (−cos φ, sin φ) = (sin θ, cos θ), θ = φ − 90°.
+
+// ---------------------------------------------------------------------------
+// Vector font: unit cell 1 wide, 2 high. L = line, A = arc (centre, radii, octant mask).
+// ---------------------------------------------------------------------------
+const L = (x1, y1, x2, y2) => ['L', x1, y1, x2, y2];
+const A = (cx, cy, rx, ry, m) => ['A', cx, cy, rx, ry, m];
+const FONT = {
+  '0': [A(.5, 1, .5, 1, 0xFF)],
+  '1': [L(.5, 0, .5, 2), L(.2, 1.7, .5, 2)],
+  '2': [A(.5, 1.5, .5, .5, 0x1E), L(.854, 1.146, 0, 0), L(0, 0, 1, 0)],
+  '3': [A(.5, 1.5, .5, .5, 0x3E), A(.5, .5, .5, .5, 0x7C)],
+  '4': [L(.7, 0, .7, 2), L(.7, 2, 0, .6), L(0, .6, 1, .6)],
+  '5': [L(.9, 2, .15, 2), L(.15, 2, .15, 1.03), A(.5, .6, .5, .6, 0x7E)],
+  '6': [A(.5, .5, .5, .5, 0xFF), A(.5, 1, .5, 1, 0x87)],
+  '7': [L(0, 2, 1, 2), L(1, 2, .3, 0)],
+  '8': [A(.5, 1.55, .45, .45, 0xFF), A(.5, .55, .5, .55, 0xFF)],
+  '9': [A(.5, 1.5, .5, .5, 0xFF), A(.5, 1, .5, 1, 0x78)],
+  ':': [A(.2, .55, .08, .08, 0xFF), A(.2, 1.45, .08, .08, 0xFF)],
+  '.': [A(.2, .08, .08, .08, 0xFF)],
+  '-': [L(.15, 1, .85, 1)],
+  '#': [L(.3, 0, .45, 2), L(.6, 0, .75, 2), L(0, .65, 1, .65), L(0, 1.35, 1, 1.35)],
+  '+': [L(.5, .5, .5, 1.5), L(0, 1, 1, 1)],
+  '/': [L(0, 0, 1, 2)],
+  '_': [L(0, 0, 1, 0)],
+  ',': [L(.3, .15, .15, -.25)],
+  "'": [L(.5, 1.5, .5, 2)],
+  '!': [L(.5, .6, .5, 2), A(.5, .08, .08, .08, 0xFF)],
+  '(': [A(1, 1, .7, 1, 0xC3)],
+  ')': [A(0, 1, .7, 1, 0x3C)],
+  'A': [L(0, 0, .5, 2), L(.5, 2, 1, 0), L(.25, 1, .75, 1)],
+  'B': [L(0, 0, 0, 2), L(0, 2, .5, 2), L(0, 1, .5, 1), L(0, 0, .5, 0), A(.5, 1.5, .5, .5, 0x3C), A(.5, .5, .5, .5, 0x3C)],
+  'C': [A(.5, 1, .5, 1, 0xE7)],
+  'D': [L(0, 0, 0, 2), A(0, 1, 1, 1, 0x3C)],
+  'E': [L(0, 0, 0, 2), L(0, 2, 1, 2), L(0, 1, .7, 1), L(0, 0, 1, 0)],
+  'F': [L(0, 0, 0, 2), L(0, 2, 1, 2), L(0, 1, .7, 1)],
+  'G': [A(.5, 1, .5, 1, 0xF7), L(.55, 1, 1, 1)],
+  'H': [L(0, 0, 0, 2), L(1, 0, 1, 2), L(0, 1, 1, 1)],
+  'I': [L(.5, 0, .5, 2), L(.2, 2, .8, 2), L(.2, 0, .8, 0)],
+  'J': [L(1, 2, 1, .5), A(.5, .5, .5, .5, 0x70)],
+  'K': [L(0, 0, 0, 2), L(0, .7, 1, 2), L(.35, 1.15, 1, 0)],
+  'L': [L(0, 2, 0, 0), L(0, 0, 1, 0)],
+  'M': [L(0, 0, 0, 2), L(0, 2, .5, 1), L(.5, 1, 1, 2), L(1, 2, 1, 0)],
+  'N': [L(0, 0, 0, 2), L(0, 2, 1, 0), L(1, 0, 1, 2)],
+  'O': [A(.5, 1, .5, 1, 0xFF)],
+  'P': [L(0, 0, 0, 2), L(0, 2, .5, 2), L(0, 1, .5, 1), A(.5, 1.5, .5, .5, 0x3C)],
+  'Q': [A(.5, 1, .5, 1, 0xFF), L(.6, .4, 1.05, -.1)],
+  'R': [L(0, 0, 0, 2), L(0, 2, .5, 2), L(0, 1, .5, 1), A(.5, 1.5, .5, .5, 0x3C), L(.45, 1, 1, 0)],
+  'S': [A(.5, 1.5, .5, .5, 0xC7), A(.5, .5, .5, .5, 0x7C)],
+  'T': [L(0, 2, 1, 2), L(.5, 2, .5, 0)],
+  'U': [L(0, 2, 0, .5), L(1, 2, 1, .5), A(.5, .5, .5, .5, 0xF0)],
+  'V': [L(0, 2, .5, 0), L(.5, 0, 1, 2)],
+  'W': [L(0, 2, .25, 0), L(.25, 0, .5, 1.3), L(.5, 1.3, .75, 0), L(.75, 0, 1, 2)],
+  'X': [L(0, 0, 1, 2), L(0, 2, 1, 0)],
+  'Y': [L(0, 2, .5, 1), L(1, 2, .5, 1), L(.5, 1, .5, 0)],
+  'Z': [L(0, 2, 1, 2), L(1, 2, 0, 0), L(0, 0, 1, 0)],
+};
+const GLYPH_W = { ':': .4, '.': .4, ' ': .6 };
+
+// ---------------------------------------------------------------------------
+// Display list: what core 0 would send per shape (DAC codes, mux, mask, repeats)
+// ---------------------------------------------------------------------------
+class DisplayList {
+  constructor(ox = 0, oy = 0) { this.items = []; this.ox = ox; this.oy = oy; }
+  push(mux, ax, ay, cx, cy, mask, pathLen, bright) {
+    const sx = sizeCode(ax), sy = sizeCode(ay), px = posCode(cx + this.ox), py = posCode(cy + this.oy);
+    // Repeat long shapes so every shape gets about the same beam time per unit length.
+    const orbits = clamp(Math.round(pathLen / LREF * bright), 1, 16);
+    this.items.push({ mux, sx, sy, px, py, mask: mask & 255, orbits, pathLen,
+      ax: sizeVal(sx), ay: sizeVal(sy), cx: posVal(px), cy: posVal(py) });
+  }
+  ellipse(cx, cy, rx, ry, mask = 0xFF, bright = 1) {
+    if (!(mask & 255)) return;
+    const per = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
+    this.push(MUX_COS, rx, ry, cx, cy, mask, per, bright);
+  }
+  circle(cx, cy, r, mask = 0xFF, bright = 1) { this.ellipse(cx, cy, r, r, mask, bright); }
+  line(x1, y1, x2, y2, bright = 1) {
+    const dx = (x2 - x1) / 2, dy = (y2 - y1) / 2, ax = Math.abs(dx), ay = Math.abs(dy);
+    let mux;
+    if (ay < 1e-9) mux = MUX_ZERO;
+    else if (ax < 1e-9 || (dx > 0) === (dy > 0)) mux = MUX_SIN;
+    else mux = MUX_NSIN;
+    // Lit all orbit: the beam runs out and back, 2 × length per orbit.
+    this.push(mux, ax, ay, (x1 + x2) / 2, (y1 + y2) / 2, 0xFF, 4 * Math.hypot(dx, dy), bright);
+  }
+  text(str, x, y, h, bright = 1) {
+    str = String(str).toUpperCase();
+    const s = h / 2;
+    let w = 0;
+    for (const ch of str) w += (GLYPH_W[ch] ?? 1) + .5;
+    w -= .5;
+    let gx = x - w * s / 2;
+    const gy = y - h / 2;
+    for (const ch of str) {
+      for (const p of FONT[ch] || []) {
+        if (p[0] === 'L') this.line(gx + p[1] * s, gy + p[2] * s, gx + p[3] * s, gy + p[4] * s, bright);
+        else this.ellipse(gx + p[1] * s, gy + p[2] * s, p[3] * s, p[4] * s, p[5], bright);
+      }
+      gx += ((GLYPH_W[ch] ?? 1) + .5) * s;
+    }
+  }
+}
