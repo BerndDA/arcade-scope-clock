@@ -293,6 +293,7 @@ class C64 {
     this.notes = new Map(); this.extraSids = []; this.sidWrites = 0; this.volWrites = 0; this.label = 'init';
     this.tuneLo = 0; this.tuneHi = 0;   // the loaded tune's address range
     this.cia2 = { latch: 0, run: false, nmi: false };   // CIA 2 timer A, the usual NMI source for digi samples
+    this.shadow = new Uint8Array(32); this.borrowed = 0;   // what the tune last wrote; voices lent to sound effects (bit mask)
   }
   // Diagnostics: one entry per kind of problem, with a count, for the page and tools/sid-check.js
   note(key, text) { const n = this.notes.get(key); if (n) n.count++; else this.notes.set(key, { text, count: 1 }); }
@@ -320,7 +321,7 @@ class C64 {
           this.note('mirror', `writes to $${hex4(a)}, a mirror of the SID registers (on a stereo setup, maybe meant for a second SID)`);
         }
         this.sidWrites++; if ((a & 31) === 0x18) this.volWrites++;
-        this.sid.write(a, v);
+        this.tuneWrite(a & 31, v);
       }
       else if (a >= 0xDE00) this.note('io12', `writes to $${hex4(a)} (I/O 1 and 2): a second SID there is not emulated`);
       else if (a === 0xDD04) this.cia2.latch = (this.cia2.latch & 0xFF00) | v;
@@ -333,6 +334,19 @@ class C64 {
       return;
     }
     this.mem[a] = v;
+  }
+  // A tune's SID write: always remembered, held back while a sound effect has the voice
+  tuneWrite(r, v) {
+    this.shadow[r] = v;
+    if (r < 21 && this.borrowed >> ((r / 7) | 0) & 1) return;
+    this.sid.write(r, r === 0x17 ? v & ~this.borrowed : v);   // a borrowed voice also leaves the tune's filter
+  }
+  // Lend voices to sound effects, or give them back with the tune's latest settings (control register last)
+  lend(mask) {
+    const freed = this.borrowed & ~mask;
+    this.borrowed = mask;
+    for (let i = 0; i < 3; i++) if (freed >> i & 1) for (const k of [0, 1, 2, 3, 5, 6, 4]) this.sid.write(i * 7 + k, this.shadow[i * 7 + k]);
+    this.sid.write(0x17, this.shadow[0x17] & ~mask);
   }
   nmiActive() { const t = this.cia2; return t.run && t.nmi && t.latch >= 40; }
   nmi() {
@@ -586,7 +600,13 @@ class SidPlayer extends AudioWorkletProcessor {
       switch (m.cmd) {
         case 'load': this.tune = parsePSID(m.data); this.sid.model = this.tune.model; this.startSong(this.tune.start); break;
         case 'song': if (this.tune) this.startSong(Math.max(1, Math.min(this.tune.songs, m.n))); break;
-        case 'sfx': if (SFX[m.name]) { this.toDriver(); this.driver.start(SFX[m.name]()); } break;
+        case 'sfx': if (SFX[m.name]) {
+          if (this.mode === 'tune') {
+            const t = SFX[m.name]();
+            this.driver.start(t); this.lendVoices();
+            for (const v of t.voices) this.sid.write(v * 7 + 4, 0);   // gate off, so the effect starts with a fresh attack
+          } else { this.toDriver(); this.driver.start(SFX[m.name]()); }
+        } break;
         case 'chime': this.toDriver(); this.driver.start(chime(m.kind, m.hour)); break;
         case 'demo': this.toDriver(); this.driver.start(demoTune()); break;
         case 'music': if (m.on) { this.toDriver(); this.driver.start(runnerTheme()); } else if (this.mode === 'driver') this.driver.stopMusic(); break;
@@ -596,9 +616,10 @@ class SidPlayer extends AudioWorkletProcessor {
       }
     } catch (err) { this.port.postMessage({ type: 'error', msg: String(err && err.message || err) }); }
   }
+  lendVoices() { let m = 0; for (const t of this.driver.tracks) for (const v of t.voices) m |= 1 << v; this.c64.lend(m); }
   toDriver() {
     if (this.mode === 'driver') return;
-    this.mode = 'driver'; this.sid.reset(); this.sid.write(0x18, 0x0F); this.driver.clear(); this.tickHz = 50; this.tickLeft = 0; this.info();
+    this.mode = 'driver'; this.c64.borrowed = 0; this.sid.reset(); this.sid.write(0x18, 0x0F); this.driver.clear(); this.tickHz = 50; this.tickLeft = 0; this.info();
   }
   startSong(n) {
     const t = this.tune, c = this.c64;
@@ -606,7 +627,7 @@ class SidPlayer extends AudioWorkletProcessor {
     c.mem.set(t.data.subarray(0, Math.max(0, 65536 - t.load)), t.load);
     c.mem[1] = t.rsid ? 0x37 : psidBank(t.init); c.mem[0x02A6] = t.ntsc ? 0 : 1; c.ciaLatch = 0;
     c.tuneLo = t.load; c.tuneHi = Math.min(0x10000, t.load + t.data.length);
-    c.cia2 = { latch: 0, run: false, nmi: false }; this.nmiLeft = 0;
+    c.cia2 = { latch: 0, run: false, nmi: false }; this.nmiLeft = 0; c.shadow.fill(0); c.borrowed = 0; this.sfxLeft = 0;
     c.notes.clear(); c.extraSids = t.extraSids; c.sidWrites = 0; c.volWrites = 0; this.ticks = 0; this.diagSent = -1;
     if (t.load < 0x07E8) c.note('lowload', `loads at $${hex4(t.load)}, below the usual $07E8: may overwrite system memory the tune expects`);
     if (t.load + t.data.length > 0x10000) c.note('long', 'the data runs past $FFFF and was cut off');
@@ -647,6 +668,10 @@ class SidPlayer extends AudioWorkletProcessor {
     const out = outputs[0], L = out[0], n = L.length;
     for (let i = 0; i < n; i++) {
       if (this.mode !== 'idle' && --this.tickLeft <= 0) { this.tick(); this.tickLeft += sampleRate / this.tickHz; }
+      if (this.mode === 'tune' && this.driver.tracks.length && --this.sfxLeft <= 0) {
+        this.sfxLeft += sampleRate / 50;
+        this.driver.tick(); this.lendVoices();   // finished effects give their voices back
+      }
       if (this.mode === 'tune' && this.c64.nmiActive()) {
         this.nmiLeft -= CLOCK / sampleRate;
         for (let k = 0; this.nmiLeft <= 0 && k < 64; k++) { this.c64.nmi(); this.nmiLeft += this.c64.cia2.latch + 1; }

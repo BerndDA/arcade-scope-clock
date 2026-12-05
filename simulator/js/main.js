@@ -38,7 +38,7 @@ function buildFrame(dt) {
   else if (S.scene === 'runner') { runner.update(Math.min(dt, .05), readInput()); runner.draw(dl); }
   else { game.update(Math.min(dt, .05), readInput()); game.draw(dl); }
   if (game.events.length) {
-    if (audio.on && S.gameSnd && !(audio.info && audio.info.mode === 'tune')) for (const e of game.events) sidCmd({ cmd: 'sfx', name: e });
+    if (audio.on && S.gameSnd) for (const e of game.events) sidCmd({ cmd: 'sfx', name: e });
     game.events.length = 0;
   }
   let orbits = 0;
