@@ -94,6 +94,24 @@ function sceneSound(dl, dt) {
   const voices = [0, 1, 2].map(i => ({ c: r[i * 7 + 4], hz: sidHz(r, i), pw: (r[i * 7 + 2] | (r[i * 7 + 3] & 15) << 8) / 4096,
     e: v.env[i] / 255 * vol, filt: r[0x17] >> i & 1, muted: i === 2 && (r[0x18] & 0x80) && !(r[0x17] & 4) }));
   const act = voices.filter(x => x.e > .02 && (x.c & 0xF0) && x.hz > 15 && !x.muted);
+  // A digi: samples written to the volume register; the worklet sends the last few ms of them
+  let digi = null;
+  if (v.digi) {
+    let lo = 15, hi = 0, sum = 0;
+    for (const x of v.digi) { lo = Math.min(lo, x); hi = Math.max(hi, x); sum += x; }
+    const mid = sum / v.digi.length, half = Math.max(1.5, (hi - lo) / 2);   // a 2-bit digi fills the height too
+    digi = Float32Array.from(v.digi, x => (x - mid) / half);
+  }
+  if (digi) {   // drawn on its own, or faintly over the voices' waveform
+    const N = 64, b = act.length ? .35 : 1;
+    let px = 0, py = 0;
+    for (let k = 0; k <= N; k++) {
+      const X = -.85 + 1.7 * k / N, Y = .47 + .2 * digi[Math.min(digi.length - 1, Math.round(k / N * (digi.length - 1)))];
+      if (k) dl.line(px, py, X, Y, b);
+      px = X; py = Y;
+    }
+    dl.text('DIGI', 0, -.37, .06);
+  }
   // Waveform, rebuilt from the registers; two periods of the lowest voice, so it stands still
   if (act.length) {
     const win = clamp(2 / Math.min(...act.map(x => x.hz)), .002, .025), N = 64;
@@ -106,7 +124,7 @@ function sceneSound(dl, dt) {
       if (k) dl.line(px, py, X, Y);
       px = X; py = Y;
     }
-  } else dl.line(-.85, .47, .85, .47);
+  } else if (!digi) dl.line(-.85, .47, .85, .47);
   // One ring per voice: size = envelope, dot = pitch class (like an hour hand), note name inside
   for (let i = 0; i < 3; i++) {
     const x = voices[i], cx = (i - 1) * .55, cy = .02, rr = .045 + .15 * (x.muted ? 0 : x.e);
@@ -128,6 +146,15 @@ function sceneSound(dl, dt) {
       const f = x.hz * n; if (f > hi) break; if (f < lo) continue;
       let a = x.e * harmonic(x.c, n, x.pw); if (x.filt) a *= filterGain(r, f);
       tgt[Math.floor(16 * Math.log(f / lo) / LN)] += a;
+    }
+  }
+  if (digi) {   // the digi's own spectrum: Goertzel at each band's centre, Hann window
+    const n = digi.length, w = act.length ? .5 : 1;
+    for (let k = 0; k < 16; k++) {
+      const c = 2 * Math.cos(TAU * lo * Math.exp(LN * (k + .5) / 16) / v.digiRate);
+      let s1 = 0, s2 = 0;
+      for (let j = 0; j < n; j++) { const s0 = digi[j] * (.5 - .5 * Math.cos(TAU * j / n)) + c * s1 - s2; s2 = s1; s1 = s0; }
+      tgt[k] += w * 4 * Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - c * s1 * s2)) / n;
     }
   }
   for (let k = 0; k < 16; k++) {

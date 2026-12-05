@@ -107,7 +107,7 @@ class C64 {
   constructor(sid) {
     this.sid = sid; this.ex = null;
     this.q = []; this.qHead = 0; this.base = 0;   // queued writes: [cycle, reg, value, ...]; cycle of the running call
-    this.notes = new Map(); this.sidWrites = 0; this.volWrites = 0;
+    this.notes = new Map(); this.sidWrites = 0; this.volWrites = 0; this.volLive = 0;
     this.shadow = new Uint8Array(32); this.borrowed = 0;   // what the tune last wrote; voices lent to sound effects (bit mask)
   }
   imports() {
@@ -146,6 +146,7 @@ class C64 {
   // A tune's SID write: always remembered, held back while a sound effect has the voice
   tuneWrite(r, v) {
     this.shadow[r] = v;
+    if (r === 0x18) this.volLive++;   // volume writes as they are played, for the digi picture
     if (r < 21 && this.borrowed >> ((r / 7) | 0) & 1) return;
     this.sid.write(r, r === 0x17 ? v & ~this.borrowed : v);   // a borrowed voice also leaves the tune's filter
   }
@@ -355,6 +356,7 @@ class SidPlayer extends AudioWorkletProcessor {
     super();
     this.sid = new SID(sampleRate); this.c64 = new C64(this.sid); this.driver = new Driver(this.sid);
     this.mode = 'idle'; this.tickHz = 50; this.tickLeft = 0; this.vizLeft = 0; this.vol = .7; this.tune = null;
+    this.trace = new Uint8Array(512); this.traceAt = 0;   // the volume nibble, one per sample: what a digi plays
     this.waiting = [];   // commands that need the C64 before its WebAssembly is ready
     this.port.onmessage = e => this.cmd(e.data);
   }
@@ -436,12 +438,23 @@ class SidPlayer extends AudioWorkletProcessor {
         }
       } else if (this.mode === 'driver' && --this.tickLeft <= 0) { this.driver.tick(); this.tickLeft += sampleRate / this.tickHz; }
       L[i] = this.mode === 'idle' ? 0 : this.sid.sample() * this.vol;
+      this.trace[this.traceAt] = this.sid.reg[0x18] & 15; this.traceAt = (this.traceAt + 1) & 511;
     }
     for (let k = 1; k < out.length; k++) out[k].set(L);
     if ((this.vizLeft -= n) <= 0) {
       this.vizLeft += sampleRate / 60;
       // Only what the Pico itself knows: the registers it wrote, plus an envelope model.
-      this.port.postMessage({ type: 'viz', regs: this.sid.reg.slice(0, 25), env: this.sid.v.map(v => v.env), mode: this.mode });
+      // A digi is nothing but volume writes, hundreds per frame: then the last 512 samples of the
+      // volume nibble go along (every second one), which the Pico could show just the same.
+      const m = { type: 'viz', regs: this.sid.reg.slice(0, 25), env: this.sid.v.map(v => v.env), mode: this.mode };
+      if (this.mode === 'tune' && c.volLive > 20) {
+        const t = new Uint8Array(256);
+        let moves = false;   // the same volume written over and over is not a digi
+        for (let k = 0; k < 256; k++) { t[k] = this.trace[(this.traceAt + 2 * k) & 511]; if (k && t[k] !== t[0]) moves = true; }
+        if (moves) Object.assign(m, { digi: t, digiRate: sampleRate / 2 });
+      }
+      c.volLive = 0;
+      this.port.postMessage(m);
     }
     return true;
   }
