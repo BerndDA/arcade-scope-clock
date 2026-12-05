@@ -27,6 +27,7 @@
   .seg button { flex: 1 1 auto; background: #1c221f; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; cursor: pointer; font: inherit; }
   .seg button:hover { border-color: #3c4842; }
   .seg button.on { background: #1f3a2a; border-color: #3f7a55; color: #e6ffee; }
+  input[type=text] { width: 100%; background: #1c221f; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; font: inherit; }
   select { width: 100%; background: #1c221f; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; font: inherit; }
   .row { display: grid; grid-template-columns: 1fr auto; align-items: baseline; margin: 8px 0 2px; }
   .row .val { color: var(--acc); font-variant-numeric: tabular-nums; font-size: 12px; }
@@ -60,9 +61,17 @@
 
     <h2>Show</h2>
     <div class="seg" id="scene">
-      <button data-v="digital">Digital</button><button data-v="analog">Analog</button><button data-v="game">Game</button><button data-v="runner">Jump &amp; run</button><button data-v="test">Test pattern</button><button data-v="sound">Sound</button>
+      <button data-v="digital">Digital</button><button data-v="analog">Analog</button><button data-v="game">Game</button><button data-v="runner">Jump &amp; run</button><button data-v="test">Test pattern</button><button data-v="font">Font</button><button data-v="sound">Sound</button>
     </div>
     <p class="hint" id="runnerhelp" hidden><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to run, <kbd>Space</kbd> or <kbd>↑</kbd> to jump (hold for higher). Stomp the sparks, grab the rings, reach the spinning exit. The levels are ASCII maps in the <code>LEVELS</code> list, easy to edit.</p>
+    <div id="fonthelp" hidden>
+      <div class="seg" id="fontMode" style="margin-top:8px"><button data-v="one">One by one</button><button data-v="all">All</button><button data-v="text">Text</button></div>
+      <div class="seg" id="fontStepRow" style="margin-top:6px"><button id="fontPrev">◀ prev</button><button id="fontPlay">❚❚ pause</button><button id="fontNext">next ▶</button></div>
+      <label class="chk" id="fontGuidesRow"><input type="checkbox" id="fontGuides" checked> Guides: descender, baseline, x-height, capitals</label>
+      <div id="fontTextRow" style="margin-top:6px"><input type="text" id="fontText" spellcheck="false"></div>
+      <p class="hint" id="fontInfo"></p>
+      <p class="hint"><kbd>←</kbd><kbd>→</kbd> step, <kbd>Space</kbd> loop or pause, or type a character to jump to it. The glyphs are the <code>FONT</code> table in <code>js/display.js</code>: lines and octant-masked ellipses in a cell 1 wide and 2 high.</p>
+    </div>
     <p class="hint" id="gamehelp" hidden><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to move the turret, <kbd>Space</kbd> to fire. A gamepad works too. Keep the rocks off the core: each shield segment is one octant of its circle.</p>
 
     <h2>Sound (SID)</h2>
@@ -125,6 +134,7 @@
 <script src="js/core-guard.js"></script>
 <script src="js/runner.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/font-scene.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/beam.js"></script>
 <script src="js/render.js"></script>

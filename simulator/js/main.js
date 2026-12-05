@@ -32,6 +32,7 @@ function buildFrame(dt) {
   else if (S.scene === 'analog') sceneAnalog(dl, now);
   else if (S.scene === 'test') sceneTest(dl);
   else if (S.scene === 'sound') sceneSound(dl, Math.min(dt, .1));
+  else if (S.scene === 'font') sceneFont(dl, Math.min(dt, .1));
   else if (S.scene === 'runner') { runner.update(Math.min(dt, .05), readInput()); runner.draw(dl); }
   else { game.update(Math.min(dt, .05), readInput()); game.draw(dl); }
   if (game.events.length) {
