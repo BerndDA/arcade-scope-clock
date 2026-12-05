@@ -61,7 +61,7 @@
 
     <h2>Show</h2>
     <div class="seg" id="scene">
-      <button data-v="digital">Digital</button><button data-v="analog">Analog</button><button data-v="game">Game</button><button data-v="runner">Jump &amp; run</button><button data-v="test">Test pattern</button><button data-v="font">Font</button><button data-v="sound">Sound</button>
+      <button data-v="digital">Digital</button><button data-v="analog">Analog</button><button data-v="game">Game</button><button data-v="runner">Jump &amp; run</button><button data-v="diver">3D tunnel</button><button data-v="test">Test pattern</button><button data-v="font">Font</button><button data-v="sound">Sound</button>
     </div>
     <p class="hint" id="runnerhelp" hidden><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to run, <kbd>Space</kbd> or <kbd>↑</kbd> to jump (hold for higher). Stomp the sparks, grab the rings, reach the spinning exit. The levels are ASCII maps in the <code>LEVELS</code> list, easy to edit.</p>
     <div id="fonthelp" hidden>
@@ -72,6 +72,7 @@
       <p class="hint" id="fontInfo"></p>
       <p class="hint"><kbd>←</kbd><kbd>→</kbd> step, <kbd>Space</kbd> loop or pause, or type a character to jump to it. The glyphs are the <code>FONT</code> table in <code>js/display.js</code>: lines and octant-masked ellipses in a cell 1 wide and 2 high.</p>
     </div>
+    <p class="hint" id="diverhelp" hidden><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to steer around the tunnel wall, <kbd>Space</kbd> to start. Fly through the gaps in the gates and grab the spinning cubes. Every ring is one orbit; a gate is a ring with octant blanking, and the 8 lanes are the 8 octants.</p>
     <p class="hint" id="gamehelp" hidden><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to move the turret, <kbd>Space</kbd> to fire. A gamepad works too. Keep the rocks off the core: each shield segment is one octant of its circle.</p>
 
     <h2>Sound (SID)</h2>
@@ -93,6 +94,7 @@
     <div class="seg" id="display">
       <button data-v="scope">Oscilloscope (XY)</button><button data-v="tube">DG7-32 tube</button>
     </div>
+    <div class="seg" id="phos" style="margin-top:6px"><button data-v="green">Green</button><button data-v="blue">Blue</button><button data-v="amber">Amber</button><button data-v="white">White</button></div>
 
     <h2>Time</h2>
     <select id="speed">
@@ -133,6 +135,7 @@
 <script src="js/scenes.js"></script>
 <script src="js/core-guard.js"></script>
 <script src="js/runner.js"></script>
+<script src="js/ring-diver.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/font-scene.js"></script>
 <script src="js/audio.js"></script>

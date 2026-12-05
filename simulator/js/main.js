@@ -2,7 +2,7 @@
 'use strict';
 
 addEventListener('keydown', e => {
-  if ((S.scene === 'game' || S.scene === 'runner') && ['ArrowLeft', 'ArrowRight', 'ArrowUp', ' ', 'a', 'd', 'w'].includes(e.key)) e.preventDefault();
+  if ((S.scene === 'game' || S.scene === 'runner' || S.scene === 'diver') && ['ArrowLeft', 'ArrowRight', 'ArrowUp', ' ', 'a', 'd', 'w'].includes(e.key)) e.preventDefault();
   if (e.target.tagName !== 'SELECT') keys.add(e.key.toLowerCase());
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -33,6 +33,7 @@ function buildFrame(dt) {
   else if (S.scene === 'test') sceneTest(dl);
   else if (S.scene === 'sound') sceneSound(dl, Math.min(dt, .1));
   else if (S.scene === 'font') sceneFont(dl, Math.min(dt, .1));
+  else if (S.scene === 'diver') { diver.update(Math.min(dt, .05), readInput()); diver.draw(dl); }
   else if (S.scene === 'runner') { runner.update(Math.min(dt, .05), readInput()); runner.draw(dl); }
   else { game.update(Math.min(dt, .05), readInput()); game.draw(dl); }
   if (game.events.length) {
@@ -102,6 +103,7 @@ function frame(now) {
 }
 game.reset(true);
 runner.reset(true);
+diver.reset(true);
 layout();
 if (new URLSearchParams(location.hash.slice(1)).get('snd') === 'demo') ensureAudio().then(ok => ok && sidCmd({ cmd: 'demo' }));
 requestAnimationFrame(frame);
