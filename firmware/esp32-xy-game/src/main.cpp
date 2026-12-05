@@ -47,14 +47,21 @@ void loop() {
   uint16_t flip = flipMask; bool swap = swapXY; uint32_t per = periodCycles;
   portDISABLE_INTERRUPTS();   // an interrupt would leave a bright dot
   uint32_t next = ccount();
+  // Peripheral writes are slow (several hundred ns each) and the other core
+  // waits for the bus while one is under way: with a write for X, Y and Z at
+  // every point, core 1 kept the bus busy all the time and core 0 crawled.
+  // So write a register only when its value changes.
+  int lastX = -1, lastY = -1; bool lastDark = true;   // the pass starts dark
   for (int i = 0; i < n; i++) {
     BeamPoint b = p[i];
+    bool dark = b & BEAM_DARK;
     // Z first, so the beam is already dark while the DACs jump
-    if (z) REG_WRITE(b & BEAM_DARK ? zDark : zLit, 1u << PIN_Z);
+    if (z && dark != lastDark) { REG_WRITE(dark ? zDark : zLit, 1u << PIN_Z); lastDark = dark; }
     uint16_t v = (uint16_t)b ^ flip;
     if (swap) v = (uint16_t)(v << 8 | v >> 8);
-    WRITE_PERI_REG(RTC_IO_PAD_DAC1_REG, dac1Base | (uint32_t)(v >> 8) << RTC_IO_PDAC1_DAC_S);
-    WRITE_PERI_REG(RTC_IO_PAD_DAC2_REG, dac2Base | (uint32_t)(v & 255) << RTC_IO_PDAC2_DAC_S);
+    int x = v >> 8, y = v & 255;
+    if (x != lastX) { WRITE_PERI_REG(RTC_IO_PAD_DAC1_REG, dac1Base | (uint32_t)x << RTC_IO_PDAC1_DAC_S); lastX = x; }
+    if (y != lastY) { WRITE_PERI_REG(RTC_IO_PAD_DAC2_REG, dac2Base | (uint32_t)y << RTC_IO_PDAC2_DAC_S); lastY = y; }
     next += per;
     while ((int32_t)(ccount() - next) < 0) {}
   }
@@ -144,7 +151,7 @@ static void gameTask(void *) {
   printZ();
   game.reset(true);
   TickType_t wake = xTaskGetTickCount();
-  uint32_t statT = millis(), statPasses = passes;
+  uint32_t statT = millis(), statPasses = passes, tUpd = 0, tDraw = 0, tFin = 0;
   int frames50 = 0;
   for (;;) {
     while (Serial.available()) key((char)Serial.read());
@@ -153,22 +160,34 @@ static void gameTask(void *) {
     in.left = !digitalRead(PIN_LEFT) || (int32_t)(holdL - now) > 0;
     in.right = !digitalRead(PIN_RIGHT) || (int32_t)(holdR - now) > 0;
     in.fire = !digitalRead(PIN_FIRE) || !digitalRead(PIN_BOOT) || (int32_t)(holdF - now) > 0;
+    uint32_t t0 = micros();
     game.update(1.0f / 50, in);
+    uint32_t t1 = micros();
 
     while (ready >= 0) vTaskDelay(1);   // the beam hasn't taken the last frame yet
     int back = 1 - shown;
+    uint32_t td = micros();
     dl.begin();
     dl.settle = zMode ? settle : 0;   // without Z, dark points would only be bright dots
     if (testPattern) drawTest(dl); else game.draw(dl);
+    uint32_t t2 = micros();
+    if (t2 - td > tDraw) tDraw = t2 - td;
     frameLen[back] = dl.finish(frames[back], DisplayList::MAX_OUT);
+    uint32_t t3 = micros();
+    if (t1 - t0 > tUpd) tUpd = t1 - t0;
+    if (t3 - t2 > tFin) tFin = t3 - t2;
     ready = back;
 
     if (++frames50 >= 250) {   // every 5 s
       uint32_t ms = millis() - statT;
-      Serial.printf("%d points per frame, beam %.0f passes/s\n", frameLen[back], (passes - statPasses) * 1000.0f / ms);
+      Serial.printf("%d points per frame, beam %.0f passes/s, slowest frame: update %.1f ms, draw %.1f ms, order %.1f ms\n",
+                    frameLen[back], (passes - statPasses) * 1000.0f / ms, tUpd / 1000.0f, tDraw / 1000.0f, tFin / 1000.0f);
+      tUpd = tDraw = tFin = 0;
       statT = millis(); statPasses = passes; frames50 = 0;
     }
-    vTaskDelayUntil(&wake, pdMS_TO_TICKS(20));
+    // A frame that took longer than 20 ms doesn't block here, so yield anyway:
+    // the idle task must run, or the task watchdog resets the chip.
+    if (!xTaskDelayUntil(&wake, pdMS_TO_TICKS(20))) { vTaskDelay(1); wake = xTaskGetTickCount(); }
   }
 }
 
