@@ -22,3 +22,6 @@ autoroute/
 
 # Datasheets: vendors own them; download from the links in the design files
 docs/datasheets/
+
+# Logo concepts (local only)
+case/logo/
