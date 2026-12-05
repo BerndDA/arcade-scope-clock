@@ -13,6 +13,7 @@
 
 #include <Arduino.h>
 #include <BleGamepad.h>
+#include <NimBLEDevice.h>
 
 // ODROID-GO pins (Hardkernel's odroid-go library). The buttons pull low when pressed; the d-pad is
 // two resistor ladders on ADC inputs.
@@ -23,7 +24,9 @@ constexpr int PIN_BATTERY = 36;              // through a 2:1 divider
 
 constexpr int AXIS_MIN = 0, AXIS_MAX = 32767, AXIS_MID = 16384;
 
-BleGamepad pad("Arcade Scope Clock Pad", "ODROID-GO", 100);
+// short name: flags, appearance, name and the HID service UUID must fit the 31-byte advertisement,
+// or the UUID is dropped and macOS doesn't list it as a gamepad
+BleGamepad pad("Scope Clock Pad", "ODROID-GO", 100);
 
 struct Input {
   int8_t x = 0, y = 0;                       // -1, 0, 1: left/up is -1
@@ -39,14 +42,48 @@ int8_t ladder(int pin, int8_t high) {
   return 0;
 }
 
-Input readInput() {
-  Input in;
-  in.x = ladder(PIN_JOY_X, -1);
-  in.y = ladder(PIN_JOY_Y, -1);
-  const int pins[] = {PIN_A, PIN_B, PIN_SELECT, PIN_START, PIN_MENU, PIN_VOLUME};
-  for (int i = 0; i < 6; i++)
-    if (digitalRead(pins[i]) == LOW) in.buttons |= 1 << i;
-  return in;
+// Polled every millisecond.
+// Buttons: a change counts at once (no added delay), then the button ignores its contact bounce
+// for BOUNCE_MS. Without this a short tap on A could arrive as press-release-press, and the
+// Runner's jump (higher the longer fire is held) came out high or low at random.
+// D-pad: a new direction counts only after LADDER_SAMPLES equal readings. Pressing left sweeps the
+// ladder's voltage from 0 up to 4095 through the "right" band, and a sample caught on the way
+// sent a short "right" first.
+constexpr uint32_t BOUNCE_MS = 20;
+constexpr int LADDER_SAMPLES = 3;
+const int BUTTON_PINS[6] = {PIN_A, PIN_B, PIN_SELECT, PIN_START, PIN_MENU, PIN_VOLUME};
+
+Input readInput(uint32_t now) {
+  static Input state;
+  static uint32_t changed[6];
+  static int8_t candX, candY;
+  static int countX, countY;
+
+  for (int i = 0; i < 6; i++) {
+    const bool down = digitalRead(BUTTON_PINS[i]) == LOW, was = state.buttons & (1 << i);
+    if (down != was && now - changed[i] >= BOUNCE_MS) {
+      state.buttons ^= 1 << i;
+      changed[i] = now;
+    }
+  }
+  auto filter = [](int8_t raw, int8_t &cand, int &count, int8_t &out) {
+    if (raw != cand) { cand = raw; count = 0; }
+    if (raw != out && ++count >= LADDER_SAMPLES) out = raw;
+  };
+  filter(ladder(PIN_JOY_X, -1), candX, countX, state.x);
+  filter(ladder(PIN_JOY_Y, -1), candY, countY, state.y);
+  return state;
+}
+
+// Ask the host for a 15 ms connection interval with no peripheral latency (Apple's limit for a
+// request like this), and log what it gives: every report waits for the next connection event.
+void tuneConnection(bool request) {
+  NimBLEServer *server = NimBLEDevice::getServer();
+  if (!server || server->getConnectedCount() == 0) return;
+  NimBLEConnInfo info = server->getPeerInfo(0);
+  Serial.printf("connection interval %.2f ms, latency %u, timeout %u ms\n",
+                info.getConnInterval() * 1.25f, info.getConnLatency(), info.getConnTimeout() * 10);
+  if (request) server->updateConnParams(info.getConnHandle(), 12, 12, 0, 200);
 }
 
 int axis(int8_t d) { return d < 0 ? AXIS_MIN : d > 0 ? AXIS_MAX : AXIS_MID; }
@@ -101,13 +138,14 @@ void setup() {
   cfg.setAxesMax(AXIS_MAX);
   pad.begin(&cfg);
   pad.setBatteryLevel(batteryPercent());
-  Serial.println("ODROID-GO gamepad: advertising as \"Arcade Scope Clock Pad\"");
+  Serial.println("ODROID-GO gamepad: advertising as \"Scope Clock Pad\"");
 }
 
 void loop() {
   static Input last;
   static bool wasConnected = false;
-  static uint32_t lastBattery = 0;
+  static uint32_t lastBattery = 0, connectedAt = 0;
+  static int tuneStep = 0;
   const uint32_t now = millis();
 
   const bool connected = pad.isConnected();
@@ -117,10 +155,15 @@ void loop() {
     wasConnected = connected;
     last = Input();
     if (connected) send(last);               // start from a neutral state
+    connectedAt = now;
+    tuneStep = 0;
   }
 
+  if (connected && tuneStep == 0 && now - connectedAt > 1000) { tuneConnection(true); tuneStep = 1; }
+  if (connected && tuneStep == 1 && now - connectedAt > 4000) { tuneConnection(false); tuneStep = 2; }
+
+  Input in = readInput(now);                 // always, so the filters stay current
   if (connected) {
-    Input in = readInput();
     if (in != last) {
       send(in);
       last = in;
@@ -130,5 +173,5 @@ void loop() {
       pad.setBatteryLevel(batteryPercent());
     }
   }
-  delay(5);                                  // 200 Hz polling, also debounces the buttons
+  delay(1);                                  // 1 kHz polling
 }
