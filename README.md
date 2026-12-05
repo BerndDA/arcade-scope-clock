@@ -1,5 +1,9 @@
 # Arcade Scope Clock
 
+This was done using Claude AI in almost every aspect of the project: circuit design and board layout, the generator scripts, firmware, the case, the display simulator with its games and SID player, and this documentation. The ideas and decisions are mine, and so is the soldering iron: I build and test the hardware.
+
+Status: first PCBs ordered and are currently being assembled.
+
 A clock drawn by an analog circle generator: every digit, arc and line is one orbit of a clean sine/cosine pair, scaled and shifted by DACs. Between the hours it plays vector arcade games with a Bluetooth gamepad. The clock is three boards joined by one fixed interface (X, Y, BLANK, SYNC). The display is an analog oscilloscope in XY mode, or a bare DG7-32 CRT on its own high-voltage tube board (routed, not built yet).
 
 The design, interface levels, parts and build order are in [scope-clock-design.md](scope-clock-design.md).
@@ -29,6 +33,22 @@ The 3D model [hardware/arcade-scope-clock.glb](hardware/arcade-scope-clock.glb) 
 | [hardware/lib/](hardware/lib/) | Shared KiCad symbols and footprints that KiCad's own libraries don't have |
 | [hardware/tools/](hardware/tools/) | Board-independent generator scripts (S-expression I/O, autorouting, fab export, renders) |
 | [case/](case/) | Enclosure (OpenSCAD) and photo renders (Blender) |
+
+## Credits
+
+The clock builds on other people's work:
+
+- **David Forbes, [Cathode Corner](https://manuals.online/cathode-corner/watch/sctv/use-and-care-manual/14vh4):** the drawing method (every shape is one orbit of an analog sine/cosine pair, cut into arcs by octant blanking) and the push-pull deflection amplifier the tube board uses.
+- **Oscilloscope Clock II ([design essay](https://mail.c6337754.myzen.co.uk/scope2.html), [build notes](https://www.c6337754.myzen.co.uk/scope2z.html)):** the analog circle generator this design follows, the DG7-32 operating values and the low-cost high-voltage supply approach.
+- **[TGI, the Teensy Graphics Interface](https://nutsvolts.com/magazine/article/tgi-the-teensy-graphics-interface) (Nuts and Volts):** the all-digital alternative, used for comparison.
+
+The simulator:
+
+- **Dag Lem's reSID:** the SID envelope timing constants (attack/decay/release rate periods and the exponential decay steps) follow reSID's values.
+- **Klaus Dormann's [6502 functional test](https://github.com/Klaus2m5/6502_65C02_functional_tests):** used to check the 6502 emulation (not included here).
+- **[HVSC, the High Voltage SID Collection](https://www.hvsc.c64.org/):** the PSID/RSID file format documentation, and tunes used to test the player (not included here).
+- **The Westminster Quarters:** the traditional chime melody the clock plays every quarter hour.
+- The games, the vector font, the Beam Runner theme and the sound effects are original to this project.
 
 ## License
 
