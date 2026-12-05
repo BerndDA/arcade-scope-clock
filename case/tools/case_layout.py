@@ -23,8 +23,9 @@ PLACE = {
     "sid": (-104.5, 98.0, 180),           # behind the controller, line out (J3) and USB-C (J6) to the left wall
 }
 GROMMET = (-4.0, 167.0)    # top plate, just behind the tube socket: the socket wires come down here
-SPEAKER = (-84.0, 202.0, 40.0)  # top plate, left rear corner: [x, y, speaker diameter]. Beside the power board,
-                                # behind the SID board, clear of the corner block, about 13 cm from the electron gun
+SPEAKER = (-83.0, 201.0, 36.0)  # top plate, left rear corner: [x, y, cone diameter] of the Visaton FRWS 4 ND
+                                # (41 mm square frame). Beside the power board, behind the SID board, 1.6 mm from
+                                # the left wall, clear of the corner block, about 13 cm from the electron gun
 
 # heights from the 3D models (measured on the KiCad GLB export):
 BNC_AXIS = 8.28             # BNC_Amphenol_B6252HB: barrel axis above the board's underside, on pad 1
@@ -88,7 +89,7 @@ def main():
            f"SID_JACK = [{f(sid_jack[0])}, {f(sid_jack[1])}];   // SID board J3 (line out), left wall: [y, dz]",
            f"SID_USB_C = [{f(sid_usb[0])}, {f(sid_usb[1])}];  // SID board J6 (5 V), left wall: [y, dz]",
            f"GROMMET = [{f(grommet[0])}, {f(grommet[1])}];   // socket wires down to the tube board",
-           f"SPEAKER = [{f(SPEAKER[0])}, {f(SPEAKER[1])}, {f(SPEAKER[2])}];   // top plate: [x, y, speaker diameter]",
+           f"SPEAKER = [{f(SPEAKER[0])}, {f(SPEAKER[1])}, {f(SPEAKER[2])}];   // top plate: [x, y, cone diameter]",
            f"ENC_X = {FRONT['enc_x']};", f"LED_X = {FRONT['led_x']};", f"SW_X = {FRONT['sw_x']};   // power switch", f"NAME_X = {FRONT['name_x']};"]
     print("\n".join(out))
 

@@ -21,6 +21,8 @@ label.btn.primary{background:#3d6fd9;border-color:#3d6fd9}
 #parts b{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#9aa;margin-bottom:2px}
 #parts label{display:flex;gap:8px;align-items:center;cursor:pointer;white-space:nowrap}
 #parts input[type=range]{width:140px}
+#parts .sets{display:flex;gap:6px;margin-bottom:4px}
+#parts .sets button{font-size:12px;padding:2px 8px}
 body.loaded #parts.has{display:flex}
 #info{position:fixed;bottom:10px;left:10px;right:10px;font-size:13px;opacity:.85;pointer-events:none}
 #drop{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
@@ -5489,9 +5491,10 @@ async function addBuffer(name,buf){
     p.updateMatrixWorld(true);
     const b=new THREE.Box3().setFromObject(p),c=new THREE.Vector3();b.getCenter(c);
     const u=p.userData||{};
-    /* glTF extras from the exporter: viewer_label, viewer_hidden, viewer_noframe */
+    /* glTF extras from the exporter: viewer_label, viewer_hidden, viewer_noframe, viewer_set
+       (a name, e.g. "case": the part list gets a "Case only" button for those parts) */
     if(u.viewer_hidden)p.visible=false;
-    return {node:p,name:u.viewer_label||(p.name||'part').replace(/_/g,' '),z:c.z,pos:p.position.clone(),noframe:!!u.viewer_noframe};
+    return {node:p,name:u.viewer_label||(p.name||'part').replace(/_/g,' '),z:c.z,pos:p.position.clone(),noframe:!!u.viewer_noframe,set:u.viewer_set||''};
   });
   /* explode order: by height, the lowest part stays put */
   [...parts].sort((a,b)=>a.z-b.z).forEach((p,i)=>p.rank=i);
@@ -5516,6 +5519,13 @@ function renderParts(){
   box.classList.toggle('has',!!(m&&m.parts.length));
   if(!m||!m.parts.length)return;
   const h=document.createElement('b');h.textContent='Parts';box.appendChild(h);
+  /* All, None and one "<Set> only" button per viewer_set name */
+  const sets=[...new Set(m.parts.map(p=>p.set).filter(Boolean))];
+  const bar=document.createElement('div');bar.className='sets';box.appendChild(bar);
+  const btn=(txt,show)=>{const b=document.createElement('button');b.textContent=txt;
+    b.onclick=()=>{m.parts.forEach(p=>{p.node.visible=show(p);});renderParts();};bar.appendChild(b);};
+  btn('All',()=>true);btn('None',()=>false);
+  sets.forEach(st=>btn(st[0].toUpperCase()+st.slice(1)+' only',p=>p.set===st));
   m.parts.forEach(p=>{
     const l=document.createElement('label'),c=document.createElement('input');
     c.type='checkbox';c.checked=p.node.visible;

@@ -1,10 +1,9 @@
 #!/bin/sh
 # Case files for ordering and printing, into case/export/ (see ../ORDERING.md):
-#   laser-black-5mm.svg               acrylic base, black 5 mm: blue = cut, black = engrave (one file)
+#   laser-black-5mm.svg               acrylic base and saddles, black 5 mm: blue = cut, black = engrave (one file)
 #   laser-black-5mm-cut.dxf/.svg      ... the same as separate cut and engrave files
 #   laser-black-5mm-engrave.dxf/.svg
 #   laser-clear-3mm.dxf / .svg        top plate + HV cap panels, 3 mm clear acrylic (SVG: blue = cut)
-#   laser-clear-6mm.dxf / .svg        the two tube saddles, 6 mm clear acrylic
 #   base-printed.stl                  the printed base instead (BASE_TYPE=printed)
 #   assembly.png (acrylic base), assembly-printed.png, laser-*.png   previews
 # First regenerates case_layout.scad from the KiCad boards (needs KiCad), then runs OpenSCAD.
@@ -20,7 +19,7 @@ cd case
 mkdir -p export
 SCAD=arcade_scope_clock_case.scad
 run() { openscad --backend=manifold "$@" 2>&1 | grep -i -E "^(error|warning)" || true; }
-rm -f export/base.stl export/base.png export/laser-3mm.* export/laser-6mm.*        # old names
+rm -f export/base.stl export/base.png export/laser-3mm.* export/laser-6mm.* export/laser-clear-6mm.* export/laser-clear-5mm.*   # old names
 run -o export/base-printed.stl -D 'part="base"' -D 'BASE_TYPE="printed"' $SCAD
 for p in cut engrave; do
   part=laser_black; [ $p = engrave ] && part=laser_black_engrave
@@ -29,12 +28,12 @@ done
 python3 tools/laser_svg.py export/laser-black-5mm.svg --cut export/laser-black-5mm-cut.svg --engrave export/laser-black-5mm-engrave.svg
 python3 tools/laser_svg.py export/laser-black-5mm-cut.svg --cut export/laser-black-5mm-cut.svg
 python3 tools/laser_svg.py export/laser-black-5mm-engrave.svg --engrave export/laser-black-5mm-engrave.svg --frame export/laser-black-5mm-cut.svg
-for t in 3mm 6mm; do
+for t in 3mm; do
   for ext in dxf svg; do run -o export/laser-clear-$t.$ext -D "part=\"laser_$t\"" $SCAD; done
   python3 tools/laser_svg.py export/laser-clear-$t.svg --cut export/laser-clear-$t.svg
 done
 PNG="--imgsize=1400,1000 --viewall --autocenter --projection=o --colorscheme=Tomorrow"
-for p in laser_black:laser-black-5mm laser_3mm:laser-clear-3mm laser_6mm:laser-clear-6mm; do
+for p in laser_black:laser-black-5mm laser_3mm:laser-clear-3mm; do
   run -o export/${p#*:}.png $PNG --camera=0,0,0,0,0,0,500 -D "part=\"${p%%:*}\"" $SCAD
 done
 VIEW="--imgsize=1600,1100 --camera=60,20,60,62,0,35,900 --viewall --autocenter --colorscheme=Tomorrow"

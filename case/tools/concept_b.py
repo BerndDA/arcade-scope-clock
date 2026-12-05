@@ -49,7 +49,8 @@ V = {
                  enc_x=-55.0, led_x=-72.0, sw_x=-90.0, name_x=64.0, out="concept-b-long",
                  front=((-470, -520, 340), (-5, 80, 30), 60), inside=((-230, -300, 680), (0, 112, 5), 56)),
 }
-V["acrylic"] = dict(V["long"], out="acrylic-case", floor=5.0, wall=5.0, base_h=53.0, front_z=28.5)
+# acrylic: "floor" is the floor's top (5 mm floor, 3 mm above the walls' bottom edges)
+V["acrylic"] = dict(V["long"], out="acrylic-case", floor=8.0, wall=5.0, base_h=56.0, front_z=31.5)
 V = V[VARIANT]
 ACR = VARIANT == "acrylic"
 PLACE = V["place"]
@@ -69,7 +70,7 @@ REAL_TB = "tube-board" in PLACE          # long: the routed tube board; wide: th
 FACE_R, NECK_R, RIM_L, FUNNEL_L, NECK_L = 35.5, 19.0, 10.0, 55.0, 76.0
 TUBE_Z = BASE_H + 14.0 + FACE_R          # tube axis: plate + saddle + face radius
 GROMMET_XY = (-4.0, 167.0)               # case/case_layout.scad (long variant)
-SPEAKER = (-84.0, 202.0, 40.0)            # case_layout.py: SID speaker under the top plate, [x, y, diameter]
+SPEAKER = (-83.0, 201.0, 36.0)            # case_layout.py: SID speaker under the top plate, [x, y, cone diameter]
 PAD_AT, PAD_TURN = (-75.0, BASE_Y0 - 72.0, -4.0), -22.0     # gamepad on the table (floor at z = -4)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -281,6 +282,9 @@ def text(body, loc, size, material, rot=(math.radians(90), 0, 0), bold=False, de
 # part list (hardware/pcb-viewer.html reads the viewer_label extra).
 GROUPS, CUTTERS = [], []
 _mark = set(bpy.data.objects)
+# groups that belong to the case (viewer_set "case": the viewer's "Case only" button; CASE_ONLY=1
+# exports only these), by the start of their label
+CASE_PARTS = ("Base", "Top plate", "Floor screws", "Feet", "Standoffs", "Saddles", "HV cap")
 
 
 def grab(label):
@@ -290,6 +294,8 @@ def grab(label):
         g = bpy.data.objects.new(label.split(" (")[0].lower().replace(" ", "_").replace(",", ""), None)
         scene.collection.objects.link(g)
         g["viewer_label"] = label
+        if label.startswith(CASE_PARTS):
+            g["viewer_set"] = "case"
         for o in new:
             o.parent = g
         GROUPS.append(g)
@@ -432,9 +438,17 @@ if ACR:
         for y in (iy0 + 6, iy1 - 6):
             plate_screws.append(cyl((x, y, BASE_H), (x, y, BASE_H + 1.6), 2.8, M["steel"]))
     grab("Top plate (clear acrylic)")
-    for x in (BASE_X0 + 18, BASE_X1 - 18):
+    zs = FLOOR - 2.5                               # T-slot screws (6 x 1 mm head) through the walls
+    for x in (-77.0, 0.0, 77.0):
+        cyl((x, BASE_Y0, zs), (x, BASE_Y0 - 1.0, zs), 3.0, M["steel"])
+        cyl((x, BASE_Y1, zs), (x, BASE_Y1 + 1.0, zs), 3.0, M["steel"])
+    for y in (25.0, 117.5, 210.0):
+        cyl((BASE_X0, y, zs), (BASE_X0 - 1.0, y, zs), 3.0, M["steel"])
+        cyl((BASE_X1, y, zs), (BASE_X1 + 1.0, y, zs), 3.0, M["steel"])
+    grab("Floor screws (M3 x 15, extra-thin head, through the walls)")
+    for x in (BASE_X0 + 18, BASE_X1 - 18):         # under the floor, 3 mm above the walls' edges
         for y in (BASE_Y0 + 18, BASE_Y1 - 18):
-            cyl((x, y, -0.01), (x, y, -4), 6.25, M["rubber"])
+            cyl((x, y, FLOOR - 5.0), (x, y, -4), 6.25, M["rubber"])
     grab("Feet")
 else:
     outer = box(BASE_X0, BASE_Y0, 0, BASE_X1, BASE_Y1, BASE_H, M["pla"], bevel=4.0, name="base")
@@ -800,9 +814,9 @@ def saddle(y, r, name):
 FRONT_D = 18.0                         # the rim is only 10 mm: the front saddle holds the funnel, inside the base
 front_r = FACE_R - (FACE_R - NECK_R) * (FRONT_D - RIM_L) / FUNNEL_L
 if ACR:
-    # 6 mm clear saddles (tabs through the top plate), 2 mm felt in the cut-outs; a hook-and-loop
+    # 5 mm black saddles (tabs through the top plate), 2 mm felt in the cut-outs; a hook-and-loop
     # strap over the funnel, through the two slots in the front saddle
-    stl("saddles", M["acrylic"])
+    stl("saddles", M["blackacr"])
     rear_y = fy + RIM_L + FUNNEL_L + 32
 
     def band(name, pts, y, width, thick, material):
@@ -837,7 +851,7 @@ if ACR:
     slot_z = tz_ - front_r * 0.35
     arc = [(X + rs * math.cos(a), tz_ + rs * math.sin(a)) for a in np.linspace(math.radians(192), math.radians(-12), 70)]
     band("strap", [(X - front_r - 7, slot_z - 4)] + arc + [(X + front_r + 7, slot_z - 4)], sy_, 10.0, 1.2, M["velcro"])
-    grab("Saddles (clear acrylic) and strap")
+    grab("Saddles (black acrylic) and strap")
 else:
     saddle(fy + FRONT_D, front_r, "front_saddle")
     saddle(y_neck + 30, NECK_R, "rear_saddle")
@@ -965,15 +979,19 @@ if "sid" in PLACE:
     box(min(p.x for p in ps) - 2.5, min(p.y for p in ps) - 2.5, BOARD_Z + 1.6, max(p.x for p in ps) + 2.5, max(p.y for p in ps) + 2.5, BOARD_Z + 1.6 + 9.5, M["jst"])
     grab("SID power (from under the power board's J2)")
     # speaker: under the top plate in the left rear corner, cone up, magnet down
+    # Visaton FRWS 4 ND: 41 mm square frame, cone 36 mm, magnet 22 mm, 21 mm deep, 4 M3 on 32.2 mm
     sx, sy, sd = SPEAKER
     zt = BASE_H - 3.0                                   # underside of the plate
-    ring = [Vector((sx + (sd / 2 - 1.2) * math.cos(a), sy + (sd / 2 - 1.2) * math.sin(a), zt - 1.2))
-            for a in (i * 2 * math.pi / 48 for i in range(48))]
-    curve_obj("speaker_frame", [ring], 1.2, M["steel"], closed=True)
-    cyl((sx, sy, zt - 1.5), (sx, sy, zt - 9.0), sd * 0.4, M["ferrite"], r2=sd * 0.16, cap=False, name="speaker_cone")
-    cyl((sx, sy, zt - 9.0), (sx, sy, zt - 15.0), sd * 0.28, M["steel"], name="speaker_magnet")
-    cyl((sx, sy, zt - 1.4), (sx, sy, zt - 2.6), sd * 0.12, M["plug"], name="speaker_dustcap")
-    grab("Speaker (8 ohm, 40 mm, under the top plate)")
+    box(sx - 20.5, sy - 20.5, zt - 1.5, sx + 20.5, sy + 20.5, zt, M["steel"], bevel=1.5, name="speaker_frame")
+    cyl((sx, sy, zt - 1.5), (sx, sy, zt - 10.0), sd / 2, M["ferrite"], r2=13.0, cap=False, name="speaker_basket")
+    cyl((sx, sy, zt - 0.2), (sx, sy, zt - 6.0), sd / 2 - 1.0, M["ferrite"], r2=sd * 0.14, cap=False, name="speaker_cone")
+    cyl((sx, sy, zt - 10.0), (sx, sy, zt - 21.0), 11.0, M["steel"], name="speaker_magnet")
+    cyl((sx, sy, zt - 1.4), (sx, sy, zt - 2.6), sd * 0.13, M["plug"], name="speaker_dustcap")
+    for ex in (-16.1, 16.1):                            # M3 x 10 from above, nuts under the frame
+        for ey in (-16.1, 16.1):
+            cyl((sx + ex, sy + ey, BASE_H), (sx + ex, sy + ey, BASE_H + 1.65), 2.85, M["steel"])
+            cyl((sx + ex, sy + ey, zt - 1.5), (sx + ex, sy + ey, zt - 3.9), 3.1, M["steel"], verts=6)
+    grab("Speaker (Visaton FRWS 4 ND, 8 ohm, under the top plate)")
     # twisted pair from the SID board's J4, back to the speaker behind it
     q = [pad("sid", "J4", n) for n in ("1", "2")]
     for k, (pq, m) in enumerate(zip(q, ("red", "black"))):
@@ -1028,12 +1046,20 @@ if os.environ.get("GLB"):
                     setattr(m, attr, val)
                 except Exception:
                     pass
-    root = bpy.data.objects.new("arcade_scope_clock_" + V["out"].replace("-", "_"), None)
+    case_only = bool(os.environ.get("CASE_ONLY"))
+    if case_only:                                   # only the case: drop every other group
+        drop = [g for g in GROUPS if g.get("viewer_set") != "case"]
+        GROUPS[:] = [g for g in GROUPS if g not in drop]
+        for g in drop:
+            for o in list(g.children_recursive) + [g]:
+                bpy.data.objects.remove(o)
+    name = V["out"] + ("-only" if case_only else "")
+    root = bpy.data.objects.new("arcade_scope_clock_" + name.replace("-", "_"), None)
     scene.collection.objects.link(root)
     for g in GROUPS:
         g.parent = root
     root.scale = (0.001, 0.001, 0.001)              # glTF works in metres
-    out = os.path.join(OUTDIR, V["out"] + ".glb")
+    out = os.path.join(OUTDIR, name + ".glb")
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_apply=True, export_yup=True,
                               export_extras=True, export_draco_mesh_compression_enable=True,
                               export_draco_mesh_compression_level=6, export_draco_position_quantization=16,

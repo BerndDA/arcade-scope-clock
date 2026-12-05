@@ -1,17 +1,19 @@
-// Arcade Scope Clock case: concept B long (see README.md). The CRT lies on two clear saddles
+// Arcade Scope Clock case: concept B long (see README.md). The CRT lies on two black saddles
 // on top of a low base that holds all four boards under a clear top plate; a clear cap covers
 // the tube's socket end (high voltage).
 //
 // Two kinds of base (BASE_TYPE):
 //   "acrylic"  glossy black acrylic, 5 mm, laser-cut: floor + four walls with finger joints,
-//              tabs into the floor and the top plate, laser-engraved labels (the default)
+//              floor tabs into the walls, wall tabs into the top plate, the floor screwed in with
+//              T-slot joints (M3 screws and square nuts through the walls), the plate onto glued
+//              corner blocks, laser-engraved labels (the default)
 //   "printed"  one 3D print (PETG/ASA) with printed standoffs and heat-set inserts
 //
 //   openscad -D 'part="assembly"' arcade_scope_clock_case.scad     preview (the default)
 //   part = "base"                            the printed base (STL)
 //   part = "laser_black"                     acrylic base: all black parts on one sheet, cut lines
 //   part = "laser_black_engrave"             ... and the labels to engrave, same positions
-//   part = "laser_3mm" | "laser_6mm"         clear parts: top plate + HV cap / the two saddles
+//   part = "laser_3mm"                       clear parts: top plate + HV cap
 //   part = "top_plate" | "saddle_front" | "saddle_rear" | "cap_side" | "cap_end" | "cap_front" | "cap_top"
 //          | "floor" | "wall_front" | "wall_back" | "wall_left" | "wall_right"    single parts (2D)
 //   part = "asm_black" | "asm_engrave" | "asm_plate" | "asm_saddles" | "asm_cap"
@@ -24,7 +26,7 @@
 // z up; the tube axis is at x = 0.
 //
 // The tube is a Philips/Valvo DG7-32 (7 cm round, low voltage: 500 V on g2/g4); its values are
-// in the TUBE_* block below. Measure the real tube before ordering the clear parts: the saddles,
+// in the TUBE_* block below. Measure the real tube before ordering the parts: the saddles,
 // the cap and the socket-wire grommet follow from them.
 
 include <case_layout.scad>
@@ -54,11 +56,13 @@ SADDLE_LIFT = 14;        // face bottom above the top plate
 // ---------------------------------------------------------------- base
 WALL = ACRYLIC_BASE ? 5 : 3;            // wall and floor thickness
 FLOOR = WALL;
+FLOOR_LIFT = ACRYLIC_BASE ? 3 : 0;      // acrylic base: floor underside above the walls' bottom edges
+FLOOR_TOP = FLOOR_LIFT + FLOOR;         // floor top above the base's underside
 STANDOFF = 6;            // board underside above the floor: brass M3 standoffs / printed posts
-BOARD_Z = FLOOR + STANDOFF;
+BOARD_Z = FLOOR_TOP + STANDOFF;
 PLATE_T = 3;             // clear top plate (acrylic)
 WALL_H = 45;             // acrylic base: walls between floor and plate
-BASE_H = ACRYLIC_BASE ? FLOOR + WALL_H + PLATE_T : 55;   // top of the plate
+BASE_H = ACRYLIC_BASE ? FLOOR_TOP + WALL_H + PLATE_T : 55;   // top of the plate
 BASE_X1 = CG_EDGE + 2 + WALL;           // right wall just past the circle generator (BNCs through it)
 BASE_X0 = -BASE_X1;
 CORNER_R = 4;            // printed base only
@@ -82,13 +86,35 @@ JACK_HOLE = 7;           // 3.5 mm plug (SID line out)
 SID_USB_C_CUT = [12, 8]; // SID board USB-C: 1 mm narrower, for a 1.75 mm web to the jack hole
 SPK_HOLE = 3;            // speaker grille in the top plate: 3 mm holes on a 5 mm hexagonal grid
 SPK_PITCH = 5;
+SPK_FRAME = 41;          // SID speaker, Visaton FRWS 4 ND (8 ohm): 41 mm square frame, 21 mm deep, magnet 22 mm;
+SPK_SCREWS = 32.2;       // hung under the plate by 4 M3 x 10 screws (3.2 mm holes on a 32.2 mm square) and nuts
 FONT = "Arial:style=Bold";
 FINGERS = 5;             // acrylic base: finger joints per wall corner
-JOINT_TAB = 20;          // acrylic base: tabs into the floor (and the plate)
-FIT = 0.15;              // slot clearance for tabs (laser kerf already makes them a little loose)
+JOINT_TAB = 20;          // acrylic base: floor tabs into the walls, wall tabs into the plate
+FIT = 0.15;              // slot clearance for tabs, on top of the kerf compensation below
+// Kerf: the laser burns away about this much, half on each side of the cut line. The laser sheets
+// (laser_black, laser_3mm) are compensated: every outline grows and every hole and slot
+// shrinks by half of it, so the parts come out at the drawn size. Values from Sculpteo (5 mm:
+// 0.52-0.56, 3 mm: 0.26-0.44). Set to 0 for a shop that
+// compensates itself. The single 2D parts ("floor", "wall_front", ...) and the 3D views stay nominal.
+KERF_5 = 0.54;
+KERF_3 = 0.35;
+// T-slot joints (acrylic floor): an M3 screw from outside, sideways through the wall into a slot
+// in the floor's edge, onto a DIN 562 square nut (5.5 x 1.8 mm) in the slot's cross bar. The nut
+// stands 0.25 mm out of the 5 mm floor on both faces, where nobody sees it. Drawn for M3 x 15
+// extra-thin flat head screws (head 6 x 1 mm): 10 mm into the floor, so the slot is 11.5 deep.
+// An M3 x 12 (7 mm in) also reaches through the nut.
+TS_HOLE = M3;            // M3 clearance in the walls
+TS_STEM = 3.2;           // slot for the screw, TS_DEPTH deep into the floor
+TS_DEPTH = 11.5;
+TS_NUT_W = 5.8;          // cross bar for the nut, TS_NUT_AT from the floor's edge
+TS_NUT_T = 2.1;
+TS_NUT_AT = 4;
+TS_X = [-77, 0, 77];     // screws through the front and back walls (x) and the side walls (y), clear
+TS_Y = [25, 117.5, 210]; // of the walls' holes and labels
 
 // ---------------------------------------------------------------- clear acrylic parts
-SADDLE_T = 6;            // saddles: 6 mm acrylic, tabs through the top plate
+SADDLE_T = WALL;         // saddles: black 5 mm acrylic (on the base's sheet), tabs through the top plate
 TAB_L = 12;
 CAP_T = 3;               // HV cap: 3 mm acrylic, glued box, side tabs through the top plate
 CAP_W = 60;
@@ -109,7 +135,7 @@ CAP_NECK_HOLE = TUBE_NECK_D + 6;                                         // with
 
 IX0 = BASE_X0 + WALL; IX1 = BASE_X1 - WALL; IY0 = BASE_Y0 + WALL; IY1 = BASE_Y1 - WALL;   // inside
 PLATE_Z = BASE_H - PLATE_T;
-FRONT_Z = (FLOOR + PLATE_Z) / 2 + 1;     // encoder, LED and name: middle of the front
+FRONT_Z = (FLOOR_TOP + PLATE_Z) / 2 + 1;     // encoder, LED and name: middle of the front
 CORNERS = [[IX0 + GUSSET / 2, IY0 + GUSSET / 2], [IX1 - GUSSET / 2, IY0 + GUSSET / 2],
            [IX0 + GUSSET / 2, IY1 - GUSSET / 2], [IX1 - GUSSET / 2, IY1 - GUSSET / 2]];
 OW = BASE_X1 - BASE_X0;  // outside width and depth
@@ -193,9 +219,10 @@ function left_labels() = [["USB", -PICO_USB[0], BOARD_Z + PICO_USB[1] + PICO_USB
                           ["AUDIO", -SID_JACK[0] + 3, BOARD_Z + SID_JACK[1] + USB_C_CUT[1] / 2 + 5, 3.6],
                           ["5V", -SID_USB_C[0] - 3, BOARD_Z + SID_USB_C[1] + USB_C_CUT[1] / 2 + 5, 3.6]];
 // back: both USB-C inputs (power board 5 V, tube board 15 V), vent slots between and beside them
+// (they end 4 mm below the T-slots in the wall's top edge)
 function back_holes() = concat([for (u = [USB_C, TB_USB_C]) [-u[0], BOARD_Z + u[1], "slot", USB_C_CUT]],
                                [for (x = [-12 : 8 : 92]) if (abs(x - USB_C[0]) > 12 && abs(x - TB_USB_C[0]) > 12)
-                                    [-x, FLOOR + 12 + 12.5, "slot", [2.5, 25]]]);
+                                    [-x, FLOOR_TOP + 12 + 10, "slot", [2.5, 20]]]);
 function back_labels() = [["5V", -USB_C[0], BOARD_Z + USB_C[1] + USB_C_CUT[1] / 2 + 5, 4.5],
                           ["15V", -TB_USB_C[0], BOARD_Z + TB_USB_C[1] + USB_C_CUT[1] / 2 + 5, 4.5]];
 
@@ -210,38 +237,50 @@ module wall_labels_2d(labels) {
 }
 
 // ================================================================ acrylic base (laser, black 5 mm)
-// Walls stand on the floor (tabs into floor slots) and carry the top plate (tabs into plate
-// slots). Front and back run the full width; the sides run the full depth; at each corner
-// they interlock with FINGERS finger joints over the wall height.
-function seg() = WALL_H / FINGERS;
+// The walls go down to the table, round the floor: the floor sits between them, FLOOR_LIFT above
+// their bottom edges, its tabs in slots in the walls. The walls carry the top plate (tabs into
+// plate slots). Front and back run the full width; the sides run the full depth; at each corner
+// they interlock with FINGERS finger joints over the wall height. The walls and the floor aren't
+// glued: three screws through each wall hold the floor (T-slots in the floor's edge); the finger
+// joints and tabs only locate the parts. The top plate screws into corner blocks (below).
+function seg() = (FLOOR_TOP + WALL_H) / FINGERS;
 function wall_tabs(len) = [len * 0.25, len * 0.75];          // along a wall, from its outside-left end
 
-// one wall in its outside view, u from 0 (left end) to len, v from 0 (floor top) to WALL_H
-module wall_2d(len, ends_even, holes, u_of) {
+// T-slot in a part's edge: the edge along y = 0, the slot going up into the part
+module tslot_2d() {
+    translate([-TS_STEM / 2, -0.01]) square([TS_STEM, TS_DEPTH + 0.01]);
+    translate([-TS_NUT_W / 2, TS_NUT_AT]) square([TS_NUT_W, TS_NUT_T]);
+}
+
+// one wall in its outside view, u from 0 (left end) to len, v from -FLOOR_TOP (bottom edge) over
+// 0 (floor top) to WALL_H; ts: the u of the screws through the wall into the floor
+module wall_2d(len, ends_even, holes, u_of, ts) {
     difference() {
         union() {
-            square([len, WALL_H]);
-            for (u = wall_tabs(len)) {
-                translate([u - JOINT_TAB / 2, -WALL]) square([JOINT_TAB, WALL + 0.01]);     // into the floor
+            translate([0, -FLOOR_TOP]) square([len, FLOOR_TOP + WALL_H]);
+            for (u = wall_tabs(len))
                 translate([u - JOINT_TAB / 2, WALL_H - 0.01]) square([JOINT_TAB, PLATE_T + 0.01]);   // into the plate
-            }
         }
         for (end = [0, len - WALL], i = [0 : FINGERS - 1])
-            if ((i % 2 == 0) != ends_even) translate([end - 0.01, i * seg() - 0.01]) square([WALL + 0.02, seg() + 0.02]);
-        translate([0, -FLOOR]) wall_holes_2d([for (h = holes) [h[0] - u_of, h[1], h[2], h[3]]]);
+            if ((i % 2 == 0) != ends_even)
+                translate([end - 0.01, -FLOOR_TOP + i * seg() - 0.01]) square([WALL + 0.02, seg() + 0.02]);
+        for (u = wall_tabs(len))                                     // the floor's tabs
+            translate([u - (JOINT_TAB + FIT) / 2, -FLOOR - FIT / 2]) square([JOINT_TAB + FIT, FLOOR + FIT]);
+        translate([0, -FLOOR_TOP]) wall_holes_2d([for (h = holes) [h[0] - u_of, h[1], h[2], h[3]]]);
+        for (u = ts) translate([u, -FLOOR / 2]) circle(d = TS_HOLE, $fn = 24);   // screw into the floor's edge
     }
 }
 module wall_engrave_2d(labels, u_of) {
-    translate([0, -FLOOR]) wall_labels_2d([for (l = labels) [l[0], l[1] - u_of, l[2], l[3]]]);
+    translate([0, -FLOOR_TOP]) wall_labels_2d([for (l = labels) [l[0], l[1] - u_of, l[2], l[3]]]);
 }
 
 // front and back keep the even finger segments at their ends, the sides the odd ones
-module wall_front_2d()  { wall_2d(OW, true, front_holes(), BASE_X0); }
-module wall_back_2d()   { wall_2d(OW, true, back_holes(), -BASE_X1); }
-module wall_right_2d()  { wall_2d(OD, false, right_holes(), BASE_Y0); }
-module wall_left_2d()   { wall_2d(OD, false, left_holes(), -BASE_Y1); }
+module wall_front_2d()  { wall_2d(OW, true, front_holes(), BASE_X0, [for (x = TS_X) x - BASE_X0]); }
+module wall_back_2d()   { wall_2d(OW, true, back_holes(), -BASE_X1, [for (x = TS_X) BASE_X1 - x]); }
+module wall_right_2d()  { wall_2d(OD, false, right_holes(), BASE_Y0, [for (y = TS_Y) y - BASE_Y0]); }
+module wall_left_2d()   { wall_2d(OD, false, left_holes(), -BASE_Y1, [for (y = TS_Y) BASE_Y1 - y]); }
 
-// slots for the walls' tabs, on the floor and on the top plate (same places)
+// slots for the walls' tabs in the top plate (the floor's tabs sit at the same places)
 module wall_tab_slots() {
     for (u = wall_tabs(OW), y = [BASE_Y0 + WALL / 2, BASE_Y1 - WALL / 2])
         translate([BASE_X0 + u, y]) square([JOINT_TAB + FIT, WALL + FIT], center = true);
@@ -249,10 +288,23 @@ module wall_tab_slots() {
         translate([x, BASE_Y0 + u]) square([WALL + FIT, JOINT_TAB + FIT], center = true);
 }
 
+// the floor: the inside of the walls, tabs out through them, T-slots in its edges for the screws
+// that come in sideways through the walls
 module floor_2d() {
     difference() {
-        translate([BASE_X0, BASE_Y0]) square([OW, OD]);
-        wall_tab_slots();
+        union() {
+            translate([IX0, IY0]) square([IX1 - IX0, IY1 - IY0]);
+            for (u = wall_tabs(OW)) translate([BASE_X0 + u - JOINT_TAB / 2, BASE_Y0]) square([JOINT_TAB, OD]);
+            for (u = wall_tabs(OD)) translate([BASE_X0, BASE_Y0 + u - JOINT_TAB / 2]) square([OW, JOINT_TAB]);
+        }
+        for (x = TS_X) {
+            translate([x, IY0]) tslot_2d();
+            translate([x, IY1]) mirror([0, 1]) tslot_2d();
+        }
+        for (y = TS_Y) {
+            translate([IX0, y]) rotate(-90) tslot_2d();
+            translate([IX1, y]) rotate(90) tslot_2d();
+        }
         for (h = HOLES) translate([h[2], h[3]]) circle(d = M3);      // brass standoffs, screwed from below
     }
 }
@@ -279,9 +331,11 @@ module top_plate_2d() {
     }
 }
 
-// SID speaker under the plate, facing up: holes inside the cone's diameter (0.8 x the speaker)
+// SID speaker under the plate, facing up: grille holes over the cone (2 mm inside its edge), and the
+// frame's four screw holes
 module speaker_grille_2d() {
-    r = SPEAKER[2] * 0.4 - SPK_HOLE / 2;
+    for (sx = [-1, 1], sy = [-1, 1]) translate([SPEAKER[0] + sx * SPK_SCREWS / 2, SPEAKER[1] + sy * SPK_SCREWS / 2]) circle(d = M3);
+    r = SPEAKER[2] / 2 - 2 - SPK_HOLE / 2;
     n = ceil(r / SPK_PITCH) + 1;
     for (i = [-n : n], j = [-n : n]) {
         p = [(i + (j % 2) / 2) * SPK_PITCH, j * SPK_PITCH * sqrt(3) / 2];
@@ -289,7 +343,7 @@ module speaker_grille_2d() {
     }
 }
 
-// ================================================================ saddles (clear 6 mm)
+// ================================================================ saddles (black 5 mm, on the base's sheet)
 function saddle_w(r) = 2 * (r + 14);
 function saddle_tabs(r) = [-(saddle_w(r) / 2 - 10), saddle_w(r) / 2 - 10];
 
@@ -327,7 +381,9 @@ module cap_front_2d() {                                                  // fron
 module cap_top_2d() { square([CAP_W, cap_l()]); }
 
 // ================================================================ laser sheets
-module laser_3mm() {
+module kerf(k) { offset(delta = k / 2) children(); }   // the cut line half a kerf outside the part
+
+module laser_3mm() kerf(KERF_3) {
     translate([-BASE_X0, -BASE_Y0]) top_plate_2d();
     translate([OW + 10, 0]) {
         for (i = [0, 1]) translate([0, i * (CAP_H + 8) + PLATE_T]) cap_side_2d();
@@ -336,23 +392,28 @@ module laser_3mm() {
         translate([0, 3 * (CAP_H + 8) - 4]) cap_top_2d();
     }
 }
-module laser_6mm() {
-    translate([saddle_w(SADDLES[0][1]) / 2, PLATE_T]) saddle_2d(SADDLES[0][1], strap = true);
-    translate([saddle_w(SADDLES[0][1]) + 10 + saddle_w(SADDLES[1][1]) / 2, PLATE_T]) saddle_2d(SADDLES[1][1]);
-}
 // black sheet: floor, the four walls (outside face up, so the labels engrave on the outside),
-// 12 corner blocks. laser_black is the cut file, laser_black_engrave the labels at the same spots.
+// 12 corner blocks, the two saddles. laser_black is the cut file, laser_black_engrave the labels at the same spots.
 GAP = 8;
-function wall_row(i) = OD + GAP + WALL + i * (WALL_H + WALL + PLATE_T + GAP);
+function wall_row(i) = OD + GAP + FLOOR_TOP + i * (FLOOR_TOP + WALL_H + PLATE_T + GAP);
 module laser_black(engrave = false) {
+    if (engrave) laser_black_parts(true);
+    else kerf(KERF_5) laser_black_parts(false);
+}
+module laser_black_parts(engrave) {
     if (!engrave) translate([-BASE_X0, -BASE_Y0]) floor_2d();
     translate([0, wall_row(0)]) if (engrave) wall_engrave_2d(front_labels(), BASE_X0); else wall_front_2d();
     translate([0, wall_row(1)]) if (engrave) wall_engrave_2d(back_labels(), -BASE_X1); else wall_back_2d();
     translate([OW + GAP, 0]) {
-        translate([0, WALL]) if (engrave) wall_engrave_2d(right_labels(), BASE_Y0); else wall_right_2d();
-        translate([0, WALL_H + 2 * WALL + PLATE_T + GAP]) if (engrave) wall_engrave_2d(left_labels(), -BASE_Y1); else wall_left_2d();
-        if (!engrave) for (i = [0 : 11]) translate([GUSSET / 2 + (i % 6) * (GUSSET + 3), 2 * (WALL_H + 2 * WALL + PLATE_T + GAP) + GUSSET / 2 + floor(i / 6) * (GUSSET + 3)])
-            corner_block_2d();
+        translate([0, FLOOR_TOP]) if (engrave) wall_engrave_2d(right_labels(), BASE_Y0); else wall_right_2d();
+        translate([0, 2 * FLOOR_TOP + WALL_H + PLATE_T + GAP]) if (engrave) wall_engrave_2d(left_labels(), -BASE_Y1); else wall_left_2d();
+        if (!engrave) for (i = [0 : 11])
+            translate([GUSSET / 2 + (i % 6) * (GUSSET + 3), 2 * (FLOOR_TOP + WALL_H + PLATE_T + GAP) + GUSSET / 2 + floor(i / 6) * (GUSSET + 3)])
+                corner_block_2d();
+        if (!engrave) translate([0, 2 * (FLOOR_TOP + WALL_H + PLATE_T + GAP) + 2 * (GUSSET + 3) + GAP / 2 + PLATE_T]) {
+            translate([saddle_w(SADDLES[0][1]) / 2, 0]) saddle_2d(SADDLES[0][1], strap = true);
+            translate([saddle_w(SADDLES[0][1]) + GAP + saddle_w(SADDLES[1][1]) / 2, 0]) saddle_2d(SADDLES[1][1]);
+        }
     }
 }
 
@@ -385,13 +446,13 @@ module boards() {
         translate([BASE_X1 - WALL - 5, b[1], BOARD_Z + b[2]]) rotate([0, 90, 0]) cylinder(d = 9.5, h = 21);
 }
 
-// the acrylic base, assembled: floor, walls standing on it, corner blocks
+// the acrylic base, assembled: walls, the floor between them, corner blocks
 module acrylic_base_3d() {
-    linear_extrude(FLOOR) floor_2d();
-    translate([BASE_X0, BASE_Y0 + WALL, FLOOR]) rotate([90, 0, 0]) linear_extrude(WALL) wall_front_2d();
-    translate([BASE_X1, BASE_Y1 - WALL, FLOOR]) rotate([90, 0, 180]) linear_extrude(WALL) wall_back_2d();
-    translate([BASE_X1 - WALL, BASE_Y0, FLOOR]) rotate([90, 0, 90]) linear_extrude(WALL) wall_right_2d();
-    translate([BASE_X0 + WALL, BASE_Y1, FLOOR]) rotate([90, 0, -90]) linear_extrude(WALL) wall_left_2d();
+    translate([0, 0, FLOOR_LIFT]) linear_extrude(FLOOR) floor_2d();
+    translate([BASE_X0, BASE_Y0 + WALL, FLOOR_TOP]) rotate([90, 0, 0]) linear_extrude(WALL) wall_front_2d();
+    translate([BASE_X1, BASE_Y1 - WALL, FLOOR_TOP]) rotate([90, 0, 180]) linear_extrude(WALL) wall_back_2d();
+    translate([BASE_X1 - WALL, BASE_Y0, FLOOR_TOP]) rotate([90, 0, 90]) linear_extrude(WALL) wall_right_2d();
+    translate([BASE_X0 + WALL, BASE_Y1, FLOOR_TOP]) rotate([90, 0, -90]) linear_extrude(WALL) wall_left_2d();
     for (c = CORNERS) translate([c[0], c[1], PLATE_Z - 3 * WALL]) linear_extrude(3 * WALL) corner_block_2d();
 }
 
@@ -399,10 +460,10 @@ module acrylic_base_3d() {
 ENGRAVE_D = 0.3;
 module acrylic_engrave_3d() {
     module e() { translate([0, 0, WALL - ENGRAVE_D]) linear_extrude(ENGRAVE_D + 0.05) children(); }
-    translate([BASE_X0, BASE_Y0 + WALL, FLOOR]) rotate([90, 0, 0]) e() wall_engrave_2d(front_labels(), BASE_X0);
-    translate([BASE_X1, BASE_Y1 - WALL, FLOOR]) rotate([90, 0, 180]) e() wall_engrave_2d(back_labels(), -BASE_X1);
-    translate([BASE_X1 - WALL, BASE_Y0, FLOOR]) rotate([90, 0, 90]) e() wall_engrave_2d(right_labels(), BASE_Y0);
-    translate([BASE_X0 + WALL, BASE_Y1, FLOOR]) rotate([90, 0, -90]) e() wall_engrave_2d(left_labels(), -BASE_Y1);
+    translate([BASE_X0, BASE_Y0 + WALL, FLOOR_TOP]) rotate([90, 0, 0]) e() wall_engrave_2d(front_labels(), BASE_X0);
+    translate([BASE_X1, BASE_Y1 - WALL, FLOOR_TOP]) rotate([90, 0, 180]) e() wall_engrave_2d(back_labels(), -BASE_X1);
+    translate([BASE_X1 - WALL, BASE_Y0, FLOOR_TOP]) rotate([90, 0, 90]) e() wall_engrave_2d(right_labels(), BASE_Y0);
+    translate([BASE_X0 + WALL, BASE_Y1, FLOOR_TOP]) rotate([90, 0, -90]) e() wall_engrave_2d(left_labels(), -BASE_Y1);
 }
 
 module top_plate_3d() { translate([0, 0, PLATE_Z]) linear_extrude(PLATE_T) top_plate_2d(); }
@@ -424,7 +485,8 @@ module assembly() {
     if (ACRYLIC_BASE) { color([0.03, 0.03, 0.035]) acrylic_base_3d(); color([0.6, 0.6, 0.6]) acrylic_engrave_3d(); }
     else color([0.12, 0.12, 0.13]) base();
     boards();
-    color(ACRYLIC) { top_plate_3d(); saddles_3d(); hv_cap_3d(); }
+    color([0.03, 0.03, 0.035]) saddles_3d();
+    color(ACRYLIC) { top_plate_3d(); hv_cap_3d(); }
     tube();
 }
 
@@ -444,7 +506,6 @@ else if (part == "cap_end") cap_end_2d();
 else if (part == "cap_front") cap_front_2d();
 else if (part == "cap_top") cap_top_2d();
 else if (part == "laser_3mm") laser_3mm();
-else if (part == "laser_6mm") laser_6mm();
 // the assembled acrylic case in 3D, one STL per material (case/tools/render_case.sh renders them)
 else if (part == "asm_black") acrylic_base_3d();
 else if (part == "asm_engrave") acrylic_engrave_3d();
