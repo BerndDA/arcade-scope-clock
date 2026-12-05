@@ -8,10 +8,10 @@ It is a stand-in for the clock, not a preview of its picture. The clock draws wi
 
 | ESP32 | Scope |
 | --- | --- |
-| GPIO25 (DAC1) | CH1, X |
-| GPIO26 (DAC2) | CH2, Y |
+| GPIO25 (DAC1) | X: on the HM 412 input II ("Hor. Inp.") |
+| GPIO26 (DAC2) | Y: input I |
 | GND | both probe grounds |
-| GPIO4 (optional) | Z input (blanking), usually a BNC socket on the back |
+| GPIO4 (optional) | Z input (blanking), if the scope has one (the HM 412 has none on the front) |
 
 Optional buttons to GND (internal pull-ups): GPIO32 left, GPIO33 right, GPIO27 fire. The board's BOOT button also fires.
 
@@ -19,17 +19,11 @@ Must be an original ESP32 (ESP32-WROOM/-WROVER, "ESP32 DevKit"). The ESP32-S2 al
 
 ## Scope settings (Hameg HM 412)
 
-| Setting | Value |
-| --- | --- |
-| Mode | X-Y (button), the time base is off |
-| Probes | 1:1 is fine (the signal is slow), or 10:1 with the volts/div ten times finer |
-| Coupling | DC on both channels |
-| Volts/div | 0.5 V/div on both (the DACs swing about 0.1 to 3.1 V, about 6 divisions) |
-| Fine controls | CAL on both, so X and Y have the same gain and circles stay round |
-| Position | the signal sits around +1.6 V: turn X and Y position until the picture is centred |
-| Intensity | low. Turn it up only as far as needed, and down when the ESP32 is off (a stopped beam is a bright dot that burns the screen) |
+![HM 412 settings for the XY game](../../docs/hm412/01-xy-game.svg)
 
-Which channel is X differs between scopes. Press `t` for the test pattern: a square border, a circle, the text "XY TEST", and a small arc open at the bottom in the upper right corner. If the text is mirrored or the arc is in another corner, press `x` (swap X and Y), `1` (mirror X) or `2` (mirror Y) until it's right, or swap the probes. If the circle is an ellipse, check that both fine controls are in CAL.
+In short: `Hor.ext.` pressed in (XY), both inputs DC, both attenuators at 0,5 V/cm with the centre knobs at C, INTENS. low, then centre the picture with X-POS. and Y-POS. I. A stopped beam is a bright dot that burns the screen, so turn INTENS. down before the ESP32 stops.
+
+Other scopes: XY mode, DC, 0.5 V/div on both channels, fine controls calibrated. Which channel is X differs between scopes. Press `t` for the test pattern: a square border, a circle, the text "XY TEST", and a small arc open at the bottom in the upper right corner. If the text is mirrored or the arc is in another corner, press `x` (swap X and Y), `1` (mirror X) or `2` (mirror Y) until it's right, or swap the probes. If the circle is an ellipse, check that both fine controls are calibrated.
 
 In XY mode the X amplifier of many older scopes has much less bandwidth than Y. If shapes look slanted or text smears, slow the beam with `+`.
 

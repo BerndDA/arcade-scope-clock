@@ -1,0 +1,67 @@
+{
+ "title": "SID player check 3: OE# stays low",
+ "subtitle": "One 10:1 probe.",
+ "state": {
+  "coupling1": "DC",
+  "ampl1": "0,1 V",
+  "monoDual": false,
+  "trigSource": "I",
+  "level": "AT",
+  "timebase": "1 ms"
+ },
+ "steps": [
+  {
+   "control": "bnc1",
+   "text": "Input I: D10 (P1.12, OE#)."
+  },
+  {
+   "control": "coupling1",
+   "text": "First GD: the line shows 0 V. Put it on the centre line with Y-POS. I. Then DC.",
+   "badge": -90
+  },
+  {
+   "control": "ypos1",
+   "text": "Y-POS. I: line on the centre line while at GD."
+  },
+  {
+   "control": "ampl1",
+   "text": "0,1 V/cm (1 V/cm at the tip).",
+   "badge": -40
+  },
+  {
+   "control": "level",
+   "text": "LEVEL at AT: the line is drawn without a signal edge."
+  },
+  {
+   "control": "timebase",
+   "text": "Any setting, e.g. 1 ms/cm."
+  },
+  {
+   "control": "screen",
+   "text": "Expect: with DC the line stays on the centre line (0 V: the 595 outputs are on). 3 cm up would mean OE# is high."
+  }
+ ],
+ "screen": {
+  "traces": [
+   {
+    "points": [
+     [
+      -5,
+      0
+     ],
+     [
+      5,
+      0
+     ]
+    ]
+   }
+  ],
+  "labels": [
+   {
+    "x": 0,
+    "y": 0.6,
+    "text": "0 V"
+   }
+  ]
+ }
+}

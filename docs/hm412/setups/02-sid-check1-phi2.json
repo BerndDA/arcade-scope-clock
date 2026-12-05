@@ -1,0 +1,145 @@
+{
+ "title": "SID player check 1: PHI2 is 1 MHz",
+ "subtitle": "nRF52840 DK, 10:1 probe. firmware/sid-player/SCOPE-CHECK.md",
+ "state": {
+  "coupling1": "DC",
+  "ampl1": "0,1 V",
+  "monoDual": false,
+  "trigSource": "I",
+  "trigMode": "int",
+  "level": "AT",
+  "timebase": "0,5 µs",
+  "horExt": false
+ },
+ "steps": [
+  {
+   "control": "bnc1",
+   "text": "Input I: probe on D8 (P1.10), ground clip on a DK GND pin."
+  },
+  {
+   "control": "coupling1",
+   "text": "DC.",
+   "badge": -90
+  },
+  {
+   "control": "ampl1",
+   "text": "0,1 V/cm (1 V/cm at the 10:1 probe tip), centre knob at C.",
+   "badge": -40
+  },
+  {
+   "control": "monoDual",
+   "text": "Mono/Dual out: channel I only."
+  },
+  {
+   "control": "trigSource",
+   "text": "Trigger source I, int."
+  },
+  {
+   "control": "level",
+   "text": "LEVEL at AT (automatic): PHI2 runs all the time."
+  },
+  {
+   "control": "timebase",
+   "text": "0,5 µs/cm, VARIABLE at Cal."
+  },
+  {
+   "control": "screen",
+   "text": "Expect a square wave, 0 to 3 V (3 cm), one period = 2 cm (1 µs). Rounded edges are the probe and the bandwidth."
+  }
+ ],
+ "screen": {
+  "traces": [
+   {
+    "points": [
+     [
+      -5,
+      1.5
+     ],
+     [
+      -4.0,
+      1.5
+     ],
+     [
+      -4.0,
+      -1.5
+     ],
+     [
+      -3.0,
+      -1.5
+     ],
+     [
+      -3.0,
+      1.5
+     ],
+     [
+      -2.0,
+      1.5
+     ],
+     [
+      -2.0,
+      -1.5
+     ],
+     [
+      -1.0,
+      -1.5
+     ],
+     [
+      -1.0,
+      1.5
+     ],
+     [
+      0.0,
+      1.5
+     ],
+     [
+      0.0,
+      -1.5
+     ],
+     [
+      1.0,
+      -1.5
+     ],
+     [
+      1.0,
+      1.5
+     ],
+     [
+      2.0,
+      1.5
+     ],
+     [
+      2.0,
+      -1.5
+     ],
+     [
+      3.0,
+      -1.5
+     ],
+     [
+      3.0,
+      1.5
+     ],
+     [
+      4.0,
+      1.5
+     ],
+     [
+      4.0,
+      -1.5
+     ],
+     [
+      5.0,
+      -1.5
+     ]
+    ]
+   }
+  ],
+  "labels": [
+   {
+    "x": 3.5,
+    "y": 2.2,
+    "text": "1 µs = 2 cm"
+   }
+  ]
+ }
+}
