@@ -29,6 +29,8 @@ J1 pins 3–6 (GP0, GP1, GP9, GP13 on the controller) stay unconnected. The SID 
 - The DK's VDD is 3.0 V, which is fine for the 595s; the SID's inputs switch at 2.0 V.
 - On the nice!nano, VCC is switched by P0.13. The firmware holds P0.13 low, which turns VCC on according to the nice!nano docs. Check for 3.3 V on VCC before plugging in the ribbon. If it reads 0 V, change `output-low` to `output-high` in [boards/promicro_nrf52840_nrf52840_uf2.overlay](boards/promicro_nrf52840_nrf52840_uf2.overlay). Cheap SuperMini clones may differ.
 
+Without the SID board, the signals on the DK can still be checked with an oscilloscope: see [SCOPE-CHECK.md](SCOPE-CHECK.md) (written for a Hameg HM 412, 20 MHz, two channels).
+
 ## Build and flash
 
 The nRF Connect SDK v3.4.2 and its toolchain are on the external drive; [env.sh](env.sh) puts them on the path.
