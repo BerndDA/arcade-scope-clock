@@ -8,7 +8,8 @@ const S = {
   scene: 'digital', display: 'tube', speed: 1, drift: true, h12: false,
   phos: 'green', bright: 1, focus: 1.3, bloom: .7, persist: .025,
   quad: 0, dxy: 0, h3db: -44, blank: 0, leak: 0,
-  chip: '6581', vol: .7, chimeQ: true, gameSnd: true, sound: false,
+  chip: '6581', vol: .7, chimeQ: true, gameSnd: true, music: true, sound: false,
+  sculObj: 'globe', sculDetail: 4, sculMer: true, sculHide: false,
   glyph: 'A', fontMode: 'one', fontAuto: true, fontGuides: true, fontText: 'The quick brown fox jumps over the lazy dog',
 };
 const HW_DEFAULTS = { quad: 0, dxy: 0, h3db: -44, blank: 0, leak: 0 };
@@ -37,10 +38,12 @@ document.getElementById('drift').checked = S.drift;
 document.getElementById('h12').checked = S.h12;
 document.getElementById('chimeQ').checked = S.chimeQ;
 document.getElementById('gameSnd').checked = S.gameSnd;
+document.getElementById('music').checked = S.music;
 document.getElementById('gamehelp').hidden = S.scene !== 'game';
 document.getElementById('runnerhelp').hidden = S.scene !== 'runner';
 document.getElementById('fonthelp').hidden = S.scene !== 'font';
 document.getElementById('diverhelp').hidden = S.scene !== 'diver';
+document.getElementById('sculhelp').hidden = S.scene !== 'sculpt';
 const SLIDERS = {
   pictureSliders: [
     { k: 'bright', label: 'Brightness', min: .2, max: 3, step: .01, fmt: v => v.toFixed(2) },
@@ -97,6 +100,7 @@ function onScene() {
   document.getElementById('runnerhelp').hidden = S.scene !== 'runner';
   document.getElementById('fonthelp').hidden = S.scene !== 'font';
   document.getElementById('diverhelp').hidden = S.scene !== 'diver';
+  document.getElementById('sculhelp').hidden = S.scene !== 'sculpt';
   liveReset();
 }
 const syncScene = segGroup('scene', 'scene', onScene);
@@ -109,6 +113,7 @@ document.getElementById('drift').onchange = e => S.drift = e.target.checked;
 document.getElementById('h12').onchange = e => S.h12 = e.target.checked;
 document.getElementById('chimeQ').onchange = e => S.chimeQ = e.target.checked;
 document.getElementById('gameSnd').onchange = e => S.gameSnd = e.target.checked;
+document.getElementById('music').onchange = e => S.music = e.target.checked;
 
 // ⓘ tips: hover, keyboard focus or tap; one shared bubble, kept inside the window
 const tipEl = document.getElementById('tip');
