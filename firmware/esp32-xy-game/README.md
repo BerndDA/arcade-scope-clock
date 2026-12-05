@@ -1,6 +1,6 @@
-# CORE GUARD on an oscilloscope (ESP32, XY mode)
+# Games on an oscilloscope (ESP32, XY mode)
 
-The simulator's first game, [CORE GUARD](../../simulator/js/core-guard.js), on a plain two-channel scope in XY mode. It needs nothing but an ESP32 board: the two 8-bit DACs drive the beam.
+The simulator's games [CORE GUARD](../../simulator/js/core-guard.js) (a turret defends the core against rocks) and [BEAM RUNNER](../../simulator/js/runner.js) (a jump and run) on a plain two-channel scope in XY mode. It needs nothing but an ESP32 board: the two 8-bit DACs drive the beam.
 
 It is a stand-in for the clock, not a preview of its picture. The clock draws with an analog circle generator, so its circles are smooth. Here every shape is a row of DAC points (256 × 256 steps). Without blanking you see faint lines where the beam jumps from one shape to the next; the strokes are ordered to keep those jumps short. With the scope's Z input connected, the firmware blanks them (see [Z blanking](#z-blanking)).
 
@@ -55,9 +55,10 @@ The monitor shows a key list and every 5 s the points per frame and how often th
 
 | Key in the serial monitor | Button | |
 | --- | --- | --- |
-| `a`, left arrow | GPIO32 | turn left |
-| `d`, right arrow | GPIO33 | turn right |
-| space, `w`, up arrow | BOOT, GPIO27 | fire, start a game |
+| `a`, left arrow | GPIO32 | turn left, run left |
+| `d`, right arrow | GPIO33 | turn right, run right |
+| space, `w`, up arrow | BOOT, GPIO27 | fire, jump (hold for higher), start a game |
+| `g` | both direction buttons for 1 s | next game |
 | `t` | | test pattern on/off |
 | `x`, `1`, `2` | | swap X/Y, mirror X, mirror Y |
 | `+`, `-` | | beam slower/faster (default 1 µs per point) |
@@ -68,7 +69,9 @@ The settings (`x` to `]`) are saved in flash and survive a reset.
 
 A terminal sends key repeats, not key releases, so a key press holds for 160 ms. Holding a key works, with a stutter at the start until key repeat sets in. Buttons are better.
 
-Without input the game plays itself (attract mode), as in the simulator.
+Without input the game plays itself (attract mode), as in the simulator. The game you picked last is saved.
+
+The levels come from the simulator too: `node tools/gen_levels.js > src/levels.h` regenerates them from `simulator/js/runner.js`.
 
 ## How it works
 
@@ -82,10 +85,11 @@ Without input the game plays itself (attract mode), as in the simulator.
 
 ```
 mkdir -p build-host
-c++ -O2 -std=c++17 -Itools/host -Isrc -o build-host/preview tools/preview.cpp src/game.cpp src/draw.cpp
+c++ -O2 -std=c++17 -Itools/host -Isrc -o build-host/preview tools/preview.cpp src/game.cpp src/draw.cpp src/runner.cpp
 build-host/preview 600 build-host/frame.pgm          # attract mode after 600 frames (12 s)
 build-host/preview 1 build-host/test.pgm test        # the test pattern
 build-host/preview 600 build-host/z.pgm game z       # with Z blanking
+build-host/preview 600 build-host/run.pgm runner     # BEAM RUNNER
 ```
 
 It runs the same game and drawing code and writes the points of one frame as an image, with the jumps between them as faint lines (gone with `z`).

@@ -1,9 +1,10 @@
 // Host preview: runs the game in attract mode and writes what the scope would
 // show after a number of frames as a PGM image, beam path included (no blanking).
-//   c++ -O2 -std=c++17 -Itools/host -Isrc -o build-host/preview tools/preview.cpp src/game.cpp src/draw.cpp
-//   build-host/preview 600 out.pgm [test] [z]     z: with Z blanking
+//   c++ -O2 -std=c++17 -Itools/host -Isrc -o build-host/preview tools/preview.cpp src/game.cpp src/draw.cpp src/runner.cpp
+//   build-host/preview 600 out.pgm [test|runner] [z]     z: with Z blanking
 #include "draw.h"
 #include "game.h"
+#include "runner.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,7 +20,11 @@ int main(int argc, char **argv) {
   bool test = argc > 3 && !strcmp(argv[3], "test");
   for (int i = 3; i < argc; i++) if (!strcmp(argv[i], "z")) dl.settle = 3;   // Z blanking on
   srandom(1);
-  Game g; g.reset(true);
+  bool run = false;
+  for (int i = 3; i < argc; i++) if (!strcmp(argv[i], "runner")) run = true;
+  static Game cg; static Runner rn;
+  Scene &g = run ? (Scene &)rn : (Scene &)cg;
+  g.reset(true);
   int n = 0, maxn = 0;
   for (int f = 0; f < frames; f++) {
     g.update(1.0f / 50, Input{});

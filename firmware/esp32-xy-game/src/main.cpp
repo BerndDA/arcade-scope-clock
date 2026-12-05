@@ -1,4 +1,5 @@
-// CORE GUARD on an oscilloscope in XY mode, drawn by an ESP32's two 8-bit DACs.
+// The simulator's games (CORE GUARD, BEAM RUNNER) on an oscilloscope in XY mode,
+// drawn by an ESP32's two 8-bit DACs.
 //   GPIO25 (DAC1) = X, GPIO26 (DAC2) = Y, GPIO4 = Z (blanking, optional).
 //   Core 1 does nothing but move the beam: it writes one point per microsecond
 //   with interrupts off. Core 0 runs the game at 50 Hz and hands over a new
@@ -11,6 +12,7 @@
 #include <soc/rtc_io_reg.h>
 #include "draw.h"
 #include "game.h"
+#include "runner.h"
 
 static const int PIN_LEFT = 32, PIN_RIGHT = 33, PIN_FIRE = 27, PIN_BOOT = 0, PIN_Z = 4;
 static const int SETTLE_DEFAULT = 3;   // dark points after a jump, in µs at the default speed
@@ -72,7 +74,12 @@ void loop() {
 }
 
 // ---- Core 0: input, game, display list ----
-static Game game;
+static Game coreGuard;
+static Runner runner;
+static Scene *const games[] = { &coreGuard, &runner };
+static const char *const gameNames[] = { "CORE GUARD", "BEAM RUNNER" };
+static const int NUM_GAMES = 2;
+static volatile int gameIdx = 0, switchTo = -1;   // switchTo: set by a key, done by the game loop
 static DisplayList dl;
 static int testPattern = 0;   // 0 game, 1 square and circle, 2 dots
 static uint32_t holdL, holdR, holdF;   // keyboard: a key press holds for a moment (millis)
@@ -82,7 +89,7 @@ static Preferences prefs;
 static void saveSettings() {
   prefs.putUChar("z", zMode); prefs.putUChar("settle", settle);
   prefs.putBool("swap", swapXY); prefs.putUShort("flip", flipMask);
-  prefs.putUInt("period", periodCycles); prefs.putBool("greedy", greedyOrder);
+  prefs.putUInt("period", periodCycles); prefs.putBool("greedy", greedyOrder); prefs.putUChar("game", gameIdx);
 }
 
 static void loadSettings() {
@@ -90,6 +97,7 @@ static void loadSettings() {
   zMode = prefs.getUChar("z", 0) % 3; settle = prefs.getUChar("settle", SETTLE_DEFAULT);
   swapXY = prefs.getBool("swap", false); flipMask = prefs.getUShort("flip", 0);
   periodCycles = prefs.getUInt("period", CPU_MHZ); greedyOrder = prefs.getBool("greedy", false);
+  gameIdx = prefs.getUChar("game", 0) % NUM_GAMES;
 }
 
 static void printZ() {
@@ -98,15 +106,16 @@ static void printZ() {
 }
 
 static void help() {
-  Serial.println("\nCORE GUARD on the scope. Keys:");
+  Serial.println("\nGames on the scope (CORE GUARD, BEAM RUNNER). Keys:");
   Serial.println("  a / left arrow    turn left       d / right arrow  turn right");
-  Serial.println("  space / up arrow  fire (starts)   t  test pattern, dot test, game");
+  Serial.println("  space / up arrow  fire, jump, start   t  test pattern, dot test, game");
   Serial.println("  x  swap X and Y   1  mirror X     2  mirror Y");
   Serial.println("  + / -  slower / faster beam (brighter / dimmer, less / more flicker)");
   Serial.println("  z  Z blanking (GPIO4): off, high = dark, low = dark");
   Serial.println("  [ / ]  fewer / more dark settle points after a jump");
   Serial.println("  o  stroke order: as drawn (steady) or nearest first (shorter jumps)");
   Serial.println("  Settings are saved.");
+  Serial.println("  g  next game (or hold both direction buttons for 1 s)");
   Serial.println("  ?  this help");
 }
 
@@ -135,6 +144,7 @@ static void key(char c) {
     case '-': if (periodCycles > CPU_MHZ / 2) periodCycles -= CPU_MHZ / 4; Serial.printf("%.2f us per point\n", periodCycles / (float)CPU_MHZ); break;
     case 'z': case 'Z': zMode = (zMode + 1) % 3; printZ(); break;
     case '[': if (settle > 0) settle = settle - 1; printZ(); break;
+    case 'g': case 'G': switchTo = (gameIdx + 1) % NUM_GAMES; return;   // saved when the loop switches
     case 'o': case 'O': greedyOrder = !greedyOrder; Serial.printf("stroke order: %s\n", greedyOrder ? "nearest first" : "as drawn"); break;
     case ']': if (settle < 20) settle = settle + 1; printZ(); break;
     case '?': case 'h': help(); printZ(); break;
@@ -163,7 +173,9 @@ static void gameTask(void *) {
   delay(300);
   help();
   printZ();
-  game.reset(true);
+  games[gameIdx]->reset(true);
+  Serial.printf("game: %s\n", gameNames[gameIdx]);
+  uint32_t bothSince = 0;
   TickType_t wake = xTaskGetTickCount();
   uint32_t statT = millis(), statPasses = passes, tUpd = 0, tDraw = 0, tFin = 0;
   int frames50 = 0;
@@ -175,7 +187,18 @@ static void gameTask(void *) {
     in.right = !digitalRead(PIN_RIGHT) || (int32_t)(holdR - now) > 0;
     in.fire = !digitalRead(PIN_FIRE) || !digitalRead(PIN_BOOT) || (int32_t)(holdF - now) > 0;
     uint32_t t0 = micros();
-    game.update(1.0f / 50, in);
+    // Both direction buttons held for a second: the next game
+    bool both = !digitalRead(PIN_LEFT) && !digitalRead(PIN_RIGHT);
+    if (!both) bothSince = 0;
+    else if (!bothSince) bothSince = now;
+    else if (now - bothSince > 1000) { switchTo = (gameIdx + 1) % NUM_GAMES; bothSince = now + 100000; }
+    if (switchTo >= 0) {
+      gameIdx = switchTo; switchTo = -1;
+      games[gameIdx]->reset(true);
+      Serial.printf("game: %s\n", gameNames[gameIdx]);
+      saveSettings();
+    }
+    games[gameIdx]->update(1.0f / 50, in);
     uint32_t t1 = micros();
 
     while (ready >= 0) vTaskDelay(1);   // the beam hasn't taken the last frame yet
@@ -184,7 +207,7 @@ static void gameTask(void *) {
     dl.begin();
     dl.settle = zMode ? settle : 0;   // without Z the fixed part would only make bright dots
     dl.greedy = greedyOrder;
-    if (testPattern == 1) drawTest(dl); else if (testPattern == 2) drawDots(dl); else game.draw(dl);
+    if (testPattern == 1) drawTest(dl); else if (testPattern == 2) drawDots(dl); else games[gameIdx]->draw(dl);
     uint32_t t2 = micros();
     if (t2 - td > tDraw) tDraw = t2 - td;
     frameLen[back] = dl.finish(frames[back], DisplayList::MAX_OUT);

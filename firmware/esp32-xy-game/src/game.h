@@ -5,12 +5,20 @@
 
 struct Input { bool left, right, fire; };
 
-class Game {
+// What every game offers the main loop
+class Scene {
 public:
-  void reset(bool attract);
-  void update(float dt, Input in);
-  void draw(DisplayList &dl);
-  bool playing() const { return state == PLAY; }
+  virtual void reset(bool attract) = 0;   // attract: plays itself until fire
+  virtual void update(float dt, Input in) = 0;
+  virtual void draw(DisplayList &dl) = 0;
+  virtual ~Scene() {}
+};
+
+class Game : public Scene {
+public:
+  void reset(bool attract) override;
+  void update(float dt, Input in) override;
+  void draw(DisplayList &dl) override;
 
 private:
   enum State { ATTRACT, PLAY, OVER };
