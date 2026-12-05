@@ -1,0 +1,57 @@
+// Host preview: runs the game in attract mode and writes what the scope would
+// show after a number of frames as a PGM image, beam path included (no blanking).
+//   c++ -O2 -std=c++17 -Itools/host -Isrc -o build-host/preview tools/preview.cpp src/game.cpp src/draw.cpp
+//   build-host/preview 600 out.pgm [test]
+#include "draw.h"
+#include "game.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+
+static DisplayList dl;
+static XYPoint pts[DisplayList::MAX_OUT];
+static float img[512][512];
+
+int main(int argc, char **argv) {
+  int frames = argc > 1 ? atoi(argv[1]) : 600;
+  const char *out = argc > 2 ? argv[2] : "preview.pgm";
+  bool test = argc > 3;
+  srandom(1);
+  Game g; g.reset(true);
+  int n = 0, maxn = 0;
+  for (int f = 0; f < frames; f++) {
+    g.update(1.0f / 50, Input{});
+    dl.begin();
+    if (test) {
+      dl.line(-1, -1, 1, -1); dl.line(1, -1, 1, 1); dl.line(1, 1, -1, 1); dl.line(-1, 1, -1, -1);
+      dl.circle(0, 0, .5f); dl.circle(.75f, .75f, .1f, 0x0F); dl.text("XY TEST", 0, -.75f, .14f);
+    } else g.draw(dl);
+    n = dl.finish(pts, DisplayList::MAX_OUT);
+    if (n > maxn) maxn = n;
+  }
+  // The beam: each point is a dot, and the DAC slews to the next one in a
+  // straight line, which leaves a faint trace (about a tenth of the dwell).
+  for (int i = 0; i < n; i++) {
+    float x0 = (pts[i ? i - 1 : 0] >> 8) * 2.0f, y0 = 511 - (pts[i ? i - 1 : 0] & 255) * 2.0f;
+    float x1 = (pts[i] >> 8) * 2.0f, y1 = 511 - (pts[i] & 255) * 2.0f;
+    int steps = (int)fmaxf(1, hypotf(x1 - x0, y1 - y0));
+    for (int s = 0; s <= steps; s++) {
+      int x = (int)(x0 + (x1 - x0) * s / steps), y = (int)(y0 + (y1 - y0) * s / steps);
+      if (x >= 0 && x < 512 && y >= 0 && y < 512) img[y][x] += s == steps ? 1.0f : .1f / steps * 3;
+    }
+  }
+  FILE *fp = fopen(out, "wb");
+  fprintf(fp, "P5 512 512 255\n");
+  for (int y = 0; y < 512; y++) for (int x = 0; x < 512; x++) {
+    float v = 0;   // a little blur, like the spot
+    for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+      int yy = y + dy, xx = x + dx;
+      if (yy >= 0 && yy < 512 && xx >= 0 && xx < 512) v += img[yy][xx] * (dx || dy ? .5f : 1);
+    }
+    fputc((int)fminf(255, v * 120), fp);
+  }
+  fclose(fp);
+  printf("%d points in the last frame (max %d): %.1f ms per pass at 1 us per point\n", n, maxn, n / 1000.0);
+  return 0;
+}
