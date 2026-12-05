@@ -75,6 +75,8 @@ M3 = 3.4;                // M3 clearance
 M3_TAP = 2.5;            // M3 tap drill (acrylic corner blocks)
 BOSS_D = 8;              // printed posts under the boards (with inserts)
 FOOT_D = 12.5;           // printed base: recesses for stick-on rubber feet
+FOOT_IN = 14;            // acrylic base: rubber bumpers (8 mm x 8 mm, M3 stud 8 mm) through M3 holes in the
+                         // floor, flange nut on top; this far in from the inside corners
 ENC_HOLE = 7.3;          // encoder bushing (M7), LED holder, BNC bulkhead thread (3/8"-32)
 LED_HOLE = 6.2;
 SW_HOLE = 12.2;          // power switch: a 2-pole mains toggle with an M12 bushing (for a rocker, make this
@@ -134,6 +136,7 @@ CAP_H = TUBE_Z + max(TUBE_BASE_D, SOCKET_D) / 2 + 8 - BASE_H;           // above
 CAP_NECK_HOLE = TUBE_NECK_D + 6;                                         // with an edge-trim grommet
 
 IX0 = BASE_X0 + WALL; IX1 = BASE_X1 - WALL; IY0 = BASE_Y0 + WALL; IY1 = BASE_Y1 - WALL;   // inside
+FEET = [for (x = [IX0 + FOOT_IN, IX1 - FOOT_IN], y = [IY0 + FOOT_IN, IY1 - FOOT_IN]) [x, y]];   // acrylic base
 PLATE_Z = BASE_H - PLATE_T;
 FRONT_Z = (FLOOR_TOP + PLATE_Z) / 2 + 1;     // encoder, LED and name: middle of the front
 CORNERS = [[IX0 + GUSSET / 2, IY0 + GUSSET / 2], [IX1 - GUSSET / 2, IY0 + GUSSET / 2],
@@ -306,6 +309,7 @@ module floor_2d() {
             translate([IX1, y]) rotate(90) tslot_2d();
         }
         for (h = HOLES) translate([h[2], h[3]]) circle(d = M3);      // brass standoffs, screwed from below
+        for (f = FEET) translate(f) circle(d = M3);                   // rubber feet: stud through, nut on top
     }
 }
 

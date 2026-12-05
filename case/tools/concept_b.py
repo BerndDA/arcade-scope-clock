@@ -50,7 +50,8 @@ V = {
                  front=((-470, -520, 340), (-5, 80, 30), 60), inside=((-230, -300, 680), (0, 112, 5), 56)),
 }
 # acrylic: "floor" is the floor's top (5 mm floor, 3 mm above the walls' bottom edges)
-V["acrylic"] = dict(V["long"], out="acrylic-case", floor=8.0, wall=5.0, base_h=56.0, front_z=31.5)
+# 8 mm rubber feet under the floor (3 mm up): the table at z = -5
+V["acrylic"] = dict(V["long"], out="acrylic-case", floor=8.0, wall=5.0, base_h=56.0, front_z=31.5, table_z=-5.0)
 V = V[VARIANT]
 ACR = VARIANT == "acrylic"
 PLACE = V["place"]
@@ -71,7 +72,8 @@ FACE_R, NECK_R, RIM_L, FUNNEL_L, NECK_L = 35.5, 19.0, 10.0, 55.0, 76.0
 TUBE_Z = BASE_H + 14.0 + FACE_R          # tube axis: plate + saddle + face radius
 GROMMET_XY = (-4.0, 167.0)               # case/case_layout.scad (long variant)
 SPEAKER = (-83.0, 201.0, 36.0)            # case_layout.py: SID speaker under the top plate, [x, y, cone diameter]
-PAD_AT, PAD_TURN = (-75.0, BASE_Y0 - 72.0, -4.0), -22.0     # gamepad on the table (floor at z = -4)
+TABLE_Z = V.get("table_z", -4.0)          # the table under the feet
+PAD_AT, PAD_TURN = (-75.0, BASE_Y0 - 72.0, TABLE_Z), -22.0  # gamepad on the table
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -446,9 +448,9 @@ if ACR:
         cyl((BASE_X0, y, zs), (BASE_X0 - 1.0, y, zs), 3.0, M["steel"])
         cyl((BASE_X1, y, zs), (BASE_X1 + 1.0, y, zs), 3.0, M["steel"])
     grab("Floor screws (M3 x 15, extra-thin head, through the walls)")
-    for x in (BASE_X0 + 18, BASE_X1 - 18):         # under the floor, 3 mm above the walls' edges
-        for y in (BASE_Y0 + 18, BASE_Y1 - 18):
-            cyl((x, y, FLOOR - 5.0), (x, y, -4), 6.25, M["rubber"])
+    for x in (BASE_X0 + WALL + 14, BASE_X1 - WALL - 14):   # 8 x 8 mm bumpers, M3 studs in the floor (FEET)
+        for y in (BASE_Y0 + WALL + 14, BASE_Y1 - WALL - 14):
+            cyl((x, y, FLOOR - 5.0), (x, y, TABLE_Z), 4.0, M["rubber"])
     grab("Feet")
 else:
     outer = box(BASE_X0, BASE_Y0, 0, BASE_X1, BASE_Y1, BASE_H, M["pla"], bevel=4.0, name="base")
@@ -467,9 +469,9 @@ else:
     grab("Top plate (acrylic)")
     for x in (BASE_X0 + 18, BASE_X1 - 18):
         for y in (BASE_Y0 + 18, BASE_Y1 - 18):
-            cyl((x, y, -0.01), (x, y, -4), 7, M["rubber"])
+            cyl((x, y, -0.01), (x, y, TABLE_Z), 7, M["rubber"])
     grab("Feet")
-floor = box(-2000, -2000, -4.02, 2000, 2000, -4, M["floor"])
+floor = box(-2000, -2000, TABLE_Z - 0.02, 2000, 2000, TABLE_Z, M["floor"])
 grab(None)
 
 # right side: BNC nuts and washers on the outside of the wall
