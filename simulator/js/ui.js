@@ -9,7 +9,7 @@ const S = {
   phos: 'green', bright: 1, focus: 1.3, bloom: .7, persist: .025,
   quad: 0, dxy: 0, h3db: -44, blank: 0, leak: 0,
   chip: '6581', vol: .7, chimeQ: true, gameSnd: true, music: true, sound: false,
-  sculObj: 'globe', sculDetail: 4, sculMer: true, sculHide: false,
+  soundLegend: false, sculObj: 'globe', sculDetail: 4, sculMer: true, sculHide: false,
   glyph: 'A', fontMode: 'one', fontAuto: true, fontGuides: true, fontText: 'The quick brown fox jumps over the lazy dog',
 };
 const HW_DEFAULTS = { quad: 0, dxy: 0, h3db: -44, blank: 0, leak: 0 };
@@ -44,6 +44,7 @@ document.getElementById('runnerhelp').hidden = S.scene !== 'runner';
 document.getElementById('fonthelp').hidden = S.scene !== 'font';
 document.getElementById('diverhelp').hidden = S.scene !== 'diver';
 document.getElementById('sculhelp').hidden = S.scene !== 'sculpt';
+document.getElementById('soundhelp').hidden = S.scene !== 'sound';
 const SLIDERS = {
   pictureSliders: [
     { k: 'bright', label: 'Brightness', min: .2, max: 3, step: .01, fmt: v => v.toFixed(2) },
@@ -101,6 +102,7 @@ function onScene() {
   document.getElementById('fonthelp').hidden = S.scene !== 'font';
   document.getElementById('diverhelp').hidden = S.scene !== 'diver';
   document.getElementById('sculhelp').hidden = S.scene !== 'sculpt';
+  document.getElementById('soundhelp').hidden = S.scene !== 'sound';
   liveReset();
 }
 const syncScene = segGroup('scene', 'scene', onScene);
@@ -129,3 +131,8 @@ document.addEventListener('mouseover', e => { const el = e.target.closest('.info
 document.addEventListener('mouseout', e => { if (e.target.closest('.info') && document.activeElement !== e.target.closest('.info')) hideTip(); });
 document.addEventListener('focusin', e => { const el = e.target.closest('.info'); if (el) showTip(el); });
 document.addEventListener('focusout', e => { if (e.target.closest('.info')) hideTip(); });
+
+// The Sound scene's legend: closed by default, its state kept in the URL
+const soundLegendEl = document.getElementById('soundhelp');
+soundLegendEl.open = S.soundLegend;
+soundLegendEl.addEventListener('toggle', () => { S.soundLegend = soundLegendEl.open; saveHash(); });

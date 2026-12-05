@@ -16,6 +16,10 @@
   #topbar h1 { margin: 0 0 8px; }
   #topbar h1 .sub { font-weight: 400; font-size: 13px; margin-left: 6px; }
   #topbar .hint { margin-top: 6px; }
+  .legend { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; }
+  .legend b { color: var(--text); font-weight: 600; }
+  #soundhelp { margin-top: 6px; }
+  #soundhelp summary { font-size: 12px; }
   #screenArea { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
   #bottombar { display: flex; flex-direction: column; align-items: center; gap: 8px; }
   #bottombar .segs { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; }
@@ -102,6 +106,15 @@
         <p class="hint" id="sculInfo"></p>
         <p class="hint"><kbd>←</kbd><kbd>→</kbd> turn, <kbd>↑</kbd><kbd>↓</kbd> tip, <kbd>+</kbd><kbd>−</kbd> detail, <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> object, <kbd>M</kbd> meridians, <kbd>H</kbd> hide the back. Horizontal rings stay upright ellipses at any angle: one orbit each. Everything else is a chain of lines. Push the detail until the frame goes over 625 orbits and starts to flicker.</p>
       </div>
+      <details id="soundhelp" hidden>
+        <summary>What am I seeing?</summary>
+        <div class="hint legend">
+          <b>Waveform</b><span>The three voices added up, rebuilt from the registers: waveform, pitch, pulse width and envelope. Two periods of the lowest note, so it stands still.</span>
+          <b>Rings</b><span>Voices 1, 2 and 3. Size is the envelope (how loud the voice is now), with the note name inside. The dot on the rim is the note like a clock hand: C at 12, F# at 6.</span>
+          <b>Labels</b><span>The voice's waveform: TRI triangle, SAW sawtooth, PUL pulse, NOI noise. RM ring modulation, SY sync, F through the filter.</span>
+          <b>Bars</b><span>Spectrum from 80 Hz to 10 kHz, estimated from the harmonics each waveform has, after the filter. The dot under the baseline is the filter's cutoff.</span>
+        </div>
+      </details>
       <p class="hint" id="diverhelp" hidden><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to steer around the tunnel wall, <kbd>Space</kbd> to start. Fly through the gaps in the gates and grab the spinning cubes. Every ring is one orbit; a gate is a ring with octant blanking, and the 8 lanes are the 8 octants.</p>
       <p class="hint" id="gamehelp" hidden><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to move the turret, <kbd>Space</kbd> to fire. A gamepad works too. Keep the rocks off the core: each shield segment is one octant of its circle.</p>
     </header>
