@@ -10,6 +10,9 @@ struct Glyph { char ch; float w; uint8_t n; const GlyphOp *ops; };
 
 // One packed point: X DAC code in the high byte, Y in the low byte.
 typedef uint16_t XYPoint;
+// A point of the finished frame: XYPoint plus BEAM_DARK while the beam jumps.
+typedef uint32_t BeamPoint;
+static const BeamPoint BEAM_DARK = 1u << 16;
 
 class DisplayList {
 public:
@@ -19,14 +22,15 @@ public:
   void circle(float cx, float cy, float r, uint8_t mask = 0xFF) { ellipse(cx, cy, r, r, mask); }
   void text(const char *s, float x, float y, float h);
   // Orders the strokes into out[] and returns the number of points.
-  int finish(XYPoint *out, int max);
-  static const int MAX_OUT = 14000;
+  int finish(BeamPoint *out, int max);
+  static const int MAX_OUT = 6000;   // a game frame is about 1300 points
 
   float step = 0.012f;   // point spacing (about 1.5 DAC steps)
   int dwell = 2;         // extra points at the ends of each stroke, sharpens corners
+  int settle = 0;        // dark points at the start of a stroke after a jump (Z blanking), 0 = no blanking
 
 private:
-  static const int MAX_PTS = 12000, MAX_STROKES = 600;
+  static const int MAX_PTS = 6000, MAX_STROKES = 600;
   static_assert(MAX_PTS < 65536, "stroke offsets are 16 bit");
   struct Stroke { uint16_t start, len; };
   XYPoint pts[MAX_PTS];

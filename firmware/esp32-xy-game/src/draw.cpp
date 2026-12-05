@@ -92,7 +92,7 @@ void DisplayList::text(const char *s, float x, float y, float h) {
   }
 }
 
-int DisplayList::finish(XYPoint *out, int max) {
+int DisplayList::finish(BeamPoint *out, int max) {
   strokeEnd();
   static bool used[MAX_STROKES];
   memset(used, 0, sizeof used);
@@ -110,7 +110,11 @@ int DisplayList::finish(XYPoint *out, int max) {
     }
     used[best] = true;
     const Stroke &s = strokes[best];
-    if (n + s.len + 2 * dwell > max) break;
+    if (n + s.len + 2 * dwell + settle > max) break;
+    // Blank the jump and let the DAC settle at the stroke start. A jump of a
+    // DAC step or two (strokes that touch) stays lit.
+    XYPoint first = pts[rev ? s.start + s.len - 1 : s.start];
+    if (settle && (done == 0 || bd > 8)) for (int k = 0; k < settle; k++) out[n++] = first | BEAM_DARK;
     for (int j = 0; j < s.len; j++) {
       XYPoint p = pts[rev ? s.start + s.len - 1 - j : s.start + j];
       int rep = (j == 0 || j == s.len - 1) ? 1 + dwell : 1;

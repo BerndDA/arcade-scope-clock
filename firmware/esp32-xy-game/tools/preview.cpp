@@ -1,7 +1,7 @@
 // Host preview: runs the game in attract mode and writes what the scope would
 // show after a number of frames as a PGM image, beam path included (no blanking).
 //   c++ -O2 -std=c++17 -Itools/host -Isrc -o build-host/preview tools/preview.cpp src/game.cpp src/draw.cpp
-//   build-host/preview 600 out.pgm [test]
+//   build-host/preview 600 out.pgm [test] [z]     z: with Z blanking
 #include "draw.h"
 #include "game.h"
 #include <stdio.h>
@@ -10,13 +10,14 @@
 #include <math.h>
 
 static DisplayList dl;
-static XYPoint pts[DisplayList::MAX_OUT];
+static BeamPoint pts[DisplayList::MAX_OUT];
 static float img[512][512];
 
 int main(int argc, char **argv) {
   int frames = argc > 1 ? atoi(argv[1]) : 600;
   const char *out = argc > 2 ? argv[2] : "preview.pgm";
-  bool test = argc > 3;
+  bool test = argc > 3 && !strcmp(argv[3], "test");
+  for (int i = 3; i < argc; i++) if (!strcmp(argv[i], "z")) dl.settle = 3;   // Z blanking on
   srandom(1);
   Game g; g.reset(true);
   int n = 0, maxn = 0;
@@ -31,14 +32,16 @@ int main(int argc, char **argv) {
     if (n > maxn) maxn = n;
   }
   // The beam: each point is a dot, and the DAC slews to the next one in a
-  // straight line, which leaves a faint trace (about a tenth of the dwell).
+  // straight line, which leaves a faint trace.
   for (int i = 0; i < n; i++) {
-    float x0 = (pts[i ? i - 1 : 0] >> 8) * 2.0f, y0 = 511 - (pts[i ? i - 1 : 0] & 255) * 2.0f;
-    float x1 = (pts[i] >> 8) * 2.0f, y1 = 511 - (pts[i] & 255) * 2.0f;
+    if (pts[i] & BEAM_DARK) continue;   // blanked: neither the dot nor the jump to it
+    BeamPoint a = pts[i ? i - 1 : 0];
+    float x0 = (a >> 8 & 255) * 2.0f, y0 = 511 - (a & 255) * 2.0f;
+    float x1 = (pts[i] >> 8 & 255) * 2.0f, y1 = 511 - (pts[i] & 255) * 2.0f;
     int steps = (int)fmaxf(1, hypotf(x1 - x0, y1 - y0));
     for (int s = 0; s <= steps; s++) {
       int x = (int)(x0 + (x1 - x0) * s / steps), y = (int)(y0 + (y1 - y0) * s / steps);
-      if (x >= 0 && x < 512 && y >= 0 && y < 512) img[y][x] += s == steps ? 1.0f : .1f / steps * 3;
+      if (x >= 0 && x < 512 && y >= 0 && y < 512) img[y][x] += s == steps ? 1.0f : steps > 3 ? .06f : .3f;
     }
   }
   FILE *fp = fopen(out, "wb");

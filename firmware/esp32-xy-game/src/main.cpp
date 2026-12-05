@@ -1,25 +1,31 @@
 // CORE GUARD on an oscilloscope in XY mode, drawn by an ESP32's two 8-bit DACs.
-//   GPIO25 (DAC1) = X, GPIO26 (DAC2) = Y.
+//   GPIO25 (DAC1) = X, GPIO26 (DAC2) = Y, GPIO4 = Z (blanking, optional).
 //   Core 1 does nothing but move the beam: it writes one point per microsecond
 //   with interrupts off. Core 0 runs the game at 50 Hz and hands over a new
 //   point list per frame.
 // Controls: buttons to GND on GPIO32 (left), GPIO33 (right), BOOT or GPIO27 (fire),
 // or keys in the serial monitor (see help()).
 #include <Arduino.h>
+#include <Preferences.h>
+#include <soc/gpio_reg.h>
 #include <soc/rtc_io_reg.h>
 #include "draw.h"
 #include "game.h"
 
-static const int PIN_LEFT = 32, PIN_RIGHT = 33, PIN_FIRE = 27, PIN_BOOT = 0;
+static const int PIN_LEFT = 32, PIN_RIGHT = 33, PIN_FIRE = 27, PIN_BOOT = 0, PIN_Z = 4;
+static const int SETTLE_DEFAULT = 3;   // dark points after a jump, in µs at the default speed
 static const int CPU_MHZ = 240;
 
 // ---- Hand-over between the game (core 0) and the beam (core 1) ----
-static XYPoint frames[2][DisplayList::MAX_OUT];
+static BeamPoint frames[2][DisplayList::MAX_OUT];
 static volatile int frameLen[2];
 static volatile int shown = 0, ready = -1;   // ready: the next frame, -1 = none
 static volatile uint32_t periodCycles = CPU_MHZ;   // per point, 1 µs
 static volatile uint16_t flipMask = 0;            // XOR on the packed point: inverts axes
 static volatile bool swapXY = false;
+// Z output: 0 = off (pin stays low), 1 = high is dark, 2 = low is dark
+static volatile int zMode = 0;
+static volatile int settle = SETTLE_DEFAULT;
 static volatile uint32_t passes = 0;
 
 static uint32_t dac1Base, dac2Base;
@@ -30,20 +36,29 @@ static inline uint32_t ccount() { uint32_t c; asm volatile("rsr %0, ccount" : "=
 void loop() {
   int r = ready;
   if (r >= 0) { shown = r; ready = -1; }
-  const XYPoint *p = frames[shown];
+  const BeamPoint *p = frames[shown];
   int n = frameLen[shown];
-  if (n == 0) { delay(1); return; }
+  // Z: the register that darkens the beam and the one that lights it
+  int z = zMode;
+  uint32_t zDark = z == 2 ? GPIO_OUT_W1TC_REG : GPIO_OUT_W1TS_REG;
+  uint32_t zLit = z == 2 ? GPIO_OUT_W1TS_REG : GPIO_OUT_W1TC_REG;
+  if (!z) REG_WRITE(GPIO_OUT_W1TC_REG, 1u << PIN_Z);   // off: low
+  if (n == 0) { if (z) REG_WRITE(zDark, 1u << PIN_Z); delay(1); return; }
   uint16_t flip = flipMask; bool swap = swapXY; uint32_t per = periodCycles;
   portDISABLE_INTERRUPTS();   // an interrupt would leave a bright dot
   uint32_t next = ccount();
   for (int i = 0; i < n; i++) {
-    uint16_t v = p[i] ^ flip;
+    BeamPoint b = p[i];
+    // Z first, so the beam is already dark while the DACs jump
+    if (z) REG_WRITE(b & BEAM_DARK ? zDark : zLit, 1u << PIN_Z);
+    uint16_t v = (uint16_t)b ^ flip;
     if (swap) v = (uint16_t)(v << 8 | v >> 8);
     WRITE_PERI_REG(RTC_IO_PAD_DAC1_REG, dac1Base | (uint32_t)(v >> 8) << RTC_IO_PDAC1_DAC_S);
     WRITE_PERI_REG(RTC_IO_PAD_DAC2_REG, dac2Base | (uint32_t)(v & 255) << RTC_IO_PDAC2_DAC_S);
     next += per;
     while ((int32_t)(ccount() - next) < 0) {}
   }
+  if (z) REG_WRITE(zDark, 1u << PIN_Z);   // dark between passes, until the next first point
   portENABLE_INTERRUPTS();
   passes = passes + 1;   // only this core writes it
 }
@@ -54,12 +69,35 @@ static DisplayList dl;
 static bool testPattern = false;
 static uint32_t holdL, holdR, holdF;   // keyboard: a key press holds for a moment (millis)
 
+static Preferences prefs;
+
+static void saveSettings() {
+  prefs.putUChar("z", zMode); prefs.putUChar("settle", settle);
+  prefs.putBool("swap", swapXY); prefs.putUShort("flip", flipMask);
+  prefs.putUInt("period", periodCycles);
+}
+
+static void loadSettings() {
+  prefs.begin("xygame");
+  zMode = prefs.getUChar("z", 0) % 3; settle = prefs.getUChar("settle", SETTLE_DEFAULT);
+  swapXY = prefs.getBool("swap", false); flipMask = prefs.getUShort("flip", 0);
+  periodCycles = prefs.getUInt("period", CPU_MHZ);
+}
+
+static void printZ() {
+  static const char *names[] = { "off", "on, high = dark", "on, low = dark" };
+  Serial.printf("Z blanking %s, %d settle points\n", names[zMode], settle);
+}
+
 static void help() {
   Serial.println("\nCORE GUARD on the scope. Keys:");
   Serial.println("  a / left arrow    turn left       d / right arrow  turn right");
   Serial.println("  space / up arrow  fire (starts)   t  test pattern on/off");
   Serial.println("  x  swap X and Y   1  mirror X     2  mirror Y");
   Serial.println("  + / -  slower / faster beam (brighter / dimmer, less / more flicker)");
+  Serial.println("  z  Z blanking (GPIO4): off, high = dark, low = dark");
+  Serial.println("  [ / ]  fewer / more dark settle points after a jump");
+  Serial.println("  Settings are saved.");
   Serial.println("  ?  this help");
 }
 
@@ -83,8 +121,12 @@ static void key(char c) {
     case '2': flipMask ^= 0x00FF; Serial.printf("Y %s\n", flipMask & 0x00FF ? "mirrored" : "normal"); break;
     case '+': if (periodCycles < 8 * CPU_MHZ) periodCycles += CPU_MHZ / 4; Serial.printf("%.2f us per point\n", periodCycles / (float)CPU_MHZ); break;
     case '-': if (periodCycles > CPU_MHZ / 2) periodCycles -= CPU_MHZ / 4; Serial.printf("%.2f us per point\n", periodCycles / (float)CPU_MHZ); break;
-    case '?': case 'h': help(); break;
+    case 'z': case 'Z': zMode = (zMode + 1) % 3; printZ(); break;
+    case '[': if (settle > 1) settle = settle - 1; printZ(); break;
+    case ']': if (settle < 20) settle = settle + 1; printZ(); break;
+    case '?': case 'h': help(); printZ(); break;
   }
+  if (c && strchr("xX12+-zZ[]", c)) saveSettings();   // not the game keys: flash wear
 }
 
 static void drawTest(DisplayList &d) {
@@ -99,6 +141,7 @@ static void gameTask(void *) {
   Serial.begin(115200);   // here, so the UART interrupt runs on core 0
   delay(300);
   help();
+  printZ();
   game.reset(true);
   TickType_t wake = xTaskGetTickCount();
   uint32_t statT = millis(), statPasses = passes;
@@ -115,6 +158,7 @@ static void gameTask(void *) {
     while (ready >= 0) vTaskDelay(1);   // the beam hasn't taken the last frame yet
     int back = 1 - shown;
     dl.begin();
+    dl.settle = zMode ? settle : 0;   // without Z, dark points would only be bright dots
     if (testPattern) drawTest(dl); else game.draw(dl);
     frameLen[back] = dl.finish(frames[back], DisplayList::MAX_OUT);
     ready = back;
@@ -131,6 +175,9 @@ static void gameTask(void *) {
 void setup() {
   pinMode(PIN_LEFT, INPUT_PULLUP); pinMode(PIN_RIGHT, INPUT_PULLUP);
   pinMode(PIN_FIRE, INPUT_PULLUP); pinMode(PIN_BOOT, INPUT_PULLUP);
+  loadSettings();
+  pinMode(PIN_Z, OUTPUT);
+  digitalWrite(PIN_Z, zMode == 1 ? HIGH : LOW);   // dark until the first frame (off: low)
   // dacWrite powers the DAC pads and switches the cosine generator off; after
   // that the loop writes the value field directly, a single register write each.
   dacWrite(25, 128); dacWrite(26, 128);
