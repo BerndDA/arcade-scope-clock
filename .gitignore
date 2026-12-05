@@ -1,8 +1,9 @@
 # macOS
 .DS_Store
 
-# Firmware build output (Pico SDK / CMake)
+# Firmware build output (Pico SDK / CMake, PlatformIO)
 build*/
+.pio/
 *.log
 
 # Python
