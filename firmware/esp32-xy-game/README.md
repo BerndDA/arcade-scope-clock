@@ -25,6 +25,8 @@ In short: `Hor.ext.` pressed in (XY), both inputs DC, both attenuators at 0,5 V/
 
 Other scopes: XY mode, DC, 0.5 V/div on both channels, fine controls calibrated. Which channel is X differs between scopes. Press `t` for the test pattern: a square border, a circle, the text "XY TEST", and a small arc open at the bottom in the upper right corner. If the text is mirrored or the arc is in another corner, press `x` (swap X and Y), `1` (mirror X) or `2` (mirror Y) until it's right, or swap the probes. If the circle is an ellipse, check that both fine controls are calibrated.
 
+**Probes:** 1:1 probes or plain BNC cables are best. A 10:1 probe must be compensated ([picture](../../docs/hm412/06-probe-compensation.svg)): an uncompensated one makes every step creep for about 100 µs, so shapes shift with whatever was drawn before them, corners don't meet and things jump when the picture changes. The dot test (`t` twice) shows it: every dot becomes a short streak.
+
 In XY mode the X amplifier of many older scopes has much less bandwidth than Y. If shapes look slanted or text smears, slow the beam with `+`.
 
 ## Z blanking

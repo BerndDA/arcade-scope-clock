@@ -26,6 +26,7 @@ static volatile bool swapXY = false;
 // Z output: 0 = off (pin stays low), 1 = high is dark, 2 = low is dark
 static volatile int zMode = 0;
 static volatile int settle = SETTLE_DEFAULT;
+static volatile bool greedyOrder = false;
 static volatile uint32_t passes = 0;
 
 static uint32_t dac1Base, dac2Base;
@@ -73,7 +74,7 @@ void loop() {
 // ---- Core 0: input, game, display list ----
 static Game game;
 static DisplayList dl;
-static bool testPattern = false;
+static int testPattern = 0;   // 0 game, 1 square and circle, 2 dots
 static uint32_t holdL, holdR, holdF;   // keyboard: a key press holds for a moment (millis)
 
 static Preferences prefs;
@@ -81,14 +82,14 @@ static Preferences prefs;
 static void saveSettings() {
   prefs.putUChar("z", zMode); prefs.putUChar("settle", settle);
   prefs.putBool("swap", swapXY); prefs.putUShort("flip", flipMask);
-  prefs.putUInt("period", periodCycles);
+  prefs.putUInt("period", periodCycles); prefs.putBool("greedy", greedyOrder);
 }
 
 static void loadSettings() {
   prefs.begin("xygame");
   zMode = prefs.getUChar("z", 0) % 3; settle = prefs.getUChar("settle", SETTLE_DEFAULT);
   swapXY = prefs.getBool("swap", false); flipMask = prefs.getUShort("flip", 0);
-  periodCycles = prefs.getUInt("period", CPU_MHZ);
+  periodCycles = prefs.getUInt("period", CPU_MHZ); greedyOrder = prefs.getBool("greedy", false);
 }
 
 static void printZ() {
@@ -99,11 +100,12 @@ static void printZ() {
 static void help() {
   Serial.println("\nCORE GUARD on the scope. Keys:");
   Serial.println("  a / left arrow    turn left       d / right arrow  turn right");
-  Serial.println("  space / up arrow  fire (starts)   t  test pattern on/off");
+  Serial.println("  space / up arrow  fire (starts)   t  test pattern, dot test, game");
   Serial.println("  x  swap X and Y   1  mirror X     2  mirror Y");
   Serial.println("  + / -  slower / faster beam (brighter / dimmer, less / more flicker)");
   Serial.println("  z  Z blanking (GPIO4): off, high = dark, low = dark");
   Serial.println("  [ / ]  fewer / more dark settle points after a jump");
+  Serial.println("  o  stroke order: as drawn (steady) or nearest first (shorter jumps)");
   Serial.println("  Settings are saved.");
   Serial.println("  ?  this help");
 }
@@ -122,18 +124,22 @@ static void key(char c) {
     case 'a': case 'A': holdL = hold; break;
     case 'd': case 'D': holdR = hold; break;
     case ' ': case 'w': case 'W': holdF = hold; break;
-    case 't': case 'T': testPattern = !testPattern; break;
+    case 't': case 'T': {
+      static const char *names[] = { "game", "test pattern", "dot test: the beam rests on 9 points" };
+      testPattern = (testPattern + 1) % 3; Serial.println(names[testPattern]); break;
+    }
     case 'x': case 'X': swapXY = !swapXY; Serial.printf("swap X/Y %s\n", swapXY ? "on" : "off"); break;
     case '1': flipMask ^= 0xFF00; Serial.printf("X %s\n", flipMask & 0xFF00 ? "mirrored" : "normal"); break;
     case '2': flipMask ^= 0x00FF; Serial.printf("Y %s\n", flipMask & 0x00FF ? "mirrored" : "normal"); break;
     case '+': if (periodCycles < 8 * CPU_MHZ) periodCycles += CPU_MHZ / 4; Serial.printf("%.2f us per point\n", periodCycles / (float)CPU_MHZ); break;
     case '-': if (periodCycles > CPU_MHZ / 2) periodCycles -= CPU_MHZ / 4; Serial.printf("%.2f us per point\n", periodCycles / (float)CPU_MHZ); break;
     case 'z': case 'Z': zMode = (zMode + 1) % 3; printZ(); break;
-    case '[': if (settle > 1) settle = settle - 1; printZ(); break;
+    case '[': if (settle > 0) settle = settle - 1; printZ(); break;
+    case 'o': case 'O': greedyOrder = !greedyOrder; Serial.printf("stroke order: %s\n", greedyOrder ? "nearest first" : "as drawn"); break;
     case ']': if (settle < 20) settle = settle + 1; printZ(); break;
     case '?': case 'h': help(); printZ(); break;
   }
-  if (c && strchr("xX12+-zZ[]", c)) saveSettings();   // not the game keys: flash wear
+  if (c && strchr("xX12+-zZ[]oO", c)) saveSettings();   // not the game keys: flash wear
 }
 
 static void drawTest(DisplayList &d) {
@@ -142,6 +148,14 @@ static void drawTest(DisplayList &d) {
   d.circle(0, 0, .5f);
   d.circle(.75f, .75f, .1f, 0x0F);   // top half, upper right: shows if an axis is mirrored
   d.text("XY TEST", 0, -.75f, .14f);
+}
+
+// Nine dots, each held for 150 points: the beam rests long enough for any lag
+// to die out, so the dots show where the DACs really put it. A rectangle here
+// and a skewed square in the test pattern means the error is in how the
+// signal changes (probes, cables, amplifiers), not in the levels.
+static void drawDots(DisplayList &d) {
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) d.dot(i * .9f, j * .9f, 150);
 }
 
 static void gameTask(void *) {
@@ -168,8 +182,9 @@ static void gameTask(void *) {
     int back = 1 - shown;
     uint32_t td = micros();
     dl.begin();
-    dl.settle = zMode ? settle : 0;   // without Z, dark points would only be bright dots
-    if (testPattern) drawTest(dl); else game.draw(dl);
+    dl.settle = zMode ? settle : 0;   // without Z the fixed part would only make bright dots
+    dl.greedy = greedyOrder;
+    if (testPattern == 1) drawTest(dl); else if (testPattern == 2) drawDots(dl); else game.draw(dl);
     uint32_t t2 = micros();
     if (t2 - td > tDraw) tDraw = t2 - td;
     frameLen[back] = dl.finish(frames[back], DisplayList::MAX_OUT);

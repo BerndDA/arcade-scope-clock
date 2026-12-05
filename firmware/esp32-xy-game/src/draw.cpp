@@ -34,7 +34,14 @@ void DisplayList::strokeEnd() {
   if (strokes[nstrokes].len) nstrokes++;
 }
 
+// Moves a shape onto the DAC grid. A shape that moves by fractions of a step
+// would round differently every frame and change its outline (it wobbles);
+// on the grid it keeps exactly the same points and moves in whole steps.
+static inline float snap(float v) { return roundf(v * 120) / 120; }
+
 void DisplayList::line(float x1, float y1, float x2, float y2) {
+  float dx = snap(x1) - x1, dy = snap(y1) - y1;
+  x1 += dx; y1 += dy; x2 += dx; y2 += dy;
   int n = (int)ceilf(hypotf(x2 - x1, y2 - y1) / step);
   if (n < 1) n = 1;
   strokeBegin();
@@ -42,10 +49,17 @@ void DisplayList::line(float x1, float y1, float x2, float y2) {
   strokeEnd();
 }
 
+void DisplayList::dot(float x, float y, int n) {
+  strokeBegin();
+  for (int i = 0; i < n; i++) point(x, y);
+  strokeEnd();
+}
+
 // Octant 0 starts at the leftmost point and runs clockwise over the top, as on
 // the clock (the beam sits at (-cos φ, sin φ)). 0x0F is the top half.
 void DisplayList::ellipse(float cx, float cy, float rx, float ry, uint8_t mask) {
   if (!mask) return;
+  cx = snap(cx); cy = snap(cy);
   // Start at an unlit octant so every lit run is one stroke.
   int first = 0;
   if (mask != 0xFF) while (mask >> first & 1) first++;
@@ -97,26 +111,36 @@ int DisplayList::finish(BeamPoint *out, int max) {
   static bool used[MAX_STROKES];
   memset(used, 0, sizeof used);
   int n = 0, bx = 128, by = 128;
+  // The pass repeats, so the beam comes to the first stroke from the end of the
+  // last one (known up front only in drawing order).
+  if (!greedy && nstrokes) { XYPoint e = pts[strokes[nstrokes - 1].start + strokes[nstrokes - 1].len - 1]; bx = e >> 8; by = e & 255; }
   auto dist = [&](XYPoint p) { int dx = (p >> 8) - bx, dy = (p & 255) - by; return dx * dx + dy * dy; };
   for (int done = 0; done < nstrokes; done++) {
-    // Greedy: the nearest stroke end to where the beam is now.
-    int best = -1, bd = 1 << 30; bool rev = false;
-    for (int i = 0; i < nstrokes; i++) {
-      if (used[i]) continue;
-      const Stroke &s = strokes[i];
-      int da = dist(pts[s.start]), db = dist(pts[s.start + s.len - 1]);
-      if (da < bd) { bd = da; best = i; rev = false; }
-      if (db < bd) { bd = db; best = i; rev = true; }
-    }
-    used[best] = true;
+    // The next stroke: in drawing order, or (greedy) the one that starts nearest
+    // to the beam. Greedy jumps are shorter, but the order changes whenever
+    // something moves; since the beam lags after a jump, every shape then lands
+    // a little differently each frame and the picture jumps. Strokes are always
+    // drawn forwards for the same reason.
+    int best = done, bd;
+    if (greedy) {
+      bd = 1 << 30;
+      for (int i = 0; i < nstrokes; i++) {
+        if (used[i]) continue;
+        int da = dist(pts[strokes[i].start]);
+        if (da < bd) { bd = da; best = i; }
+      }
+      used[best] = true;
+    } else bd = dist(pts[strokes[best].start]);
     const Stroke &s = strokes[best];
-    if (n + s.len + 2 * dwell + settle > max) break;
-    // Blank the jump and let the DAC settle at the stroke start. A jump of a
-    // DAC step or two (strokes that touch) stays lit.
-    XYPoint first = pts[rev ? s.start + s.len - 1 : s.start];
-    if (settle && (done == 0 || bd > 8)) for (int k = 0; k < settle; k++) out[n++] = first | BEAM_DARK;
+    // Dark points while the beam travels and settles, more for longer jumps.
+    // A jump of a DAC step or two (strokes that touch) gets none.
+    int ns = 0;
+    if (done == 0 || bd > 8) ns = settle + (int)(sqrtf((float)bd) / settleStep);
+    if (n + s.len + 2 * dwell + ns > max) break;
+    XYPoint first = pts[s.start];
+    for (int k = 0; k < ns; k++) out[n++] = first | BEAM_DARK;
     for (int j = 0; j < s.len; j++) {
-      XYPoint p = pts[rev ? s.start + s.len - 1 - j : s.start + j];
+      XYPoint p = pts[s.start + j];
       int rep = (j == 0 || j == s.len - 1) ? 1 + dwell : 1;
       while (rep--) out[n++] = p;
       bx = p >> 8; by = p & 255;

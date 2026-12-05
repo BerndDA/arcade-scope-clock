@@ -21,13 +21,17 @@ public:
   void ellipse(float cx, float cy, float rx, float ry, uint8_t mask = 0xFF);
   void circle(float cx, float cy, float r, uint8_t mask = 0xFF) { ellipse(cx, cy, r, r, mask); }
   void text(const char *s, float x, float y, float h);
+  // The beam held on one point for n points' time (a bright dot)
+  void dot(float x, float y, int n);
   // Orders the strokes into out[] and returns the number of points.
   int finish(BeamPoint *out, int max);
   static const int MAX_OUT = 6000;   // a game frame is about 1300 points
 
   float step = 0.012f;   // point spacing (about 1.5 DAC steps)
   int dwell = 2;         // extra points at the ends of each stroke, sharpens corners
-  int settle = 0;        // dark points at the start of a stroke after a jump (Z blanking), 0 = no blanking
+  int settle = 0;        // dark points at the start of a stroke after a jump (Z blanking)
+  int settleStep = 24;   // plus one per this many DAC steps of jump: the DACs and the scope lag
+  bool greedy = false;   // false: strokes in drawing order, the same every frame (no jumping)
 
 private:
   static const int MAX_PTS = 6000, MAX_STROKES = 600;
