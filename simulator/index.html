@@ -11,7 +11,21 @@
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
     font: 13px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
   #app { display: flex; height: 100%; }
-  #stage { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; }
+  #stage { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 24px; }
+  #topbar, #bottombar { width: 100%; max-width: 860px; flex: none; }
+  #topbar h1 { margin: 0 0 8px; }
+  #topbar h1 .sub { font-weight: 400; font-size: 13px; margin-left: 6px; }
+  #topbar .hint { margin-top: 6px; }
+  #screenArea { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #bottombar { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  #bottombar .segs { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; }
+  #bottombar { gap: 6px; }
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; width: min(640px, 92vw); }
+  dialog::backdrop { background: #0008; }
+  dialog pre { max-height: 65vh; margin: 8px 0 0; }
+  .dlhead { display: flex; align-items: center; gap: 12px; }
+  .dlhead .hint { flex: 1; margin: 0; }
+  .dlhead .chk, .dlhead button { margin: 0; }
   #bezel { padding: 18px; background: linear-gradient(#2b2f2d, #1a1d1c); border-radius: 18px;
     box-shadow: 0 1px 0 #3a3f3c inset, 0 24px 60px #000a; }
   #bezel.tube { border-radius: 50%; padding: 22px; background: radial-gradient(circle at 35% 30%, #3a3e3c, #151716 70%); }
@@ -19,24 +33,35 @@
   #bezel.tube #screen { border-radius: 50%; }
   #screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   #caption { color: var(--dim); font-size: 12px; letter-spacing: .04em; text-align: center; }
-  #panel { width: 310px; flex: none; background: var(--panel); border-left: 1px solid var(--line); padding: 18px 18px 40px; overflow-y: auto; }
+  #panel { width: 340px; flex: none; background: var(--panel); border-left: 1px solid var(--line); padding: 14px 18px 16px; overflow-y: auto; }
   h1 { font-size: 16px; margin: 0 0 4px; color: #e8f0ea; }
   .sub { color: var(--dim); margin: 0 0 14px; }
-  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 18px 0 8px; font-weight: 600; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 16px 0 6px; font-weight: 600; }
   .seg { display: flex; flex-wrap: wrap; gap: 4px; }
   .seg button { flex: 1 1 auto; background: #1c221f; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; cursor: pointer; font: inherit; }
   .seg button:hover { border-color: #3c4842; }
+  .seg.tight button { padding: 6px 5px; }
   .seg button.on { background: #1f3a2a; border-color: #3f7a55; color: #e6ffee; }
   input[type=text] { width: 100%; background: #1c221f; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; font: inherit; }
   select { width: 100%; background: #1c221f; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; font: inherit; }
-  .row { display: grid; grid-template-columns: 1fr auto; align-items: baseline; margin: 8px 0 2px; }
+  .row { display: grid; grid-template-columns: 118px 1fr 50px; gap: 8px; align-items: center; margin: 3px 0; }
+  .row .val { text-align: right; }
   .row .val { color: var(--acc); font-variant-numeric: tabular-nums; font-size: 12px; }
-  input[type=range] { width: 100%; accent-color: #4fc077; margin: 2px 0 0; }
+  input[type=range] { width: 100%; accent-color: #4fc077; margin: 0; }
   label.chk { display: flex; gap: 8px; align-items: center; margin: 6px 0; cursor: pointer; }
   .hint { color: var(--dim); font-size: 12px; margin: 2px 0 0; }
-  #budget { height: 6px; background: #1c221f; border-radius: 3px; overflow: hidden; margin: 6px 0 4px; }
-  #budget div { height: 100%; width: 0; background: #4fc077; transition: width .2s; }
-  #budget.over div { background: #e0a040; }
+  #budget { display: inline-block; width: 120px; height: 6px; background: #1c221f; border-radius: 3px; overflow: hidden; vertical-align: middle; }
+  #budget span { display: block; }
+  #budgetBox { display: flex; align-items: center; gap: 10px; background: none; color: var(--dim); border: 1px solid transparent; border-radius: 6px; padding: 3px 8px; cursor: pointer; font: inherit; font-size: 12px; }
+  #budgetBox:hover { border-color: var(--line); color: var(--text); }
+  #budgetBox b { color: var(--text); }
+  #stats { display: inline-block; min-width: 25em; text-align: left; font-variant-numeric: tabular-nums; white-space: pre; }
+  #speed { width: auto; }
+  .info { color: var(--dim); cursor: help; font-weight: 400; font-size: 12px; margin-left: 4px; text-transform: none; letter-spacing: 0; outline: none; }
+  .info:hover, .info:focus { color: var(--acc); }
+  #tip { position: fixed; z-index: 10; max-width: 280px; background: #1f2622; color: var(--text); border: 1px solid #3c4842; border-radius: 6px; padding: 7px 9px; font-size: 12px; line-height: 1.4; box-shadow: 0 8px 24px #000a; pointer-events: none; }
+  #budget span { height: 100%; width: 0; background: #4fc077; transition: width .2s; }
+  #budget.over span { background: #e0a040; }
   #stats { font-variant-numeric: tabular-nums; }
   details { margin-top: 14px; }
   summary { cursor: pointer; color: var(--dim); }
@@ -46,41 +71,56 @@
   .filebtn:hover { border-color: #3c4842; }
   #sndOn.on { background: #1f3a2a; border-color: #3f7a55; }
   button.small { background: #1c221f; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; cursor: pointer; font: inherit; font-size: 12px; margin-top: 6px; }
-  @media (max-width: 800px) { #app { flex-direction: column; height: auto; } #panel { width: auto; border-left: 0; border-top: 1px solid var(--line); } #stage { min-height: 70vh; } }
+  @media (max-width: 800px) { #app { flex-direction: column; height: auto; } #panel { width: auto; border-left: 0; border-top: 1px solid var(--line); } #stage { min-height: 90vh; } }
 </style>
 </head>
 <body>
 <div id="app">
   <main id="stage">
-    <div id="bezel"><div id="screen"><canvas id="gl"></canvas><canvas id="overlay"></canvas></div></div>
-    <div id="caption"></div>
+    <header id="topbar">
+      <h1>Arcade Scope Clock <span class="sub">display simulator</span> <span class="info" tabindex="0" data-tip="Every shape is one orbit of the circle generator's sine/cosine pair, scaled and placed by the DACs and cut into arcs by octant blanking.">ⓘ</span></h1>
+      <div class="seg" id="scene">
+        <button data-v="digital">Digital</button><button data-v="analog">Analog</button><button data-v="game">Game</button><button data-v="runner">Jump &amp; run</button><button data-v="diver">3D tunnel</button><button data-v="test">Test pattern</button><button data-v="font">Font</button><button data-v="sound">Sound</button>
+      </div>
+      <p class="hint" id="runnerhelp" hidden><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to run, <kbd>Space</kbd> or <kbd>↑</kbd> to jump (hold for higher). Stomp the sparks, grab the rings, reach the spinning exit. The levels are ASCII maps in the <code>LEVELS</code> list, easy to edit.</p>
+      <div id="fonthelp" hidden>
+        <div class="seg" id="fontMode" style="margin-top:8px"><button data-v="one">One by one</button><button data-v="all">All</button><button data-v="text">Text</button></div>
+        <div class="seg" id="fontStepRow" style="margin-top:6px"><button id="fontPrev">◀ prev</button><button id="fontPlay">❚❚ pause</button><button id="fontNext">next ▶</button></div>
+        <label class="chk" id="fontGuidesRow"><input type="checkbox" id="fontGuides" checked> Guides: descender, baseline, x-height, capitals</label>
+        <div id="fontTextRow" style="margin-top:6px"><input type="text" id="fontText" spellcheck="false"></div>
+        <p class="hint" id="fontInfo"></p>
+        <p class="hint"><kbd>←</kbd><kbd>→</kbd> step, <kbd>Space</kbd> loop or pause, or type a character to jump to it. The glyphs are the <code>FONT</code> table in <code>js/display.js</code>: lines and octant-masked ellipses in a cell 1 wide and 2 high.</p>
+      </div>
+      <p class="hint" id="diverhelp" hidden><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to steer around the tunnel wall, <kbd>Space</kbd> to start. Fly through the gaps in the gates and grab the spinning cubes. Every ring is one orbit; a gate is a ring with octant blanking, and the 8 lanes are the 8 octants.</p>
+      <p class="hint" id="gamehelp" hidden><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to move the turret, <kbd>Space</kbd> to fire. A gamepad works too. Keep the rocks off the core: each shield segment is one octant of its circle.</p>
+    </header>
+    <div id="screenArea"><div id="bezel"><div id="screen"><canvas id="gl"></canvas><canvas id="overlay"></canvas></div></div></div>
+    <footer id="bottombar">
+      <div class="segs">
+        <div class="seg" id="display"><button data-v="scope">Oscilloscope (XY)</button><button data-v="tube">DG7-32 tube</button></div>
+        <div class="seg" id="phos"><button data-v="green">Green</button><button data-v="blue">Blue</button><button data-v="amber">Amber</button><button data-v="white">White</button></div>
+        <div class="seg"><select id="speed">
+          <option value="1">Real time</option>
+          <option value="0.1">Slow motion ×1/10</option>
+          <option value="0.01">Slow motion ×1/100</option>
+          <option value="0.001">Slow motion ×1/1,000</option>
+          <option value="0.0001">Slow motion ×1/10,000</option>
+          <option value="0.00001">Slow motion ×1/100,000</option>
+        </select><span class="info" tabindex="0" data-tip="Slow motion shows the beam tracing the display list, orbit by orbit. At ×1/100,000 one orbit takes about 3 s.">ⓘ</span></div>
+      </div>
+      <button id="budgetBox" title="Click for the display list (DAC codes)">
+        <span id="budget"><span></span></span><span id="stats"></span>
+      </button>
+      <div id="caption"></div>
+    </footer>
   </main>
   <aside id="panel">
-    <h1>Arcade Scope Clock</h1>
-    <p class="sub">Display simulator. Every shape is one orbit of the circle generator's sine/cosine pair, scaled and placed by the DACs and cut into arcs by octant blanking.</p>
-
-    <h2>Show</h2>
-    <div class="seg" id="scene">
-      <button data-v="digital">Digital</button><button data-v="analog">Analog</button><button data-v="game">Game</button><button data-v="runner">Jump &amp; run</button><button data-v="diver">3D tunnel</button><button data-v="test">Test pattern</button><button data-v="font">Font</button><button data-v="sound">Sound</button>
-    </div>
-    <p class="hint" id="runnerhelp" hidden><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to run, <kbd>Space</kbd> or <kbd>↑</kbd> to jump (hold for higher). Stomp the sparks, grab the rings, reach the spinning exit. The levels are ASCII maps in the <code>LEVELS</code> list, easy to edit.</p>
-    <div id="fonthelp" hidden>
-      <div class="seg" id="fontMode" style="margin-top:8px"><button data-v="one">One by one</button><button data-v="all">All</button><button data-v="text">Text</button></div>
-      <div class="seg" id="fontStepRow" style="margin-top:6px"><button id="fontPrev">◀ prev</button><button id="fontPlay">❚❚ pause</button><button id="fontNext">next ▶</button></div>
-      <label class="chk" id="fontGuidesRow"><input type="checkbox" id="fontGuides" checked> Guides: descender, baseline, x-height, capitals</label>
-      <div id="fontTextRow" style="margin-top:6px"><input type="text" id="fontText" spellcheck="false"></div>
-      <p class="hint" id="fontInfo"></p>
-      <p class="hint"><kbd>←</kbd><kbd>→</kbd> step, <kbd>Space</kbd> loop or pause, or type a character to jump to it. The glyphs are the <code>FONT</code> table in <code>js/display.js</code>: lines and octant-masked ellipses in a cell 1 wide and 2 high.</p>
-    </div>
-    <p class="hint" id="diverhelp" hidden><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to steer around the tunnel wall, <kbd>Space</kbd> to start. Fly through the gaps in the gates and grab the spinning cubes. Every ring is one orbit; a gate is a ring with octant blanking, and the 8 lanes are the 8 octants.</p>
-    <p class="hint" id="gamehelp" hidden><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to move the turret, <kbd>Space</kbd> to fire. A gamepad works too. Keep the rocks off the core: each shield segment is one octant of its circle.</p>
-
-    <h2>Sound (SID)</h2>
-    <div class="seg"><button id="sndOn">Enable sound</button></div>
-    <div class="seg" id="chip" style="margin-top:6px"><button data-v="6581">6581</button><button data-v="8580">8580</button></div>
+    <h2 style="margin-top:0">Sound (SID) <span class="info" tabindex="0" data-tip="The SID board is write-only and the Pico's ADC pins carry the SID link, so the clock can't listen to its own output. The Sound scene draws only what the firmware knows: the registers it wrote and an envelope model.">ⓘ</span></h2>
+    <div style="display:flex; gap:4px"><div class="seg" style="flex:1"><button id="sndOn">Enable sound</button></div>
+      <div class="seg" id="chip"><button data-v="6581">6581</button><button data-v="8580">8580</button></div></div>
     <div id="sndSliders"></div>
-    <div class="seg" style="margin-top:8px">
-      <button data-snd="demo">Demo tune</button><button data-snd="q1">Quarter chime</button><button data-snd="hour">Hour chime</button><button data-snd="stop">Stop</button>
+    <div class="seg tight" style="margin-top:4px">
+      <button data-snd="demo">Demo</button><button data-snd="q1">Quarter chime</button><button data-snd="hour">Hour chime</button><button data-snd="stop">Stop</button>
     </div>
     <label class="filebtn">Load a .sid file…<input type="file" accept=".sid,.psid" id="sidfile" hidden></label>
     <span class="hint"> or drop one on the page</span>
@@ -88,24 +128,6 @@
     <p class="hint" id="sidInfo"></p>
     <label class="chk"><input type="checkbox" id="chimeQ" checked> Westminster chime every quarter hour</label>
     <label class="chk"><input type="checkbox" id="gameSnd" checked> Game sounds</label>
-    <p class="hint">The SID board is write-only and the Pico's ADC pins carry the SID link, so the clock can't listen to its own output. The Sound scene draws only what the firmware knows: the registers it wrote and an envelope model.</p>
-
-    <h2>Display</h2>
-    <div class="seg" id="display">
-      <button data-v="scope">Oscilloscope (XY)</button><button data-v="tube">DG7-32 tube</button>
-    </div>
-    <div class="seg" id="phos" style="margin-top:6px"><button data-v="green">Green</button><button data-v="blue">Blue</button><button data-v="amber">Amber</button><button data-v="white">White</button></div>
-
-    <h2>Time</h2>
-    <select id="speed">
-      <option value="1">Real time</option>
-      <option value="0.1">Slow motion ×1/10</option>
-      <option value="0.01">Slow motion ×1/100</option>
-      <option value="0.001">Slow motion ×1/1,000</option>
-      <option value="0.0001">Slow motion ×1/10,000</option>
-      <option value="0.00001">Slow motion ×1/100,000 (one orbit ≈ 3 s)</option>
-    </select>
-    <p class="hint">Slow motion shows the beam tracing the display list, orbit by orbit.</p>
 
     <h2>Picture</h2>
     <div id="pictureSliders"></div>
@@ -115,19 +137,23 @@
     <button class="small" id="resetHw">Reset to a calibrated board</button>
 
     <h2>Options</h2>
-    <label class="chk"><input type="checkbox" id="drift" checked> Burn-in drift (picture wanders slowly)</label>
+    <label class="chk"><input type="checkbox" id="drift" checked> Burn-in drift (the picture wanders slowly)</label>
     <label class="chk"><input type="checkbox" id="h12"> 12-hour clock</label>
 
-    <h2>Orbit budget</h2>
-    <div id="budget"><div></div></div>
-    <div id="stats"></div>
-
-    <details id="dldetails">
-      <summary>Display list (DAC codes)</summary>
-      <pre id="dlist"></pre>
-    </details>
   </aside>
 </div>
+
+<div id="tip" hidden></div>
+
+<dialog id="dlDialog">
+  <div class="dlhead">
+    <b>Display list</b><span class="hint" id="dlSummary"></span>
+    <label class="chk"><input type="checkbox" id="dlFreeze"> Freeze</label>
+    <button class="small" id="dlClose">Close</button>
+  </div>
+  <p class="hint">One row per shape, as core 0 would send it: Y source from the mux, DAC8812 sizes, MCP4922 position, octant mask, orbits.</p>
+  <pre id="dlist"></pre>
+</dialog>
 
 <!-- Load order matters: later files use names from earlier ones. -->
 <script src="js/sid-worklet.js"></script>

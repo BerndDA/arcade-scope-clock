@@ -31,7 +31,7 @@ function saveHash() {
   if (h !== lastHash) { lastHash = h; history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); }
 }
 addEventListener('hashchange', () => location.reload());   // a pasted link in the same tab
-for (const ev of ['input', 'change', 'click']) document.getElementById('panel').addEventListener(ev, () => setTimeout(saveHash, 0));
+for (const ev of ['input', 'change', 'click']) document.getElementById('app').addEventListener(ev, () => setTimeout(saveHash, 0));
 document.getElementById('speed').value = String(S.speed);
 document.getElementById('drift').checked = S.drift;
 document.getElementById('h12').checked = S.h12;
@@ -44,7 +44,7 @@ document.getElementById('diverhelp').hidden = S.scene !== 'diver';
 const SLIDERS = {
   pictureSliders: [
     { k: 'bright', label: 'Brightness', min: .2, max: 3, step: .01, fmt: v => v.toFixed(2) },
-    { k: 'focus', label: 'Focus (spot size)', min: .5, max: 4, step: .05, fmt: v => v.toFixed(2) },
+    { k: 'focus', label: 'Focus', hint: 'Spot size.', min: .5, max: 4, step: .05, fmt: v => v.toFixed(2) },
     { k: 'bloom', label: 'Glow', min: 0, max: 2, step: .01, fmt: v => v.toFixed(2) },
     { k: 'persist', label: 'Persistence', min: .002, max: 2, log: true, fmt: v => v < 1 ? (v * 1000).toFixed(v < .01 ? 1 : 0) + ' ms' : v.toFixed(2) + ' s',
       hint: 'In real time: how long moving things leave a trail. In slow motion: phosphor decay in simulated time.' },
@@ -53,12 +53,12 @@ const SLIDERS = {
     { k: 'vol', label: 'Volume', min: 0, max: 1, step: .01, fmt: v => Math.round(v * 100) + ' %' },
   ],
   hwSliders: [
-    { k: 'quad', label: 'Sine/cosine phase error', min: -15, max: 15, step: .1, fmt: v => v.toFixed(1) + '°',
-      hint: 'Filter trimmers off: circles become tilted ellipses.' },
-    { k: 'dxy', label: 'X/Y channel phase error', min: -15, max: 15, step: .1, fmt: v => v.toFixed(1) + '°',
-      hint: 'Output stage or scope: lines open into thin ellipses (build-order step 4).' },
+    { k: 'quad', label: 'Sin/cos phase', min: -15, max: 15, step: .1, fmt: v => v.toFixed(1) + '°',
+      hint: 'Sine/cosine phase error. Filter trimmers off: circles become tilted ellipses.' },
+    { k: 'dxy', label: 'X/Y phase', min: -15, max: 15, step: .1, fmt: v => v.toFixed(1) + '°',
+      hint: 'X/Y channel phase error. Output stage or scope: lines open into thin ellipses (build-order step 4).' },
     { k: 'h3db', label: 'Third harmonic', min: -70, max: -15, step: 1, fmt: v => v + ' dB', hint: 'Design: about −44 dB. Higher makes circles lumpy.' },
-    { k: 'blank', label: 'Blanking timing offset', min: -22.5, max: 22.5, step: .5, fmt: v => v.toFixed(1) + '°', hint: 'Arcs rotate against their shapes.' },
+    { k: 'blank', label: 'Blanking offset', min: -22.5, max: 22.5, step: .5, fmt: v => v.toFixed(1) + '°', hint: 'Blanking timing offset: arcs rotate against their shapes.' },
     { k: 'leak', label: 'Blanking leakage', min: 0, max: .3, step: .005, fmt: v => (v * 100).toFixed(1) + ' %', hint: 'Shows the blanked beam: retrace and jumps between shapes.' },
   ],
 };
@@ -67,7 +67,8 @@ for (const [box, specs] of Object.entries(SLIDERS)) {
   const host = document.getElementById(box);
   for (const sp of specs) {
     const row = document.createElement('div');
-    row.innerHTML = `<div class="row"><span>${sp.label}</span><span class="val"></span></div><input type="range">${sp.hint ? `<p class="hint">${sp.hint}</p>` : ''}`;
+    row.className = 'row';
+    row.innerHTML = `<span>${sp.label}${sp.hint ? `<span class="info" tabindex="0" data-tip="${sp.hint.replace(/"/g, '&quot;')}">ⓘ</span>` : ''}</span><input type="range"><span class="val"></span>`;
     const inp = row.querySelector('input'), val = row.querySelector('.val');
     if (sp.log) { inp.min = 0; inp.max = 1000; inp.step = 1; } else { inp.min = sp.min; inp.max = sp.max; inp.step = sp.step; }
     const toVal = x => sp.log ? sp.min * Math.pow(sp.max / sp.min, x / 1000) : +x;
@@ -108,3 +109,18 @@ document.getElementById('drift').onchange = e => S.drift = e.target.checked;
 document.getElementById('h12').onchange = e => S.h12 = e.target.checked;
 document.getElementById('chimeQ').onchange = e => S.chimeQ = e.target.checked;
 document.getElementById('gameSnd').onchange = e => S.gameSnd = e.target.checked;
+
+// ⓘ tips: hover, keyboard focus or tap; one shared bubble, kept inside the window
+const tipEl = document.getElementById('tip');
+function showTip(el) {
+  tipEl.textContent = el.dataset.tip; tipEl.hidden = false;
+  const r = el.getBoundingClientRect(), t = tipEl.getBoundingClientRect();
+  const x = Math.max(8, Math.min(innerWidth - t.width - 8, r.left + r.width / 2 - t.width / 2));
+  const y = r.top - t.height - 8 > 8 ? r.top - t.height - 8 : r.bottom + 8;
+  tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px';
+}
+const hideTip = () => { tipEl.hidden = true; };
+document.addEventListener('mouseover', e => { const el = e.target.closest('.info'); if (el) showTip(el); });
+document.addEventListener('mouseout', e => { if (e.target.closest('.info') && document.activeElement !== e.target.closest('.info')) hideTip(); });
+document.addEventListener('focusin', e => { const el = e.target.closest('.info'); if (el) showTip(el); });
+document.addEventListener('focusout', e => { if (e.target.closest('.info')) hideTip(); });

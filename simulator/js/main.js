@@ -53,7 +53,40 @@ function buildFrame(dt) {
 // ---------------------------------------------------------------------------
 // Main loop
 // ---------------------------------------------------------------------------
-const statsEl = document.getElementById('stats'), budgetEl = document.getElementById('budget'), dlEl = document.getElementById('dlist'), dlDetails = document.getElementById('dldetails');
+const statsEl = document.getElementById('stats'), budgetEl = document.getElementById('budget'), dlEl = document.getElementById('dlist');
+const dlDialog = document.getElementById('dlDialog'), dlFreeze = document.getElementById('dlFreeze');
+document.getElementById('dlClose').onclick = () => dlDialog.close();
+dlDialog.addEventListener('click', e => { if (e.target === dlDialog) dlDialog.close(); });   // click on the backdrop
+
+// The display list in its own window, updated live. If the browser blocks the window, an in-page dialog instead.
+let dlWin = null;
+const DL_HEAD = 'One row per shape, as core 0 would send it: Y source from the mux, DAC8812 sizes, MCP4922 position, octant mask, orbits.';
+function openDisplayList() {
+  if (dlWin && !dlWin.closed) { dlWin.focus(); return; }
+  const w = window.open('', 'scope-clock-dac-codes', 'popup,width=600,height=760');
+  if (!w) { dlFreeze.checked = false; dlDialog.showModal(); statT = 0; return; }
+  w.document.open();
+  w.document.write(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Display list (DAC codes)</title><style>
+    html, body { margin: 0; height: 100%; background: #141816; color: #cfd8d2; font: 13px/1.45 ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    body { display: flex; flex-direction: column; padding: 12px 14px; box-sizing: border-box; gap: 6px; }
+    header { display: flex; align-items: center; gap: 12px; } header span { flex: 1; color: #7f8c84; }
+    p { margin: 0; color: #7f8c84; font-size: 12px; }
+    pre { flex: 1; margin: 4px 0 0; overflow: auto; font: 12px/1.35 ui-monospace, Menlo, monospace; color: #a9c4b2; background: #0e1110; border: 1px solid #232a26; border-radius: 6px; padding: 8px; }
+    label { cursor: pointer; }
+  </style></head><body>
+    <header><b>Display list</b><span id="dlSummary"></span><label><input type="checkbox" id="dlFreeze"> Freeze</label></header>
+    <p>${DL_HEAD}</p><pre id="dlist"></pre></body></html>`);
+  w.document.close();
+  dlWin = w; statT = 0;
+}
+addEventListener('pagehide', () => { if (dlWin && !dlWin.closed) dlWin.close(); });   // it can't update without this page
+document.getElementById('budgetBox').onclick = openDisplayList;
+function dlTarget() {
+  if (dlWin && !dlWin.closed) { const d = dlWin.document; return { summary: d.getElementById('dlSummary'), list: d.getElementById('dlist'), freeze: d.getElementById('dlFreeze') }; }
+  if (dlDialog.open) return { summary: document.getElementById('dlSummary'), list: dlEl, freeze: dlFreeze };
+  return null;
+}
+const fig = (v, n) => String(v).padStart(n, '\u2007');   // figure spaces: as wide as a digit, so the text doesn't jump
 let lastT = performance.now(), statT = 0, lastDL = null;
 const MUXN = ['cos ', 'sin ', '-sin', '0 V '];
 const hex = (v, n) => v.toString(16).toUpperCase().padStart(n, '0');
@@ -91,12 +124,14 @@ function frame(now) {
     const o = lastDL.orbits, pct = o / ORBITS_PER_FRAME * 100;
     budgetEl.firstElementChild.style.width = Math.min(100, pct) + '%';
     budgetEl.classList.toggle('over', o > ORBITS_PER_FRAME);
-    statsEl.innerHTML = `${lastDL.items.length} shapes · <b>${o}</b> of ${ORBITS_PER_FRAME} orbits (${pct.toFixed(0)} %)<br>` +
-      `Refresh ${(1 / lastDL.frameS).toFixed(1)} Hz` + (o > ORBITS_PER_FRAME ? ' · over budget: the frame stretches and flickers' : ' · 50 Hz frame, beam blanked for the rest');
-    if (dlDetails.open) {
+    statsEl.innerHTML = `${fig(lastDL.items.length, 3)} shapes · <b>${fig(o, 3)}</b> / ${ORBITS_PER_FRAME} orbits · ${fig((1 / lastDL.frameS).toFixed(1), 4)} Hz · DAC codes…`;
+    document.getElementById('budgetBox').title = (o > ORBITS_PER_FRAME ? 'Over budget: the frame stretches past 20 ms and flickers. ' : '') + 'Click for the display list (DAC codes)';
+    const tg = dlTarget();
+    if (tg && !tg.freeze.checked) {
+      tg.summary.textContent = `${lastDL.items.length} shapes, ${o} orbits`;
       const rows = lastDL.items.slice(0, 400).map((it, i) =>
         `${String(i).padStart(3)}  ${MUXN[it.mux]}  ${hex(it.sx, 4)}  ${hex(it.sy, 4)}  ${hex(it.px, 3)}  ${hex(it.py, 3)}  ${hex(it.mask, 2)}  ${it.orbits}`);
-      dlEl.textContent = '  #  Y     sizeX sizeY posX posY mask n\n' + rows.join('\n') + (lastDL.items.length > 400 ? '\n…' : '');
+      tg.list.textContent = '  #  Y     sizeX sizeY posX posY mask n\n' + rows.join('\n') + (lastDL.items.length > 400 ? '\n…' : '');
     }
   }
   requestAnimationFrame(frame);
