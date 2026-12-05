@@ -12,6 +12,10 @@ Turns a Hardkernel ODROID-GO (the ESP32 handheld) into a Bluetooth LE gamepad, "
 
 The blue LED blinks while it waits for a connection and stays on once connected. The display stays dark and the speaker silent, which saves the battery. The battery level is reported to the host every 30 s.
 
+**Connection:** the pad transmits at +9 dBm, the ESP32's maximum. At the library's default power the link to a Mac dropped every few minutes (supervision timeout). macOS sometimes switches to a 15 ms interval with a peripheral latency of 22, which makes the pad feel sluggish, so the pad then asks once for 30-45 ms with latency 0. Asking more often made macOS drop the connection.
+
+The display stays off on purpose: drawing on it from the same loop made the connection sluggish and unstable.
+
 ## Build and flash
 
 Needs [PlatformIO](https://platformio.org/): the VS Code extension, or `brew install platformio` for the command line.

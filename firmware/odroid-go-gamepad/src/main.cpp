@@ -14,6 +14,7 @@
 #include <Arduino.h>
 #include <BleGamepad.h>
 #include <NimBLEDevice.h>
+#include <esp_wifi.h>
 
 // ODROID-GO pins (Hardkernel's odroid-go library). The buttons pull low when pressed; the d-pad is
 // two resistor ladders on ADC inputs.
@@ -75,15 +76,31 @@ Input readInput(uint32_t now) {
   return state;
 }
 
-// Ask the host for a 15 ms connection interval with no peripheral latency (Apple's limit for a
-// request like this), and log what it gives: every report waits for the next connection event.
-void tuneConnection(bool request) {
+// Connection parameters. macOS connects at 30 ms with no peripheral latency and sometimes switches
+// a few seconds later to 15 ms with a latency of 22. With that latency the pad feels sluggish, so
+// once macOS has made its change, ask once for 30-45 ms with latency 0 and a 4 s supervision
+// timeout. Asking earlier gets overwritten by macOS; asking repeatedly made it drop the connection.
+// Called every 500 ms while connected; logs every change.
+void tuneConnection(bool fresh) {
+  static bool asked;
+  static float lastInterval;
+  static int lastLatency;
+  if (fresh) { asked = false; lastInterval = 0; lastLatency = -1; }
   NimBLEServer *server = NimBLEDevice::getServer();
   if (!server || server->getConnectedCount() == 0) return;
   NimBLEConnInfo info = server->getPeerInfo(0);
-  Serial.printf("connection interval %.2f ms, latency %u, timeout %u ms\n",
-                info.getConnInterval() * 1.25f, info.getConnLatency(), info.getConnTimeout() * 10);
-  if (request) server->updateConnParams(info.getConnHandle(), 12, 12, 0, 200);
+  const float interval = info.getConnInterval() * 1.25f;
+  const int latency = info.getConnLatency();
+  if (interval != lastInterval || latency != lastLatency)
+    Serial.printf("connection interval %.2f ms, latency %d, timeout %u ms\n",
+                  interval, latency, info.getConnTimeout() * 10);
+  lastInterval = interval;
+  lastLatency = latency;
+  if (!asked && latency > 0) {               // macOS's own update has arrived
+    asked = true;
+    Serial.println("asking for 30-45 ms, latency 0");
+    server->updateConnParams(info.getConnHandle(), 24, 36, 0, 400);
+  }
 }
 
 int axis(int8_t d) { return d < 0 ? AXIS_MIN : d > 0 ? AXIS_MAX : AXIS_MID; }
@@ -137,6 +154,11 @@ void setup() {
   cfg.setAxesMin(AXIS_MIN);
   cfg.setAxesMax(AXIS_MAX);
   pad.begin(&cfg);
+  NimBLEDevice::setPower(9);                 // +9 dBm, the ESP32's maximum
+  wifi_mode_t mode;
+  const esp_err_t wifi = esp_wifi_get_mode(&mode);
+  Serial.printf("TX power %d dBm, Wi-Fi %s\n", NimBLEDevice::getPower(),
+                wifi == ESP_ERR_WIFI_NOT_INIT ? "off (not initialised)" : "ON");
   pad.setBatteryLevel(batteryPercent());
   Serial.println("ODROID-GO gamepad: advertising as \"Scope Clock Pad\"");
 }
@@ -144,8 +166,7 @@ void setup() {
 void loop() {
   static Input last;
   static bool wasConnected = false;
-  static uint32_t lastBattery = 0, connectedAt = 0;
-  static int tuneStep = 0;
+  static uint32_t lastBattery = 0, lastTune = 0;
   const uint32_t now = millis();
 
   const bool connected = pad.isConnected();
@@ -155,12 +176,13 @@ void loop() {
     wasConnected = connected;
     last = Input();
     if (connected) send(last);               // start from a neutral state
-    connectedAt = now;
-    tuneStep = 0;
+    if (connected) tuneConnection(true);
+    lastTune = now;
   }
-
-  if (connected && tuneStep == 0 && now - connectedAt > 1000) { tuneConnection(true); tuneStep = 1; }
-  if (connected && tuneStep == 1 && now - connectedAt > 4000) { tuneConnection(false); tuneStep = 2; }
+  if (connected && now - lastTune >= 500) {
+    lastTune = now;
+    tuneConnection(false);
+  }
 
   Input in = readInput(now);                 // always, so the filters stay current
   if (connected) {
