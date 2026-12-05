@@ -91,6 +91,8 @@ SPK_PITCH = 5;
 SPK_FRAME = 41;          // SID speaker, Visaton FRWS 4 ND (8 ohm): 41 mm square frame, 21 mm deep, magnet 22 mm;
 SPK_SCREWS = 32.2;       // hung under the plate by 4 M3 x 10 screws (3.2 mm holes on a 32.2 mm square) and nuts
 FONT = "Arial:style=Bold";
+LOGO_FONT = "Arial Rounded MT Bold";   // the front logo's wordmark
+LOGO_H = 24;             // front logo height
 FINGERS = 5;             // acrylic base: finger joints per wall corner
 JOINT_TAB = 20;          // acrylic base: floor tabs into the walls, wall tabs into the plate
 FIT = 0.15;              // slot clearance for tabs, on top of the kerf compensation below
@@ -210,7 +212,7 @@ module gusset(c) {
 // holes: [u, v, kind, size]  kind "round" (size = diameter) | "slot" (size = [w, h])
 function front_holes() = [[ENC_X, FRONT_Z, "round", ENC_HOLE], [LED_X, FRONT_Z, "round", LED_HOLE],
                           [SW_X, FRONT_Z, "round", SW_HOLE]];
-function front_labels() = [["ARCADE SCOPE CLOCK", NAME_X, FRONT_Z, 5.2],
+function front_labels() = [["@logo", NAME_X, FRONT_Z, LOGO_H],
                            ["SET", ENC_X, FRONT_Z - 13, 3.2], ["POWER", SW_X, FRONT_Z - 13, 3.2]];
 function right_holes() = [for (b = BNC) [b[1], BOARD_Z + b[2], "round", BNC_HOLE]];
 function right_labels() = [for (b = BNC) [b[0], b[1], BOARD_Z + b[2] + 11, 5]];
@@ -236,7 +238,28 @@ module wall_holes_2d(holes) {
                                                                h[3][1] - min(h[3][0], h[3][1]) + 0.02], center = true);
 }
 module wall_labels_2d(labels) {
-    for (l = labels) translate([l[1], l[2]]) text(l[0], size = l[3], font = FONT, halign = "center", valign = "center");
+    for (l = labels) translate([l[1], l[2]])
+        if (l[0] == "@logo") logo_2d(l[3]);
+        else text(l[0], size = l[3], font = FONT, halign = "center", valign = "center");
+}
+
+// the front logo, centred, h high: a split ring (the C of
+// Clock) with a sine wave stood upright in it as the S of Scope, the wordmark beside it. Drawn in a
+// 100-unit-high box like the SVG, origin at the ring's centre; OpenSCAD's text size is 0.727 x the
+// SVG font-size
+module logo_2d(h) {
+    R = 48; RI = 26; CUT = 6;           // ring outer / inner radius, cut away right of x = CUT
+    S = [for (i = [0 : 60]) let(u = -0.12 + 1.24 * i / 60) [-2 - 12 * sin(360 * u), 20 - 40 * i / 60]];
+    scale(h / 100) translate([-123, 0]) {                         // 123: the middle of the logo's width
+        difference() {
+            circle(R, $fn = 96);
+            circle(RI, $fn = 96);
+            translate([CUT, -R - 1]) square([R + 2, 2 * R + 2]);
+        }
+        for (i = [0 : len(S) - 2]) hull() for (p = [S[i], S[i + 1]]) translate(p) circle(4.5, $fn = 16);
+        translate([30, 10]) text("arcade", size = 25 * 0.727, spacing = 1.64, font = LOGO_FONT);
+        translate([28, -36]) text("scope clock", size = 46 * 0.727, font = LOGO_FONT);
+    }
 }
 
 // ================================================================ acrylic base (laser, black 5 mm)
