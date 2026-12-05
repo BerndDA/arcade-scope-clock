@@ -1,7 +1,8 @@
 /*
- * NMOS 6502 interpreter. Decodes by the opcode's aaabbbcc bit groups, with the
- * irregular opcodes handled one by one. Read-modify-write instructions write
- * only the final value (no dummy write), which is fine for music players.
+ * NMOS 6502 interpreter: one flat switch over all 256 opcodes, including the
+ * stable undocumented ones. Read-modify-write instructions write
+ * the old value back before the new one, as the real chip does: INC $D019
+ * acknowledges a raster interrupt that way.
  */
 #include "cpu6502.h"
 
@@ -26,8 +27,14 @@ static const uint8_t base_cycles[256] = {
 	2, 5, 2, 8, 4, 4, 6, 6, 2, 4, 2, 7, 4, 4, 7, 7, /* Fx */
 };
 
+/* c64.c includes this file and points these at its inline memory functions */
+#ifdef CPU_RD
+#define RD(a)    CPU_RD(a)
+#define WR(a, v) CPU_WR((a), (v))
+#else
 #define RD(a)    c64_read(a)
 #define WR(a, v) c64_write((a), (v))
+#endif
 
 static inline uint8_t fetch(struct cpu6502 *c)
 {
@@ -39,6 +46,15 @@ static inline uint16_t fetch16(struct cpu6502 *c)
 	uint16_t lo = fetch(c);
 
 	return lo | ((uint16_t)fetch(c) << 8);
+}
+
+/* Read for a read-modify-write: the chip writes the unmodified value back first */
+static inline uint8_t rmw_read(uint16_t addr)
+{
+	uint8_t v = RD(addr);
+
+	WR(addr, v);
+	return v;
 }
 
 static inline void setnz(struct cpu6502 *c, uint8_t v)
@@ -181,80 +197,181 @@ static uint8_t ror(struct cpu6502 *c, uint8_t v)
 	return r;
 }
 
-/* ------------------------------------------------------- addressing */
-
-enum mode {
-	M_IZX, M_ZP, M_IMM, M_ABS, M_IZY, M_ZPX, M_ABY, M_ABX, M_ZPY, M_IMP,
-};
-
-/* Group 01 and 11 modes by bbb */
-static const uint8_t mode01[8] = {M_IZX, M_ZP, M_IMM, M_ABS, M_IZY, M_ZPX, M_ABY, M_ABX};
-
-static uint16_t ea(struct cpu6502 *c, enum mode m, int *extra, bool penalty)
-{
-	uint16_t base, addr;
-	uint8_t zp;
-
-	switch (m) {
-	case M_IMM:
-		return c->pc++;
-	case M_ZP:
-		return fetch(c);
-	case M_ZPX:
-		return (uint8_t)(fetch(c) + c->x);
-	case M_ZPY:
-		return (uint8_t)(fetch(c) + c->y);
-	case M_ABS:
-		return fetch16(c);
-	case M_ABX:
-		base = fetch16(c);
-		addr = base + c->x;
-		break;
-	case M_ABY:
-		base = fetch16(c);
-		addr = base + c->y;
-		break;
-	case M_IZX:
-		zp = fetch(c) + c->x;
-		return RD(zp) | (RD((uint8_t)(zp + 1)) << 8);
-	case M_IZY:
-		zp = fetch(c);
-		base = RD(zp) | (RD((uint8_t)(zp + 1)) << 8);
-		addr = base + c->y;
-		break;
-	default:
-		return 0;
-	}
-	if (penalty && ((base ^ addr) & 0xff00)) {
-		(*extra)++;
-	}
-	return addr;
-}
-
-static void branch(struct cpu6502 *c, bool take, int *extra)
-{
-	int8_t off = (int8_t)fetch(c);
-
-	if (take) {
-		uint16_t dst = c->pc + off;
-
-		*extra += ((dst ^ c->pc) & 0xff00) ? 2 : 1;
-		c->pc = dst;
-	}
-}
-
 /* ---------------------------------------------------------- execute */
 
-int cpu_step(struct cpu6502 *c)
+/*
+ * One flat switch, one case per opcode, with the addressing inlined: on a
+ * Cortex-M4 every extra dispatch costs, and this is the hot loop.
+ */
+
+/* Addressing: set addr; the read forms add a cycle on a page crossing */
+#define PAGE(b, a) cyc += (((b) ^ (a)) >> 8) & 1
+
+#define M_IMM  addr = c->pc++
+#define M_ZP   addr = fetch(c)
+#define M_ZPX  addr = (uint8_t)(fetch(c) + c->x)
+#define M_ZPY  addr = (uint8_t)(fetch(c) + c->y)
+#define M_ABS  addr = fetch16(c)
+#define M_ABX  { uint16_t b_ = fetch16(c); addr = b_ + c->x; PAGE(b_, addr); }
+#define M_ABY  { uint16_t b_ = fetch16(c); addr = b_ + c->y; PAGE(b_, addr); }
+#define M_ABXW addr = fetch16(c) + c->x
+#define M_ABYW addr = fetch16(c) + c->y
+#define M_IZX  { uint8_t z_ = fetch(c) + c->x; addr = RD(z_) | (RD((uint8_t)(z_ + 1)) << 8); }
+#define M_IZY  { uint8_t z_ = fetch(c); uint16_t b_ = RD(z_) | (RD((uint8_t)(z_ + 1)) << 8); \
+		 addr = b_ + c->y; PAGE(b_, addr); }
+#define M_IZYW { uint8_t z_ = fetch(c); uint16_t b_ = RD(z_) | (RD((uint8_t)(z_ + 1)) << 8); \
+		 addr = b_ + c->y; }
+
+#define OP(code, mode, body) case code: M_##mode; body; break;
+#define IMP(code, body)      case code: body; break;
+
+/* Operations on addr */
+#define LDA c->a = RD(addr); setnz(c, c->a)
+#define LDX c->x = RD(addr); setnz(c, c->x)
+#define LDY c->y = RD(addr); setnz(c, c->y)
+#define LAX c->a = c->x = RD(addr); setnz(c, c->a)
+#define STA WR(addr, c->a)
+#define STX WR(addr, c->x)
+#define STY WR(addr, c->y)
+#define SAX WR(addr, c->a & c->x)
+#define ORA c->a |= RD(addr); setnz(c, c->a)
+#define AND c->a &= RD(addr); setnz(c, c->a)
+#define EOR c->a ^= RD(addr); setnz(c, c->a)
+#define ADC adc(c, RD(addr))
+#define SBC sbc(c, RD(addr))
+#define CMP cmp(c, c->a, RD(addr))
+#define CPX cmp(c, c->x, RD(addr))
+#define CPY cmp(c, c->y, RD(addr))
+#define BIT v = RD(addr); \
+	c->p = (c->p & ~(FLAG_N | FLAG_V | FLAG_Z)) | (v & (FLAG_N | FLAG_V)) | ((c->a & v) ? 0 : FLAG_Z)
+#define NOPR (void)RD(addr)
+/* Read-modify-write, with the chip's write-back of the old value */
+#define ASL WR(addr, asl(c, rmw_read(addr)))
+#define LSR WR(addr, lsr(c, rmw_read(addr)))
+#define ROL WR(addr, rol(c, rmw_read(addr)))
+#define ROR WR(addr, ror(c, rmw_read(addr)))
+#define INC v = rmw_read(addr) + 1; WR(addr, v); setnz(c, v)
+#define DEC v = rmw_read(addr) - 1; WR(addr, v); setnz(c, v)
+#define SLO v = asl(c, rmw_read(addr)); WR(addr, v); c->a |= v; setnz(c, c->a)
+#define RLA v = rol(c, rmw_read(addr)); WR(addr, v); c->a &= v; setnz(c, c->a)
+#define SRE v = lsr(c, rmw_read(addr)); WR(addr, v); c->a ^= v; setnz(c, c->a)
+#define RRA v = ror(c, rmw_read(addr)); WR(addr, v); adc(c, v)
+#define DCP v = rmw_read(addr) - 1; WR(addr, v); cmp(c, c->a, v)
+#define ISC v = rmw_read(addr) + 1; WR(addr, v); sbc(c, v)
+/* Unstable stores: value AND (high byte of the address + 1) */
+#define HI1 ((addr >> 8) + 1)
+#define SHA WR(addr, c->a & c->x & HI1)
+#define SHX WR(addr, c->x & HI1)
+#define SHY WR(addr, c->y & HI1)
+#define TAS c->sp = c->a & c->x; WR(addr, c->sp & HI1)
+#define LAS c->a = c->x = c->sp = RD(addr) & c->sp; setnz(c, c->a)
+
+#define BRANCH(cond) { int8_t off_ = (int8_t)fetch(c); \
+	if (cond) { uint16_t d_ = c->pc + off_; cyc += 1 + (((d_ ^ c->pc) >> 8) & 1); c->pc = d_; } }
+
+/* c64.c builds an always-inlined copy for its run loops; see there */
+#ifndef CPU_STEP_NAME
+#define CPU_STEP_NAME cpu_step
+#define CPU_STEP_ATTR
+#endif
+
+CPU_STEP_ATTR int CPU_STEP_NAME(struct cpu6502 *c)
 {
 	uint8_t op = fetch(c);
-	uint8_t aaa = op >> 5, bbb = (op >> 2) & 7, cc = op & 3;
-	int extra = 0;
+	int cyc = base_cycles[op];
 	uint16_t addr;
 	uint8_t v;
 
-	/* Irregular opcodes first */
 	switch (op) {
+	/* Loads and stores */
+	OP(0xa9, IMM, LDA) OP(0xa5, ZP, LDA) OP(0xb5, ZPX, LDA) OP(0xad, ABS, LDA)
+	OP(0xbd, ABX, LDA) OP(0xb9, ABY, LDA) OP(0xa1, IZX, LDA) OP(0xb1, IZY, LDA)
+	OP(0xa2, IMM, LDX) OP(0xa6, ZP, LDX) OP(0xb6, ZPY, LDX) OP(0xae, ABS, LDX) OP(0xbe, ABY, LDX)
+	OP(0xa0, IMM, LDY) OP(0xa4, ZP, LDY) OP(0xb4, ZPX, LDY) OP(0xac, ABS, LDY) OP(0xbc, ABX, LDY)
+	OP(0x85, ZP, STA) OP(0x95, ZPX, STA) OP(0x8d, ABS, STA) OP(0x9d, ABXW, STA)
+	OP(0x99, ABYW, STA) OP(0x81, IZX, STA) OP(0x91, IZYW, STA)
+	OP(0x86, ZP, STX) OP(0x96, ZPY, STX) OP(0x8e, ABS, STX)
+	OP(0x84, ZP, STY) OP(0x94, ZPX, STY) OP(0x8c, ABS, STY)
+
+	/* Arithmetic and logic */
+	OP(0x09, IMM, ORA) OP(0x05, ZP, ORA) OP(0x15, ZPX, ORA) OP(0x0d, ABS, ORA)
+	OP(0x1d, ABX, ORA) OP(0x19, ABY, ORA) OP(0x01, IZX, ORA) OP(0x11, IZY, ORA)
+	OP(0x29, IMM, AND) OP(0x25, ZP, AND) OP(0x35, ZPX, AND) OP(0x2d, ABS, AND)
+	OP(0x3d, ABX, AND) OP(0x39, ABY, AND) OP(0x21, IZX, AND) OP(0x31, IZY, AND)
+	OP(0x49, IMM, EOR) OP(0x45, ZP, EOR) OP(0x55, ZPX, EOR) OP(0x4d, ABS, EOR)
+	OP(0x5d, ABX, EOR) OP(0x59, ABY, EOR) OP(0x41, IZX, EOR) OP(0x51, IZY, EOR)
+	OP(0x69, IMM, ADC) OP(0x65, ZP, ADC) OP(0x75, ZPX, ADC) OP(0x6d, ABS, ADC)
+	OP(0x7d, ABX, ADC) OP(0x79, ABY, ADC) OP(0x61, IZX, ADC) OP(0x71, IZY, ADC)
+	OP(0xe9, IMM, SBC) OP(0xe5, ZP, SBC) OP(0xf5, ZPX, SBC) OP(0xed, ABS, SBC)
+	OP(0xfd, ABX, SBC) OP(0xf9, ABY, SBC) OP(0xe1, IZX, SBC) OP(0xf1, IZY, SBC)
+	OP(0xeb, IMM, SBC) /* undocumented copy */
+	OP(0xc9, IMM, CMP) OP(0xc5, ZP, CMP) OP(0xd5, ZPX, CMP) OP(0xcd, ABS, CMP)
+	OP(0xdd, ABX, CMP) OP(0xd9, ABY, CMP) OP(0xc1, IZX, CMP) OP(0xd1, IZY, CMP)
+	OP(0xe0, IMM, CPX) OP(0xe4, ZP, CPX) OP(0xec, ABS, CPX)
+	OP(0xc0, IMM, CPY) OP(0xc4, ZP, CPY) OP(0xcc, ABS, CPY)
+	OP(0x24, ZP, BIT) OP(0x2c, ABS, BIT)
+
+	/* Read-modify-write */
+	IMP(0x0a, c->a = asl(c, c->a)) OP(0x06, ZP, ASL) OP(0x16, ZPX, ASL) OP(0x0e, ABS, ASL) OP(0x1e, ABXW, ASL)
+	IMP(0x4a, c->a = lsr(c, c->a)) OP(0x46, ZP, LSR) OP(0x56, ZPX, LSR) OP(0x4e, ABS, LSR) OP(0x5e, ABXW, LSR)
+	IMP(0x2a, c->a = rol(c, c->a)) OP(0x26, ZP, ROL) OP(0x36, ZPX, ROL) OP(0x2e, ABS, ROL) OP(0x3e, ABXW, ROL)
+	IMP(0x6a, c->a = ror(c, c->a)) OP(0x66, ZP, ROR) OP(0x76, ZPX, ROR) OP(0x6e, ABS, ROR) OP(0x7e, ABXW, ROR)
+	OP(0xe6, ZP, INC) OP(0xf6, ZPX, INC) OP(0xee, ABS, INC) OP(0xfe, ABXW, INC)
+	OP(0xc6, ZP, DEC) OP(0xd6, ZPX, DEC) OP(0xce, ABS, DEC) OP(0xde, ABXW, DEC)
+
+	/* Registers and flags */
+	IMP(0xaa, c->x = c->a; setnz(c, c->x))
+	IMP(0xa8, c->y = c->a; setnz(c, c->y))
+	IMP(0x8a, c->a = c->x; setnz(c, c->a))
+	IMP(0x98, c->a = c->y; setnz(c, c->a))
+	IMP(0xba, c->x = c->sp; setnz(c, c->x))
+	IMP(0x9a, c->sp = c->x)
+	IMP(0xe8, c->x++; setnz(c, c->x))
+	IMP(0xc8, c->y++; setnz(c, c->y))
+	IMP(0xca, c->x--; setnz(c, c->x))
+	IMP(0x88, c->y--; setnz(c, c->y))
+	IMP(0x18, c->p &= ~FLAG_C) IMP(0x38, c->p |= FLAG_C)
+	IMP(0x58, c->p &= ~FLAG_I) IMP(0x78, c->p |= FLAG_I)
+	IMP(0xd8, c->p &= ~FLAG_D) IMP(0xf8, c->p |= FLAG_D)
+	IMP(0xb8, c->p &= ~FLAG_V)
+
+	/* Stack */
+	IMP(0x48, cpu_push(c, c->a))
+	IMP(0x08, cpu_push(c, c->p | FLAG_B | FLAG_U))
+	IMP(0x68, c->a = pull(c); setnz(c, c->a))
+	IMP(0x28, c->p = (pull(c) & ~FLAG_B) | FLAG_U)
+
+	/* Branches */
+	IMP(0x10, BRANCH(!(c->p & FLAG_N))) IMP(0x30, BRANCH(c->p & FLAG_N))
+	IMP(0x50, BRANCH(!(c->p & FLAG_V))) IMP(0x70, BRANCH(c->p & FLAG_V))
+	IMP(0x90, BRANCH(!(c->p & FLAG_C))) IMP(0xb0, BRANCH(c->p & FLAG_C))
+	IMP(0xd0, BRANCH(!(c->p & FLAG_Z))) IMP(0xf0, BRANCH(c->p & FLAG_Z))
+
+	/* Jumps and interrupts */
+	case 0x4c: /* JMP abs */
+		c->pc = fetch16(c);
+		break;
+	case 0x6c: /* JMP (ind), with the page-wrap bug */
+		addr = fetch16(c);
+		c->pc = RD(addr) | (RD((addr & 0xff00) | ((addr + 1) & 0xff)) << 8);
+		break;
+	case 0x20: /* JSR */
+		addr = fetch16(c);
+		c->pc--;
+		cpu_push(c, c->pc >> 8);
+		cpu_push(c, c->pc & 0xff);
+		c->pc = addr;
+		break;
+	case 0x60: /* RTS */
+		c->pc = pull(c);
+		c->pc |= pull(c) << 8;
+		c->pc++;
+		break;
+	case 0x40: /* RTI */
+		c->p = (pull(c) & ~FLAG_B) | FLAG_U;
+		c->pc = pull(c);
+		c->pc |= pull(c) << 8;
+		break;
 	case 0x00: /* BRK */
 		c->pc++;
 		cpu_push(c, c->pc >> 8);
@@ -262,234 +379,82 @@ int cpu_step(struct cpu6502 *c)
 		cpu_push(c, c->p | FLAG_B | FLAG_U);
 		c->p |= FLAG_I;
 		c->pc = RD(0xfffe) | (RD(0xffff) << 8);
-		goto done;
-	case 0x20: /* JSR */
-		addr = fetch16(c);
-		c->pc--;
-		cpu_push(c, c->pc >> 8);
-		cpu_push(c, c->pc & 0xff);
-		c->pc = addr;
-		goto done;
-	case 0x40: /* RTI */
-		c->p = (pull(c) & ~FLAG_B) | FLAG_U;
-		c->pc = pull(c);
-		c->pc |= pull(c) << 8;
-		goto done;
-	case 0x60: /* RTS */
-		c->pc = pull(c);
-		c->pc |= pull(c) << 8;
-		c->pc++;
-		goto done;
-	case 0x4c: /* JMP abs */
-		c->pc = fetch16(c);
-		goto done;
-	case 0x6c: /* JMP (ind), with the page-wrap bug */
-		addr = fetch16(c);
-		c->pc = RD(addr) | (RD((addr & 0xff00) | ((addr + 1) & 0xff)) << 8);
-		goto done;
-	case 0x08: cpu_push(c, c->p | FLAG_B | FLAG_U); goto done;            /* PHP */
-	case 0x28: c->p = (pull(c) & ~FLAG_B) | FLAG_U; goto done;           /* PLP */
-	case 0x48: cpu_push(c, c->a); goto done;                             /* PHA */
-	case 0x68: c->a = pull(c); setnz(c, c->a); goto done;                /* PLA */
-	case 0x88: c->y--; setnz(c, c->y); goto done;                        /* DEY */
-	case 0xa8: c->y = c->a; setnz(c, c->y); goto done;                   /* TAY */
-	case 0xc8: c->y++; setnz(c, c->y); goto done;                        /* INY */
-	case 0xe8: c->x++; setnz(c, c->x); goto done;                        /* INX */
-	case 0x18: c->p &= ~FLAG_C; goto done;                               /* CLC */
-	case 0x38: c->p |= FLAG_C; goto done;                                /* SEC */
-	case 0x58: c->p &= ~FLAG_I; goto done;                               /* CLI */
-	case 0x78: c->p |= FLAG_I; goto done;                                /* SEI */
-	case 0x98: c->a = c->y; setnz(c, c->a); goto done;                   /* TYA */
-	case 0xb8: c->p &= ~FLAG_V; goto done;                               /* CLV */
-	case 0xd8: c->p &= ~FLAG_D; goto done;                               /* CLD */
-	case 0xf8: c->p |= FLAG_D; goto done;                                /* SED */
-	case 0x8a: c->a = c->x; setnz(c, c->a); goto done;                   /* TXA */
-	case 0xaa: c->x = c->a; setnz(c, c->x); goto done;                   /* TAX */
-	case 0xca: c->x--; setnz(c, c->x); goto done;                        /* DEX */
-	case 0x9a: c->sp = c->x; goto done;                                  /* TXS */
-	case 0xba: c->x = c->sp; setnz(c, c->x); goto done;                  /* TSX */
-	case 0xea: case 0x1a: case 0x3a: case 0x5a: case 0x7a: case 0xda: case 0xfa:
-		goto done;                                                   /* NOP */
-	case 0x0a: c->a = asl(c, c->a); goto done;
-	case 0x2a: c->a = rol(c, c->a); goto done;
-	case 0x4a: c->a = lsr(c, c->a); goto done;
-	case 0x6a: c->a = ror(c, c->a); goto done;
-	case 0x10: branch(c, !(c->p & FLAG_N), &extra); goto done;
-	case 0x30: branch(c, c->p & FLAG_N, &extra); goto done;
-	case 0x50: branch(c, !(c->p & FLAG_V), &extra); goto done;
-	case 0x70: branch(c, c->p & FLAG_V, &extra); goto done;
-	case 0x90: branch(c, !(c->p & FLAG_C), &extra); goto done;
-	case 0xb0: branch(c, c->p & FLAG_C, &extra); goto done;
-	case 0xd0: branch(c, !(c->p & FLAG_Z), &extra); goto done;
-	case 0xf0: branch(c, c->p & FLAG_Z, &extra); goto done;
+		break;
 
-	/* JAM */
-	case 0x02: case 0x12: case 0x22: case 0x32: case 0x42: case 0x52:
-	case 0x62: case 0x72: case 0x92: case 0xb2: case 0xd2: case 0xf2:
-		c->pc--;
-		c->jammed = 1;
-		goto done;
+	/* Undocumented read-modify-write combinations */
+	OP(0x07, ZP, SLO) OP(0x17, ZPX, SLO) OP(0x0f, ABS, SLO) OP(0x1f, ABXW, SLO)
+	OP(0x1b, ABYW, SLO) OP(0x03, IZX, SLO) OP(0x13, IZYW, SLO)
+	OP(0x27, ZP, RLA) OP(0x37, ZPX, RLA) OP(0x2f, ABS, RLA) OP(0x3f, ABXW, RLA)
+	OP(0x3b, ABYW, RLA) OP(0x23, IZX, RLA) OP(0x33, IZYW, RLA)
+	OP(0x47, ZP, SRE) OP(0x57, ZPX, SRE) OP(0x4f, ABS, SRE) OP(0x5f, ABXW, SRE)
+	OP(0x5b, ABYW, SRE) OP(0x43, IZX, SRE) OP(0x53, IZYW, SRE)
+	OP(0x67, ZP, RRA) OP(0x77, ZPX, RRA) OP(0x6f, ABS, RRA) OP(0x7f, ABXW, RRA)
+	OP(0x7b, ABYW, RRA) OP(0x63, IZX, RRA) OP(0x73, IZYW, RRA)
+	OP(0xc7, ZP, DCP) OP(0xd7, ZPX, DCP) OP(0xcf, ABS, DCP) OP(0xdf, ABXW, DCP)
+	OP(0xdb, ABYW, DCP) OP(0xc3, IZX, DCP) OP(0xd3, IZYW, DCP)
+	OP(0xe7, ZP, ISC) OP(0xf7, ZPX, ISC) OP(0xef, ABS, ISC) OP(0xff, ABXW, ISC)
+	OP(0xfb, ABYW, ISC) OP(0xe3, IZX, ISC) OP(0xf3, IZYW, ISC)
+
+	/* Undocumented loads and stores */
+	OP(0x87, ZP, SAX) OP(0x97, ZPY, SAX) OP(0x8f, ABS, SAX) OP(0x83, IZX, SAX)
+	OP(0xa7, ZP, LAX) OP(0xb7, ZPY, LAX) OP(0xaf, ABS, LAX) OP(0xbf, ABY, LAX)
+	OP(0xa3, IZX, LAX) OP(0xb3, IZY, LAX)
+	OP(0x93, IZYW, SHA) OP(0x9f, ABYW, SHA) OP(0x9e, ABYW, SHX) OP(0x9c, ABXW, SHY)
+	OP(0x9b, ABYW, TAS) OP(0xbb, ABY, LAS)
 
 	/* Undocumented immediates */
 	case 0x0b: case 0x2b: /* ANC */
 		c->a &= fetch(c);
 		setnz(c, c->a);
 		setc(c, c->a & 0x80);
-		goto done;
+		break;
 	case 0x4b: /* ALR */
 		c->a = lsr(c, c->a & fetch(c));
-		goto done;
+		break;
 	case 0x6b: /* ARR */
 		c->a &= fetch(c);
 		c->a = (c->a >> 1) | ((c->p & FLAG_C) << 7);
 		setnz(c, c->a);
 		setc(c, c->a & 0x40);
 		c->p = (((c->a >> 6) ^ (c->a >> 5)) & 1) ? (c->p | FLAG_V) : (c->p & ~FLAG_V);
-		goto done;
+		break;
 	case 0x8b: /* XAA (unstable) */
 		c->a = (c->a | 0xee) & c->x & fetch(c);
 		setnz(c, c->a);
-		goto done;
+		break;
 	case 0xab: /* LXA (unstable) */
 		c->a = c->x = (c->a | 0xee) & fetch(c);
 		setnz(c, c->a);
-		goto done;
+		break;
 	case 0xcb: { /* SBX */
 		uint8_t ax = c->a & c->x, m = fetch(c);
 
 		setc(c, ax >= m);
 		c->x = ax - m;
 		setnz(c, c->x);
-		goto done;
-	}
-	case 0xeb: /* SBC # (undocumented copy) */
-		sbc(c, fetch(c));
-		goto done;
-	case 0x80: case 0x82: case 0x89: case 0xc2: case 0xe2: /* NOP # */
-		c->pc++;
-		goto done;
-
-	/* Undocumented stores with the H+1 quirk */
-	case 0x93: /* SHA (zp),y */
-		addr = ea(c, M_IZY, &extra, false);
-		WR(addr, c->a & c->x & ((addr >> 8) + 1));
-		goto done;
-	case 0x9f: /* SHA abs,y */
-		addr = ea(c, M_ABY, &extra, false);
-		WR(addr, c->a & c->x & ((addr >> 8) + 1));
-		goto done;
-	case 0x9e: /* SHX abs,y */
-		addr = ea(c, M_ABY, &extra, false);
-		WR(addr, c->x & ((addr >> 8) + 1));
-		goto done;
-	case 0x9c: /* SHY abs,x */
-		addr = ea(c, M_ABX, &extra, false);
-		WR(addr, c->y & ((addr >> 8) + 1));
-		goto done;
-	case 0x9b: /* TAS abs,y */
-		addr = ea(c, M_ABY, &extra, false);
-		c->sp = c->a & c->x;
-		WR(addr, c->sp & ((addr >> 8) + 1));
-		goto done;
-	case 0xbb: /* LAS abs,y */
-		addr = ea(c, M_ABY, &extra, true);
-		c->a = c->x = c->sp = RD(addr) & c->sp;
-		setnz(c, c->a);
-		goto done;
-	default:
 		break;
 	}
 
-	if (cc == 0) {
-		/* Remaining cc=00: BIT, STY, LDY, CPY, CPX and the NOPs */
-		static const uint8_t mode00[8] = {M_IMM, M_ZP, M_IMP, M_ABS, M_IMP, M_ZPX, M_IMP, M_ABX};
-		enum mode m = mode00[bbb];
+	/* NOPs, documented and not */
+	case 0xea: case 0x1a: case 0x3a: case 0x5a: case 0x7a: case 0xda: case 0xfa:
+		break;
+	case 0x80: case 0x82: case 0x89: case 0xc2: case 0xe2:
+		c->pc++;
+		break;
+	OP(0x04, ZP, NOPR) OP(0x44, ZP, NOPR) OP(0x64, ZP, NOPR)
+	OP(0x14, ZPX, NOPR) OP(0x34, ZPX, NOPR) OP(0x54, ZPX, NOPR)
+	OP(0x74, ZPX, NOPR) OP(0xd4, ZPX, NOPR) OP(0xf4, ZPX, NOPR)
+	OP(0x0c, ABS, NOPR)
+	OP(0x1c, ABX, NOPR) OP(0x3c, ABX, NOPR) OP(0x5c, ABX, NOPR)
+	OP(0x7c, ABX, NOPR) OP(0xdc, ABX, NOPR) OP(0xfc, ABX, NOPR)
 
-		addr = ea(c, m, &extra, aaa != 4);
-		switch (aaa) {
-		case 1: /* BIT */
-			v = RD(addr);
-			c->p = (c->p & ~(FLAG_N | FLAG_V | FLAG_Z)) | (v & (FLAG_N | FLAG_V)) |
-			       ((c->a & v) ? 0 : FLAG_Z);
-			break;
-		case 4: WR(addr, c->y); break;                       /* STY */
-		case 5: c->y = RD(addr); setnz(c, c->y); break;      /* LDY */
-		case 6: cmp(c, c->y, RD(addr)); break;               /* CPY */
-		case 7: cmp(c, c->x, RD(addr)); break;               /* CPX */
-		default: (void)RD(addr); break;                      /* NOP zp/abs/zp,x/abs,x */
-		}
-		goto done;
+	/* JAM: 02 12 22 32 42 52 62 72 92 B2 D2 F2 */
+	default:
+		c->pc--;
+		c->jammed = 1;
+		break;
 	}
 
-	if (cc == 1) {
-		enum mode m = mode01[bbb];
-
-		addr = ea(c, m, &extra, aaa != 4);
-		switch (aaa) {
-		case 0: c->a |= RD(addr); setnz(c, c->a); break;     /* ORA */
-		case 1: c->a &= RD(addr); setnz(c, c->a); break;     /* AND */
-		case 2: c->a ^= RD(addr); setnz(c, c->a); break;     /* EOR */
-		case 3: adc(c, RD(addr)); break;                     /* ADC */
-		case 4: WR(addr, c->a); break;                       /* STA */
-		case 5: c->a = RD(addr); setnz(c, c->a); break;      /* LDA */
-		case 6: cmp(c, c->a, RD(addr)); break;               /* CMP */
-		case 7: sbc(c, RD(addr)); break;                     /* SBC */
-		}
-		goto done;
-	}
-
-	if (cc == 2) {
-		/* bbb: 0 imm (LDX), 1 zp, 3 abs, 5 zp,x, 7 abs,x; STX/LDX index with y */
-		enum mode m;
-
-		switch (bbb) {
-		case 0: m = M_IMM; break;
-		case 1: m = M_ZP; break;
-		case 3: m = M_ABS; break;
-		case 5: m = (aaa == 4 || aaa == 5) ? M_ZPY : M_ZPX; break;
-		case 7: m = (aaa == 5) ? M_ABY : M_ABX; break;
-		default: goto done; /* not reached: handled above */
-		}
-		addr = ea(c, m, &extra, aaa == 5);
-		switch (aaa) {
-		case 0: WR(addr, asl(c, RD(addr))); break;
-		case 1: WR(addr, rol(c, RD(addr))); break;
-		case 2: WR(addr, lsr(c, RD(addr))); break;
-		case 3: WR(addr, ror(c, RD(addr))); break;
-		case 4: WR(addr, c->x); break;                       /* STX */
-		case 5: c->x = RD(addr); setnz(c, c->x); break;      /* LDX */
-		case 6: v = RD(addr) - 1; WR(addr, v); setnz(c, v); break; /* DEC */
-		case 7: v = RD(addr) + 1; WR(addr, v); setnz(c, v); break; /* INC */
-		}
-		goto done;
-	}
-
-	/* cc == 3: undocumented combinations of groups 01 and 10 */
-	{
-		enum mode m = mode01[bbb];
-
-		if (aaa == 4 || aaa == 5) {
-			if (m == M_ZPX) {
-				m = M_ZPY;
-			} else if (m == M_ABX) {
-				m = M_ABY;
-			}
-		}
-		addr = ea(c, m, &extra, aaa == 5);
-		switch (aaa) {
-		case 0: v = asl(c, RD(addr)); WR(addr, v); c->a |= v; setnz(c, c->a); break; /* SLO */
-		case 1: v = rol(c, RD(addr)); WR(addr, v); c->a &= v; setnz(c, c->a); break; /* RLA */
-		case 2: v = lsr(c, RD(addr)); WR(addr, v); c->a ^= v; setnz(c, c->a); break; /* SRE */
-		case 3: v = ror(c, RD(addr)); WR(addr, v); adc(c, v); break;                 /* RRA */
-		case 4: WR(addr, c->a & c->x); break;                                        /* SAX */
-		case 5: c->a = c->x = RD(addr); setnz(c, c->a); break;                       /* LAX */
-		case 6: v = RD(addr) - 1; WR(addr, v); cmp(c, c->a, v); break;               /* DCP */
-		case 7: v = RD(addr) + 1; WR(addr, v); sbc(c, v); break;                     /* ISC */
-		}
-	}
-
-done:
-	extra += base_cycles[op];
-	c->cycles += extra;
-	return extra;
+	c->cycles += cyc;
+	return cyc;
 }

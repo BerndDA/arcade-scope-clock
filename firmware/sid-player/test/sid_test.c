@@ -6,11 +6,26 @@
  */
 #include "../src/c64.h"
 
+#include <signal.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
+
+static const char *current_file;
+
+/* A stuck emulation must not stall a sweep: report it and go on */
+static void on_alarm(int sig)
+{
+	char msg[600];
+	int n = snprintf(msg, sizeof(msg), "HANG %s: still running after 20 s\n", current_file);
+
+	(void)sig;
+	write(1, msg, n > 0 && n < (int)sizeof(msg) ? n : 0);
+	_exit(3);
+}
 
 static uint8_t buf[0x7c + 2 + 0x10000];
-static unsigned writes, gate_on, max_cycle, verbose;
+static unsigned writes, gate_on, max_cycle, verbose, vol_writes;
 static uint8_t vol;
 
 void sid_out(uint8_t reg, uint8_t val, uint32_t cycle)
@@ -23,6 +38,7 @@ void sid_out(uint8_t reg, uint8_t val, uint32_t cycle)
 		gate_on++;
 	}
 	if (reg == 0x18) {
+		vol_writes++;
 		vol = val & 15;
 	}
 	if (verbose) {
@@ -38,8 +54,13 @@ int main(int argc, char **argv)
 		verbose = 1;
 		i++;
 	}
+	signal(SIGALRM, on_alarm);
+	setvbuf(stdout, NULL, _IOLBF, 0);
 	for (; i < argc; i++) {
 		struct sid_tune t;
+
+		current_file = argv[i];
+		alarm(20);
 		FILE *f = fopen(argv[i], "rb");
 		size_t n = f ? fread(buf, 1, sizeof(buf), f) : 0;
 		int err, play_err = 0, frames;
@@ -52,7 +73,7 @@ int main(int argc, char **argv)
 			printf("SKIP %s: %s\n", argv[i], sid_strerror(err));
 			continue;
 		}
-		writes = gate_on = max_cycle = 0;
+		writes = gate_on = max_cycle = vol_writes = 0;
 		vol = 0;
 		memcpy(c64_reset() + t.load, buf + t.data_offset, t.data_len);
 		err = c64_start(&t, t.start_song);
@@ -65,13 +86,14 @@ int main(int argc, char **argv)
 				play_err++;
 			}
 		}
-		int ok = !err && !play_err && gate_on > 0 && vol > 0;
+		/* Sound: gates with some volume, or samples through the volume register */
+		int ok = !err && !play_err && ((gate_on > 0 && vol > 0) || vol_writes > 5000);
 		bad += !ok;
 		printf("%s %s: %s %s by %s, $%04X-$%04X init $%04X play $%04X, %s, period %u, "
-		       "init %d (%u w), %u writes, %u gates, vol %u, play err %d, max cycle %u\n",
+		       "init %d (%u w), %u writes, %u gates, vol %u (%u writes), play err %d, max cycle %u\n",
 		       ok ? "OK  " : "BAD ", argv[i], t.rsid ? "RSID" : "PSID", t.name, t.author,
 		       t.load, t.load + t.data_len - 1, t.init, t.play, c64_mode_name(),
-		       c64_period_cycles(), err, init_writes, writes, gate_on, vol, play_err,
+		       c64_period_cycles(), err, init_writes, writes, gate_on, vol, vol_writes, play_err,
 		       max_cycle);
 	}
 	return bad ? 1 : 0;

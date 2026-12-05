@@ -6,13 +6,22 @@
 
 #include <string.h>
 
-#define INIT_BUDGET 4000000u /* cycles; RSID inits that never return stop here */
+#define INIT_BUDGET 4000000u /* cycles, for a PSID init */
 #define PLAY_BUDGET 200000u  /* about ten frames: anything longer is stuck */
 
 #define PAL_HZ   985248u
 #define NTSC_HZ  1022727u
 
-enum play_mode { MODE_CALL, MODE_IRQ };
+/*
+ * MODE_CALL: PSID with a play address. Init and play are called like
+ * subroutines, with interrupts off; time jumps a period between calls.
+ * MODE_REALTIME: RSID, or PSID with play address 0. The machine runs without
+ * pause, init as its main program, interrupts from the CIA timers and the
+ * VIC raster compare, NMIs from CIA 2. c64_play() runs one frame's worth.
+ */
+enum play_mode { MODE_CALL, MODE_REALTIME };
+
+#define CLK cpu.cycles /* the machine's clock, in tune cycles; wraps after an hour */
 
 static uint8_t ram[0x10000];
 /* Stub KERNAL: pages $EA, $FE and $FF hold code, everything else reads RTS */
@@ -21,15 +30,27 @@ static struct cpu6502 cpu;
 
 static uint32_t clock_hz, cycles_per_line, lines, frame_cycles;
 static uint32_t period;
-static uint32_t time_base; /* virtual time at the start of the current call */
+static uint32_t out_base; /* sid_out() cycles count from here */
 static enum play_mode mode;
 static uint16_t play_addr;
-static bool play_set_bank;
 
-static uint8_t vic_d011, vic_d012, vic_d01a;
-static uint16_t cia_latch;
-static bool cia_latch_set;
-static uint8_t cia_icr_mask, cia_cra;
+struct cia_timer {
+	uint16_t latch, value; /* value: the counter while stopped */
+	bool running, oneshot;
+	bool chained;          /* timer B counting timer A underflows */
+	uint32_t next;         /* while running and not chained: CLK of the next underflow */
+};
+
+struct cia {
+	struct cia_timer t[2];
+	uint8_t flags, mask, cr[2];
+};
+
+static struct cia cia1, cia2;
+static uint8_t vic_d011, vic_d012, vic_flags, vic_mask;
+static uint32_t raster_next;
+static uint32_t next_event;
+static bool irq_line, nmi_level, nmi_pending;
 
 static uint8_t sid_regs[32];
 static uint16_t freq_out[3];
@@ -144,7 +165,7 @@ const char *sid_strerror(int err)
 
 static void emit(uint8_t reg, uint8_t val)
 {
-	sid_out(reg, val, cpu.cycles);
+	sid_out(reg, val, CLK - out_base);
 }
 
 /* Frequency registers are rescaled from the tune clock to our PHI2. */
@@ -172,24 +193,269 @@ static void sid_write(uint8_t r, uint8_t v)
 	}
 }
 
+/* -------------------------------------------------- timers and interrupts */
+
+static inline bool due(uint32_t t)
+{
+	return (int32_t)(CLK - t) >= 0;
+}
+
+static inline uint32_t earlier(uint32_t a, uint32_t b)
+{
+	return (int32_t)(a - b) < 0 ? a : b;
+}
+
+static void update_lines(void)
+{
+	uint8_t nmi = cia2.flags & cia2.mask & 0x1f;
+
+	irq_line = (cia1.flags & cia1.mask & 0x1f) || (vic_flags & vic_mask & 0x0f);
+	if (nmi && !nmi_level) {
+		nmi_pending = true; /* NMI is edge triggered */
+	}
+	nmi_level = nmi;
+}
+
+static void update_next_event(void)
+{
+	uint32_t n = raster_next;
+
+	for (int i = 0; i < 2; i++) {
+		if (cia1.t[i].running && !cia1.t[i].chained) {
+			n = earlier(n, cia1.t[i].next);
+		}
+		if (cia2.t[i].running && !cia2.t[i].chained) {
+			n = earlier(n, cia2.t[i].next);
+		}
+	}
+	next_event = n;
+}
+
+static uint32_t timer_period(const struct cia_timer *t)
+{
+	return t->latch < 15 ? 16 : (uint32_t)t->latch + 1; /* no runaway at tiny latches */
+}
+
+static uint16_t timer_value(const struct cia_timer *t)
+{
+	int32_t left;
+
+	if (!t->running || t->chained) {
+		return t->value;
+	}
+	left = (int32_t)(t->next - CLK) - 1;
+	if (left < 0) {
+		left = 0;
+	}
+	if (left > t->latch) {
+		left = t->latch;
+	}
+	return left;
+}
+
+static void timer_start(struct cia_timer *t)
+{
+	t->next = CLK + t->value + 1;
+	t->running = true;
+}
+
+/* Underflow bookkeeping shared by both counting modes */
+static void timer_underflow(struct cia *c, int i)
+{
+	struct cia_timer *t = &c->t[i];
+
+	c->flags |= 1 << i;
+	if (t->oneshot) {
+		t->running = false;
+		t->value = t->latch;
+		c->cr[i] &= ~1;
+	} else if (t->chained) {
+		t->value = t->latch;
+	} else {
+		t->next += timer_period(t);
+	}
+}
+
+/* Timer B in "count timer A underflows" mode takes one step */
+static void timer_b_count(struct cia *c)
+{
+	struct cia_timer *b = &c->t[1];
+
+	if (b->running && b->chained) {
+		if (b->value == 0) {
+			timer_underflow(c, 1);
+		} else {
+			b->value--;
+		}
+	}
+}
+
+static void timer_stop(struct cia_timer *t)
+{
+	t->value = timer_value(t);
+	t->running = false;
+}
+
+static void cia_events(struct cia *c)
+{
+	for (int i = 0; i < 2; i++) {
+		struct cia_timer *t = &c->t[i];
+
+		while (t->running && !t->chained && due(t->next)) {
+			timer_underflow(c, i);
+			if (i == 0) {
+				timer_b_count(c);
+			}
+		}
+	}
+}
+
+/* Raster compare: the next CLK at which the beam starts the compare line */
+static void raster_schedule(void)
+{
+	uint32_t line = vic_d012 | ((vic_d011 & 0x80) << 1);
+	uint32_t pos, target, delta;
+
+	if (line >= lines) {
+		raster_next = CLK + 0x40000000u; /* never matches */
+		return;
+	}
+	pos = CLK % frame_cycles;
+	target = line * cycles_per_line;
+	delta = target > pos ? target - pos : target + frame_cycles - pos;
+	raster_next = CLK + delta;
+}
+
+static void process_events(void)
+{
+	cia_events(&cia1);
+	cia_events(&cia2);
+	while (due(raster_next)) {
+		vic_flags |= 0x01;
+		raster_next += frame_cycles;
+	}
+	update_lines();
+	update_next_event();
+}
+
+/* Take an interrupt; false if it was dropped (see below) */
+static bool interrupt(uint16_t vector)
+{
+	uint16_t to = c64_read(vector) | (c64_read(vector + 1) << 8);
+
+	if (to == 0x0000) {
+		/*
+		 * Nothing behind the vector: the tune triggered an interrupt it
+		 * never wanted served (an unacknowledged NMI locks out RESTORE).
+		 * Drop it rather than run into the idle marker at $0000. The
+		 * caller must then run an instruction: an IRQ stays pending.
+		 */
+		return false;
+	}
+	cpu_push(&cpu, cpu.pc >> 8);
+	cpu_push(&cpu, cpu.pc & 0xff);
+	cpu_push(&cpu, (cpu.p & ~FLAG_B) | FLAG_U);
+	cpu.p |= FLAG_I;
+	cpu.pc = to;
+	CLK += 7;
+	return true;
+}
+
 /* ------------------------------------------------------------- memory */
 
-static inline uint32_t now(void)
+static uint8_t cia_read(struct cia *c, uint8_t r)
 {
-	return time_base + cpu.cycles;
+	uint8_t v;
+
+	switch (r) {
+	case 0x00: case 0x01: return 0xff; /* no keys, no joystick */
+	case 0x04: return timer_value(&c->t[0]) & 0xff;
+	case 0x05: return timer_value(&c->t[0]) >> 8;
+	case 0x06: return timer_value(&c->t[1]) & 0xff;
+	case 0x07: return timer_value(&c->t[1]) >> 8;
+	case 0x0d:
+		v = c->flags | ((c->flags & c->mask & 0x1f) ? 0x80 : 0);
+		c->flags = 0; /* reading acknowledges */
+		update_lines();
+		return v;
+	case 0x0e: return c->cr[0];
+	case 0x0f: return c->cr[1];
+	default: return 0;
+	}
+}
+
+/* Hook for a host-side debugging build: log CIA writes */
+#ifndef C64_TRACE_CIA
+#define C64_TRACE_CIA(c, r, v)
+#endif
+
+static void cia_write(struct cia *c, uint8_t r, uint8_t v)
+{
+	struct cia_timer *t;
+
+	C64_TRACE_CIA(c, r, v);
+	switch (r) {
+	case 0x04: case 0x06:
+		t = &c->t[(r - 4) / 2];
+		t->latch = (t->latch & 0xff00) | v;
+		break;
+	case 0x05: case 0x07:
+		t = &c->t[(r - 5) / 2];
+		t->latch = (t->latch & 0x00ff) | (v << 8);
+		if (!t->running) {
+			t->value = t->latch;
+		}
+		break;
+	case 0x0d:
+		if (v & 0x80) {
+			c->mask |= v & 0x1f;
+		} else {
+			c->mask &= ~v;
+		}
+		update_lines();
+		break;
+	case 0x0e: case 0x0f:
+		t = &c->t[r - 0x0e];
+		t->oneshot = v & 0x08;
+		if (r == 0x0f) {
+			/* input modes 2 and 3: timer A underflows (CNT is always high here) */
+			bool chained = (v & 0x40) != 0;
+
+			if (chained != t->chained && t->running) {
+				timer_stop(t);
+			}
+			t->chained = chained;
+		}
+		if (v & 0x10) { /* force load */
+			t->value = t->latch;
+			if (t->running) {
+				t->next = CLK + t->latch + 1;
+			}
+		}
+		if ((v & 1) && !t->running) {
+			timer_start(t);
+		} else if (!(v & 1) && t->running) {
+			timer_stop(t);
+		}
+		c->cr[r - 0x0e] = v & ~0x10;
+		break;
+	default:
+		return;
+	}
+	update_next_event();
 }
 
 static uint8_t io_read(uint16_t a)
 {
 	switch (a & 0xff00) {
 	case 0xd000: case 0xd100: case 0xd200: case 0xd300: { /* VIC */
-		uint32_t line = (now() / cycles_per_line) % lines;
+		uint32_t line = (CLK / cycles_per_line) % lines;
 
 		switch (a & 0x3f) {
 		case 0x11: return (vic_d011 & 0x7f) | ((line & 0x100) ? 0x80 : 0);
 		case 0x12: return line & 0xff;
-		case 0x19: return (vic_d01a & 1) ? 0x81 : 0x00;
-		case 0x1a: return vic_d01a | 0xf0;
+		case 0x19: return vic_flags | 0x70 | ((vic_flags & vic_mask) ? 0x80 : 0);
+		case 0x1a: return vic_mask | 0xf0;
 		default: return 0;
 		}
 	}
@@ -201,18 +467,10 @@ static uint8_t io_read(uint16_t a)
 			return lfsr & 0xff;
 		default: return 0;
 		}
-	case 0xdc00: /* CIA 1 */
-		switch (a & 0x0f) {
-		case 0x00: case 0x01: return 0xff; /* no keys, no joystick */
-		case 0x04: case 0x05: {
-			uint16_t cnt = cia_latch - (now() % ((uint32_t)cia_latch + 1));
-
-			return (a & 1) ? (cnt >> 8) : (cnt & 0xff);
-		}
-		case 0x0d: return (cia_icr_mask & 1) ? 0x81 : 0x00;
-		case 0x0e: return cia_cra;
-		default: return 0;
-		}
+	case 0xdc00:
+		return cia_read(&cia1, a & 0x0f);
+	case 0xdd00:
+		return cia_read(&cia2, a & 0x0f);
 	default:
 		return 0;
 	}
@@ -223,9 +481,10 @@ static void io_write(uint16_t a, uint8_t v)
 	switch (a & 0xff00) {
 	case 0xd000: case 0xd100: case 0xd200: case 0xd300:
 		switch (a & 0x3f) {
-		case 0x11: vic_d011 = v; break;
-		case 0x12: vic_d012 = v; break;
-		case 0x1a: vic_d01a = v & 0x0f; break;
+		case 0x11: vic_d011 = v; raster_schedule(); update_next_event(); break;
+		case 0x12: vic_d012 = v; raster_schedule(); update_next_event(); break;
+		case 0x19: vic_flags &= ~(v & 0x0f); update_lines(); break; /* acknowledge */
+		case 0x1a: vic_mask = v & 0x0f; update_lines(); break;
 		default: break;
 		}
 		break;
@@ -235,22 +494,13 @@ static void io_write(uint16_t a, uint8_t v)
 		}
 		break;
 	case 0xdc00:
-		switch (a & 0x0f) {
-		case 0x04: cia_latch = (cia_latch & 0xff00) | v; cia_latch_set = true; break;
-		case 0x05: cia_latch = (cia_latch & 0x00ff) | (v << 8); cia_latch_set = true; break;
-		case 0x0d:
-			if (v & 0x80) {
-				cia_icr_mask |= v & 0x1f;
-			} else {
-				cia_icr_mask &= ~v;
-			}
-			break;
-		case 0x0e: cia_cra = v; break;
-		default: break;
-		}
+		cia_write(&cia1, a & 0x0f, v);
+		break;
+	case 0xdd00:
+		cia_write(&cia2, a & 0x0f, v);
 		break;
 	default:
-		break; /* colour RAM, CIA 2, expansion: ignored */
+		break; /* colour RAM, expansion: ignored */
 	}
 }
 
@@ -264,7 +514,14 @@ static uint8_t rom_read(uint16_t a)
 	}
 }
 
-uint8_t c64_read(uint16_t a)
+/*
+ * Set by every write that changes RAM and every I/O access: a loop that does
+ * neither can't end by itself (rewriting the same return address on the
+ * stack, as JSR/RTS in a polling loop does, is no change).
+ */
+static bool touched;
+
+static inline uint8_t mem_read(uint16_t a)
 {
 	if (a >= 0xd000) {
 		uint8_t p = ram[1];
@@ -273,23 +530,53 @@ uint8_t c64_read(uint16_t a)
 			return (p & 2) ? rom_read(a) : ram[a];
 		}
 		if ((p & 3) && (p & 4)) {
+			touched = true;
 			return io_read(a);
 		}
 	}
 	return ram[a];
 }
 
-void c64_write(uint16_t a, uint8_t v)
+static inline void mem_write(uint16_t a, uint8_t v)
 {
 	if (a >= 0xd000 && a < 0xe000) {
 		uint8_t p = ram[1];
 
 		if ((p & 3) && (p & 4)) {
+			touched = true;
 			io_write(a, v);
 			return;
 		}
 	}
-	ram[a] = v;
+	if (ram[a] != v) {
+		touched = true;
+		ram[a] = v;
+	}
+}
+
+uint8_t c64_read(uint16_t a)
+{
+	return mem_read(a);
+}
+
+void c64_write(uint16_t a, uint8_t v)
+{
+	mem_write(a, v);
+}
+
+/*
+ * The CPU core, compiled here so that its memory accesses inline, and as
+ * step(): inlined into the run loops, which saves a call per instruction.
+ */
+#define CPU_RD mem_read
+#define CPU_WR mem_write
+#define CPU_STEP_NAME step
+#define CPU_STEP_ATTR static inline __attribute__((always_inline))
+#include "cpu6502.c"
+
+int cpu_step(struct cpu6502 *c)
+{
+	return step(c);
 }
 
 /* --------------------------------------------------------------- KERNAL */
@@ -303,10 +590,17 @@ static void rom_put(uint16_t addr, const uint8_t *code, size_t n)
 
 static void build_rom(void)
 {
+	/* IRQ: save registers, JMP ($0314); default handler acks CIA 1 and returns */
 	static const uint8_t irq_entry[] = {0x48, 0x8a, 0x48, 0x98, 0x48, 0x6c, 0x14, 0x03};
-	static const uint8_t irq_exit[] = {0x68, 0xa8, 0x68, 0xaa, 0x68, 0x40};
-	static const uint8_t ea7e[] = {0xad, 0x0d, 0xdc};      /* LDA $DC0D, falls into $EA81 */
 	static const uint8_t ea31[] = {0x4c, 0x7e, 0xea};      /* JMP $EA7E */
+	/* $EA7B: keyboard scan in the real KERNAL, entered by some handlers; skip to the ack */
+	static const uint8_t ea7b[] = {0x4c, 0x7e, 0xea};
+	static const uint8_t ea7e[] = {0xad, 0x0d, 0xdc};      /* LDA $DC0D, falls into $EA81 */
+	static const uint8_t irq_exit[] = {0x68, 0xa8, 0x68, 0xaa, 0x68, 0x40};
+	/* NMI: SEI, JMP ($0318); default handler acks CIA 2 and returns */
+	static const uint8_t nmi_entry[] = {0x78, 0x6c, 0x18, 0x03};
+	static const uint8_t nmi_default[] = {0x48, 0x8a, 0x48, 0x98, 0x48, 0xad, 0x0d, 0xdd,
+					      0x4c, 0xbc, 0xfe};
 	static const uint8_t rti[] = {0x40};
 	static const uint8_t vectors[] = {0x43, 0xfe, 0xe2, 0xfc, 0x48, 0xff};
 
@@ -316,16 +610,17 @@ static void build_rom(void)
 	memset(rom_ff, 0x60, sizeof(rom_ff));
 	rom_put(0xff48, irq_entry, sizeof(irq_entry));
 	rom_put(0xea31, ea31, sizeof(ea31));
+	rom_put(0xea7b, ea7b, sizeof(ea7b));
 	rom_put(0xea7e, ea7e, sizeof(ea7e));
 	rom_put(0xea81, irq_exit, sizeof(irq_exit));
+	rom_put(0xfe43, nmi_entry, sizeof(nmi_entry));
+	rom_put(0xfe47, nmi_default, sizeof(nmi_default));
 	rom_put(0xfebc, irq_exit, sizeof(irq_exit));
-	rom_put(0xfe43, rti, 1);
-	rom_put(0xfe47, rti, 1);
 	rom_put(0xfe66, rti, 1);
 	rom_put(0xfffa, vectors, sizeof(vectors));
 }
 
-/* ---------------------------------------------------------------- calls */
+/* ---------------------------------------------------------- MODE_CALL */
 
 /* PSID rule for $01: bank out only what the routine needs */
 static uint8_t bank_for(uint16_t addr)
@@ -342,38 +637,120 @@ static uint8_t bank_for(uint16_t addr)
 	return 0x34;
 }
 
-/* Returns true if the routine returned, to the sentinel at $0000. */
-static bool run(uint16_t addr, uint8_t a, uint32_t budget, bool irq)
+/* Call a routine like JSR; true if it returned (to the sentinel at $0000). */
+static bool call(uint16_t addr, uint8_t a, uint32_t budget)
 {
+	uint32_t start = CLK;
+
+	out_base = CLK;
 	cpu.sp = 0xff;
 	cpu.jammed = 0;
-	cpu.cycles = 0;
-	if (irq) {
-		cpu_push(&cpu, 0x00);
-		cpu_push(&cpu, 0x00);
-		cpu_push(&cpu, (cpu.p & ~FLAG_B) | FLAG_U);
-		cpu.p |= FLAG_I;
-	} else {
-		cpu_push(&cpu, 0xff); /* RTS adds one: $FFFF + 1 = $0000 */
-		cpu_push(&cpu, 0xff);
-		cpu.x = 0;
-		cpu.y = 0;
-	}
+	cpu_push(&cpu, 0xff); /* RTS adds one: $FFFF + 1 = $0000 */
+	cpu_push(&cpu, 0xff);
 	cpu.a = a;
+	cpu.x = 0;
+	cpu.y = 0;
 	cpu.pc = addr;
 	while (cpu.pc != 0x0000) {
-		if (cpu.jammed || cpu.cycles >= budget) {
+		if (cpu.jammed || CLK - start >= budget) {
 			return false;
 		}
-		cpu_step(&cpu);
+		step(&cpu);
+		if (due(next_event)) {
+			process_events();
+		}
 	}
 	return true;
 }
 
-static uint16_t irq_vector(void)
+/* ------------------------------------------------------ MODE_REALTIME */
+
+/* Hook for a host-side debugging build: count skipped cycles */
+#ifndef C64_PROFILE_SKIP
+#define C64_PROFILE_SKIP(cycles)
+#endif
+
+/* Jump ahead to the next event, but not past end */
+static void fast_forward(uint32_t end)
 {
-	return c64_read(0xfffe) | (c64_read(0xffff) << 8);
+	uint32_t t = earlier(next_event, end);
+
+	if ((int32_t)(t - CLK) > 0) {
+		C64_PROFILE_SKIP(t - CLK);
+		CLK = t;
+	}
+	if (due(next_event)) {
+		process_events();
+	}
 }
+
+/*
+ * A loop that can only end through an interrupt: back at the same address
+ * with the same registers, and nothing written or read from I/O on the way
+ * (JMP *, or polling a flag that an interrupt sets). Delay loops change a
+ * register and raster polling reads I/O, so neither counts.
+ */
+struct loop_watch {
+	uint16_t pc;
+	uint8_t a, x, y, p, sp;
+};
+
+static struct loop_watch loop;
+
+static bool loop_stuck(uint16_t from)
+{
+	uint16_t to = cpu.pc;
+	bool stuck;
+
+	if (to > from || from - to > 32) {
+		return false; /* not a short backward jump */
+	}
+	stuck = !touched && loop.pc == to && loop.a == cpu.a && loop.x == cpu.x &&
+		loop.y == cpu.y && loop.p == cpu.p && loop.sp == cpu.sp;
+	loop = (struct loop_watch){to, cpu.a, cpu.x, cpu.y, cpu.p, cpu.sp};
+	touched = false;
+	return stuck;
+}
+
+static void run_realtime(uint32_t len)
+{
+	uint32_t end = out_base + len;
+
+	while (!due(end)) {
+		if (nmi_pending) {
+			nmi_pending = false;
+			if (interrupt(0xfffa)) {
+				continue;
+			}
+		}
+		if (irq_line && !(cpu.p & FLAG_I) && interrupt(0xfffe)) {
+			loop.pc = 0;
+			continue;
+		}
+		if (cpu.pc == 0x0000) {
+			/* init returned: idle like BASIC, interrupts on */
+			cpu.p &= ~FLAG_I;
+			fast_forward(end);
+			continue;
+		}
+		if (cpu.jammed) {
+			fast_forward(end);
+			continue;
+		}
+
+		uint16_t pc = cpu.pc;
+
+		step(&cpu);
+		if (due(next_event)) {
+			process_events();
+		}
+		if (cpu.pc <= pc && loop_stuck(pc)) {
+			fast_forward(end);
+		}
+	}
+}
+
+/* ---------------------------------------------------------------- API */
 
 uint8_t *c64_reset(void)
 {
@@ -390,7 +767,6 @@ uint8_t *c64_reset(void)
 int c64_start(const struct sid_tune *t, int song)
 {
 	bool ntsc = ((t->flags >> 2) & 3) == 2;
-	bool returned;
 	uint32_t speed_bit;
 
 	build_rom();
@@ -401,17 +777,28 @@ int c64_start(const struct sid_tune *t, int song)
 	cycles_per_line = ntsc ? 65 : 63;
 	lines = ntsc ? 263 : 312;
 	frame_cycles = cycles_per_line * lines;
-	time_base = 0;
-
-	/* I/O state as the KERNAL leaves it after boot */
 	ram[0x02a6] = ntsc ? 0 : 1;
+
+	/* VIC and CIAs as the KERNAL leaves them: CIA 1 timer A IRQ at about 60 Hz */
 	vic_d011 = 0x1b;
 	vic_d012 = 0;
-	vic_d01a = 0;
-	cia_latch = ntsc ? 0x4295 : 0x4025;
-	cia_latch_set = false;
-	cia_icr_mask = 0x01;
-	cia_cra = 0x01;
+	vic_flags = 0;
+	vic_mask = 0;
+	memset(&cia1, 0, sizeof(cia1));
+	memset(&cia2, 0, sizeof(cia2));
+	for (int i = 0; i < 2; i++) {
+		cia1.t[i].latch = cia1.t[i].value = 0xffff;
+		cia2.t[i].latch = cia2.t[i].value = 0xffff;
+	}
+	cia1.t[0].latch = cia1.t[0].value = ntsc ? 0x4295 : 0x4025;
+	timer_start(&cia1.t[0]);
+	cia1.cr[0] = 0x01;
+	cia1.mask = 0x01;
+	nmi_pending = false;
+	nmi_level = 0;
+	raster_schedule();
+	update_lines();
+	update_next_event();
 
 	memset(sid_regs, 0, sizeof(sid_regs));
 	memset(freq_out, 0, sizeof(freq_out));
@@ -421,52 +808,56 @@ int c64_start(const struct sid_tune *t, int song)
 	}
 	speed_bit = (t->speed >> (song - 1 > 31 ? 31 : song - 1)) & 1;
 
-	ram[1] = t->rsid ? 0x37 : bank_for(t->init);
-	returned = run(t->init, song - 1, INIT_BUDGET, false);
-	time_base += cpu.cycles;
-
 	if (!t->rsid && t->play != 0) {
+		bool returned;
+
 		mode = MODE_CALL;
 		play_addr = t->play;
-		play_set_bank = true;
-		if (speed_bit) {
-			period = (uint32_t)cia_latch + 1;
-		} else {
-			period = frame_cycles;
+		ram[1] = bank_for(t->init);
+		returned = call(t->init, song - 1, INIT_BUDGET);
+		period = speed_bit ? timer_period(&cia1.t[0]) : frame_cycles;
+		if (period < 1000) {
+			period = frame_cycles; /* nonsense timer value */
 		}
-	} else {
-		/* The init installed an interrupt handler: call it at its rate */
-		mode = MODE_IRQ;
-		play_set_bank = false;
-		if ((vic_d01a & 1) && !(cia_icr_mask & 1)) {
-			period = frame_cycles;
-		} else if (cia_icr_mask & 1) {
-			period = (uint32_t)cia_latch + 1;
-		} else {
-			period = frame_cycles;
-		}
+		out_base = CLK;
+		return returned ? 0 : -1;
 	}
-	if (period < 1000) {
-		period = frame_cycles; /* nonsense timer value */
+
+	/* Real time: init becomes the main program, returning to the idle sentinel */
+	mode = MODE_REALTIME;
+	ram[1] = t->rsid ? 0x37 : bank_for(t->init);
+	cpu.sp = 0xff;
+	cpu_push(&cpu, 0xff);
+	cpu_push(&cpu, 0xff);
+	cpu.a = song - 1;
+	cpu.pc = t->init;
+	if (t->rsid) {
+		cpu.p &= ~FLAG_I; /* like SYS from BASIC */
 	}
-	(void)cia_latch_set;
-	(void)vic_d012;
-	return (returned || t->rsid) ? 0 : -1;
+	period = frame_cycles;
+	out_base = CLK;
+	return 0;
 }
 
 int c64_play(void)
 {
+	if (mode == MODE_REALTIME) {
+		run_realtime(period);
+		out_base += period;
+		return cpu.jammed ? -1 : 0;
+	}
+
+	uint32_t start = CLK;
 	bool ok;
 
-	if (mode == MODE_CALL) {
-		if (play_set_bank) {
-			ram[1] = bank_for(play_addr);
+	ram[1] = bank_for(play_addr);
+	ok = call(play_addr, 0, PLAY_BUDGET);
+	if ((int32_t)(start + period - CLK) > 0) {
+		CLK = start + period; /* time passes until the next call */
+		if (due(next_event)) {
+			process_events();
 		}
-		ok = run(play_addr, 0, PLAY_BUDGET, false);
-	} else {
-		ok = run(irq_vector(), 0, PLAY_BUDGET, true);
 	}
-	time_base += period;
 	return ok ? 0 : -1;
 }
 
@@ -482,5 +873,5 @@ uint32_t c64_clock_hz(void)
 
 const char *c64_mode_name(void)
 {
-	return mode == MODE_CALL ? "play call" : "IRQ handler";
+	return mode == MODE_CALL ? "play call" : "real time";
 }

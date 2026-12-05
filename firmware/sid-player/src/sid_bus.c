@@ -8,6 +8,10 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 
+#include <cmsis_core.h>
+#include <hal/nrf_gpio.h>
+#include <hal/nrf_spim.h>
+
 LOG_MODULE_REGISTER(sid_bus, LOG_LEVEL_INF);
 
 #define SID_NODE DT_NODELABEL(sid)
@@ -22,24 +26,53 @@ static const struct gpio_dt_spec cs = GPIO_DT_SPEC_GET(SID_NODE, sid_cs_gpios);
 static const struct gpio_dt_spec oe = GPIO_DT_SPEC_GET(SID_NODE, oe_gpios);
 static const struct pwm_dt_spec phi2 = PWM_DT_SPEC_GET(SID_NODE);
 
-static uint16_t ctl; /* AMP_EN and RES# as currently driven */
+/*
+ * Fast path. Zephyr's SPI driver sets up the pins at boot, but a transfer
+ * through it costs about 43 us (locking, DMA setup, an interrupt); sample
+ * tunes write the SID over 10000 times a second. So the writes program SPIM
+ * directly and poll for the end, and the GPIOs go through their registers.
+ */
+#define SPIM ((NRF_SPIM_Type *)DT_REG_ADDR(DT_BUS(SID_NODE)))
+#define GPIO_ABS(ctlr, pin) NRF_GPIO_PIN_MAP(DT_PROP(ctlr, port), pin)
+#define RCLK_PIN GPIO_ABS(DT_GPIO_CTLR_BY_IDX(DT_BUS(SID_NODE), cs_gpios, 0), \
+			  DT_GPIO_PIN_BY_IDX(DT_BUS(SID_NODE), cs_gpios, 0))
+#define CS_PIN GPIO_ABS(DT_GPIO_CTLR(SID_NODE, sid_cs_gpios), DT_GPIO_PIN(SID_NODE, sid_cs_gpios))
+
+BUILD_ASSERT(DT_GPIO_FLAGS(SID_NODE, sid_cs_gpios) & GPIO_ACTIVE_LOW, "SID CS# is active low");
+
+static uint16_t ctl;  /* AMP_EN and RES# as currently driven */
+static uint8_t tx[2]; /* EasyDMA reads from RAM */
 
 static void shift_out(uint16_t word)
 {
-	uint8_t tx[2] = {word >> 8, word & 0xff};
-	const struct spi_buf buf = {.buf = tx, .len = sizeof(tx)};
-	const struct spi_buf_set set = {.buffers = &buf, .count = 1};
+	tx[0] = word >> 8;
+	tx[1] = word & 0xff;
+	nrf_gpio_pin_clear(RCLK_PIN);
+	nrf_spim_tx_buffer_set(SPIM, tx, sizeof(tx));
+	nrf_spim_rx_buffer_set(SPIM, NULL, 0);
+	nrf_spim_event_clear(SPIM, NRF_SPIM_EVENT_END);
+	nrf_spim_task_trigger(SPIM, NRF_SPIM_TASK_START);
+	while (!nrf_spim_event_check(SPIM, NRF_SPIM_EVENT_END)) {
+	}
+	nrf_gpio_pin_set(RCLK_PIN); /* rising edge: the 595s latch the word */
+}
 
-	spi_write_dt(&spi, &set); /* RCLK (the CS) rises at the end: latched */
+/* 1.5 us: always spans a whole PHI2 cycle, whose falling edge stores */
+static inline void cs_pulse(void)
+{
+	uint32_t t0 = DWT->CYCCNT;
+	uint32_t len = SystemCoreClock / 1000000 * 3 / 2;
+
+	nrf_gpio_pin_clear(CS_PIN);
+	while (DWT->CYCCNT - t0 < len) {
+	}
+	nrf_gpio_pin_set(CS_PIN);
 }
 
 void sid_bus_write(uint8_t reg, uint8_t val)
 {
 	shift_out(ctl | ((reg & 0x1f) << 8) | val);
-	/* CS# low for 2 us: always spans a whole PHI2 cycle, whose falling edge stores */
-	gpio_pin_set_dt(&cs, 1);
-	k_busy_wait(2);
-	gpio_pin_set_dt(&cs, 0);
+	cs_pulse();
 }
 
 void sid_bus_reset(void)
@@ -87,6 +120,17 @@ int sid_bus_init(void)
 	gpio_pin_configure_dt(&cs, GPIO_OUTPUT_INACTIVE);
 	gpio_pin_configure_dt(&oe, GPIO_OUTPUT_INACTIVE); /* 595 outputs off */
 
+	/* Cycle counter, for the CS# pulse */
+	CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+	DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+
+	/* Take SPIM over from the driver: mode 0, MSB first, no interrupts */
+	nrf_spim_int_disable(SPIM, 0xffffffff);
+	nrf_spim_configure(SPIM, NRF_SPIM_MODE_0, NRF_SPIM_BIT_ORDER_MSB_FIRST);
+	nrf_spim_frequency_set(SPIM, NRF_SPIM_FREQ_8M);
+	nrf_spim_orc_set(SPIM, 0);
+	nrf_spim_enable(SPIM);
+
 	err = start_hfxo();
 	if (err) {
 		LOG_WRN("HFXO request failed (%d), PHI2 runs from the RC", err);
@@ -113,6 +157,6 @@ int sid_bus_init(void)
 	k_msleep(10);
 	sid_bus_amp(true);
 
-	LOG_INF("SID bus up: PHI2 1 MHz, SPI %u Hz", spi.config.frequency);
+	LOG_INF("SID bus up: PHI2 1 MHz, SPIM 8 MHz");
 	return 0;
 }

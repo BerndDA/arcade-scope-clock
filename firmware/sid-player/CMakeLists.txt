@@ -11,5 +11,7 @@ target_sources(app PRIVATE
   src/sid_bus.c
   src/usb.c
   src/c64.c
-  src/cpu6502.c
 )
+
+# The emulator (c64.c includes cpu6502.c) is the hot path: optimise for speed
+set_source_files_properties(src/c64.c PROPERTIES COMPILE_OPTIONS "-O2")

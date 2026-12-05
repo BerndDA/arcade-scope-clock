@@ -28,13 +28,27 @@ static bool timed;           /* false during init: write at once */
 static uint32_t frame_start; /* DWT cycle count at the start of the play call */
 static uint32_t cpu_per_cycle_q16; /* CPU clocks per tune cycle, 16.16 */
 static uint32_t stat_writes, stat_busy_max; /* for the status line */
+static uint32_t stat_slept, stat_busy_sum;  /* CPU clocks */
 
 void sid_out(uint8_t reg, uint8_t val, uint32_t cycle)
 {
-	/* Emulation runs ahead of real time: wait until this write is due */
+	/*
+	 * Emulation runs ahead of real time: wait until this write is due.
+	 * Long gaps (real-time tunes spread their writes over the whole frame)
+	 * are slept, so other threads and the idle thread get the CPU; the
+	 * last stretch is spun for accuracy.
+	 */
 	if (timed && cycle < 40000) {
 		uint32_t due = (uint32_t)(((uint64_t)cycle * cpu_per_cycle_q16) >> 16);
+		int32_t left = (int32_t)(due - (DWT->CYCCNT - frame_start));
+		uint32_t clocks_per_us = SystemCoreClock / 1000000;
 
+		if (left > (int32_t)(300 * clocks_per_us)) {
+			uint32_t t0 = DWT->CYCCNT;
+
+			k_usleep(left / clocks_per_us - 150);
+			stat_slept += DWT->CYCCNT - t0;
+		}
 		while ((uint32_t)(DWT->CYCCNT - frame_start) < due) {
 		}
 	}
@@ -159,6 +173,8 @@ static void player_thread(void *a, void *b, void *c)
 			frames = 0;
 			stat_writes = 0;
 			stat_busy_max = 0;
+			stat_busy_sum = 0;
+			stat_slept = 0;
 		}
 		if (playing) {
 			frame_start = DWT->CYCCNT;
@@ -169,8 +185,10 @@ static void player_thread(void *a, void *b, void *c)
 				}
 			}
 			timed = false;
-			uint32_t busy = DWT->CYCCNT - frame_start;
+			uint32_t busy = DWT->CYCCNT - frame_start - stat_slept;
 
+			stat_slept = 0;
+			stat_busy_sum += busy;
 			if (busy > stat_busy_max) {
 				stat_busy_max = busy;
 			}
@@ -178,11 +196,16 @@ static void player_thread(void *a, void *b, void *c)
 				gpio_pin_toggle_dt(&led);
 			}
 			if (frames % 500 == 0) {
-				LOG_INF("%u frames, %u SID writes/frame, play call up to %u us",
+				uint32_t frame_clocks = (uint32_t)((uint64_t)c64_period_cycles() *
+								   SystemCoreClock / c64_clock_hz());
+
+				LOG_INF("%u frames, %u SID writes/frame, busy up to %u us/frame, CPU %u%%",
 					frames, stat_writes / 500,
-					stat_busy_max / (SystemCoreClock / 1000000));
+					stat_busy_max / (SystemCoreClock / 1000000),
+					(uint32_t)((uint64_t)stat_busy_sum * 100 / 500 / frame_clocks));
 				stat_writes = 0;
 				stat_busy_max = 0;
+				stat_busy_sum = 0;
 			}
 		} else if (led.port) {
 			gpio_pin_set_dt(&led, 0);
