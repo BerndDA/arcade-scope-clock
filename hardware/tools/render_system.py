@@ -1,5 +1,5 @@
-"""The Arcade Scope Clock as one 3D scene (Blender): the four boards, the cables between
-them, an oscilloscope in XY mode showing a game, and the DG7-32 tube on its tube board.
+"""The Arcade Scope Clock as one 3D scene (Blender): the five boards, the cables between
+them, the SID board's speaker, an oscilloscope in XY mode showing a game, and the DG7-32 tube on its tube board.
 
     hardware/tools/render_system.sh            (exports the inputs, then runs this in Blender)
 
@@ -9,7 +9,8 @@ Modes: "glb" writes the scene as a glTF model (for hardware/pcb-viewer.html), "p
 a quick preview still.
 
 Scene units are mm, x right, y away from the viewer, z up. The boards lie side by side:
-controller left, power board behind it, circle generator in the middle, the scope behind
+controller left, power board behind it, the SID board left of the controller (turned 180°,
+as in the case), circle generator in the middle, the scope behind
 them, the tube board in front with the tube lying beside it. Cable ends follow the connector pads; connector heights and the BNC barrels are read
 from the KiCad models. The scope is a generic stand-in (no real model or brand).
 """
@@ -29,7 +30,8 @@ CONN = json.load(open(os.path.join(WORK, "conn.json")))
 
 # board placement: lower-left corner in scene mm
 PLACE = {"circle-generator": (0.0, 0.0), "controller": (-97.0, 3.0), "power": (-97.0, 80.0),
-         "tube-board": (10.0, -110.0)}
+         "tube-board": (10.0, -110.0), "sid": (-190.0, 3.0)}
+ROT = {"sid": 180}                     # boards turned about their centre (degrees)
 SCOPE_X0, SCOPE_X1, SCOPE_Y0, SCOPE_DEPTH, SCOPE_H = 10.0, 350.0, 165.0, 200.0, 190.0
 FEET = 10.0
 SCOPE_INPUTS = {"J3": (240.0, "X  CH1"), "J4": (280.0, "Y  CH2"), "J5": (320.0, "Z IN")}
@@ -305,6 +307,9 @@ for name, (wx, wy) in PLACE.items():
             o.parent = holder
     holder.scale = (1000, 1000, 1000)
     holder.location = (wx, wy, 0)
+    if ROT.get(name) == 180:
+        holder.rotation_euler = (0, 0, math.pi)
+        holder.location = (wx + CONN[name]["w"], wy + CONN[name]["h"], 0)
     boards[name] = {"group": g, "parts": parts}
 bpy.context.view_layer.update()
 
@@ -322,11 +327,23 @@ for name, b in boards.items():
     b["verts"] = np.vstack(chunks)
 
 
+def loc(board, px, py, z=0.0):
+    """Board coordinates (mm from the left edge, y down from the top edge) in the scene."""
+    wx, wy = PLACE[board]
+    if ROT.get(board) == 180:
+        return Vector((wx + CONN[board]["w"] - px, wy + py, z))
+    return Vector((wx + px, wy + CONN[board]["h"] - py, z))
+
+
+def lbox(name, board, px0, py0, px1, py1, z0, z1, material, parent, bevel=0.0):
+    """box() given in board coordinates."""
+    a, b = loc(board, px0, py0), loc(board, px1, py1)
+    return box(name, min(a.x, b.x), min(a.y, b.y), z0, max(a.x, b.x), max(a.y, b.y), z1, material, parent, bevel)
+
+
 def pad(board, ref, num):
     """Pad position in scene coordinates (x, y)."""
-    wx, wy = PLACE[board]
-    px, py = CONN[board]["connectors"][ref]["pads"][num]
-    return Vector((wx + px, wy + CONN[board]["h"] - py, 0))
+    return loc(board, *CONN[board]["connectors"][ref]["pads"][num])
 
 
 def pads(board, ref):
@@ -521,6 +538,7 @@ for ref, end in inputs.items():
 
 # ---------------------------------------------------------------- tube board: 2x5 ribbon, USB-C 15 V, tube wires
 TB = "tube-board"
+CG, CT, PW = "circle-generator", "controller", "power"
 tlink = group("tube_ribbon", cables)
 ends = []
 for board, ref in (("circle-generator", "J6"), (TB, "J2")):
@@ -585,6 +603,91 @@ for ref, colors in TUBE_WIRES.items():
         tube(f"tube_wire_{ref}_{k}", (a, a + Vector((0, 0, 45)), b + Vector((0, 45, 0)), b), 0.7, M[col], twires)
         k += 1
 
+# ---------------------------------------------------------------- SID board: ribbon, 5 V wires, stand-ins, speaker
+SD = "sid"
+M["zif"] = mat("zif_socket", (0.07, 0.11, 0.24), rough=0.45)
+M["chip"] = mat("chip", (0.04, 0.04, 0.045), rough=0.35)
+M["magnet"] = mat("magnet", (0.22, 0.22, 0.24), metal=0.8, rough=0.35)
+M["cone"] = mat("speaker_cone", (0.05, 0.05, 0.055), rough=0.8)
+sb = boards[SD]["group"]
+# KiCad has no 3D models for the ZIF socket, the HRO USB-C or the PJ320D jack: stand-ins.
+# ZIF (3M 228-1277): 25 mm wide, its cam end 23 mm past pin 1 towards the top edge, lever down.
+zx = (28.05 + 43.29) / 2                   # between the pin rows
+lbox("zif_body", SD, zx - 12.5, 2.0, zx + 12.5, 65.0, 1.6, 10.6, M["zif"], sb, bevel=0.6)
+lbox("zif_cam", SD, zx - 12.5, 2.0, zx + 12.5, 9.0, 10.6, 12.0, M["zif"], sb, bevel=0.6)
+cyl("zif_lever", loc(SD, zx + 11.0, 5.0, 12.2), loc(SD, zx + 11.0, 60.0, 12.2), 1.1, M["metal"], sb, verts=16)
+cyl("zif_lever_knob", loc(SD, zx + 11.0, 58.0, 12.2), loc(SD, zx + 11.0, 64.0, 12.2), 2.0, M["plug"], sb, verts=16)
+# the SID in it: DIP-28, 600 mil, 36.8 x 13.7 mm, pin 1 towards the cam end
+cy = (25.05 + 58.07) / 2
+lbox("sid_chip", SD, zx - 6.85, cy - 18.4, zx + 6.85, cy + 18.4, 11.0, 14.6, M["chip"], sb, bevel=0.4)
+cyl("sid_pin1_notch", loc(SD, zx, cy - 17.6, 14.4), loc(SD, zx, cy - 17.6, 14.7), 1.4, M["magnet"], sb, verts=16)
+for i, line in enumerate(("MOS", "6581")):
+    c = loc(SD, zx + 2.5 - 5.0 * i, cy, 14.7)
+    t = text("sid_label", line, c.x, c.y, c.z, 3.2, M["label"], sb, face="top", depth=0.08, bold=True)
+    t.rotation_euler = (0, 0, math.pi / 2)        # along the chip, read from the front
+ys = [p[1] for p in CONN[SD]["connectors"]["J6"]["pads"].values()]
+yc = (min(ys) + max(ys)) / 2
+edge = CONN[SD]["w"]
+lbox("usb_c_receptacle", SD, edge + 1.0 - 7.35, yc - 4.47, edge + 1.0, yc + 4.47, 1.6, 1.6 + 3.26, M["metal"], sb, bevel=0.8)
+ys = [p[1] for p in CONN[SD]["connectors"]["J3"]["pads"].values()]
+yc = (min(ys) + max(ys)) / 2
+lbox("jack_body", SD, edge - 12.0, yc - 3.0, edge, yc + 3.0, 1.6, 6.6, M["plug"], sb, bevel=0.3)
+cyl("jack_barrel", loc(SD, edge, yc, 4.1), loc(SD, edge + 2.0, yc, 4.1), 2.5, M["plug"], sb, verts=24)
+
+# 16-way ribbon: controller J4 (a plain 2x8 pin header) to the SID board's J1, pin 1 to pin 1
+sribbon = group("sid_ribbon", cables)
+ends = []
+for board, ref in ((CT, "J4"), (SD, "J1")):
+    c, row, length, top = idc_end(board, ref)
+    o = box(f"idc_plug_{board}", -length / 2, -3.3, top - 3.0, length / 2, 3.3, top + 6.0, M["plug"], sribbon, bevel=0.4)
+    o.matrix_world = Matrix.Translation((c.x, c.y, 0)) @ row.to_track_quat("X", "Z").to_matrix().to_4x4()
+    ends.append((Vector((c.x, c.y, top + 6.0)), row))
+(s4, row4), (e1, row1) = ends
+# off the front of the controller, in an arc to the SID board's plug, which takes it from the right
+spath = (s4 - Vector((0, 3.6, 0)), s4 + Vector((0, -35, 16)), e1 + Vector((16, 0, 16)), e1 + Vector((3.6, 0, 0)))
+ribbon_strip("ribbon_2x8", spath, 20.32, 0.9, -row4, -row1, M["ribbon"], sribbon)
+ribbon_strip("ribbon_2x8_wire1", spath, 1.27, 0.95, -row4, -row1, M["stripe"], sribbon, offset=10.16 - 0.635)
+
+# +5 V: two wires soldered under the power board's J2 (pins 1, 2) to a JST XH plug on the SID board's J2
+swires = group("sid_power_wires", cables)
+sp = pads(SD, "J2")
+top = top_of(SD, "J2")
+row = (sp[-1] - sp[0]).normalized()
+c = sum(sp, Vector()) / len(sp)
+o = box("xh_plug_sid_J2", -3.7, -2.9, top - 2.5, 3.7, 2.9, top + 3.5, M["jst"], swires, bevel=0.3)
+o.matrix_world = Matrix.Translation((c.x, c.y, 0)) @ row.to_track_quat("X", "Z").to_matrix().to_4x4()
+pw_edge = PLACE[PW][0] + CONN[PW]["w"]
+for num, col in (("1", "red"), ("2", "black")):
+    a = pad(PW, "J2", num)
+    a.z = -0.4
+    m = Vector((pw_edge + 8.0, a.y, 14.0))
+    b = pad(SD, "J2", num)
+    b.z = top + 3.5
+    tube(f"sid_5v_{num}a", (a, a + Vector((10, 0, 0)), m - Vector((0, 0, 10)), m), 0.8, M[col], swires)
+    tube(f"sid_5v_{num}b", (m, m + Vector((0, 0, 45)), b + Vector((0, 0, 50)), b), 0.8, M[col], swires)
+wpath = (m, m + Vector((0, 0, 45)), b + Vector((0, 0, 50)), b)
+
+# speaker: 40 mm, 8 ohm, behind the SID board (in the case: under the top plate's left rear corner)
+spk = group("speaker", root)
+SPK = Vector((-155.0, 148.0, 0))
+cyl("spk_magnet", SPK, SPK + Vector((0, 0, 9)), 11.0, M["magnet"], spk)
+cone("spk_frame", SPK + Vector((0, 0, 9)), SPK + Vector((0, 0, 17)), 12.0, 20.0, M["magnet"], spk)
+cyl("spk_rim", SPK + Vector((0, 0, 17)), SPK + Vector((0, 0, 18)), 20.0, M["magnet"], spk, verts=48)
+cyl("spk_cone", SPK + Vector((0, 0, 17.5)), SPK + Vector((0, 0, 18.2)), 18.0, M["cone"], spk, verts=48)
+cyl("spk_dustcap", SPK + Vector((0, 0, 18.2)), SPK + Vector((0, 0, 19.5)), 6.0, M["cone"], spk, verts=32)
+kp = pads(SD, "J4")
+top = top_of(SD, "J4")
+row = (kp[-1] - kp[0]).normalized()
+c = sum(kp, Vector()) / len(kp)
+o = box("xh_plug_sid_J4", -3.7, -2.9, top - 2.5, 3.7, 2.9, top + 3.5, M["jst"], spk, bevel=0.3)
+o.matrix_world = Matrix.Translation((c.x, c.y, 0)) @ row.to_track_quat("X", "Z").to_matrix().to_4x4()
+for i, (p, col) in enumerate(zip(kp, ("red", "black"))):
+    tx = SPK.x - 2.5 + 5.0 * i
+    box("spk_terminal", tx - 1.2, SPK.y - 21.5, 14.0, tx + 1.2, SPK.y - 19.0, 15.5, M["metal"], spk)
+    a = Vector((p.x, p.y, top + 3.5))
+    b = Vector((tx, SPK.y - 21.0, 15.5))
+    tube(f"spk_wire_{i + 1}", (a, a + Vector((0, 0, 25)), b + Vector((0, -25, 8)), b), 0.6, M[col], spk)
+
 # ---------------------------------------------------------------- Bluetooth gamepad (not wired)
 pad = group("gamepad", root)
 M["pad"] = mat("gamepad", (0.13, 0.13, 0.15), rough=0.45)
@@ -608,9 +711,7 @@ bpy.context.view_layer.update()
 # viewer_note_more (paragraphs, blank-line separated, in the side panel on click),
 # viewer_note_lift (mm above the part where the label sits). They hide with their group.
 def part_xy(board, ref):
-    wx, wy = PLACE[board]
-    px, py = CONN[board]["parts"][ref]
-    return Vector((wx + px, wy + CONN[board]["h"] - py, 0))
+    return loc(board, *CONN[board]["parts"][ref])
 
 
 def note(parent, title, body, pos, lift=25.0, more=""):
@@ -633,7 +734,6 @@ def part_note(board, refs, title, body, lift=25.0, more=""):
     note(boards[board]["group"], title, body, (c.x, c.y, top + 0.5), lift, more)
 
 
-CG, CT, PW = "circle-generator", "controller", "power"
 
 # ---- controller
 part_note(CT, ["U1"], "Pico 2 W", "Raspberry Pi Pico 2 W: orbit timing, drawing, Wi-Fi time and Bluetooth gamepads.", 30, """
@@ -648,10 +748,10 @@ The circle generator's DACs and logic run from 5 V, and the MCP4922 needs 3.5 V 
 U2 carries the timing-critical signals: both square waves, SYNC, BLANK and LDAC. Sharing one package keeps their delays matched to a few nanoseconds. U3 carries SPI, the chip selects and the mux lines. Every output has a 33 Ω series resistor that damps reflections on the ribbon cable.
 
 A 10k pull-down keeps BLANK low (beam dark) while the Pico boots or is held in reset.""")
-part_note(CT, ["J4"], "Expansion header", "Every free GPIO for controls not decided yet.", 18, """
+part_note(CT, ["J4"], "Expansion header", "Every free GPIO, on a 16-way ribbon to the SID sound board.", 18, """
 Pinout: 1 +3V3, 2 GND, 3 GP0, 4 GP1, 5 GP9, 6 GP13, 7 GP20, 8 GP21, 9 GP22, 10 GND, 11 GP26, 12 GP27, 13 GP28, 14 GND, 15 +3V3, 16 GND.
 
-Enough for two more encoders and four buttons. No pull-ups or debouncing on the board: the firmware enables the Pico's internal pull-ups and debounces. GP26-28 also read analog voltages (a pot, an LDR for night dimming); GP0/GP1 double as a debug UART.
+The SID board uses GP20-22 and GP26-28 and passes GP0, GP1, GP9 and GP13 out again on its J5, for buttons. No pull-ups or debouncing on the board: the firmware enables the Pico's internal pull-ups and debounces. GP26-28 also read analog voltages (a pot, an LDR for night dimming); GP0/GP1 double as a debug UART.
 
 For many more inputs, an I/O expander (for example an MCP23017) fits on the I2C header J3 without using any more Pico pins.""")
 part_note(CT, ["J2"], "Encoder", "Rotary encoder with push switch, on a cable to the front panel.", 18, """
@@ -752,6 +852,34 @@ Its socket wires carry up to about 490 V below and 190 V above ground. In the ca
 note(tlink, "Tube link", "2x5 ribbon from the circle generator's J6: X, Y, BLANK and SYNC.", tuple(bezier(tpath, 0.5)), 12, """
 Pinout: 1 X, 3 Y, 5 BLANK, 7 SYNC; 2, 4, 6, 8, 9 GND; 10 free. The same signals as the BNC outputs, so the scope and the tube can run at the same time.""")
 
+# ---- SID board
+part_note(SD, ["U1"], "SID chip", "A C64 SID (MOS 6581 or 8580) in a ZIF socket: chimes, game sounds and music.", 30, """
+Lift the lever, drop the chip in, lower the lever: swapping a 6581 for an 8580 or a replacement (ARMSID, SwinSID, FPGASID) bends no pins. The socket's 1.0 mm holes also take a plain DIP-28 socket.
+
+The Pico clocks it at 1 MHz (PHI2, a PWM slice). R/W is tied low, so the SID never drives its data bus and no 5 V can reach the Pico. Playing real .sid tunes takes a small 6502 emulator on the Pico, because those files are 6502 programs.""")
+part_note(SD, ["U2", "U3"], "Shift registers", "Two 74HC595 at 3.3 V: the Pico writes SID registers over SPI.", 22, """
+16 bits per write, MSB first: SPARE, AMP_EN, RES#, A4-A0, D7-D0. A latch pulse, then CS# low for about 2 µs: that spans a full PHI2 cycle, and the SID stores the value on its falling edge.
+
+Until the Pico drives OE# low, the 595 outputs float and pull-downs keep the SID in reset and the amplifier off, so nothing sounds while it boots.""")
+part_note(SD, ["U4", "L1"], "SID supply", "MT3608 boost to 14.7 V, then 12 V (6581) or 9 V (8580), picked with JP1.", 22, """
+An LC filter after the boost, then an L78L12 and a 78L09. JP1 on 1-2 gives 12 V for a 6581, on 2-3 9 V for an 8580: 12 V destroys an 8580. JP2 and JP3 add 22 nF to the filter capacitors for an 8580.
+
++5 V comes from the power board (J2, two wires) or the board's own USB-C (J6), picked with JP4: never both.""")
+part_note(SD, ["U7", "RV1"], "Speaker amplifier", "PAM8302 class-D, about 1 W into 8 Ω; RV1 sets the maximum level.", 22, """
+The SID's output goes through a 1 kΩ source resistor and 10 µF to the amplifier and to the 3.5 mm line out (J3, mono on both channels). The firmware sets the volume with the SID's master volume (register $18) and switches the amplifier on 10 ms after power-up, against a pop.""")
+note(sribbon, "SID link", "16-way ribbon from the controller's J4 to the SID board's J1, pin 1 to pin 1.", tuple(bezier(spath, 0.5)), 12, """
+Used: 7 PHI2 (GP20), 8 CS# (GP21), 9 OE# (GP22), 11 SCK (GP26), 12 SER (GP27), 13 RCLK (GP28), plus +3V3 and GND. GP0, GP1, GP9 and GP13 pass through to the SID board's J5.
+
+The controller's J4 is a plain pin header with no key: line up the socket's pin 1 marker with pin 1 on the board.""")
+note(swires, "SID 5 V", "Two wires from the underside of the power board's J2 to the SID board's J2.", tuple(bezier(wpath, 0.5)), 10, """
+Pin 1 +5 V (red), pin 2 GND (black), soldered under the power board's J2, the end nearest the board edge; a JST XH plug on the SID board. About 0.5 A at full volume, on top of the rest on the power board's 1.1 A polyfuse.
+
+Not from the controller: that current would flow through the circle generator, whose DACs share the +5 V.""")
+note(spk, "Speaker", "8 Ω, 1-2 W, about 40 mm, on the SID board's J4.", tuple(SPK + Vector((0, 0, 19.5))), 18, """
+Its magnet bends the DG7-32's beam, so it sits far from the tube: in the case flat under the top plate's left rear corner, playing up through a hole pattern, about 13 cm from the electron gun. Never put it directly under the tube.
+
+If the picture still moves, a bucking magnet glued to the back (like poles facing) or a steel cup over the magnet helps. The two wires are twisted; neither is GND (bridged output).""")
+
 # ---- cables and scope
 note(ribbon, "Controller link", "2x10 ribbon: all signals from the controller, and +5 V back to it.", tuple(bezier(path, 0.5)), 12, """
 Pinout: 1 GND, 2 SIN_SQ, 3 GND, 4 COS_SQ, 5 GND, 6 SYNC, 7 GND, 8 BLANK, 9 GND, 10 LDAC, 11 GND, 12 SCK, 13 MOSI, 14 GND, 15 CS_SIZE, 16 CS_POS, 17 MUX_A0, 18 MUX_A1, 19 and 20 +5V.
@@ -776,6 +904,8 @@ for o, label, hidden in [(boards["controller"]["group"], "Controller", False),
                          (boards["circle-generator"]["group"], "Circle generator", False),
                          (boards["power"]["group"], "Power board", False),
                          (boards[TB]["group"], "Tube board", False), (crt, "DG7-32 tube", False),
+                         (boards[SD]["group"], "SID board", False), (spk, "Speaker", False),
+                         (sribbon, "Ribbon cable (2x8)", False), (swires, "SID 5 V wires", False),
                          (tlink, "Ribbon cable (2x5)", False), (twires, "Tube wires", False),
                          (tusb, "USB-C cable 15 V", False),
                          (ribbon, "Ribbon cable (2x10)", False), (power_cable, "Power cable (JST XH)", False),
@@ -785,7 +915,7 @@ for o, label, hidden in [(boards["controller"]["group"], "Controller", False),
     o["viewer_hidden"] = hidden
 usb["viewer_noframe"] = True
 tusb["viewer_noframe"] = True
-for o in (ribbon, power_cable, usb, coax, tlink, twires, tusb):          # flat list for the viewer: cables directly under root
+for o in (ribbon, power_cable, usb, coax, tlink, twires, tusb, sribbon, swires):          # flat list for the viewer: cables directly under root
     mw = o.matrix_world.copy()
     o.parent = root
     o.matrix_world = mw
