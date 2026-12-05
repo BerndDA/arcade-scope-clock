@@ -69,6 +69,7 @@
   kbd { background: #1c221f; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 11px ui-monospace, Menlo, monospace; }
   .filebtn { display: inline-block; background: #1c221f; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer; margin-top: 8px; }
   .filebtn:hover { border-color: #3c4842; }
+  #sidDiag { color: #e0b070; max-height: 9em; overflow-y: auto; }
   #sndOn.on { background: #1f3a2a; border-color: #3f7a55; }
   button.small { background: #1c221f; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; cursor: pointer; font: inherit; font-size: 12px; margin-top: 6px; }
   @media (max-width: 800px) { #app { flex-direction: column; height: auto; } #panel { width: auto; border-left: 0; border-top: 1px solid var(--line); } #stage { min-height: 90vh; } }
@@ -126,6 +127,7 @@
     <span class="hint"> or drop one on the page</span>
     <div class="seg" id="subtune" hidden style="margin-top:6px"><button id="songPrev">◀ prev</button><button id="songNext">next ▶</button></div>
     <p class="hint" id="sidInfo"></p>
+    <p class="hint" id="sidDiag" hidden></p>
     <label class="chk"><input type="checkbox" id="chimeQ" checked> Westminster chime every quarter hour</label>
     <label class="chk"><input type="checkbox" id="gameSnd" checked> Game sounds</label>
 

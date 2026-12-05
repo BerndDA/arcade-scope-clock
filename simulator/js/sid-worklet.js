@@ -6,6 +6,7 @@ function sidWorklet(sampleRate, AudioWorkletProcessor, registerProcessor) {
 
 const CLOCK = 985248;                       // PAL C64 clock; the clock's PWM PHI2 is 1 MHz, close enough
 const PAL_VBI = CLOCK / (312 * 63);         // 50.12 Hz
+const NTSC_VBI = 1022727 / (263 * 65);      // 59.83 Hz, for tunes made for American C64s
 const RATE = [9, 32, 63, 95, 149, 220, 267, 313, 392, 977, 1954, 3126, 3907, 11720, 19532, 31251];
 const expMul = e => e >= 93 ? 1 : e >= 54 ? 2 : e >= 26 ? 4 : e >= 14 ? 8 : e >= 6 ? 16 : 30;
 
@@ -285,9 +286,22 @@ class CPU6502 {
 }
 
 // ---------------------------------------------------------------- C64 memory map, just enough for PSID tunes
+const hex2 = v => v.toString(16).toUpperCase().padStart(2, '0'), hex4 = v => v.toString(16).toUpperCase().padStart(4, '0');
 class C64 {
-  constructor(sid) { this.sid = sid; this.mem = new Uint8Array(65536); this.ciaLatch = 0; this.raster = 0; this.cpu = new CPU6502(this); }
+  constructor(sid) {
+    this.sid = sid; this.mem = new Uint8Array(65536); this.ciaLatch = 0; this.raster = 0; this.cpu = new CPU6502(this);
+    this.notes = new Map(); this.extraSids = []; this.sidWrites = 0; this.volWrites = 0; this.label = 'init';
+    this.tuneLo = 0; this.tuneHi = 0;   // the loaded tune's address range
+    this.cia2 = { latch: 0, run: false, nmi: false };   // CIA 2 timer A, the usual NMI source for digi samples
+  }
+  // Diagnostics: one entry per kind of problem, with a count, for the page and tools/sid-check.js
+  note(key, text) { const n = this.notes.get(key); if (n) n.count++; else this.notes.set(key, { text, count: 1 }); }
   io() { const m = this.mem[1] & 7; return (m & 3) !== 0 && (m & 4) !== 0; }
+  // This player has no ROMs: code running there would find only zeros
+  romAt(pc) {
+    if (pc >= this.tuneLo && pc < this.tuneHi) return '';
+    const m = this.mem[1] & 3; return pc >= 0xE000 ? (m & 2 ? 'KERNAL' : '') : pc >= 0xA000 && pc < 0xC000 && m === 3 ? 'BASIC' : '';
+  }
   read(a) {
     if (a >= 0xD000 && a < 0xE000 && this.io()) {
       if (a >= 0xD400 && a < 0xD800) return this.sid.read(a);
@@ -299,12 +313,34 @@ class C64 {
   }
   write(a, v) {
     if (a >= 0xD000 && a < 0xE000 && this.io()) {
-      if (a >= 0xD400 && a < 0xD800) this.sid.write(a, v);
+      if (a >= 0xD400 && a < 0xD800) {
+        const base = a & 0xFFE0;
+        if (base !== 0xD400) {
+          if (this.extraSids.includes(base)) { this.note('sid2', `writes to a second SID at $${hex4(base)}: only one SID is emulated, those voices stay silent`); return; }
+          this.note('mirror', `writes to $${hex4(a)}, a mirror of the SID registers (on a stereo setup, maybe meant for a second SID)`);
+        }
+        this.sidWrites++; if ((a & 31) === 0x18) this.volWrites++;
+        this.sid.write(a, v);
+      }
+      else if (a >= 0xDE00) this.note('io12', `writes to $${hex4(a)} (I/O 1 and 2): a second SID there is not emulated`);
+      else if (a === 0xDD04) this.cia2.latch = (this.cia2.latch & 0xFF00) | v;
+      else if (a === 0xDD05) this.cia2.latch = (this.cia2.latch & 0xFF) | v << 8;
+      else if (a === 0xDD0D) { if (v & 1) this.cia2.nmi = !!(v & 0x80); }   // bit 7: set or clear the bits given
+      else if (a === 0xDD0E) this.cia2.run = !!(v & 1);
+      else if (a >= 0xDD06 && a <= 0xDD0F) this.note('cia2b', 'uses CIA 2 timer B or other CIA 2 features: not emulated');
       else if (a === 0xDC04) this.ciaLatch = (this.ciaLatch & 0xFF00) | v;
       else if (a === 0xDC05) this.ciaLatch = (this.ciaLatch & 0xFF) | v << 8;
       return;
     }
     this.mem[a] = v;
+  }
+  nmiActive() { const t = this.cia2; return t.run && t.nmi && t.latch >= 40; }
+  nmi() {
+    const m = this.mem, v = m[1] & 2 ? m[0x318] | m[0x319] << 8 : m[0xFFFA] | m[0xFFFB] << 8;
+    if (!v) return;
+    const was = this.label; this.label = 'nmi';
+    this.call(v, 0, 4000, 'irq');
+    this.label = was;
   }
   // Run a routine until it returns. kind: 'jsr' (ends in RTS), 'irq' (RTI), 'kernal' (via $0314, may JMP $EA31)
   call(addr, a, max, kind) {
@@ -313,14 +349,28 @@ class C64 {
     if (kind === 'jsr') { c.push(0xFF); c.push(0xFE); }
     else { c.push(0xFF); c.push(0xFF); c.push(c.p); if (kind === 'kernal') { c.push(0); c.push(0); c.push(0); } }
     c.pc = addr;
+    const who = this.label;
     for (let n = 0; n < max; n++) {
       const pc = c.pc;
       if (pc === 0xFFFF || pc === 0xEA31 || pc === 0xEA81 || pc === 0xEA7E || pc === 0xFEBC) return true;
-      if (!c.step()) return false;
+      const rom = this.romAt(pc);
+      if (rom) { this.note(`rom-${who}-${pc}`, `${who} calls the ${rom} ROM at $${hex4(pc)}; this player has no ROMs`); return false; }
+      if (!c.step()) {
+        const op = this.mem[pc];
+        if (NAME[op] === undefined) this.note(`op-${op}`, `${who}: unsupported 6502 opcode $${hex2(op)} at $${hex4(pc)}`);
+        else this.note(`brk-${who}-${pc}`, `${who}: BRK at $${hex4(pc)}, the code ran into empty memory`);
+        return false;
+      }
     }
+    this.note(`slow-${who}`, who === 'init'
+      ? `init did not return within ${max.toLocaleString('en')} instructions (normal for RSID tunes that loop and play from an interrupt)`
+      : `play did not return within ${max.toLocaleString('en')} instructions`);
     return false;
   }
 }
+
+// PSID: $01 before calling a routine at addr: all ROMs in below $A000, BASIC out below $D000, all out above
+const psidBank = addr => addr < 0xA000 ? 0x37 : addr < 0xD000 ? 0x36 : 0x35;
 
 function parsePSID(buf) {
   const d = new Uint8Array(buf);
@@ -335,8 +385,12 @@ function parsePSID(buf) {
   let p = off;
   if (!load) { load = d[p] | d[p + 1] << 8; p += 2; }
   const flags = ver >= 2 && d.length > 0x77 ? be(0x76) : 0;
-  if (magic === 'RSID' && !init) throw new Error('BASIC RSID tunes are not supported');
-  return { rsid: magic === 'RSID', load, init: init || load, play, songs, start: Math.min(start, songs), speed,
+  if (magic === 'PSID' && (flags & 1)) throw new Error('Compute! Sidplayer (MUS) data, which needs a separate player: not supported');
+  if (magic === 'RSID' && ((flags & 2) || !init)) throw new Error('BASIC RSID tunes are not supported');
+  const sidAt = b => b >= 0x42 && b <= 0xFE && !(b & 1) && !(b >= 0x80 && b < 0xE0) ? 0xD000 | b << 4 : 0;
+  const extraSids = [ver >= 3 ? sidAt(d[0x7A]) : 0, ver >= 4 ? sidAt(d[0x7B]) : 0].filter(Boolean);
+  return { rsid: magic === 'RSID', ver, flags, load, init: init || load, play, songs, start: Math.min(start, songs), speed,
+    ntsc: ((flags >> 2) & 3) === 2, extraSids,
     name: str(0x16), author: str(0x36), released: str(0x56), data: d.slice(p), model: ((flags >> 4) & 3) === 2 ? 8580 : 6581 };
 }
 
@@ -441,6 +495,10 @@ class SidPlayer extends AudioWorkletProcessor {
     this.mode = 'idle'; this.tickHz = 50; this.tickLeft = 0; this.vizLeft = 0; this.vol = .7; this.tune = null;
     this.port.onmessage = e => this.cmd(e.data);
   }
+  diag() {
+    this.diagSent = this.c64.notes.size;
+    this.port.postMessage({ type: 'diag', notes: [...this.c64.notes.values()].map(n => n.text + (n.count > 1 ? ` (×${n.count})` : '')) });
+  }
   info() {
     const t = this.tune;
     this.port.postMessage(this.mode === 'tune'
@@ -469,26 +527,42 @@ class SidPlayer extends AudioWorkletProcessor {
     const t = this.tune, c = this.c64;
     this.song = n; c.mem.fill(0);
     c.mem.set(t.data.subarray(0, Math.max(0, 65536 - t.load)), t.load);
-    c.mem[1] = 0x37; c.mem[0x02A6] = 1; c.ciaLatch = 0;
+    c.mem[1] = t.rsid ? 0x37 : psidBank(t.init); c.mem[0x02A6] = t.ntsc ? 0 : 1; c.ciaLatch = 0;
+    c.tuneLo = t.load; c.tuneHi = Math.min(0x10000, t.load + t.data.length);
+    c.cia2 = { latch: 0, run: false, nmi: false }; this.nmiLeft = 0;
+    c.notes.clear(); c.extraSids = t.extraSids; c.sidWrites = 0; c.volWrites = 0; this.ticks = 0; this.diagSent = -1;
+    if (t.load < 0x07E8) c.note('lowload', `loads at $${hex4(t.load)}, below the usual $07E8: may overwrite system memory the tune expects`);
+    if (t.load + t.data.length > 0x10000) c.note('long', 'the data runs past $FFFF and was cut off');
+    if (t.extraSids.length) c.note('multi', `made for ${t.extraSids.length + 1} SIDs: only the first is emulated`);
     this.sid.reset(); this.driver.clear();
+    c.label = 'init';
     c.call(t.init, n - 1, 3000000, 'jsr');
+    c.label = 'play';
     this.speedCIA = !!((n - 1 < 32 ? t.speed >>> (n - 1) : t.speed >>> 31) & 1);
-    this.mode = 'tune'; this.tickLeft = 0; this.tickHz = this.rate(); this.info();
+    this.mode = 'tune'; this.tickLeft = 0; this.tickHz = this.rate(); this.info(); this.diag();
   }
   rate() {
     const l = this.c64.ciaLatch;
-    let r = this.speedCIA ? (l ? CLOCK / l : 60) : (this.tune.rsid && l ? CLOCK / l : PAL_VBI);
+    let r = this.speedCIA ? (l ? CLOCK / l : 60) : (this.tune.rsid && l ? CLOCK / l : this.tune.ntsc ? NTSC_VBI : PAL_VBI);
     return Math.max(10, Math.min(1000, r));
   }
   tick() {
     if (this.mode === 'driver') { this.driver.tick(); return; }
     const t = this.tune, m = this.c64.mem;
     let addr = t.play, kind = 'jsr';
+    if (addr && !t.rsid) m[1] = psidBank(addr);
     if (!addr) {
       const k = m[0x314] | m[0x315] << 8;
       if ((m[1] & 2) && k) { addr = k; kind = 'kernal'; } else { addr = m[0xFFFE] | m[0xFFFF] << 8; kind = 'irq'; }
     }
     if (addr) this.c64.call(addr, 0, 40000, kind);
+    else this.c64.note('noplay', 'no play address and no interrupt vector set by init: nothing to call');
+    if (++this.ticks === 100) {
+      const c = this.c64;
+      if (!c.sidWrites) c.note('silent', 'no SID register writes in the first 100 play calls');
+      else if (c.volWrites > 400) c.note('digi', 'writes the volume register very often: digi samples, only roughly emulated');
+    }
+    if (this.c64.notes.size !== this.diagSent) this.diag();
     const r = this.rate();
     if (Math.abs(r - this.tickHz) > .01) { this.tickHz = r; this.info(); }
   }
@@ -496,6 +570,11 @@ class SidPlayer extends AudioWorkletProcessor {
     const out = outputs[0], L = out[0], n = L.length;
     for (let i = 0; i < n; i++) {
       if (this.mode !== 'idle' && --this.tickLeft <= 0) { this.tick(); this.tickLeft += sampleRate / this.tickHz; }
+      if (this.mode === 'tune' && this.c64.nmiActive()) {
+        this.nmiLeft -= CLOCK / sampleRate;
+        for (let k = 0; this.nmiLeft <= 0 && k < 64; k++) { this.c64.nmi(); this.nmiLeft += this.c64.cia2.latch + 1; }
+        if (this.nmiLeft <= 0) this.nmiLeft = 0;
+      }
       L[i] = this.mode === 'idle' ? 0 : this.sid.sample() * this.vol;
     }
     for (let c = 1; c < out.length; c++) out[c].set(L);
@@ -508,5 +587,6 @@ class SidPlayer extends AudioWorkletProcessor {
   }
 }
 registerProcessor('sid-player', SidPlayer);
+return { SID, CPU6502, C64, parsePSID, SidPlayer, NAME };   // for tools/sid-check.js
 }
 if (typeof registerProcessor === 'function') sidWorklet(sampleRate, AudioWorkletProcessor, registerProcessor);

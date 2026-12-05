@@ -47,7 +47,12 @@ function mainThreadSid(ctx) {
 const sidCmd = (m, transfer) => audio.node && audio.node.port.postMessage(m, transfer || []);
 function onAudioMsg(m) {
   if (m.type === 'viz') audio.viz = m;
-  else if (m.type === 'error') sidInfo.textContent = 'Could not play: ' + m.msg;
+  else if (m.type === 'diag') {
+    const el = document.getElementById('sidDiag');
+    el.hidden = !m.notes.length;
+    el.innerHTML = m.notes.length ? '<b>Problems found:</b><br>' + m.notes.map(t => '· ' + t.replace(/&/g, '&amp;').replace(/</g, '&lt;')).join('<br>') : '';
+  }
+  else if (m.type === 'error') { sidInfo.textContent = 'Could not play: ' + m.msg; document.getElementById('sidDiag').hidden = true; }
   else if (m.type === 'info') {
     audio.info = m;
     if (m.model && String(m.model) !== S.chip) { S.chip = String(m.model); audio.sentChip = S.chip; syncChip(); }

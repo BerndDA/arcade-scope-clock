@@ -236,4 +236,5 @@ function drawFaceplate() {
   }
 }
 // Refit when the window or the area changes, e.g. when a scene's help text above the screen changes height
-new ResizeObserver(() => layout()).observe(screenArea);
+let layoutQueued = false;
+new ResizeObserver(() => { if (!layoutQueued) { layoutQueued = true; requestAnimationFrame(() => { layoutQueued = false; layout(); }); } }).observe(screenArea);
