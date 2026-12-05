@@ -221,10 +221,10 @@ function left_holes() = [[-PICO_USB[0], BOARD_Z + PICO_USB[1], "slot", PICO_USB_
 function left_labels() = [["USB", -PICO_USB[0], BOARD_Z + PICO_USB[1] + PICO_USB_CUT[1] / 2 + 5, 4.5],
                           ["AUDIO", -SID_JACK[0] + 3, BOARD_Z + SID_JACK[1] + USB_C_CUT[1] / 2 + 5, 3.6],
                           ["5V", -SID_USB_C[0] - 3, BOARD_Z + SID_USB_C[1] + USB_C_CUT[1] / 2 + 5, 3.6]];
-// back: both USB-C inputs (power board 5 V, tube board 15 V), vent slots between and beside them
-// (they end 4 mm below the T-slots in the wall's top edge)
+// back: both USB-C inputs (power board 5 V, tube board 15 V), vent slots across the whole wall except
+// around them; the outer ones stay clear of the corner blocks behind the wall's top corners
 function back_holes() = concat([for (u = [USB_C, TB_USB_C]) [-u[0], BOARD_Z + u[1], "slot", USB_C_CUT]],
-                               [for (x = [-12 : 8 : 92]) if (abs(x - USB_C[0]) > 12 && abs(x - TB_USB_C[0]) > 12)
+                               [for (x = [-84 : 8 : 84]) if (abs(x - USB_C[0]) > 12 && abs(x - TB_USB_C[0]) > 12)
                                     [-x, FLOOR_TOP + 12 + 10, "slot", [2.5, 20]]]);
 function back_labels() = [["5V", -USB_C[0], BOARD_Z + USB_C[1] + USB_C_CUT[1] / 2 + 5, 4.5],
                           ["15V", -TB_USB_C[0], BOARD_Z + TB_USB_C[1] + USB_C_CUT[1] / 2 + 5, 4.5]];

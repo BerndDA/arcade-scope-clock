@@ -981,17 +981,21 @@ if "sid" in PLACE:
     box(min(p.x for p in ps) - 2.5, min(p.y for p in ps) - 2.5, BOARD_Z + 1.6, max(p.x for p in ps) + 2.5, max(p.y for p in ps) + 2.5, BOARD_Z + 1.6 + 9.5, M["jst"])
     grab("SID power (from under the power board's J2)")
     # speaker: under the top plate in the left rear corner, cone up, magnet down
-    # Visaton FRWS 4 ND: 41 mm square frame, cone 36 mm, magnet 22 mm, 21 mm deep, 4 M3 on 32.2 mm
+    # Visaton FRWS 4 ND: 41 mm square black frame with a 39 mm opening, rubber surround, black cone,
+    # 22 mm magnet 21 mm deep, 4 M3 on 32.2 mm (screw heads go with the top plate in the inside view)
     sx, sy, sd = SPEAKER
     zt = BASE_H - 3.0                                   # underside of the plate
-    box(sx - 20.5, sy - 20.5, zt - 1.5, sx + 20.5, sy + 20.5, zt, M["steel"], bevel=1.5, name="speaker_frame")
-    cyl((sx, sy, zt - 1.5), (sx, sy, zt - 10.0), sd / 2, M["ferrite"], r2=13.0, cap=False, name="speaker_basket")
-    cyl((sx, sy, zt - 0.2), (sx, sy, zt - 6.0), sd / 2 - 1.0, M["ferrite"], r2=sd * 0.14, cap=False, name="speaker_cone")
-    cyl((sx, sy, zt - 10.0), (sx, sy, zt - 21.0), 11.0, M["steel"], name="speaker_magnet")
-    cyl((sx, sy, zt - 1.4), (sx, sy, zt - 2.6), sd * 0.13, M["plug"], name="speaker_dustcap")
+    frame = box(sx - 20.5, sy - 20.5, zt - 1.5, sx + 20.5, sy + 20.5, zt, M["plug"], bevel=0.8, name="speaker_frame")
+    cut(frame, cyl((sx, sy, zt + 1), (sx, sy, zt - 3), 19.5, None, name="speaker_opening"))
+    cyl((sx, sy, zt - 0.6), (sx, sy, zt - 12.0), 19.0, M["plug"], r2=12.5, cap=False, name="speaker_basket")
+    curve_obj("speaker_surround", [[Vector((sx + 18.2 * math.cos(t), sy + 18.2 * math.sin(t), zt - 1.6))
+                                    for t in (i * 2 * math.pi / 64 for i in range(64))]], 1.1, M["rubber"], closed=True)
+    cyl((sx, sy, zt - 1.8), (sx, sy, zt - 7.5), 17.0, M["rubber"], r2=6.5, cap=False, name="speaker_cone")
+    cyl((sx, sy, zt - 4.6), (sx, sy, zt - 5.6), 6.6, M["plug"], name="speaker_dustcap")
+    cyl((sx, sy, zt - 12.0), (sx, sy, zt - 21.0), 11.0, M["steel"], name="speaker_magnet")
     for ex in (-16.1, 16.1):                            # M3 x 10 from above, nuts under the frame
         for ey in (-16.1, 16.1):
-            cyl((sx + ex, sy + ey, BASE_H), (sx + ex, sy + ey, BASE_H + 1.65), 2.85, M["steel"])
+            plate_screws.append(cyl((sx + ex, sy + ey, BASE_H), (sx + ex, sy + ey, BASE_H + 1.65), 2.85, M["steel"]))
             cyl((sx + ex, sy + ey, zt - 1.5), (sx + ex, sy + ey, zt - 3.9), 3.1, M["steel"], verts=6)
     grab("Speaker (Visaton FRWS 4 ND, 8 ohm, under the top plate)")
     # twisted pair from the SID board's J4, back to the speaker behind it
