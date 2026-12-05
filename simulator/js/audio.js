@@ -24,6 +24,11 @@ async function ensureAudio() {
         node = mainThreadSid(ctx);   // file:// pages may not load worklets: same code on the main thread
       }
       node.connect(ctx.destination);
+      // The C64 emulator (firmware/sid-player's, as WebAssembly) travels as base64 in js/c64-wasm.js:
+      // that needs no fetch, so it works from file:// too
+      const bin = atob(C64_WASM), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      node.port.postMessage({ cmd: 'wasm', bytes: bytes.buffer }, [bytes.buffer]);
       ctx.onstatechange = () => { audio.on = ctx.state === 'running'; syncSnd(); };
       Object.assign(audio, { ctx, node, sentVol: -1, sentChip: '' });
     }
@@ -41,7 +46,7 @@ function mainThreadSid(ctx) {
     const L = e.outputBuffer.getChannelData(0), R = e.outputBuffer.getChannelData(1);
     for (let o = 0; o < L.length; o += 128) proc.process([], [[L.subarray(o, o + 128), R.subarray(o, o + 128)]]);
   };
-  sp.port = { postMessage: m => proc.port.onmessage({ data: m }) };
+  sp.port = { postMessage: m => proc.port.onmessage({ data: m }) };   // transfer lists are not needed here
   return sp;
 }
 const sidCmd = (m, transfer) => audio.node && audio.node.port.postMessage(m, transfer || []);

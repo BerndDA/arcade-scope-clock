@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Check .sid files with the simulator's own SID emulation (js/sid-worklet.js) and say why one doesn't play.
+// Check .sid files with the simulator's own SID emulation (js/sid-worklet.js, with the firmware's C64
+// emulator from js/c64-wasm.js) and say why one doesn't play.
 //
 //   node simulator/tools/sid-check.js tune.sid [more.sid …] [--seconds 10] [--song 2]
 //
@@ -23,6 +24,7 @@ let msgs = [];
 class Port { constructor() { this.port = { postMessage: m => msgs.push(m), onmessage: null }; } }
 const E = new Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', src + '\nreturn sidWorklet(sampleRate, AudioWorkletProcessor, registerProcessor);')(Port, () => {}, RATE);
 const hex = v => '$' + v.toString(16).toUpperCase().padStart(4, '0');
+const WASM = Buffer.from(require('../js/c64-wasm.js'), 'base64');   // the firmware's C64 emulator
 
 let bad = 0;
 for (const f of files) {
@@ -38,6 +40,7 @@ for (const f of files) {
 
   msgs = [];
   const p = new E.SidPlayer();
+  p.cmd({ cmd: 'wasm', bytes: WASM, sync: true });
   p.cmd({ cmd: 'load', data: ab });
   if (song) p.cmd({ cmd: 'song', n: song });
   const err = msgs.find(m => m.type === 'error');
@@ -51,7 +54,7 @@ for (const f of files) {
   }
   const rms = Math.sqrt(sum / n), info = msgs.filter(m => m.type === 'info').pop();
   const diag = msgs.filter(m => m.type === 'diag').pop();
-  console.log(`   song ${info ? info.song : '?'}: play rate ${info ? info.hz.toFixed(2) : '?'} Hz, ${p.c64.sidWrites} SID writes, ` +
+  console.log(`   song ${info ? info.song : '?'}: ${info ? info.play : '?'}, ${info ? info.hz.toFixed(2) : '?'} Hz, ${p.c64.sidWrites} SID writes, ` +
     `level rms ${rms.toFixed(3)} peak ${peak.toFixed(3)}${quietUntil > 0 ? `, first sound after ${quietUntil.toFixed(2)} s` : ''}`);
   const notes = diag ? diag.notes : [];
   const silent = rms < .01;

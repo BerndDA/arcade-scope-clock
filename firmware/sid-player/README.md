@@ -77,6 +77,7 @@ cp build-nano/zephyr/zephyr.uf2 /Volumes/NICENANO/
   - Tunes that read the SID back (oscillator 3 or envelope 3 as a timer): the board is write-only.
   - Players timed to the exact cycle, that read the CIA timers at a precise bus cycle or jump into the timer registers. The emulator executes whole instructions, not bus cycles.
   - BASIC tunes and MUS files are refused.
+- **The simulator uses the same emulator.** [simulator/wasm](../../simulator/wasm) compiles c64.c to WebAssembly with two switches: `C64_RAW_SID` passes the SID writes on unchanged (the simulator's SID runs at the tune's own clock, so no pitch rescaling), `C64_SID_IN` lets reads of the SID go to the simulator's SID model. Without them the firmware builds as before.
 
 ## Tests on the Mac
 

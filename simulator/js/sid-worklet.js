@@ -1,12 +1,11 @@
-// SID emulation for the display simulator: 6502 + SID + PSID loader + the clock's sound driver.
+// SID emulation for the display simulator: SID + PSID loader + the clock's sound driver; the C64
+// itself is the SID player firmware's emulator as WebAssembly (js/c64-wasm.js).
 // Normally loaded with audioWorklet.addModule(). Pages opened from file:// may not load worklets;
 // then index.html loads this file as a plain script and runs the same code on the main thread.
 function sidWorklet(sampleRate, AudioWorkletProcessor, registerProcessor) {
 'use strict';
 
-const CLOCK = 985248;                       // PAL C64 clock; the clock's PWM PHI2 is 1 MHz, close enough
-const PAL_VBI = CLOCK / (312 * 63);         // 50.12 Hz
-const NTSC_VBI = 1022727 / (263 * 65);      // 59.83 Hz, for tunes made for American C64s
+const CLOCK = 985248;                       // PAL C64 clock, for the clock's own sounds (a tune sets its own)
 const RATE = [9, 32, 63, 95, 149, 220, 267, 313, 392, 977, 1954, 3126, 3907, 11720, 19532, 31251];
 const expMul = e => e >= 93 ? 1 : e >= 54 ? 2 : e >= 26 ? 4 : e >= 14 ? 8 : e >= 6 ? 16 : 30;
 
@@ -90,250 +89,59 @@ class SID {
     for (let k = 0; k < 2; k++) { hp = filt - this.lp - d * this.bp; this.bp += this.f * hp; this.lp += this.f * this.bp; }
     let fo = 0;
     if (mv & 0x10) fo += this.lp; if (mv & 0x20) fo += this.bp; if (mv & 0x40) fo += hp;
-    // the 6581's DC offset makes volume-register samples ("digis") audible
-    const x = (direct + fo + (this.model === 6581 ? -400 : -40)) * (mv & 15) / 15;
+    // The 6581's DC offset makes volume-register samples ("digis") audible: about half a voice's
+    // full swing per voice, as in reSID. The 8580 has almost none, so its digis are faint.
+    const x = (direct + fo + (this.model === 6581 ? -3000 : -150)) * (mv & 15) / 15;
     const y = x - this.x1 + .996 * this.y1; this.x1 = x; this.y1 = y;
     return Math.tanh(y / 4096);
   }
 }
 
-// ---------------------------------------------------------------- 6502
-const NAME = new Array(256), MODE = new Array(256);
-function def(n, ...p) { for (let i = 0; i < p.length; i += 2) { NAME[p[i + 1]] = n; MODE[p[i + 1]] = p[i]; } }
-def('ADC', 'imm', 0x69, 'zp', 0x65, 'zpx', 0x75, 'abs', 0x6D, 'abx', 0x7D, 'aby', 0x79, 'izx', 0x61, 'izy', 0x71);
-def('AND', 'imm', 0x29, 'zp', 0x25, 'zpx', 0x35, 'abs', 0x2D, 'abx', 0x3D, 'aby', 0x39, 'izx', 0x21, 'izy', 0x31);
-def('ASL', 'acc', 0x0A, 'zp', 0x06, 'zpx', 0x16, 'abs', 0x0E, 'abx', 0x1E);
-def('BCC', 'rel', 0x90); def('BCS', 'rel', 0xB0); def('BEQ', 'rel', 0xF0); def('BMI', 'rel', 0x30);
-def('BNE', 'rel', 0xD0); def('BPL', 'rel', 0x10); def('BVC', 'rel', 0x50); def('BVS', 'rel', 0x70);
-def('BIT', 'zp', 0x24, 'abs', 0x2C); def('BRK', 'imp', 0x00);
-def('CLC', 'imp', 0x18); def('CLD', 'imp', 0xD8); def('CLI', 'imp', 0x58); def('CLV', 'imp', 0xB8);
-def('CMP', 'imm', 0xC9, 'zp', 0xC5, 'zpx', 0xD5, 'abs', 0xCD, 'abx', 0xDD, 'aby', 0xD9, 'izx', 0xC1, 'izy', 0xD1);
-def('CPX', 'imm', 0xE0, 'zp', 0xE4, 'abs', 0xEC); def('CPY', 'imm', 0xC0, 'zp', 0xC4, 'abs', 0xCC);
-def('DEC', 'zp', 0xC6, 'zpx', 0xD6, 'abs', 0xCE, 'abx', 0xDE); def('DEX', 'imp', 0xCA); def('DEY', 'imp', 0x88);
-def('EOR', 'imm', 0x49, 'zp', 0x45, 'zpx', 0x55, 'abs', 0x4D, 'abx', 0x5D, 'aby', 0x59, 'izx', 0x41, 'izy', 0x51);
-def('INC', 'zp', 0xE6, 'zpx', 0xF6, 'abs', 0xEE, 'abx', 0xFE); def('INX', 'imp', 0xE8); def('INY', 'imp', 0xC8);
-def('JMP', 'abs', 0x4C, 'ind', 0x6C); def('JSR', 'abs', 0x20);
-def('LDA', 'imm', 0xA9, 'zp', 0xA5, 'zpx', 0xB5, 'abs', 0xAD, 'abx', 0xBD, 'aby', 0xB9, 'izx', 0xA1, 'izy', 0xB1);
-def('LDX', 'imm', 0xA2, 'zp', 0xA6, 'zpy', 0xB6, 'abs', 0xAE, 'aby', 0xBE);
-def('LDY', 'imm', 0xA0, 'zp', 0xA4, 'zpx', 0xB4, 'abs', 0xAC, 'abx', 0xBC);
-def('LSR', 'acc', 0x4A, 'zp', 0x46, 'zpx', 0x56, 'abs', 0x4E, 'abx', 0x5E);
-def('NOP', 'imp', 0xEA, 'imp', 0x1A, 'imp', 0x3A, 'imp', 0x5A, 'imp', 0x7A, 'imp', 0xDA, 'imp', 0xFA,
-  'imm', 0x80, 'imm', 0x82, 'imm', 0x89, 'imm', 0xC2, 'imm', 0xE2, 'zp', 0x04, 'zp', 0x44, 'zp', 0x64,
-  'zpx', 0x14, 'zpx', 0x34, 'zpx', 0x54, 'zpx', 0x74, 'zpx', 0xD4, 'zpx', 0xF4,
-  'abs', 0x0C, 'abx', 0x1C, 'abx', 0x3C, 'abx', 0x5C, 'abx', 0x7C, 'abx', 0xDC, 'abx', 0xFC);
-def('ORA', 'imm', 0x09, 'zp', 0x05, 'zpx', 0x15, 'abs', 0x0D, 'abx', 0x1D, 'aby', 0x19, 'izx', 0x01, 'izy', 0x11);
-def('PHA', 'imp', 0x48); def('PHP', 'imp', 0x08); def('PLA', 'imp', 0x68); def('PLP', 'imp', 0x28);
-def('ROL', 'acc', 0x2A, 'zp', 0x26, 'zpx', 0x36, 'abs', 0x2E, 'abx', 0x3E);
-def('ROR', 'acc', 0x6A, 'zp', 0x66, 'zpx', 0x76, 'abs', 0x6E, 'abx', 0x7E);
-def('RTI', 'imp', 0x40); def('RTS', 'imp', 0x60);
-def('SBC', 'imm', 0xE9, 'zp', 0xE5, 'zpx', 0xF5, 'abs', 0xED, 'abx', 0xFD, 'aby', 0xF9, 'izx', 0xE1, 'izy', 0xF1, 'imm', 0xEB);
-def('SEC', 'imp', 0x38); def('SED', 'imp', 0xF8); def('SEI', 'imp', 0x78);
-def('STA', 'zp', 0x85, 'zpx', 0x95, 'abs', 0x8D, 'abx', 0x9D, 'aby', 0x99, 'izx', 0x81, 'izy', 0x91);
-def('STX', 'zp', 0x86, 'zpy', 0x96, 'abs', 0x8E); def('STY', 'zp', 0x84, 'zpx', 0x94, 'abs', 0x8C);
-def('TAX', 'imp', 0xAA); def('TAY', 'imp', 0xA8); def('TSX', 'imp', 0xBA);
-def('TXA', 'imp', 0x8A); def('TXS', 'imp', 0x9A); def('TYA', 'imp', 0x98);
-// undocumented opcodes that player routines use
-def('LAX', 'zp', 0xA7, 'zpy', 0xB7, 'abs', 0xAF, 'aby', 0xBF, 'izx', 0xA3, 'izy', 0xB3, 'imm', 0xAB);
-def('SAX', 'zp', 0x87, 'zpy', 0x97, 'abs', 0x8F, 'izx', 0x83);
-def('DCP', 'zp', 0xC7, 'zpx', 0xD7, 'abs', 0xCF, 'abx', 0xDF, 'aby', 0xDB, 'izx', 0xC3, 'izy', 0xD3);
-def('ISC', 'zp', 0xE7, 'zpx', 0xF7, 'abs', 0xEF, 'abx', 0xFF, 'aby', 0xFB, 'izx', 0xE3, 'izy', 0xF3);
-def('SLO', 'zp', 0x07, 'zpx', 0x17, 'abs', 0x0F, 'abx', 0x1F, 'aby', 0x1B, 'izx', 0x03, 'izy', 0x13);
-def('RLA', 'zp', 0x27, 'zpx', 0x37, 'abs', 0x2F, 'abx', 0x3F, 'aby', 0x3B, 'izx', 0x23, 'izy', 0x33);
-def('SRE', 'zp', 0x47, 'zpx', 0x57, 'abs', 0x4F, 'abx', 0x5F, 'aby', 0x5B, 'izx', 0x43, 'izy', 0x53);
-def('RRA', 'zp', 0x67, 'zpx', 0x77, 'abs', 0x6F, 'abx', 0x7F, 'aby', 0x7B, 'izx', 0x63, 'izy', 0x73);
-def('ANC', 'imm', 0x0B, 'imm', 0x2B); def('ALR', 'imm', 0x4B); def('ARR', 'imm', 0x6B); def('SBX', 'imm', 0xCB);
-
-class CPU6502 {
-  constructor(bus) { this.bus = bus; this.a = 0; this.x = 0; this.y = 0; this.s = 0xFF; this.p = 0x24; this.pc = 0; this.brkStops = true; }
-  rd(a) { return this.bus.read(a & 0xFFFF); }
-  wr(a, v) { this.bus.write(a & 0xFFFF, v & 0xFF); }
-  push(v) { this.wr(0x100 | this.s, v); this.s = (this.s - 1) & 255; }
-  pull() { this.s = (this.s + 1) & 255; return this.rd(0x100 | this.s); }
-  nz(v) { this.p = (this.p & 0x7D) | (v & 0x80) | (v ? 0 : 2); return v; }
-  setC(b) { this.p = (this.p & 0xFE) | (b ? 1 : 0); }
-  setV(b) { this.p = (this.p & 0xBF) | (b ? 0x40 : 0); }
-  addr(m) {
-    const pc = this.pc;
-    switch (m) {
-      case 'imp': case 'acc': return -1;
-      case 'imm': this.pc = (pc + 1) & 0xFFFF; return pc;
-      case 'zp': this.pc = (pc + 1) & 0xFFFF; return this.rd(pc);
-      case 'zpx': this.pc = (pc + 1) & 0xFFFF; return (this.rd(pc) + this.x) & 255;
-      case 'zpy': this.pc = (pc + 1) & 0xFFFF; return (this.rd(pc) + this.y) & 255;
-      case 'abs': this.pc = (pc + 2) & 0xFFFF; return this.rd(pc) | this.rd(pc + 1) << 8;
-      case 'abx': this.pc = (pc + 2) & 0xFFFF; return ((this.rd(pc) | this.rd(pc + 1) << 8) + this.x) & 0xFFFF;
-      case 'aby': this.pc = (pc + 2) & 0xFFFF; return ((this.rd(pc) | this.rd(pc + 1) << 8) + this.y) & 0xFFFF;
-      case 'ind': { this.pc = (pc + 2) & 0xFFFF; const p = this.rd(pc) | this.rd(pc + 1) << 8; return this.rd(p) | this.rd((p & 0xFF00) | ((p + 1) & 0xFF)) << 8; }
-      case 'izx': { this.pc = (pc + 1) & 0xFFFF; const z = (this.rd(pc) + this.x) & 255; return this.rd(z) | this.rd((z + 1) & 255) << 8; }
-      case 'izy': { this.pc = (pc + 1) & 0xFFFF; const z = this.rd(pc); return ((this.rd(z) | this.rd((z + 1) & 255) << 8) + this.y) & 0xFFFF; }
-      case 'rel': { this.pc = (pc + 1) & 0xFFFF; const o = this.rd(pc); return (this.pc + (o < 128 ? o : o - 256)) & 0xFFFF; }
-    }
-  }
-  adc(v) {
-    const a = this.a, c = this.p & 1;
-    if (this.p & 8) {
-      let lo = (a & 0x0F) + (v & 0x0F) + c;
-      if (lo >= 0x0A) lo = ((lo + 0x06) & 0x0F) + 0x10;
-      let r = (a & 0xF0) + (v & 0xF0) + lo;
-      this.p = (this.p & 0x3C) | (((a + v + c) & 255) ? 0 : 2) | (r & 0x80) | ((~(a ^ v) & (a ^ r) & 0x80) ? 0x40 : 0);
-      if (r >= 0xA0) r += 0x60;
-      this.setC(r >= 0x100); this.a = r & 255;
-    } else {
-      const r = a + v + c;
-      this.setV(~(a ^ v) & (a ^ r) & 0x80); this.setC(r > 255); this.a = this.nz(r & 255);
-    }
-  }
-  sbc(v) {
-    if (!(this.p & 8)) { this.adc(v ^ 0xFF); return; }
-    const a = this.a, c = this.p & 1, b = a - v - (1 - c);
-    let lo = (a & 0x0F) - (v & 0x0F) - (1 - c);
-    if (lo < 0) lo = ((lo - 0x06) & 0x0F) - 0x10;
-    let r = (a & 0xF0) - (v & 0xF0) + lo;
-    if (r < 0) r -= 0x60;
-    this.setC(b >= 0); this.setV((a ^ v) & (a ^ b) & 0x80); this.nz(b & 255);
-    this.a = r & 255;
-  }
-  cmp(r, v) { this.setC(r >= v); this.nz((r - v) & 255); }
-  asl(v) { this.setC(v & 0x80); return (v << 1) & 255; }
-  lsr(v) { this.setC(v & 1); return v >> 1; }
-  rol(v) { const c = this.p & 1; this.setC(v & 0x80); return ((v << 1) | c) & 255; }
-  ror(v) { const c = this.p & 1; this.setC(v & 1); return (v >> 1) | (c << 7); }
-  rmw(ad, f) {
-    if (ad < 0) { this.a = this.nz(f.call(this, this.a)); return this.a; }
-    const v = f.call(this, this.rd(ad)); this.wr(ad, v); this.nz(v); return v;
-  }
-  step() {
-    const op = this.rd(this.pc); this.pc = (this.pc + 1) & 0xFFFF;
-    const n = NAME[op];
-    if (n === undefined) return false;
-    if (n === 'BRK') {
-      if (this.brkStops) return false;
-      const r = (this.pc + 1) & 0xFFFF; this.push(r >> 8); this.push(r & 255); this.push(this.p | 0x30);
-      this.p |= 4; this.pc = this.rd(0xFFFE) | this.rd(0xFFFF) << 8; return true;
-    }
-    const ad = this.addr(MODE[op]);
-    switch (n) {
-      case 'LDA': this.a = this.nz(this.rd(ad)); break;
-      case 'LDX': this.x = this.nz(this.rd(ad)); break;
-      case 'LDY': this.y = this.nz(this.rd(ad)); break;
-      case 'STA': this.wr(ad, this.a); break;
-      case 'STX': this.wr(ad, this.x); break;
-      case 'STY': this.wr(ad, this.y); break;
-      case 'TAX': this.x = this.nz(this.a); break;
-      case 'TAY': this.y = this.nz(this.a); break;
-      case 'TXA': this.a = this.nz(this.x); break;
-      case 'TYA': this.a = this.nz(this.y); break;
-      case 'TSX': this.x = this.nz(this.s); break;
-      case 'TXS': this.s = this.x; break;
-      case 'ADC': this.adc(this.rd(ad)); break;
-      case 'SBC': this.sbc(this.rd(ad)); break;
-      case 'AND': this.a = this.nz(this.a & this.rd(ad)); break;
-      case 'ORA': this.a = this.nz(this.a | this.rd(ad)); break;
-      case 'EOR': this.a = this.nz(this.a ^ this.rd(ad)); break;
-      case 'CMP': this.cmp(this.a, this.rd(ad)); break;
-      case 'CPX': this.cmp(this.x, this.rd(ad)); break;
-      case 'CPY': this.cmp(this.y, this.rd(ad)); break;
-      case 'BIT': { const v = this.rd(ad); this.p = (this.p & 0x3D) | (v & 0xC0) | ((this.a & v) ? 0 : 2); break; }
-      case 'INC': this.wr(ad, this.nz((this.rd(ad) + 1) & 255)); break;
-      case 'DEC': this.wr(ad, this.nz((this.rd(ad) - 1) & 255)); break;
-      case 'INX': this.x = this.nz((this.x + 1) & 255); break;
-      case 'INY': this.y = this.nz((this.y + 1) & 255); break;
-      case 'DEX': this.x = this.nz((this.x - 1) & 255); break;
-      case 'DEY': this.y = this.nz((this.y - 1) & 255); break;
-      case 'ASL': this.rmw(ad, this.asl); break;
-      case 'LSR': this.rmw(ad, this.lsr); break;
-      case 'ROL': this.rmw(ad, this.rol); break;
-      case 'ROR': this.rmw(ad, this.ror); break;
-      case 'BPL': if (!(this.p & 0x80)) this.pc = ad; break;
-      case 'BMI': if (this.p & 0x80) this.pc = ad; break;
-      case 'BVC': if (!(this.p & 0x40)) this.pc = ad; break;
-      case 'BVS': if (this.p & 0x40) this.pc = ad; break;
-      case 'BCC': if (!(this.p & 1)) this.pc = ad; break;
-      case 'BCS': if (this.p & 1) this.pc = ad; break;
-      case 'BNE': if (!(this.p & 2)) this.pc = ad; break;
-      case 'BEQ': if (this.p & 2) this.pc = ad; break;
-      case 'JMP': this.pc = ad; break;
-      case 'JSR': { const r = (this.pc - 1) & 0xFFFF; this.push(r >> 8); this.push(r & 255); this.pc = ad; break; }
-      case 'RTS': { const lo = this.pull(); this.pc = ((lo | this.pull() << 8) + 1) & 0xFFFF; break; }
-      case 'RTI': { this.p = (this.pull() & 0xEF) | 0x20; const lo = this.pull(); this.pc = lo | this.pull() << 8; break; }
-      case 'PHA': this.push(this.a); break;
-      case 'PHP': this.push(this.p | 0x30); break;
-      case 'PLA': this.a = this.nz(this.pull()); break;
-      case 'PLP': this.p = (this.pull() & 0xEF) | 0x20; break;
-      case 'CLC': this.p &= ~1; break;
-      case 'SEC': this.p |= 1; break;
-      case 'CLI': this.p &= ~4; break;
-      case 'SEI': this.p |= 4; break;
-      case 'CLD': this.p &= ~8; break;
-      case 'SED': this.p |= 8; break;
-      case 'CLV': this.p &= ~0x40; break;
-      case 'NOP': break;
-      case 'LAX': this.a = this.x = this.nz(this.rd(ad)); break;
-      case 'SAX': this.wr(ad, this.a & this.x); break;
-      case 'DCP': { const v = (this.rd(ad) - 1) & 255; this.wr(ad, v); this.cmp(this.a, v); break; }
-      case 'ISC': { const v = (this.rd(ad) + 1) & 255; this.wr(ad, v); this.sbc(v); break; }
-      case 'SLO': { const v = this.rmw(ad, this.asl); this.a = this.nz(this.a | v); break; }
-      case 'RLA': { const v = this.rmw(ad, this.rol); this.a = this.nz(this.a & v); break; }
-      case 'SRE': { const v = this.rmw(ad, this.lsr); this.a = this.nz(this.a ^ v); break; }
-      case 'RRA': { const v = this.rmw(ad, this.ror); this.adc(v); break; }
-      case 'ANC': this.a = this.nz(this.a & this.rd(ad)); this.setC(this.a & 0x80); break;
-      case 'ALR': this.a = this.nz(this.lsr(this.a & this.rd(ad))); break;
-      case 'ARR': { this.a = this.nz(this.ror(this.a & this.rd(ad))); this.setC(this.a & 0x40); this.setV((this.a >> 6 ^ this.a >> 5) & 1); break; }
-      case 'SBX': { const t = (this.a & this.x) - this.rd(ad); this.setC(t >= 0); this.x = this.nz(t & 255); break; }
-    }
-    return true;
-  }
-}
-
-// ---------------------------------------------------------------- C64 memory map, just enough for PSID tunes
-const hex2 = v => v.toString(16).toUpperCase().padStart(2, '0'), hex4 = v => v.toString(16).toUpperCase().padStart(4, '0');
+// ---------------------------------------------------------------- C64: the SID player firmware's emulator
+// firmware/sid-player/src/c64.c compiled to WebAssembly (js/c64-wasm.js, built in simulator/wasm):
+// a cycle-counted 6502 with VIC raster and both CIAs, tested against the HVSC. play() runs one
+// period of C64 time; every SID write comes back through sid_out() with its cycle, and is played
+// at that sample, so digi samples and multi-speed tunes keep their timing.
+const hex4 = v => v.toString(16).toUpperCase().padStart(4, '0');
 class C64 {
   constructor(sid) {
-    this.sid = sid; this.mem = new Uint8Array(65536); this.ciaLatch = 0; this.raster = 0; this.cpu = new CPU6502(this);
-    this.notes = new Map(); this.extraSids = []; this.sidWrites = 0; this.volWrites = 0; this.label = 'init';
-    this.tuneLo = 0; this.tuneHi = 0;   // the loaded tune's address range
-    this.cia2 = { latch: 0, run: false, nmi: false };   // CIA 2 timer A, the usual NMI source for digi samples
+    this.sid = sid; this.ex = null;
+    this.q = []; this.qHead = 0; this.base = 0;   // queued writes: [cycle, reg, value, ...]; cycle of the running call
+    this.notes = new Map(); this.sidWrites = 0; this.volWrites = 0;
     this.shadow = new Uint8Array(32); this.borrowed = 0;   // what the tune last wrote; voices lent to sound effects (bit mask)
   }
+  imports() {
+    return { env: {
+      sid_out: (r, v, cycle) => { this.q.push(this.base + cycle, r, v); this.sidWrites++; if (r === 0x18) this.volWrites++; },
+      sid_in: r => this.sid.read(r),
+    } };
+  }
+  ready(instance) { this.ex = instance.exports; if (this.ex._initialize) this.ex._initialize(); }
+  init(bytes) { return WebAssembly.instantiate(bytes, this.imports()).then(r => this.ready(r.instance)); }
+  initSync(bytes) { this.ready(new WebAssembly.Instance(new WebAssembly.Module(bytes), this.imports())); }   // Node tools
+  str(p) { const m = new Uint8Array(this.ex.memory.buffer); let s = ''; while (m[p]) s += String.fromCharCode(m[p++]); return s; }
   // Diagnostics: one entry per kind of problem, with a count, for the page and tools/sid-check.js
   note(key, text) { const n = this.notes.get(key); if (n) n.count++; else this.notes.set(key, { text, count: 1 }); }
-  io() { const m = this.mem[1] & 7; return (m & 3) !== 0 && (m & 4) !== 0; }
-  // This player has no ROMs: code running there would find only zeros
-  romAt(pc) {
-    if (pc >= this.tuneLo && pc < this.tuneHi) return '';
-    const m = this.mem[1] & 3; return pc >= 0xE000 ? (m & 2 ? 'KERNAL' : '') : pc >= 0xA000 && pc < 0xC000 && m === 3 ? 'BASIC' : '';
+  load(file, song) {
+    if (file.length > this.ex.file_max()) throw new Error('file too long');
+    new Uint8Array(this.ex.memory.buffer, this.ex.file_buf(), file.length).set(file);
+    this.q = []; this.qHead = 0; this.base = 0; this.sidWrites = 0; this.volWrites = 0;
+    const r = this.ex.load(file.length, song);
+    if (r < 0) throw new Error(this.str(this.ex.strerror_sid(r)));
+    if (r === 1) this.note('init', `init did not return (stopped at $${hex4(this.ex.pc())}); playing what it set up`);
+    this.period = this.ex.period(); this.clockHz = this.ex.clock_hz(); this.mode = this.str(this.ex.mode());
   }
-  read(a) {
-    if (a >= 0xD000 && a < 0xE000 && this.io()) {
-      if (a >= 0xD400 && a < 0xD800) return this.sid.read(a);
-      if (a === 0xD012) return this.raster = (this.raster + 1) & 255;
-      if (a === 0xD011) return 0x1B;
-      if (a === 0xDC0D || a === 0xDD0D) return 0x81;
-    }
-    return this.mem[a];
+  // One period of C64 time from cycle `at`: the writes land in the queue
+  play(at) {
+    this.base = at;
+    if (this.ex.play() < 0) this.note('stuck', `the 6502 got stuck at $${hex4(this.ex.pc())} (a JAM opcode or a routine that never returns)`);
+    this.period = this.ex.period();
   }
-  write(a, v) {
-    if (a >= 0xD000 && a < 0xE000 && this.io()) {
-      if (a >= 0xD400 && a < 0xD800) {
-        const base = a & 0xFFE0;
-        if (base !== 0xD400) {
-          if (this.extraSids.includes(base)) { this.note('sid2', `writes to a second SID at $${hex4(base)}: only one SID is emulated, those voices stay silent`); return; }
-          this.note('mirror', `writes to $${hex4(a)}, a mirror of the SID registers (on a stereo setup, maybe meant for a second SID)`);
-        }
-        this.sidWrites++; if ((a & 31) === 0x18) this.volWrites++;
-        this.tuneWrite(a & 31, v);
-      }
-      else if (a >= 0xDE00) this.note('io12', `writes to $${hex4(a)} (I/O 1 and 2): a second SID there is not emulated`);
-      else if (a === 0xDD04) this.cia2.latch = (this.cia2.latch & 0xFF00) | v;
-      else if (a === 0xDD05) this.cia2.latch = (this.cia2.latch & 0xFF) | v << 8;
-      else if (a === 0xDD0D) { if (v & 1) this.cia2.nmi = !!(v & 0x80); }   // bit 7: set or clear the bits given
-      else if (a === 0xDD0E) this.cia2.run = !!(v & 1);
-      else if (a >= 0xDD06 && a <= 0xDD0F) this.note('cia2b', 'uses CIA 2 timer B or other CIA 2 features: not emulated');
-      else if (a === 0xDC04) this.ciaLatch = (this.ciaLatch & 0xFF00) | v;
-      else if (a === 0xDC05) this.ciaLatch = (this.ciaLatch & 0xFF) | v << 8;
-      return;
-    }
-    this.mem[a] = v;
+  // Writes due by cycle `now` go to the SID
+  flush(now) {
+    const q = this.q;
+    while (this.qHead < q.length && q[this.qHead] <= now) { this.tuneWrite(q[this.qHead + 1], q[this.qHead + 2]); this.qHead += 3; }
+    if (this.qHead > 3000) { q.splice(0, this.qHead); this.qHead = 0; }
   }
   // A tune's SID write: always remembered, held back while a sound effect has the voice
   tuneWrite(r, v) {
@@ -348,43 +156,7 @@ class C64 {
     for (let i = 0; i < 3; i++) if (freed >> i & 1) for (const k of [0, 1, 2, 3, 5, 6, 4]) this.sid.write(i * 7 + k, this.shadow[i * 7 + k]);
     this.sid.write(0x17, this.shadow[0x17] & ~mask);
   }
-  nmiActive() { const t = this.cia2; return t.run && t.nmi && t.latch >= 40; }
-  nmi() {
-    const m = this.mem, v = m[1] & 2 ? m[0x318] | m[0x319] << 8 : m[0xFFFA] | m[0xFFFB] << 8;
-    if (!v) return;
-    const was = this.label; this.label = 'nmi';
-    this.call(v, 0, 4000, 'irq');
-    this.label = was;
-  }
-  // Run a routine until it returns. kind: 'jsr' (ends in RTS), 'irq' (RTI), 'kernal' (via $0314, may JMP $EA31)
-  call(addr, a, max, kind) {
-    const c = this.cpu;
-    c.a = a & 255; c.x = 0; c.y = 0; c.s = 0xFF; c.p = 0x24 | (kind === 'jsr' ? 0 : 4);
-    if (kind === 'jsr') { c.push(0xFF); c.push(0xFE); }
-    else { c.push(0xFF); c.push(0xFF); c.push(c.p); if (kind === 'kernal') { c.push(0); c.push(0); c.push(0); } }
-    c.pc = addr;
-    const who = this.label;
-    for (let n = 0; n < max; n++) {
-      const pc = c.pc;
-      if (pc === 0xFFFF || pc === 0xEA31 || pc === 0xEA81 || pc === 0xEA7E || pc === 0xFEBC) return true;
-      const rom = this.romAt(pc);
-      if (rom) { this.note(`rom-${who}-${pc}`, `${who} calls the ${rom} ROM at $${hex4(pc)}; this player has no ROMs`); return false; }
-      if (!c.step()) {
-        const op = this.mem[pc];
-        if (NAME[op] === undefined) this.note(`op-${op}`, `${who}: unsupported 6502 opcode $${hex2(op)} at $${hex4(pc)}`);
-        else this.note(`brk-${who}-${pc}`, `${who}: BRK at $${hex4(pc)}, the code ran into empty memory`);
-        return false;
-      }
-    }
-    this.note(`slow-${who}`, who === 'init'
-      ? `init did not return within ${max.toLocaleString('en')} instructions (normal for RSID tunes that loop and play from an interrupt)`
-      : `play did not return within ${max.toLocaleString('en')} instructions`);
-    return false;
-  }
 }
-
-// PSID: $01 before calling a routine at addr: all ROMs in below $A000, BASIC out below $D000, all out above
-const psidBank = addr => addr < 0xA000 ? 0x37 : addr < 0xD000 ? 0x36 : 0x35;
 
 function parsePSID(buf) {
   const d = new Uint8Array(buf);
@@ -405,7 +177,7 @@ function parsePSID(buf) {
   const extraSids = [ver >= 3 ? sidAt(d[0x7A]) : 0, ver >= 4 ? sidAt(d[0x7B]) : 0].filter(Boolean);
   return { rsid: magic === 'RSID', ver, flags, load, init: init || load, play, songs, start: Math.min(start, songs), speed,
     ntsc: ((flags >> 2) & 3) === 2, extraSids,
-    name: str(0x16), author: str(0x36), released: str(0x56), data: d.slice(p), model: ((flags >> 4) & 3) === 2 ? 8580 : 6581 };
+    name: str(0x16), author: str(0x36), released: str(0x56), data: d.slice(p), file: d, model: ((flags >> 4) & 3) === 2 ? 8580 : 6581 };
 }
 
 // ---------------------------------------------------------------- the clock's own sound driver (50 Hz register writes)
@@ -583,6 +355,7 @@ class SidPlayer extends AudioWorkletProcessor {
     super();
     this.sid = new SID(sampleRate); this.c64 = new C64(this.sid); this.driver = new Driver(this.sid);
     this.mode = 'idle'; this.tickHz = 50; this.tickLeft = 0; this.vizLeft = 0; this.vol = .7; this.tune = null;
+    this.waiting = [];   // commands that need the C64 before its WebAssembly is ready
     this.port.onmessage = e => this.cmd(e.data);
   }
   diag() {
@@ -592,12 +365,17 @@ class SidPlayer extends AudioWorkletProcessor {
   info() {
     const t = this.tune;
     this.port.postMessage(this.mode === 'tune'
-      ? { type: 'info', mode: 'tune', name: t.name, author: t.author, released: t.released, song: this.song, songs: t.songs, hz: this.tickHz, model: this.sid.model, rsid: t.rsid }
+      ? { type: 'info', mode: 'tune', name: t.name, author: t.author, released: t.released, song: this.song, songs: t.songs, hz: this.tickHz, model: this.sid.model, rsid: t.rsid, play: this.c64.mode }
       : { type: 'info', mode: this.mode, model: this.sid.model });
   }
   cmd(m) {
     try {
+      if ((m.cmd === 'load' || m.cmd === 'song') && !this.c64.ex) { this.waiting.push(m); return; }
       switch (m.cmd) {
+        case 'wasm':   // the C64 emulator's WebAssembly, from js/c64-wasm.js
+          if (m.sync) { this.c64.initSync(m.bytes); this.cmdWaiting(); }
+          else this.c64.init(m.bytes).then(() => this.cmdWaiting(), err => this.port.postMessage({ type: 'error', msg: 'C64 emulator: ' + err.message }));
+          break;
         case 'load': this.tune = parsePSID(m.data); this.sid.model = this.tune.model; this.startSong(this.tune.start); break;
         case 'song': if (this.tune) this.startSong(Math.max(1, Math.min(this.tune.songs, m.n))); break;
         case 'sfx': if (SFX[m.name]) {
@@ -610,76 +388,56 @@ class SidPlayer extends AudioWorkletProcessor {
         case 'chime': this.toDriver(); this.driver.start(chime(m.kind, m.hour)); break;
         case 'demo': this.toDriver(); this.driver.start(demoTune()); break;
         case 'music': if (m.on) { this.toDriver(); this.driver.start(runnerTheme()); } else if (this.mode === 'driver') this.driver.stopMusic(); break;
-        case 'stop': this.mode = 'idle'; this.sid.reset(); this.driver.clear(); this.info(); break;
+        case 'stop': this.mode = 'idle'; this.sid.cps = CLOCK / sampleRate; this.sid.reset(); this.driver.clear(); this.info(); break;
         case 'model': this.sid.model = m.model; this.sid.fcCache = -1; break;
         case 'volume': this.vol = m.v; break;
       }
     } catch (err) { this.port.postMessage({ type: 'error', msg: String(err && err.message || err) }); }
   }
+  cmdWaiting() { const w = this.waiting; this.waiting = []; for (const m of w) this.cmd(m); }
   lendVoices() { let m = 0; for (const t of this.driver.tracks) for (const v of t.voices) m |= 1 << v; this.c64.lend(m); }
   toDriver() {
     if (this.mode === 'driver') return;
-    this.mode = 'driver'; this.c64.borrowed = 0; this.sid.reset(); this.sid.write(0x18, 0x0F); this.driver.clear(); this.tickHz = 50; this.tickLeft = 0; this.info();
+    this.mode = 'driver'; this.c64.borrowed = 0; this.sid.cps = CLOCK / sampleRate; this.sid.reset(); this.sid.write(0x18, 0x0F);
+    this.driver.clear(); this.tickHz = 50; this.tickLeft = 0; this.info();
   }
   startSong(n) {
     const t = this.tune, c = this.c64;
-    this.song = n; c.mem.fill(0);
-    c.mem.set(t.data.subarray(0, Math.max(0, 65536 - t.load)), t.load);
-    c.mem[1] = t.rsid ? 0x37 : psidBank(t.init); c.mem[0x02A6] = t.ntsc ? 0 : 1; c.ciaLatch = 0;
-    c.tuneLo = t.load; c.tuneHi = Math.min(0x10000, t.load + t.data.length);
-    c.cia2 = { latch: 0, run: false, nmi: false }; this.nmiLeft = 0; c.shadow.fill(0); c.borrowed = 0; this.sfxLeft = 0;
-    c.notes.clear(); c.extraSids = t.extraSids; c.sidWrites = 0; c.volWrites = 0; this.ticks = 0; this.diagSent = -1;
+    this.song = n; c.notes.clear(); c.shadow.fill(0); c.borrowed = 0; this.sfxLeft = 0; this.ticks = 0; this.diagSent = -1;
     if (t.load < 0x07E8) c.note('lowload', `loads at $${hex4(t.load)}, below the usual $07E8: may overwrite system memory the tune expects`);
     if (t.load + t.data.length > 0x10000) c.note('long', 'the data runs past $FFFF and was cut off');
     if (t.extraSids.length) c.note('multi', `made for ${t.extraSids.length + 1} SIDs: only the first is emulated`);
     this.sid.reset(); this.driver.clear();
-    c.label = 'init';
-    c.call(t.init, n - 1, 3000000, 'jsr');
-    c.label = 'play';
-    this.speedCIA = !!((n - 1 < 32 ? t.speed >>> (n - 1) : t.speed >>> 31) & 1);
-    this.mode = 'tune'; this.tickLeft = 0; this.tickHz = this.rate(); this.info(); this.diag();
+    c.load(t.file, n);
+    this.sid.cps = c.clockHz / sampleRate;   // the SID runs at the tune's clock (PAL or NTSC)
+    this.cyc = 0; this.nextPlay = 0;          // C64 cycles since the start; when play() runs next
+    this.mode = 'tune'; this.tickHz = c.clockHz / c.period; this.info(); this.diag();
   }
-  rate() {
-    const l = this.c64.ciaLatch;
-    let r = this.speedCIA ? (l ? CLOCK / l : 60) : (this.tune.rsid && l ? CLOCK / l : this.tune.ntsc ? NTSC_VBI : PAL_VBI);
-    return Math.max(10, Math.min(1000, r));
-  }
-  tick() {
-    if (this.mode === 'driver') { this.driver.tick(); return; }
-    const t = this.tune, m = this.c64.mem;
-    let addr = t.play, kind = 'jsr';
-    if (addr && !t.rsid) m[1] = psidBank(addr);
-    if (!addr) {
-      const k = m[0x314] | m[0x315] << 8;
-      if ((m[1] & 2) && k) { addr = k; kind = 'kernal'; } else { addr = m[0xFFFE] | m[0xFFFF] << 8; kind = 'irq'; }
-    }
-    if (addr) this.c64.call(addr, 0, 40000, kind);
-    else this.c64.note('noplay', 'no play address and no interrupt vector set by init: nothing to call');
-    if (++this.ticks === 100) {
-      const c = this.c64;
-      if (!c.sidWrites) c.note('silent', 'no SID register writes in the first 100 play calls');
-      else if (c.volWrites > 400) c.note('digi', 'writes the volume register very often: digi samples, only roughly emulated');
-    }
-    if (this.c64.notes.size !== this.diagSent) this.diag();
-    const r = this.rate();
-    if (Math.abs(r - this.tickHz) > .01) { this.tickHz = r; this.info(); }
+  // One period of the tune: the emulator runs ahead, its writes wait in the queue for their cycle
+  playPeriod() {
+    const c = this.c64;
+    c.play(this.nextPlay);
+    this.nextPlay += c.period;
+    if (++this.ticks === 100 && !c.sidWrites) c.note('silent', 'no SID register writes in the first 100 periods');
+    if (c.notes.size !== this.diagSent) this.diag();
+    const hz = c.clockHz / c.period;
+    if (Math.abs(hz - this.tickHz) > .01) { this.tickHz = hz; this.info(); }
   }
   process(_, outputs) {
-    const out = outputs[0], L = out[0], n = L.length;
+    const out = outputs[0], L = out[0], n = L.length, c = this.c64;
     for (let i = 0; i < n; i++) {
-      if (this.mode !== 'idle' && --this.tickLeft <= 0) { this.tick(); this.tickLeft += sampleRate / this.tickHz; }
-      if (this.mode === 'tune' && this.driver.tracks.length && --this.sfxLeft <= 0) {
-        this.sfxLeft += sampleRate / 50;
-        this.driver.tick(); this.lendVoices();   // finished effects give their voices back
-      }
-      if (this.mode === 'tune' && this.c64.nmiActive()) {
-        this.nmiLeft -= CLOCK / sampleRate;
-        for (let k = 0; this.nmiLeft <= 0 && k < 64; k++) { this.c64.nmi(); this.nmiLeft += this.c64.cia2.latch + 1; }
-        if (this.nmiLeft <= 0) this.nmiLeft = 0;
-      }
+      if (this.mode === 'tune') {
+        while (this.nextPlay <= this.cyc) this.playPeriod();
+        c.flush(this.cyc);
+        this.cyc += this.sid.cps;
+        if (this.driver.tracks.length && --this.sfxLeft <= 0) {
+          this.sfxLeft += sampleRate / 50;
+          this.driver.tick(); this.lendVoices();   // finished effects give their voices back
+        }
+      } else if (this.mode === 'driver' && --this.tickLeft <= 0) { this.driver.tick(); this.tickLeft += sampleRate / this.tickHz; }
       L[i] = this.mode === 'idle' ? 0 : this.sid.sample() * this.vol;
     }
-    for (let c = 1; c < out.length; c++) out[c].set(L);
+    for (let k = 1; k < out.length; k++) out[k].set(L);
     if ((this.vizLeft -= n) <= 0) {
       this.vizLeft += sampleRate / 60;
       // Only what the Pico itself knows: the registers it wrote, plus an envelope model.
@@ -689,6 +447,6 @@ class SidPlayer extends AudioWorkletProcessor {
   }
 }
 registerProcessor('sid-player', SidPlayer);
-return { SID, CPU6502, C64, parsePSID, SidPlayer, NAME };   // for tools/sid-check.js
+return { SID, C64, parsePSID, SidPlayer };   // for tools/sid-check.js
 }
 if (typeof registerProcessor === 'function') sidWorklet(sampleRate, AudioWorkletProcessor, registerProcessor);

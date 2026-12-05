@@ -52,6 +52,8 @@ int c64_play(void);
 uint32_t c64_period_cycles(void);
 /* Tune clock in Hz: 985248 (PAL) or 1022727 (NTSC). */
 uint32_t c64_clock_hz(void);
+/* Where the CPU is: after a failed init or play, where it got stuck. */
+uint16_t c64_pc(void);
 /* Human-readable play mode, for the log. */
 const char *c64_mode_name(void);
 
@@ -60,3 +62,11 @@ const char *c64_mode_name(void);
  * cycles after the start of the current init/play call (tune clock).
  */
 void sid_out(uint8_t reg, uint8_t val, uint32_t cycle);
+
+#ifdef C64_SID_IN
+/*
+ * Provided by the platform when it can read the SID (the simulator; the SID
+ * board can't): register reg (0..0x1f) at cycle, counted like sid_out().
+ */
+uint8_t sid_in(uint8_t reg, uint32_t cycle);
+#endif

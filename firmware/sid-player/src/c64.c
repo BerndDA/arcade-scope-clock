@@ -168,10 +168,18 @@ static void emit(uint8_t reg, uint8_t val)
 	sid_out(reg, val, CLK - out_base);
 }
 
-/* Frequency registers are rescaled from the tune clock to our PHI2. */
+/*
+ * Frequency registers are rescaled from the tune clock to our PHI2. With
+ * C64_RAW_SID (the simulator, whose SID runs at the tune clock) they go out
+ * as written.
+ */
 static void sid_write(uint8_t r, uint8_t v)
 {
 	sid_regs[r] = v;
+#ifdef C64_RAW_SID
+	emit(r, v);
+	return;
+#endif
 	if (r == 0 || r == 1 || r == 7 || r == 8 || r == 14 || r == 15) {
 		uint8_t voice = r / 7, base = voice * 7;
 		uint32_t f = sid_regs[base] | (sid_regs[base + 1] << 8);
@@ -460,6 +468,9 @@ static uint8_t io_read(uint16_t a)
 		}
 	}
 	case 0xd400: case 0xd500: case 0xd600: case 0xd700: /* SID */
+#ifdef C64_SID_IN
+		return sid_in(a & 0x1f, CLK - out_base);
+#endif
 		switch (a & 0x1f) {
 		case 0x19: case 0x1a: return 0xff; /* paddles */
 		case 0x1b: /* OSC3: noise-ish */
@@ -859,6 +870,11 @@ int c64_play(void)
 		}
 	}
 	return ok ? 0 : -1;
+}
+
+uint16_t c64_pc(void)
+{
+	return cpu.pc;
 }
 
 uint32_t c64_period_cycles(void)
