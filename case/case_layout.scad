@@ -22,4 +22,3 @@ SPEAKER = [-83.00, 201.00, 36.00];   // top plate: [x, y, cone diameter]
 ENC_X = -55.0;
 LED_X = -72.0;
 SW_X = -90.0;   // power switch
-NAME_X = 31.0;

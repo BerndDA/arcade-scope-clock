@@ -92,7 +92,9 @@ SPK_FRAME = 41;          // SID speaker, Visaton FRWS 4 ND (8 ohm): 41 mm square
 SPK_SCREWS = 32.2;       // hung under the plate by 4 M3 x 10 screws (3.2 mm holes on a 32.2 mm square) and nuts
 FONT = "Arial:style=Bold";
 LOGO_FONT = "Arial Rounded MT Bold";   // the front logo's wordmark
-LOGO_H = 24;             // front logo height
+LOGO_H = 24;             // front logo: its 100-unit box in mm (the ink: 64 x 18 mm)
+LOGO_TOP = 8;            // front logo, top right: ink below the wall's top edge,
+LOGO_RIGHT = 12;         // and left of its right edge (7 mm clear of the corner joint)
 FINGERS = 5;             // acrylic base: finger joints per wall corner
 JOINT_TAB = 20;          // acrylic base: floor tabs into the walls, wall tabs into the plate
 FIT = 0.15;              // slot clearance for tabs, on top of the kerf compensation below
@@ -212,7 +214,7 @@ module gusset(c) {
 // holes: [u, v, kind, size]  kind "round" (size = diameter) | "slot" (size = [w, h])
 function front_holes() = [[ENC_X, FRONT_Z, "round", ENC_HOLE], [LED_X, FRONT_Z, "round", LED_HOLE],
                           [SW_X, FRONT_Z, "round", SW_HOLE]];
-function front_labels() = [["@logo", NAME_X, FRONT_Z, LOGO_H],
+function front_labels() = [["@logo", BASE_X1 - LOGO_RIGHT, PLATE_Z - LOGO_TOP, LOGO_H],
                            ["SET", ENC_X, FRONT_Z - 13, 3.2], ["POWER", SW_X, FRONT_Z - 13, 3.2]];
 function right_holes() = [for (b = BNC) [b[1], BOARD_Z + b[2], "round", BNC_HOLE]];
 function right_labels() = [for (b = BNC) [b[0], b[1], BOARD_Z + b[2] + 11, 5]];
@@ -243,22 +245,21 @@ module wall_labels_2d(labels) {
         else text(l[0], size = l[3], font = FONT, halign = "center", valign = "center");
 }
 
-// the front logo, centred, h high: a split ring (the C of
-// Clock) with a sine wave stood upright in it as the S of Scope, the wordmark beside it. Drawn in a
-// 100-unit-high box like the SVG, origin at the ring's centre; OpenSCAD's text size is 0.727 x the
-// SVG font-size
+// the front logo (logo/make_logos_b.py, B1): "arcade" over "sc(o)pe clock", the o of scope a
+// little tube face with a sine trace on it. Drawn in the SVG's 100-unit-high box (h = its height
+// in mm), the origin at the ink's top-right corner, so it sits LOGO_TOP / LOGO_RIGHT from the
+// wall's top-right corner. SVG (x, y down) -> here (x - 271.85, 21.8 - y): the ink ends at x = 270.1
+// in the SVG, OpenSCAD's text 1.75 further right. OpenSCAD's text size is
+// 0.727 x the SVG font-size
 module logo_2d(h) {
-    R = 48; RI = 26; CUT = 6;           // ring outer / inner radius, cut away right of x = CUT
-    S = [for (i = [0 : 60]) let(u = -0.12 + 1.24 * i / 60) [-2 - 12 * sin(360 * u), 20 - 40 * i / 60]];
-    scale(h / 100) translate([-123, 0]) {                         // 123: the middle of the logo's width
-        difference() {
-            circle(R, $fn = 96);
-            circle(RI, $fn = 96);
-            translate([CUT, -R - 1]) square([R + 2, 2 * R + 2]);
-        }
-        for (i = [0 : len(S) - 2]) hull() for (p = [S[i], S[i + 1]]) translate(p) circle(4.5, $fn = 16);
-        translate([30, 10]) text("arcade", size = 25 * 0.727, spacing = 1.64, font = LOGO_FONT);
-        translate([28, -36]) text("scope clock", size = 46 * 0.727, font = LOGO_FONT);
+    CX = 69.37; CY = 73.81; RO = 14.87; RI = 9.82;     // the o: ring centre, outer / inner radius
+    S = [for (i = [0 : 60]) [CX - 7.07 + 14.13 * i / 60, CY - 4.91 * sin(540 * i / 60)]];   // 1.5 periods
+    scale(h / 100) translate([-271.85, 21.8]) mirror([0, 1]) {   // from here on SVG coordinates (y down)
+        translate([CX, CY]) difference() { circle(RO, $fn = 96); circle(RI, $fn = 96); }
+        for (i = [0 : len(S) - 2]) hull() for (p = [S[i], S[i + 1]]) translate(p) circle(1.3, $fn = 16);
+        for (t = [[3, 40, "arcade", 25, 1.64], [0, 86, "sc", 46, 1], [85.74, 86, "pe clock", 46, 1]])
+            translate([t[0], t[1]]) mirror([0, 1])
+                text(t[2], size = t[3] * 0.727, spacing = t[4], font = LOGO_FONT);
     }
 }
 
