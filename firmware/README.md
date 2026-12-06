@@ -13,4 +13,4 @@ Raspberry Pi Pico 2 W (RP2350), Pico SDK, C.
 
 ## Toolchain
 
-Not installed on this Mac yet: the Pico SDK, `arm-none-eabi-gcc` and `picotool` are missing; CMake is present. The simplest setup is the Raspberry Pi Pico VS Code extension, which installs SDK 2.x, the toolchain and picotool under `~/.pico-sdk`. Build for `PICO_BOARD=pico2_w`.
+Toolchain: Pico SDK 2.3.1 (with BTstack, the CYW43 driver and lwIP), Arm GNU Toolchain 15.2.Rel1, picotool 2.3.1, pioasm and Ninja, in `/Volumes/mac-mini-external/pico-sdk` with `~/.pico-sdk` linked to it. That is the Raspberry Pi Pico VS Code extension's layout, so the extension uses it too. On the command line, `. firmware/controller/env.sh` sets the paths and `PICO_BOARD=pico2_w`; then `cmake -B build && ninja -C build`. To set it up on another Mac, download the same versions into that layout (the extension does it), or point `PICO_ROOT` elsewhere.
