@@ -16,6 +16,8 @@ The module imports two functions from the worklet ([js/sid-worklet.js](../js/sid
 - `sid_out(reg, value, cycle)`: a SID write and its cycle within the current `play()` call. The
   worklet queues it and plays it at the matching sample, so digis and multi-speed tunes keep their
   timing.
-- `sid_in(reg)`: a read of the SID, answered by the simulator's SID model (oscillator 3, envelope 3).
+- `sid_in(reg)`: a read of the SID, answered by the simulator's SID model (envelope 3, paddles). Oscillator 3
+  comes from the emulator itself, at the exact cycle: the simulator's SID runs behind the emulation, so its
+  value would stand still for a whole period.
 
 js/c64-wasm.js is checked in: run `make` again only after changing the firmware's emulator.

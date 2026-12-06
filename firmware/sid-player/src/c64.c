@@ -54,7 +54,66 @@ static bool irq_line, nmi_level, nmi_pending;
 
 static uint8_t sid_regs[32];
 static uint16_t freq_out[3];
-static uint32_t lfsr = 0x7ffff8;
+
+/*
+ * Voice 3's oscillator, run in emulation time, for reads of OSC3 ($D41B).
+ * Players use it as a timer or a random source: a speech routine that waits
+ * for OSC3 to change before each sample, for example. The real SID can't be
+ * read back (the board is write-only), and in the simulator its SID runs
+ * behind the emulation, so the value must come from here, at the cycle of
+ * the read.
+ */
+static uint32_t osc3_acc;   /* 24-bit phase accumulator */
+static uint32_t osc3_lfsr;  /* 23-bit noise shift register */
+static uint32_t osc3_clk;   /* CLK it was last brought up to */
+
+static void osc3_advance(void)
+{
+	uint32_t dt = CLK - osc3_clk;
+
+	osc3_clk = CLK;
+	if (sid_regs[18] & 0x08) { /* test bit: held at zero */
+		osc3_acc = 0;
+		return;
+	}
+	uint64_t f = sid_regs[14] | (sid_regs[15] << 8);
+	uint64_t n = osc3_acc + f * dt;
+	/* noise steps on each rising edge of bit 19; more than 32 is noise anyway */
+	uint64_t edges = ((n + 0x80000) >> 20) - ((osc3_acc + 0x80000) >> 20);
+
+	for (uint32_t i = 0; i < edges && i < 32; i++) {
+		osc3_lfsr = ((osc3_lfsr << 1) & 0x7fffff) | (((osc3_lfsr >> 22) ^ (osc3_lfsr >> 17)) & 1);
+	}
+	osc3_acc = n & 0xffffff;
+}
+
+static uint8_t osc3_read(void)
+{
+	uint8_t c = sid_regs[18], w = 0xff;
+
+	osc3_advance();
+	uint32_t a = osc3_acc, l = osc3_lfsr;
+
+	if (!(c & 0xf0)) {
+		return 0;
+	}
+	if (c & 0x10) { /* triangle (ring modulation ignored) */
+		w &= ((a & 0x800000) ? ~a : a) >> 15;
+	}
+	if (c & 0x20) { /* sawtooth */
+		w &= a >> 16;
+	}
+	if (c & 0x40) { /* pulse */
+		uint32_t pw = sid_regs[16] | ((sid_regs[17] & 15) << 8);
+
+		w &= (a >> 12) >= pw ? 0xff : 0;
+	}
+	if (c & 0x80) { /* noise: bits 22, 20, 16, 13, 11, 7, 4, 2 of the register */
+		w &= ((l >> 15) & 0x80) | ((l >> 14) & 0x40) | ((l >> 11) & 0x20) | ((l >> 9) & 0x10) |
+		     ((l >> 8) & 0x08) | ((l >> 5) & 0x04) | ((l >> 3) & 0x02) | ((l >> 2) & 0x01);
+	}
+	return w;
+}
 
 /* --------------------------------------------------------------- parse */
 
@@ -175,7 +234,13 @@ static void emit(uint8_t reg, uint8_t val)
  */
 static void sid_write(uint8_t r, uint8_t v)
 {
+	if (r == 14 || r == 15 || r == 18) {
+		osc3_advance(); /* up to now at the old setting */
+	}
 	sid_regs[r] = v;
+	if (r == 18 && (v & 0x08)) {
+		osc3_acc = 0;
+	}
 #ifdef C64_RAW_SID
 	emit(r, v);
 	return;
@@ -468,16 +533,17 @@ static uint8_t io_read(uint16_t a)
 		}
 	}
 	case 0xd400: case 0xd500: case 0xd600: case 0xd700: /* SID */
+		if ((a & 0x1f) == 0x1b) {
+			return osc3_read();
+		}
 #ifdef C64_SID_IN
-		return sid_in(a & 0x1f, CLK - out_base);
-#endif
+		return sid_in(a & 0x1f, CLK - out_base); /* envelope 3 from the simulator's SID */
+#else
 		switch (a & 0x1f) {
 		case 0x19: case 0x1a: return 0xff; /* paddles */
-		case 0x1b: /* OSC3: noise-ish */
-			lfsr = (lfsr >> 1) ^ (-(lfsr & 1) & 0x400002u);
-			return lfsr & 0xff;
 		default: return 0;
 		}
+#endif
 	case 0xdc00:
 		return cia_read(&cia1, a & 0x0f);
 	case 0xdd00:
@@ -813,6 +879,9 @@ int c64_start(const struct sid_tune *t, int song)
 
 	memset(sid_regs, 0, sizeof(sid_regs));
 	memset(freq_out, 0, sizeof(freq_out));
+	osc3_acc = 0;
+	osc3_lfsr = 0x7ffff8;
+	osc3_clk = CLK;
 
 	if (song < 1 || song > t->songs) {
 		song = t->start_song;

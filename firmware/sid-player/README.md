@@ -74,7 +74,7 @@ cp build-nano/zephyr/zephyr.uf2 /Volumes/NICENANO/
 - **Idle loops are skipped.** A loop that comes back to the same address with the same registers, without changing memory or touching I/O (`JMP *`, or polling a flag that an interrupt sets), can only end by an interrupt. The emulation jumps straight to the next timer or raster event. That turns most real-time tunes from a full-speed C64 into a few percent of the CPU.
 - **CPU load on the DK:** a typical PSID 5–10 %, an RSID with a main loop about 5 %, NMI sample tunes 25–35 %. The emulator needs about 31 CPU clocks per C64 cycle, so a tune that keeps the 6502 busy all the time (a sample player in its main loop, like Mega Digi) needs about the whole nRF52840, and only just keeps up.
 - **What plays:** PSID tunes, nearly all of HVSC, and most RSID tunes. Not supported:
-  - Tunes that read the SID back (oscillator 3 or envelope 3 as a timer): the board is write-only.
+  - Tunes that read envelope 3 back: the board is write-only. Oscillator 3 ($D41B) works: the emulator runs its own copy of voice 3's oscillator, cycle by cycle, so players that use it as a timer or random source (speech in Jonah Barrington's Squash, for example) get the right values.
   - Players timed to the exact cycle, that read the CIA timers at a precise bus cycle or jump into the timer registers. The emulator executes whole instructions, not bus cycles.
   - BASIC tunes and MUS files are refused.
 - **The simulator uses the same emulator.** [simulator/wasm](../../simulator/wasm) compiles c64.c to WebAssembly with two switches: `C64_RAW_SID` passes the SID writes on unchanged (the simulator's SID runs at the tune's own clock, so no pitch rescaling), `C64_SID_IN` lets reads of the SID go to the simulator's SID model. Without them the firmware builds as before.
@@ -87,4 +87,4 @@ cp build-nano/zephyr/zephyr.uf2 /Volumes/NICENANO/
 - `make test-sid`: 10 s of every 40th tune of a local HVSC copy (`HVSC=~/Downloads/C64Music` by default), on all cores, in about a second. It prints how many passed and lists the failures. A tune passes if it plays notes with some volume, or writes samples to the volume register. A tune still running after 20 s is reported as a hang. `build-host/sid_test -v file.sid` dumps a tune's first SID writes.
 - `make test-rsid`: the same for just the RSID tunes of the sample.
 
-Last run: the CPU test passes. Of 1528 tunes, 1432 of 1433 PSID tunes and 73 of 82 RSID tunes play (13 more are BASIC tunes, refused). Of the 9 RSID failures, Love and Foul Bits read the SID back and Killer 551 and Monophono are cycle-exact sample players; the other five run into a JAM opcode, not looked into yet.
+Last run: the CPU test passes. Of 1528 tunes, 1432 of 1433 PSID tunes and 75 of 82 RSID tunes play (13 more are BASIC tunes, refused). Of the 7 RSID failures, Killer 551 and Monophono are cycle-exact sample players; the other five run into a JAM opcode, not looked into yet.
