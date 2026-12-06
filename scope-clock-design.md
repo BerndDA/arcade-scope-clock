@@ -4,7 +4,7 @@ Dec 1, 2026 · Bernd
 
 ## Overview
 
-Build the clock as three boards joined by one fixed interface: a controller, an analog circle generator, and a display stage. Today the display stage is a used analog oscilloscope in XY mode; later it becomes a bare CRT with its own high-voltage supply and deflection amplifiers. Neither the controller nor the circle generator changes when you swap.
+Build the clock as three stages joined by one fixed interface: a controller, an analog circle generator, and a display stage. Today the display stage is a used analog oscilloscope in XY mode; later it becomes a bare CRT on its own tube board, with a high-voltage supply and deflection amplifiers. Neither the controller nor the circle generator changes when you swap. A power board feeds the circle generator and the controller, and an optional SID board adds sound, so the finished clock has five PCBs.
 
 The method follows Oscilloscope Clock II, itself based on David Forbes's Cathode Corner designs. Every circle, ellipse, arc and line is one orbit of a clean analog sine/cosine pair, scaled and shifted by DACs, so the beam never steps and nothing looks pixelated.
 
@@ -154,21 +154,21 @@ What it contains:
 
   A 50 mm wide picture therefore needs about 200 V peak-to-peak on the X plates and about 130 V on the Y plates. The low anode voltage keeps the HV supply small. The case ([case/](case/)) is drawn around this tube.
 - **Power: its own USB-C cable.** The tube board has a USB-C socket with a CH224D PD trigger that requests **15 V** (56 kΩ set resistor), so a two-port USB-C PD charger feeds both boards: one port gives plain 5 V to the power board (unchanged), the other 15 V to the tube board. Budget about 7 W at 15 V (heater 1.9 W, deflection amps ~2.5 W, cathode/grid supplies ~0.5 W, at ~70 % converter efficiency); the 15 V port must offer 15 V (most do from about 30 W per port). Some multi-port chargers briefly drop all ports when a cable is plugged in, so plug both before switching on. In the scope phase only the 5 V cable is needed.
-- **High-voltage supplies,** following the Oscilloscope Clock II low-cost supply (MC34063 boost converters from 15 V, standard parts, no mains, no custom transformer), with Clock II's DG7-32 values:
+- **High-voltage supplies,** following the Oscilloscope Clock II low-cost supply (an MC34063 boost from 15 V, standard parts, no mains, no custom transformer). The values as routed (details and reasons in `hardware/tube-board/tools/design.py`):
 
   | Rail | Value | Made by |
   | --- | --- | --- |
-  | Deflection amp supply (HT) | +240 V | MC34063 boost, stabilised by two 120 V zeners |
-  | Final anode (g2, g4) and plate centre | +120 V | Centre tap of the HT zeners |
-  | Cathode | about −450 V | MC34063 boost (~360 V) into a negative doubler |
-  | Control grid (blanking) | down to about −120 V below the cathode | A second doubler stage |
-  | Focus (g3) | adjustable (0–120 V on the datasheet) | Pot on the cathode divider |
-  | Heater | 6.3 V, 0.3 A, **at cathode potential** | Isolated DC-DC module (≥ 1–3 kV isolation) |
-  | Blanking driver supply | +5 V above the cathode | Same isolated module |
+  | Deflection amp supply (HT) | about +251 V | MC34063 boost with an external 600 V MOSFET |
+  | Final anode (g2, g4) and plate centre | about +125 V | HT / 2, a 2 × 100 kΩ divider (also the bleeder) |
+  | Cathode | about −490 V | Three-stage negative charge pump from the MOSFET drain (−255, −505, −760 V) |
+  | Control grid (blanking) | down to 120 V below the cathode | 120 V zener from the cathode, fed from the third pump stage |
+  | Focus (g3) | 0 to about 160 V above the cathode (0–120 V on the datasheet) | Trimmer on a divider from the cathode |
+  | Heater | 6.1 V, 0.3 A, **at cathode potential** | Isolated DC-DC module (1500 V) and a buck converter |
+  | Blanking driver supply | +5 V above the cathode | Same isolated module, LDO |
 
-  Anode to cathode is then about 570 V, inside the DG7-32's 500 V typical / 800 V maximum.
-- **Deflection amplifiers:** the Forbes push-pull amplifier that Clock II copied unchanged: 300 V NPNs (MPSW42/MPSA42 class), DC-coupled, run from +240 V. The plates sit around the +120 V final anode, so the beam stays centred and astigmatism-free. Our ±2.5 V signals need a differential gain of about 40 (X: ~200 V p-p for a 50 mm picture) and 26 (Y: ~130 V p-p). Bandwidth well above 1 MHz, so the octant steps (every 4 µs) stay clean; X and Y must match, or circles turn into tilted ellipses.
-- **Blanking amplifier:** BLANK (from the circle generator, through its spot killer) crosses a fast opto-isolator (Clock II uses a 6N137) to a driver at cathode potential that swings the grid 0 to −120 V. Clock II's author notes his was "not fast enough": aim for edges well under 1 µs.
+  Anode to cathode is then about 615 V, inside the DG7-32's 500 V typical / 800 V maximum (a little brighter, about 20 % less deflection than at 500 V).
+- **Deflection amplifiers:** a push-pull long-tailed pair per axis after Forbes: 300 V NPNs (PZTA42) with current sinks, DC-coupled, run from HT. The collectors sit at about 124 V, right at the final anode, so the beam stays centred and astigmatism-free. Differential gain 50 (X) and 33 (Y): ±2.5 V in gives ±125 V on the X plates and ±83 V on the Y plates, about 60 × 55 mm. The plates' load gives a pole at about 200 kHz, the same on both axes; X and Y must match, or circles turn into tilted ellipses, and the remaining phase difference is trimmed with the circle generator's filters.
+- **Blanking amplifier:** BLANK (from the circle generator, through its spot killer) crosses a 6N137 opto-isolator to a driver at cathode potential that swings the grid between −6…−60 V (beam on, set by the brightness trimmer) and −120 V (off). A complementary emitter follower drives the grid's capacitance for edges of about 0.5 µs. Without a BLANK signal the beam is off.
 - **Interface:** the same 2×5 header (X, Y, BLANK, SYNC, GND) as the scope connection, from the circle generator's J6.
 - **Safety:** the HV section in one corner under the case's HV cap, bleeder resistors on every HV capacitor, current limiting on the HV outputs, generous creepage (≥ 3–5 mm, slots in the board), and only ever measuring with power off and caps discharged. No mains anywhere in the clock.
 

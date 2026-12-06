@@ -30,16 +30,18 @@ Both have the same openings: power LED and encoder (M7) on the front, X/Y/Z BNCs
 
 **The saddles and clear parts**: the saddles (black 5 mm, cut with the base) stand in slots in the top plate (tabs; glue them, or leave them loose so they come out with the tube); the front saddle has two slots for a hook-and-loop strap over the tube. The HV cap is a glued 5-panel box whose side tabs sit in slots in the plate; its front has the hole for the tube's neck (fit a rubber edge trim), and the socket wires go down through a grommet in the plate to the tube board. Put an HV warning sticker on the cap. In the plate's left rear corner, a grille of 3 mm holes sits over the SID board's speaker (Visaton FRWS 4 ND, 41 mm square, 21 mm deep), which hangs from the plate on four M3 screws.
 
-The tube board (128 × 88 mm) and the power board stand side by side behind the circle generator, both turned so their USB-C sockets go through the back wall. The HV cover over the tube's socket stays as short as before; only the base is longer. **Power switch**: one pole switches the power board's 5 V (its J3), the other the tube board's 15 V (its J5); both headers sit right after the boards' fuses and carry the full current. Without the case, a jumper on each header does the same. **Front and side parts** (datasheets in docs/datasheets): power switch TRU XT-21B (right wall, at the back), LED holder Signal-Construct SMQ1089 (M8), BNC sockets TRU 740845 (1/2"-28, the B6252HB footprint). **Not decided yet**: the encoder part number (`ENC_HOLE`). The Pico is soldered flat on its 2.54 mm pin headers (no sockets), and its USB hole is at that height.
+The tube board (128 × 88 mm) and the power board stand side by side behind the circle generator, both turned so their USB-C sockets go through the back wall. The HV cap covers only the tube's socket end. **Power switch**: one pole switches the power board's 5 V (its J3), the other the tube board's 15 V (its J5); both headers sit right after the boards' fuses and carry the full current. Without the case, a jumper on each header does the same. **Front and side parts** (datasheets in docs/datasheets): power switch TRU XT-21B (right wall, at the back), LED holder Signal-Construct SMQ1089 (M8), BNC sockets TRU 740845 (1/2"-28, the B6252HB footprint). **Not decided yet**: the encoder part number (`ENC_HOLE`). The Pico is soldered flat on its 2.54 mm pin headers (no sockets), and its USB hole is at that height.
 
-## Layout concepts with the tube
+## How the layout was chosen
+
+This section is the design history: the concepts the case above grew from. The case itself is described above; where the two differ (for example the concepts' 3D-printed base), the case above is current.
 
 ![Three rough layouts](layout-concepts.png)
 
 Rough blocks, not a design: real board sizes, a generic 3-inch CRT (76 mm face, about 200 mm long), the tube board guessed at 120 × 90 mm. Green = circle generator, red = tube board (HV), blue = controller, orange = power.
 
 - **A, all in one clear box** (about 190 × 235 × 200 mm): the tube lies at the top, the boards flat below it, the tube board upright behind the socket. Compact, HV fully enclosed.
-- **B, tube on top, boards in a base** (about 230 × 200 × 165 mm): the tube on clear saddles above a low base with the boards on two levels, a clear cap over the socket. The tube is the showpiece. Current favourite.
+- **B, tube on top, boards in a base** (about 230 × 200 × 165 mm): the tube on clear saddles above a low base with the boards on two levels, a clear cap over the socket. The tube is the showpiece. Chosen, in its long variant (below).
 - **C, scope style** (about 260 × 235 × 140 mm): the tube on the left, the boards on edge in a card cage on the right. Low and serviceable, but the widest.
 
 For every option: the tube board sits at the socket end (short deflection leads, HV in one corner), the power board's inductors stay away from the neck (or a mu-metal shield goes around it), and the final sizes follow the tube that gets chosen.
@@ -53,7 +55,7 @@ For every option: the tube board sits at the socket end (short deflection leads,
 
 The controller, circle generator and power board are the real KiCad models. They sit as in the system model: the controller left of the circle generator, the power board behind it. With that layout everything fits on one level, so the base is only 55 mm high instead of two levels. Overall about 250 × 220 × 145 mm, with the tube face standing 22 mm out past the front.
 
-- **Base**: 3D-printed, with a clear acrylic top plate so the boards show. Brass standoffs, rubber feet.
+- **Base**: 3D-printed in the concept (the case now defaults to laser-cut black acrylic), with a clear acrylic top plate so the boards show. Brass standoffs, rubber feet.
 - **Front**: the encoder (on its cable to controller J2), a power LED, the name.
 - **Sides**: the X/Y/Z BNCs come straight off the circle generator through the right wall, so an external scope still works. Both USB-C inputs (5 V power board, 15 V tube board) go through the back wall.
 - **Tube board** (the routed board, 128 × 88 mm, in the long variant; still a stand-in in the wide one): it lies behind the circle generator, turned 90°, under the tube's socket, its own USB-C (15 V PD) through the back wall. It is fed from the circle generator's J6 by a 10-way ribbon, the same 2×5 interface the scope would use; the socket wires come down through the grommet to its J3 and J4.

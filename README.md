@@ -2,9 +2,9 @@
 
 This was done using Claude AI in almost every aspect of the project: circuit design and board layout, the generator scripts, firmware, the case, the display simulator with its games and SID player, and this documentation. The ideas and decisions are mine, and so is the soldering iron: I build and test the hardware.
 
-Status: first PCBs ordered and are currently being assembled.
+Status: the first PCBs are ordered and being assembled. The tube board is routed but not built yet, and the clock firmware for the Pico 2 W isn't written yet. Until then, an ESP32 draws the games on the scope ([firmware/esp32-xy-game/](firmware/esp32-xy-game/)) and the simulator shows the clock.
 
-A clock drawn by an analog circle generator: every digit, arc and line is one orbit of a clean sine/cosine pair, scaled and shifted by DACs. Between the hours it plays vector arcade games with a Bluetooth gamepad. The clock is three boards joined by one fixed interface (X, Y, BLANK, SYNC). The display is an analog oscilloscope in XY mode, or a bare DG7-32 CRT on its own high-voltage tube board (routed, not built yet).
+A clock drawn by an analog circle generator: every digit, arc and line is one orbit of a clean sine/cosine pair, scaled and shifted by DACs. Between the hours it plays vector arcade games with a Bluetooth gamepad. The signal path is three stages joined by one fixed interface (X, Y, BLANK, SYNC): the controller, the circle generator and the display. The display is an analog oscilloscope in XY mode, or a bare DG7-32 CRT on its own high-voltage tube board. With the power board and the optional SID sound board, that makes five PCBs.
 
 The design, interface levels, parts and build order are in [scope-clock-design.md](scope-clock-design.md).
 
@@ -15,7 +15,7 @@ The design, interface levels, parts and build order are in [scope-clock-design.m
 **[Display simulator](https://berndda.github.io/arcade-scope-clock/simulator/)** ([simulator/](simulator/): index.html and plain scripts in js/, opens offline from the file too): the clock faces, three small vector games (a shooter, a jump & run with ASCII-map levels and a 3D tunnel flight whose gates are octant-blanked rings) a test pattern and a font page (step through every glyph: capitals, lowercase, German umlauts and ß, French accents, Œ, Æ, « », and punctuation including ? ; " and €), drawn the way the hardware draws them. Each shape is one orbit with its DAC codes, mux setting and octant mask. It runs on a scope or the DG7-32, in green, blue, amber or white phosphor, in real time or in slow motion, with sliders for filter phase errors, third harmonic, blanking timing and leakage. A built-in SID emulation (the SID player firmware's C64 emulator compiled to WebAssembly, a SID model and a PSID loader) plays the clock's chimes, the game sounds, a demo tune or any dropped `.sid` file, and the Sound scene draws what is playing using only the SID registers the firmware writes. If a tune stays silent, the page lists what went wrong, and `node simulator/tools/sid-check.js *.sid` checks many files at once. The settings live in the URL, so a bookmark or a reload brings you back to the same view.
 
 The case in 3D, also in the browser:
-- **[The acrylic case](https://berndda.github.io/arcade-scope-clock/hardware/pcb-viewer.html?model=../case/acrylic-case.glb)**, as it will be built: black laser-cut base, clear top plate, saddles and HV cap, with all four boards, the tube and the cables ([case/acrylic-case.glb](case/acrylic-case.glb), details in [case/](case/README.md))
+- **[The acrylic case](https://berndda.github.io/arcade-scope-clock/hardware/pcb-viewer.html?model=../case/acrylic-case.glb)**, as it will be built: black laser-cut base, clear top plate, saddles and HV cap, with all five boards, the tube and the cables ([case/acrylic-case.glb](case/acrylic-case.glb), details in [case/](case/README.md))
 - **[Concept B long](https://berndda.github.io/arcade-scope-clock/hardware/pcb-viewer.html?model=../case/concept-b-long.glb)**, the layout concept the case grew from ([case/concept-b-long.glb](case/concept-b-long.glb))
 
 The 3D model [hardware/arcade-scope-clock.glb](hardware/arcade-scope-clock.glb) shows the boards, cables, scope, tube and speaker; offline: open [hardware/pcb-viewer.html](hardware/pcb-viewer.html) in a browser and drop the file on it. Labels name the main parts; click one for a short explanation. `hardware/tools/render_system.sh` rebuilds it (KiCad and Blender).
@@ -24,15 +24,21 @@ The 3D model [hardware/arcade-scope-clock.glb](hardware/arcade-scope-clock.glb) 
 
 | Path | Contents |
 | --- | --- |
-| [firmware/controller/](firmware/controller/) | Pico 2 W firmware (Pico SDK, C): PIO orbit timing and octant blanking, display list, NTP time, UI |
-| [firmware/spike/](firmware/spike/) | Bring-up experiments, one folder each (for example, square waves 90° apart, blanking pattern) |
 | [hardware/controller/](hardware/controller/) | Controller board: Pico 2 W, 74HCT541 buffers to 5 V logic, encoder, I2C and GPIO expansion headers, 2×10 link to the circle generator |
 | [hardware/circle-generator/](hardware/circle-generator/) | Circle generator: bandpass filters, shape mux, multiplying/position DACs, output stage, spot killer |
 | [hardware/power/](hardware/power/) | Power board: USB-C 5 V in, ±14.5 V for the circle generator |
-| [hardware/tube-board/](hardware/tube-board/) | DG7-32 CRT driver (up to ~750 V): own USB-C 15 V PD input, HT boost and negative pumps, isolated heater and blanking, deflection amplifiers. Routed |
+| [hardware/tube-board/](hardware/tube-board/) | DG7-32 CRT driver (up to ~750 V): own USB-C 15 V PD input, HT boost and negative pumps, isolated heater and blanking, deflection amplifiers. Routed, not built |
+| [hardware/sid/](hardware/sid/) | Optional sound board: C64 SID (6581 or 8580) on the controller's J4 expansion header, speaker amplifier and line out |
 | [hardware/lib/](hardware/lib/) | Shared KiCad symbols and footprints that KiCad's own libraries don't have |
 | [hardware/tools/](hardware/tools/) | Board-independent generator scripts (S-expression I/O, autorouting, fab export, renders) |
-| [case/](case/) | Enclosure (OpenSCAD) and photo renders (Blender) |
+| [firmware/controller/](firmware/controller/) | Pico 2 W clock firmware (Pico SDK, C): toolchain set up, code not started. Planned: PIO orbit timing and octant blanking, display list, NTP time, UI, gamepad |
+| [firmware/spike/](firmware/spike/) | Bring-up experiments for the controller, one folder each (none yet) |
+| [firmware/esp32-xy-game/](firmware/esp32-xy-game/) | Vector games on any XY scope from an ESP32's two DACs, the stand-in until the clock hardware runs |
+| [firmware/odroid-go-gamepad/](firmware/odroid-go-gamepad/) | ODROID-GO as a Bluetooth LE gamepad |
+| [firmware/sid-player/](firmware/sid-player/) | nRF52840 test player for the SID board: plays `.sid` files copied to it over USB |
+| [simulator/](simulator/) | Browser display simulator with the games and the SID emulation (above) |
+| [case/](case/) | Enclosure (OpenSCAD), laser exports and photo renders (Blender) |
+| [docs/hm412/](docs/hm412/) | Hameg HM 412 front panel pictures with the settings for each test setup |
 
 ## Credits
 

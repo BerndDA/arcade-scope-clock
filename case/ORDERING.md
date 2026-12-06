@@ -36,8 +36,8 @@ The case (acrylic variant) is made of two laser-cut sheets. The files come from 
 
 | Part | Qty | For |
 | --- | --- | --- |
-| M3 brass standoffs, female-female, 6 mm | 16 | Boards on the floor (12 + 4 for the tube board) |
-| M3 × 6 screws | 32 | Standoffs: 16 from below through the floor, 16 from above through the boards |
+| M3 brass standoffs, female-female, 6 mm | 20 | Boards on the floor, 4 each: controller, circle generator, power, tube and SID board |
+| M3 × 6 screws | 40 | Standoffs: 20 from below through the floor, 20 from above through the boards |
 | M3 × 15 screws, extra-thin flat head (head ≈ 6 × 1 mm, Phillips, stainless; "Flachkopfschrauben extra flach") | 12 | T-slots: from outside through the walls into the floor's edges. Plain M3 × 12 button-head screws (ISO 7380) work too |
 | M3 square nuts (DIN 562, 5.5 × 1.8 mm) | 12 | In the floor's T-slots |
 | M3 × 10 screws + M3 nuts | 4 + 4 | SID speaker (Visaton FRWS 4 ND) under the top plate, screwed through its frame's 3.2 mm holes. Black screws look best on the clear plate |

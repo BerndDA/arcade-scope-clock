@@ -1,5 +1,5 @@
 // Arcade Scope Clock case: concept B long (see README.md). The CRT lies on two black saddles
-// on top of a low base that holds all four boards under a clear top plate; a clear cap covers
+// on top of a low base that holds all five boards under a clear top plate; a clear cap covers
 // the tube's socket end (high voltage).
 //
 // Two kinds of base (BASE_TYPE):
