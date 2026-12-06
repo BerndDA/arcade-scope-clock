@@ -63,8 +63,10 @@ BOARD_Z = FLOOR_TOP + STANDOFF;
 PLATE_T = 3;             // clear top plate (acrylic)
 WALL_H = 45;             // acrylic base: walls between floor and plate
 BASE_H = ACRYLIC_BASE ? FLOOR_TOP + WALL_H + PLATE_T : 55;   // top of the plate
-BASE_X1 = CG_EDGE + 2 + WALL;           // right wall just past the circle generator (BNCs through it)
-BASE_X0 = -BASE_X1;
+BNC_GAP = 0.5;           // circle generator's edge to the right wall: the BNCs' 9 mm thread must reach
+                         // through the gap and the wall and still take the washer and the nut
+BASE_X1 = CG_EDGE + BNC_GAP + WALL;     // right wall just past the circle generator (BNCs through it)
+BASE_X0 = -(CG_EDGE + 2 + WALL);        // left wall: the SID board's sockets reach it, 0.6 mm inside
 CORNER_R = 4;            // printed base only
 PLATE_GAP = 0.3;         // printed base: plate to wall, all round
 LEDGE = 2.5;             // printed base: ledge under the plate, 45 degree underside (no supports)
@@ -77,11 +79,18 @@ BOSS_D = 8;              // printed posts under the boards (with inserts)
 FOOT_D = 12.5;           // printed base: recesses for stick-on rubber feet
 FOOT_IN = 14;            // acrylic base: rubber bumpers (8 mm x 8 mm, M3 stud 8 mm) through M3 holes in the
                          // floor, flange nut on top; this far in from the inside corners
-ENC_HOLE = 7.3;          // encoder bushing (M7), LED holder, BNC bulkhead thread (3/8"-32)
-LED_HOLE = 6.2;
-SW_HOLE = 12.2;          // power switch: a 2-pole mains toggle with an M12 bushing (for a rocker, make this
-                         // a [w, h] cutout and the hole "slot" in front_holes())
-BNC_HOLE = 9.8;
+ENC_HOLE = 7.3;          // encoder bushing (M7)
+LED_HOLE = 8.1;          // LED holder Signal-Construct SMQ1089 (5 mm LED): M8 x 0.75, hole 8 +0.2 mm.
+                         // Its thread is 7 mm under the collar: 2 mm left behind the 5 mm wall, so
+                         // the nut goes on without the washer
+SW_HOLE = 12.2;          // power switch TRU XT-21B (DPST, 15 A): 12 mm bushing, 12 mm long. Body 32.5 mm
+                         // (in the lever's direction) x 20 mm, 29 mm deep including its 10 mm screw
+                         // terminals. In the right wall's rear part, lever up and down, at FRONT_Z: see
+                         // SW_Y (for a rocker, make this a [w, h] cutout and the hole "slot" in
+                         // right_holes())
+BNC_HOLE = 12.9;         // BNC TRU 740845 (right angle, fits the board's B6252HB footprint): 1/2"-28 UNEF.
+                         // The datasheet's cut-out is 12.8 with a flat 5.54 from the centre; round here,
+                         // the board keeps it from turning
 USB_C_CUT = [13, 8];     // USB-C plug overmold
 PICO_USB_CUT = [12, 8];  // micro-USB plug overmold
 JACK_HOLE = 7;           // 3.5 mm plug (SID line out)
@@ -142,7 +151,8 @@ CAP_NECK_HOLE = TUBE_NECK_D + 6;                                         // with
 IX0 = BASE_X0 + WALL; IX1 = BASE_X1 - WALL; IY0 = BASE_Y0 + WALL; IY1 = BASE_Y1 - WALL;   // inside
 FEET = [for (x = [IX0 + FOOT_IN, IX1 - FOOT_IN], y = [IY0 + FOOT_IN, IY1 - FOOT_IN]) [x, y]];   // acrylic base
 PLATE_Z = BASE_H - PLATE_T;
-FRONT_Z = (FLOOR_TOP + PLATE_Z) / 2 + 1;     // encoder, LED and name: middle of the front
+FRONT_Z = (FLOOR_TOP + PLATE_Z) / 2 + 1;     // encoder and LED: middle of the front; the power switch
+                         // (right wall) at the same height: its 32.5 mm body z 15.25 .. 47.75
 CORNERS = [[IX0 + GUSSET / 2, IY0 + GUSSET / 2], [IX1 - GUSSET / 2, IY0 + GUSSET / 2],
            [IX0 + GUSSET / 2, IY1 - GUSSET / 2], [IX1 - GUSSET / 2, IY1 - GUSSET / 2]];
 OW = BASE_X1 - BASE_X0;  // outside width and depth
@@ -212,12 +222,14 @@ module gusset(c) {
 // Each wall in its outside view: u to the right, v = height above the base's underside.
 //   front: u = x;  right: u = y;  left: u = -y;  back: u = -x
 // holes: [u, v, kind, size]  kind "round" (size = diameter) | "slot" (size = [w, h])
-function front_holes() = [[ENC_X, FRONT_Z, "round", ENC_HOLE], [LED_X, FRONT_Z, "round", LED_HOLE],
-                          [SW_X, FRONT_Z, "round", SW_HOLE]];
+function front_holes() = [[ENC_X, FRONT_Z, "round", ENC_HOLE], [LED_X, FRONT_Z, "round", LED_HOLE]];
 function front_labels() = [["@logo", BASE_X1 - LOGO_RIGHT, PLATE_Z - LOGO_TOP, LOGO_H],
-                           ["SET", ENC_X, FRONT_Z - 13, 3.2], ["POWER", SW_X, FRONT_Z - 13, 3.2]];
-function right_holes() = [for (b = BNC) [b[1], BOARD_Z + b[2], "round", BNC_HOLE]];
-function right_labels() = [for (b = BNC) [b[0], b[1], BOARD_Z + b[2] + 11, 5]];
+                           ["SET", ENC_X, FRONT_Z - 13, 3.2]];
+// right: the BNCs at the front, the power switch at the back (POWER under its ON/OFF plate)
+function right_holes() = concat([for (b = BNC) [b[1], BOARD_Z + b[2], "round", BNC_HOLE]],
+                                [[SW_Y, FRONT_Z, "round", SW_HOLE]]);
+function right_labels() = concat([for (b = BNC) [b[0], b[1], BOARD_Z + b[2] + 11, 5]],
+                                 [["POWER", SW_Y, FRONT_Z - 19, 3.6]]);
 // left: the Pico's micro-USB; the SID board's line out and USB-C (5 V)
 function left_holes() = [[-PICO_USB[0], BOARD_Z + PICO_USB[1], "slot", PICO_USB_CUT],
                          [-SID_JACK[0], BOARD_Z + SID_JACK[1], "round", JACK_HOLE],

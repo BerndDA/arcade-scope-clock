@@ -46,7 +46,7 @@ V = {
     "long": dict(place={"controller": (-101.0, 4.0, -90), "power": (-63.1, 173.0, -90), "circle-generator": (-37.0, 2.0, 0),
                         "tube-board": (-20.0, 105.0, -90), "sid": (-104.5, 98.0, 180)},   # as in case_layout.py
                  x0=None, y0=-6.0, y1=241.0, tb=(-20.0, 105.0, 90, (16.0, 6.0), 8.0), face_y=-12.0,
-                 enc_x=-55.0, led_x=-72.0, sw_x=-90.0, name_x=64.0, out="concept-b-long",
+                 enc_x=-73.0, led_x=-90.0, sw_y=200.0, name_x=64.0, out="concept-b-long",
                  front=((-470, -520, 340), (-5, 80, 30), 60), inside=((-230, -300, 680), (0, 112, 5), 56)),
 }
 # acrylic: "floor" is the floor's top (5 mm floor, 3 mm above the walls' bottom edges)
@@ -191,7 +191,8 @@ def cut(target, cutter):
     """Boolean difference; the cutter stays as a hidden helper."""
     b = target.modifiers.new("cut", "BOOLEAN")
     b.operation, b.object, b.solver = "DIFFERENCE", cutter, "EXACT"
-    CUTTERS.append(cutter)
+    if cutter not in CUTTERS:
+        CUTTERS.append(cutter)
     cutter.hide_render = True
     cutter.hide_viewport = True
     return target
@@ -588,26 +589,45 @@ for i in range(30):                                     # knurl
     a = i * 2 * math.pi / 30
     o = cyl(enc + Vector((9.0 * math.cos(a), -3, 9.0 * math.sin(a))), enc + Vector((8.5 * math.cos(a), -16, 8.5 * math.sin(a))), 0.5, M["alu"], verts=8)
 box(enc.x - 0.6, enc.y - 17.5, enc.z + 4, enc.x + 0.6, enc.y - 17.3, enc.z + 7.5, M["silk"])
+# power LED in a Signal-Construct SMQ1089 holder (datasheet): a chrome bezel, Ø9.5 mm and 2.5 mm high
+# on the wall, its top a cone with the outside reflector cut into it, the 5 mm LED's dome inside; behind
+# the wall the M8 x 0.75 thread (7 mm under the collar) with its nut (no washer: only 2 mm of thread are
+# left), then a Ø6 mm sleeve, 11 mm from the collar, and the LED's leads
+M["chrome"] = mat("chrome", (0.92, 0.92, 0.93), metal=1.0, rough=0.07)
 led = Vector((V["led_x"], BASE_Y0, FRONT_Z))
-cyl(led + Vector((0, 0.5, 0)), led + Vector((0, -1.5, 0)), 2.6, M["nickel"])
-cyl(led + Vector((0, -1.5, 0)), led + Vector((0, -3.2, 0)), 1.6, M["led"])
+Y = lambda dy: led + Vector((0, dy, 0))          # dy > 0: into the case, dy < 0: out of the front
+refl = cyl(Y(0.6), Y(-2.7), 2.5, None, r2=3.4, verts=48, name="led_reflector_cut")
+collar = cyl(Y(0.01), Y(-0.9), 4.75, M["chrome"], verts=64, name="led_collar")
+cone = cyl(Y(-0.9), Y(-2.5), 4.75, M["chrome"], r2=3.6, verts=64, name="led_bezel")
+cut(collar, refl)
+cut(cone, refl)
+cyl(Y(WALL - 0.5), Y(-0.9), 2.5, M["led"], name="led_body")                        # 5 mm LED
+cyl(Y(-0.9), Y(-1.9), 2.5, M["led"], r2=1.4, name="led_dome")
+cyl(Y(WALL), Y(WALL + 2.0), 5.77, M["nickel"], verts=6, name="led_nut")             # M8, 10 mm across the flats
+cyl(Y(WALL + 2.0), Y(WALL + 6.0), 3.0, M["chrome"], name="led_sleeve")
+for dx in (-1.27, 1.27):
+    cyl(led + Vector((dx, WALL + 6.0, 0)), led + Vector((dx, WALL + 20.0, 0)), 0.25, M["pin"], verts=12, name="led_lead")
 if not ACR:
     text("ARCADE SCOPE CLOCK", (V["name_x"], BASE_Y0 - 0.05, 32), 5.2, M["silk"], bold=True, depth=0.15)
     text("SET", (enc.x, BASE_Y0 - 0.05, enc.z - 17), 3.5, M["silk"], depth=0.15)
-    text("POWER", ((V["sw_x"] if V.get("sw_x") else led.x), BASE_Y0 - 0.05, led.z - (13 if V.get("sw_x") else 9)), 3.0, M["silk"], depth=0.15)
-# power switch (long layout): a 2-pole mains toggle, M12 bushing and a bat lever (up = on); its
-# body behind the wall, two wire pairs to the power board's J3 and the tube board's J5
-if V.get("sw_x"):
-    sw = Vector((V["sw_x"], BASE_Y0, FRONT_Z))
-    box(sw.x - 9, sw.y + WALL + 0.5, sw.z - 10, sw.x + 9, sw.y + WALL + 22, sw.z + 10, M["bakelite"], bevel=1.0)
-    for dx in (-4.5, 4.5):
-        for dz in (-5.5, 0.0, 5.5):
-            box(sw.x + dx - 1.2, sw.y + WALL + 22, sw.z + dz - 0.3, sw.x + dx + 1.2, sw.y + WALL + 27, sw.z + dz + 0.3, M["brass"])
-    cyl(sw + Vector((0, WALL + 0.5, 0)), sw + Vector((0, -6, 0)), 6.0, M["nickel"], verts=48)       # bushing
-    cyl(sw + Vector((0, 0.01, 0)), sw + Vector((0, -2.5, 0)), 8.5, M["nickel"], verts=6)             # hex nut
-    cyl(sw + Vector((0, -2.5, 0)), sw + Vector((0, -3.2, 0)), 8.8, M["nickel"], verts=48)            # washer
-    tip = sw + Vector((0, -6, 0))
-    end = tip + Vector((0, -21 * math.cos(math.radians(18)), 21 * math.sin(math.radians(18))))
+    if "sw_y" in V:
+        text("POWER", (BASE_X1 + 0.05, V["sw_y"], FRONT_Z - 19), 3.5, M["silk"], rot=(math.radians(90), 0, math.radians(90)), depth=0.15)
+    else:
+        text("POWER", (led.x, BASE_Y0 - 0.05, led.z - 9), 3.0, M["silk"], depth=0.15)
+# power switch (long layout): TRU XT-21B, 2-pole, M12 bushing and a bat lever (up = on), in the right
+# wall's rear part: its 20 x 32.5 x 19 mm body inside the wall (behind the inner nut), four screw
+# terminals 10 mm behind that, two wire pairs to the power board's J3 and the tube board's J5
+if "sw_y" in V:
+    sw = Vector((BASE_X1, V["sw_y"], FRONT_Z))
+    box(sw.x - WALL - 21.5, sw.y - 10, sw.z - 16.25, sw.x - WALL - 2.5, sw.y + 10, sw.z + 16.25, M["bakelite"], bevel=1.0)
+    for dy in (-6.0, 6.0):
+        for dz in (-12.5, 12.5):
+            box(sw.x - WALL - 31.5, sw.y + dy - 2.5, sw.z + dz - 2.5, sw.x - WALL - 21.5, sw.y + dy + 2.5, sw.z + dz + 2.5, M["brass"])
+    cyl(sw + Vector((-WALL - 0.5, 0, 0)), sw + Vector((6, 0, 0)), 6.0, M["nickel"], verts=48)        # bushing
+    cyl(sw + Vector((-0.01, 0, 0)), sw + Vector((2.5, 0, 0)), 8.5, M["nickel"], verts=6)             # hex nut
+    cyl(sw + Vector((2.5, 0, 0)), sw + Vector((3.2, 0, 0)), 8.8, M["nickel"], verts=48)              # washer
+    tip = sw + Vector((6, 0, 0))
+    end = tip + Vector((21 * math.cos(math.radians(18)), 0, 21 * math.sin(math.radians(18))))
     cyl(tip, end, 1.8, M["nickel"], r2=3.2, verts=32)                                               # bat lever
     cyl(end, end + (end - tip).normalized() * 1.2, 3.2, M["nickel"], r2=2.4, verts=32)
 

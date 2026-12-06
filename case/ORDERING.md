@@ -49,5 +49,7 @@ The case (acrylic variant) is made of two laser-cut sheets. The files come from 
 | Self-adhesive felt, 2 mm | small piece | Saddle linings |
 | Rubber bumpers, Ø 8 × 8 mm with M3 stud (8 mm) and flange nut ("Gummipuffer M3") | 4 | Feet: the stud goes up through the floor's M3 holes near the corners, the nut holds it on top (3 mm of stud above the 5 mm floor). The floor sits 3 mm above the walls' bottom edges, so the walls stand 5 mm off the table |
 | HV warning sticker | 1 | HV cap |
-| Power switch: 2-pole toggle (DPST or DPDT), mains type, M12 bushing, ≥ 2 A | 1 | Front panel, 12.2 mm hole (`SW_HOLE`). Not an illuminated one: a mains lamp won't light at 5–15 V. A rocker works too: change `SW_HOLE` to its cutout |
+| Power switch: TRU Components XT-21B (Conrad 1569262), DPST toggle, M12 bushing | 1 | Right wall, rear part, 12.2 mm hole (`SW_HOLE`), lever up and down. Another 2-pole toggle fits if its body is at most 20 mm wide, 32.5 mm high and 30 mm deep. Not an illuminated one: a mains lamp won't light at 5–15 V |
+| Power LED holder: Signal-Construct SMQ1089 (Conrad 185949), M8 × 0.75, for a 5 mm LED | 1 | Front panel, 8.1 mm hole (`LED_HOLE`). Only 2 mm of thread is left behind the 5 mm wall: the nut goes on without its washer |
+| BNC socket: TRU Components 740845 (Conrad 1564889), right angle, 1/2"-28 | 3 | On the circle generator (J3–J5) instead of the Amphenol B6252HB: same footprint. Through the right wall, 12.9 mm holes (`BNC_HOLE`); about 3.4 mm of thread is left outside the wall for the washer and nut |
 | 2-pin Dupont housings + crimp contacts, and stranded wire, 0.25–0.5 mm² | 2 | Switch to power board J3 (5 V, up to ~1 A) and tube board J5 (15 V): one pole each |

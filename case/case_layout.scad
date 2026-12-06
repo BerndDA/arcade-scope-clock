@@ -11,7 +11,7 @@ BOARDS = [["controller", -101.00, 4.00, -38.90, 86.10], ["power", -63.10, 173.00
 // M3 mounting holes: [board, ref, x, y]
 HOLES = [["controller", "H1", -42.45, 82.55], ["controller", "H2", -42.45, 7.55], ["controller", "H3", -97.45, 82.55], ["controller", "H4", -97.45, 7.55], ["power", "H1", -26.55, 229.55], ["power", "H2", -26.55, 176.55], ["power", "H3", -59.55, 229.55], ["power", "H4", -59.55, 176.55], ["circle-generator", "H1", -33.45, 86.55], ["circle-generator", "H2", 99.55, 86.55], ["circle-generator", "H3", -33.45, 5.55], ["circle-generator", "H4", 99.55, 5.55], ["tube-board", "H1", 64.55, 229.55], ["tube-board", "H2", 64.55, 108.55], ["tube-board", "H3", -16.45, 229.55], ["tube-board", "H4", -16.45, 108.55], ["sid", "H1", -27.95, 101.55], ["sid", "H2", -100.95, 101.55], ["sid", "H3", -27.95, 166.55], ["sid", "H4", -100.95, 166.55]];
 // BNC sockets through the right wall: [label, y, dz]
-BNC = [["X", 74.05, 8.28], ["Y", 56.05, 8.28], ["Z", 38.05, 8.28]];
+BNC = [["X", 74.05, 10.35], ["Y", 56.05, 10.35], ["Z", 38.05, 10.35]];
 USB_C = [-43.05, 3.20];      // power board J1 (5 V), back wall: [x, dz]
 PICO_USB = [67.21, 6.50];   // Pico micro-USB, left wall: [y, dz] (Pico soldered flat)
 TB_USB_C = [54.05, 3.20];    // tube board J1 (15 V PD), back wall: [x, dz]
@@ -19,6 +19,6 @@ SID_JACK = [138.05, 4.10];   // SID board J3 (line out), left wall: [y, dz]
 SID_USB_C = [149.30, 3.20];  // SID board J6 (5 V), left wall: [y, dz]
 GROMMET = [-4.00, 167.00];   // socket wires down to the tube board
 SPEAKER = [-83.00, 201.00, 36.00];   // top plate: [x, y, cone diameter]
-ENC_X = -55.0;
-LED_X = -72.0;
-SW_X = -90.0;   // power switch
+ENC_X = -73.0;
+LED_X = -90.0;
+SW_Y = 200.0;   // power switch, right wall

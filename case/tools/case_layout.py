@@ -28,7 +28,8 @@ SPEAKER = (-83.0, 201.0, 36.0)  # top plate, left rear corner: [x, y, cone diame
                                 # the left wall, clear of the corner block, about 13 cm from the electron gun
 
 # heights from the 3D models (measured on the KiCad GLB export):
-BNC_AXIS = 8.28             # BNC_Amphenol_B6252HB: barrel axis above the board's underside, on pad 1
+BNC_AXIS = 10.35            # BNC TRU 740845 (datasheet): axis 8.15 above its housing, which stands 0.6 on
+                            # the board; + 1.6 board: above the board's underside, on pad 1
 USB_C_AXIS = 3.2            # HRO TYPE-C-31-M-12 (no KiCad model): centre above the board's underside
 JACK_AXIS = 4.1            # PJ-320D 3.5 mm jack (no KiCad model; datasheet: 5 mm high body, plug
                             # axis 2.5 mm above the board): axis above the board's underside
@@ -36,9 +37,11 @@ PICO_USB_AXIS = 6.5         # Pico 2 W soldered flat on its 2.54 mm pin headers:
                             # board's underside, from the KiCad model (concept_b.py prints it)
 
 BASE_Y0, BASE_Y1 = -6.0, 241.0          # back wall 3 mm behind the tube and power boards
-FRONT = dict(enc_x=-55.0, led_x=-72.0, sw_x=-90.0)    # the logo sits top right (LOGO_TOP / LOGO_RIGHT in the case file)
-# sw_x: the 2-pole power switch (one pole to power board J3, one to tube board J5), in the
-# front-left corner: behind it only small SMD parts on the controller, room for a ~30 mm deep body
+FRONT = dict(enc_x=-73.0, led_x=-90.0)    # the logo sits top right (LOGO_TOP / LOGO_RIGHT in the case file)
+SW_Y = 200.0    # power switch TRU XT-21B (one pole to power board J3, one to tube board J5) in the right
+                # wall's rear part, lever up and down: its 20 x 32.5 mm body, 29 mm deep with the screw
+                # terminals, stands on free floor between the tube board's right edge (x = 68.1) and the
+                # wall, y 190 .. 210, clear of the rear corner block (y > 224)
 
 
 def main():
@@ -90,7 +93,7 @@ def main():
            f"SID_USB_C = [{f(sid_usb[0])}, {f(sid_usb[1])}];  // SID board J6 (5 V), left wall: [y, dz]",
            f"GROMMET = [{f(grommet[0])}, {f(grommet[1])}];   // socket wires down to the tube board",
            f"SPEAKER = [{f(SPEAKER[0])}, {f(SPEAKER[1])}, {f(SPEAKER[2])}];   // top plate: [x, y, cone diameter]",
-           f"ENC_X = {FRONT['enc_x']};", f"LED_X = {FRONT['led_x']};", f"SW_X = {FRONT['sw_x']};   // power switch"]
+           f"ENC_X = {FRONT['enc_x']};", f"LED_X = {FRONT['led_x']};", f"SW_Y = {SW_Y};   // power switch, right wall"]
     print("\n".join(out))
 
 
