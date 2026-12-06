@@ -30,6 +30,8 @@ static volatile bool swapXY = false;
 static volatile int zMode = 0;
 static volatile int settle = SETTLE_DEFAULT;
 static volatile bool greedyOrder = false;
+static volatile bool fine = false;   // fine lines: a point at every DAC step instead of every 1.5
+static const float NORMAL_STEP = .012f, FINE_STEP = 1 / 120.0f;   // 120 DAC steps per unit
 static volatile uint32_t passes = 0;
 
 static uint32_t dac1Base, dac2Base;
@@ -91,6 +93,7 @@ static void saveSettings() {
   prefs.putUChar("z", zMode); prefs.putUChar("settle", settle);
   prefs.putBool("swap", swapXY); prefs.putUShort("flip", flipMask);
   prefs.putUInt("period", periodCycles); prefs.putBool("greedy", greedyOrder); prefs.putUChar("game", gameIdx);
+  prefs.putBool("fine", fine);
 }
 
 static void loadSettings() {
@@ -98,6 +101,7 @@ static void loadSettings() {
   zMode = prefs.getUChar("z", 0) % 3; settle = prefs.getUChar("settle", SETTLE_DEFAULT);
   swapXY = prefs.getBool("swap", false); flipMask = prefs.getUShort("flip", 0);
   periodCycles = prefs.getUInt("period", CPU_MHZ); greedyOrder = prefs.getBool("greedy", false);
+  fine = prefs.getBool("fine", false);
   gameIdx = prefs.getUChar("game", 0) % NUM_GAMES;
 }
 
@@ -114,6 +118,7 @@ static void help() {
   Serial.println("  + / -  slower / faster beam (brighter / dimmer, less / more flicker)");
   Serial.println("  z  Z blanking (GPIO4): off, high = dark, low = dark");
   Serial.println("  [ / ]  fewer / more dark settle points after a jump");
+  Serial.println("  f  fine lines on/off (points closer together, smoother, a little more flicker)");
   Serial.println("  o  stroke order: as drawn (steady) or nearest first (shorter jumps)");
   Serial.println("  Settings are saved.");
   Serial.println("  g  next game (or hold both direction buttons for 1 s, or Start on the pad)");
@@ -148,11 +153,12 @@ static void key(char c) {
     case '[': if (settle > 0) settle = settle - 1; printZ(); break;
     case 'b': case 'B': { static bool on = false; on = !on; padSetLog(on); Serial.printf("pad reports %s\n", on ? "shown" : "hidden"); return; }
     case 'g': case 'G': switchTo = (gameIdx + 1) % NUM_GAMES; return;   // saved when the loop switches
+    case 'f': case 'F': fine = !fine; Serial.printf("fine lines %s\n", fine ? "on" : "off"); break;
     case 'o': case 'O': greedyOrder = !greedyOrder; Serial.printf("stroke order: %s\n", greedyOrder ? "nearest first" : "as drawn"); break;
     case ']': if (settle < 20) settle = settle + 1; printZ(); break;
     case '?': case 'h': help(); printZ(); break;
   }
-  if (c && strchr("xX12+-zZ[]oO", c)) saveSettings();   // not the game keys: flash wear
+  if (c && strchr("xX12+-zZ[]oOfF", c)) saveSettings();   // not the game keys: flash wear
 }
 
 static void drawTest(DisplayList &d) {
@@ -220,6 +226,7 @@ static void gameTask(void *) {
     dl.begin();
     dl.settle = zMode ? settle : 0;   // without Z the fixed part would only make bright dots
     dl.greedy = greedyOrder;
+    dl.step = fine ? FINE_STEP : NORMAL_STEP;
     if (testPattern == 1) drawTest(dl); else if (testPattern == 2) drawDots(dl); else games[gameIdx]->draw(dl);
     uint32_t t2 = micros();
     if (t2 - td > tDraw) tDraw = t2 - td;

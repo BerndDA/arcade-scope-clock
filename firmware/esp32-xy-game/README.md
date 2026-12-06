@@ -73,10 +73,11 @@ Keyboard and buttons work at the same time:
 | `t` | | test pattern on/off |
 | `x`, `1`, `2` | | swap X/Y, mirror X, mirror Y |
 | `+`, `-` | | beam slower/faster (default 1 µs per point) |
+| `f` | | fine lines: a point at every DAC step instead of every 1.5 (smoother lines, about 1.5 times the points, so fewer redraws per second) |
 | `z` | | Z blanking: off, on with high = dark, on with low = dark |
 | `[`, `]` | | fewer/more dark settle points after a jump (default 3) |
 
-The settings (`x` to `]`) are saved in flash and survive a reset.
+The settings (`x` to `]`, and `f`) are saved in flash and survive a reset.
 
 A terminal sends key repeats, not key releases, so a key press holds for 160 ms. Holding a key works, with a stutter at the start until key repeat sets in. Buttons are better.
 

@@ -114,7 +114,9 @@ Input Runner::ai(float dt) {
 void Runner::die() {
   if (state == DEAD) return;
   prevState = state; state = DEAD; deadT = 0;
-  boom(p.x, p.y + .05f, .06f, 6, 0);
+  // A fall ends below the screen; the simulator clamps shape centres onto it, the
+  // DAC path clips them away, so pin the burst to the bottom edge as the simulator shows it.
+  boom(p.x, fmaxf(p.y + .05f, -1 - LEVEL_Y0), .06f, 6, 0);
 }
 
 void Runner::update(float dt, Input input) {
