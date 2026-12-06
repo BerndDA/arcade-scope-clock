@@ -109,6 +109,41 @@ const FONT = {
   'z': [L(0, 1.2, 1, 1.2), L(1, 1.2, 0, 0), L(0, 0, 1, 0)],
 };
 const GLYPH_W = { ':': .4, '.': .4, ' ': .6, i: .6, l: .6, j: .8, f: .9, r: .9, t: .9, m: 1.3, w: 1.2 };
+
+// German and French letters: a base letter plus an accent above (a cedilla below). Accents sit
+// over the glyph's middle, 0.2 above capitals and 0.25 above the x-height; one or two shapes each.
+(() => {
+  const dot = (x, y) => A(x, y, .08, .08, 0xFF);
+  const ACC = {
+    dia: (cx, y, w) => [dot(cx - .25 * Math.min(1, w + .2), y + .1), dot(cx + .25 * Math.min(1, w + .2), y + .1)],
+    acute: (cx, y) => [L(cx - .12, y, cx + .14, y + .32)],
+    grave: (cx, y) => [L(cx - .14, y + .32, cx + .12, y)],
+    circ: (cx, y) => [L(cx - .22, y, cx, y + .3), L(cx, y + .3, cx + .22, y)],
+    ced: cx => [L(cx, 0, cx, -.12), A(cx - .05, -.25, .17, .13, 0x78)],
+  };
+  const dotlessI = [L(.3, 0, .3, 1.2)];
+  const make = (chars, base, acc) => {
+    for (const ch of chars) {
+      const b = base === 'i' ? dotlessI : FONT[base], w = GLYPH_W[base] ?? 1, cx = w / 2;
+      const y = base === base.toUpperCase() ? 2.2 : 1.45;
+      FONT[ch] = [...b, ...(acc === 'ced' ? ACC.ced(cx) : ACC[acc](cx, y, w))];
+      if (GLYPH_W[base] !== undefined) GLYPH_W[ch] = w;
+    }
+  };
+  for (const [acc, list] of Object.entries({
+    dia: 'ÄAÖOÜUËEÏIŸYäaöoüuëeïiÿy', acute: 'ÉEée', grave: 'ÀAÈEÙUàaèeùu', circ: 'ÂAÊEÎIÔOÛUâaêeîiôoûu', ced: 'ÇCçc' }))
+    for (let k = 0; k < list.length; k += 2) make(list[k], list[k + 1], acc);
+  Object.assign(FONT, {
+    'ß': [L(0, 0, 0, 1.6), A(.4, 1.6, .4, .4, 0x0F), L(.8, 1.6, .45, 1.2), A(.45, .6, .5, .6, 0x7C)],
+    'Œ': [A(.6, 1, .6, 1, 0xC3), L(.6, 0, .6, 2), L(.6, 2, 1.4, 2), L(.6, 1, 1.2, 1), L(.6, 0, 1.4, 0)],
+    'œ': [A(.4, .6, .4, .6, 0xFF), L(.8, .6, 1.6, .6), A(1.2, .6, .4, .6, 0xEF)],
+    'Æ': [L(0, 0, .7, 2), L(.28, .8, .7, .8), L(.7, 0, .7, 2), L(.7, 2, 1.5, 2), L(.7, 1, 1.3, 1), L(.7, 0, 1.5, 0)],
+    'æ': [A(.4, .6, .4, .6, 0xFF), L(.8, 0, .8, 1.2), L(.8, .6, 1.6, .6), A(1.2, .6, .4, .6, 0xEF)],
+    '«': [L(.5, 1.4, .15, 1), L(.15, 1, .5, .6), L(.9, 1.4, .55, 1), L(.55, 1, .9, .6)],
+    '»': [L(.1, 1.4, .45, 1), L(.45, 1, .1, .6), L(.5, 1.4, .85, 1), L(.85, 1, .5, .6)],
+  });
+  Object.assign(GLYPH_W, { 'Œ': 1.4, 'œ': 1.6, 'Æ': 1.5, 'æ': 1.6 });
+})();
 const glyphOf = ch => FONT[ch] || FONT[ch.toUpperCase()];   // a missing lowercase falls back to capitals
 
 // ---------------------------------------------------------------------------

@@ -3,8 +3,8 @@
 
 const FONT_ORDER = (() => {
   const k = Object.keys(FONT), is = re => k.filter(c => re.test(c));
-  const digits = is(/[0-9]/), upper = is(/[A-Z]/), lower = is(/[a-z]/);
-  return [...digits, ...upper, ...lower, ...k.filter(c => !/[0-9A-Za-z]/.test(c))];
+  const digits = is(/[0-9]/), upper = is(/\p{Lu}/u), lower = is(/\p{Ll}/u);   // accented letters with their case
+  return [...digits, ...upper, ...lower, ...k.filter(c => !/[0-9\p{L}]/u.test(c))];
 })();
 const FONT_STEP_S = 1.2;
 const fontView = { idx: Math.max(0, FONT_ORDER.indexOf(S.glyph)), t: 0 };
