@@ -49,6 +49,20 @@ void DisplayList::line(float x1, float y1, float x2, float y2) {
   strokeEnd();
 }
 
+void DisplayList::path(const float *xy, int n) {
+  if (n < 2) return;
+  float dx = snap(xy[0]) - xy[0], dy = snap(xy[1]) - xy[1];   // on the grid, like line()
+  strokeBegin();
+  point(xy[0] + dx, xy[1] + dy);
+  for (int k = 1; k < n; k++) {
+    float x1 = xy[2 * k - 2], y1 = xy[2 * k - 1], x2 = xy[2 * k], y2 = xy[2 * k + 1];
+    int m = (int)ceilf(hypotf(x2 - x1, y2 - y1) / step);
+    if (m < 1) m = 1;
+    for (int i = 1; i <= m; i++) point(x1 + (x2 - x1) * i / m + dx, y1 + (y2 - y1) * i / m + dy);
+  }
+  strokeEnd();
+}
+
 void DisplayList::dot(float x, float y, int n) {
   strokeBegin();
   for (int i = 0; i < n; i++) point(x, y);

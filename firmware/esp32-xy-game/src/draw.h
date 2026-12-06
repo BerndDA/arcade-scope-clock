@@ -21,6 +21,8 @@ public:
   void ellipse(float cx, float cy, float rx, float ry, uint8_t mask = 0xFF);
   void circle(float cx, float cy, float r, uint8_t mask = 0xFF) { ellipse(cx, cy, r, r, mask); }
   void text(const char *s, float x, float y, float h);
+  // A polyline through n points (xy: x0, y0, x1, y1, ...) as one stroke
+  void path(const float *xy, int n);
   // The beam held on one point for n points' time (a bright dot)
   void dot(float x, float y, int n);
   // Orders the strokes into out[] and returns the number of points.

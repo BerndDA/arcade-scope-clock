@@ -23,7 +23,7 @@ Must be an original ESP32 (ESP32-WROOM/-WROVER, "ESP32 DevKit"). The ESP32-S2 al
 
 In short: `Hor.ext.` pressed in (XY), both inputs DC, both attenuators at 0,5 V/cm with the centre knobs at C, INTENS. low, then centre the picture with X-POS. and Y-POS. I. A stopped beam is a bright dot that burns the screen, so turn INTENS. down before the ESP32 stops.
 
-Other scopes: XY mode, DC, 0.5 V/div on both channels, fine controls calibrated. Which channel is X differs between scopes. Press `t` for the test pattern: a square border, a circle, the text "XY TEST", and a small arc open at the bottom in the upper right corner. If the text is mirrored or the arc is in another corner, press `x` (swap X and Y), `1` (mirror X) or `2` (mirror Y) until it's right, or swap the probes. If the circle is an ellipse, check that both fine controls are calibrated.
+Other scopes: XY mode, DC, 0.5 V/div on both channels, fine controls calibrated. Which channel is X differs between scopes. Press `t` for the test pattern: a square border, a circle, the text "XY TEST", and a small arc open at the bottom in the upper right corner. If the text is mirrored or the arc is in another corner, press `x` (swap X and Y), `1` (mirror X) or `2` (mirror Y) until it's right, or swap the probes. If the circle is an ellipse, check that both fine controls are calibrated. A third `t` shows the clock's logo from the case front ([src/logo.cpp](src/logo.cpp)), and a fourth goes back to the game.
 
 **Probes:** 1:1 probes or plain BNC cables are best. A 10:1 probe must be compensated ([picture](../../docs/hm412/06-probe-compensation.svg)): an uncompensated one makes every step creep for about 100 µs, so shapes shift with whatever was drawn before them, corners don't meet and things jump when the picture changes. The dot test (`t` twice) shows it: every dot becomes a short streak.
 
@@ -70,7 +70,7 @@ Keyboard and buttons work at the same time:
 | space, `w`, up arrow | BOOT, GPIO27 | fire, jump (hold for higher), start a game |
 | `g` | both direction buttons for 1 s | next game |
 | `b` | | show the pad's reports (for debugging) |
-| `t` | | test pattern on/off |
+| `t` | | test screens in turn: test pattern, dot test, the case logo, back to the game |
 | `x`, `1`, `2` | | swap X/Y, mirror X, mirror Y |
 | `+`, `-` | | beam slower/faster (default 1 µs per point) |
 | `f` | | fine lines: a point at every DAC step instead of every 1.5 (smoother lines, about 1.5 times the points, so fewer redraws per second) |
@@ -97,9 +97,10 @@ The levels come from the simulator too: `node tools/gen_levels.js > src/levels.h
 
 ```
 mkdir -p build-host
-c++ -O2 -std=c++17 -Itools/host -Isrc -o build-host/preview tools/preview.cpp src/game.cpp src/draw.cpp src/runner.cpp
+c++ -O2 -std=c++17 -Itools/host -Isrc -o build-host/preview tools/preview.cpp src/game.cpp src/draw.cpp src/runner.cpp src/logo.cpp
 build-host/preview 600 build-host/frame.pgm          # attract mode after 600 frames (12 s)
 build-host/preview 1 build-host/test.pgm test        # the test pattern
+build-host/preview 1 build-host/logo.pgm logo        # the case logo
 build-host/preview 600 build-host/z.pgm game z       # with Z blanking
 build-host/preview 600 build-host/run.pgm runner     # BEAM RUNNER
 ```

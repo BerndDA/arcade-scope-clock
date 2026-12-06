@@ -1,10 +1,11 @@
 // Host preview: runs the game in attract mode and writes what the scope would
 // show after a number of frames as a PGM image, beam path included (no blanking).
-//   c++ -O2 -std=c++17 -Itools/host -Isrc -o build-host/preview tools/preview.cpp src/game.cpp src/draw.cpp src/runner.cpp
-//   build-host/preview 600 out.pgm [test|runner] [z]     z: with Z blanking
+//   c++ -O2 -std=c++17 -Itools/host -Isrc -o build-host/preview tools/preview.cpp src/game.cpp src/draw.cpp src/runner.cpp src/logo.cpp
+//   build-host/preview 600 out.pgm [test|logo|runner] [z]     z: with Z blanking
 #include "draw.h"
 #include "game.h"
 #include "runner.h"
+#include "logo.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,7 +18,7 @@ static float img[512][512];
 int main(int argc, char **argv) {
   int frames = argc > 1 ? atoi(argv[1]) : 600;
   const char *out = argc > 2 ? argv[2] : "preview.pgm";
-  bool test = argc > 3 && !strcmp(argv[3], "test");
+  bool test = argc > 3 && !strcmp(argv[3], "test"), logo = argc > 3 && !strcmp(argv[3], "logo");
   for (int i = 3; i < argc; i++) if (!strcmp(argv[i], "z")) dl.settle = 3;   // Z blanking on
   srandom(1);
   bool run = false;
@@ -32,7 +33,8 @@ int main(int argc, char **argv) {
     if (test) {
       dl.line(-1, -1, 1, -1); dl.line(1, -1, 1, 1); dl.line(1, 1, -1, 1); dl.line(-1, 1, -1, -1);
       dl.circle(0, 0, .5f); dl.circle(.75f, .75f, .1f, 0x0F); dl.text("XY TEST", 0, -.75f, .14f);
-    } else g.draw(dl);
+    } else if (logo) drawLogo(dl);
+    else g.draw(dl);
     n = dl.finish(pts, DisplayList::MAX_OUT);
     if (n > maxn) maxn = n;
   }

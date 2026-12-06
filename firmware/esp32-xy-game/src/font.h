@@ -23,6 +23,9 @@ static const GlyphOp g95[] = {{'L', .0f, .0f, 1.0f, .0f, 0}};
 static const GlyphOp g44[] = {{'L', .3f, .15f, .15f, -.25f, 0}};
 static const GlyphOp g39[] = {{'L', .5f, 1.5f, .5f, 2.0f, 0}};
 static const GlyphOp g33[] = {{'L', .5f, .6f, .5f, 2.0f, 0}, {'A', .5f, .08f, .08f, .08f, 0xFF}};
+static const GlyphOp g63[] = {{'A', .5f, 1.5f, .5f, .5f, 0x1E}, {'L', .854f, 1.146f, .5f, .85f, 0}, {'L', .5f, .85f, .5f, .55f, 0}, {'A', .5f, .08f, .08f, .08f, 0xFF}};
+static const GlyphOp g59[] = {{'A', .2f, 1.45f, .08f, .08f, 0xFF}, {'L', .3f, .6f, .15f, .2f, 0}};
+static const GlyphOp g34[] = {{'L', .2f, 1.5f, .2f, 2.0f, 0}, {'L', .45f, 1.5f, .45f, 2.0f, 0}};
 static const GlyphOp g40[] = {{'A', 1.0f, 1.0f, .7f, 1.0f, 0xC3}};
 static const GlyphOp g41[] = {{'A', .0f, 1.0f, .7f, 1.0f, 0x3C}};
 static const GlyphOp g65[] = {{'L', .0f, .0f, .5f, 2.0f, 0}, {'L', .5f, 2.0f, 1.0f, .0f, 0}, {'L', .25f, 1.0f, .75f, 1.0f, 0}};
@@ -99,6 +102,9 @@ static const Glyph FONT[] = {
   {',', 1.0f, 1, g44},
   {'\'', 1.0f, 1, g39},
   {'!', 1.0f, 2, g33},
+  {'?', 1.0f, 4, g63},
+  {';', .4f, 2, g59},
+  {'"', .65f, 2, g34},
   {'(', 1.0f, 1, g40},
   {')', 1.0f, 1, g41},
   {'A', 1.0f, 3, g65},

@@ -13,6 +13,7 @@
 #include "draw.h"
 #include "game.h"
 #include "runner.h"
+#include "logo.h"
 #include "pad.h"
 
 static const int PIN_LEFT = 32, PIN_RIGHT = 33, PIN_FIRE = 27, PIN_BOOT = 0, PIN_Z = 4;
@@ -84,7 +85,7 @@ static const char *const gameNames[] = { "CORE GUARD", "BEAM RUNNER" };
 static const int NUM_GAMES = 2;
 static volatile int gameIdx = 0, switchTo = -1;   // switchTo: set by a key, done by the game loop
 static DisplayList dl;
-static int testPattern = 0;   // 0 game, 1 square and circle, 2 dots
+static int testPattern = 0;   // 0 game, 1 square and circle, 2 dots, 3 the case logo
 static uint32_t holdL, holdR, holdF;   // keyboard: a key press holds for a moment (millis)
 
 static Preferences prefs;
@@ -113,7 +114,7 @@ static void printZ() {
 static void help() {
   Serial.println("\nGames on the scope (CORE GUARD, BEAM RUNNER). Keys:");
   Serial.println("  a / left arrow    turn left       d / right arrow  turn right");
-  Serial.println("  space / up arrow  fire, jump, start   t  test pattern, dot test, game");
+  Serial.println("  space / up arrow  fire, jump, start   t  test pattern, dot test, logo, game");
   Serial.println("  x  swap X and Y   1  mirror X     2  mirror Y");
   Serial.println("  + / -  slower / faster beam (brighter / dimmer, less / more flicker)");
   Serial.println("  z  Z blanking (GPIO4): off, high = dark, low = dark");
@@ -141,8 +142,8 @@ static void key(char c) {
     case 'd': case 'D': holdR = hold; break;
     case ' ': case 'w': case 'W': holdF = hold; break;
     case 't': case 'T': {
-      static const char *names[] = { "game", "test pattern", "dot test: the beam rests on 9 points" };
-      testPattern = (testPattern + 1) % 3; Serial.println(names[testPattern]); break;
+      static const char *names[] = { "game", "test pattern", "dot test: the beam rests on 9 points", "logo" };
+      testPattern = (testPattern + 1) % 4; Serial.println(names[testPattern]); break;
     }
     case 'x': case 'X': swapXY = !swapXY; Serial.printf("swap X/Y %s\n", swapXY ? "on" : "off"); break;
     case '1': flipMask ^= 0xFF00; Serial.printf("X %s\n", flipMask & 0xFF00 ? "mirrored" : "normal"); break;
@@ -227,7 +228,7 @@ static void gameTask(void *) {
     dl.settle = zMode ? settle : 0;   // without Z the fixed part would only make bright dots
     dl.greedy = greedyOrder;
     dl.step = fine ? FINE_STEP : NORMAL_STEP;
-    if (testPattern == 1) drawTest(dl); else if (testPattern == 2) drawDots(dl); else games[gameIdx]->draw(dl);
+    if (testPattern == 1) drawTest(dl); else if (testPattern == 2) drawDots(dl); else if (testPattern == 3) drawLogo(dl); else games[gameIdx]->draw(dl);
     uint32_t t2 = micros();
     if (t2 - td > tDraw) tDraw = t2 - td;
     frameLen[back] = dl.finish(frames[back], DisplayList::MAX_OUT);
