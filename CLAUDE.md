@@ -1,0 +1,36 @@
+# Arcade Scope Clock: notes for Claude
+
+A clock drawn on an oscilloscope (XY mode) or a DG7-32 CRT by an analog circle generator, with vector arcade games played on a Bluetooth gamepad. The owner decides and builds the hardware; Claude does most of the design, scripts, firmware and docs. Start with [README.md](README.md) and [scope-clock-design.md](scope-clock-design.md); each folder has its own README with the exact commands. Don't duplicate those here: keep them up to date instead.
+
+## Where things are
+
+| Path | What | Details |
+| --- | --- | --- |
+| `hardware/<board>/` | KiCad 10 boards, generated from `tools/design.py` (circuit) and `tools/placement.py` | [hardware/README.md](hardware/README.md): pipeline, board options |
+| `hardware/tools/` | shared generators (schematic, PCB, routing, fab, renders, system GLB) | run from the repo root; `pcbnew` needs KiCad's Python (`KPY`) |
+| `case/` | OpenSCAD case (`arcade_scope_clock_case.scad`), Blender renders, laser exports | [case/README.md](case/README.md), [case/ORDERING.md](case/ORDERING.md) |
+| `firmware/controller/` | Pico 2 W clock firmware (Pico SDK, C) | `. firmware/controller/env.sh`, then `cmake -B build && ninja -C build` |
+| `firmware/sid-player/` | nRF52840 SID test player (Zephyr, NCS v3.4.2) | `. firmware/sid-player/env.sh` |
+| `firmware/esp32-xy-game/`, `firmware/odroid-go-gamepad/` | ESP32, PlatformIO + Arduino | each README |
+| `simulator/` | browser display simulator, games, SID player (WASM) | plain scripts in `js/`, no build step; `node simulator/tools/sid-check.js` |
+| `docs/hm412/` | Hameg HM 412 front panel and setup pictures | [docs/hm412/README.md](docs/hm412/README.md) |
+
+## Rules
+
+- **Edit the source, not the output.** Schematics come from `design.py`, the case and laser files from the `.scad`, the GLBs and PNGs from the render scripts. After a change, regenerate what depends on it (fab files, exports, renders, the system model) and update the README that describes it.
+- **The controller board is built.** Don't propose changes to it. Its J4 GPIOs GP20-22 and GP26-28 belong to the SID board.
+- **The tube board may get wider** if HV clearance or routing needs it. Then update its stand-in in the case.
+- **Scope settings as a picture.** When the owner has to set up the oscilloscope (a Hameg HM 412), add a setup in `docs/hm412/setups/`, render it with `node hm412.js` and show the picture, not only text.
+- **SID player:** files dropped on the USB drive stay in RAM, never in flash. Its 6502/C64 code is meant to be reused on the Pico.
+- **Gamepad (ODROID-GO):** the display stays off. Drawing on it from the Arduino loop made the BLE link sluggish and drop. Keep the +9 dBm TX power. A screen version is in the git stash, to retry only with its own task or in ESP-IDF.
+
+## Tools on this Mac
+
+KiCad 10, OpenSCAD, Blender, Java (Freerouting), `rsvg-convert`, `pdftoppm` and Node are installed. The Pico SDK and the nRF Connect SDK live on the external drive `/Volumes/mac-mini-external` (the `env.sh` scripts fail with a message when it isn't mounted). PlatformIO isn't installed system-wide: use a venv (`python3 -m venv <dir> && <dir>/bin/pip install platformio`). The ODROID-GO shows up as `/dev/cu.usbserial-*`.
+
+## Git
+
+- Commit and push only when asked. Push to `main`, unless the owner says otherwise.
+- Commit messages: `Area: what changed`, for example `Case: rubber bumper feet through the floor` or `ODROID-GO gamepad: max TX power, ask once for latency 0`. Body only when the reason isn't obvious.
+- Several Claude sessions may work in this checkout. Check the current branch and `git status` before committing, and commit only your own files.
+- `.pio/`, `build*/` and similar build folders stay out of the repo.
