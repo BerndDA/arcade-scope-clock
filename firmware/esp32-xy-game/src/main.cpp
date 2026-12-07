@@ -19,6 +19,7 @@
 #include "pad.h"
 #include "menu.h"
 #include "clock.h"
+#include "timesync.h"
 
 static const int PIN_LEFT = 32, PIN_RIGHT = 33, PIN_FIRE = 27, PIN_BOOT = 0, PIN_Z = 4;
 static const int SETTLE_DEFAULT = 3;   // dark points after a jump, in µs at the default speed
@@ -26,7 +27,8 @@ static const int CPU_MHZ = 240;
 static const uint32_t WINDOW_CYCLES = 200 * CPU_MHZ;   // interrupts get a window at least this often
 
 // ---- Hand-over between the game (core 0) and the beam (core 1) ----
-static BeamPoint frames[2][DisplayList::MAX_OUT];
+// From the heap (in setup): as static data they no longer fit next to the Wi-Fi driver's
+static BeamPoint *frames[2];
 static volatile int frameLen[2];   // entries (BeamPoint)
 static volatile int shown = 0, ready = -1;   // ready: the next frame, -1 = none
 static volatile uint32_t periodCycles = CPU_MHZ;   // per point, 1 µs
@@ -125,35 +127,35 @@ static bool waitRelease = false;  // after the menu the game gets no input until
 
 static Preferences prefs;
 
-// ---- The clock: the system time, kept by the ESP32's timer (no battery, no
-// network: the pad's Bluetooth link stays undisturbed). It counts local time
-// as if it were UTC, so no time zone is needed. Lost when the power goes;
-// a time before 2000 means it wasn't set.
+// ---- The clock: the system time in UTC, kept by the ESP32's timer, shown in
+// the time zone tz (a POSIX TZ string, so summer time switches by itself).
+// Set in the menu, over serial, or once after startup over Wi-Fi (NTP) if a
+// network is stored: Wi-Fi then goes off again, it shares the radio with the
+// pad's Bluetooth link. No battery: lost when the power goes; a time before
+// 2000 means it wasn't set.
 static const time_t Y2000 = 946684800;
+static const char *const TZ_DEFAULT = "CET-1CEST,M3.5.0,M10.5.0/3";   // Germany
+static char tz[64], wifiSsid[33], wifiPass[65];
+
+static void applyTz() { setenv("TZ", tz, 1); tzset(); }
 
 ClockTime clockNow() {
   struct timeval tv;
   gettimeofday(&tv, nullptr);
   time_t sec = tv.tv_sec;
   struct tm tm;
-  gmtime_r(&sec, &tm);
+  localtime_r(&sec, &tm);
   return { tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_wday,
            tm.tm_hour, tm.tm_min, tm.tm_sec, tv.tv_usec / 1e6f, sec >= Y2000 };
 }
 
-// Days since 1970-01-01 (Howard Hinnant's days_from_civil)
-static long daysFromCivil(int y, int m, int d) {
-  y -= m <= 2;
-  long era = (y >= 0 ? y : y - 399) / 400;
-  unsigned yoe = (unsigned)(y - era * 400);
-  unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
-  unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-  return era * 146097 + (long)doe - 719468;
-}
-
+// Local time to the system clock (mktime knows the time zone)
 static void setClock(int year, int mon, int day, int hour, int min, int sec) {
   if (day > daysInMonth(mon, year)) day = daysInMonth(mon, year);
-  struct timeval tv = { (time_t)(daysFromCivil(year, mon, day) * 86400L + hour * 3600L + min * 60L + sec), 0 };
+  struct tm tm = {};
+  tm.tm_year = year - 1900; tm.tm_mon = mon - 1; tm.tm_mday = day;
+  tm.tm_hour = hour; tm.tm_min = min; tm.tm_sec = sec; tm.tm_isdst = -1;
+  struct timeval tv = { mktime(&tm), 0 };
   settimeofday(&tv, nullptr);
 }
 
@@ -163,8 +165,34 @@ static void printClock() {
   else Serial.println("time not set: @2026-12-24 18:30 or @18:30 sets it");
 }
 
-// @ in the serial monitor: @YYYY-MM-DD HH:MM[:SS], @HH:MM[:SS], @YYYY-MM-DD, @ alone shows it
+// Serial line input after @: the command, or the answer to a question it asked
+enum LineKind { LINE_CMD, LINE_SSID, LINE_PASS };
+static LineKind lineKind = LINE_CMD;
+static int lineLen = -1;   // -1: not typing a line
+
+static void syncNow() {
+  if (!*wifiSsid) { Serial.println("no Wi-Fi network stored: @wifi"); return; }
+  if (timeSyncBusy()) { Serial.println("wifi: already syncing"); return; }
+  timeSyncStart(wifiSsid, wifiPass, tz);
+}
+
+// @ in the serial monitor: @YYYY-MM-DD HH:MM[:SS], @HH:MM[:SS], @YYYY-MM-DD, @ alone shows it;
+// @wifi asks for the network, @sync gets the time over it now, @tz [POSIX TZ] shows or sets the zone
 static void clockCommand(const char *s) {
+  if (!strcmp(s, "wifi")) {
+    Serial.print("Wi-Fi network (SSID; empty forgets it): ");
+    lineKind = LINE_SSID; lineLen = 0; return;
+  }
+  if (!strcmp(s, "sync")) { syncNow(); return; }
+  if (!strncmp(s, "tz", 2) && (!s[2] || s[2] == ' ')) {
+    const char *z = s[2] ? s + 3 : "";
+    if (*z) {
+      strlcpy(tz, z, sizeof tz); applyTz(); prefs.putString("tz", tz);
+    }
+    Serial.printf("time zone %s (Germany: %s)\n", tz, TZ_DEFAULT);
+    printClock();
+    return;
+  }
   ClockTime t = clockNow();
   if (!t.set) { t.year = 2026; t.mon = 1; t.day = 1; }
   int y, mo, d, h, mi, sec = 0, n;
@@ -189,12 +217,32 @@ static void saveSettings() {
   prefs.putBool("fine", fine); prefs.putUChar("bright", brightPct); prefs.putBool("h12", clockH12);
 }
 
+// The answers to @wifi
+static void lineAnswer(LineKind k, const char *s) {
+  if (k == LINE_SSID) {
+    if (!*s) {
+      wifiSsid[0] = wifiPass[0] = 0; prefs.remove("ssid"); prefs.remove("pass");
+      Serial.println("Wi-Fi network forgotten: no sync at startup"); return;
+    }
+    strlcpy(wifiSsid, s, sizeof wifiSsid);
+    Serial.print("password (empty for an open network): ");
+    lineKind = LINE_PASS; lineLen = 0; return;
+  }
+  strlcpy(wifiPass, s, sizeof wifiPass);
+  prefs.putString("ssid", wifiSsid); prefs.putString("pass", wifiPass);
+  Serial.println("stored: the clock syncs over it after every start");
+  syncNow();
+}
+
 static void loadSettings() {
   prefs.begin("xygame");
   zMode = prefs.getUChar("z", 0) % 3; settle = prefs.getUChar("settle", SETTLE_DEFAULT);
   swapXY = prefs.getBool("swap", false); flipMask = prefs.getUShort("flip", 0);
   periodCycles = prefs.getUInt("period", CPU_MHZ); greedyOrder = prefs.getBool("greedy", false);
   fine = prefs.getBool("fine", false); clockH12 = prefs.getBool("h12", false);
+  prefs.getString("tz", TZ_DEFAULT).toCharArray(tz, sizeof tz); applyTz();
+  prefs.getString("ssid", "").toCharArray(wifiSsid, sizeof wifiSsid);
+  prefs.getString("pass", "").toCharArray(wifiPass, sizeof wifiPass);
   brightPct = Menu::BRIGHT[Menu::brightStep(prefs.getUChar("bright", 100))];
   gameIdx = prefs.getUChar("game", 0) % NUM_GAMES;
 }
@@ -217,6 +265,8 @@ static void help() {
   Serial.println("  Settings are saved.");
   Serial.println("  g  next game or clock (or hold both direction buttons for 1 s, or Start on the pad)");
   Serial.println("  @  set the clock, then enter: @2026-12-24 18:30, @18:30:15 or @2026-12-24; @ alone shows it");
+  Serial.println("     @wifi  store a Wi-Fi network: the time comes from NTP once after every start");
+  Serial.println("     @sync  sync now      @tz  show or set the time zone (POSIX TZ string)");
   Serial.println("  b  show the ODROID-GO pad's reports");
   Serial.println("  m  menu on the scope (Menu or Select on the pad): w/s or arrows choose,");
   Serial.println("     a/d change, space or enter picks, m or q goes back");
@@ -277,15 +327,22 @@ static bool menuChar(char c) {
 static void key(char c) {
   static int esc = 0;
   uint32_t now = millis(), hold = now + 160;
-  static char line[32];
-  static int lineLen = -1;   // -1: not typing an @ command
-  if (lineLen >= 0) {        // the @ command: echoed, ends with enter
-    if (c == '\r' || c == '\n') { Serial.println(); line[lineLen] = 0; lineLen = -1; clockCommand(line); }
+  static char line[72];
+  static bool afterCR = false;
+  bool crlf = afterCR && c == '\n';   // the \n of a \r\n: the line already ended
+  afterCR = c == '\r';
+  if (crlf) return;
+  if (lineLen >= 0) {        // a line after @: echoed (the password as *), ends with enter
+    if (c == '\r' || c == '\n') {
+      Serial.println(); line[lineLen] = 0; lineLen = -1;
+      LineKind k = lineKind; lineKind = LINE_CMD;
+      if (k == LINE_CMD) clockCommand(line); else lineAnswer(k, line);
+    }
     else if ((c == 8 || c == 127) && lineLen > 0) { lineLen--; Serial.print("\b \b"); }
-    else if (c >= ' ' && lineLen < (int)sizeof line - 1) { line[lineLen++] = c; Serial.print(c); }
+    else if (c >= ' ' && lineLen < (int)sizeof line - 1) { line[lineLen++] = c; Serial.print(lineKind == LINE_PASS ? '*' : c); }
     return;
   }
-  if (c == '@') { lineLen = 0; Serial.print('@'); return; }
+  if (c == '@') { lineLen = 0; lineKind = LINE_CMD; Serial.print('@'); return; }
   if (esc == 1) { esc = c == '[' ? 2 : 0; return; }
   if (esc == 2) {
     esc = 0;
@@ -355,6 +412,7 @@ static void gameTask(void *) {
   delay(300);
   help();
   printZ();
+  if (*wifiSsid) syncNow(); else printClock();
   games[gameIdx]->reset(true);
   Serial.printf("game: %s\n", gameNames[gameIdx]);
   uint32_t bothSince = 0;
@@ -432,8 +490,9 @@ static void gameTask(void *) {
 
     if (++frames50 >= 250) {   // every 5 s
       uint32_t ms = millis() - statT;
-      Serial.printf("%d points per frame, beam %.0f passes/s, slowest frame: update %.1f ms, draw %.1f ms, order %.1f ms\n",
-                    framePoints, (passes - statPasses) * 1000.0f / ms, tUpd / 1000.0f, tDraw / 1000.0f, tFin / 1000.0f);
+      Serial.printf("%d points per frame, beam %.0f passes/s, slowest frame: update %.1f ms, draw %.1f ms, order %.1f ms, %u bytes free\n",
+                    framePoints, (passes - statPasses) * 1000.0f / ms, tUpd / 1000.0f, tDraw / 1000.0f, tFin / 1000.0f,
+                    (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
       tUpd = tDraw = tFin = 0;
       statT = millis(); statPasses = passes; frames50 = 0;
     }
@@ -447,6 +506,7 @@ void setup() {
   pinMode(PIN_LEFT, INPUT_PULLUP); pinMode(PIN_RIGHT, INPUT_PULLUP);
   pinMode(PIN_FIRE, INPUT_PULLUP); pinMode(PIN_BOOT, INPUT_PULLUP);
   loadSettings();
+  for (auto &f : frames) f = (BeamPoint *)heap_caps_calloc(DisplayList::MAX_OUT, sizeof(BeamPoint), MALLOC_CAP_INTERNAL | MALLOC_CAP_32BIT);
   pinMode(PIN_Z, OUTPUT);
   digitalWrite(PIN_Z, zMode == 1 ? HIGH : LOW);   // dark until the first frame (off: low)
   // dacWrite powers the DAC pads and switches the cosine generator off; after

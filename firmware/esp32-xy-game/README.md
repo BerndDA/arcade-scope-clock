@@ -74,6 +74,7 @@ Keyboard and buttons work at the same time:
 | `g` | both direction buttons for 1 s | next game or clock |
 | `m` | | the [menu](#menu) |
 | `@` | | set the [clock](#clock), then enter: `@2026-12-24 18:30`, `@18:30:15`, `@2026-12-24`; `@` alone shows the time |
+| `@wifi`, `@sync`, `@tz` | | the clock over Wi-Fi: store the network, sync now, show or set the time zone (see [Clock](#clock)) |
 | `b` | | show the pad's reports (for debugging) |
 | `t` | | test screens in turn: test pattern, dot test, the case logo, back to the game |
 | `x`, `1`, `2` | | swap X/Y, mirror X, mirror Y |
@@ -125,11 +126,18 @@ The list is longer than the screen and scrolls; a small arrowhead on the right s
 
 The faces are ported from the simulator ([src/clock.cpp](src/clock.cpp) from `sceneDigital` and `sceneAnalog` in [scenes.js](../../simulator/js/scenes.js): change both). The clock's real faces are drawn by the circle generator; here the circles are rows of DAC points, as in the games.
 
-Set the time in the menu (HOUR to YEAR) or with `@` in the serial monitor. The ESP32 keeps it with its own timer, accurate to a few seconds a day. It has no battery and no network time (Wi-Fi would share the radio with the pad's Bluetooth link), so after a power cut the time is gone: the faces count from 00:00 again and say "SET THE TIME IN THE MENU" (analog: "SET TIME") until it is set. A software reset (a crash or the watchdog) may keep it; the EN button and `make flash` don't.
+**Over Wi-Fi, once after every start:** type `@wifi` and enter in the serial monitor, then the network name and the password (shown as `*`). They are stored in flash (plain, as all settings). From then on the ESP32 connects after each start, gets the time from NTP (pool.ntp.org), and switches Wi-Fi off again; the monitor shows each step (`wifi: ...`). That takes a few seconds. Wi-Fi stays off otherwise because it shares the radio with the pad's Bluetooth link. `@sync` syncs again now; `@wifi` with an empty name forgets the network.
+
+**By hand:** the menu (HOUR to YEAR), or `@18:30`, `@18:30:15`, `@2026-12-24 18:30` in the serial monitor.
+
+The time zone is Germany's by default, summer time included. `@tz` shows it; `@tz` with a [POSIX TZ string](https://www.gnu.org/software/libc/manual/html_node/TZ-Variable.html) sets another (`@tz GMT0BST,M3.5.0/1,M10.5.0` for the UK, `@tz UTC0`). Times set by hand are local time too.
+
+Between syncs the ESP32 keeps the time with its own timer, accurate to a few seconds a day. It has no battery: after a power cut, until the sync is through or the time is set, the faces count from 00:00 and say "SET THE TIME IN THE MENU" (analog: "SET TIME").
 
 ## How it works
 
 - **Core 0** reads the input, runs the game at 50 Hz and builds the frame. `DisplayList` turns lines, arcs (with the clock's octant masks) and text into strokes of points 0.012 apart (about 1.5 DAC steps), so every part of the picture gets the same beam time. Each stroke end gets two extra points, which keeps corners sharp. Strokes are ordered greedily: always the nearest stroke end next, drawn backwards if that end is closer.
+- The two frame buffers come from the heap, not static data: with the Wi-Fi driver linked in, static RAM ran 8 KB short. With Wi-Fi and Bluetooth the firmware is 1.3 MB, so it uses the `huge_app` partition table (3 MB app, no OTA).
 - **Core 1** only moves the beam. It writes Z, then X and Y straight into the registers, one point per microsecond timed by the cycle counter, with interrupts off (an interrupt would leave a bright dot). After each pass it takes the next frame if there is one.
 - Interrupts get a short window at the start of every jump between strokes, where the beam is dark with Z, and at least every 200 µs. With interrupts off for a whole pass (1 to 6 ms) the Bluetooth link to the pad stalled within seconds: the pad dropped it (supervision timeout) while the ESP32 still thought it was connected. The point after an interrupt keeps its full time.
 - It writes a register only when its value changes. A peripheral write takes several hundred nanoseconds, and the other core waits for the bus meanwhile: with X, Y and Z written at every point, core 1 kept the bus busy without a break, core 0 slowed down hundreds of times and the task watchdog reset the chip.
