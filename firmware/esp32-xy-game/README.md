@@ -1,6 +1,6 @@
 # Games and clocks on an oscilloscope (ESP32, XY mode)
 
-The simulator's games [CORE GUARD](../../simulator/js/core-guard.js) (a turret defends the core against rocks) and [BEAM RUNNER](../../simulator/js/runner.js) (a jump and run), and its two [clock faces](../../simulator/js/scenes.js) (digital and analog), on a plain two-channel scope in XY mode. It needs nothing but an ESP32 board: the two 8-bit DACs drive the beam.
+The simulator's games [CORE GUARD](../../simulator/js/core-guard.js) (a turret defends the core against rocks) and [BEAM RUNNER](../../simulator/js/runner.js) (a jump and run), and its two clock faces (digital and analog, now in [firmware/common/scope](../common/scope/README.md)), on a plain two-channel scope in XY mode. It needs nothing but an ESP32 board: the two 8-bit DACs drive the beam.
 
 It is a stand-in for the clock, not a preview of its picture. The clock draws with an analog circle generator, so its circles are smooth. Here every shape is a row of DAC points (256 × 256 steps). Without blanking you see faint lines where the beam jumps from one shape to the next; the strokes are ordered to keep those jumps short. With the scope's Z input connected, the firmware blanks them (see [Z blanking](#z-blanking)).
 
@@ -125,7 +125,7 @@ The list is longer than the screen and scrolls; a small arrowhead on the right s
 
 ![The digital and the analog face, from the host preview](docs/digital.png) ![](docs/analog.png)
 
-The faces are ported from the simulator ([src/clock.cpp](src/clock.cpp) from `sceneDigital` and `sceneAnalog` in [scenes.js](../../simulator/js/scenes.js): change both). The clock's real faces are drawn by the circle generator; here the circles are rows of DAC points, as in the games.
+The faces are a C++ copy ([src/clock.cpp](src/clock.cpp)) of the shared ones in [firmware/common/scope/clock.c](../common/scope/clock.c), which the simulator and the controller use. This firmware will switch to the shared code (and lose its copies); until then, change both. The clock's real faces are drawn by the circle generator; here the circles are rows of DAC points, as in the games.
 
 **Over Wi-Fi, once after every start:** type `@wifi` and enter in the serial monitor, then the network name and the password (shown as `*`). They are stored in flash (plain, as all settings). From then on the ESP32 connects after each start, gets the time from NTP (pool.ntp.org), and switches Wi-Fi off again; the monitor shows each step (`wifi: ...`). That takes a few seconds. Wi-Fi stays off otherwise because it shares the radio with the pad's Bluetooth link. `@sync` syncs again now; `@wifi` with an empty name forgets the network.
 
@@ -143,7 +143,7 @@ Between syncs the ESP32 keeps the time with its own timer, accurate to a few sec
 - Interrupts get a short window at the start of every jump between strokes, where the beam is dark with Z, and at least every 200 µs. With interrupts off for a whole pass (1 to 6 ms) the Bluetooth link to the pad stalled within seconds: the pad dropped it (supervision timeout) while the ESP32 still thought it was connected. The point after an interrupt keeps its full time.
 - It writes a register only when its value changes. A peripheral write takes several hundred nanoseconds, and the other core waits for the bus meanwhile: with X, Y and Z written at every point, core 1 kept the bus busy without a break, core 0 slowed down hundreds of times and the task watchdog reset the chip.
 - A frame is about 1,000 to 1,300 points, so the beam redraws the picture about 800 times a second. No flicker, and plenty of room for more on screen.
-- The font is the simulator's: `make gen` regenerates it from `simulator/js/display.js` (it has no `<`, `>` or `%`; the menu draws its arrows as lines).
+- The font is the simulator's as it was in JavaScript: `make gen` regenerates src/font.h from that revision of `simulator/js/display.js`. The font itself now lives in [firmware/common/scope/dlist.c](../common/scope/dlist.c), which this firmware will use directly. It has no `<`, `>` or `%`; the menu draws its arrows as lines.
 
 ## Preview on the computer
 

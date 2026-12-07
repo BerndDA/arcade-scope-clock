@@ -1,0 +1,429 @@
+/*
+ * Display list: lines, ellipses and text become orbits with their DAC codes.
+ * See scope.h.
+ */
+#include "scope.h"
+
+#include <math.h>
+
+static inline float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
+/* Math.round: half up */
+static inline int round_half_up(float v) { return (int)floorf(v + 0.5f); }
+
+static uint16_t size_code(float a) { return (uint16_t)clampf((float)round_half_up(a / SCOPE_SIZE_FULL * 65535.0f), 0.0f, 65535.0f); }
+static uint16_t pos_code(float v) { return (uint16_t)clampf((float)round_half_up((v + 1.0f) / 2.0f * 4095.0f), 0.0f, 4095.0f); }
+
+void scope_dl_begin(struct scope_dl *dl, float ox, float oy)
+{
+	dl->ox = ox;
+	dl->oy = oy;
+	dl->bright = 1.0f;
+	dl->n = 0;
+	dl->dropped = 0;
+}
+
+int scope_dl_orbits(const struct scope_dl *dl)
+{
+	int n = 0;
+	for (int i = 0; i < dl->n; i++) {
+		n += dl->items[i].orbits;
+	}
+	return n;
+}
+
+static void push(struct scope_dl *dl, uint8_t mux, uint16_t sx, uint16_t sy, float cx, float cy,
+		 uint8_t mask, float path_len)
+{
+	if (dl->n >= SCOPE_DL_MAX) {
+		dl->dropped++;
+		return;
+	}
+	struct scope_orbit *o = &dl->items[dl->n++];
+	o->sx = sx;
+	o->sy = sy;
+	o->px = pos_code(cx + dl->ox);
+	o->py = pos_code(cy + dl->oy);
+	o->mux = mux;
+	o->mask = mask;
+	/* Repeat long shapes so every shape gets about the same beam time per unit length */
+	o->orbits = (uint8_t)clampf((float)round_half_up(path_len / SCOPE_LREF * dl->bright), 1.0f, 16.0f);
+	o->pad = 0;
+	o->path_len = path_len;
+}
+
+void scope_ellipse(struct scope_dl *dl, float cx, float cy, float rx, float ry, uint8_t mask)
+{
+	if (!mask) {
+		return;
+	}
+	/* Ramanujan's perimeter */
+	float per = 3.14159265f * (3.0f * (rx + ry) - sqrtf((3.0f * rx + ry) * (rx + 3.0f * ry)));
+	push(dl, SCOPE_MUX_COS, size_code(rx), size_code(ry), cx, cy, mask, per);
+}
+
+void scope_circle(struct scope_dl *dl, float cx, float cy, float r, uint8_t mask)
+{
+	scope_ellipse(dl, cx, cy, r, r, mask);
+}
+
+void scope_line(struct scope_dl *dl, float x1, float y1, float x2, float y2)
+{
+	float dx = (x2 - x1) / 2.0f, dy = (y2 - y1) / 2.0f;
+	uint16_t sx = size_code(fabsf(dx)), sy = size_code(fabsf(dy));
+	uint8_t mux;
+	/* Below one DAC step an axis is zero: no slope to choose */
+	if (!sy) {
+		mux = SCOPE_MUX_ZERO;
+	} else if (!sx || (dx > 0.0f) == (dy > 0.0f)) {
+		mux = SCOPE_MUX_SIN;
+	} else {
+		mux = SCOPE_MUX_NSIN;
+	}
+	/* Lit all orbit: the beam runs out and back, 2 × length per orbit */
+	push(dl, mux, sx, sy, (x1 + x2) / 2.0f, (y1 + y2) / 2.0f, 0xFF, 4.0f * hypotf(dx, dy));
+}
+
+/* ---- Font ---------------------------------------------------------------- */
+
+struct glyph_op {
+	char t;                 /* 'L' line a,b → c,d; 'A' arc: centre a,b, radii c,d */
+	float a, b, c, d;
+	uint8_t mask;
+};
+
+struct glyph {
+	uint32_t cp;
+	float w;
+	uint8_t n;
+	const struct glyph_op *ops;
+};
+
+#define L(x1, y1, x2, y2)     { 'L', x1, y1, x2, y2, 0 }
+#define A(cx, cy, rx, ry, m)  { 'A', cx, cy, rx, ry, m }
+#define OPS(...)              ((const struct glyph_op[]){ __VA_ARGS__ })
+#define NOPS(...)             (uint8_t)(sizeof(OPS(__VA_ARGS__)) / sizeof(struct glyph_op))
+#define G(cp, w, ...)         { cp, w, NOPS(__VA_ARGS__), OPS(__VA_ARGS__) }
+
+static const struct glyph font[] = {
+	G('0', 1, A(.5, 1, .5, 1, 0xFF)),
+	G('1', 1, L(.5, 0, .5, 2), L(.2, 1.7, .5, 2)),
+	G('2', 1, A(.5, 1.5, .5, .5, 0x1E), L(.854, 1.146, 0, 0), L(0, 0, 1, 0)),
+	G('3', 1, A(.5, 1.5, .5, .5, 0x3E), A(.5, .5, .5, .5, 0x7C)),
+	G('4', 1, L(.7, 0, .7, 2), L(.7, 2, 0, .6), L(0, .6, 1, .6)),
+	G('5', 1, L(.9, 2, .15, 2), L(.15, 2, .15, 1.03), A(.5, .6, .5, .6, 0x7E)),
+	G('6', 1, A(.5, .5, .5, .5, 0xFF), A(.5, 1, .5, 1, 0x87)),
+	G('7', 1, L(0, 2, 1, 2), L(1, 2, .3, 0)),
+	G('8', 1, A(.5, 1.55, .45, .45, 0xFF), A(.5, .55, .5, .55, 0xFF)),
+	G('9', 1, A(.5, 1.5, .5, .5, 0xFF), A(.5, 1, .5, 1, 0x78)),
+	G(':', .4, A(.2, .55, .08, .08, 0xFF), A(.2, 1.45, .08, .08, 0xFF)),
+	G('.', .4, A(.2, .08, .08, .08, 0xFF)),
+	G('-', 1, L(.15, 1, .85, 1)),
+	G('#', 1, L(.3, 0, .45, 2), L(.6, 0, .75, 2), L(0, .65, 1, .65), L(0, 1.35, 1, 1.35)),
+	G('+', 1, L(.5, .5, .5, 1.5), L(0, 1, 1, 1)),
+	G('/', 1, L(0, 0, 1, 2)),
+	G('_', 1, L(0, 0, 1, 0)),
+	G(',', 1, L(.3, .15, .15, -.25)),
+	G('\'', 1, L(.5, 1.5, .5, 2)),
+	G('!', 1, L(.5, .6, .5, 2), A(.5, .08, .08, .08, 0xFF)),
+	G('?', 1, A(.5, 1.5, .5, .5, 0x1E), L(.854, 1.146, .5, .85), L(.5, .85, .5, .55), A(.5, .08, .08, .08, 0xFF)),
+	G(';', .4, A(.2, 1.45, .08, .08, 0xFF), L(.3, .6, .15, .2)),
+	G('"', .65, L(.2, 1.5, .2, 2), L(.45, 1.5, .45, 2)),
+	G(0x20AC, 1.1, A(.6, 1, .5, 1, 0xE7), L(0, 1.2, .75, 1.2), L(0, .8, .7, .8)),   /* € */
+	G('(', 1, A(1, 1, .7, 1, 0xC3)),
+	G(')', 1, A(0, 1, .7, 1, 0x3C)),
+	G('A', 1, L(0, 0, .5, 2), L(.5, 2, 1, 0), L(.25, 1, .75, 1)),
+	G('B', 1, L(0, 0, 0, 2), L(0, 2, .5, 2), L(0, 1, .5, 1), L(0, 0, .5, 0), A(.5, 1.5, .5, .5, 0x3C), A(.5, .5, .5, .5, 0x3C)),
+	G('C', 1, A(.5, 1, .5, 1, 0xE7)),
+	G('D', 1, L(0, 0, 0, 2), A(0, 1, 1, 1, 0x3C)),
+	G('E', 1, L(0, 0, 0, 2), L(0, 2, 1, 2), L(0, 1, .7, 1), L(0, 0, 1, 0)),
+	G('F', 1, L(0, 0, 0, 2), L(0, 2, 1, 2), L(0, 1, .7, 1)),
+	G('G', 1, A(.5, 1, .5, 1, 0xF7), L(.55, 1, 1, 1)),
+	G('H', 1, L(0, 0, 0, 2), L(1, 0, 1, 2), L(0, 1, 1, 1)),
+	G('I', 1, L(.5, 0, .5, 2), L(.2, 2, .8, 2), L(.2, 0, .8, 0)),
+	G('J', 1, L(1, 2, 1, .5), A(.5, .5, .5, .5, 0x70)),
+	G('K', 1, L(0, 0, 0, 2), L(0, .7, 1, 2), L(.35, 1.15, 1, 0)),
+	G('L', 1, L(0, 2, 0, 0), L(0, 0, 1, 0)),
+	G('M', 1, L(0, 0, 0, 2), L(0, 2, .5, 1), L(.5, 1, 1, 2), L(1, 2, 1, 0)),
+	G('N', 1, L(0, 0, 0, 2), L(0, 2, 1, 0), L(1, 0, 1, 2)),
+	G('O', 1, A(.5, 1, .5, 1, 0xFF)),
+	G('P', 1, L(0, 0, 0, 2), L(0, 2, .5, 2), L(0, 1, .5, 1), A(.5, 1.5, .5, .5, 0x3C)),
+	G('Q', 1, A(.5, 1, .5, 1, 0xFF), L(.6, .4, 1.05, -.1)),
+	G('R', 1, L(0, 0, 0, 2), L(0, 2, .5, 2), L(0, 1, .5, 1), A(.5, 1.5, .5, .5, 0x3C), L(.45, 1, 1, 0)),
+	G('S', 1, A(.5, 1.5, .5, .5, 0xC7), A(.5, .5, .5, .5, 0x7C)),
+	G('T', 1, L(0, 2, 1, 2), L(.5, 2, .5, 0)),
+	G('U', 1, L(0, 2, 0, .5), L(1, 2, 1, .5), A(.5, .5, .5, .5, 0xF0)),
+	G('V', 1, L(0, 2, .5, 0), L(.5, 0, 1, 2)),
+	G('W', 1, L(0, 2, .25, 0), L(.25, 0, .5, 1.3), L(.5, 1.3, .75, 0), L(.75, 0, 1, 2)),
+	G('X', 1, L(0, 0, 1, 2), L(0, 2, 1, 0)),
+	G('Y', 1, L(0, 2, .5, 1), L(1, 2, .5, 1), L(.5, 1, .5, 0)),
+	G('Z', 1, L(0, 2, 1, 2), L(1, 2, 0, 0), L(0, 0, 1, 0)),
+	/* Lowercase: x-height 1.2, ascenders to 2, descenders to -0.7. Bowls are one ellipse. */
+	G('a', 1, A(.5, .6, .5, .6, 0xFF), L(1, 0, 1, 1.2)),
+	G('b', 1, L(0, 0, 0, 2), A(.5, .6, .5, .6, 0xFF)),
+	G('c', 1, A(.5, .6, .5, .6, 0xE7)),
+	G('d', 1, L(1, 0, 1, 2), A(.5, .6, .5, .6, 0xFF)),
+	G('e', 1, L(0, .6, 1, .6), A(.5, .6, .5, .6, 0xEF)),
+	G('f', .9, L(.35, 0, .35, 1.6), A(.75, 1.6, .4, .4, 0x07), L(.05, 1.2, .7, 1.2)),
+	G('g', 1, A(.5, .6, .5, .6, 0xFF), L(1, 1.2, 1, -.2), A(.5, -.2, .5, .5, 0x70)),
+	G('h', 1, L(0, 0, 0, 2), A(.5, .7, .5, .5, 0x0F), L(1, .7, 1, 0)),
+	G('i', .6, L(.3, 0, .3, 1.2), A(.3, 1.6, .08, .08, 0xFF)),
+	G('j', .8, L(.6, 1.2, .6, -.2), A(.2, -.2, .4, .5, 0x70), A(.6, 1.6, .08, .08, 0xFF)),
+	G('k', 1, L(0, 0, 0, 2), L(0, .45, .9, 1.2), L(.3, .7, .9, 0)),
+	G('l', .6, L(.3, 0, .3, 2)),
+	G('m', 1.3, L(0, 0, 0, 1.2), A(.325, .8, .325, .4, 0x0F), L(.65, 0, .65, .8), A(.975, .8, .325, .4, 0x0F), L(1.3, .8, 1.3, 0)),
+	G('n', 1, L(0, 0, 0, 1.2), A(.5, .7, .5, .5, 0x0F), L(1, .7, 1, 0)),
+	G('o', 1, A(.5, .6, .5, .6, 0xFF)),
+	G('p', 1, L(0, -.7, 0, 1.2), A(.5, .6, .5, .6, 0xFF)),
+	G('q', 1, L(1, -.7, 1, 1.2), A(.5, .6, .5, .6, 0xFF)),
+	G('r', .9, L(0, 0, 0, 1.2), A(.5, .7, .5, .5, 0x07)),
+	G('s', 1, A(.5, .9, .45, .3, 0xC7), A(.5, .3, .45, .3, 0x7C)),
+	G('t', .9, L(.35, .3, .35, 1.7), A(.65, .3, .3, .3, 0xE0), L(0, 1.2, .8, 1.2)),
+	G('u', 1, L(0, 1.2, 0, .5), A(.5, .5, .5, .5, 0xF0), L(1, 1.2, 1, 0)),
+	G('v', 1, L(0, 1.2, .5, 0), L(.5, 0, 1, 1.2)),
+	G('w', 1.2, L(0, 1.2, .3, 0), L(.3, 0, .6, .9), L(.6, .9, .9, 0), L(.9, 0, 1.2, 1.2)),
+	G('x', 1, L(0, 0, 1, 1.2), L(0, 1.2, 1, 0)),
+	G('y', 1, L(0, 1.2, .46, 0), L(1, 1.2, .15, -.7)),
+	G('z', 1, L(0, 1.2, 1, 1.2), L(1, 1.2, 0, 0), L(0, 0, 1, 0)),
+};
+
+/* German and French letters: a base letter plus an accent above (a cedilla
+ * below). Accents sit over the glyph's middle, 0.2 above capitals and 0.25
+ * above the x-height; one or two shapes each. */
+enum { DIA, ACUTE, GRAVE, CIRC, CED };
+struct accented { uint16_t cp; char base; uint8_t acc; };
+static const struct accented accented[] = {
+	{ 0xC4, 'A', DIA }, { 0xD6, 'O', DIA }, { 0xDC, 'U', DIA }, { 0xCB, 'E', DIA }, { 0xCF, 'I', DIA },
+	{ 0x178, 'Y', DIA }, { 0xE4, 'a', DIA }, { 0xF6, 'o', DIA }, { 0xFC, 'u', DIA }, { 0xEB, 'e', DIA },
+	{ 0xEF, 'i', DIA }, { 0xFF, 'y', DIA },
+	{ 0xC9, 'E', ACUTE }, { 0xE9, 'e', ACUTE },
+	{ 0xC0, 'A', GRAVE }, { 0xC8, 'E', GRAVE }, { 0xD9, 'U', GRAVE }, { 0xE0, 'a', GRAVE }, { 0xE8, 'e', GRAVE },
+	{ 0xF9, 'u', GRAVE },
+	{ 0xC2, 'A', CIRC }, { 0xCA, 'E', CIRC }, { 0xCE, 'I', CIRC }, { 0xD4, 'O', CIRC }, { 0xDB, 'U', CIRC },
+	{ 0xE2, 'a', CIRC }, { 0xEA, 'e', CIRC }, { 0xEE, 'i', CIRC }, { 0xF4, 'o', CIRC }, { 0xFB, 'u', CIRC },
+	{ 0xC7, 'C', CED }, { 0xE7, 'c', CED },
+};
+static const struct glyph_op dotless_i[] = { L(.3, 0, .3, 1.2) };
+
+static const struct glyph extra[] = {
+	G(0xDF, 1, L(0, 0, 0, 1.6), A(.4, 1.6, .4, .4, 0x0F), L(.8, 1.6, .45, 1.2), A(.45, .6, .5, .6, 0x7C)),   /* ß */
+	G(0x152, 1.4, A(.6, 1, .6, 1, 0xC3), L(.6, 0, .6, 2), L(.6, 2, 1.4, 2), L(.6, 1, 1.2, 1), L(.6, 0, 1.4, 0)),   /* Œ */
+	G(0x153, 1.6, A(.4, .6, .4, .6, 0xFF), L(.8, .6, 1.6, .6), A(1.2, .6, .4, .6, 0xEF)),   /* œ */
+	G(0xC6, 1.5, L(0, 0, .7, 2), L(.28, .8, .7, .8), L(.7, 0, .7, 2), L(.7, 2, 1.5, 2), L(.7, 1, 1.3, 1), L(.7, 0, 1.5, 0)),   /* Æ */
+	G(0xE6, 1.6, A(.4, .6, .4, .6, 0xFF), L(.8, 0, .8, 1.2), L(.8, .6, 1.6, .6), A(1.2, .6, .4, .6, 0xEF)),   /* æ */
+	G(0xAB, 1, L(.5, 1.4, .15, 1), L(.15, 1, .5, .6), L(.9, 1.4, .55, 1), L(.55, 1, .9, .6)),   /* « */
+	G(0xBB, 1, L(.1, 1.4, .45, 1), L(.45, 1, .1, .6), L(.5, 1.4, .85, 1), L(.85, 1, .5, .6)),   /* » */
+};
+
+#define COUNT(a) (int)(sizeof(a) / sizeof((a)[0]))
+
+static const struct glyph *find_plain(uint32_t cp)
+{
+	for (int i = 0; i < COUNT(font); i++) {
+		if (font[i].cp == cp) {
+			return &font[i];
+		}
+	}
+	for (int i = 0; i < COUNT(extra); i++) {
+		if (extra[i].cp == cp) {
+			return &extra[i];
+		}
+	}
+	return 0;
+}
+
+static const struct accented *find_accented(uint32_t cp)
+{
+	for (int i = 0; i < COUNT(accented); i++) {
+		if (accented[i].cp == cp) {
+			return &accented[i];
+		}
+	}
+	return 0;
+}
+
+static uint32_t to_upper(uint32_t cp)
+{
+	if ((cp >= 'a' && cp <= 'z') || (cp >= 0xE0 && cp <= 0xFE && cp != 0xF7)) {
+		return cp - 0x20;
+	}
+	if (cp == 0xFF) {
+		return 0x178;
+	}
+	if (cp == 0x153) {
+		return 0x152;
+	}
+	return cp;
+}
+
+/* The character's own width, as in the text's spacing */
+float scope_font_width(uint32_t cp)
+{
+	if (cp == ' ') {
+		return 0.6f;
+	}
+	const struct glyph *g = find_plain(cp);
+	if (g) {
+		return g->w;
+	}
+	const struct accented *a = find_accented(cp);
+	if (a) {
+		return find_plain((uint8_t)a->base)->w;
+	}
+	return 1.0f;
+}
+
+static bool has_exact(uint32_t cp) { return find_plain(cp) || find_accented(cp); }
+
+bool scope_font_has(uint32_t cp)
+{
+	return has_exact(cp) || has_exact(to_upper(cp));
+}
+
+int scope_font_count(void)
+{
+	return COUNT(font) + COUNT(accented) + COUNT(extra);
+}
+
+uint32_t scope_font_cp(int i)
+{
+	if (i < 0) {
+		return 0;
+	}
+	if (i < COUNT(font)) {
+		return font[i].cp;
+	}
+	i -= COUNT(font);
+	if (i < COUNT(accented)) {
+		return accented[i].cp;
+	}
+	i -= COUNT(accented);
+	return i < COUNT(extra) ? extra[i].cp : 0;
+}
+
+static void draw_ops(struct scope_dl *dl, const struct glyph_op *op, int n, float gx, float gy, float s)
+{
+	for (; n > 0; n--, op++) {
+		if (op->t == 'L') {
+			scope_line(dl, gx + op->a * s, gy + op->b * s, gx + op->c * s, gy + op->d * s);
+		} else {
+			scope_ellipse(dl, gx + op->a * s, gy + op->b * s, op->c * s, op->d * s, op->mask);
+		}
+	}
+}
+
+static int accent_ops(struct glyph_op *o, uint8_t acc, float cx, float y, float w)
+{
+	switch (acc) {
+	case DIA: {
+		float dx = 0.25f * fminf(1.0f, w + 0.2f);
+		o[0] = (struct glyph_op)A(cx - dx, y + 0.1f, .08f, .08f, 0xFF);
+		o[1] = (struct glyph_op)A(cx + dx, y + 0.1f, .08f, .08f, 0xFF);
+		return 2;
+	}
+	case ACUTE:
+		o[0] = (struct glyph_op)L(cx - 0.12f, y, cx + 0.14f, y + 0.32f);
+		return 1;
+	case GRAVE:
+		o[0] = (struct glyph_op)L(cx - 0.14f, y + 0.32f, cx + 0.12f, y);
+		return 1;
+	case CIRC:
+		o[0] = (struct glyph_op)L(cx - 0.22f, y, cx, y + 0.3f);
+		o[1] = (struct glyph_op)L(cx, y + 0.3f, cx + 0.22f, y);
+		return 2;
+	default:   /* cedilla */
+		o[0] = (struct glyph_op)L(cx, 0, cx, -.12f);
+		o[1] = (struct glyph_op)A(cx - 0.05f, -.25f, .17f, .13f, 0x78);
+		return 2;
+	}
+}
+
+/* Draws cp if the font has it exactly; false if not */
+static bool draw_exact(struct scope_dl *dl, uint32_t cp, float gx, float gy, float s)
+{
+	const struct glyph *g = find_plain(cp);
+	if (g) {
+		draw_ops(dl, g->ops, g->n, gx, gy, s);
+		return true;
+	}
+	const struct accented *a = find_accented(cp);
+	if (!a) {
+		return false;
+	}
+	const struct glyph *b = find_plain((uint8_t)a->base);
+	if (a->base == 'i') {
+		draw_ops(dl, dotless_i, COUNT(dotless_i), gx, gy, s);
+	} else {
+		draw_ops(dl, b->ops, b->n, gx, gy, s);
+	}
+	struct glyph_op acc[2];
+	bool upper = a->base >= 'A' && a->base <= 'Z';
+	int n = accent_ops(acc, a->acc, b->w / 2.0f, upper ? 2.2f : 1.45f, b->w);
+	draw_ops(dl, acc, n, gx, gy, s);
+	return true;
+}
+
+void scope_glyph(struct scope_dl *dl, uint32_t cp, float x0, float y0, float s)
+{
+	if (!draw_exact(dl, cp, x0, y0, s)) {
+		draw_exact(dl, to_upper(cp), x0, y0, s);
+	}
+}
+
+uint32_t scope_utf8_next(const char **sp)
+{
+	const uint8_t *s = (const uint8_t *)*sp;
+	uint32_t c = *s++;
+	int more = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0;
+	if (more) {
+		uint32_t v = c & (0x3F >> more);
+		const uint8_t *p = s;
+		int k;
+		for (k = 0; k < more && (*p & 0xC0) == 0x80; k++) {
+			v = v << 6 | (*p++ & 0x3F);
+		}
+		if (k == more) {
+			c = v;
+			s = p;
+		}
+	}
+	*sp = (const char *)s;
+	return c;
+}
+
+float scope_text_width(const char *s, float h)
+{
+	float w = 0.0f;
+	int n = 0;
+	while (*s) {
+		w += scope_font_width(scope_utf8_next(&s)) + 0.5f;
+		n++;
+	}
+	return n ? (w - 0.5f) * h / 2.0f : 0.0f;
+}
+
+void scope_text(struct scope_dl *dl, const char *str, float x, float y, float h)
+{
+	float s = h / 2.0f;
+	float gx = x - scope_text_width(str, h) / 2.0f, gy = y - h / 2.0f;
+	while (*str) {
+		uint32_t cp = scope_utf8_next(&str);
+		scope_glyph(dl, cp, gx, gy, s);
+		gx += (scope_font_width(cp) + 0.5f) * s;
+	}
+}
+
+/* ---- PRNG ---------------------------------------------------------------- */
+
+static uint32_t rng = 2463534242u;
+
+void scope_srand(uint32_t seed) { rng = seed ? seed : 2463534242u; }
+
+uint32_t scope_rand(void)
+{
+	rng ^= rng << 13;
+	rng ^= rng >> 17;
+	rng ^= rng << 5;
+	return rng;
+}
+
+float scope_randf(void) { return (float)(scope_rand() >> 8) / 16777216.0f; }

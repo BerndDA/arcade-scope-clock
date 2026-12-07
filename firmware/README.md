@@ -5,12 +5,14 @@ The clock itself runs on a Raspberry Pi Pico 2 W (RP2350, Pico SDK, C). The othe
 - [controller/](controller/): the clock firmware. **Not started yet:** only the toolchain is set up (`env.sh`, below) and `src/` is empty. The plan:
   - `src/`: the application.
   - PIO programs (`.pio`) next to the code that loads them: one for orbit timing (sine/cosine square waves, SYNC, DAC latch, 8 states per orbit at about 32 kHz) and one for octant blanking.
-  - Core 0 runs the display list (SPI to the DACs, 2 mux-select GPIOs). Core 1 handles time (NTP, optionally a DS3231), the encoder and the burn-in drift.
+  - Core 0 runs the display list (SPI to the DACs, 2 mux-select GPIOs), built by [common/scope/](common/scope/README.md). Core 1 handles time (NTP, optionally a DS3231), the encoder and the burn-in drift.
   - The gamepad over BLE (BTstack, for example via Bluepad32), the SID board on J4 (see [../hardware/sid/](../hardware/sid/README.md)), playing tunes with the shared C64 emulator in [common/c64/](common/c64/README.md).
 - [esp32-xy-game/](esp32-xy-game/README.md): CORE GUARD, BEAM RUNNER and the simulator's two clock faces on any oscilloscope in XY mode, drawn by an ESP32's two DACs. A stand-in for the clock while its hardware isn't built.
 - [odroid-go-gamepad/](odroid-go-gamepad/README.md): turns an ODROID-GO handheld into a Bluetooth LE gamepad for the games (ESP32, PlatformIO, Arduino). It also works with macOS, so it can play the simulator too.
 - [sid-player/](sid-player/README.md): test firmware for the SID board on an nRF52840 (DK or nice!nano, Zephyr): plays `.sid` files copied to it over USB.
-- [common/](common/): code shared between the firmwares and the simulator. [common/c64/](common/c64/README.md) is the C64 emulator that plays `.sid` files, in the SID player now and in the controller later; the simulator runs it as WebAssembly.
+- [common/](common/): code shared between the firmwares and the simulator, which runs it as WebAssembly:
+  - [common/c64/](common/c64/README.md): the C64 emulator that plays `.sid` files, in the SID player now and in the controller later.
+  - [common/scope/](common/scope/README.md): the picture: display list (orbits and their DAC codes), font, clock faces, test pattern, Sound scene; the games follow.
 - [spike/](spike/): bring-up experiments for the controller, one folder each, kept as reference (none yet). They will follow the build order in the design doc: square waves, SYNC and blanking first, then DAC stepping.
 
 ## Toolchain

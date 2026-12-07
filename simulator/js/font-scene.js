@@ -1,13 +1,15 @@
 // Font test scene: step or loop through every glyph, see them all at once, or try a text
 'use strict';
 
-const FONT_ORDER = (() => {
-  const k = Object.keys(FONT), is = re => k.filter(c => re.test(c));
+// The font's characters (from the firmware's font, once its WebAssembly is loaded): digits, capitals, lowercase, the rest
+let FONT_ORDER = [];
+function fontOrder() {
+  const k = fontChars(), is = re => k.filter(c => re.test(c));
   const digits = is(/[0-9]/), upper = is(/\p{Lu}/u), lower = is(/\p{Ll}/u);   // accented letters with their case
   return [...digits, ...upper, ...lower, ...k.filter(c => !/[0-9\p{L}]/u.test(c))];
-})();
+}
 const FONT_STEP_S = 1.2;
-const fontView = { idx: Math.max(0, FONT_ORDER.indexOf(S.glyph)), t: 0 };
+const fontView = { idx: 0, t: 0 };
 
 function glyphStats(ch, h) {
   const dl = new DisplayList();
@@ -29,13 +31,10 @@ function sceneFont(dl, dt) {
   const N = FONT_ORDER.length;
   if (S.fontMode === 'one') {
     if (S.fontAuto && (fontView.t += dt) >= FONT_STEP_S) { fontView.t = 0; fontStep(1); }
-    const ch = FONT_ORDER[fontView.idx], w = GLYPH_W[ch] ?? 1, s = .42;
+    const ch = FONT_ORDER[fontView.idx], w = fontWidth(ch), s = .42;
     const x0 = -w * s / 2, y0 = .1 - .65 * s;            // cell (-0.7 … 2) centred a little above the middle
     if (S.fontGuides) fontGuides(dl, x0, y0, s, w);
-    for (const p of glyphOf(ch)) {
-      if (p[0] === 'L') dl.line(x0 + p[1] * s, y0 + p[2] * s, x0 + p[3] * s, y0 + p[4] * s);
-      else dl.ellipse(x0 + p[1] * s, y0 + p[2] * s, p[3] * s, p[4] * s, p[5]);
-    }
+    dl.glyph(ch, x0, y0, s);
     dl.text('U+' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'), 0, .84, .07);
     // Neighbours along the bottom, the current one underlined
     const strip = [];
@@ -81,7 +80,7 @@ function fontSync() {
   } else if (S.fontMode === 'all') {
     fontInfoEl.textContent = `${FONT_ORDER.length} glyphs.`;
   } else {
-    const missing = [...new Set([...S.fontText].filter(c => c !== ' ' && !glyphOf(c)))];
+    const missing = [...new Set([...S.fontText].filter(c => c !== ' ' && !fontHas(c)))];
     fontInfoEl.textContent = missing.length ? `No glyph yet for: ${missing.join(' ')}` : '';
   }
 }
@@ -99,8 +98,12 @@ addEventListener('keydown', e => {
   if (S.scene !== 'font' || S.fontMode !== 'one' || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); S.fontAuto = false; fontStep(e.key === 'ArrowLeft' ? -1 : 1); saveHash(); }
   else if (e.key === ' ') { e.preventDefault(); fontPlayEl.onclick(); saveHash(); }
-  else if (e.key.length === 1 && glyphOf(e.key) && FONT_ORDER.includes(e.key)) {   // type a character to jump to it
+  else if (e.key.length === 1 && fontHas(e.key) && FONT_ORDER.includes(e.key)) {   // type a character to jump to it
     S.fontAuto = false; fontView.idx = FONT_ORDER.indexOf(e.key); fontStep(0); saveHash();
   }
 });
-fontSync();
+scopeReady.then(() => {
+  FONT_ORDER = fontOrder();
+  fontView.idx = Math.max(0, FONT_ORDER.indexOf(S.glyph));
+  fontSync();
+});

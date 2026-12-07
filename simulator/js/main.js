@@ -137,9 +137,11 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
-game.reset(true);
-runner.reset(true);
-diver.reset(true);
 layout();
 if (new URLSearchParams(location.hash.slice(1)).get('snd') === 'demo') ensureAudio().then(ok => ok && sidCmd({ cmd: 'demo' }));
-requestAnimationFrame(frame);
+scopeReady.then(() => {   // the display list is the firmware's code, as WebAssembly
+  game.reset(true);
+  runner.reset(true);
+  diver.reset(true);
+  requestAnimationFrame(frame);
+});

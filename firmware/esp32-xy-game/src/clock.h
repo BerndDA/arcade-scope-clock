@@ -1,5 +1,5 @@
-// The clock faces from the simulator (simulator/js/scenes.js: sceneDigital,
-// sceneAnalog). The time comes from clockNow(), which the main program (or
+// The clock faces, a copy of firmware/common/scope/clock.c (scope_scene_digital,
+// scope_scene_analog). The time comes from clockNow(), which the main program (or
 // the host preview) provides. No Arduino code here.
 #pragma once
 #include "game.h"

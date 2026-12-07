@@ -1,17 +1,18 @@
-# The C64 emulator for the simulator
+# The firmware's C code for the simulator
 
-The simulator's SID player runs the firmware's shared C64 emulator
-([firmware/common/c64](../../firmware/common/c64/README.md): c64.c and cpu6502.c), compiled to
-WebAssembly. That emulator is tested against the HVSC; the simulator gets the same results
-without a second 6502 written in JavaScript.
+Two parts of the firmware run in the simulator as WebAssembly, so it shows what the firmware's own code produces, not a JavaScript copy of it:
+
+- **The C64 emulator** ([firmware/common/c64](../../firmware/common/c64/README.md): c64.c and cpu6502.c) plays `.sid` files in the SID worklet. It is tested against the HVSC; the simulator gets the same results without a second 6502 written in JavaScript.
+- **The picture code** ([firmware/common/scope](../../firmware/common/scope/README.md)): the display list and font, the clock faces, the test pattern and the Sound scene. [js/display.js](../js/display.js) wraps it as the `DisplayList` the remaining JavaScript scenes (games, font, sculpture) draw with, so they go through the firmware's orbit code and font too.
 
 | File | What |
 | --- | --- |
-| [glue.c](glue.c) | The exports the worklet calls: a file buffer, `load(len, song)`, `play()` (one period of C64 time), `period()`, `clock_hz()`, `pc()`, `mode()`, `strerror_sid()` |
-| [pack.cjs](pack.cjs) | Packs the .wasm into [js/c64-wasm.js](../js/c64-wasm.js) as base64, so the page needs no fetch and opens from file:// too |
-| [Makefile](Makefile) | `make` rebuilds js/c64-wasm.js; needs Emscripten (`brew install emscripten`) |
+| [c64-glue.c](c64-glue.c) | The emulator's exports the worklet calls: a file buffer, `load(len, song)`, `play()` (one period of C64 time), `period()`, `clock_hz()`, `pc()`, `mode()`, `strerror_sid()` |
+| [scope-glue.c](scope-glue.c) | The picture code's exports: `dl_begin()`, shapes (`dl_line`, `dl_ellipse`, `dl_text`, `dl_glyph`), the scenes (`scene_digital` …, `scene_sound` after the `snd_*` setters), the font's characters and widths; the orbits come back at `dl_items()`, 16 bytes each (struct scope_orbit) |
+| [pack.cjs](pack.cjs) | Packs a .wasm into a script as base64 ([js/c64-wasm.js](../js/c64-wasm.js), [js/scope-wasm.js](../js/scope-wasm.js)), so the page needs no fetch and opens from file:// too |
+| [Makefile](Makefile) | `make` rebuilds both; needs Emscripten (`brew install emscripten`) |
 
-The module imports two functions from the worklet ([js/sid-worklet.js](../js/sid-worklet.js)):
+The emulator imports two functions from the worklet ([js/sid-worklet.js](../js/sid-worklet.js)):
 
 - `sid_out(reg, value, cycle)`: a SID write and its cycle within the current `play()` call. The
   worklet queues it and plays it at the matching sample, so digis and multi-speed tunes keep their
@@ -20,4 +21,4 @@ The module imports two functions from the worklet ([js/sid-worklet.js](../js/sid
   comes from the emulator itself, at the exact cycle: the simulator's SID runs behind the emulation, so its
   value would stand still for a whole period.
 
-js/c64-wasm.js is checked in: run `make` again after every change to the emulator in firmware/common/c64.
+Both js/*-wasm.js files are checked in: run `make` again after every change in firmware/common. The picture code loads asynchronously; the page starts its main loop once it is ready (`scopeReady` in display.js). After a change to the picture code, `make check` in firmware/common/scope compares it with the former JavaScript scenes.

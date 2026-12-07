@@ -12,6 +12,7 @@ A clock drawn on an oscilloscope (XY mode) or a DG7-32 CRT by an analog circle g
 | `firmware/controller/` | Pico 2 W clock firmware (Pico SDK, C) | `. firmware/controller/env.sh`, then `cmake -B build && ninja -C build` |
 | `firmware/sid-player/` | nRF52840 SID test player (Zephyr, NCS v3.4.2) | `. firmware/sid-player/env.sh` |
 | `firmware/common/c64/` | C64 emulator (6502, PSID/RSID), shared by the SID player, the controller and the simulator's WASM | `make test` there |
+| `firmware/common/scope/` | Picture code (display list, font, clock faces, Sound scene; games to follow), shared by the controller, the simulator's WASM and later the ESP32 XY game | `make check` there |
 | `firmware/esp32-xy-game/`, `firmware/esp32-z-test/`, `firmware/odroid-go-gamepad/` | ESP32, PlatformIO + Arduino | each README |
 | `simulator/` | browser display simulator, games, SID player (WASM) | plain scripts in `js/`, no build step; `node simulator/tools/sid-check.js` |
 | `docs/hm412/` | Hameg HM 412 front panel and setup pictures | [docs/hm412/README.md](docs/hm412/README.md) |
@@ -24,6 +25,7 @@ A clock drawn on an oscilloscope (XY mode) or a DG7-32 CRT by an analog circle g
 - **Scope settings as a picture.** When the owner has to set up the oscilloscope (a Hameg HM 412), add a setup in `docs/hm412/setups/`, render it with `node hm412.js` and show the picture, not only text.
 - **SID player:** files dropped on the USB drive stay in RAM, never in flash.
 - **C64 emulator** (`firmware/common/c64/`): one copy for the SID player, the controller and the simulator. Keep it free of platform code. After a change, run its `make test` and rebuild `simulator/js/c64-wasm.js` (`make` in `simulator/wasm`).
+- **Picture code** (`firmware/common/scope/`): the clock's scenes are written in C there, not in the simulator's JS; the simulator runs them as WASM (`make` in `simulator/wasm`, files checked in). Float only, no double (`make check` enforces it). The games are still being ported one by one, with `simulator/tools/port-check.js` comparing against the old JS from git; the README there has the status.
 - **Gamepad (ODROID-GO):** the display stays off. Drawing on it from the Arduino loop made the BLE link sluggish and drop. Keep the +9 dBm TX power. A screen version is in the git stash, to retry only with its own task or in ESP-IDF.
 
 ## Tools on this Mac

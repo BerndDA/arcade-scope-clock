@@ -1,4 +1,5 @@
-// Ported from simulator/js/scenes.js (sceneDigital, sceneAnalog). Keep the two in step.
+// A copy of firmware/common/scope/clock.c (the simulator's and the controller's faces). Keep the two in step
+// until this firmware draws with firmware/common/scope.
 #include "clock.h"
 #include <math.h>
 #include <stdio.h>

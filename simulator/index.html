@@ -94,7 +94,7 @@
         <label class="chk" id="fontGuidesRow"><input type="checkbox" id="fontGuides" checked> Guides: descender, baseline, x-height, capitals</label>
         <div id="fontTextRow" style="margin-top:6px"><input type="text" id="fontText" spellcheck="false"></div>
         <p class="hint" id="fontInfo"></p>
-        <p class="hint"><kbd>←</kbd><kbd>→</kbd> step, <kbd>Space</kbd> loop or pause, or type a character to jump to it. The glyphs are the <code>FONT</code> table in <code>js/display.js</code>: lines and octant-masked ellipses in a cell 1 wide and 2 high.</p>
+        <p class="hint"><kbd>←</kbd><kbd>→</kbd> step, <kbd>Space</kbd> loop or pause, or type a character to jump to it. The glyphs are the font table in the firmware, <code>firmware/common/scope/dlist.c</code>: lines and octant-masked ellipses in a cell 1 wide and 2 high.</p>
       </div>
       <div id="sculhelp" hidden>
         <div style="display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap">
@@ -184,6 +184,7 @@
 <!-- Load order matters: later files use names from earlier ones. -->
 <script src="js/c64-wasm.js"></script>
 <script src="js/sid-worklet.js"></script>
+<script src="js/scope-wasm.js"></script>
 <script src="js/display.js"></script>
 <script src="js/scenes.js"></script>
 <script src="js/core-guard.js"></script>

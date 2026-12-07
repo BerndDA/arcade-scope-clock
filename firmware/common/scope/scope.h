@@ -1,0 +1,111 @@
+/*
+ * The picture side of the clock, shared by the controller, the ESP32 XY game
+ * and the simulator (as WebAssembly): the display list, the vector font and
+ * the scenes. Portable C, single-precision float (the RP2350's FPU), no
+ * platform code.
+ *
+ * Hardware model (scope-clock-design.md): one orbit = 8 PIO states at
+ * 31.25 kHz = 32 µs. X always gets the sine, the DG409 gives Y cos
+ * (circle/ellipse), sin (rising line), -sin (falling line) or 0 V. A DAC8812
+ * (16 bit) scales X and Y, an MCP4922 (12 bit) sets the centre. An 8-bit
+ * octant mask blanks eighths of the orbit.
+ *
+ * Coordinates: -1..1 on both axes, ±1 = ±2.5 V at the X/Y outputs.
+ * Octants: octant 0 starts at the circle's leftmost point and the beam runs
+ * clockwise over the top, so 0x0F is the top half.
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#define SCOPE_ORBIT_HZ         31250
+#define SCOPE_ORBITS_PER_FRAME 625     /* 20 ms */
+#define SCOPE_SIZE_FULL        0.96f   /* ±6 V filter output × 0.4 summer gain / 2.5 V */
+#define SCOPE_LREF             0.45f   /* path length per orbit that sets the brightness target */
+#define SCOPE_TAU              6.28318531f
+
+enum { SCOPE_MUX_COS, SCOPE_MUX_SIN, SCOPE_MUX_NSIN, SCOPE_MUX_ZERO };
+
+/* One shape, as core 0 sends it */
+struct scope_orbit {
+	uint16_t sx, sy;      /* DAC8812 size codes */
+	uint16_t px, py;      /* MCP4922 centre codes */
+	uint8_t mux;          /* SCOPE_MUX_*: what Y gets */
+	uint8_t mask;         /* lit octants */
+	uint8_t orbits;       /* repeats, 1..16: the same beam time per unit length */
+	uint8_t pad;
+	float path_len;       /* beam path per orbit (screen units) */
+};
+
+#define SCOPE_DL_MAX 2048
+
+struct scope_dl {
+	float ox, oy;         /* added to every centre (burn-in drift) */
+	float bright;         /* scales the repeats of the shapes that follow; 1 normally */
+	int n, dropped;       /* dropped: shapes that didn't fit */
+	struct scope_orbit items[SCOPE_DL_MAX];
+};
+
+/* Empty the list; ox, oy shift the whole picture. Sets bright to 1. */
+void scope_dl_begin(struct scope_dl *dl, float ox, float oy);
+/* Total orbits: over SCOPE_ORBITS_PER_FRAME the frame stretches past 20 ms */
+int scope_dl_orbits(const struct scope_dl *dl);
+
+void scope_ellipse(struct scope_dl *dl, float cx, float cy, float rx, float ry, uint8_t mask);
+void scope_circle(struct scope_dl *dl, float cx, float cy, float r, uint8_t mask);
+void scope_line(struct scope_dl *dl, float x1, float y1, float x2, float y2);
+/* UTF-8 text, centred on x, y; h is the cap height */
+void scope_text(struct scope_dl *dl, const char *s, float x, float y, float h);
+float scope_text_width(const char *s, float h);
+/* One glyph with its cell's origin (baseline, left) at x0, y0; s = half the cap height */
+void scope_glyph(struct scope_dl *dl, uint32_t cp, float x0, float y0, float s);
+
+/* The font: unit cell 1 wide (see scope_font_width), 2 high, baseline 0,
+ * x-height 1.2, descenders to -0.7. Lowercase without a glyph falls back to
+ * capitals. */
+bool scope_font_has(uint32_t cp);
+float scope_font_width(uint32_t cp);  /* 1 for characters without an entry */
+int scope_font_count(void);
+uint32_t scope_font_cp(int i);        /* in the font's order */
+/* Decode one UTF-8 character and advance *s; bad bytes come back as themselves */
+uint32_t scope_utf8_next(const char **s);
+
+/* Small PRNG for the scenes (xorshift32) */
+void scope_srand(uint32_t seed);
+uint32_t scope_rand(void);
+float scope_randf(void);              /* 0 <= x < 1 */
+
+/* ---- Scenes ---- */
+
+struct scope_time {
+	int year, month, day;   /* month 1..12 */
+	int wday;               /* 0 = Sunday */
+	int hour, min, sec;
+	float frac;             /* fraction of the second */
+	bool set;               /* false: the clock doesn't know the time yet */
+};
+
+void scope_scene_digital(struct scope_dl *dl, const struct scope_time *t, bool h12);
+void scope_scene_analog(struct scope_dl *dl, const struct scope_time *t);
+void scope_scene_test(struct scope_dl *dl);
+
+/* Sound: drawn only from what the firmware knows, the SID registers it wrote
+ * plus an envelope model */
+enum { SCOPE_SND_IDLE, SCOPE_SND_DRIVER, SCOPE_SND_TUNE };
+
+struct scope_sound {
+	bool on;                /* false: "SOUND OFF" and hint */
+	char hint[40];          /* what to do to turn it on */
+	uint8_t mode;           /* SCOPE_SND_* */
+	bool chip8580;          /* for the filter's cutoff curve */
+	uint8_t regs[25];       /* SID registers as written */
+	float env[3];           /* envelope model, 0..255 */
+	char name[72], author[72];  /* the tune's, UTF-8 */
+	int digi_n;             /* 0, or samples of the volume nibble in digi[] */
+	uint8_t digi[256];
+	float digi_rate;        /* their rate in Hz */
+};
+
+/* dt: time since the last frame (the spectrum bars fall at 1.6 per second) */
+void scope_scene_sound(struct scope_dl *dl, const struct scope_sound *snd, float dt);
