@@ -583,12 +583,24 @@ enc = Vector((V["enc_x"], BASE_Y0, FRONT_Z))
 cyl(enc + Vector((0, WALL + 0.01, 0)), enc + Vector((0, WALL + 7, 0)), 6.5, M["steel"])          # body behind the wall
 box(enc.x - 7, enc.y + WALL + 7, enc.z - 7, enc.x + 7, enc.y + WALL + 13, enc.z + 7, M["fr4"])
 cyl(enc + Vector((0, 0.01, 0)), enc + Vector((0, -2, 0)), 5.5, M["nickel"], verts=6)
-knob = cyl(enc + Vector((0, -2, 0)), enc + Vector((0, -17, 0)), 9, M["alu"], r2=8.4, verts=64)
-cyl(enc + Vector((0, -16.9, 0)), enc + Vector((0, -17.4, 0)), 6.5, M["steel"])
-for i in range(30):                                     # knurl
-    a = i * 2 * math.pi / 30
-    o = cyl(enc + Vector((9.0 * math.cos(a), -3, 9.0 * math.sin(a))), enc + Vector((8.5 * math.cos(a), -16, 8.5 * math.sin(a))), 0.5, M["alu"], verts=8)
-box(enc.x - 0.6, enc.y - 17.5, enc.z + 4, enc.x + 0.6, enc.y - 17.3, enc.z + 7.5, M["silk"])
+# knob: aluminium, diamond knurl, 17 mm across and 16 mm long, 6 mm bore with a set screw. Its back is
+# a recess over the encoder's nut, so it sits 1 mm off the wall: a plain 2.5 mm rim (Ø16), the knurled
+# band, a plain 2.5 mm band at the front and a flat front face. No pointer line
+K = lambda t: enc + Vector((0, -1.0 - t, 0))          # t: mm from the knob's back towards the front
+cyl(K(0), K(2.5), 8.0, M["alu"], verts=64, name="knob_rim")
+knob = cyl(K(2.5), K(13.5), 8.2, M["alu"], verts=64, name="knob_core")
+cyl(K(13.5), K(16), 8.5, M["alu"], verts=64, name="knob_front")
+knurl = []                                             # crossing helices: the diamond pattern
+for k in range(28):
+    for hand in (-1, 1):
+        a0 = k * 2 * math.pi / 28
+        knurl.append([tuple(K(2.6 + 10.8 * j / 16) + Vector((8.25 * math.cos(a0 + hand * 1.3 * j / 16), 0,
+                                                             8.25 * math.sin(a0 + hand * 1.3 * j / 16))))
+                      for j in range(17)])
+curve_obj("knob_knurl", knurl, 0.3, M["alu"])
+sc = K(11.0) + Vector((-8.25, 0, 0))                   # set screw (hex socket), on the left side
+cyl(sc + Vector((0.15, 0, 0)), sc + Vector((-0.35, 0, 0)), 1.6, M["steel"], verts=32, name="knob_screw")
+cyl(sc + Vector((-0.3, 0, 0)), sc + Vector((-0.4, 0, 0)), 0.75, M["black"], verts=6, name="knob_screw_hex")
 # power LED in a Signal-Construct SMQ1089 holder (datasheet): a chrome bezel, Ø9.5 mm and 2.5 mm high
 # on the wall, its top a cone with the outside reflector cut into it, the 5 mm LED's dome inside; behind
 # the wall the M8 x 0.75 thread (7 mm under the collar) with its nut (no washer: only 2 mm of thread are
@@ -611,25 +623,25 @@ if not ACR:
     text("ARCADE SCOPE CLOCK", (V["name_x"], BASE_Y0 - 0.05, 32), 5.2, M["silk"], bold=True, depth=0.15)
     text("SET", (enc.x, BASE_Y0 - 0.05, enc.z - 17), 3.5, M["silk"], depth=0.15)
     if "sw_y" in V:
-        text("POWER", (BASE_X1 + 0.05, V["sw_y"], FRONT_Z - 19), 3.5, M["silk"], rot=(math.radians(90), 0, math.radians(90)), depth=0.15)
+        text("POWER", (BASE_X1 + 0.05, V["sw_y"], FRONT_Z - 11), 3.5, M["silk"], rot=(math.radians(90), 0, math.radians(90)), depth=0.15)
     else:
         text("POWER", (led.x, BASE_Y0 - 0.05, led.z - 9), 3.0, M["silk"], depth=0.15)
-# power switch (long layout): TRU XT-21B, 2-pole, M12 bushing and a bat lever (up = on), in the right
-# wall's rear part: its 20 x 32.5 x 19 mm body inside the wall (behind the inner nut), four screw
-# terminals 10 mm behind that, two wire pairs to the power board's J3 and the tube board's J5
+# power switch (long layout): a 2-pole miniature toggle with an M6 bushing and a lever (up = on), in
+# the right wall's rear part. A stand-in of the usual size: 13 x 13 x 10 mm body inside the wall (behind
+# the inner nut), six solder lugs, two wire pairs to the power board's J3 and the tube board's J5
 if "sw_y" in V:
     sw = Vector((BASE_X1, V["sw_y"], FRONT_Z))
-    box(sw.x - WALL - 21.5, sw.y - 10, sw.z - 16.25, sw.x - WALL - 2.5, sw.y + 10, sw.z + 16.25, M["bakelite"], bevel=1.0)
-    for dy in (-6.0, 6.0):
-        for dz in (-12.5, 12.5):
-            box(sw.x - WALL - 31.5, sw.y + dy - 2.5, sw.z + dz - 2.5, sw.x - WALL - 21.5, sw.y + dy + 2.5, sw.z + dz + 2.5, M["brass"])
-    cyl(sw + Vector((-WALL - 0.5, 0, 0)), sw + Vector((6, 0, 0)), 6.0, M["nickel"], verts=48)        # bushing
-    cyl(sw + Vector((-0.01, 0, 0)), sw + Vector((2.5, 0, 0)), 8.5, M["nickel"], verts=6)             # hex nut
-    cyl(sw + Vector((2.5, 0, 0)), sw + Vector((3.2, 0, 0)), 8.8, M["nickel"], verts=48)              # washer
-    tip = sw + Vector((6, 0, 0))
-    end = tip + Vector((21 * math.cos(math.radians(18)), 0, 21 * math.sin(math.radians(18))))
-    cyl(tip, end, 1.8, M["nickel"], r2=3.2, verts=32)                                               # bat lever
-    cyl(end, end + (end - tip).normalized() * 1.2, 3.2, M["nickel"], r2=2.4, verts=32)
+    box(sw.x - WALL - 11.5, sw.y - 6.5, sw.z - 6.5, sw.x - WALL - 1.5, sw.y + 6.5, sw.z + 6.5, M["bakelite"], bevel=0.6)
+    for dy in (-2.5, 2.5):
+        for dz in (-4.7, 0.0, 4.7):
+            box(sw.x - WALL - 16.5, sw.y + dy - 1.0, sw.z + dz - 0.25, sw.x - WALL - 11.5, sw.y + dy + 1.0, sw.z + dz + 0.25, M["brass"])
+    cyl(sw + Vector((-WALL - 1.5, 0, 0)), sw + Vector((4, 0, 0)), 3.0, M["nickel"], verts=40)        # bushing
+    cyl(sw + Vector((-0.01, 0, 0)), sw + Vector((0.5, 0, 0)), 5.0, M["nickel"], verts=40)            # washer
+    cyl(sw + Vector((0.5, 0, 0)), sw + Vector((2.5, 0, 0)), 4.6, M["nickel"], verts=6)               # hex nut (8 mm)
+    tip = sw + Vector((4, 0, 0))
+    end = tip + Vector((11 * math.cos(math.radians(18)), 0, 11 * math.sin(math.radians(18))))
+    cyl(tip, end, 1.2, M["nickel"], r2=1.6, verts=32)                                               # lever
+    cyl(end, end + (end - tip).normalized() * 0.8, 1.6, M["nickel"], r2=1.0, verts=32)
 
 grab("Front and side panel parts")
 

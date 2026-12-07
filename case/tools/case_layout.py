@@ -38,10 +38,9 @@ PICO_USB_AXIS = 6.5         # Pico 2 W soldered flat on its 2.54 mm pin headers:
 
 BASE_Y0, BASE_Y1 = -6.0, 241.0          # back wall 3 mm behind the tube and power boards
 FRONT = dict(enc_x=-73.0, led_x=-90.0)    # the logo sits top right (LOGO_TOP / LOGO_RIGHT in the case file)
-SW_Y = 200.0    # power switch TRU XT-21B (one pole to power board J3, one to tube board J5) in the right
-                # wall's rear part, lever up and down: its 20 x 32.5 mm body, 29 mm deep with the screw
-                # terminals, stands on free floor between the tube board's right edge (x = 68.1) and the
-                # wall, y 190 .. 210, clear of the rear corner block (y > 224)
+SW_Y = 200.0    # power switch, a 2-pole M6 miniature toggle (one pole to power board J3, one to tube
+                # board J5), in the right wall's rear part, lever up and down: free floor between the
+                # tube board's right edge (x = 68.1) and the wall, clear of the rear corner block (y > 224)
 
 
 def main():

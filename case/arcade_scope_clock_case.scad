@@ -83,18 +83,23 @@ ENC_HOLE = 7.3;          // encoder bushing (M7)
 LED_HOLE = 8.1;          // LED holder Signal-Construct SMQ1089 (5 mm LED): M8 x 0.75, hole 8 +0.2 mm.
                          // Its thread is 7 mm under the collar: 2 mm left behind the 5 mm wall, so
                          // the nut goes on without the washer
-SW_HOLE = 12.2;          // power switch TRU XT-21B (DPST, 15 A): 12 mm bushing, 12 mm long. Body 32.5 mm
-                         // (in the lever's direction) x 20 mm, 29 mm deep including its 10 mm screw
-                         // terminals. In the right wall's rear part, lever up and down, at FRONT_Z: see
-                         // SW_Y (for a rocker, make this a [w, h] cutout and the hole "slot" in
-                         // right_holes())
+SW_HOLE = 6.4;           // power switch: a 2-pole miniature toggle with an M6 x 0.75 bushing (6.4 mm also
+                         // takes a 1/4"-40 one). Its thread must be at least 8 mm long: 5 mm acrylic wall
+                         // plus washer and nut. In the right wall's rear part, lever up and down, at
+                         // FRONT_Z: see SW_Y (for a rocker, make this a [w, h] cutout and the hole "slot"
+                         // in right_holes())
 BNC_HOLE = 12.9;         // BNC TRU 740845 (right angle, fits the board's B6252HB footprint): 1/2"-28 UNEF.
                          // The datasheet's cut-out is 12.8 with a flat 5.54 from the centre; round here,
                          // the board keeps it from turning
 USB_C_CUT = [13, 8];     // USB-C plug overmold
 PICO_USB_CUT = [12, 8];  // micro-USB plug overmold
-JACK_HOLE = 7;           // 3.5 mm plug (SID line out)
-SID_USB_C_CUT = [12, 8]; // SID board USB-C: 1 mm narrower, for a 1.75 mm web to the jack hole
+SID_USB_C_CUT = [12, 8]; // SID board USB-C plug overmold
+// The SID board's line out and USB-C share one opening (two holes 1.75 mm apart looked odd): a slot
+// 9 mm high, its round ends centred on the jack and on the USB-C cut-out's far end, so it holds both
+SID_SLOT_R = 4.5;
+SID_SLOT_V = (SID_JACK[1] + SID_USB_C[1]) / 2;                           // above the boards' underside
+SID_SLOT_U = [-SID_JACK[0], -SID_USB_C[0] - (SID_USB_C_CUT[0] - SID_USB_C_CUT[1]) / 2];   // end centres
+SID_SLOT = [abs(SID_SLOT_U[0] - SID_SLOT_U[1]) + 2 * SID_SLOT_R, 2 * SID_SLOT_R];
 SPK_HOLE = 3;            // speaker grille in the top plate: 3 mm holes on a 5 mm hexagonal grid
 SPK_PITCH = 5;
 SPK_FRAME = 41;          // SID speaker, Visaton FRWS 4 ND (8 ohm): 41 mm square frame, 21 mm deep, magnet 22 mm;
@@ -152,7 +157,7 @@ IX0 = BASE_X0 + WALL; IX1 = BASE_X1 - WALL; IY0 = BASE_Y0 + WALL; IY1 = BASE_Y1 
 FEET = [for (x = [IX0 + FOOT_IN, IX1 - FOOT_IN], y = [IY0 + FOOT_IN, IY1 - FOOT_IN]) [x, y]];   // acrylic base
 PLATE_Z = BASE_H - PLATE_T;
 FRONT_Z = (FLOOR_TOP + PLATE_Z) / 2 + 1;     // encoder and LED: middle of the front; the power switch
-                         // (right wall) at the same height: its 32.5 mm body z 15.25 .. 47.75
+                         // (right wall) at the same height
 CORNERS = [[IX0 + GUSSET / 2, IY0 + GUSSET / 2], [IX1 - GUSSET / 2, IY0 + GUSSET / 2],
            [IX0 + GUSSET / 2, IY1 - GUSSET / 2], [IX1 - GUSSET / 2, IY1 - GUSSET / 2]];
 OW = BASE_X1 - BASE_X0;  // outside width and depth
@@ -225,18 +230,16 @@ module gusset(c) {
 function front_holes() = [[ENC_X, FRONT_Z, "round", ENC_HOLE], [LED_X, FRONT_Z, "round", LED_HOLE]];
 function front_labels() = [["@logo", BASE_X1 - LOGO_RIGHT, PLATE_Z - LOGO_TOP, LOGO_H],
                            ["SET", ENC_X, FRONT_Z - 13, 3.2]];
-// right: the BNCs at the front, the power switch at the back (POWER under its ON/OFF plate)
+// right: the BNCs at the front, the power switch at the back (POWER under its nut)
 function right_holes() = concat([for (b = BNC) [b[1], BOARD_Z + b[2], "round", BNC_HOLE]],
                                 [[SW_Y, FRONT_Z, "round", SW_HOLE]]);
 function right_labels() = concat([for (b = BNC) [b[0], b[1], BOARD_Z + b[2] + 11, 5]],
-                                 [["POWER", SW_Y, FRONT_Z - 19, 3.6]]);
-// left: the Pico's micro-USB; the SID board's line out and USB-C (5 V)
+                                 [["POWER", SW_Y, FRONT_Z - 11, 3.6]]);
+// left: the Pico's micro-USB; the SID board's line out and USB-C (5 V) in one slot, labelled SID
 function left_holes() = [[-PICO_USB[0], BOARD_Z + PICO_USB[1], "slot", PICO_USB_CUT],
-                         [-SID_JACK[0], BOARD_Z + SID_JACK[1], "round", JACK_HOLE],
-                         [-SID_USB_C[0], BOARD_Z + SID_USB_C[1], "slot", SID_USB_C_CUT]];
+                         [(SID_SLOT_U[0] + SID_SLOT_U[1]) / 2, BOARD_Z + SID_SLOT_V, "slot", SID_SLOT]];
 function left_labels() = [["USB", -PICO_USB[0], BOARD_Z + PICO_USB[1] + PICO_USB_CUT[1] / 2 + 5, 4.5],
-                          ["AUDIO", -SID_JACK[0] + 3, BOARD_Z + SID_JACK[1] + USB_C_CUT[1] / 2 + 5, 3.6],
-                          ["5V", -SID_USB_C[0] - 3, BOARD_Z + SID_USB_C[1] + USB_C_CUT[1] / 2 + 5, 3.6]];
+                          ["SID", (SID_SLOT_U[0] + SID_SLOT_U[1]) / 2, BOARD_Z + SID_SLOT_V + SID_SLOT_R + 5, 4.5]];
 // back: both USB-C inputs (power board 5 V, tube board 15 V), vent slots across the whole wall except
 // around them; the outer ones stay clear of the corner blocks behind the wall's top corners
 function back_holes() = concat([for (u = [USB_C, TB_USB_C]) [-u[0], BOARD_Z + u[1], "slot", USB_C_CUT]],
