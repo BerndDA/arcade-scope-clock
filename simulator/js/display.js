@@ -31,7 +31,7 @@ let SW = null;   // its exports
 const scopeReady = (() => {
   const bin = atob(SCOPE_WASM), bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return WebAssembly.instantiate(bytes, {}).then(r => { SW = r.instance.exports; });
+  return WebAssembly.instantiate(bytes, {}).then(r => { SW = r.instance.exports; SW.srand_scope((Date.now() >>> 0) || 1); });
 })();
 const utf8 = new TextEncoder();
 function scopeText(str) {   // into text_buf() as UTF-8, zero-terminated
@@ -40,6 +40,11 @@ function scopeText(str) {   // into text_buf() as UTF-8, zero-terminated
   while (n < b.length && n > 0 && (b[n] & 0xC0) === 0x80) n--;   // don't cut a character
   const mem = new Uint8Array(SW.memory.buffer, SW.text_buf(), n + 1);
   mem.set(b.subarray(0, n)); mem[n] = 0;
+}
+function wasmString(ptr) {   // a zero-terminated C string
+  const m = new Uint8Array(SW.memory.buffer);
+  let e = ptr; while (m[e]) e++;
+  return new TextDecoder().decode(m.subarray(ptr, e));
 }
 const cpOf = ch => ch.codePointAt(0);
 const fontHas = ch => !!SW.font_has(cpOf(ch));

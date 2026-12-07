@@ -1,10 +1,10 @@
 // The firmware's picture code (firmware/common/scope: display list, font,
-// clock faces, test pattern, Sound scene) as WebAssembly for the simulator.
+// clock faces, test pattern, Sound scene, games) as WebAssembly for the simulator.
 // JS calls dl_begin(), then shapes or a scene, then reads dl_count() orbits
 // at dl_items() (struct scope_orbit, 16 bytes each). Strings go through
 // text_buf() as UTF-8.
 #include <string.h>
-#include "scope.h"
+#include "game.h"
 
 #define EXPORT __attribute__((used, visibility("default")))
 
@@ -37,6 +37,7 @@ EXPORT int font_has(uint32_t cp) { return scope_font_has(cp); }
 EXPORT float font_width(uint32_t cp) { return scope_font_width(cp); }
 
 EXPORT void srand_scope(uint32_t seed) { scope_srand(seed); }
+EXPORT float randf_scope(void) { return scope_randf(); }
 
 static struct scope_time tm(int year, int month, int day, int wday, int hour, int min, int sec, float frac)
 {
@@ -75,3 +76,21 @@ EXPORT void snd_text(int which)
 	d[size - 1] = 0;
 }
 EXPORT void scene_sound(float dt) { scope_scene_sound(&dl, &snd, dt); }
+
+// Games: the sound effects they queue, then one block per game
+EXPORT int sfx_take(void) { return scope_sfx_take(); }
+EXPORT const char *sfx_name(int e) { return scope_sfx_name(e); }
+static struct scope_input input(int left, int right, int fire) { return (struct scope_input){ left, right, fire }; }
+
+EXPORT void cg_reset(int attract) { core_guard_reset(attract); }
+EXPORT void cg_update(float dt, int left, int right, int fire) { core_guard_update(dt, input(left, right, fire)); }
+EXPORT void scene_core_guard(void) { core_guard_draw(&dl); }
+
+EXPORT void br_reset(int attract) { runner_reset(attract); }
+EXPORT void br_update(float dt, int left, int right, int fire) { runner_update(dt, input(left, right, fire)); }
+EXPORT int br_state(void) { return runner_state(); }
+EXPORT void scene_runner(void) { runner_draw(&dl); }
+
+EXPORT void rd_reset(int attract) { ring_diver_reset(attract); }
+EXPORT void rd_update(float dt, int left, int right, int fire) { ring_diver_update(dt, input(left, right, fire)); }
+EXPORT void scene_ring_diver(void) { ring_diver_draw(&dl); }

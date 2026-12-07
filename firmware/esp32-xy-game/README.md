@@ -1,6 +1,6 @@
 # Games and clocks on an oscilloscope (ESP32, XY mode)
 
-The simulator's games [CORE GUARD](../../simulator/js/core-guard.js) (a turret defends the core against rocks) and [BEAM RUNNER](../../simulator/js/runner.js) (a jump and run), and its two clock faces (digital and analog, now in [firmware/common/scope](../common/scope/README.md)), on a plain two-channel scope in XY mode. It needs nothing but an ESP32 board: the two 8-bit DACs drive the beam.
+The simulator's games [CORE GUARD](../common/scope/core_guard.c) (a turret defends the core against rocks) and [BEAM RUNNER](../common/scope/runner.c) (a jump and run), and its two clock faces (digital and analog, now in [firmware/common/scope](../common/scope/README.md)), on a plain two-channel scope in XY mode. It needs nothing but an ESP32 board: the two 8-bit DACs drive the beam.
 
 It is a stand-in for the clock, not a preview of its picture. The clock draws with an analog circle generator, so its circles are smooth. Here every shape is a row of DAC points (256 × 256 steps). Without blanking you see faint lines where the beam jumps from one shape to the next; the strokes are ordered to keep those jumps short. With the scope's Z input connected, the firmware blanks them (see [Z blanking](#z-blanking)).
 
@@ -90,7 +90,7 @@ A terminal sends key repeats, not key releases, so a key press holds for 160 ms.
 
 Without input the game plays itself (attract mode), as in the simulator. The game or clock you picked last is saved, so with a clock picked the ESP32 starts as a clock.
 
-The levels come from the simulator too: `make gen` regenerates them from `simulator/js/runner.js` (and the font, see below).
+The levels are the simulator's as they were in JavaScript: `make gen` regenerates src/levels.h from that revision of `simulator/js/runner.js` (and the font, see below). The games and levels themselves now live in [firmware/common/scope](../common/scope/README.md), which this firmware will use directly instead of its copies.
 
 ## Menu
 

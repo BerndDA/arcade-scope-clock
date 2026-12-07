@@ -1,0 +1,43 @@
+/*
+ * The games: what they share (input, sound effects) and each game's calls.
+ * Every game has reset (attract: it plays itself until fire), update (once
+ * per frame, dt in seconds, at most 0.05) and draw. One instance per game,
+ * kept in its own file.
+ */
+#pragma once
+
+#include "scope.h"
+
+struct scope_input {
+	bool left, right, fire;   /* fire: also jump */
+};
+
+/* Sound effects: the games queue them, the sound driver plays them */
+enum scope_sfx {
+	SCOPE_SFX_START, SCOPE_SFX_SHOT, SCOPE_SFX_EXPLODE, SCOPE_SFX_BIGBOOM, SCOPE_SFX_SHIELD,
+	SCOPE_SFX_WAVE, SCOPE_SFX_JUMP, SCOPE_SFX_RING, SCOPE_SFX_STOMP, SCOPE_SFX_SPRING,
+	SCOPE_SFX_DIE, SCOPE_SFX_CHECK, SCOPE_SFX_CLEAR,
+	SCOPE_SFX_COUNT
+};
+
+void scope_sfx(enum scope_sfx e);       /* queue one (16 deep; more are dropped) */
+int scope_sfx_take(void);               /* the oldest, or -1 */
+const char *scope_sfx_name(int e);      /* "shot", ...: the simulator's names */
+
+/* CORE GUARD: a turret circles the core and shoots the rocks that fall in.
+ * Eight shield segments protect the core. */
+void core_guard_reset(bool attract);
+void core_guard_update(float dt, struct scope_input in);
+void core_guard_draw(struct scope_dl *dl);
+
+/* BEAM RUNNER: a jump and run over ASCII-map levels (runner_levels.c) */
+enum { RUNNER_ATTRACT, RUNNER_PLAY, RUNNER_DEAD, RUNNER_OVER, RUNNER_CLEAR };
+void runner_reset(bool attract);
+void runner_update(float dt, struct scope_input in);
+void runner_draw(struct scope_dl *dl);
+int runner_state(void);   /* RUNNER_*: the theme music plays while a game runs */
+
+/* RING DIVER: a 3D tunnel flight through gates (rings with octant blanking) */
+void ring_diver_reset(bool attract);
+void ring_diver_update(float dt, struct scope_input in);
+void ring_diver_draw(struct scope_dl *dl);

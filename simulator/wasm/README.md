@@ -3,12 +3,12 @@
 Two parts of the firmware run in the simulator as WebAssembly, so it shows what the firmware's own code produces, not a JavaScript copy of it:
 
 - **The C64 emulator** ([firmware/common/c64](../../firmware/common/c64/README.md): c64.c and cpu6502.c) plays `.sid` files in the SID worklet. It is tested against the HVSC; the simulator gets the same results without a second 6502 written in JavaScript.
-- **The picture code** ([firmware/common/scope](../../firmware/common/scope/README.md)): the display list and font, the clock faces, the test pattern and the Sound scene. [js/display.js](../js/display.js) wraps it as the `DisplayList` the remaining JavaScript scenes (games, font, sculpture) draw with, so they go through the firmware's orbit code and font too.
+- **The picture code** ([firmware/common/scope](../../firmware/common/scope/README.md)): the display list and font, the clock faces, the test pattern and the Sound scene. [js/display.js](../js/display.js) wraps it as the `DisplayList` the remaining JavaScript scenes (font, sculpture) draw with, so they go through the firmware's orbit code and font too.
 
 | File | What |
 | --- | --- |
 | [c64-glue.c](c64-glue.c) | The emulator's exports the worklet calls: a file buffer, `load(len, song)`, `play()` (one period of C64 time), `period()`, `clock_hz()`, `pc()`, `mode()`, `strerror_sid()` |
-| [scope-glue.c](scope-glue.c) | The picture code's exports: `dl_begin()`, shapes (`dl_line`, `dl_ellipse`, `dl_text`, `dl_glyph`), the scenes (`scene_digital` …, `scene_sound` after the `snd_*` setters), the font's characters and widths; the orbits come back at `dl_items()`, 16 bytes each (struct scope_orbit) |
+| [scope-glue.c](scope-glue.c) | The picture code's exports: `dl_begin()`, shapes (`dl_line`, `dl_ellipse`, `dl_text`, `dl_glyph`), the scenes (`scene_digital` …, `scene_sound` after the `snd_*` setters), the games (`cg_*` CORE GUARD, `br_*` BEAM RUNNER, `rd_*` RING DIVER: reset, update, then `scene_…` to draw and `sfx_take` for their sound effects), the font's characters and widths; the orbits come back at `dl_items()`, 16 bytes each (struct scope_orbit) |
 | [pack.cjs](pack.cjs) | Packs a .wasm into a script as base64 ([js/c64-wasm.js](../js/c64-wasm.js), [js/scope-wasm.js](../js/scope-wasm.js)), so the page needs no fetch and opens from file:// too |
 | [Makefile](Makefile) | `make` rebuilds both; needs Emscripten (`brew install emscripten`) |
 

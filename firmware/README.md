@@ -12,7 +12,7 @@ The clock itself runs on a Raspberry Pi Pico 2 W (RP2350, Pico SDK, C). The othe
 - [sid-player/](sid-player/README.md): test firmware for the SID board on an nRF52840 (DK or nice!nano, Zephyr): plays `.sid` files copied to it over USB.
 - [common/](common/): code shared between the firmwares and the simulator, which runs it as WebAssembly:
   - [common/c64/](common/c64/README.md): the C64 emulator that plays `.sid` files, in the SID player now and in the controller later.
-  - [common/scope/](common/scope/README.md): the picture: display list (orbits and their DAC codes), font, clock faces, test pattern, Sound scene; the games follow.
+  - [common/scope/](common/scope/README.md): the picture: display list (orbits and their DAC codes), font, clock faces, test pattern, Sound scene and the three games.
 - [spike/](spike/): bring-up experiments for the controller, one folder each, kept as reference (none yet). They will follow the build order in the design doc: square waves, SYNC and blanking first, then DAC stepping.
 
 ## Toolchain

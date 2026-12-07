@@ -1,4 +1,4 @@
-// CORE GUARD, ported from simulator/js/core-guard.js: a turret circles the
+// CORE GUARD, a copy of firmware/common/scope/core_guard.c: a turret circles the
 // core and shoots the rocks that fall in. Eight shield segments protect the core.
 #pragma once
 #include "draw.h"

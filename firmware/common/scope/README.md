@@ -6,7 +6,9 @@ What the clock draws, in plain C: the display list that turns lines, ellipses an
 - the [simulator](../../../simulator/wasm/README.md), compiled to WebAssembly: what it shows is what this code produces;
 - the [ESP32 XY game](../../esp32-xy-game/README.md), later (see the port below).
 
-Single-precision float throughout, because the RP2350 has an FPU for float only (double is software). No platform code: the time, the input and the sound state come in as arguments.
+Each game also plays itself (attract mode) until fire is pressed.
+
+Single-precision float, because the RP2350 has an FPU for float only (double is software). The one exception is RING DIVER's flight distance and the depths of its gates: in float, after a few minutes of flight the near rings would jitter, so those are double (a few additions per frame). No platform code: the time, the input and the sound state come in as arguments.
 
 | File | What |
 | --- | --- |
@@ -14,6 +16,10 @@ Single-precision float throughout, because the RP2350 has an FPU for float only 
 | [dlist.c](dlist.c) | Display list: shapes to DAC codes (DAC8812 sizes, MCP4922 centre, mux, octant mask, repeats); the font (with the German and French accented letters built from a base letter and an accent); UTF-8; a small PRNG |
 | [clock.c](clock.c) | The digital and the analog face, the test pattern |
 | [sound.c](sound.c) | The Sound scene: the SID's voices, waveform and spectrum, drawn from the registers the firmware wrote and an envelope model |
+| [game.h](game.h), [sfx.c](sfx.c) | What the games share: the input (left, right, fire) and the queue of sound effects for the SID driver |
+| [core_guard.c](core_guard.c) | CORE GUARD: a turret circles the core and shoots the rocks that fall in; eight shield segments |
+| [runner.c](runner.c), [runner_levels.c](runner_levels.c) | BEAM RUNNER, a jump and run; its levels are ASCII maps, easy to edit |
+| [ring_diver.c](ring_diver.c) | RING DIVER, a 3D tunnel flight: every ring one orbit, the gates rings with octant blanking, the 8 lanes the 8 octants |
 
 ## Using it
 
@@ -33,13 +39,30 @@ target_sources(app PRIVATE ${SCOPE_SRC})
 target_include_directories(app PRIVATE ${SCOPE_DIR})
 ```
 
+A game, every frame (#include "game.h"):
+
+```c
+core_guard_update(dt, (struct scope_input){ left, right, fire });   // dt at most 0.05 s
+core_guard_draw(&dl);
+for (int e; (e = scope_sfx_take()) >= 0;) sound_effect(e);         // enum scope_sfx
+```
+
+The same for `runner_*` and `ring_diver_*`. `*_reset(true)` starts the attract mode, which plays itself until fire. Seed the random numbers once at start (`scope_srand`). `runner_state()` tells when a game is on (the simulator plays BEAM RUNNER's theme then).
+
 `dl.bright` scales the repeats of the shapes that follow (the Sound scene draws a digi's trace at 0.35 under the waveform). An orbit's `path_len` is for the simulator's renderer; the firmware doesn't need it.
 
 ## Checks
 
-`make check` compiles everything with `-Wdouble-promotion -Werror` (a stray double constant would make the Pico compute in software), then runs [simulator/tools/port-check.js](../../../simulator/tools/port-check.js). That compares this code, as the simulator's WebAssembly, with the scenes as they were in JavaScript (taken from git), orbit by orbit, for every glyph, random lines and ellipses, 600 times of day on both faces, the test pattern and 300 SID states. Rebuild the WebAssembly first (`make` in [simulator/wasm](../../../simulator/wasm/)).
+`make check` compiles everything with `-Wdouble-promotion -Werror` (a stray double constant would make the Pico compute in software), then runs [simulator/tools/port-check.js](../../../simulator/tools/port-check.js). That compares this code, as the simulator's WebAssembly, with the scenes as they were in JavaScript (taken from git), orbit by orbit, for every glyph, random lines and ellipses, 600 times of day on both faces, the test pattern and 300 SID states. Each game runs 60 times for 40 s, in play and in attract mode, with a scripted player and with fixed and varying frame times, and is compared frame by frame, sound effects included. The JavaScript version gets its random numbers from a second copy of the C generator, so both sides see the same rocks and gates. Rebuild the WebAssembly first (`make` in [simulator/wasm](../../../simulator/wasm/)).
 
-Last run: 127,631 orbits, all alike. 1,955 differ by one DAC step, where a value sits on a rounding edge (float here, double in JavaScript). 24 are samples of the Sound scene's waveform that fall exactly on a saw or pulse edge: the waveform covers two periods of the lowest voice, so samples 32 and 64 sit on the edge, and float and double can land on either side.
+Last run (8.5 million orbits): the scenes alike apart from one-DAC-step rounding (float here, double in JavaScript) and 24 samples of the Sound scene's waveform that fall exactly on a saw or pulse edge (it covers two periods of the lowest voice, so samples 32 and 64 sit on the edge). All 180 game runs stay alike for the whole 40 s, with 3 single-frame differences where something crosses an edge a frame apart. Animations that follow the game time (CORE GUARD's pulsing core, BEAM RUNNER's spinning rings) drift a few DAC steps over half a minute, as float and double add up the time differently; the check allows that.
+
+Where float and double fall on different sides of an exact value, the port keeps the JavaScript's behaviour:
+
+- BEAM RUNNER's attract mode counts its jumps in frames (held 21 frames, the next after 25), not in 1/60 s steps that land exactly on 0.05 and 0.
+- The check steps 0.0201 s per frame, not 0.02: CORE GUARD's first rock comes after exactly 0.8 s, which 0.02 steps reach on the dot.
+
+Two habits of the JavaScript came along unchanged: in attract mode BEAM RUNNER still queues its die and level-clear sounds, and RING DIVER its crash, because the state has already changed when the sound is queued.
 
 ## The port from the simulator
 
@@ -50,9 +73,9 @@ The simulator's scenes started out in JavaScript. They move here one by one; the
 | Display list, font | done |
 | Digital and analog clock faces, test pattern | done (the "time not set" texts from the ESP32 port came along) |
 | Sound scene (SID visualisation) | done |
-| CORE GUARD | to do |
-| BEAM RUNNER | to do |
-| RING DIVER (3D tunnel) | to do |
+| CORE GUARD | done |
+| BEAM RUNNER | done |
+| RING DIVER (3D tunnel) | done |
 | ESP32 XY game: use this code instead of its C++ copies (src/clock.cpp, the games, src/font.h), turning orbits into DAC points | to do |
 
 The simulator's font and sculpture scenes stay in JavaScript (they are tools for the simulator, not clock features) but draw through this display list and font.

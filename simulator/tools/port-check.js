@@ -29,36 +29,61 @@ const audio = { on: true, viz: null, info: null };
 const OLD = new Function('S', 'audio', git('display.js') + git('scenes.js') +
   '\nreturn { DisplayList, sceneDigital, sceneAnalog, sceneTest, sceneSound, FONT };')(S, audio);
 // New: the WebAssembly through the simulator's own wrapper
-const NEW = new Function('S', 'audio', 'SCOPE_WASM', here('display.js') + here('scenes.js') +
-  '\nreturn { DisplayList, sceneDigital, sceneAnalog, sceneTest, sceneSound, scopeReady, fontChars, get SW() { return SW; } };')(
+const NEW = new Function('S', 'audio', 'SCOPE_WASM', here('display.js') + here('scenes.js') + here('core-guard.js') + here('runner.js') + here('ring-diver.js') +
+  '\nreturn { DisplayList, sceneDigital, sceneAnalog, sceneTest, sceneSound, scopeReady, fontChars, game, runner, diver, get SW() { return SW; } };')(
   S, audio, require('../js/scope-wasm.js'));
+
+// Games, old: their JS with Math.random from a second instance of the C generator, so both sides
+// draw the same random numbers as long as they ask in the same order
+const WASM = Buffer.from(require('../js/scope-wasm.js'), 'base64');
+const RNG = new WebAssembly.Instance(new WebAssembly.Module(WASM), {}).exports;
+const oldMath = Object.create(Math, { random: { value: () => RNG.randf_scope() } });
+const OLD_GAMES = new Function('S', 'audio', 'Math', git('display.js') + git('core-guard.js') + git('runner.js') + git('ring-diver.js') +
+  '\nreturn { DisplayList, game, runner, diver };')(S, audio, oldMath);
 
 // Orbits look the same when only the mux differs on an axis of size 0
 const muxKey = it => it.mux === 0 ? 'C' : it.sy === 0 ? 'Z' : it.sx === 0 ? 'V' : it.mux === 1 ? 'S' : 'N';
-const stats = { cases: 0, orbits: 0, exact: 0, near: 0, edge: 0, bad: 0, countBad: 0 };
+function classify(name, x, y, tol) {
+  const d = Math.max(Math.abs(x.sx - y.sx), Math.abs(x.sy - y.sy), Math.abs(x.px - y.px), Math.abs(x.py - y.py), Math.abs(x.orbits - y.orbits));
+  // A line 0 or 1 DAC step from flat or upright: rising, falling or flat look the same
+  const thin = x.mux !== 0 && y.mux !== 0 && (Math.min(x.sx, y.sx) === 0 && Math.abs(x.sx - y.sx) <= 1 || Math.min(x.sy, y.sy) === 0 && Math.abs(x.sy - y.sy) <= 1);
+  const same = (muxKey(x) === muxKey(y) || thin) && x.mask === y.mask && Math.abs(x.pathLen - y.pathLen) <= 1e-4 * Math.max(1, x.pathLen);
+  if (same && d === 0) return 'exact';
+  if (same && d <= 1) return 'near';
+  if (waveEdge(name, x, y)) return 'edge';
+  if (tol && muxKey(x) === muxKey(y) && x.mask === y.mask && Math.abs(x.orbits - y.orbits) <= 1 &&
+    Math.max(Math.abs(x.sx - y.sx), Math.abs(x.sy - y.sy)) <= 16 && Math.max(Math.abs(x.px - y.px), Math.abs(x.py - y.py)) <= 2) return 'drift';
+  return 'bad';
+}
+const stats = { cases: 0, orbits: 0, exact: 0, near: 0, edge: 0, drift: 0, bad: 0, countBad: 0 };
 // The Sound scene samples its waveform over exactly two periods of the lowest voice, so samples 32 and 64 sit
 // on a saw or pulse edge, where float and double can land on different sides: a waveform segment
 // (same x, y within the waveform's band) that differs only there is counted on its own.
 const WAVE_PY = [Math.round(1.27 / 2 * 4095) - 4, Math.round(1.67 / 2 * 4095) + 4];
 const waveEdge = (name, x, y) => name.startsWith('sound') && x.sx === y.sx && x.px === y.px &&
   [x.py, y.py].every(p => p >= WAVE_PY[0] && p <= WAVE_PY[1]);
-const fails = [];
-function compare(name, a, b) {
+const fails = [], gameLines = [];
+// In the games, animations that follow the game time (a pulsing core, spinning rings) drift a few
+// DAC steps as float and double add up the time differently: same shape, a little off. tol allows that.
+function compare(name, a, b, quiet, tol) {
   stats.cases++;
-  if (a.length !== b.length) { stats.countBad++; fails.push(`${name}: ${a.length} orbits in JS, ${b.length} in C`); return; }
+  let ok = true;
+  if (a.length !== b.length) {
+    stats.countBad++;
+    if (!quiet) fails.push(`${name}: ${a.length} orbits in JS, ${b.length} in C`);
+    return false;
+  }
   for (let i = 0; i < a.length; i++) {
     const x = a[i], y = b[i];
     stats.orbits++;
-    const d = Math.max(Math.abs(x.sx - y.sx), Math.abs(x.sy - y.sy), Math.abs(x.px - y.px), Math.abs(x.py - y.py), Math.abs(x.orbits - y.orbits));
-    const same = muxKey(x) === muxKey(y) && x.mask === y.mask && Math.abs(x.pathLen - y.pathLen) <= 1e-4 * Math.max(1, x.pathLen);
-    if (same && d === 0) stats.exact++;
-    else if (same && d <= 1) stats.near++;
-    else if (waveEdge(name, x, y)) stats.edge++;
+    const k = classify(name, x, y, tol);
+    if (k !== 'bad') stats[k]++;
     else {
-      stats.bad++;
-      if (fails.length < 40) fails.push(`${name} #${i}: JS ${JSON.stringify(pick(x))}\n${' '.repeat(name.length + 6)}C  ${JSON.stringify(pick(y))}`);
+      stats.bad++; ok = false;
+      if (!quiet && fails.length < 40) fails.push(`${name} #${i}: JS ${JSON.stringify(pick(x))}\n${' '.repeat(name.length + 6)}C  ${JSON.stringify(pick(y))}`);
     }
   }
+  return ok;
 }
 const pick = it => ({ mux: it.mux, sx: it.sx, sy: it.sy, px: it.px, py: it.py, mask: it.mask, orbits: it.orbits, pathLen: +it.pathLen.toFixed(5) });
 function both(name, draw, ox = 0, oy = 0) {
@@ -123,8 +148,72 @@ NEW.scopeReady.then(() => {
     both(`sound ${k} (${mode}${audio.viz.digi ? ', digi' : ''})`, (dl, M) => M.sceneSound(dl, .016));
   }
 
+  // Games: runs of play and attract mode with scripted input, compared frame by frame. Float and double
+  // drift apart slowly: when a collision or a timer then fires a frame earlier on one side, the games part
+  // ways for good, so each run counts how long the two stayed alike.
+  // Players: CORE GUARD turns and fires in bursts; BEAM RUNNER mostly runs right and jumps, sometimes holds
+  const players = {
+    cg: (attract, f) => { const r = rnd(); return { left: r < .35, right: r > .65, fire: rnd() < (attract && f < 200 ? .05 : .6) }; },
+    rd: (attract, f) => { const r = rnd(); return { left: r < .3, right: r > .7, fire: rnd() < (attract && f < 400 ? .02 : .3) }; },
+    br: (attract, f) => { const r = rnd(); return { left: r < .15, right: r > .3, fire: rnd() < (attract && f < 300 ? .03 : .45) }; },
+  };
+  const games = [['CORE GUARD', OLD_GAMES.game, NEW.game, players.cg], ['BEAM RUNNER', OLD_GAMES.runner, NEW.runner, players.br],
+    ['RING DIVER', OLD_GAMES.diver, NEW.diver, players.rd]];
+  const evOf = { 'CORE GUARD': [OLD_GAMES.game, NEW.game], 'BEAM RUNNER': [OLD_GAMES.game, NEW.game], 'RING DIVER': [OLD_GAMES.game, NEW.game] };   // the sound queue is game.events
+  for (const [title, og, ng, player] of games) {
+    const [oq, nq] = evOf[title];
+    const runs = 60, secs = 40, lens = [];
+    let alike = 0, frames = 0, evBad = 0, brief = 0;
+    for (let run = 0; run < runs; run++) {
+      const seed = 1 + run * 7919;
+      RNG.srand_scope(seed); NEW.SW.srand_scope(seed);
+      const attract = run % 3 === 0;
+      og.reset(attract); ng.reset(attract); oq.events.length = nq.events.length = 0;
+      // A difference for a frame or two (a rock crosses the edge of the picture a frame earlier) is
+      // brief; one that lasts half a second means the games went separate ways.
+      let inp = { left: false, right: false, fire: false }, hold = 0, f = 0, streak = 0, firstBad = -1, parted = -1;
+      for (; f < secs * 50; f++) {
+        if (--hold <= 0) {   // a player: turns, holds still, fires in bursts
+          inp = player(attract, f);
+          hold = 1 + Math.floor(rnd() * 25);
+        }
+        // Not exactly 0.02: the timers (0.8 s to the first rock …) would hit 0 on the dot, and float and double
+        // land on different sides of it
+        const dt = run % 4 === 1 ? .012 + rnd() * .038 : .0201;
+        og.update(dt, inp); ng.update(dt, inp);
+        const a = new OLD_GAMES.DisplayList(), b = new NEW.DisplayList();
+        og.draw(a); ng.draw(b);
+        frames++;
+        const sameEv = oq.events.join() === nq.events.join();
+        if (!sameEv) evBad++;
+        const ok = compare(`${title} run ${run} frame ${f}`, a.items, b.items, true, true) && sameEv;
+        if (!ok && verbose && streak === 0) {
+          console.log(`  ${title} run ${run} frame ${f} (${(f / 50).toFixed(1)} s) differs` + (sameEv ? '' : `: sounds JS ${oq.events} C ${nq.events}`));
+          const x = a.items, y = b.items;
+          for (let i = 0, shown = 0; i < Math.max(x.length, y.length) && shown < 4; i++)
+            if (x.length !== y.length || classify(title, x[i], y[i], true) === 'bad') {
+              shown++;
+              console.log(`     #${i} JS ${x[i] ? JSON.stringify(pick(x[i])) : '-'}\n         C  ${y[i] ? JSON.stringify(pick(y[i])) : '-'}`);
+            }
+        }
+        oq.events.length = nq.events.length = 0;
+        if (ok) { if (streak) brief++; streak = 0; continue; }
+        if (!streak) firstBad = f;
+        if (++streak >= 25) { parted = firstBad; break; }
+      }
+      if (parted < 0) alike++; else lens.push(parted / 50);
+
+    }
+    lens.sort((x, y) => x - y);
+    const gameLine = `${title}: ${runs} runs of ${secs} s (${frames} frames): ${alike} alike throughout` +
+      (lens.length ? `, ${lens.length} parted after ${lens.map(x => x.toFixed(1)).join(', ')} s` : '') + `; ${brief} brief differences` + (evBad ? `; sound events differed in ${evBad} frames` : '');
+    gameLines.push(gameLine);
+    if (alike < runs * .8 || lens.some(x => x < 3)) fails.push(`${title}: parted too often or too early (a porting mistake?)`);
+  }
+
   console.log(`${stats.cases} cases, ${stats.orbits} orbits: ${stats.exact} the same, ${stats.near} one step off (float rounding), ` +
-    `${stats.edge} waveform samples on an edge, ${stats.bad} different; ${stats.countBad} cases with another number of orbits`);
+    `${stats.edge} waveform samples on an edge, ${stats.drift} game animations drifted, ${stats.bad} different; ${stats.countBad} cases with another number of orbits`);
+  for (const l of gameLines) console.log(l);
   for (const f of fails.slice(0, verbose ? 1e9 : 15)) console.log('  ' + f);
   if (fails.length > 15 && !verbose) console.log(`  … ${fails.length - 15} more (-v)`);
   process.exit(fails.length ? 1 : 0);

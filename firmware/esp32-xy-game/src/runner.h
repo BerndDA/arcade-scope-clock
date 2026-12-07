@@ -1,4 +1,4 @@
-// BEAM RUNNER, ported from simulator/js/runner.js: a jump and run through
+// BEAM RUNNER, a copy of firmware/common/scope/runner.c: a jump and run through
 // levels drawn as ASCII maps. Left/right run, fire jumps (hold for higher).
 #pragma once
 #include "game.h"
