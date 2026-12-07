@@ -1,16 +1,20 @@
 // Host preview: runs the game in attract mode and writes what the scope would
 // show after a number of frames as a PGM image, beam path included (no blanking).
 //   make preview-bin   (or see the Makefile for the compiler line)
-//   build-host/preview 600 out.pgm [test|logo|menu|runner] [z]     z: with Z blanking
+//   build-host/preview 600 out.pgm [test|logo|menu|runner|digital|analog] [z]     z: with Z blanking
 #include "draw.h"
 #include "game.h"
 #include "runner.h"
 #include "logo.h"
 #include "menu.h"
+#include "clock.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+
+// The clock faces show a fixed time: Tuesday 8 December 2026, 10:09:30
+ClockTime clockNow() { return { 2026, 12, 8, 2, 10, 9, 30, 0, true }; }
 
 static DisplayList dl;
 static BeamPoint pts[DisplayList::MAX_OUT];
@@ -21,14 +25,18 @@ int main(int argc, char **argv) {
   const char *out = argc > 2 ? argv[2] : "preview.pgm";
   bool test = argc > 3 && !strcmp(argv[3], "test"), logo = argc > 3 && !strcmp(argv[3], "logo");
   bool showMenu = argc > 3 && !strcmp(argv[3], "menu");
-  Menu menu; menu.sel = 5;   // on BRIGHTNESS, so the value arrows show
-  MenuSettings ms = { 50, 2, 4, false };
+  Menu menu; menu.sel = 4;   // on HOUR, so the value arrows show
+  MenuSettings ms = { 50, 2, 4, false, 10, 9, 8, 12, 2026, false, 0 };
   for (int i = 3; i < argc; i++) if (!strcmp(argv[i], "z")) dl.settle = 3;   // Z blanking on
   srandom(1);
-  bool run = false;
-  for (int i = 3; i < argc; i++) if (!strcmp(argv[i], "runner")) run = true;
-  static Game cg; static Runner rn;
-  Scene &g = run ? (Scene &)rn : (Scene &)cg;
+  bool run = false, digital = false, analog = false;
+  for (int i = 3; i < argc; i++) {
+    if (!strcmp(argv[i], "runner")) run = true;
+    if (!strcmp(argv[i], "digital")) digital = true;
+    if (!strcmp(argv[i], "analog")) analog = true;
+  }
+  static Game cg; static Runner rn; static ClockFace dc(false), ac(true);
+  Scene &g = digital ? (Scene &)dc : analog ? (Scene &)ac : run ? (Scene &)rn : (Scene &)cg;
   g.reset(true);
   int n = 0, maxn = 0;
   for (int f = 0; f < frames; f++) {

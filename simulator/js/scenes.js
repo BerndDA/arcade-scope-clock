@@ -1,4 +1,5 @@
 // Clock faces, test pattern and the Sound scene
+// The two clock faces are ported to firmware/esp32-xy-game/src/clock.cpp: change both.
 'use strict';
 
 // ---------------------------------------------------------------------------

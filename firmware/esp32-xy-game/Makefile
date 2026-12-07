@@ -6,7 +6,7 @@ PIO  ?= pio
 PORT ?=
 CXX  ?= c++
 HOST := build-host
-SRC  := src/game.cpp src/draw.cpp src/runner.cpp src/logo.cpp src/menu.cpp
+SRC  := src/game.cpp src/draw.cpp src/runner.cpp src/logo.cpp src/menu.cpp src/clock.cpp
 DEPS := tools/preview.cpp $(SRC) $(wildcard src/*.h tools/host/*.h)
 
 .PHONY: help build flash monitor run preview gen clean
@@ -16,7 +16,7 @@ help:
 	@echo "make flash      compile and flash (PORT=/dev/cu.usbserial-... to pick the board)"
 	@echo "make monitor    serial monitor: log and keyboard control"
 	@echo "make run        flash, then the monitor"
-	@echo "make preview    host preview images in $(HOST)/: game, runner, test, logo, menu, z"
+	@echo "make preview    host preview images in $(HOST)/: game, runner, digital, analog, test, logo, menu, z"
 	@echo "make gen        regenerate src/font.h and src/levels.h from the simulator"
 	@echo "make clean      remove the build folders"
 
@@ -44,6 +44,10 @@ preview: $(HOST)/preview
 	@$(call TOPNG,game)
 	$(HOST)/preview 600 $(HOST)/runner.pgm runner
 	@$(call TOPNG,runner)
+	$(HOST)/preview 1 $(HOST)/digital.pgm digital
+	@$(call TOPNG,digital)
+	$(HOST)/preview 1 $(HOST)/analog.pgm analog
+	@$(call TOPNG,analog)
 	$(HOST)/preview 1 $(HOST)/test.pgm test
 	@$(call TOPNG,test)
 	$(HOST)/preview 1 $(HOST)/logo.pgm logo

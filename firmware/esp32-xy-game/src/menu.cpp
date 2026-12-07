@@ -1,13 +1,22 @@
 #include "menu.h"
+#include "clock.h"
 #include <stdio.h>
 
 const uint8_t Menu::BRIGHT[NUM_BRIGHT] = { 100, 70, 50, 35, 25, 15 };
 
-enum Kind { GAME, SCREEN, BRIGHTNESS, ZBLANK, PERIOD, FINE };
+enum Kind { GAME, SCREEN, BRIGHTNESS, ZBLANK, PERIOD, FINE, HOUR, MINUTE, DAY, MONTH, YEAR, H12 };
 struct Item { const char *label; Kind kind; int arg; };
 static const Item ITEMS[] = {
   { "CORE GUARD", GAME, 0 },
   { "BEAM RUNNER", GAME, 1 },
+  { "DIGITAL CLOCK", GAME, 2 },
+  { "ANALOG CLOCK", GAME, 3 },
+  { "HOUR", HOUR, 0 },
+  { "MINUTE", MINUTE, 0 },
+  { "DAY", DAY, 0 },
+  { "MONTH", MONTH, 0 },
+  { "YEAR", YEAR, 0 },
+  { "12 HOURS", H12, 0 },
   { "TEST PATTERN", SCREEN, 1 },
   { "DOT TEST", SCREEN, 2 },
   { "LOGO", SCREEN, 3 },
@@ -38,8 +47,26 @@ static bool change(Kind k, int dir, MenuSettings &s) {
       s.periodQ = q; return true;
     }
     case FINE: s.fine = !s.fine; return true;
+    case HOUR: s.hour = (s.hour + dir + 24) % 24; s.timeChanged |= 2; return true;
+    case MINUTE: s.min = (s.min + dir + 60) % 60; s.timeChanged |= 2; return true;
+    case DAY: {
+      int n = daysInMonth(s.mon, s.year);
+      s.day = (s.day - 1 + dir + n) % n + 1; s.timeChanged |= 1; return true;
+    }
+    case MONTH: s.mon = (s.mon - 1 + dir + 12) % 12 + 1; break;
+    case YEAR: {
+      int y = s.year + dir;
+      if (y < 2000 || y > 2099) return false;
+      s.year = y; break;
+    }
+    case H12: s.h12 = !s.h12; return true;
     default: return false;
   }
+  // Month or year: the day may not exist in the new month (31 March to February)
+  int n = daysInMonth(s.mon, s.year);
+  if (s.day > n) s.day = n;
+  s.timeChanged |= 1;
+  return true;
 }
 
 MenuAction Menu::key(MenuKey k, MenuSettings &s) {
@@ -55,6 +82,7 @@ MenuAction Menu::key(MenuKey k, MenuSettings &s) {
       if (change(it.kind, 1, s)) return MA_SETTING;
       if (it.kind == BRIGHTNESS) { s.bright = BRIGHT[NUM_BRIGHT - 1]; return MA_SETTING; }
       if (it.kind == PERIOD) { s.periodQ = PERIOD_MIN; return MA_SETTING; }
+      if (it.kind == YEAR) { s.year = 2000; s.timeChanged |= 1; return MA_SETTING; }
       return MA_NONE;
     case MK_BACK: return MA_CLOSE;
   }
@@ -74,9 +102,14 @@ static void chevron(DisplayList &d, float x, float y, float h, int dir) {
 void Menu::draw(DisplayList &d, const MenuSettings &s) const {
   const float H = .085f, PITCH = .15f, TOP = .58f, LX = -.78f, VX = .2f;
   d.text("MENU", 0, .83f, .13f);
-  for (int i = 0; i < N; i++) {
+  // Scroll so the chosen line is on screen, with a line of context where there is one
+  if (sel < top + 1) top = sel - 1;
+  if (sel > top + VISIBLE - 2) top = sel - VISIBLE + 2;
+  if (top > N - VISIBLE) top = N - VISIBLE;
+  if (top < 0) top = 0;
+  for (int i = top; i < N && i < top + VISIBLE; i++) {
     const Item &it = ITEMS[i];
-    float y = TOP - i * PITCH;
+    float y = TOP - (i - top) * PITCH;
     textLeft(d, it.label, LX, y, H);
     char v[24] = "";
     switch (it.kind) {
@@ -84,6 +117,12 @@ void Menu::draw(DisplayList &d, const MenuSettings &s) const {
       case ZBLANK: snprintf(v, sizeof v, "%s", s.zMode == 0 ? "OFF" : s.zMode == 1 ? "HIGH DARK" : "LOW DARK"); break;
       case PERIOD: snprintf(v, sizeof v, "%.2f US", s.periodQ / 4.0f); break;
       case FINE: snprintf(v, sizeof v, "%s", s.fine ? "ON" : "OFF"); break;
+      case HOUR: snprintf(v, sizeof v, "%02d", s.hour); break;
+      case MINUTE: snprintf(v, sizeof v, "%02d", s.min); break;
+      case DAY: snprintf(v, sizeof v, "%d", s.day); break;
+      case MONTH: snprintf(v, sizeof v, "%d", s.mon); break;
+      case YEAR: snprintf(v, sizeof v, "%d", s.year); break;
+      case H12: snprintf(v, sizeof v, "%s", s.h12 ? "ON" : "OFF"); break;
       default: break;
     }
     if (*v) {
@@ -94,8 +133,15 @@ void Menu::draw(DisplayList &d, const MenuSettings &s) const {
       }
     }
   }
+  // More lines above or below: a small arrowhead on the right
+  const float AX = .85f;
+  if (top > 0) { float xy[] = { AX - .04f, TOP - .02f, AX, TOP + .03f, AX + .04f, TOP - .02f }; d.path(xy, 3); }
+  if (top + VISIBLE < N) {
+    float yb = TOP - (VISIBLE - 1) * PITCH;
+    float xy[] = { AX - .04f, yb + .02f, AX, yb - .03f, AX + .04f, yb + .02f }; d.path(xy, 3);
+  }
   // The cursor: a triangle left of the chosen line
-  float y = TOP - sel * PITCH, x = LX - .07f;
+  float y = TOP - (sel - top) * PITCH, x = LX - .07f;
   float tri[] = { x - .07f, y + .045f, x, y, x - .07f, y - .045f, x - .07f, y + .045f };
   d.path(tri, 4);
   d.text("A SELECT   B BACK", 0, -.86f, .07f);

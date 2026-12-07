@@ -1,6 +1,6 @@
-# Games on an oscilloscope (ESP32, XY mode)
+# Games and clocks on an oscilloscope (ESP32, XY mode)
 
-The simulator's games [CORE GUARD](../../simulator/js/core-guard.js) (a turret defends the core against rocks) and [BEAM RUNNER](../../simulator/js/runner.js) (a jump and run) on a plain two-channel scope in XY mode. It needs nothing but an ESP32 board: the two 8-bit DACs drive the beam.
+The simulator's games [CORE GUARD](../../simulator/js/core-guard.js) (a turret defends the core against rocks) and [BEAM RUNNER](../../simulator/js/runner.js) (a jump and run), and its two [clock faces](../../simulator/js/scenes.js) (digital and analog), on a plain two-channel scope in XY mode. It needs nothing but an ESP32 board: the two 8-bit DACs drive the beam.
 
 It is a stand-in for the clock, not a preview of its picture. The clock draws with an analog circle generator, so its circles are smooth. Here every shape is a row of DAC points (256 × 256 steps). Without blanking you see faint lines where the beam jumps from one shape to the next; the strokes are ordered to keep those jumps short. With the scope's Z input connected, the firmware blanks them (see [Z blanking](#z-blanking)).
 
@@ -61,7 +61,7 @@ The monitor shows a key list and every 5 s the points per frame and how often th
 | --- | --- |
 | d-pad left/right | turn, run |
 | A, B, d-pad up | fire, jump, start a game |
-| Start | next game |
+| Start | next game or clock |
 | Menu or Select | the [menu](#menu) |
 
 Keyboard and buttons work at the same time:
@@ -71,8 +71,9 @@ Keyboard and buttons work at the same time:
 | `a`, left arrow | GPIO32 | turn left, run left |
 | `d`, right arrow | GPIO33 | turn right, run right |
 | space, `w`, up arrow | BOOT, GPIO27 | fire, jump (hold for higher), start a game |
-| `g` | both direction buttons for 1 s | next game |
+| `g` | both direction buttons for 1 s | next game or clock |
 | `m` | | the [menu](#menu) |
+| `@` | | set the [clock](#clock), then enter: `@2026-12-24 18:30`, `@18:30:15`, `@2026-12-24`; `@` alone shows the time |
 | `b` | | show the pad's reports (for debugging) |
 | `t` | | test screens in turn: test pattern, dot test, the case logo, back to the game |
 | `x`, `1`, `2` | | swap X/Y, mirror X, mirror Y |
@@ -81,11 +82,11 @@ Keyboard and buttons work at the same time:
 | `z` | | Z blanking: off, on with high = dark, on with low = dark |
 | `[`, `]` | | fewer/more dark settle points after a jump (default 3) |
 
-The settings (`x` to `]`, `f`, and the brightness) are saved in flash and survive a reset.
+The settings (`x` to `]`, `f`, the brightness and 12 hours) are saved in flash and survive a reset.
 
 A terminal sends key repeats, not key releases, so a key press holds for 160 ms. Holding a key works, with a stutter at the start until key repeat sets in. Buttons are better.
 
-Without input the game plays itself (attract mode), as in the simulator. The game you picked last is saved.
+Without input the game plays itself (attract mode), as in the simulator. The game or clock you picked last is saved, so with a clock picked the ESP32 starts as a clock.
 
 The levels come from the simulator too: `make gen` regenerates them from `simulator/js/runner.js` (and the font, see below).
 
@@ -105,15 +106,26 @@ Menu or Select on the pad (or `m` in the serial monitor) opens a menu on the sco
 | Line | |
 | --- | --- |
 | CORE GUARD, BEAM RUNNER | starts the game at once (Start or a fire button isn't needed) |
+| DIGITAL CLOCK, ANALOG CLOCK | the [clock](#clock) faces |
+| HOUR, MINUTE, DAY, MONTH, YEAR | set the clock. A new hour or minute starts at second 0 |
+| 12 HOURS | the digital face in 12 hours (1 to 12, no AM/PM) |
 | TEST PATTERN, DOT TEST, LOGO | the test screens (as `t`). The menu or Start gets back to a game |
 | BRIGHTNESS | 100, 70, 50, 35, 25, 15. Needs Z blanking: shows "(NO Z)" when it is off |
 | Z BLANKING | off, high = dark, low = dark (as `z`) |
 | POINT TIME | microseconds per point, 0.5 to 8 (as `+`/`-`): longer is brighter and sharper on a slow X amplifier, but flickers more |
 | FINE LINES | as `f`. The menu itself always uses normal lines: with fine ones it would be too many points for a frame |
 
-The menu closes by itself after 30 s without input. Changes are saved when it closes. After it closes the game ignores the buttons until they are released, so the press that picked a game doesn't also fire.
+The list is longer than the screen and scrolls; a small arrowhead on the right shows that there are more lines above or below. The menu closes by itself after 30 s without input. Changes are saved when it closes. After it closes the game ignores the buttons until they are released, so the press that picked a game doesn't also fire.
 
-**How dimming works:** after each pass the beam waits, dark, before it draws the picture again: at 50 the wait is as long as the pass. That needs the Z input, since a beam resting without blanking burns a bright dot; the HM 412's INTENS. knob still dims without it. The picture redraws less often when dimmed: a game frame (about 1,300 points) still comes about 115 times a second at 15, but the menu itself (about 4,000 points) only about 40 times and flickers at the lowest step.
+**How dimming works:** after each pass the beam waits, dark, before it draws the picture again: at 50 the wait is as long as the pass. That needs the Z input, since a beam resting without blanking burns a bright dot; the HM 412's INTENS. knob still dims without it. The picture redraws less often when dimmed: a game frame (about 1,300 points) still comes about 115 times a second at 15, but the menu itself (about 3,300 points) only about 45 times and flickers at the lowest step.
+
+## Clock
+
+![The digital and the analog face, from the host preview](docs/digital.png) ![](docs/analog.png)
+
+The faces are ported from the simulator ([src/clock.cpp](src/clock.cpp) from `sceneDigital` and `sceneAnalog` in [scenes.js](../../simulator/js/scenes.js): change both). The clock's real faces are drawn by the circle generator; here the circles are rows of DAC points, as in the games.
+
+Set the time in the menu (HOUR to YEAR) or with `@` in the serial monitor. The ESP32 keeps it with its own timer, accurate to a few seconds a day. It has no battery and no network time (Wi-Fi would share the radio with the pad's Bluetooth link), so after a power cut the time is gone: the faces count from 00:00 again and say "SET THE TIME IN THE MENU" (analog: "SET TIME") until it is set. A software reset (a crash or the watchdog) may keep it; the EN button and `make flash` don't.
 
 ## How it works
 
@@ -134,6 +146,8 @@ build-host/preview 1 build-host/logo.pgm logo        # the case logo
 build-host/preview 1 build-host/menu.pgm menu        # the menu
 build-host/preview 600 build-host/z.pgm game z       # with Z blanking
 build-host/preview 600 build-host/run.pgm runner     # BEAM RUNNER
+build-host/preview 1 build-host/digital.pgm digital  # the clock faces, at a fixed time
+build-host/preview 1 build-host/analog.pgm analog
 ```
 
 It runs the same game and drawing code and writes the points of one frame as an image, with the jumps between them as faint lines (gone with `z`).

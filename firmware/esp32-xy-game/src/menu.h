@@ -1,5 +1,5 @@
-// The menu on the scope: pick a game or a test screen, set the brightness and
-// the beam. Opened with Menu or Select on the ODROID-GO pad, or m in the
+// The menu on the scope: pick a game, a clock face or a test screen, set the
+// clock, the brightness and the beam. Opened with Menu or Select on the ODROID-GO pad, or m in the
 // serial monitor. Up/down choose a line, left/right change a value, A picks,
 // B goes back. No Arduino code here, so the host preview can draw it too.
 #pragma once
@@ -13,12 +13,15 @@ struct MenuSettings {
   int zMode;     // Z blanking: 0 off, 1 high = dark, 2 low = dark
   int periodQ;   // time per point in quarter microseconds, 2..32
   bool fine;     // fine lines
+  int hour, min, day, mon, year;   // the clock
+  bool h12;      // the digital face in 12 hours
+  int timeChanged;   // set by key(): 1 the date changed, 2 the hour or minute (seconds start at 0)
 };
 
 enum MenuAction {
   MA_NONE,
   MA_CLOSE,     // back to what was on screen
-  MA_GAME,      // play game arg()
+  MA_GAME,      // play game arg() (2, 3: the digital and analog clock)
   MA_SCREEN,    // show test screen arg(): 1 test pattern, 2 dot test, 3 logo
   MA_SETTING,   // a setting changed
 };
@@ -37,7 +40,9 @@ public:
   static const int PERIOD_MIN = 2, PERIOD_MAX = 32;
 
   int sel = 0;
+  static const int VISIBLE = 9;   // lines on screen; the list scrolls
 
 private:
+  mutable int top = 0;   // first line shown: follows sel
   int argVal = 0;
 };

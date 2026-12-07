@@ -1,5 +1,5 @@
-// The simulator's games (CORE GUARD, BEAM RUNNER) on an oscilloscope in XY mode,
-// drawn by an ESP32's two 8-bit DACs.
+// The simulator's games (CORE GUARD, BEAM RUNNER) and clock faces on an
+// oscilloscope in XY mode, drawn by an ESP32's two 8-bit DACs.
 //   GPIO25 (DAC1) = X, GPIO26 (DAC2) = Y, GPIO4 = Z (blanking, optional).
 //   Core 1 does nothing but move the beam: it writes one point per microsecond
 //   with interrupts off. Core 0 runs the game at 50 Hz and hands over a new
@@ -9,6 +9,7 @@
 // (fire), or keys in the serial monitor (see help()).
 #include <Arduino.h>
 #include <Preferences.h>
+#include <sys/time.h>
 #include <soc/gpio_reg.h>
 #include <soc/rtc_io_reg.h>
 #include "draw.h"
@@ -17,6 +18,7 @@
 #include "logo.h"
 #include "pad.h"
 #include "menu.h"
+#include "clock.h"
 
 static const int PIN_LEFT = 32, PIN_RIGHT = 33, PIN_FIRE = 27, PIN_BOOT = 0, PIN_Z = 4;
 static const int SETTLE_DEFAULT = 3;   // dark points after a jump, in µs at the default speed
@@ -106,9 +108,11 @@ void loop() {
 // ---- Core 0: input, game, display list ----
 static Game coreGuard;
 static Runner runner;
-static Scene *const games[] = { &coreGuard, &runner };
-static const char *const gameNames[] = { "CORE GUARD", "BEAM RUNNER" };
-static const int NUM_GAMES = 2;
+static ClockFace digitalClock(false), analogClock(true);
+// The clock faces count as games here: Start and g cycle through them too
+static Scene *const games[] = { &coreGuard, &runner, &digitalClock, &analogClock };
+static const char *const gameNames[] = { "CORE GUARD", "BEAM RUNNER", "DIGITAL CLOCK", "ANALOG CLOCK" };
+static const int NUM_GAMES = 4;
 static volatile int gameIdx = 0, switchTo = -1;   // switchTo: set by a key, done by the game loop
 static bool switchPlay = false;   // with switchTo: start playing at once, not in attract mode
 static DisplayList dl;
@@ -121,11 +125,68 @@ static bool waitRelease = false;  // after the menu the game gets no input until
 
 static Preferences prefs;
 
+// ---- The clock: the system time, kept by the ESP32's timer (no battery, no
+// network: the pad's Bluetooth link stays undisturbed). It counts local time
+// as if it were UTC, so no time zone is needed. Lost when the power goes;
+// a time before 2000 means it wasn't set.
+static const time_t Y2000 = 946684800;
+
+ClockTime clockNow() {
+  struct timeval tv;
+  gettimeofday(&tv, nullptr);
+  time_t sec = tv.tv_sec;
+  struct tm tm;
+  gmtime_r(&sec, &tm);
+  return { tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_wday,
+           tm.tm_hour, tm.tm_min, tm.tm_sec, tv.tv_usec / 1e6f, sec >= Y2000 };
+}
+
+// Days since 1970-01-01 (Howard Hinnant's days_from_civil)
+static long daysFromCivil(int y, int m, int d) {
+  y -= m <= 2;
+  long era = (y >= 0 ? y : y - 399) / 400;
+  unsigned yoe = (unsigned)(y - era * 400);
+  unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+  unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return era * 146097 + (long)doe - 719468;
+}
+
+static void setClock(int year, int mon, int day, int hour, int min, int sec) {
+  if (day > daysInMonth(mon, year)) day = daysInMonth(mon, year);
+  struct timeval tv = { (time_t)(daysFromCivil(year, mon, day) * 86400L + hour * 3600L + min * 60L + sec), 0 };
+  settimeofday(&tv, nullptr);
+}
+
+static void printClock() {
+  ClockTime t = clockNow();
+  if (t.set) Serial.printf("time %d-%02d-%02d %02d:%02d:%02d\n", t.year, t.mon, t.day, t.hour, t.min, t.sec);
+  else Serial.println("time not set: @2026-12-24 18:30 or @18:30 sets it");
+}
+
+// @ in the serial monitor: @YYYY-MM-DD HH:MM[:SS], @HH:MM[:SS], @YYYY-MM-DD, @ alone shows it
+static void clockCommand(const char *s) {
+  ClockTime t = clockNow();
+  if (!t.set) { t.year = 2026; t.mon = 1; t.day = 1; }
+  int y, mo, d, h, mi, sec = 0, n;
+  if (strchr(s, '-')) {
+    n = sscanf(s, "%d-%d-%d %d:%d:%d", &y, &mo, &d, &h, &mi, &sec);
+    if (n < 3 || n == 4 || y < 2000 || y > 2099 || mo < 1 || mo > 12 || d < 1 || d > daysInMonth(mo, y)) { Serial.println("? @2026-12-24 18:30"); return; }
+    if (n == 3) { h = t.hour; mi = t.min; sec = t.sec; }
+  } else if (*s) {
+    n = sscanf(s, "%d:%d:%d", &h, &mi, &sec);
+    if (n < 2) { Serial.println("? @18:30 or @18:30:15"); return; }
+    y = t.year; mo = t.mon; d = t.day;
+  } else { printClock(); return; }
+  if (h < 0 || h > 23 || mi < 0 || mi > 59 || sec < 0 || sec > 59) { Serial.println("? hours 0-23, minutes and seconds 0-59"); return; }
+  setClock(y, mo, d, h, mi, sec);
+  printClock();
+}
+
 static void saveSettings() {
   prefs.putUChar("z", zMode); prefs.putUChar("settle", settle);
   prefs.putBool("swap", swapXY); prefs.putUShort("flip", flipMask);
   prefs.putUInt("period", periodCycles); prefs.putBool("greedy", greedyOrder); prefs.putUChar("game", gameIdx);
-  prefs.putBool("fine", fine); prefs.putUChar("bright", brightPct);
+  prefs.putBool("fine", fine); prefs.putUChar("bright", brightPct); prefs.putBool("h12", clockH12);
 }
 
 static void loadSettings() {
@@ -133,7 +194,7 @@ static void loadSettings() {
   zMode = prefs.getUChar("z", 0) % 3; settle = prefs.getUChar("settle", SETTLE_DEFAULT);
   swapXY = prefs.getBool("swap", false); flipMask = prefs.getUShort("flip", 0);
   periodCycles = prefs.getUInt("period", CPU_MHZ); greedyOrder = prefs.getBool("greedy", false);
-  fine = prefs.getBool("fine", false);
+  fine = prefs.getBool("fine", false); clockH12 = prefs.getBool("h12", false);
   brightPct = Menu::BRIGHT[Menu::brightStep(prefs.getUChar("bright", 100))];
   gameIdx = prefs.getUChar("game", 0) % NUM_GAMES;
 }
@@ -144,7 +205,7 @@ static void printZ() {
 }
 
 static void help() {
-  Serial.println("\nGames on the scope (CORE GUARD, BEAM RUNNER). Keys:");
+  Serial.println("\nGames and clocks on the scope (CORE GUARD, BEAM RUNNER, DIGITAL CLOCK, ANALOG CLOCK). Keys:");
   Serial.println("  a / left arrow    turn left       d / right arrow  turn right");
   Serial.println("  space / up arrow  fire, jump, start   t  test pattern, dot test, logo, game");
   Serial.println("  x  swap X and Y   1  mirror X     2  mirror Y");
@@ -154,7 +215,8 @@ static void help() {
   Serial.println("  f  fine lines on/off (points closer together, smoother, a little more flicker)");
   Serial.println("  o  stroke order: as drawn (steady) or nearest first (shorter jumps)");
   Serial.println("  Settings are saved.");
-  Serial.println("  g  next game (or hold both direction buttons for 1 s, or Start on the pad)");
+  Serial.println("  g  next game or clock (or hold both direction buttons for 1 s, or Start on the pad)");
+  Serial.println("  @  set the clock, then enter: @2026-12-24 18:30, @18:30:15 or @2026-12-24; @ alone shows it");
   Serial.println("  b  show the ODROID-GO pad's reports");
   Serial.println("  m  menu on the scope (Menu or Select on the pad): w/s or arrows choose,");
   Serial.println("     a/d change, space or enter picks, m or q goes back");
@@ -162,7 +224,10 @@ static void help() {
 }
 
 static MenuSettings menuSettings() {
-  return { brightPct, zMode, (int)(periodCycles / (CPU_MHZ / 4)), fine };
+  ClockTime t = clockNow();
+  if (!t.set) { t.year = 2026; t.mon = 1; t.day = 1; }   // a sensible start for setting the date
+  return { brightPct, zMode, (int)(periodCycles / (CPU_MHZ / 4)), fine,
+           t.hour, t.min, t.day, t.mon, t.year, clockH12, 0 };
 }
 
 static void openMenu() { menuOpen = true; menuT = millis(); Serial.println("menu"); }
@@ -178,6 +243,12 @@ static void menuKey(MenuKey k) {
   switch (menu.key(k, s)) {
     case MA_SETTING:
       brightPct = s.bright; zMode = s.zMode; periodCycles = s.periodQ * (CPU_MHZ / 4); fine = s.fine;
+      clockH12 = s.h12;
+      if (s.timeChanged) {   // a new hour or minute starts at second 0
+        setClock(s.year, s.mon, s.day, s.hour, s.min, s.timeChanged & 2 ? 0 : clockNow().sec);
+        printClock();
+        break;
+      }
       menuDirty = true;
       Serial.printf("brightness %d%s, %.2f us per point, fine lines %s, ", brightPct, zMode ? "" : " (needs Z)",
                     periodCycles / (float)CPU_MHZ, fine ? "on" : "off");
@@ -206,6 +277,15 @@ static bool menuChar(char c) {
 static void key(char c) {
   static int esc = 0;
   uint32_t now = millis(), hold = now + 160;
+  static char line[32];
+  static int lineLen = -1;   // -1: not typing an @ command
+  if (lineLen >= 0) {        // the @ command: echoed, ends with enter
+    if (c == '\r' || c == '\n') { Serial.println(); line[lineLen] = 0; lineLen = -1; clockCommand(line); }
+    else if ((c == 8 || c == 127) && lineLen > 0) { lineLen--; Serial.print("\b \b"); }
+    else if (c >= ' ' && lineLen < (int)sizeof line - 1) { line[lineLen++] = c; Serial.print(c); }
+    return;
+  }
+  if (c == '@') { lineLen = 0; Serial.print('@'); return; }
   if (esc == 1) { esc = c == '[' ? 2 : 0; return; }
   if (esc == 2) {
     esc = 0;
