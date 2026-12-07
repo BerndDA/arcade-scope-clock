@@ -1,6 +1,6 @@
 {
  "title": "Z input test: grey levels and speed (firmware/esp32-z-test)",
- "subtitle": "Y-t mode, external trigger. Z input on the back panel: centre pin to GPIO25, shell to GND.",
+ "subtitle": "Y-t mode, external trigger. Z input on the back: centre pin to GPIO27 (on/off, key d) or a buffer on GPIO25 (grey). Plain cables for Z and trigger.",
  "state": {
   "horExt": false,
   "monoDual": false,
@@ -8,7 +8,7 @@
   "ampl1": "0,5 V",
   "trigMode": "ext",
   "slope": false,
-  "level": "AT",
+  "level": 60,
   "timebase": "20 µs",
   "variable": "cal",
   "intens": 0
@@ -25,7 +25,7 @@
   },
   {
    "control": "ampl1",
-   "text": "0,5 V/cm, centre knob at C. The lines then lie 0.94 mm apart and almost touch.",
+   "text": "0,5 V/cm, centre knob at C (with a 10:1 probe: 50 mV/cm). The lines then lie 0.94 mm apart and almost touch.",
    "badge": -40
   },
   {
@@ -38,7 +38,7 @@
   },
   {
    "control": "trigExt",
-   "text": "TRIG. EXT.: ESP32 GPIO4, a 2 µs pulse at the start of every line."
+   "text": "TRIG. EXT.: ESP32 GPIO4, a 2 µs pulse at the start of every line. A plain cable or a probe at 1×: through 10:1 the pulse is too small."
   },
   {
    "control": "trigMode",
@@ -50,7 +50,7 @@
   },
   {
    "control": "level",
-   "text": "LEVEL at AT. If the lines jitter sideways, turn it off AT until they stand still."
+   "text": "LEVEL off AT, at about 2 o'clock: the picture stands still. At AT the time base runs freely and the lines wander."
   },
   {
    "control": "timebase",

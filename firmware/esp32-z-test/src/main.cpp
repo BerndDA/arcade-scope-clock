@@ -11,7 +11,7 @@
 #include <soc/gpio_reg.h>
 #include <soc/rtc_io_reg.h>
 
-static const int PIN_TRIG = 4, CPU_MHZ = 240;
+static const int PIN_TRIG = 4, PIN_ZD = 27, CPU_MHZ = 240;   // PIN_ZD: Z as on/off (key d)
 static const int PIX = 200;     // pixels per line, 1 us each
 static const int LINES = 48;    // lines per picture, top to bottom
 static const int Y_TOP = 220, Y_BOTTOM = 40;   // DAC codes of the first and the last line
@@ -21,6 +21,9 @@ static uint8_t pics[2][LINES][PIX];
 static volatile int shown = 0, ready = -1;   // ready: the next picture, -1 = none
 static volatile int gapUs = 40;              // dark time after a line: the sweep's retrace and hold-off
 static volatile bool invertZ = false;        // true: high is dark
+static volatile bool digitalZ = false;       // also drive PIN_ZD: high from level 128 up (low = dark)
+static volatile bool fineSpeed = false;      // key 5: on/off stripes on PIN_ZD, timed to the cycle
+static const uint32_t FINE_HALF[8] = { 30, 45, 60, 90, 120, 180, 240, 480 };   // cycles: 0.125 .. 2 us
 static volatile uint32_t frames = 0;
 static uint32_t dac1Base, dac2Base;
 
@@ -39,19 +42,38 @@ void loop() {
   for (int l = 0; l < LINES; l++) {
     portDISABLE_INTERRUPTS();
     setZ(dark);
+    bool dz = digitalZ;
+    if (dz) REG_WRITE(invertZ ? GPIO_OUT_W1TS_REG : GPIO_OUT_W1TC_REG, 1u << PIN_ZD);
     setY(Y_TOP - (Y_TOP - Y_BOTTOM) * l / (LINES - 1));
     uint32_t t = ccount() + 10 * CPU_MHZ;     // Y settles, then the trigger pulse starts the sweep
     wait(t);
     REG_WRITE(GPIO_OUT_W1TS_REG, 1u << PIN_TRIG);
     t += 2 * CPU_MHZ; wait(t);
     REG_WRITE(GPIO_OUT_W1TC_REG, 1u << PIN_TRIG);
+    if (fineSpeed) {   // stripes straight on the pin, no DAC (too slow for these)
+      uint32_t h = FINE_HALF[l * 8 / LINES], end = t + PIX * CPU_MHZ;
+      bool on = true;
+      while ((int32_t)(end - t) > 0) {
+        REG_WRITE((on != invertZ) ? GPIO_OUT_W1TS_REG : GPIO_OUT_W1TC_REG, 1u << PIN_ZD);
+        on = !on; t += h; wait(t);
+      }
+      REG_WRITE(invertZ ? GPIO_OUT_W1TS_REG : GPIO_OUT_W1TC_REG, 1u << PIN_ZD);
+      portENABLE_INTERRUPTS();
+      wait(ccount() + gap);
+      continue;
+    }
     int last = -1;
     for (int x = 0; x < PIX; x++) {
       int z = invertZ ? 255 - pic[l][x] : pic[l][x];
-      if (z != last) { setZ(z); last = z; }   // a register write only when the level changes
+      if (z != last) {                          // register writes only when the level changes
+        setZ(z);
+        if (dz && (z >= 128) != (last >= 128)) REG_WRITE(z >= 128 ? GPIO_OUT_W1TS_REG : GPIO_OUT_W1TC_REG, 1u << PIN_ZD);
+        last = z;
+      }
       t += pix; wait(t);
     }
     setZ(dark);
+    if (dz) REG_WRITE(invertZ ? GPIO_OUT_W1TS_REG : GPIO_OUT_W1TC_REG, 1u << PIN_ZD);
     portENABLE_INTERRUPTS();
     wait(ccount() + gap);
   }
@@ -104,8 +126,10 @@ static void show(int which) {
 static void help() {
   Serial.println("\nZ input test (Y-t mode, 20 us/cm, external trigger on GPIO4). Keys:");
   Serial.println("  1  grey wedge      2  ramp      3  speed test      4  shaded ball");
+  Serial.println("  5  fine speed test: stripes of 0.125 to 2 us, on/off on GPIO27 only");
   Serial.println("  i  invert Z (for a scope where high is dark)");
-  Serial.println("  [ / ]  shorter / longer dark gap between lines (lines missing: longer)");
+  Serial.println("  d  Z also as on/off on GPIO27, a strong pin (a test: is the DAC too weak for Z?)");
+  Serial.println("  - / +  (or [ / ])  shorter / longer dark gap between lines (lines missing: longer)");
   Serial.println("  ?  this help");
 }
 
@@ -118,10 +142,18 @@ static void keys(void *) {
   for (;;) {
     while (Serial.available()) {
       char c = Serial.read();
-      if (c >= '1' && c <= '4') show(c - '0');
+      if (c >= '1' && c <= '4') { fineSpeed = false; show(c - '0'); }
+      else if (c == '5') {
+        fineSpeed = true;
+        Serial.println("fine speed: on/off stripes on GPIO27, 0.125, 0.19, 0.25, 0.375, 0.5, 0.75, 1, 2 us, top to bottom");
+      }
+      else if (c == 'd' || c == 'D') {
+        digitalZ = !digitalZ;
+        Serial.printf("on/off Z on GPIO%d %s\n", PIN_ZD, digitalZ ? "on: move the Z cable there" : "off");
+      }
       else if (c == 'i' || c == 'I') { invertZ = !invertZ; Serial.printf("Z: %s is dark\n", invertZ ? "high" : "low"); }
-      else if (c == '[' && gapUs > 10) { gapUs = gapUs - 10; Serial.printf("gap %d us\n", gapUs); }
-      else if (c == ']' && gapUs < 300) { gapUs = gapUs + 10; Serial.printf("gap %d us\n", gapUs); }
+      else if ((c == '[' || c == '-') && gapUs > 10) { gapUs = gapUs - 10; Serial.printf("gap %d us\n", gapUs); }
+      else if ((c == ']' || c == '+') && gapUs < 300) { gapUs = gapUs + 10; Serial.printf("gap %d us\n", gapUs); }
       else if (c == '?' || c == 'h') help();
     }
     if (millis() - statT >= 5000) {
@@ -136,6 +168,8 @@ static void keys(void *) {
 void setup() {
   pinMode(PIN_TRIG, OUTPUT);
   digitalWrite(PIN_TRIG, LOW);
+  pinMode(PIN_ZD, OUTPUT);
+  digitalWrite(PIN_ZD, LOW);
   // dacWrite powers the DAC pads; after that the loop writes the value field directly
   dacWrite(25, 0); dacWrite(26, 128);
   dac1Base = READ_PERI_REG(RTC_IO_PAD_DAC1_REG) & ~(RTC_IO_PDAC1_DAC << RTC_IO_PDAC1_DAC_S);
