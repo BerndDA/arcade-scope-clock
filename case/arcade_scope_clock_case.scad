@@ -79,7 +79,10 @@ BOSS_D = 8;              // printed posts under the boards (with inserts)
 FOOT_D = 12.5;           // printed base: recesses for stick-on rubber feet
 FOOT_IN = 14;            // acrylic base: rubber bumpers (8 mm x 8 mm, M3 stud 8 mm) through M3 holes in the
                          // floor, flange nut on top; this far in from the inside corners
-ENC_HOLE = 7.3;          // encoder bushing (M7)
+ENC_HOLE = 7.3;          // encoder ALPS EC11E type (push switch): M7 x 0.75 bushing, 7 mm long, so 2 mm
+                         // are left behind the 5 mm wall for the nut (no washer). Ø6 shaft, 20 mm from the
+                         // mounting face: 15 mm out of the wall, 14 mm of it in the knob. Its locating lug
+                         // (8 mm from the axis) has no hole: bend or cut it off
 LED_HOLE = 8.1;          // LED holder Signal-Construct SMQ1089 (5 mm LED): M8 x 0.75, hole 8 +0.2 mm.
                          // Its thread is 7 mm under the collar: 2 mm left behind the 5 mm wall, so
                          // the nut goes on without the washer

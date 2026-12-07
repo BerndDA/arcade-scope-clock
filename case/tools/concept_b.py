@@ -579,10 +579,17 @@ if pico_usb.x - BASE_X0 < 12 and not ACR:
     text("USB", (BASE_X0 - 0.05, pico_usb.y, pz + 9), 4.0, M["silk"], rot=(math.radians(90), 0, math.radians(-90)), bold=True, depth=0.15)
 
 # front: encoder (on a cable to the controller's J2), power LED, name
+# Encoder: ALPS EC11E type with push switch (datasheet drawing): an 11.7 x 12 x 6.3 mm body against the
+# wall's inside, its M7 x 0.75 bushing 7 mm long (2 mm out of the 5 mm wall: the nut, no washer), the
+# Ø6 shaft 20 mm from the mounting face. Pins out of the back, 3.5 mm: A, C, B in a row below, the
+# switch's two above; the cable is soldered to them
 enc = Vector((V["enc_x"], BASE_Y0, FRONT_Z))
-cyl(enc + Vector((0, WALL + 0.01, 0)), enc + Vector((0, WALL + 7, 0)), 6.5, M["steel"])          # body behind the wall
-box(enc.x - 7, enc.y + WALL + 7, enc.z - 7, enc.x + 7, enc.y + WALL + 13, enc.z + 7, M["fr4"])
-cyl(enc + Vector((0, 0.01, 0)), enc + Vector((0, -2, 0)), 5.5, M["nickel"], verts=6)
+box(enc.x - 5.85, enc.y + WALL, enc.z - 6.0, enc.x + 5.85, enc.y + WALL + 6.3, enc.z + 6.0, M["plug"], bevel=0.3, name="encoder_body")
+box(enc.x - 6.0, enc.y + WALL, enc.z - 6.2, enc.x + 6.0, enc.y + WALL + 0.8, enc.z + 6.2, M["steel"], name="encoder_frame")
+ENC_PINS = {"A": (-2.5, -7.0), "C": (0.0, -7.0), "B": (2.5, -7.0), "S1": (-2.5, 7.0), "S2": (2.5, 7.0)}
+for dx, dz in ENC_PINS.values():
+    box(enc.x + dx - 0.4, enc.y + WALL + 1.0, enc.z + dz - 0.15, enc.x + dx + 0.4, enc.y + WALL + 9.8, enc.z + dz + 0.15, M["pin"])
+cyl(enc + Vector((0, 0.01, 0)), enc + Vector((0, -2, 0)), 5.5, M["nickel"], verts=6)             # nut, on the 2 mm of thread
 # knob: aluminium, diamond knurl, 17 mm across and 16 mm long, 6 mm bore with a set screw. Its back is
 # a recess over the encoder's nut, so it sits 1 mm off the wall: a plain 2.5 mm rim (Ø16), the knurled
 # band, a plain 2.5 mm band at the front and a flat front face. No pointer line
@@ -981,10 +988,10 @@ for ps in (pa, pb):
     box(lx - 2.5, lo - 2.5, BOARD_Z + 1.6, hx + 2.5, hi + 2.5, BOARD_Z + 1.6 + 9.5, M["jst"])
 # encoder -> controller J2 (4 wires)
 grab("Power cable (JST XH)")
-for k in range(4):
+for k, pin in enumerate(("A", "B", "S2", "C")):     # A, B, switch, GND (C and the switch's other pin)
     p = pad("controller", "J2", str(k + 1))
     zp = top("controller", p, 1.5) + 0.5
-    e = enc + Vector(((k - 1.5) * 2.5, WALL + 13, -5))
+    e = enc + Vector((ENC_PINS[pin][0], WALL + 9.8, ENC_PINS[pin][1]))
     curve_obj("enc%d" % k, [(e, e + Vector((0, 12, 0)), p + Vector((0, 0, zp - p.z + 20)), p + Vector((0, 0, zp - p.z)))], 0.55,
               M[("yellow", "green", "white", "black")[k]], bezier=True)
 

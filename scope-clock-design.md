@@ -76,7 +76,7 @@ Budget: at a 50 Hz refresh you get about 640 orbits per frame. That's plenty for
 | Part | Qty | Notes |
 | --- | --- | --- |
 | Raspberry Pi Pico 2 W | 1 | RP2350 + Wi-Fi; 3.3 V logic |
-| Rotary encoder with push switch | 1 | Settings; on a 4-wire cable to the front panel |
+| Rotary encoder with push switch | 1 | Settings; on a 4-wire cable to the front panel. ALPS EC11E type: M7 bushing, Ø6 mm shaft 20 mm long ([case/ORDERING.md](case/ORDERING.md)) |
 | 74HCT541 buffer | 2 | 3.3 V GPIO to 5 V logic for the circle generator |
 | 2×10 IDC header + ribbon | 1 | To the circle generator, also brings +5 V |
 | B5819W Schottky diode | 1 | +5 V from the generator into VSYS |
