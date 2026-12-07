@@ -1,0 +1,312 @@
+{
+ "title": "Z input test: grey levels and speed (firmware/esp32-z-test)",
+ "subtitle": "Y-t mode, external trigger. Z input on the back panel: centre pin to GPIO25, shell to GND.",
+ "state": {
+  "horExt": false,
+  "monoDual": false,
+  "coupling1": "DC",
+  "ampl1": "0,5 V",
+  "trigMode": "ext",
+  "slope": false,
+  "level": "AT",
+  "timebase": "20 µs",
+  "variable": "cal",
+  "intens": 0
+ },
+ "steps": [
+  {
+   "control": "bnc1",
+   "text": "Input I is Y: ESP32 GPIO26, ground to GND. Input II stays free."
+  },
+  {
+   "control": "coupling1",
+   "text": "DC.",
+   "badge": -90
+  },
+  {
+   "control": "ampl1",
+   "text": "0,5 V/cm, centre knob at C. The lines then lie 0.94 mm apart and almost touch.",
+   "badge": -40
+  },
+  {
+   "control": "horExt",
+   "text": "Hor.ext. out: Y-t mode, the time base sweeps the beam. (The XY game needs it pressed in.)"
+  },
+  {
+   "control": "monoDual",
+   "text": "Mono/Dual out: channel I only."
+  },
+  {
+   "control": "trigExt",
+   "text": "TRIG. EXT.: ESP32 GPIO4, a 2 µs pulse at the start of every line."
+  },
+  {
+   "control": "trigMode",
+   "text": "Trigger ext."
+  },
+  {
+   "control": "slope",
+   "text": "+/− out: the rising edge."
+  },
+  {
+   "control": "level",
+   "text": "LEVEL at AT. If the lines jitter sideways, turn it off AT until they stand still."
+  },
+  {
+   "control": "timebase",
+   "text": "20 µs/cm, VARIABLE at Cal.: one line of 200 µs is the width of the screen."
+  },
+  {
+   "control": "ypos1",
+   "text": "Y-POS. I: the picture starts about 3 cm too high (the DAC sits around +1.6 V). Centre it."
+  },
+  {
+   "control": "intens",
+   "text": "INTENS. about halfway: the Z input does the rest. Turn it down before the ESP32 stops."
+  },
+  {
+   "control": "screen",
+   "text": "Key 1: 16 grey steps, dark on the left. Count the steps you can tell apart. Key 3 shows the speed: the stripes at the top fade to an even grey where Z is too slow."
+  }
+ ],
+ "screen": {
+  "traces": [
+   {
+    "points": [
+     [
+      -4.6875,
+      -2.25
+     ],
+     [
+      -4.6875,
+      2.25
+     ]
+    ],
+    "width": 46,
+    "color": "#eef7f0"
+   },
+   {
+    "points": [
+     [
+      -4.0625,
+      -2.25
+     ],
+     [
+      -4.0625,
+      2.25
+     ]
+    ],
+    "width": 46,
+    "color": "#dfefe3"
+   },
+   {
+    "points": [
+     [
+      -3.4375,
+      -2.25
+     ],
+     [
+      -3.4375,
+      2.25
+     ]
+    ],
+    "width": 46,
+    "color": "#cfe6d6"
+   },
+   {
+    "points": [
+     [
+      -2.8125,
+      -2.25
+     ],
+     [
+      -2.8125,
+      2.25
+     ]
+    ],
+    "width": 46,
+    "color": "#c0deca"
+   },
+   {
+    "points": [
+     [
+      -2.1875,
+      -2.25
+     ],
+     [
+      -2.1875,
+      2.25
+     ]
+    ],
+    "width": 46,
+    "color": "#b0d6bd"
+   },
+   {
+    "points": [
+     [
+      -1.5625,
+      -2.25
+     ],
+     [
+      -1.5625,
+      2.25
+     ]
+    ],
+    "width": 46,
+    "color": "#a1cdb0"
+   },
+   {
+    "points": [
+     [
+      -0.9375,
+      -2.25
+     ],
+     [
+      -0.9375,
+      2.25
+     ]
+    ],
+    "width": 46,
+    "color": "#91c5a3"
+   },
+   {
+    "points": [
+     [
+      -0.3125,
+      -2.25
+     ],
+     [
+      -0.3125,
+      2.25
+     ]
+    ],
+    "width": 46,
+    "color": "#82bd96"
+   },
+   {
+    "points": [
+     [
+      0.3125,
+      -2.25
+     ],
+     [
+      0.3125,
+      2.25
+     ]
+    ],
+    "width": 46,
+    "color": "#72b48a"
+   },
+   {
+    "points": [
+     [
+      0.9375,
+      -2.25
+     ],
+     [
+      0.9375,
+      2.25
+     ]
+    ],
+    "width": 46,
+    "color": "#63ac7d"
+   },
+   {
+    "points": [
+     [
+      1.5625,
+      -2.25
+     ],
+     [
+      1.5625,
+      2.25
+     ]
+    ],
+    "width": 46,
+    "color": "#53a470"
+   },
+   {
+    "points": [
+     [
+      2.1875,
+      -2.25
+     ],
+     [
+      2.1875,
+      2.25
+     ]
+    ],
+    "width": 46,
+    "color": "#449b63"
+   },
+   {
+    "points": [
+     [
+      2.8125,
+      -2.25
+     ],
+     [
+      2.8125,
+      2.25
+     ]
+    ],
+    "width": 46,
+    "color": "#349356"
+   },
+   {
+    "points": [
+     [
+      3.4375,
+      -2.25
+     ],
+     [
+      3.4375,
+      2.25
+     ]
+    ],
+    "width": 46,
+    "color": "#258b4a"
+   },
+   {
+    "points": [
+     [
+      4.0625,
+      -2.25
+     ],
+     [
+      4.0625,
+      2.25
+     ]
+    ],
+    "width": 46,
+    "color": "#15823d"
+   },
+   {
+    "points": [
+     [
+      4.6875,
+      -2.25
+     ],
+     [
+      4.6875,
+      2.25
+     ]
+    ],
+    "width": 46,
+    "color": "#067a30"
+   }
+  ],
+  "labels": [
+   {
+    "x": -4.4,
+    "y": 2.8,
+    "text": "dark"
+   },
+   {
+    "x": 4.3,
+    "y": 2.8,
+    "text": "bright"
+   }
+  ]
+ }
+}

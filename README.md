@@ -34,6 +34,7 @@ The 3D model [hardware/arcade-scope-clock.glb](hardware/arcade-scope-clock.glb) 
 | [firmware/controller/](firmware/controller/) | Pico 2 W clock firmware (Pico SDK, C): toolchain set up, code not started. Planned: PIO orbit timing and octant blanking, display list, NTP time, UI, gamepad |
 | [firmware/spike/](firmware/spike/) | Bring-up experiments for the controller, one folder each (none yet) |
 | [firmware/esp32-xy-game/](firmware/esp32-xy-game/) | Vector games and the clock faces on any XY scope from an ESP32's two DACs, the stand-in until the clock hardware runs |
+| [firmware/esp32-z-test/](firmware/esp32-z-test/) | Test: grey levels on the scope's Z input, raster lines in Y-t mode |
 | [firmware/odroid-go-gamepad/](firmware/odroid-go-gamepad/) | ODROID-GO as a Bluetooth LE gamepad |
 | [firmware/sid-player/](firmware/sid-player/) | nRF52840 test player for the SID board: plays `.sid` files copied to it over USB |
 | [simulator/](simulator/) | Browser display simulator with the games and the SID emulation (above) |
