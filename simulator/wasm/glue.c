@@ -1,4 +1,4 @@
-// The SID player firmware's C64 emulator (firmware/sid-player/src/c64.c) as
+// The shared C64 emulator (firmware/common/c64/c64.c) as
 // WebAssembly for the simulator. JS copies a .sid file into file_buf(), calls
 // load(), then play() once per period; the emulator calls the imported
 // sid_out() for every SID write (with its cycle) and sid_in() for every read.

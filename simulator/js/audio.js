@@ -24,7 +24,7 @@ async function ensureAudio() {
         node = mainThreadSid(ctx);   // file:// pages may not load worklets: same code on the main thread
       }
       node.connect(ctx.destination);
-      // The C64 emulator (firmware/sid-player's, as WebAssembly) travels as base64 in js/c64-wasm.js:
+      // The C64 emulator (firmware/common/c64, as WebAssembly) travels as base64 in js/c64-wasm.js:
       // that needs no fetch, so it works from file:// too
       const bin = atob(C64_WASM), bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);

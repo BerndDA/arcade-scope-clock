@@ -38,7 +38,7 @@ The nRF Connect SDK v3.4.2 and its toolchain are on the external drive; [env.sh]
 ```sh
 make flash-dk      # build and flash the DK through its J-Link
 make nano          # UF2 for the nice!nano
-make test          # host tests, see below
+make test          # the C64 emulator's host tests (../common/c64)
 ```
 
 Or by hand:
@@ -63,28 +63,8 @@ cp build-nano/zephyr/zephyr.uf2 /Volumes/NICENANO/
 | [src/usb.c](src/usb.c) | USB device: mass storage (plus a serial port on the nice!nano) |
 | [src/player.c](src/player.c) | Player thread: loads a tune into the emulated C64, calls play at the tune's rate, times the SID writes |
 | [src/sid_bus.c](src/sid_bus.c) | The board's bus: 16-bit words into the 595s over SPIM2, then RCLK to latch them and a 1.5 µs CS# pulse; PHI2 from PWM1 off the crystal. Zephyr's SPI driver only sets up the pins: a write through it took 43 µs, so the writes program SPIM directly (8 µs) |
-| [src/c64.c](src/c64.c) | Just enough C64: 64 KB RAM, `$01` banking, a stub KERNAL (IRQ and NMI entry and exit), the VIC's raster counter and raster interrupt, both CIAs' timers A and B, PSID/RSID loading |
-| [src/cpu6502.c](src/cpu6502.c) | NMOS 6502 with the stable undocumented opcodes, one flat switch; c64.c compiles it in, so memory accesses inline |
+| [../common/c64/](../common/c64/README.md) | The C64 emulator (6502, VIC raster, CIAs, PSID/RSID loading), shared with the controller and the simulator: how tunes run, what plays and its tests are described there |
 
-- **Pitch:** PHI2 is 1.000 MHz (16 MHz ÷ 16), but tunes are written for a PAL C64 at 985 kHz or an NTSC one at 1.023 MHz. The frequency registers are rescaled on the way out, so tunes play in the right key. Envelope times are 1.5 % shorter than on a PAL C64, which you can't hear.
-- **Two ways to run a tune.**
-  - *Play calls*, for PSID tunes with a play address: init once, then play at the tune's rate (VBI at 50 or 60 Hz, or its CIA timer), with interrupts off.
-  - *Real time*, for RSID tunes and PSID tunes with play address 0: the C64 runs without pause, init as its main program. Interrupts come from the CIA timers and the raster compare, NMIs from CIA 2, as on the real machine, so main loops, multi-speed raster tricks and NMI sample players work.
+- **Pitch:** PHI2 is 1.000 MHz (16 MHz ÷ 16); the emulator rescales the frequency registers for it.
 - **Timing:** the emulation runs ahead of real time. Each SID write waits until its cycle comes due, so the spacing between writes matches a real C64 (some sounds rely on it). Long gaps are slept, short ones spun.
-- **Idle loops are skipped.** A loop that comes back to the same address with the same registers, without changing memory or touching I/O (`JMP *`, or polling a flag that an interrupt sets), can only end by an interrupt. The emulation jumps straight to the next timer or raster event. That turns most real-time tunes from a full-speed C64 into a few percent of the CPU.
 - **CPU load on the DK:** a typical PSID 5–10 %, an RSID with a main loop about 5 %, NMI sample tunes 25–35 %. The emulator needs about 31 CPU clocks per C64 cycle, so a tune that keeps the 6502 busy all the time (a sample player in its main loop, like Mega Digi) needs about the whole nRF52840, and only just keeps up.
-- **What plays:** PSID tunes, nearly all of HVSC, and most RSID tunes. Not supported:
-  - Tunes that read envelope 3 back: the board is write-only. Oscillator 3 ($D41B) works: the emulator runs its own copy of voice 3's oscillator, cycle by cycle, so players that use it as a timer or random source (speech in Jonah Barrington's Squash, for example) get the right values.
-  - Players timed to the exact cycle, that read the CIA timers at a precise bus cycle or jump into the timer registers. The emulator executes whole instructions, not bus cycles.
-  - BASIC tunes and MUS files are refused.
-- **The simulator uses the same emulator.** [simulator/wasm](../../simulator/wasm) compiles c64.c to WebAssembly with two switches: `C64_RAW_SID` passes the SID writes on unchanged (the simulator's SID runs at the tune's own clock, so no pitch rescaling), `C64_SID_IN` lets reads of the SID go to the simulator's SID model. Without them the firmware builds as before.
-
-## Tests on the Mac
-
-`make test` builds and runs both with the Mac's own compiler:
-
-- `make test-cpu`: Klaus Dormann's 6502 functional test (downloaded on first run), all opcodes and decimal mode.
-- `make test-sid`: 10 s of every 40th tune of a local HVSC copy (`HVSC=~/Downloads/C64Music` by default), on all cores, in about a second. It prints how many passed and lists the failures. A tune passes if it plays notes with some volume, or writes samples to the volume register. A tune still running after 20 s is reported as a hang. `build-host/sid_test -v file.sid` dumps a tune's first SID writes.
-- `make test-rsid`: the same for just the RSID tunes of the sample.
-
-Last run: the CPU test passes. Of 1528 tunes, 1432 of 1433 PSID tunes and 75 of 82 RSID tunes play (13 more are BASIC tunes, refused). Of the 7 RSID failures, Killer 551 and Monophono are cycle-exact sample players; the other five run into a JAM opcode, not looked into yet.

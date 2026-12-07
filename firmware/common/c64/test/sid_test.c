@@ -4,7 +4,7 @@
  *   sid_test file.sid ...      one line per file
  *   sid_test -v file.sid       also dump the first frames' writes
  */
-#include "../src/c64.h"
+#include "../c64.h"
 
 #include <signal.h>
 #include <stdio.h>

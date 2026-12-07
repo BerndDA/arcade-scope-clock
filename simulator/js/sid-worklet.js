@@ -1,5 +1,5 @@
 // SID emulation for the display simulator: SID + PSID loader + the clock's sound driver; the C64
-// itself is the SID player firmware's emulator as WebAssembly (js/c64-wasm.js).
+// itself is the firmware's shared C64 emulator as WebAssembly (js/c64-wasm.js).
 // Normally loaded with audioWorklet.addModule(). Pages opened from file:// may not load worklets;
 // then index.html loads this file as a plain script and runs the same code on the main thread.
 function sidWorklet(sampleRate, AudioWorkletProcessor, registerProcessor) {
@@ -97,8 +97,8 @@ class SID {
   }
 }
 
-// ---------------------------------------------------------------- C64: the SID player firmware's emulator
-// firmware/sid-player/src/c64.c compiled to WebAssembly (js/c64-wasm.js, built in simulator/wasm):
+// ---------------------------------------------------------------- C64: the firmware's shared emulator
+// firmware/common/c64/c64.c compiled to WebAssembly (js/c64-wasm.js, built in simulator/wasm):
 // a cycle-counted 6502 with VIC raster and both CIAs, tested against the HVSC. play() runs one
 // period of C64 time; every SID write comes back through sid_out() with its cycle, and is played
 // at that sample, so digi samples and multi-speed tunes keep their timing.

@@ -1,7 +1,7 @@
-# The firmware's C64 emulator as WebAssembly, packed into js/c64-wasm.js
+# The shared C64 emulator (firmware/common/c64) as WebAssembly, packed into js/c64-wasm.js
 # (base64), so the simulator stays plain files: no fetch, works from file://.
 #   make          needs Emscripten (brew install emscripten)
-SRC = ../../firmware/sid-player/src
+SRC = ../../firmware/common/c64
 OUT = ../js/c64-wasm.js
 
 $(OUT): glue.c $(SRC)/c64.c $(SRC)/c64.h $(SRC)/cpu6502.c $(SRC)/cpu6502.h pack.cjs

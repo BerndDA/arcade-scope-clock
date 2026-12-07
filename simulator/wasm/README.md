@@ -1,8 +1,8 @@
 # The C64 emulator for the simulator
 
-The simulator's SID player runs the C64 emulator from the SID player firmware
-([firmware/sid-player/src/c64.c](../../firmware/sid-player/src/c64.c) and cpu6502.c), compiled to
-WebAssembly. The firmware's emulator is tested against the HVSC; the simulator gets the same results
+The simulator's SID player runs the firmware's shared C64 emulator
+([firmware/common/c64](../../firmware/common/c64/README.md): c64.c and cpu6502.c), compiled to
+WebAssembly. That emulator is tested against the HVSC; the simulator gets the same results
 without a second 6502 written in JavaScript.
 
 | File | What |
@@ -20,4 +20,4 @@ The module imports two functions from the worklet ([js/sid-worklet.js](../js/sid
   comes from the emulator itself, at the exact cycle: the simulator's SID runs behind the emulation, so its
   value would stand still for a whole period.
 
-js/c64-wasm.js is checked in: run `make` again only after changing the firmware's emulator.
+js/c64-wasm.js is checked in: run `make` again after every change to the emulator in firmware/common/c64.

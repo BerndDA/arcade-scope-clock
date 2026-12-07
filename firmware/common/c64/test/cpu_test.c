@@ -2,7 +2,7 @@
  * Runs Klaus Dormann's 6502_functional_test.bin (not in the repo; see
  * README) against cpu6502.c. Passes when the PC sticks at $3469.
  */
-#include "../src/cpu6502.h"
+#include "../cpu6502.h"
 
 #include <stdio.h>
 
