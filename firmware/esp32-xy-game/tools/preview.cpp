@@ -1,11 +1,12 @@
 // Host preview: runs the game in attract mode and writes what the scope would
 // show after a number of frames as a PGM image, beam path included (no blanking).
-//   c++ -O2 -std=c++17 -Itools/host -Isrc -o build-host/preview tools/preview.cpp src/game.cpp src/draw.cpp src/runner.cpp src/logo.cpp
-//   build-host/preview 600 out.pgm [test|logo|runner] [z]     z: with Z blanking
+//   make preview-bin   (or see the Makefile for the compiler line)
+//   build-host/preview 600 out.pgm [test|logo|menu|runner] [z]     z: with Z blanking
 #include "draw.h"
 #include "game.h"
 #include "runner.h"
 #include "logo.h"
+#include "menu.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,6 +20,9 @@ int main(int argc, char **argv) {
   int frames = argc > 1 ? atoi(argv[1]) : 600;
   const char *out = argc > 2 ? argv[2] : "preview.pgm";
   bool test = argc > 3 && !strcmp(argv[3], "test"), logo = argc > 3 && !strcmp(argv[3], "logo");
+  bool showMenu = argc > 3 && !strcmp(argv[3], "menu");
+  Menu menu; menu.sel = 5;   // on BRIGHTNESS, so the value arrows show
+  MenuSettings ms = { 50, 2, 4, false };
   for (int i = 3; i < argc; i++) if (!strcmp(argv[i], "z")) dl.settle = 3;   // Z blanking on
   srandom(1);
   bool run = false;
@@ -34,9 +38,10 @@ int main(int argc, char **argv) {
       dl.line(-1, -1, 1, -1); dl.line(1, -1, 1, 1); dl.line(1, 1, -1, 1); dl.line(-1, 1, -1, -1);
       dl.circle(0, 0, .5f); dl.circle(.75f, .75f, .1f, 0x0F); dl.text("XY TEST", 0, -.75f, .14f);
     } else if (logo) drawLogo(dl);
+    else if (showMenu) menu.draw(dl, ms);
     else g.draw(dl);
     n = dl.finish(pts, DisplayList::MAX_OUT);
-    if (n > maxn) maxn = n;
+    if (dl.points > maxn) maxn = dl.points;
   }
   // The beam: each point is a dot, and the DAC slews to the next one in a
   // straight line, which leaves a faint trace.
@@ -48,7 +53,7 @@ int main(int argc, char **argv) {
     int steps = (int)fmaxf(1, hypotf(x1 - x0, y1 - y0));
     for (int s = 0; s <= steps; s++) {
       int x = (int)(x0 + (x1 - x0) * s / steps), y = (int)(y0 + (y1 - y0) * s / steps);
-      if (x >= 0 && x < 512 && y >= 0 && y < 512) img[y][x] += s == steps ? 1.0f : steps > 3 ? .06f : .3f;
+      if (x >= 0 && x < 512 && y >= 0 && y < 512) img[y][x] += s == steps ? beamCount(pts[i]) : steps > 3 ? .06f : .3f;
     }
   }
   FILE *fp = fopen(out, "wb");
@@ -62,6 +67,6 @@ int main(int argc, char **argv) {
     fputc((int)fminf(255, v * 120), fp);
   }
   fclose(fp);
-  printf("%d points in the last frame (max %d): %.1f ms per pass at 1 us per point\n", n, maxn, n / 1000.0);
+  printf("%d points (%d entries) in the last frame (max %d): %.1f ms per pass at 1 us per point\n", dl.points, n, maxn, dl.points / 1000.0);
   return 0;
 }

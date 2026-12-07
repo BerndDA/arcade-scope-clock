@@ -103,11 +103,15 @@ static const Glyph *glyphOf(char ch) {
   return nullptr;
 }
 
-void DisplayList::text(const char *s, float x, float y, float h) {
-  float sc = h / 2, w = 0;
+float DisplayList::textWidth(const char *s, float h) const {
+  float w = 0;
   for (const char *c = s; *c; c++) { const Glyph *g = glyphOf(*c); w += (g ? g->w : 1) + .5f; }
-  w -= .5f;
-  float gx = x - w * sc / 2, gy = y - h / 2;
+  return *s ? (w - .5f) * h / 2 : 0;
+}
+
+void DisplayList::text(const char *s, float x, float y, float h) {
+  float sc = h / 2;
+  float gx = x - textWidth(s, h) / 2, gy = y - h / 2;
   for (const char *c = s; *c; c++) {
     const Glyph *g = glyphOf(*c);
     if (!g) { gx += 1.5f * sc; continue; }
@@ -125,6 +129,13 @@ int DisplayList::finish(BeamPoint *out, int max) {
   static bool used[MAX_STROKES];
   memset(used, 0, sizeof used);
   int n = 0, bx = 128, by = 128;
+  points = 0;
+  // One entry per point, or more point times on one entry when it repeats
+  auto emit = [&](BeamPoint p, int count) {
+    if (n && (out[n - 1] & 0x1FFFF) == p) out[n - 1] += (BeamPoint)count << BEAM_COUNT_SHIFT;
+    else out[n++] = p | (BeamPoint)count << BEAM_COUNT_SHIFT;
+    points += count;
+  };
   // The pass repeats, so the beam comes to the first stroke from the end of the
   // last one (known up front only in drawing order).
   if (!greedy && nstrokes) { XYPoint e = pts[strokes[nstrokes - 1].start + strokes[nstrokes - 1].len - 1]; bx = e >> 8; by = e & 255; }
@@ -150,13 +161,12 @@ int DisplayList::finish(BeamPoint *out, int max) {
     // A jump of a DAC step or two (strokes that touch) gets none.
     int ns = 0;
     if (done == 0 || bd > 8) ns = settle + (int)(sqrtf((float)bd) / settleStep);
-    if (n + s.len + 2 * dwell + ns > max) break;
+    if (n + s.len + 1 > max) break;
     XYPoint first = pts[s.start];
-    for (int k = 0; k < ns; k++) out[n++] = first | BEAM_DARK;
+    if (ns) emit(first | BEAM_DARK, ns);
     for (int j = 0; j < s.len; j++) {
       XYPoint p = pts[s.start + j];
-      int rep = (j == 0 || j == s.len - 1) ? 1 + dwell : 1;
-      while (rep--) out[n++] = p;
+      emit(p, (j == 0 || j == s.len - 1) ? 1 + dwell : 1);
       bx = p >> 8; by = p & 255;
     }
   }

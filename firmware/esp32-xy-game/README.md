@@ -42,11 +42,13 @@ Check the scope's manual for the level: the ESP32 gives 3.3 V, which is enough f
 
 ## Build and flash
 
-Needs [PlatformIO](https://platformio.org/) (`brew install platformio`).
+Needs [PlatformIO](https://platformio.org/) (`brew install platformio`). The [Makefile](Makefile) wraps the commands; `make` alone lists them.
 
 ```
-pio run -t upload
-pio device monitor
+make run                 # build, flash, then the serial monitor
+make flash               # build and flash only (pio run -t upload)
+make monitor             # pio device monitor
+make flash PORT=/dev/cu.usbserial-0001   # when more than one board is connected
 ```
 
 The monitor shows a key list and every 5 s the points per frame and how often the beam redraws.
@@ -60,6 +62,7 @@ The monitor shows a key list and every 5 s the points per frame and how often th
 | d-pad left/right | turn, run |
 | A, B, d-pad up | fire, jump, start a game |
 | Start | next game |
+| Menu or Select | the [menu](#menu) |
 
 Keyboard and buttons work at the same time:
 
@@ -69,6 +72,7 @@ Keyboard and buttons work at the same time:
 | `d`, right arrow | GPIO33 | turn right, run right |
 | space, `w`, up arrow | BOOT, GPIO27 | fire, jump (hold for higher), start a game |
 | `g` | both direction buttons for 1 s | next game |
+| `m` | | the [menu](#menu) |
 | `b` | | show the pad's reports (for debugging) |
 | `t` | | test screens in turn: test pattern, dot test, the case logo, back to the game |
 | `x`, `1`, `2` | | swap X/Y, mirror X, mirror Y |
@@ -77,30 +81,57 @@ Keyboard and buttons work at the same time:
 | `z` | | Z blanking: off, on with high = dark, on with low = dark |
 | `[`, `]` | | fewer/more dark settle points after a jump (default 3) |
 
-The settings (`x` to `]`, and `f`) are saved in flash and survive a reset.
+The settings (`x` to `]`, `f`, and the brightness) are saved in flash and survive a reset.
 
 A terminal sends key repeats, not key releases, so a key press holds for 160 ms. Holding a key works, with a stutter at the start until key repeat sets in. Buttons are better.
 
 Without input the game plays itself (attract mode), as in the simulator. The game you picked last is saved.
 
-The levels come from the simulator too: `node tools/gen_levels.js > src/levels.h` regenerates them from `simulator/js/runner.js`.
+The levels come from the simulator too: `make gen` regenerates them from `simulator/js/runner.js` (and the font, see below).
+
+## Menu
+
+![The menu, from the host preview](docs/menu.png)
+
+Menu or Select on the pad (or `m` in the serial monitor) opens a menu on the scope. The game waits behind it.
+
+| Pad | Keyboard | |
+| --- | --- | --- |
+| d-pad up/down | `w`/`s`, arrows | choose a line (hold to repeat) |
+| d-pad left/right | `a`/`d`, arrows | change the value |
+| A | space, enter | play the game or show the test screen; on a value: the next step |
+| B, Menu, Select | `m`, `q` | back to what was on screen |
+
+| Line | |
+| --- | --- |
+| CORE GUARD, BEAM RUNNER | starts the game at once (Start or a fire button isn't needed) |
+| TEST PATTERN, DOT TEST, LOGO | the test screens (as `t`). The menu or Start gets back to a game |
+| BRIGHTNESS | 100, 70, 50, 35, 25, 15. Needs Z blanking: shows "(NO Z)" when it is off |
+| Z BLANKING | off, high = dark, low = dark (as `z`) |
+| POINT TIME | microseconds per point, 0.5 to 8 (as `+`/`-`): longer is brighter and sharper on a slow X amplifier, but flickers more |
+| FINE LINES | as `f`. The menu itself always uses normal lines: with fine ones it would be too many points for a frame |
+
+The menu closes by itself after 30 s without input. Changes are saved when it closes. After it closes the game ignores the buttons until they are released, so the press that picked a game doesn't also fire.
+
+**How dimming works:** after each pass the beam waits, dark, before it draws the picture again: at 50 the wait is as long as the pass. That needs the Z input, since a beam resting without blanking burns a bright dot; the HM 412's INTENS. knob still dims without it. The picture redraws less often when dimmed: a game frame (about 1,300 points) still comes about 115 times a second at 15, but the menu itself (about 4,000 points) only about 40 times and flickers at the lowest step.
 
 ## How it works
 
 - **Core 0** reads the input, runs the game at 50 Hz and builds the frame. `DisplayList` turns lines, arcs (with the clock's octant masks) and text into strokes of points 0.012 apart (about 1.5 DAC steps), so every part of the picture gets the same beam time. Each stroke end gets two extra points, which keeps corners sharp. Strokes are ordered greedily: always the nearest stroke end next, drawn backwards if that end is closer.
-- **Core 1** only moves the beam. It writes Z, then X and Y straight into the registers, one point per microsecond timed by the cycle counter, with interrupts off during each pass (an interrupt would leave a bright dot). After each pass it takes the next frame if there is one.
+- **Core 1** only moves the beam. It writes Z, then X and Y straight into the registers, one point per microsecond timed by the cycle counter, with interrupts off (an interrupt would leave a bright dot). After each pass it takes the next frame if there is one.
+- Interrupts get a short window at the start of every jump between strokes, where the beam is dark with Z, and at least every 200 µs. With interrupts off for a whole pass (1 to 6 ms) the Bluetooth link to the pad stalled within seconds: the pad dropped it (supervision timeout) while the ESP32 still thought it was connected. The point after an interrupt keeps its full time.
 - It writes a register only when its value changes. A peripheral write takes several hundred nanoseconds, and the other core waits for the bus meanwhile: with X, Y and Z written at every point, core 1 kept the bus busy without a break, core 0 slowed down hundreds of times and the task watchdog reset the chip.
 - A frame is about 1,000 to 1,300 points, so the beam redraws the picture about 800 times a second. No flicker, and plenty of room for more on screen.
-- The font is the simulator's: `node tools/gen_font.js > src/font.h` regenerates it from `simulator/js/display.js`.
+- The font is the simulator's: `make gen` regenerates it from `simulator/js/display.js` (it has no `<`, `>` or `%`; the menu draws its arrows as lines).
 
 ## Preview on the computer
 
 ```
-mkdir -p build-host
-c++ -O2 -std=c++17 -Itools/host -Isrc -o build-host/preview tools/preview.cpp src/game.cpp src/draw.cpp src/runner.cpp src/logo.cpp
+make preview                                         # all of the below, as PGM and PNG in build-host/
 build-host/preview 600 build-host/frame.pgm          # attract mode after 600 frames (12 s)
 build-host/preview 1 build-host/test.pgm test        # the test pattern
 build-host/preview 1 build-host/logo.pgm logo        # the case logo
+build-host/preview 1 build-host/menu.pgm menu        # the menu
 build-host/preview 600 build-host/z.pgm game z       # with Z blanking
 build-host/preview 600 build-host/run.pgm runner     # BEAM RUNNER
 ```

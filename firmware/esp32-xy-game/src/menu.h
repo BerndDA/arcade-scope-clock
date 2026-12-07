@@ -1,0 +1,43 @@
+// The menu on the scope: pick a game or a test screen, set the brightness and
+// the beam. Opened with Menu or Select on the ODROID-GO pad, or m in the
+// serial monitor. Up/down choose a line, left/right change a value, A picks,
+// B goes back. No Arduino code here, so the host preview can draw it too.
+#pragma once
+#include "draw.h"
+
+enum MenuKey { MK_UP, MK_DOWN, MK_LEFT, MK_RIGHT, MK_OK, MK_BACK };
+
+// The settings the menu shows and changes
+struct MenuSettings {
+  int bright;    // percent, one of Menu::BRIGHT
+  int zMode;     // Z blanking: 0 off, 1 high = dark, 2 low = dark
+  int periodQ;   // time per point in quarter microseconds, 2..32
+  bool fine;     // fine lines
+};
+
+enum MenuAction {
+  MA_NONE,
+  MA_CLOSE,     // back to what was on screen
+  MA_GAME,      // play game arg()
+  MA_SCREEN,    // show test screen arg(): 1 test pattern, 2 dot test, 3 logo
+  MA_SETTING,   // a setting changed
+};
+
+class Menu {
+public:
+  MenuAction key(MenuKey k, MenuSettings &s);
+  int arg() const { return argVal; }
+  void draw(DisplayList &d, const MenuSettings &s) const;
+
+  // Brightness steps. Dimming adds a dark pause after every pass of the beam,
+  // so it needs Z blanking: without it the resting beam would burn a dot.
+  static const int NUM_BRIGHT = 6;
+  static const uint8_t BRIGHT[NUM_BRIGHT];
+  static int brightStep(int pct);   // the nearest step at or above pct
+  static const int PERIOD_MIN = 2, PERIOD_MAX = 32;
+
+  int sel = 0;
+
+private:
+  int argVal = 0;
+};

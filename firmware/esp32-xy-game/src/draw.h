@@ -10,9 +10,13 @@ struct Glyph { char ch; float w; uint8_t n; const GlyphOp *ops; };
 
 // One packed point: X DAC code in the high byte, Y in the low byte.
 typedef uint16_t XYPoint;
-// A point of the finished frame: XYPoint plus BEAM_DARK while the beam jumps.
+// A point of the finished frame: XYPoint, plus BEAM_DARK while the beam jumps,
+// and above that how many point times the beam stays there (settle points,
+// stroke ends and dots are one entry each, not one per point).
 typedef uint32_t BeamPoint;
 static const BeamPoint BEAM_DARK = 1u << 16;
+static const int BEAM_COUNT_SHIFT = 17;
+static inline int beamCount(BeamPoint b) { return (int)(b >> BEAM_COUNT_SHIFT); }
 
 class DisplayList {
 public:
@@ -20,14 +24,17 @@ public:
   void line(float x1, float y1, float x2, float y2);
   void ellipse(float cx, float cy, float rx, float ry, uint8_t mask = 0xFF);
   void circle(float cx, float cy, float r, uint8_t mask = 0xFF) { ellipse(cx, cy, r, r, mask); }
-  void text(const char *s, float x, float y, float h);
+  void text(const char *s, float x, float y, float h);   // centred on x, y
+  float textWidth(const char *s, float h) const;
   // A polyline through n points (xy: x0, y0, x1, y1, ...) as one stroke
   void path(const float *xy, int n);
   // The beam held on one point for n points' time (a bright dot)
   void dot(float x, float y, int n);
-  // Orders the strokes into out[] and returns the number of points.
+  // Orders the strokes into out[] and returns the number of entries;
+  // points says how many point times they take.
   int finish(BeamPoint *out, int max);
-  static const int MAX_OUT = 6000;   // a game frame is about 1300 points
+  static const int MAX_OUT = 6000;   // entries: a game frame is about 1000, the menu 4000
+  int points = 0;
 
   float step = 0.012f;   // point spacing (about 1.5 DAC steps)
   int dwell = 2;         // extra points at the ends of each stroke, sharpens corners

@@ -7,8 +7,8 @@ Turns a Hardkernel ODROID-GO (the ESP32 handheld) into a Bluetooth LE gamepad, "
 | D-pad | X/Y axes (and a hat switch) | `axes[0]`, `axes[1]` | left / right |
 | A | button 1 | `buttons[0]` | fire |
 | B | button 2 | `buttons[1]` | fire |
-| Select, Start | buttons 3, 4 | `buttons[2]`, `buttons[3]` | |
-| Menu, Volume | buttons 5, 6 | `buttons[4]`, `buttons[5]` | |
+| Select, Start | buttons 3, 4 | `buttons[2]`, `buttons[3]` | Select: menu, Start: next game ([ESP32 XY game](../esp32-xy-game/README.md)) |
+| Menu, Volume | buttons 5, 6 | `buttons[4]`, `buttons[5]` | Menu: menu (ESP32 XY game) |
 
 The blue LED blinks while it waits for a connection and stays on once connected. The display stays dark and the speaker silent, which saves the battery. The battery level is reported to the host every 30 s.
 

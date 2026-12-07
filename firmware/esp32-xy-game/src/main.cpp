@@ -4,8 +4,9 @@
 //   Core 1 does nothing but move the beam: it writes one point per microsecond
 //   with interrupts off. Core 0 runs the game at 50 Hz and hands over a new
 //   point list per frame.
-// Controls: buttons to GND on GPIO32 (left), GPIO33 (right), BOOT or GPIO27 (fire),
-// or keys in the serial monitor (see help()).
+// Controls: the ODROID-GO pad over Bluetooth (Menu or Select opens the menu on
+// the scope), buttons to GND on GPIO32 (left), GPIO33 (right), BOOT or GPIO27
+// (fire), or keys in the serial monitor (see help()).
 #include <Arduino.h>
 #include <Preferences.h>
 #include <soc/gpio_reg.h>
@@ -15,14 +16,16 @@
 #include "runner.h"
 #include "logo.h"
 #include "pad.h"
+#include "menu.h"
 
 static const int PIN_LEFT = 32, PIN_RIGHT = 33, PIN_FIRE = 27, PIN_BOOT = 0, PIN_Z = 4;
 static const int SETTLE_DEFAULT = 3;   // dark points after a jump, in µs at the default speed
 static const int CPU_MHZ = 240;
+static const uint32_t WINDOW_CYCLES = 200 * CPU_MHZ;   // interrupts get a window at least this often
 
 // ---- Hand-over between the game (core 0) and the beam (core 1) ----
 static BeamPoint frames[2][DisplayList::MAX_OUT];
-static volatile int frameLen[2];
+static volatile int frameLen[2];   // entries (BeamPoint)
 static volatile int shown = 0, ready = -1;   // ready: the next frame, -1 = none
 static volatile uint32_t periodCycles = CPU_MHZ;   // per point, 1 µs
 static volatile uint16_t flipMask = 0;            // XOR on the packed point: inverts axes
@@ -31,6 +34,7 @@ static volatile bool swapXY = false;
 static volatile int zMode = 0;
 static volatile int settle = SETTLE_DEFAULT;
 static volatile bool greedyOrder = false;
+static volatile int brightPct = 100;   // below 100: a dark pause after each pass (needs Z)
 static volatile bool fine = false;   // fine lines: a point at every DAC step instead of every 1.5
 static const float NORMAL_STEP = .012f, FINE_STEP = 1 / 120.0f;   // 120 DAC steps per unit
 static volatile uint32_t passes = 0;
@@ -53,15 +57,19 @@ void loop() {
   if (n == 0) { if (z) REG_WRITE(zDark, 1u << PIN_Z); delay(1); return; }
   uint16_t flip = flipMask; bool swap = swapXY; uint32_t per = periodCycles;
   portDISABLE_INTERRUPTS();   // an interrupt would leave a bright dot
-  uint32_t next = ccount();
+  uint32_t start = ccount(), next = start, lastWindow = next;
   // Peripheral writes are slow (several hundred ns each) and the other core
   // waits for the bus while one is under way: with a write for X, Y and Z at
   // every point, core 1 kept the bus busy all the time and core 0 crawled.
   // So write a register only when its value changes.
   int lastX = -1, lastY = -1; bool lastDark = true;   // the pass starts dark
+  bool prevDark = false;
   for (int i = 0; i < n; i++) {
     BeamPoint b = p[i];
     bool dark = b & BEAM_DARK;
+    uint32_t count = beamCount(b);   // point times on this point
+    bool jumpStart = dark && !prevDark;
+    prevDark = dark;
     // Z first, so the beam is already dark while the DACs jump
     if (z && dark != lastDark) { REG_WRITE(dark ? zDark : zLit, 1u << PIN_Z); lastDark = dark; }
     uint16_t v = (uint16_t)b ^ flip;
@@ -69,11 +77,29 @@ void loop() {
     int x = v >> 8, y = v & 255;
     if (x != lastX) { WRITE_PERI_REG(RTC_IO_PAD_DAC1_REG, dac1Base | (uint32_t)x << RTC_IO_PDAC1_DAC_S); lastX = x; }
     if (y != lastY) { WRITE_PERI_REG(RTC_IO_PAD_DAC2_REG, dac2Base | (uint32_t)y << RTC_IO_PDAC2_DAC_S); lastY = y; }
-    next += per;
+    // Interrupts may run for a moment at the start of each jump (dark with Z),
+    // and at least every 200 us. With them off for a whole pass (1 to 6 ms)
+    // the Bluetooth link to the pad stalled within seconds.
+    if (jumpStart || next - lastWindow > WINDOW_CYCLES) {
+      portENABLE_INTERRUPTS();
+      asm volatile("rsync\n nop\n nop");   // a pending interrupt is taken here
+      portDISABLE_INTERRUPTS();
+      uint32_t c = ccount();
+      if ((int32_t)(c - next) > 0) next = c;   // the point after an interrupt keeps its full time
+      lastWindow = next;
+    }
+    next += per * count;
     while ((int32_t)(ccount() - next) < 0) {}
   }
   if (z) REG_WRITE(zDark, 1u << PIN_Z);   // dark between passes, until the next first point
   portENABLE_INTERRUPTS();
+  // Dimmer: the beam stays dark for a while after each pass. Only with Z
+  // blanking: without it the resting beam would burn a bright dot.
+  int b = brightPct;
+  if (z && b < 100) {
+    uint32_t pause = (uint32_t)((uint64_t)(next - start) * (100 - b) / b), t0 = ccount();
+    while (ccount() - t0 < pause) {}
+  }
   passes = passes + 1;   // only this core writes it
 }
 
@@ -84,9 +110,14 @@ static Scene *const games[] = { &coreGuard, &runner };
 static const char *const gameNames[] = { "CORE GUARD", "BEAM RUNNER" };
 static const int NUM_GAMES = 2;
 static volatile int gameIdx = 0, switchTo = -1;   // switchTo: set by a key, done by the game loop
+static bool switchPlay = false;   // with switchTo: start playing at once, not in attract mode
 static DisplayList dl;
 static int testPattern = 0;   // 0 game, 1 square and circle, 2 dots, 3 the case logo
 static uint32_t holdL, holdR, holdF;   // keyboard: a key press holds for a moment (millis)
+static Menu menu;
+static bool menuOpen = false, menuDirty = false;
+static uint32_t menuT;            // last menu input: it closes after 30 s without one
+static bool waitRelease = false;  // after the menu the game gets no input until all is released
 
 static Preferences prefs;
 
@@ -94,7 +125,7 @@ static void saveSettings() {
   prefs.putUChar("z", zMode); prefs.putUChar("settle", settle);
   prefs.putBool("swap", swapXY); prefs.putUShort("flip", flipMask);
   prefs.putUInt("period", periodCycles); prefs.putBool("greedy", greedyOrder); prefs.putUChar("game", gameIdx);
-  prefs.putBool("fine", fine);
+  prefs.putBool("fine", fine); prefs.putUChar("bright", brightPct);
 }
 
 static void loadSettings() {
@@ -103,6 +134,7 @@ static void loadSettings() {
   swapXY = prefs.getBool("swap", false); flipMask = prefs.getUShort("flip", 0);
   periodCycles = prefs.getUInt("period", CPU_MHZ); greedyOrder = prefs.getBool("greedy", false);
   fine = prefs.getBool("fine", false);
+  brightPct = Menu::BRIGHT[Menu::brightStep(prefs.getUChar("bright", 100))];
   gameIdx = prefs.getUChar("game", 0) % NUM_GAMES;
 }
 
@@ -124,7 +156,51 @@ static void help() {
   Serial.println("  Settings are saved.");
   Serial.println("  g  next game (or hold both direction buttons for 1 s, or Start on the pad)");
   Serial.println("  b  show the ODROID-GO pad's reports");
+  Serial.println("  m  menu on the scope (Menu or Select on the pad): w/s or arrows choose,");
+  Serial.println("     a/d change, space or enter picks, m or q goes back");
   Serial.println("  ?  this help");
+}
+
+static MenuSettings menuSettings() {
+  return { brightPct, zMode, (int)(periodCycles / (CPU_MHZ / 4)), fine };
+}
+
+static void openMenu() { menuOpen = true; menuT = millis(); Serial.println("menu"); }
+
+static void closeMenu() {
+  menuOpen = false; waitRelease = true;
+  if (menuDirty) { saveSettings(); menuDirty = false; }
+}
+
+static void menuKey(MenuKey k) {
+  menuT = millis();
+  MenuSettings s = menuSettings();
+  switch (menu.key(k, s)) {
+    case MA_SETTING:
+      brightPct = s.bright; zMode = s.zMode; periodCycles = s.periodQ * (CPU_MHZ / 4); fine = s.fine;
+      menuDirty = true;
+      Serial.printf("brightness %d%s, %.2f us per point, fine lines %s, ", brightPct, zMode ? "" : " (needs Z)",
+                    periodCycles / (float)CPU_MHZ, fine ? "on" : "off");
+      printZ();
+      break;
+    case MA_GAME: switchTo = menu.arg(); switchPlay = true; closeMenu(); break;
+    case MA_SCREEN: testPattern = menu.arg(); closeMenu(); break;
+    case MA_CLOSE: closeMenu(); break;
+    case MA_NONE: break;
+  }
+}
+
+// Menu keys from the serial monitor; false if c isn't one
+static bool menuChar(char c) {
+  switch (c) {
+    case 'w': case 'W': menuKey(MK_UP); return true;
+    case 's': case 'S': menuKey(MK_DOWN); return true;
+    case 'a': case 'A': menuKey(MK_LEFT); return true;
+    case 'd': case 'D': menuKey(MK_RIGHT); return true;
+    case ' ': case '\r': menuKey(MK_OK); return true;   // not \n: enter may send both
+    case 'm': case 'M': case 'q': case 'Q': case 8: case 127: menuKey(MK_BACK); return true;
+  }
+  return false;
 }
 
 static void key(char c) {
@@ -133,11 +209,18 @@ static void key(char c) {
   if (esc == 1) { esc = c == '[' ? 2 : 0; return; }
   if (esc == 2) {
     esc = 0;
+    if (menuOpen) {
+      if (c == 'A') menuKey(MK_UP); else if (c == 'B') menuKey(MK_DOWN);
+      else if (c == 'C') menuKey(MK_RIGHT); else if (c == 'D') menuKey(MK_LEFT);
+      return;
+    }
     if (c == 'D') holdL = hold; else if (c == 'C') holdR = hold; else if (c == 'A') holdF = hold;
     return;
   }
+  if (menuOpen && menuChar(c)) return;
   switch (c) {
     case 27: esc = 1; break;
+    case 'm': case 'M': openMenu(); return;
     case 'a': case 'A': holdL = hold; break;
     case 'd': case 'D': holdR = hold; break;
     case ' ': case 'w': case 'W': holdF = hold; break;
@@ -178,6 +261,15 @@ static void drawDots(DisplayList &d) {
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) d.dot(i * .9f, j * .9f, 150);
 }
 
+// A held direction repeats in the menu: once on press, then after 400 ms every 120 ms
+struct Repeat { bool down; uint32_t next; };
+static bool repeat(Repeat &r, bool down, uint32_t now) {
+  if (!down) { r.down = false; return false; }
+  if (!r.down) { r.down = true; r.next = now + 400; return true; }
+  if ((int32_t)(now - r.next) >= 0) { r.next = now + 120; return true; }
+  return false;
+}
+
 static void gameTask(void *) {
   Serial.begin(115200);   // here, so the UART interrupt runs on core 0
   delay(300);
@@ -196,15 +288,34 @@ static void gameTask(void *) {
     in.left = !digitalRead(PIN_LEFT) || (int32_t)(holdL - now) > 0;
     in.right = !digitalRead(PIN_RIGHT) || (int32_t)(holdR - now) > 0;
     in.fire = !digitalRead(PIN_FIRE) || !digitalRead(PIN_BOOT) || (int32_t)(holdF - now) > 0;
-    // ODROID-GO pad: d-pad left/right, A, B or d-pad up fire, Start = next game
+    // ODROID-GO pad: d-pad left/right, A, B or d-pad up fire, Start = next game,
+    // Menu or Select open and close the menu
     PadState pad = padState();
-    static bool startPrev = false;
-    if (pad.connected) {
+    static uint8_t padPrev = 0;
+    static Repeat repU, repD, repL, repR;
+    uint8_t pressed = pad.buttons & ~padPrev;
+    padPrev = pad.buttons;
+    if (menuOpen) {
+      if (pressed & 0x14) closeMenu();
+      else {
+        if (pressed & 0x01) menuKey(MK_OK);
+        if (pressed & 0x02) menuKey(MK_BACK);
+      }
+      if (repeat(repU, pad.up, now)) menuKey(MK_UP);
+      if (repeat(repD, pad.down, now)) menuKey(MK_DOWN);
+      if (repeat(repL, pad.left, now)) menuKey(MK_LEFT);
+      if (repeat(repR, pad.right, now)) menuKey(MK_RIGHT);
+      if (menuOpen && now - menuT > 30000) closeMenu();
+    } else if (pad.connected) {
+      if (pressed & 0x14) openMenu();
       in.left |= pad.left; in.right |= pad.right;
       in.fire |= pad.up || (pad.buttons & 0x03);
-      bool start = pad.buttons & 0x08;
-      if (start && !startPrev) switchTo = (gameIdx + 1) % NUM_GAMES;
-      startPrev = start;
+      if (pressed & 0x08) switchTo = (gameIdx + 1) % NUM_GAMES;
+    }
+    // After the menu: the button that closed it shouldn't fire or start the game
+    if (waitRelease) {
+      if (in.left || in.right || in.fire) in = Input{};
+      else waitRelease = false;
     }
     uint32_t t0 = micros();
     // Both direction buttons held for a second: the next game
@@ -213,12 +324,12 @@ static void gameTask(void *) {
     else if (!bothSince) bothSince = now;
     else if (now - bothSince > 1000) { switchTo = (gameIdx + 1) % NUM_GAMES; bothSince = now + 100000; }
     if (switchTo >= 0) {
-      gameIdx = switchTo; switchTo = -1;
-      games[gameIdx]->reset(true);
+      gameIdx = switchTo; switchTo = -1; testPattern = 0;
+      games[gameIdx]->reset(!switchPlay); switchPlay = false;
       Serial.printf("game: %s\n", gameNames[gameIdx]);
       saveSettings();
     }
-    games[gameIdx]->update(1.0f / 50, in);
+    if (!menuOpen) games[gameIdx]->update(1.0f / 50, in);   // the game waits behind the menu
     uint32_t t1 = micros();
 
     while (ready >= 0) vTaskDelay(1);   // the beam hasn't taken the last frame yet
@@ -227,11 +338,13 @@ static void gameTask(void *) {
     dl.begin();
     dl.settle = zMode ? settle : 0;   // without Z the fixed part would only make bright dots
     dl.greedy = greedyOrder;
-    dl.step = fine ? FINE_STEP : NORMAL_STEP;
-    if (testPattern == 1) drawTest(dl); else if (testPattern == 2) drawDots(dl); else if (testPattern == 3) drawLogo(dl); else games[gameIdx]->draw(dl);
+    dl.step = fine && !menuOpen ? FINE_STEP : NORMAL_STEP;   // the menu with fine lines wouldn't fit in a frame
+    if (menuOpen) menu.draw(dl, menuSettings());
+    else if (testPattern == 1) drawTest(dl); else if (testPattern == 2) drawDots(dl); else if (testPattern == 3) drawLogo(dl); else games[gameIdx]->draw(dl);
     uint32_t t2 = micros();
     if (t2 - td > tDraw) tDraw = t2 - td;
     frameLen[back] = dl.finish(frames[back], DisplayList::MAX_OUT);
+    int framePoints = dl.points;
     uint32_t t3 = micros();
     if (t1 - t0 > tUpd) tUpd = t1 - t0;
     if (t3 - t2 > tFin) tFin = t3 - t2;
@@ -240,7 +353,7 @@ static void gameTask(void *) {
     if (++frames50 >= 250) {   // every 5 s
       uint32_t ms = millis() - statT;
       Serial.printf("%d points per frame, beam %.0f passes/s, slowest frame: update %.1f ms, draw %.1f ms, order %.1f ms\n",
-                    frameLen[back], (passes - statPasses) * 1000.0f / ms, tUpd / 1000.0f, tDraw / 1000.0f, tFin / 1000.0f);
+                    framePoints, (passes - statPasses) * 1000.0f / ms, tUpd / 1000.0f, tDraw / 1000.0f, tFin / 1000.0f);
       tUpd = tDraw = tFin = 0;
       statT = millis(); statPasses = passes; frames50 = 0;
     }
