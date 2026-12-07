@@ -48,6 +48,7 @@ Needs [PlatformIO](https://platformio.org/) (`brew install platformio`). The [Ma
 make run                 # build, flash, then the serial monitor
 make flash               # build and flash only (pio run -t upload)
 make monitor             # pio device monitor
+make reset               # restart the board, as the EN button (the clock then waits for its Wi-Fi sync)
 make flash PORT=/dev/cu.usbserial-0001   # when more than one board is connected
 ```
 

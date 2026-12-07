@@ -9,13 +9,14 @@ HOST := build-host
 SRC  := src/game.cpp src/draw.cpp src/runner.cpp src/logo.cpp src/menu.cpp src/clock.cpp
 DEPS := tools/preview.cpp $(SRC) $(wildcard src/*.h tools/host/*.h)
 
-.PHONY: help build flash monitor run preview gen clean
+.PHONY: help build flash monitor run reset preview gen clean
 
 help:
 	@echo "make build      compile the firmware"
 	@echo "make flash      compile and flash (PORT=/dev/cu.usbserial-... to pick the board)"
 	@echo "make monitor    serial monitor: log and keyboard control"
 	@echo "make run        flash, then the monitor"
+	@echo "make reset      restart the board (as the EN button)"
 	@echo "make preview    host preview images in $(HOST)/: game, runner, digital, analog, test, logo, menu, z"
 	@echo "make gen        regenerate src/font.h and src/levels.h from the simulator"
 	@echo "make clean      remove the build folders"
@@ -30,6 +31,10 @@ monitor:
 	$(PIO) device monitor $(if $(PORT),--port $(PORT))
 
 run: flash monitor
+
+# esptool pulls EN low through the USB adapter's RTS line, as before a flash
+reset:
+	$(PIO) pkg exec -p tool-esptool -- esptool $(if $(PORT),--port $(PORT)) run
 
 # Host preview: the same game and drawing code, one frame as an image.
 # PGM from the preview; on macOS also a PNG (sips).
