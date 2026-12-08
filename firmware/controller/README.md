@@ -6,6 +6,7 @@ The clock's firmware: plain Pico SDK, C. So far it drives the circle generator's
 make build                          # build/scope_clock.uf2 (sources env.sh: Pico SDK 2.3.1 from the external drive, ../README.md); prints flash and RAM in use
 make flash                          # build and load; a running board is rebooted into BOOTSEL itself
 make tunes                          # the .sid files in tunes/ to the flash, for SID TUNES
+make monitor                        # the serial console below in this terminal; Ctrl+C stops it
 make check                          # host test of stream.c, no Pico needed
 make preview                        # the menu as the beam draws it: build-host/menu-*.png, docs/menu.png
 ```
@@ -34,7 +35,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
 | Pad **Menu** or **Select** | the menu, see below |
 
-A terminal: `screen /dev/cu.usbmodem* 115200` (leave with Ctrl-A, K, y).
+`make monitor` ([tools/monitor.py](tools/monitor.py), Python's standard library only) shows the console and passes the keys on, arrows included; Ctrl+C stops it, and after a restart of the Pico (`make flash`) it connects again by itself. `PORT=/dev/cu.usbmodem…` picks the port if more than one Pico is connected. `screen /dev/cu.usbmodem* 115200` works too (leave with Ctrl-A, K, y).
 
 ## Files
 
