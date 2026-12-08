@@ -21,6 +21,8 @@ target_link_libraries(scope_clock pico_stdlib pico_rand pico_multicore hardware_
     pico_btstack_ble pico_btstack_cyw43)
 # The clock's GATT database (clock_gatt.h) for BTstack's ATT server
 pico_btstack_make_gatt_header(scope_clock PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src/clock_gatt.gatt)
+# Flash and RAM in use, printed at every link
+target_link_options(scope_clock PRIVATE -Wl,--print-memory-usage)
 pico_enable_stdio_usb(scope_clock 1)
 pico_enable_stdio_uart(scope_clock 0)
 pico_add_extra_outputs(scope_clock)
