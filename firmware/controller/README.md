@@ -16,10 +16,11 @@ A new Pico: hold BOOTSEL while plugging it in, then `picotool load -x build/scop
 | Key | |
 | --- | --- |
 | `t` `d` `a` | test pattern, digital clock (the start), analog clock |
+| `r` | burn-in drift off and on (on at start) |
 | `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER |
 | arrow keys left/right, space or up | play without the pad (each key holds for 150 ms; the terminal's auto-repeat keeps it held) |
 | `k` | self-check of the output, see below |
-| `s` | statistics now (otherwise every minute): shapes and orbits per list, lists and blocks so far, the slowest refill, late refills |
+| `s` | statistics now (otherwise every minute): shapes and orbits per list, lists and blocks so far, the slowest refill, late refills, the drift |
 | `@` then enter | `@` alone shows the time; `@18:30[:15]` or `@2026-12-24 [18:30]` sets it by hand (local time) |
 | `@wifi` | store a Wi-Fi network: asks for the name and the password (echoed as `*`), then connects |
 | `@sync` | connect again now |
@@ -57,6 +58,10 @@ One orbit is 32 µs (31.25 kHz), 64 steps of 0.5 µs.
 - **`dac_spi`** (PIO0, SM1) waits for each LDAC pulse to end, then sends four words in SPI mode 0 at 9.4 MHz: the DAC8812's X and Y sizes (CS_SIZE, 18 bits: `01`/`10` + 16) and the MCP4922's X and Y centres (CS_POS, 16 bits). These are the next orbit's values; its LDAC pulse moves them to the outputs. They are done about 10 µs into the orbit.
 - **DMA:** each state machine has two channels chained into a ring, each over a block of 32 orbits (1 ms). When both are done with a block, core 1 refills it from the display list (66 µs at most, measured with Wi-Fi, the pad and the games running) and points the channels back at it. The refill runs from RAM: from flash it waited on the XIP cache, which Wi-Fi and Bluetooth on core 0 keep filling, and took up to 650 µs. Core 1 does nothing else, so Wi-Fi and Bluetooth on core 0 can't upset the picture. If the data ever stopped, the pins would stay put and SYNC would stop: the circle generator's spot killer darkens the beam.
 - **Display lists:** three, so core 0 always has a free one: one shown, one waiting, one being drawn. At the end of the list it shows, core 1 takes the waiting one, or shows the same again (a short list repeats several times per 20 ms).
+
+## Burn-in drift
+
+The whole picture wanders slowly, so the tube doesn't burn the digits in: by up to 3 % of the half width (about 1 mm on the DG7-32) in X and Y, as in the simulator, `0.03 sin(t / 97 s)` and `0.03 sin(t / 131 s + 1)` (periods of about 10 and 14 minutes). The display list adds it to every centre. The test pattern stays still, as it is for setting up.
 
 ## Games
 

@@ -4,6 +4,7 @@
  * test pattern, the clock faces and the three games, a self-check of the
  * output, the status LED, commands over USB serial. No sound yet.
  */
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -54,6 +55,22 @@ static void next_game(void)
 	set_scene(scene < SCENE_CORE_GUARD || scene + 1 == SCENE_COUNT ? SCENE_CORE_GUARD : (enum scene)(scene + 1));
 }
 
+/* Burn-in drift: the whole picture wanders by up to 3 % of the half width
+ * (about 1 mm on the tube), as in the simulator: 0.03 sin(t / 97 s) and
+ * 0.03 sin(t / 131 s + 1). The phase from whole milliseconds modulo each
+ * period, so it stays exact after weeks. Not for the test pattern, which is
+ * for setting up. */
+static bool drift_on = true;
+
+static void drift(float *ox, float *oy)
+{
+	const float two_pi = 6.2831853f;
+	uint64_t ms = time_us_64() / 1000;
+
+	*ox = 0.03f * sinf((float)(ms % 609469u) * (two_pi / 609469.0f));          /* 2 pi 97 s */
+	*oy = 0.03f * sinf((float)(ms % 823097u) * (two_pi / 823097.0f) + 1.0f);   /* 2 pi 131 s */
+}
+
 /* Game input from the serial keys: a terminal sends no key-up, so each key
  * holds for a moment (auto-repeat keeps it held) */
 #define KEY_HOLD_MS 150
@@ -69,6 +86,7 @@ static void help(void)
 	       "  t  test pattern   d  digital clock   a  analog clock\n"
 	       "  k  self-check of the output (records GP2..GP19)\n"
 	       "  s  statistics     b  show the pad's reports     ?  this help\n"
+	       "  r  burn-in drift on/off (on at start)\n"
 	       "  g  next game      arrows left/right, space: play (up arrow: fire)\n"
 	       "  Pad: Start = next clock face or game; left/right, A, B or up: play\n"
 	       "  @  the clock, then enter: @ alone shows it, @18:30[:15] or @2026-12-24 [18:30] sets it\n"
@@ -219,6 +237,7 @@ static void key(int c)
 	case 'd': set_scene(SCENE_DIGITAL); break;
 	case 'a': set_scene(SCENE_ANALOG); break;
 	case 'g': next_game(); break;
+	case 'r': drift_on = !drift_on; printf("drift %s\n", drift_on ? "on" : "off"); break;
 	case ' ': hold_fire = ms_now() + KEY_HOLD_MS; break;
 	case 'k': selfcheck_run(&cfg); break;
 	case 's': stat_now = true; break;
@@ -238,6 +257,7 @@ int main(void)
 {
 	uint32_t stat_t = 0;
 	int last_n = 0, last_orbits = 0;
+	float last_ox = 0, last_oy = 0;
 
 	stdio_init_all();
 	scope_srand(get_rand_32());
@@ -280,7 +300,11 @@ int main(void)
 
 		struct scope_dl *dl = beam_frame_begin();
 		struct scope_time t;
-		scope_dl_begin(dl, 0, 0);
+		float ox = 0, oy = 0;
+		if (drift_on && scene != SCENE_TEST) drift(&ox, &oy);
+		scope_dl_begin(dl, ox, oy);
+		last_ox = ox;
+		last_oy = oy;
 		clock_now(&t);
 		if (wifi) led_poll(t.set, settings.ssid[0] != 0, pad.connected, pressed != 0);
 		if (scene == SCENE_TEST) scope_scene_test(dl);
@@ -297,9 +321,9 @@ int main(void)
 		if (stat_now || now - stat_t >= 60000) {
 			struct beam_stats st;
 			beam_get_stats(&st, 1);
-			printf("%s: %d shapes, %d orbits per list; %lu lists, %lu blocks, slowest refill %lu us, %lu late\n",
+			printf("%s: %d shapes, %d orbits per list; %lu lists, %lu blocks, slowest refill %lu us, %lu late; drift %+d %+d per mille\n",
 			       scene_names[scene], last_n, last_orbits, (unsigned long)st.frames, (unsigned long)st.chunks,
-			       (unsigned long)st.fill_us, (unsigned long)st.late);
+			       (unsigned long)st.fill_us, (unsigned long)st.late, (int)lroundf(last_ox * 1000), (int)lroundf(last_oy * 1000));
 			stat_t = now;
 			stat_now = false;
 		}
