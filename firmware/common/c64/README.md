@@ -15,7 +15,7 @@ Code that depends on a platform stays in the firmware that uses it: loading file
 | [c64.c](c64.c) | Just enough C64: 64 KB RAM, `$01` banking, a stub KERNAL (IRQ and NMI entry and exit), the VIC's raster counter and raster interrupt, both CIAs' timers A and B, PSID/RSID loading |
 | [cpu6502.c](cpu6502.c) | NMOS 6502 with the stable undocumented opcodes, one flat switch; c64.c compiles it in, so memory accesses inline |
 | [test/](test/) | Host tests, see below |
-| [library.json](library.json) | For PlatformIO (the ESP32): builds only c64.c |
+| [library.json](library.json) | For PlatformIO (the ESP32): builds only c64.c, with `-O2` and jump tables back on (the ESP32 framework turns them off, and the opcode switch became a tree of compares: a quarter slower) |
 
 ## Using it
 
