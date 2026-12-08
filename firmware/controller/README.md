@@ -1,10 +1,11 @@
 # Controller firmware (Pico 2 W)
 
-The clock's firmware: plain Pico SDK, C. So far it drives the circle generator's inputs (square waves, SYNC, LDAC, BLANK, mux, the DACs over SPI) from the shared display list ([../common/scope](../common/scope/README.md)), with the test pattern, the clock faces, the three games and a menu, checks its own output, gets the time over Wi-Fi (NTP), takes the ODROID-GO gamepad over Bluetooth LE ([../odroid-go-gamepad](../odroid-go-gamepad/README.md)) and shows its state on the Pico's LED. Sound comes with the SID board, the encoder for the menu later.
+The clock's firmware: plain Pico SDK, C. So far it drives the circle generator's inputs (square waves, SYNC, LDAC, BLANK, mux, the DACs over SPI) from the shared display list ([../common/scope](../common/scope/README.md)), with the test pattern, the clock faces, the three games, SID TUNES and a menu, checks its own output, gets the time over Wi-Fi (NTP), takes the ODROID-GO gamepad over Bluetooth LE ([../odroid-go-gamepad](../odroid-go-gamepad/README.md)) and shows its state on the Pico's LED. Sound comes with the SID board, the encoder for the menu later.
 
 ```sh
 make build                          # build/scope_clock.uf2 (sources env.sh: Pico SDK 2.3.1 from the external drive, ../README.md); prints flash and RAM in use
 make flash                          # build and load; a running board is rebooted into BOOTSEL itself
+make tunes                          # the .sid files in tunes/ to the flash, for SID TUNES
 make check                          # host test of stream.c, no Pico needed
 make preview                        # the menu as the beam draws it: build-host/menu-*.png, docs/menu.png
 ```
@@ -18,7 +19,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `t` `d` `a` | test pattern, digital clock (the start), analog clock |
 | `m` | the menu; in it the arrow keys (or `w` `s` `a` `d`) choose and change, enter or space picks, `q`, `m` or backspace close it |
 | `r` | burn-in drift off and on (stored) |
-| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER |
+| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES |
 | arrow keys left/right, space or up | play without the pad (each key holds for 150 ms; the terminal's auto-repeat keeps it held) |
 | `k` | self-check of the output, see below |
 | `s` | statistics now (otherwise every minute): shapes and orbits per list, lists and blocks so far, the slowest refill, late refills, the drift |
@@ -29,7 +30,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `b` | show the pad's reports (again: hide them) |
 | `@forgetpad` | forget the paired pad and search again |
 | `?` | help |
-| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER) |
+| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
 | Pad **Menu** or **Select** | the menu, see below |
 
@@ -48,6 +49,8 @@ A terminal: `screen /dev/cu.usbmodem* 115200` (leave with Ctrl-A, K, y).
 | [src/settings.c](src/settings.c), [settings.h](src/settings.h) | The Wi-Fi network and the time zone in the flash |
 | [src/pad.c](src/pad.c), [pad.h](src/pad.h) | The gamepad: search, pairing, HID over GATT (BTstack) |
 | [src/btstack_config.h](src/btstack_config.h), [src/clock_gatt.gatt](src/clock_gatt.gatt) | BTstack's settings (LE only) and the clock's own small GATT database |
+| [src/tunes.c](src/tunes.c), [tunes.h](src/tunes.h) | SID TUNES: the tunes in the flash, the C64 emulator's play calls, the Sound scene's input |
+| [tools/pack_tunes.py](tools/pack_tunes.py) | Packs `tunes/*.sid` into one block for the flash (`make tunes`) |
 | [src/menu.c](src/menu.c), [menu.h](src/menu.h) | The menu's lines and what they do; the scenes (drawn by `scope_menu_draw` in [../common/scope](../common/scope/README.md)) |
 | [src/led.c](src/led.c), [led.h](src/led.h) | The status LED |
 | [src/lwipopts.h](src/lwipopts.h) | lwIP: DHCP, DNS, SNTP every hour |
@@ -71,6 +74,7 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | --- | --- |
 | DIGITAL CLOCK, ANALOG CLOCK | show it |
 | CORE GUARD, BEAM RUNNER, RING DIVER | play it, at once (Start on the pad shows it in attract mode) |
+| SID TUNES | the tunes, see below |
 | HOUR, MINUTE, DAY, MONTH, YEAR | set the clock by hand (the hour or minute start the seconds at 0); NTP sets it again within the hour if Wi-Fi is up |
 | 12 HOURS | the digital face in 12 hours |
 | DRIFT | burn-in drift |
@@ -88,6 +92,14 @@ The whole picture wanders slowly, so the tube doesn't burn the digits in: by up 
 ## Games
 
 The three games from [../common/scope](../common/scope/README.md) run as scenes: each starts in attract mode (it plays itself) until fire. The main loop updates the game at a steady 50 Hz (dt 0.02 s) and draws it; their lists are small (13 to 142 orbits per frame, 625 fit in 20 ms). The sound effects they queue are dropped until the SID board is there.
+
+## SID TUNES
+
+Plays `.sid` files with the shared C64 emulator ([../common/c64](../common/c64/README.md)) and shows the clock's Sound scene with them: per voice the waveform, note and envelope, the filter, and a digi's samples. Left/right (pad or arrow keys) pick the tune, fire the next song in it. Nothing sounds yet: the picture comes from the register writes and an envelope model ([../common/sound/sid_env.c](../common/sound/sid_env.c)); the SID board will play them.
+
+**Tunes:** put `.sid` files in `tunes/` here (it stays out of git: HVSC tunes belong to their composers) and run `make tunes`. [tools/pack_tunes.py](tools/pack_tunes.py) packs them, in name order, into one block that picotool writes at 2 MB in the flash; the firmware reads them there in place. Up to 2,080,768 bytes (to the settings' sector), so the firmware must stay below 2 MB (now 0.6 MB). `make tunes` replaces the tunes there; `make flash` leaves them alone. With none, the scene says "NO TUNES: MAKE TUNES".
+
+**How:** the emulator has the whole 64 KB of C64 RAM (no `C64_PAGED`: the Pico has room; RAM in use went from 196 to 264 KB). The main loop runs the play calls that are due each frame (at most 16, so even a 16× multi-speed tune keeps up); a tune plays on behind the menu. Core 0's share, in the statistics: Rob Hubbard's Commando (a play call 50 times a second) 2 to 4 %, Martin Galway's Arkanoid (real time, with digi drums) 18 to 21 %. The ESP32 needed 7 and 38 % for them. The output stayed clean (0 late blocks, the self-check passes), and in over a minute of Arkanoid the Pico logged no drop of the pad's link (on the ESP32 it dropped after 13 to 20 s; still to confirm with buttons pressed). When the SID board comes, the writes need their cycle stamps kept: a timer will space them, as a real C64 would.
 
 ## Time
 

@@ -1,7 +1,7 @@
 /*
  * Arcade Scope Clock, controller (Pico 2 W). The output to the circle
  * generator (core 1), the time over Wi-Fi (NTP), the gamepad over BLE, the
- * test pattern, the clock faces and the three games, the menu, a self-check
+ * test pattern, the clock faces, the three games, SID TUNES, the menu, a self-check
  * of the output, the status LED, commands over USB serial. No sound yet.
  */
 #include <math.h>
@@ -19,6 +19,7 @@
 #include "selfcheck.h"
 #include "settings.h"
 #include "timesync.h"
+#include "tunes.h"
 
 /* Octant 0 (the circle's leftmost point) starts three quarters into the
  * square waves: the 74LVC2G04 and the bandpass filter both invert, so X
@@ -50,7 +51,9 @@ static void save_later(void)
  * (not the test pattern). */
 static void set_scene(enum scene s, bool attract)
 {
+	if (scene == SCENE_TUNES && s != SCENE_TUNES) tunes_leave();
 	scene = s;
+	if (s == SCENE_TUNES) tunes_enter();
 	if (s == SCENE_CORE_GUARD) core_guard_reset(attract);
 	else if (s == SCENE_RUNNER) runner_reset(attract);
 	else if (s == SCENE_RING_DIVER) ring_diver_reset(attract);
@@ -155,7 +158,8 @@ static void help(void)
 	       "  m  menu on the scope: arrows choose and change, enter picks, q or m closes\n"
 	       "  r  burn-in drift on/off\n"
 	       "  g  next game      arrows left/right, space: play (up arrow: fire)\n"
-	       "  Pad: Start = next clock face or game; left/right, A, B or up: play;\n"
+	       "     SID TUNES: left/right the tune, fire the next song (make tunes loads them)\n"
+	       "  Pad: Start = next clock face, game or SID TUNES; left/right, A, B or up: play;\n"
 	       "       Menu or Select: the menu (d-pad, A picks, B back)\n"
 	       "  @  the clock, then enter: @ alone shows it, @18:30[:15] or @2026-12-24 [18:30] sets it\n"
 	       "     @wifi  store a Wi-Fi network (the time comes from NTP, every hour)\n"
@@ -410,6 +414,8 @@ int main(void)
 			else if (scene == SCENE_RUNNER) runner_update(dt, in);
 			else if (scene == SCENE_RING_DIVER) ring_diver_update(dt, in);
 		}
+		/* A tune plays on behind the menu */
+		if (scene == SCENE_TUNES) tunes_update(menu_open ? (struct scope_input){0} : in);
 		while (scope_sfx_take() >= 0) {}   /* no sound yet */
 		if (save_pending && !menu_open && (int32_t)(now - save_at) >= 0) {
 			settings_save();
@@ -431,7 +437,8 @@ int main(void)
 		else if (scene == SCENE_ANALOG) scope_scene_analog(dl, &t);
 		else if (scene == SCENE_CORE_GUARD) core_guard_draw(dl);
 		else if (scene == SCENE_RUNNER) runner_draw(dl);
-		else ring_diver_draw(dl);
+		else if (scene == SCENE_RING_DIVER) ring_diver_draw(dl);
+		else tunes_draw(dl, dt);
 		last_n = dl->n;
 		last_orbits = scope_dl_orbits(dl);
 		beam_frame_publish(dl);
@@ -442,6 +449,7 @@ int main(void)
 			printf("%s%s: %d shapes, %d orbits per list; %lu lists, %lu blocks, slowest refill %lu us, %lu late; drift %+d %+d per mille\n",
 			       menu_open ? "menu over " : "", scene_names[scene], last_n, last_orbits, (unsigned long)st.frames, (unsigned long)st.chunks,
 			       (unsigned long)st.fill_us, (unsigned long)st.late, (int)lroundf(last_ox * 1000), (int)lroundf(last_oy * 1000));
+			if (scene == SCENE_TUNES) printf("tunes: the emulator takes %d %% of core 0\n", tunes_load());
 			stat_t = now;
 			stat_now = false;
 		}

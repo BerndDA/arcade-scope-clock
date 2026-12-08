@@ -4,7 +4,7 @@ The clock's own sounds as SID register writes, 50 ticks a second: the games' sou
 
 - the [ESP32 XY game](../../esp32-xy-game/README.md#sound), with the SID board on six GPIOs;
 - the [simulator](../../../simulator/wasm/README.md), compiled to WebAssembly together with the C64 emulator: its SID model plays the writes;
-- the [controller](../../controller/), once its sound is written.
+- the [controller](../../controller/): its envelope model (`sid_env.c`) for SID TUNES now, the sounds once the SID board is there.
 
 Plain C, single-precision float, no platform code: the writes go to a callback.
 

@@ -8,12 +8,15 @@ pico_sdk_init()
 
 set(COMMON ${CMAKE_CURRENT_LIST_DIR}/../common)
 file(GLOB SCOPE_SRC ${COMMON}/scope/*.c)
+# The C64 emulator: c64.c only (it includes cpu6502.c), always -O2: the hot path
+set_source_files_properties(${COMMON}/c64/c64.c PROPERTIES COMPILE_OPTIONS "-O2")
 
 add_executable(scope_clock
-    src/main.c src/beam.c src/stream.c src/selfcheck.c src/settings.c src/timesync.c src/pad.c src/led.c src/menu.c
+    src/main.c src/beam.c src/stream.c src/selfcheck.c src/settings.c src/timesync.c src/pad.c src/led.c src/menu.c src/tunes.c
+    ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c
     ${SCOPE_SRC})
 pico_generate_pio_header(scope_clock ${CMAKE_CURRENT_LIST_DIR}/src/beam.pio)
-target_include_directories(scope_clock PRIVATE src ${COMMON}/scope)
+target_include_directories(scope_clock PRIVATE src ${COMMON}/scope ${COMMON}/c64 ${COMMON}/sound)
 # The shared picture code is float only (the RP2350's FPU has no double)
 target_compile_options(scope_clock PRIVATE -Wall -Wextra -Wdouble-promotion)
 target_link_libraries(scope_clock pico_stdlib pico_rand pico_multicore hardware_pio hardware_dma hardware_flash

@@ -3,7 +3,7 @@
 Just enough of a C64 to play `.sid` files: a 6502 and the parts of the machine that SID tunes use. Plain C with no platform code, so the same files build into:
 
 - the [SID player](../../sid-player/README.md) (nRF52840, Zephyr): the firmware that tests the SID board;
-- the [controller](../../controller/) (Pico 2 W), for the clock's sound, once that firmware is written;
+- the [controller](../../controller/README.md#sid-tunes) (Pico 2 W): SID TUNES, with the flat 64 KB RAM;
 - the [simulator](../../../simulator/wasm/README.md), compiled to WebAssembly;
 - the [ESP32 XY game](../../esp32-xy-game/README.md#sid-tunes), with its RAM in pages (`C64_PAGED`).
 
