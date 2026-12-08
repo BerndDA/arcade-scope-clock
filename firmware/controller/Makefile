@@ -2,6 +2,7 @@
 #   make build    compile: build/scope_clock.uf2 (Pico SDK from env.sh, external drive)
 #   make flash    compile and load onto the Pico (a running board is rebooted into BOOTSEL)
 #   make tunes    the .sid files in tunes/ to the flash, for SID TUNES (replaces the ones there)
+#   make random-tunes  N random tunes from HVSC into tunes/random/, then make tunes (N=20, FROM=MUSICIANS)
 #   make monitor  the Pico's serial console here; Ctrl+C stops (PORT=/dev/cu.usbmodem... to pick one)
 #   make viewer   the picture and the sound in Chrome (simulator/pico.html on localhost); Ctrl+C stops
 #   make check    host test of stream.c, no Pico needed
@@ -38,6 +39,14 @@ tunes:
 	python3 tools/pack_tunes.py tunes build/tunes.bin 0x1FC000
 	. ./env.sh && picotool load build/tunes.bin -t bin -o 0x10200000 -f
 
+# Random tunes from the High Voltage SID Collection (a mirror; tools/random_tunes.py), checked with
+# the simulator's emulator, then to the flash with the ones in tunes/ itself. FROM: MUSICIANS, GAMES, DEMOS, ALL
+N ?= 20
+FROM ?= MUSICIANS
+random-tunes:
+	python3 tools/random_tunes.py $(N) $(FROM)
+	$(MAKE) tunes
+
 # The menu as the beam would draw it: build-host/menu-1..3.png, the third also
 # as docs/menu.png for the README (needs rsvg-convert)
 preview: build-host/preview
@@ -52,4 +61,4 @@ build-host/preview: test/preview.c src/menu.c src/menu.h $(wildcard ../common/sc
 clean:
 	rm -rf build-host && rm -rf build
 
-.PHONY: check build flash tunes monitor viewer preview clean
+.PHONY: check build flash tunes random-tunes monitor viewer preview clean

@@ -7,6 +7,7 @@ The firmware reads it in place at TUNES_OFFSET (src/tunes.c), little endian:
   12 u32 total length of the block
   16 count x { u32 offset from the block's start, u32 length, char file[24] }
   .. the files, each at a multiple of 4
+The folder's subfolders too (tunes/random from make random-tunes), in path order.
 Usage: pack_tunes.py <folder> <out.bin> [max bytes]
 """
 import os
@@ -15,8 +16,10 @@ import sys
 
 folder, out = sys.argv[1], sys.argv[2]
 limit = int(sys.argv[3], 0) if len(sys.argv) > 3 else None
-names = sorted((f for f in os.listdir(folder) if f.lower().endswith('.sid')), key=str.lower) if os.path.isdir(folder) else []
-files = [open(os.path.join(folder, n), 'rb').read() for n in names]
+paths = sorted((os.path.relpath(os.path.join(d, f), folder) for d, _, fs in os.walk(folder) for f in fs
+                if f.lower().endswith('.sid')), key=str.lower) if os.path.isdir(folder) else []
+files = [open(os.path.join(folder, p), 'rb').read() for p in paths]
+names = [os.path.basename(p) for p in paths]
 
 head = 16 + 32 * len(names)
 offsets, pos = [], head
