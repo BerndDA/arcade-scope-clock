@@ -1,0 +1,78 @@
+/*
+ * The display list as the two streams the PIO state machines read: per orbit
+ * the pin bytes of the orbit program (64 steps of 0.5 us) and the SPI words
+ * of the DAC program. Portable C, no Pico SDK: the host test builds it too.
+ *
+ * Pin byte of a step, bit i = GP(2 + i):
+ *   0 SIN_SQ, 1 COS_SQ, 2 SYNC, 3 LDAC (low = the DACs take their new values),
+ *   4 BLANK (high = beam on), 5 MUX_A0, 6 MUX_A1, 7 unused.
+ * Four steps per word, the first in the low byte (the PIO shifts right).
+ *
+ * The DACs are one orbit ahead: the words sent during orbit n, after its
+ * LDAC pulse, hold orbit n + 1's sizes and centre; its LDAC pulse moves them
+ * to the outputs, together with its mux setting.
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "scope.h"
+
+#define STREAM_STEPS     64    /* per orbit, 0.5 us each: 32 us = 31.25 kHz */
+#define STREAM_PIN_WORDS 16    /* 64 steps x 8 bits */
+#define STREAM_SPI_WORDS 4     /* DAC8812 X, Y, MCP4922 X, Y */
+
+enum {
+	PIN_SIN = 1 << 0, PIN_COS = 1 << 1, PIN_SYNC = 1 << 2, PIN_LDAC = 1 << 3,
+	PIN_BLANK = 1 << 4, PIN_MUX0 = 1 << 5, PIN_MUX1 = 1 << 6,
+};
+
+/*
+ * A word of the DAC program, MSB first:
+ *   bit 31 wait for the next LDAC pulse first (the orbit's first word)
+ *   bit 30 chip: 1 = CS_SIZE (DAC8812), 0 = CS_POS (MCP4922)
+ *   bits 29..25 bits to send - 1
+ *   bits 24..0 the bits, left-aligned
+ */
+#define SPI_WAIT   (1u << 31)
+#define SPI_SIZE   (1u << 30)
+uint32_t stream_spi_word(bool wait, bool size_chip, int nbits, uint32_t data);
+
+struct stream_cfg {
+	int blank_phase;  /* step at which octant 0 (the circle's leftmost point) starts */
+	int settle;       /* steps kept dark after the DACs or the mux changed */
+};
+
+/* What one orbit needs */
+struct stream_orbit {
+	uint16_t sx, sy, px, py;
+	uint8_t mux, mask;
+};
+
+/*
+ * At the end of a list, frame() gives the list to show next: a newer one, or
+ * the same again. NULL or an empty list: dark orbits.
+ */
+typedef const struct scope_dl *(*stream_frame_fn)(void *ctx);
+
+struct stream {
+	struct stream_cfg cfg;
+	stream_frame_fn frame;
+	void *ctx;
+	const struct scope_dl *dl;
+	int item, rep;
+	struct stream_orbit cur;   /* the orbit the next pin words are for */
+	struct stream_orbit shown; /* the one before it, on the outputs */
+	uint32_t base_w[STREAM_PIN_WORDS];  /* the fixed signals, as pin words */
+	uint32_t frames;           /* lists started, for the statistics */
+};
+
+void stream_init(struct stream *s, const struct stream_cfg *cfg, stream_frame_fn frame, void *ctx);
+/* Write the next n orbits: n * STREAM_PIN_WORDS and n * STREAM_SPI_WORDS words */
+void stream_fill(struct stream *s, uint32_t *pins, uint32_t *spi, int n);
+
+/* The pieces, for the self-check and the host test */
+void stream_orbit_pins(const struct stream *s, const struct stream_orbit *o, bool changed, uint32_t *pins);
+void stream_orbit_spi(const struct stream_orbit *o, uint32_t *spi);
+bool stream_lit(const struct stream_cfg *cfg, uint8_t mask, int step);

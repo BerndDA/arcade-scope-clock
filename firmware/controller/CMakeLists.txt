@@ -1,0 +1,22 @@
+cmake_minimum_required(VERSION 3.13)
+
+# Pico SDK from env.sh (PICO_SDK_PATH, PICO_BOARD=pico2_w)
+include(pico_sdk_import.cmake)
+project(scope_clock C CXX ASM)
+set(CMAKE_C_STANDARD 11)
+pico_sdk_init()
+
+set(COMMON ${CMAKE_CURRENT_LIST_DIR}/../common)
+file(GLOB SCOPE_SRC ${COMMON}/scope/*.c)
+
+add_executable(scope_clock
+    src/main.c src/beam.c src/stream.c src/selfcheck.c
+    ${SCOPE_SRC})
+pico_generate_pio_header(scope_clock ${CMAKE_CURRENT_LIST_DIR}/src/beam.pio)
+target_include_directories(scope_clock PRIVATE src ${COMMON}/scope)
+# The shared picture code is float only (the RP2350's FPU has no double)
+target_compile_options(scope_clock PRIVATE -Wall -Wextra -Wdouble-promotion)
+target_link_libraries(scope_clock pico_stdlib pico_multicore hardware_pio hardware_dma)
+pico_enable_stdio_usb(scope_clock 1)
+pico_enable_stdio_uart(scope_clock 0)
+pico_add_extra_outputs(scope_clock)

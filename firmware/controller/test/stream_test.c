@@ -1,0 +1,110 @@
+/*
+ * Host test of stream.c: square waves, SYNC, LDAC, octant blanking, the DAC
+ * words one orbit ahead, repeats, settling after a change, the switch to a
+ * new list at the end of the old one, and dark orbits without a list.
+ */
+#include <stdio.h>
+#include <string.h>
+
+#include "stream.h"
+
+static int fails;
+#define CHECK(cond, ...) do { if (!(cond)) { printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
+
+static uint8_t pin(const uint32_t *orbit, int step) { return (uint8_t)(orbit[step / 4] >> (8 * (step % 4))); }
+
+static struct scope_dl lists[2];
+static int want = 0, calls = 0;
+static const struct scope_dl *frame(void *ctx) { (void)ctx; calls++; return want < 0 ? NULL : &lists[want]; }
+
+static void add(struct scope_dl *dl, uint16_t sx, uint8_t mux, uint8_t mask, uint8_t orbits)
+{
+	dl->items[dl->n++] = (struct scope_orbit){sx, (uint16_t)(sx + 1), (uint16_t)(sx & 0xFFF), (uint16_t)((sx + 2) & 0xFFF), mux, mask, orbits, 0, 0};
+}
+
+/* DAC8812 X size from an orbit's first SPI word */
+static uint16_t spi_sx(const uint32_t *spi) { return (uint16_t)((spi[0] & 0x1FFFFFF) >> (25 - 18)); }
+
+int main(void)
+{
+	const struct stream_cfg cfg = {48, 4};
+	struct stream s;
+	uint32_t pins[16 * STREAM_PIN_WORDS], spi[16 * STREAM_SPI_WORDS];
+
+	/* The fixed signals */
+	stream_init(&s, &cfg, frame, NULL);
+	scope_dl_begin(&lists[0], 0, 0);
+	add(&lists[0], 1000, SCOPE_MUX_COS, 0xFF, 1);
+	stream_fill(&s, pins, spi, 2);
+	const uint32_t *o1 = pins + STREAM_PIN_WORDS;   /* orbit 1 shows item 0 */
+	int sin_hi = 0, cos_hi = 0, sync = 0, ldac = 0;
+	for (int i = 0; i < STREAM_STEPS; i++) {
+		uint8_t b = pin(o1, i);
+		sin_hi += !!(b & PIN_SIN);
+		cos_hi += !!(b & PIN_COS);
+		sync += !!(b & PIN_SYNC);
+		ldac += !(b & PIN_LDAC);
+		CHECK(!(b & 0x80), "bit 7 set at step %d", i);
+	}
+	CHECK(sin_hi == 32 && cos_hi == 32, "square waves: sin %d, cos %d steps high", sin_hi, cos_hi);
+	CHECK((pin(o1, 0) & PIN_COS) && (pin(o1, 0) & PIN_SIN) && !(pin(o1, 16) & PIN_COS) && (pin(o1, 16) & PIN_SIN),
+	      "cosine doesn't lead by 90 degrees");
+	CHECK(sync == 4 && (pin(o1, 0) & PIN_SYNC), "SYNC %d steps", sync);
+	CHECK(ldac == 2 && !(pin(o1, 0) & PIN_LDAC), "LDAC low %d steps", ldac);
+
+	/* Lead: orbit 0 (dark, before the list) already sends item 0's DAC words */
+	CHECK(spi_sx(spi) == 1000, "orbit 0 sends sx %u", spi_sx(spi));
+	CHECK(spi[0] & SPI_WAIT && !(spi[1] & SPI_WAIT) && spi[0] & SPI_SIZE && !(spi[2] & SPI_SIZE), "SPI flags");
+	for (int i = 0; i < STREAM_STEPS; i++) CHECK(!(pin(pins, i) & PIN_BLANK), "dark orbit lit at step %d", i);
+
+	/* Blanking: octant o from step 48 + 8 o; the first 4 steps after a change dark */
+	for (int i = 0; i < STREAM_STEPS; i++)
+		CHECK(!!(pin(o1, i) & PIN_BLANK) == (i >= 4), "full circle after a change, step %d", i);
+	for (int o = 0; o < 8; o++)
+		for (int i = 0; i < STREAM_STEPS; i++)
+			CHECK(stream_lit(&cfg, (uint8_t)(1 << o), i) == (((i - 48 - 8 * o) % 64 + 64) % 64 < 8), "octant %d step %d", o, i);
+
+	/* SPI words: DAC8812 A1 A0 + 16 bits, MCP4922 control bits + 12 */
+	struct stream_orbit t = {0xABCD, 0x1234, 0x0567, 0x0FED, 0, 0};
+	uint32_t w[4];
+	stream_orbit_spi(&t, w);
+	CHECK((w[0] >> 25 & 31) == 17 && (w[0] & 0x1FFFFFF) >> 7 == (1u << 16 | 0xABCD), "DAC8812 X word %08x", w[0]);
+	CHECK((w[1] & 0x1FFFFFF) >> 7 == (2u << 16 | 0x1234), "DAC8812 Y word %08x", w[1]);
+	CHECK((w[2] >> 25 & 31) == 15 && (w[2] & 0x1FFFFFF) >> 9 == (0x3000 | 0x567), "MCP4922 A word %08x", w[2]);
+	CHECK((w[3] & 0x1FFFFFF) >> 9 == (0xB000 | 0xFED), "MCP4922 B word %08x", w[3]);
+
+	/* Repeats, settling only after a change, the lead, a new list at the end of the old one */
+	stream_init(&s, &cfg, frame, NULL);
+	scope_dl_begin(&lists[0], 0, 0);
+	add(&lists[0], 100, SCOPE_MUX_COS, 0xFF, 3);
+	add(&lists[0], 200, SCOPE_MUX_SIN, 0xFF, 1);
+	scope_dl_begin(&lists[1], 0, 0);
+	add(&lists[1], 300, SCOPE_MUX_NSIN, 0xFF, 2);
+	want = 0;
+	stream_fill(&s, pins, spi, 1);            /* orbit 0: dark, sends 100 */
+	want = 1;                                 /* published while list 0 runs */
+	stream_fill(&s, pins + STREAM_PIN_WORDS, spi + STREAM_SPI_WORDS, 9);
+	/* orbits: 0 dark | 1-3 item 100 | 4 item 200 | 5-6 item 300 | 7-8 300 again | 9 300 */
+	static const uint16_t shown[10] = {0, 100, 100, 100, 200, 300, 300, 300, 300, 300};
+	for (int k = 0; k < 9; k++) CHECK(spi_sx(spi + k * STREAM_SPI_WORDS) == shown[k + 1], "orbit %d sends %u, expected %u", k, spi_sx(spi + k * STREAM_SPI_WORDS), shown[k + 1]);
+	for (int k = 1; k < 10; k++) {
+		const uint32_t *o = pins + k * STREAM_PIN_WORDS;
+		int changed = shown[k] != shown[k - 1];
+		CHECK(!!(pin(o, 0) & PIN_BLANK) == !changed, "orbit %d: step 0 %s", k, changed ? "lit after a change" : "dark without a change");
+		uint8_t mux = (uint8_t)((pin(o, 10) >> 5) & 3);
+		uint8_t want_mux = shown[k] == 100 ? SCOPE_MUX_COS : shown[k] == 200 ? SCOPE_MUX_SIN : SCOPE_MUX_NSIN;
+		CHECK(mux == want_mux, "orbit %d mux %u", k, mux);
+	}
+
+	/* No list: dark orbits, the DACs at zero size and centred */
+	stream_init(&s, &cfg, frame, NULL);
+	want = -1;
+	stream_fill(&s, pins, spi, 3);
+	for (int k = 0; k < 3; k++) {
+		for (int i = 0; i < STREAM_STEPS; i++) CHECK(!(pin(pins + k * STREAM_PIN_WORDS, i) & PIN_BLANK), "no list: lit");
+		CHECK(spi_sx(spi + k * STREAM_SPI_WORDS) == 0, "no list: size");
+	}
+
+	printf("%s\n", fails ? "stream: FAILED" : "stream: all checks passed");
+	return fails != 0;
+}

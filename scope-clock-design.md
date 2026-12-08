@@ -21,9 +21,9 @@ Key decisions:
 ```mermaid
 flowchart LR
     subgraph CTRL["Controller (Pico 2 W)"]
-        PIO1["PIO: sin/cos squares, SYNC, DAC latch"]
-        PIO2["PIO: octant blanking"]
-        CORE["Cores: display list (SPI), NTP time, UI"]
+        PIO1["PIO: sin/cos squares, SYNC, LDAC, mux, octant blanking"]
+        PIO2["PIO: SPI to the DACs"]
+        CORE["Cores: display list via DMA, NTP time, UI"]
     end
     subgraph GEN["Circle generator"]
         BPF["Bandpass filters: sine + cosine"] --> MUX["Shape mux (Y): cos / sin / −sin"]
@@ -32,9 +32,11 @@ flowchart LR
         SUM --> OUT["Output buffers + spot killer"]
     end
     PIO1 -- square waves --> BPF
-    CORE -- mux select --> MUX
-    CORE -- SPI --> MDAC
-    PIO2 -- BLANK --> OUT
+    PIO1 -- mux select --> MUX
+    PIO2 -- SPI --> MDAC
+    PIO1 -- BLANK --> OUT
+    CORE -- DMA --> PIO1
+    CORE -- DMA --> PIO2
     OUT -- "X, Y, BLANK, SYNC" --> SCOPE["Now: analog scope (XY mode + Z input)"]
     OUT -. "same interface" .-> TUBE["Later: tube board (HV supply, deflection amps, opto blanking, CRT)"]
 ```
@@ -59,10 +61,9 @@ Connector: a 2×5 IDC header (1 X, 3 Y, 5 BLANK, 7 SYNC, even pins and 9 GND, 10
 
 A Raspberry Pi Pico 2 W replaces Clock II's two AVRs: its PIO state machines produce the precise timing, and its CPU cores handle drawing and timekeeping.
 
-- **PIO 1, orbit timing:** steps through 8 states per orbit at about 32 kHz (one orbit ≈ 31 µs). It outputs the sine and cosine square waves (90° apart), the SYNC pulse and the DAC latch strobe at the orbit boundary.
-- **PIO 2, blanking:** takes an 8-bit octant mask per orbit from a FIFO and drives BLANK octant by octant, which draws arcs.
-- **Core 0, display list:** for each shape it sends the size and position values (SPI) and the shape selection (2 GPIOs) to the circle generator, timed to the orbit. It repeats large shapes for several orbits to keep brightness even.
-- **Core 1, time and UI:** NTP over Wi-Fi, a rotary encoder and button for settings, and a slow drift of the whole picture to avoid burn-in.
+- **PIO, orbit timing and blanking:** one program steps through 64 states per orbit at 31.25 kHz (one orbit = 32 µs, 0.5 µs per state), from a byte per state that DMA brings. It outputs the sine and cosine square waves (90° apart), the SYNC pulse, the DAC latch strobe (LDAC) at the orbit boundary, the shape selection, and BLANK octant by octant from the shape's 8-bit mask, which draws arcs. With 8 states per octant, the blanking can be lined up with the circle in 5.6° steps.
+- **Core 1, display list:** for each shape the size and position values (SPI, by a second PIO program) and the shape selection go to the circle generator, timed to the orbit. DMA feeds the PIO programs from blocks of 32 orbits; core 1 only refills them from the display list, so nothing else can delay the picture. Large shapes repeat for several orbits to keep brightness even. Details: [firmware/controller/README.md](firmware/controller/README.md).
+- **Core 0, time, UI and drawing:** NTP over Wi-Fi, a rotary encoder and button for settings, the scenes drawn into the display list at 50 Hz, and a slow drift of the whole picture to avoid burn-in.
 - **Games:** a Bluetooth LE gamepad pairs with the Pico 2 W's radio (BTstack, for example via Bluepad32), so no extra hardware. Games draw through the same display list as the clock. At 31.25 kHz per orbit and 50–60 frames per second, that's roughly 500–600 primitives (circles, arcs, lines) per frame.
 
 **No RTC.** NTP sets the time whenever Wi-Fi is up, and syncing every hour hides the crystal's drift of a few seconds a day. Without network (for example right after a power cut, while the router boots), the clock shows "--:--" until the first sync. An I2C header is on the board, so a DS3231 module or a light sensor for night dimming can be added later.

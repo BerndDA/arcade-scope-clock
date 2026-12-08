@@ -1,0 +1,35 @@
+/*
+ * The circle generator's signals: two PIO state machines fed by DMA, refilled
+ * on core 1 from the display list (stream.c). Core 0 draws.
+ */
+#pragma once
+
+#include <stdint.h>
+
+#include "scope.h"
+#include "stream.h"
+
+/* Pins (hardware/controller/tools/design.py) */
+#define PIN_ORBIT_BASE 2    /* GP2..GP8: SIN_SQ COS_SQ SYNC LDAC BLANK MUX_A0 MUX_A1 */
+#define PIN_CS_POS     16
+#define PIN_CS_SIZE    17
+#define PIN_SCK        18
+#define PIN_MOSI       19
+
+#define BEAM_CHUNK 32       /* orbits per DMA block: 1 ms */
+
+/* Start core 1 with the output; cfg: blanking phase and settle steps */
+void beam_start(const struct stream_cfg *cfg);
+
+/* Core 0: a list to draw into (not shown and not waiting), then hand it over.
+ * The output switches at the end of the list it is showing. */
+struct scope_dl *beam_frame_begin(void);
+void beam_frame_publish(struct scope_dl *dl);
+
+struct beam_stats {
+	uint32_t chunks;    /* blocks refilled */
+	uint32_t frames;    /* lists started (a list shown twice counts twice) */
+	uint32_t fill_us;   /* longest refill */
+	uint32_t late;      /* refills that came after their block had started again */
+};
+void beam_get_stats(struct beam_stats *st, int reset);

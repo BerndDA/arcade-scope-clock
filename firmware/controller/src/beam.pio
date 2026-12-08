@@ -1,0 +1,91 @@
+; The circle generator's signals (scope-clock-design.md, hardware/controller).
+; See stream.h for the data both programs read.
+
+; ---------------------------------------------------------------- orbit
+; GP2..GP8 (SIN_SQ, COS_SQ, SYNC, LDAC, BLANK, MUX_A0, MUX_A1): one byte per
+; step from the FIFO (autopull), at 2 MHz: 64 steps = one orbit of 32 us.
+; With no data the pins keep their state and SYNC stops: the circle
+; generator's spot killer darkens the beam.
+.program orbit
+.wrap_target
+    out pins, 8
+.wrap
+
+% c-sdk {
+static inline void orbit_program_init(PIO pio, uint sm, uint offset, uint pin, float div)
+{
+    pio_sm_config c = orbit_program_get_default_config(offset);
+    sm_config_set_out_pins(&c, pin, 7);
+    sm_config_set_out_shift(&c, true, true, 32);   // right: the first step is the low byte
+    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX);
+    sm_config_set_clkdiv(&c, div);
+    pio_sm_init(pio, sm, offset, &c);
+}
+%}
+
+; ---------------------------------------------------------------- dac_spi
+; SPI mode 0 to the DAC8812 (CS_SIZE) and the MCP4922 (CS_POS), sharing SCK and
+; MOSI. Both sample on the rising edge and load their input register when CS
+; goes high; the next LDAC pulse moves the values to the outputs. An orbit's
+; first word waits for its LDAC pulse to end, so the words never change an
+; input register while LDAC is low.
+; set pins: GP16 CS_POS (bit 0), GP17 CS_SIZE (bit 1); side-set: GP18 SCK;
+; out pins: GP19 MOSI. Two instructions per bit.
+.program dac_spi
+.side_set 1 opt
+.wrap_target
+    pull block          side 0
+    out x, 1                        ; wait flag
+    jmp !x chip
+    wait 0 gpio 5                   ; LDAC (GP5) low ...
+    wait 1 gpio 5                   ; ... and high again
+chip:
+    out x, 1
+    jmp !x pos
+    set pins, 0b01                  ; CS_SIZE low
+    jmp count
+pos:
+    set pins, 0b10                  ; CS_POS low
+count:
+    out x, 5                        ; bits - 1
+bit:
+    out pins, 1         side 0
+    jmp x-- bit         side 1
+    set pins, 0b11      side 0      ; CS high: the chip loads the word
+.wrap
+
+% c-sdk {
+static inline void dac_spi_program_init(PIO pio, uint sm, uint offset, uint pin_cs, uint pin_sck, uint pin_mosi, float div)
+{
+    pio_sm_config c = dac_spi_program_get_default_config(offset);
+    sm_config_set_set_pins(&c, pin_cs, 2);
+    sm_config_set_sideset_pins(&c, pin_sck);
+    sm_config_set_out_pins(&c, pin_mosi, 1);
+    sm_config_set_out_shift(&c, false, false, 32);  // left: MSB first, pulled by the program
+    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX);
+    sm_config_set_clkdiv(&c, div);
+    pio_sm_init(pio, sm, offset, &c);
+}
+%}
+
+; ---------------------------------------------------------------- capture
+; The self-check's logic analyser: GP2..GP19 into the FIFO, one sample per
+; cycle, from an LDAC pulse (an orbit's start) on.
+.program capture
+    wait 1 gpio 5
+    wait 0 gpio 5
+.wrap_target
+    in pins, 18
+.wrap
+
+% c-sdk {
+static inline void capture_program_init(PIO pio, uint sm, uint offset, uint pin, float div)
+{
+    pio_sm_config c = capture_program_get_default_config(offset);
+    sm_config_set_in_pins(&c, pin);
+    sm_config_set_in_shift(&c, false, true, 18);    // autopush every sample, in the low 18 bits
+    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_RX);
+    sm_config_set_clkdiv(&c, div);
+    pio_sm_init(pio, sm, offset, &c);
+}
+%}

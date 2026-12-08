@@ -1,0 +1,122 @@
+/*
+ * Display list to PIO streams, see stream.h.
+ */
+#include "stream.h"
+
+#include <string.h>
+
+/* The fixed signals of a step: the square waves 90 degrees apart (cosine
+ * leads), SYNC for the first 2 us, LDAC low for the first 1 us */
+static uint8_t base_pins(int s)
+{
+	uint8_t b = 0;
+
+	if (s < STREAM_STEPS / 2) b |= PIN_SIN;
+	if (s < STREAM_STEPS / 4 || s >= STREAM_STEPS * 3 / 4) b |= PIN_COS;
+	if (s < 4) b |= PIN_SYNC;
+	if (s >= 2) b |= PIN_LDAC;
+	return b;
+}
+
+uint32_t stream_spi_word(bool wait, bool size_chip, int nbits, uint32_t data)
+{
+	return (wait ? SPI_WAIT : 0) | (size_chip ? SPI_SIZE : 0) | (uint32_t)(nbits - 1) << 25 |
+	       (data & ((1u << nbits) - 1)) << (25 - nbits);
+}
+
+static const struct stream_orbit dark = {0, 0, 2048, 2048, SCOPE_MUX_ZERO, 0};
+
+void stream_init(struct stream *s, const struct stream_cfg *cfg, stream_frame_fn frame, void *ctx)
+{
+	memset(s, 0, sizeof *s);
+	s->cfg = *cfg;
+	s->frame = frame;
+	s->ctx = ctx;
+	for (int w = 0; w < STREAM_PIN_WORDS; w++)
+		for (int k = 0; k < 4; k++) s->base_w[w] |= (uint32_t)base_pins(w * 4 + k) << (8 * k);
+	s->cur = dark;
+	s->shown = dark;
+}
+
+bool stream_lit(const struct stream_cfg *cfg, uint8_t mask, int step)
+{
+	int o = ((step - cfg->blank_phase) % STREAM_STEPS + STREAM_STEPS) % STREAM_STEPS / (STREAM_STEPS / 8);
+
+	return mask >> o & 1;
+}
+
+/* Bit 4 (BLANK) of each byte for a nibble of four steps */
+static const uint32_t spread[16] = {
+	0x00000000, 0x00000010, 0x00001000, 0x00001010, 0x00100000, 0x00100010, 0x00101000, 0x00101010,
+	0x10000000, 0x10000010, 0x10001000, 0x10001010, 0x10100000, 0x10100010, 0x10101000, 0x10101010,
+};
+
+/* The lit steps of an octant mask: bit n = step n */
+static uint64_t lit_steps(const struct stream_cfg *cfg, uint8_t mask)
+{
+	uint64_t oct = 0;
+	int r = (cfg->blank_phase % STREAM_STEPS + STREAM_STEPS) % STREAM_STEPS;
+
+	for (int o = 0; o < 8; o++)
+		if (mask >> o & 1) oct |= (uint64_t)0xFF << (8 * o);
+	return r ? oct << r | oct >> (STREAM_STEPS - r) : oct;
+}
+
+void stream_orbit_pins(const struct stream *s, const struct stream_orbit *o, bool changed, uint32_t *pins)
+{
+	uint32_t mux = (uint32_t)((o->mux & 1 ? PIN_MUX0 : 0) | (o->mux & 2 ? PIN_MUX1 : 0)) * 0x01010101u;
+	uint64_t lit = lit_steps(&s->cfg, o->mask);
+
+	if (changed && s->cfg.settle > 0) lit &= ~(((uint64_t)1 << s->cfg.settle) - 1);
+	for (int w = 0; w < STREAM_PIN_WORDS; w++) pins[w] = s->base_w[w] | mux | spread[lit >> (4 * w) & 15];
+}
+
+void stream_orbit_spi(const struct stream_orbit *o, uint32_t *spi)
+{
+	/* DAC8812: A1 A0 = 01 DAC A (X), 10 DAC B (Y), then 16 bits */
+	spi[0] = stream_spi_word(true, true, 18, 1u << 16 | o->sx);
+	spi[1] = stream_spi_word(false, true, 18, 2u << 16 | o->sy);
+	/* MCP4922: A/B, BUF 0 (the reference drives VREF directly), GA 1 (1x), SHDN 1 (on), 12 bits */
+	spi[2] = stream_spi_word(false, false, 16, 0u << 15 | 1u << 13 | 1u << 12 | (o->px & 0xFFF));
+	spi[3] = stream_spi_word(false, false, 16, 1u << 15 | 1u << 13 | 1u << 12 | (o->py & 0xFFF));
+}
+
+/* The orbit after the current one, from the list */
+static struct stream_orbit next_orbit(struct stream *s)
+{
+	for (int tries = 0; tries < 2; tries++) {
+		if (s->dl && s->item < s->dl->n) {
+			const struct scope_orbit *it = &s->dl->items[s->item];
+			struct stream_orbit o = {it->sx, it->sy, it->px, it->py, it->mux, it->mask};
+
+			if (++s->rep >= (it->orbits ? it->orbits : 1)) {
+				s->rep = 0;
+				s->item++;
+			}
+			return o;
+		}
+		/* End of the list (or none yet): the next one */
+		s->dl = s->frame ? s->frame(s->ctx) : 0;
+		s->item = 0;
+		s->rep = 0;
+		s->frames++;
+	}
+	return dark;   /* still nothing to show */
+}
+
+static bool same_dacs(const struct stream_orbit *a, const struct stream_orbit *b)
+{
+	return a->sx == b->sx && a->sy == b->sy && a->px == b->px && a->py == b->py && a->mux == b->mux;
+}
+
+void stream_fill(struct stream *s, uint32_t *pins, uint32_t *spi, int n)
+{
+	for (int i = 0; i < n; i++) {
+		struct stream_orbit next = next_orbit(s);
+
+		stream_orbit_pins(s, &s->cur, !same_dacs(&s->cur, &s->shown), pins + i * STREAM_PIN_WORDS);
+		stream_orbit_spi(&next, spi + i * STREAM_SPI_WORDS);
+		s->shown = s->cur;
+		s->cur = next;
+	}
+}
