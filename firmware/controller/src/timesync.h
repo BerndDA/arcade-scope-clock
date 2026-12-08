@@ -1,0 +1,27 @@
+/*
+ * The clock: UTC kept as an offset to the Pico's microsecond timer, set by
+ * NTP (lwIP's SNTP, every hour while Wi-Fi is up) or by hand, shown in the
+ * time zone from the settings (a POSIX TZ string: summer time switches by
+ * itself). No battery: unknown after a power cut until the first sync.
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+#include <time.h>
+
+#include "scope.h"
+
+/* The Wi-Fi chip; false if it didn't start */
+bool timesync_init(void);
+/* Connect to the stored network (again); nothing without one */
+void timesync_connect(void);
+/* Call often (every frame): the connection steps and the log lines */
+void timesync_poll(void);
+
+void clock_set_tz(const char *tz);
+/* Local time now; t->set false while the time is unknown */
+void clock_now(struct scope_time *t);
+/* Set by hand from local time */
+void clock_set_local(int year, int mon, int day, int hour, int min, int sec);
+void clock_print(void);

@@ -46,7 +46,7 @@ static const struct scope_dl *next_frame(void *ctx)
 	int w = __atomic_exchange_n(&waiting, -1, __ATOMIC_ACQ_REL);
 
 	if (w >= 0) shown = w;
-	stats.frames++;
+	if (shown >= 0) stats.frames++;
 	return shown >= 0 ? &lists[shown] : NULL;
 }
 
@@ -120,6 +120,75 @@ static void setup_channels(int ch[2], const uint32_t *buf0, const uint32_t *buf1
 	}
 }
 
+static uint off_orbit, off_spi;
+static volatile bool pause_req, paused, running;
+
+/* Both blocks full, the state machines at their start, then go */
+static void start_output(void)
+{
+	done[0] = done[1] = 0;
+	stream_fill(&stream, pin_buf[0], spi_buf[0], BEAM_CHUNK);
+	stream_fill(&stream, pin_buf[1], spi_buf[1], BEAM_CHUNK);
+	setup_channels(ch_pin, pin_buf[0], pin_buf[1], BEAM_CHUNK * STREAM_PIN_WORDS, ORBIT_SM);
+	setup_channels(ch_spi, spi_buf[0], spi_buf[1], BEAM_CHUNK * STREAM_SPI_WORDS, SPI_SM);
+	pio_sm_clear_fifos(pio, ORBIT_SM);
+	pio_sm_clear_fifos(pio, SPI_SM);
+	pio_sm_restart(pio, ORBIT_SM);
+	pio_sm_restart(pio, SPI_SM);
+	pio_sm_exec(pio, ORBIT_SM, pio_encode_jmp(off_orbit));
+	pio_sm_exec(pio, SPI_SM, pio_encode_jmp(off_spi));
+	pio_enable_sm_mask_in_sync(pio, 1u << ORBIT_SM | 1u << SPI_SM);
+	dma_start_channel_mask(1u << ch_pin[0] | 1u << ch_spi[0]);
+}
+
+/* Beam dark, LDAC and the chip selects high, nothing moving */
+static void stop_output(void)
+{
+	pio_set_sm_mask_enabled(pio, 1u << ORBIT_SM | 1u << SPI_SM, false);   /* the DMA stalls on a full FIFO */
+	irq_set_enabled(DMA_IRQ_1, false);
+	/* Cut the ring first: aborting a channel can start the one it chains to */
+	int all[4] = {ch_pin[0], ch_pin[1], ch_spi[0], ch_spi[1]};
+	for (int i = 0; i < 4; i++) {
+		dma_channel_config c = dma_get_channel_config(all[i]);
+		channel_config_set_chain_to(&c, all[i]);
+		dma_channel_set_config(all[i], &c, false);
+	}
+	for (int i = 0; i < 4; i++) dma_channel_abort(all[i]);
+	for (int i = 0; i < 4; i++) dma_irqn_acknowledge_channel(1, all[i]);
+	irq_set_enabled(DMA_IRQ_1, true);
+	pio_sm_clear_fifos(pio, ORBIT_SM);
+	pio_sm_clear_fifos(pio, SPI_SM);
+	pio_sm_set_pins_with_mask(pio, ORBIT_SM, (uint32_t)PIN_LDAC << PIN_ORBIT_BASE, 0x7Fu << PIN_ORBIT_BASE);
+	pio_sm_set_pins_with_mask(pio, SPI_SM, 1u << PIN_CS_POS | 1u << PIN_CS_SIZE,
+	                          1u << PIN_CS_POS | 1u << PIN_CS_SIZE | 1u << PIN_SCK | 1u << PIN_MOSI);
+}
+
+/* Core 1 while core 0 writes the flash: in RAM, interrupts off, no flash access */
+static void __not_in_flash_func(park)(void)
+{
+	uint32_t irq = save_and_disable_interrupts();
+
+	paused = true;
+	__dmb();
+	while (pause_req) tight_loop_contents();
+	paused = false;
+	__dmb();
+	restore_interrupts(irq);
+}
+
+void beam_pause(void)
+{
+	pause_req = true;
+	__sev();   /* core 1 waits in __wfe() */
+	while (!paused) tight_loop_contents();
+}
+
+void beam_resume(void)
+{
+	pause_req = false;
+	while (paused) tight_loop_contents();
+}
+
 static void core1_main(void)
 {
 	float sys = (float)clock_get_hz(clk_sys);
@@ -139,8 +208,10 @@ static void core1_main(void)
 	pio_gpio_init(pio, PIN_SCK);
 	pio_gpio_init(pio, PIN_MOSI);
 
-	uint off_orbit = pio_add_program(pio, &orbit_program);
-	uint off_spi = pio_add_program(pio, &dac_spi_program);
+	pio_sm_claim(pio, ORBIT_SM);   /* before the Wi-Fi driver looks for a free one */
+	pio_sm_claim(pio, SPI_SM);
+	off_orbit = pio_add_program(pio, &orbit_program);
+	off_spi = pio_add_program(pio, &dac_spi_program);
 	orbit_program_init(pio, ORBIT_SM, off_orbit, PIN_ORBIT_BASE, sys / 2e6f);        /* 2 MHz: 0.5 us per step */
 	dac_spi_program_init(pio, SPI_SM, off_spi, PIN_CS_POS, PIN_SCK, PIN_MOSI, 8.0f);  /* 150 MHz / 8: SCK 9.4 MHz */
 
@@ -148,22 +219,24 @@ static void core1_main(void)
 		ch_pin[b] = dma_claim_unused_channel(true);
 		ch_spi[b] = dma_claim_unused_channel(true);
 	}
-	setup_channels(ch_pin, pin_buf[0], pin_buf[1], BEAM_CHUNK * STREAM_PIN_WORDS, ORBIT_SM);
-	setup_channels(ch_spi, spi_buf[0], spi_buf[1], BEAM_CHUNK * STREAM_SPI_WORDS, SPI_SM);
-	stream_fill(&stream, pin_buf[0], spi_buf[0], BEAM_CHUNK);
-	stream_fill(&stream, pin_buf[1], spi_buf[1], BEAM_CHUNK);
-
 	irq_set_exclusive_handler(DMA_IRQ_1, dma_irq);
 	irq_set_enabled(DMA_IRQ_1, true);
 
-	pio_enable_sm_mask_in_sync(pio, 1u << ORBIT_SM | 1u << SPI_SM);
-	dma_start_channel_mask(1u << ch_pin[0] | 1u << ch_spi[0]);
-
-	for (;;) __wfi();
+	start_output();
+	running = true;
+	for (;;) {
+		__wfe();   /* the DMA interrupt wakes it every 1 ms, beam_pause() with an event */
+		if (pause_req) {
+			stop_output();
+			park();
+			start_output();
+		}
+	}
 }
 
 void beam_start(const struct stream_cfg *cfg)
 {
 	config = *cfg;
 	multicore_launch_core1(core1_main);
+	while (!running) tight_loop_contents();   /* its PIO and DMA claimed before anyone else looks */
 }

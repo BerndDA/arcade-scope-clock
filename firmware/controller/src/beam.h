@@ -26,6 +26,11 @@ void beam_start(const struct stream_cfg *cfg);
 struct scope_dl *beam_frame_begin(void);
 void beam_frame_publish(struct scope_dl *dl);
 
+/* Core 0: stop the output (beam dark) and park core 1 in RAM with its
+ * interrupts off, so the flash can be written; then start it again */
+void beam_pause(void);
+void beam_resume(void);
+
 struct beam_stats {
 	uint32_t chunks;    /* blocks refilled */
 	uint32_t frames;    /* lists started (a list shown twice counts twice) */

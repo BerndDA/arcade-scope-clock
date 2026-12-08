@@ -1,6 +1,6 @@
 # Controller firmware (Pico 2 W)
 
-The clock's firmware: plain Pico SDK, C. So far it drives the circle generator's inputs (square waves, SYNC, LDAC, BLANK, mux, the DACs over SPI) from the shared display list ([../common/scope](../common/scope/README.md)), with the test pattern and the clock faces, and checks its own output. Wi-Fi time, the gamepad, sound and the games come later.
+The clock's firmware: plain Pico SDK, C. So far it drives the circle generator's inputs (square waves, SYNC, LDAC, BLANK, mux, the DACs over SPI) from the shared display list ([../common/scope](../common/scope/README.md)), with the test pattern and the clock faces, checks its own output, and gets the time over Wi-Fi (NTP). The gamepad, sound and the games come later.
 
 ```sh
 . ./env.sh                          # Pico SDK 2.3.1 from the external drive (../README.md)
@@ -15,10 +15,16 @@ A new Pico: hold BOOTSEL while plugging it in, then `picotool load -x build/scop
 
 | Key | |
 | --- | --- |
-| `t` `d` `a` | test pattern, digital clock, analog clock (the time counts from 12:00:00 at power-on, no time source yet) |
+| `t` `d` `a` | test pattern, digital clock (the start), analog clock |
 | `k` | self-check of the output, see below |
 | `s` | statistics now (otherwise every 10 s): shapes and orbits per list, lists and blocks so far, the slowest refill, late refills |
+| `@` then enter | `@` alone shows the time; `@18:30[:15]` or `@2026-12-24 [18:30]` sets it by hand (local time) |
+| `@wifi` | store a Wi-Fi network: asks for the name and the password (echoed as `*`), then connects |
+| `@sync` | connect again now |
+| `@tz [TZ]` | show or set the time zone, a POSIX TZ string; Germany (`CET-1CEST,M3.5.0,M10.5.0/3`) by default |
 | `?` | help |
+
+A terminal: `screen /dev/cu.usbmodem* 115200` (leave with Ctrl-A, K, y).
 
 ## Files
 
@@ -29,6 +35,9 @@ A new Pico: hold BOOTSEL while plugging it in, then `picotool load -x build/scop
 | [src/beam.pio](src/beam.pio) | The PIO programs: `orbit`, `dac_spi`, and `capture` for the self-check |
 | [src/stream.c](src/stream.c), [stream.h](src/stream.h) | Display list to the two streams (platform-free, tested on the host) |
 | [src/selfcheck.c](src/selfcheck.c) | Records GP2..GP19 with PIO1 and compares with what was sent |
+| [src/timesync.c](src/timesync.c), [timesync.h](src/timesync.h) | Wi-Fi, NTP and the clock |
+| [src/settings.c](src/settings.c), [settings.h](src/settings.h) | The Wi-Fi network and the time zone in the flash's last sector |
+| [src/lwipopts.h](src/lwipopts.h) | lwIP: DHCP, DNS, SNTP every hour |
 | [test/stream_test.c](test/stream_test.c) | Host test (`make check`) |
 
 ## How the output works
@@ -39,6 +48,14 @@ One orbit is 32 µs (31.25 kHz), 64 steps of 0.5 µs.
 - **`dac_spi`** (PIO0, SM1) waits for each LDAC pulse to end, then sends four words in SPI mode 0 at 9.4 MHz: the DAC8812's X and Y sizes (CS_SIZE, 18 bits: `01`/`10` + 16) and the MCP4922's X and Y centres (CS_POS, 16 bits). These are the next orbit's values; its LDAC pulse moves them to the outputs. They are done about 10 µs into the orbit.
 - **DMA:** each state machine has two channels chained into a ring, each over a block of 32 orbits (1 ms). When both are done with a block, core 1 refills it from the display list (about 140 µs) and points the channels back at it. Core 1 does nothing else, so Wi-Fi and Bluetooth on core 0 can't upset the picture. If the data ever stopped, the pins would stay put and SYNC would stop: the circle generator's spot killer darkens the beam.
 - **Display lists:** three, so core 0 always has a free one: one shown, one waiting, one being drawn. At the end of the list it shows, core 1 takes the waiting one, or shows the same again (a short list repeats several times per 20 ms).
+
+## Time
+
+The time is UTC as an offset to the Pico's microsecond timer, shown in the time zone from the settings (summer time switches by itself). No battery: after a power cut it is unknown (the digital clock shows `--:--`) until NTP answers or it is set by hand.
+
+With a network stored, the Pico connects at start-up and stays connected. lwIP's SNTP asks `pool.ntp.org`, `time.google.com` or `time.cloudflare.com` at once and then every hour, which keeps the crystal's drift (a few seconds a day) out of sight. A failed or lost connection is tried again after a minute. The Wi-Fi driver runs in the background on core 0 (`pico_cyw43_arch_lwip_threadsafe_background`); `timesync_poll()` in the main loop walks through the connection's steps, so drawing never waits on the network.
+
+**Settings** (network, time zone) live in the flash's last 4 KB sector with a checksum. Nothing may read the flash while it is written, so a save stops the output first: core 1 stops the state machines with the beam dark (BLANK low, LDAC and the chip selects high), then waits in RAM with its interrupts off; core 0 erases and writes with its interrupts off; then the output starts again. The beam is dark for about 50 ms; the self-check passes after a save.
 
 ## Self-check
 

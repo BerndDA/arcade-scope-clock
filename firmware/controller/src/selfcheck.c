@@ -42,7 +42,11 @@ static void test_orbit(int i, struct stream_orbit *o)
 static bool capture(void)
 {
 	PIO p = pio1;
-	uint sm = 0, off = pio_add_program(p, &capture_program);
+	if (!pio_can_add_program(p, &capture_program)) {
+		printf("selfcheck: no room on PIO1\n");
+		return false;
+	}
+	uint sm = (uint)pio_claim_unused_sm(p, true), off = pio_add_program(p, &capture_program);
 	int ch = dma_claim_unused_channel(true);
 	dma_channel_config c = dma_channel_get_default_config(ch);
 	bool ok;
@@ -61,6 +65,7 @@ static bool capture(void)
 	if (!ok) dma_channel_abort(ch);
 	pio_sm_set_enabled(p, sm, false);
 	pio_remove_program(p, &capture_program, off);
+	pio_sm_unclaim(p, sm);
 	dma_channel_unclaim(ch);
 	return ok;
 }
