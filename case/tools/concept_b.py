@@ -626,18 +626,19 @@ cyl(Y(WALL), Y(WALL + 2.0), 5.77, M["nickel"], verts=6, name="led_nut")         
 cyl(Y(WALL + 2.0), Y(WALL + 6.0), 3.0, M["chrome"], name="led_sleeve")
 for dx in (-1.27, 1.27):
     cyl(led + Vector((dx, WALL + 6.0, 0)), led + Vector((dx, WALL + 20.0, 0)), 0.25, M["pin"], verts=12, name="led_lead")
+SW_Z = sum(z for _, z, _ in bnc) / len(bnc)    # power switch: in line with the BNCs (SW_Z in the case file)
 if not ACR:
     text("ARCADE SCOPE CLOCK", (V["name_x"], BASE_Y0 - 0.05, 32), 5.2, M["silk"], bold=True, depth=0.15)
     text("SET", (enc.x, BASE_Y0 - 0.05, enc.z - 17), 3.5, M["silk"], depth=0.15)
     if "sw_y" in V:
-        text("POWER", (BASE_X1 + 0.05, V["sw_y"], FRONT_Z - 11), 3.5, M["silk"], rot=(math.radians(90), 0, math.radians(90)), depth=0.15)
+        text("POWER", (BASE_X1 + 0.05, V["sw_y"], SW_Z + 11), 3.5, M["silk"], rot=(math.radians(90), 0, math.radians(90)), depth=0.15)
     else:
         text("POWER", (led.x, BASE_Y0 - 0.05, led.z - 9), 3.0, M["silk"], depth=0.15)
 # power switch (long layout): a 2-pole miniature toggle with an M6 bushing and a lever (up = on), in
 # the right wall's rear part. A stand-in of the usual size: 13 x 13 x 10 mm body inside the wall (behind
 # the inner nut), six solder lugs, two wire pairs to the power board's J3 and the tube board's J5
 if "sw_y" in V:
-    sw = Vector((BASE_X1, V["sw_y"], FRONT_Z))
+    sw = Vector((BASE_X1, V["sw_y"], SW_Z))
     box(sw.x - WALL - 11.5, sw.y - 6.5, sw.z - 6.5, sw.x - WALL - 1.5, sw.y + 6.5, sw.z + 6.5, M["bakelite"], bevel=0.6)
     for dy in (-2.5, 2.5):
         for dz in (-4.7, 0.0, 4.7):

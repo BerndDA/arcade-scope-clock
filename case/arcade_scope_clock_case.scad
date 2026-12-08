@@ -89,7 +89,7 @@ LED_HOLE = 8.1;          // LED holder Signal-Construct SMQ1089 (5 mm LED): M8 x
 SW_HOLE = 6.4;           // power switch: a 2-pole miniature toggle with an M6 x 0.75 bushing (6.4 mm also
                          // takes a 1/4"-40 one). Its thread must be at least 8 mm long: 5 mm acrylic wall
                          // plus washer and nut. In the right wall's rear part, lever up and down, at
-                         // FRONT_Z: see SW_Y (for a rocker, make this a [w, h] cutout and the hole "slot"
+                         // SW_Z: see SW_Y (for a rocker, make this a [w, h] cutout and the hole "slot"
                          // in right_holes())
 BNC_HOLE = 12.9;         // BNC TRU 740845 (right angle, fits the board's B6252HB footprint): 1/2"-28 UNEF.
                          // The datasheet's cut-out is 12.8 with a flat 5.54 from the centre; round here,
@@ -158,8 +158,8 @@ CAP_NECK_HOLE = TUBE_NECK_D + 6;                                         // with
 IX0 = BASE_X0 + WALL; IX1 = BASE_X1 - WALL; IY0 = BASE_Y0 + WALL; IY1 = BASE_Y1 - WALL;   // inside
 FEET = [for (x = [IX0 + FOOT_IN, IX1 - FOOT_IN], y = [IY0 + FOOT_IN, IY1 - FOOT_IN]) [x, y]];   // acrylic base
 PLATE_Z = BASE_H - PLATE_T;
-FRONT_Z = (FLOOR_TOP + PLATE_Z) / 2 + 1;     // encoder and LED: middle of the front; the power switch
-                         // (right wall) at the same height
+FRONT_Z = (FLOOR_TOP + PLATE_Z) / 2 + 1;     // encoder and LED: middle of the front
+SW_Z = BOARD_Z + BNC[0][2];                  // power switch: in line with the BNCs on the same wall
 CORNERS = [[IX0 + GUSSET / 2, IY0 + GUSSET / 2], [IX1 - GUSSET / 2, IY0 + GUSSET / 2],
            [IX0 + GUSSET / 2, IY1 - GUSSET / 2], [IX1 - GUSSET / 2, IY1 - GUSSET / 2]];
 OW = BASE_X1 - BASE_X0;  // outside width and depth
@@ -232,11 +232,11 @@ module gusset(c) {
 function front_holes() = [[ENC_X, FRONT_Z, "round", ENC_HOLE], [LED_X, FRONT_Z, "round", LED_HOLE]];
 function front_labels() = [["@logo", LOGO_X, FRONT_Z, LOGO_H],
                            ["SET", ENC_X, FRONT_Z - 13, 3.2]];
-// right: the BNCs at the front, the power switch at the back (POWER under its nut)
+// right: the BNCs at the front, the power switch at the back, all in one line, the labels above them
 function right_holes() = concat([for (b = BNC) [b[1], BOARD_Z + b[2], "round", BNC_HOLE]],
-                                [[SW_Y, FRONT_Z, "round", SW_HOLE]]);
+                                [[SW_Y, SW_Z, "round", SW_HOLE]]);
 function right_labels() = concat([for (b = BNC) [b[0], b[1], BOARD_Z + b[2] + 11, 5]],
-                                 [["POWER", SW_Y, FRONT_Z - 11, 3.6]]);
+                                 [["POWER", SW_Y, SW_Z + 11, 3.6]]);
 // left: the Pico's micro-USB; the SID board's line out and USB-C (5 V) in one slot, labelled SID
 function left_holes() = [[-PICO_USB[0], BOARD_Z + PICO_USB[1], "slot", PICO_USB_CUT],
                          [(SID_SLOT_U[0] + SID_SLOT_U[1]) / 2, BOARD_Z + SID_SLOT_V, "slot", SID_SLOT]];
