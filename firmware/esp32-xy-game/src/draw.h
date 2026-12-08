@@ -5,9 +5,6 @@
 #pragma once
 #include <stdint.h>
 
-struct GlyphOp { char t; float a, b, c, d; uint8_t mask; };
-struct Glyph { char ch; float w; uint8_t n; const GlyphOp *ops; };
-
 // One packed point: X DAC code in the high byte, Y in the low byte.
 typedef uint16_t XYPoint;
 // A point of the finished frame: XYPoint, plus BEAM_DARK while the beam jumps,
@@ -24,7 +21,7 @@ public:
   void line(float x1, float y1, float x2, float y2);
   void ellipse(float cx, float cy, float rx, float ry, uint8_t mask = 0xFF);
   void circle(float cx, float cy, float r, uint8_t mask = 0xFF) { ellipse(cx, cy, r, r, mask); }
-  void text(const char *s, float x, float y, float h);   // centred on x, y
+  void text(const char *s, float x, float y, float h);   // UTF-8, centred on x, y; h: cap height
   float textWidth(const char *s, float h) const;
   // A polyline through n points (xy: x0, y0, x1, y1, ...) as one stroke
   void path(const float *xy, int n);

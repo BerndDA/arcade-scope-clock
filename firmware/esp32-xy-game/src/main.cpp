@@ -1,5 +1,5 @@
-// The simulator's games (CORE GUARD, BEAM RUNNER) and clock faces on an
-// oscilloscope in XY mode, drawn by an ESP32's two 8-bit DACs.
+// The clock's games (CORE GUARD, BEAM RUNNER, RING DIVER) and clock faces
+// (firmware/common/scope) on an oscilloscope in XY mode, drawn by an ESP32's two 8-bit DACs.
 //   GPIO25 (DAC1) = X, GPIO26 (DAC2) = Y, GPIO4 = Z (blanking, optional).
 //   Core 1 does nothing but move the beam: it writes one point per microsecond
 //   with interrupts off. Core 0 runs the game at 50 Hz and hands over a new
@@ -13,8 +13,7 @@
 #include <soc/gpio_reg.h>
 #include <soc/rtc_io_reg.h>
 #include "draw.h"
-#include "game.h"
-#include "runner.h"
+#include "scene.h"
 #include "logo.h"
 #include "pad.h"
 #include "menu.h"
@@ -108,13 +107,15 @@ void loop() {
 }
 
 // ---- Core 0: input, game, display list ----
-static Game coreGuard;
-static Runner runner;
+static ScopeGame coreGuard(core_guard_reset, core_guard_update, core_guard_draw);
+static ScopeGame runner(runner_reset, runner_update, runner_draw);
+static ScopeGame ringDiver(ring_diver_reset, ring_diver_update, ring_diver_draw);
 static ClockFace digitalClock(false), analogClock(true);
-// The clock faces count as games here: Start and g cycle through them too
-static Scene *const games[] = { &coreGuard, &runner, &digitalClock, &analogClock };
-static const char *const gameNames[] = { "CORE GUARD", "BEAM RUNNER", "DIGITAL CLOCK", "ANALOG CLOCK" };
-static const int NUM_GAMES = 4;
+// The clock faces count as games here: Start and g cycle through them too.
+// RING DIVER came last, so the saved index of the others stays.
+static Scene *const games[] = { &coreGuard, &runner, &digitalClock, &analogClock, &ringDiver };
+static const char *const gameNames[] = { "CORE GUARD", "BEAM RUNNER", "DIGITAL CLOCK", "ANALOG CLOCK", "RING DIVER" };
+static const int NUM_GAMES = 5;
 static volatile int gameIdx = 0, switchTo = -1;   // switchTo: set by a key, done by the game loop
 static bool switchPlay = false;   // with switchTo: start playing at once, not in attract mode
 static DisplayList dl;
@@ -253,7 +254,7 @@ static void printZ() {
 }
 
 static void help() {
-  Serial.println("\nGames and clocks on the scope (CORE GUARD, BEAM RUNNER, DIGITAL CLOCK, ANALOG CLOCK). Keys:");
+  Serial.println("\nGames and clocks on the scope (CORE GUARD, BEAM RUNNER, RING DIVER, DIGITAL CLOCK, ANALOG CLOCK). Keys:");
   Serial.println("  a / left arrow    turn left       d / right arrow  turn right");
   Serial.println("  space / up arrow  fire, jump, start   t  test pattern, dot test, logo, game");
   Serial.println("  x  swap X and Y   1  mirror X     2  mirror Y");
@@ -506,6 +507,7 @@ void setup() {
   pinMode(PIN_LEFT, INPUT_PULLUP); pinMode(PIN_RIGHT, INPUT_PULLUP);
   pinMode(PIN_FIRE, INPUT_PULLUP); pinMode(PIN_BOOT, INPUT_PULLUP);
   loadSettings();
+  scope_srand(esp_random());   // the games' random numbers (firmware/common/scope)
   for (auto &f : frames) f = (BeamPoint *)heap_caps_calloc(DisplayList::MAX_OUT, sizeof(BeamPoint), MALLOC_CAP_INTERNAL | MALLOC_CAP_32BIT);
   pinMode(PIN_Z, OUTPUT);
   digitalWrite(PIN_Z, zMode == 1 ? HIGH : LOW);   // dark until the first frame (off: low)

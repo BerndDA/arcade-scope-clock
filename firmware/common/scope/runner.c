@@ -19,13 +19,16 @@
 #define PH 0.1f
 #define LEVEL_Y0 -0.92f
 
-#define MAX_RINGS 128
-#define MAX_ENEMIES 32
-#define MAX_SPRINGS 16
-#define MAX_CHECKS 16
-#define MAX_SPIKES 96
+/* Per level. The two levels need at most 47 edges, 20 rings and 5 enemies;
+ * the state stays small for the ESP32 XY game (about 5 KB). A bigger level
+ * loses what doesn't fit. */
+#define MAX_RINGS 64
+#define MAX_ENEMIES 16
+#define MAX_SPRINGS 8
+#define MAX_CHECKS 8
+#define MAX_SPIKES 24
 #define MAX_FX 16
-#define MAX_EDGES 512
+#define MAX_EDGES 160
 
 enum state { ATTRACT, PLAY, DEAD, OVER, CLEAR };
 

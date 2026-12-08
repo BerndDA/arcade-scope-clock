@@ -1,6 +1,6 @@
 # Games and clocks on an oscilloscope (ESP32, XY mode)
 
-The simulator's games [CORE GUARD](../common/scope/core_guard.c) (a turret defends the core against rocks) and [BEAM RUNNER](../common/scope/runner.c) (a jump and run), and its two clock faces (digital and analog, now in [firmware/common/scope](../common/scope/README.md)), on a plain two-channel scope in XY mode. It needs nothing but an ESP32 board: the two 8-bit DACs drive the beam.
+The clock's games [CORE GUARD](../common/scope/core_guard.c) (a turret defends the core against rocks), [BEAM RUNNER](../common/scope/runner.c) (a jump and run) and [RING DIVER](../common/scope/ring_diver.c) (a flight through a tunnel of rings), and its two clock faces (digital and analog), on a plain two-channel scope in XY mode. They are the same C code as on the clock and in the simulator ([firmware/common/scope](../common/scope/README.md)). It needs nothing but an ESP32 board: the two 8-bit DACs drive the beam.
 
 It is a stand-in for the clock, not a preview of its picture. The clock draws with an analog circle generator, so its circles are smooth. Here every shape is a row of DAC points (256 × 256 steps). Without blanking you see faint lines where the beam jumps from one shape to the next; the strokes are ordered to keep those jumps short. With the scope's Z input connected, the firmware blanks them (see [Z blanking](#z-blanking)).
 
@@ -90,7 +90,7 @@ A terminal sends key repeats, not key releases, so a key press holds for 160 ms.
 
 Without input the game plays itself (attract mode), as in the simulator. The game or clock you picked last is saved, so with a clock picked the ESP32 starts as a clock.
 
-The levels are the simulator's as they were in JavaScript: `make gen` regenerates src/levels.h from that revision of `simulator/js/runner.js` (and the font, see below). The games and levels themselves now live in [firmware/common/scope](../common/scope/README.md), which this firmware will use directly instead of its copies.
+BEAM RUNNER's levels are ASCII maps in [firmware/common/scope/runner_levels.c](../common/scope/runner_levels.c).
 
 ## Menu
 
@@ -107,7 +107,7 @@ Menu or Select on the pad (or `m` in the serial monitor) opens a menu on the sco
 
 | Line | |
 | --- | --- |
-| CORE GUARD, BEAM RUNNER | starts the game at once (Start or a fire button isn't needed) |
+| CORE GUARD, BEAM RUNNER, RING DIVER | starts the game at once (Start or a fire button isn't needed) |
 | DIGITAL CLOCK, ANALOG CLOCK | the [clock](#clock) faces |
 | HOUR, MINUTE, DAY, MONTH, YEAR | set the clock. A new hour or minute starts at second 0 |
 | 12 HOURS | the digital face in 12 hours (1 to 12, no AM/PM) |
@@ -125,7 +125,7 @@ The list is longer than the screen and scrolls; a small arrowhead on the right s
 
 ![The digital and the analog face, from the host preview](docs/digital.png) ![](docs/analog.png)
 
-The faces are a C++ copy ([src/clock.cpp](src/clock.cpp)) of the shared ones in [firmware/common/scope/clock.c](../common/scope/clock.c), which the simulator and the controller use. This firmware will switch to the shared code (and lose its copies); until then, change both. The clock's real faces are drawn by the circle generator; here the circles are rows of DAC points, as in the games.
+The faces are the shared ones in [firmware/common/scope/clock.c](../common/scope/clock.c), which the simulator and the controller use too. The clock's real faces are drawn by the circle generator; here the circles are rows of DAC points, as in the games.
 
 **Over Wi-Fi, once after every start:** type `@wifi` and enter in the serial monitor, then the network name and the password (shown as `*`). They are stored in flash (plain, as all settings). From then on the ESP32 connects after each start, gets the time from NTP (pool.ntp.org), and switches Wi-Fi off again; the monitor shows each step (`wifi: ...`). That takes a few seconds. Wi-Fi stays off otherwise because it shares the radio with the pad's Bluetooth link. `@sync` syncs again now; `@wifi` with an empty name forgets the network.
 
@@ -137,13 +137,15 @@ Between syncs the ESP32 keeps the time with its own timer, accurate to a few sec
 
 ## How it works
 
-- **Core 0** reads the input, runs the game at 50 Hz and builds the frame. `DisplayList` turns lines, arcs (with the clock's octant masks) and text into strokes of points 0.012 apart (about 1.5 DAC steps), so every part of the picture gets the same beam time. Each stroke end gets two extra points, which keeps corners sharp. Strokes are ordered greedily: always the nearest stroke end next, drawn backwards if that end is closer.
+- **Core 0** reads the input, runs the game at 50 Hz and builds the frame. The games and faces ([firmware/common/scope](../common/scope/README.md)) draw orbits for the clock's circle generator: an ellipse with an octant mask, or a line. [src/orbits.cpp](src/orbits.cpp) hands each orbit to `DisplayList` as an arc or a line, and `DisplayList` turns them into strokes of points 0.012 apart (about 1.5 DAC steps), so every part of the picture gets the same beam time. The clock's brightness per shape (`bright`, as in RING DIVER's near rings) has no effect here. Each stroke end gets two extra points, which keeps corners sharp. Strokes come in drawing order, the same every frame; `o` switches to nearest first (shorter jumps, but the picture jitters when something moves).
+- The common code's shape list holds 256 orbits (`SCOPE_DL_MAX` in [platformio.ini](platformio.ini) and the [Makefile](Makefile)), 4 KB from the heap; a frame needs at most about 100 (the unset digital face 91, BEAM RUNNER 102). RAM is tight: the time sync over Wi-Fi needs most of what is left, and with a 16 KB list it ran out of memory (`ESP_ERR_NO_MEM`) and the ESP32 restarted at every start. With 256, about 62 KB are free while a game runs and 22 KB during the sync. The games' sound effects are dropped every frame (no sound here).
+- RING DIVER is the heaviest: about 4,000 points per frame with Z blanking, drawing takes 17 to 20 ms of the 20 ms frame, and the beam redraws about 225 times a second.
 - The two frame buffers come from the heap, not static data: with the Wi-Fi driver linked in, static RAM ran 8 KB short. With Wi-Fi and Bluetooth the firmware is 1.3 MB, so it uses the `huge_app` partition table (3 MB app, no OTA).
 - **Core 1** only moves the beam. It writes Z, then X and Y straight into the registers, one point per microsecond timed by the cycle counter, with interrupts off (an interrupt would leave a bright dot). After each pass it takes the next frame if there is one.
 - Interrupts get a short window at the start of every jump between strokes, where the beam is dark with Z, and at least every 200 µs. With interrupts off for a whole pass (1 to 6 ms) the Bluetooth link to the pad stalled within seconds: the pad dropped it (supervision timeout) while the ESP32 still thought it was connected. The point after an interrupt keeps its full time.
 - It writes a register only when its value changes. A peripheral write takes several hundred nanoseconds, and the other core waits for the bus meanwhile: with X, Y and Z written at every point, core 1 kept the bus busy without a break, core 0 slowed down hundreds of times and the task watchdog reset the chip.
 - A frame is about 1,000 to 1,300 points, so the beam redraws the picture about 800 times a second. No flicker, and plenty of room for more on screen.
-- The font is the simulator's as it was in JavaScript: `make gen` regenerates src/font.h from that revision of `simulator/js/display.js`. The font itself now lives in [firmware/common/scope/dlist.c](../common/scope/dlist.c), which this firmware will use directly. It has no `<`, `>` or `%`; the menu draws its arrows as lines.
+- The font is the clock's ([firmware/common/scope/dlist.c](../common/scope/dlist.c)), for the menu and the test screens too: `DisplayList::text` takes its glyphs as orbits. It has no `<`, `>` or `%`; the menu draws its arrows as lines.
 
 ## Preview on the computer
 
@@ -155,8 +157,9 @@ build-host/preview 1 build-host/logo.pgm logo        # the case logo
 build-host/preview 1 build-host/menu.pgm menu        # the menu
 build-host/preview 600 build-host/z.pgm game z       # with Z blanking
 build-host/preview 600 build-host/run.pgm runner     # BEAM RUNNER
+build-host/preview 600 build-host/diver.pgm diver    # RING DIVER
 build-host/preview 1 build-host/digital.pgm digital  # the clock faces, at a fixed time
 build-host/preview 1 build-host/analog.pgm analog
 ```
 
-It runs the same game and drawing code and writes the points of one frame as an image, with the jumps between them as faint lines (gone with `z`).
+It compiles firmware/common/scope with the host compiler, runs the same game and drawing code and writes the points of one frame as an image, with the jumps between them as faint lines (gone with `z`).

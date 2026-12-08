@@ -9,6 +9,7 @@ struct Item { const char *label; Kind kind; int arg; };
 static const Item ITEMS[] = {
   { "CORE GUARD", GAME, 0 },
   { "BEAM RUNNER", GAME, 1 },
+  { "RING DIVER", GAME, 4 },
   { "DIGITAL CLOCK", GAME, 2 },
   { "ANALOG CLOCK", GAME, 3 },
   { "HOUR", HOUR, 0 },

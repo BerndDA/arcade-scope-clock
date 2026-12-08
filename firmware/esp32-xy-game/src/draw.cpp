@@ -1,5 +1,5 @@
 #include "draw.h"
-#include "font.h"
+#include "orbits.h"
 #include <math.h>
 #include <string.h>
 
@@ -95,33 +95,18 @@ void DisplayList::ellipse(float cx, float cy, float rx, float ry, uint8_t mask) 
   if (lit) strokeEnd();
 }
 
-static const Glyph *glyphOf(char ch) {
-  for (int pass = 0; pass < 2; pass++) {
-    for (const Glyph &g : FONT) if (g.ch == ch) return &g;
-    if (ch >= 'a' && ch <= 'z') ch -= 32; else break;   // missing lowercase falls back to capitals
-  }
-  return nullptr;
-}
-
-float DisplayList::textWidth(const char *s, float h) const {
-  float w = 0;
-  for (const char *c = s; *c; c++) { const Glyph *g = glyphOf(*c); w += (g ? g->w : 1) + .5f; }
-  return *s ? (w - .5f) * h / 2 : 0;
-}
+// Text in the common font (firmware/common/scope): its glyphs are orbits too,
+// appended to the shared list for a moment and taken off again.
+float DisplayList::textWidth(const char *s, float h) const { return scope_text_width(s, h); }
 
 void DisplayList::text(const char *s, float x, float y, float h) {
-  float sc = h / 2;
-  float gx = x - textWidth(s, h) / 2, gy = y - h / 2;
-  for (const char *c = s; *c; c++) {
-    const Glyph *g = glyphOf(*c);
-    if (!g) { gx += 1.5f * sc; continue; }
-    for (int i = 0; i < g->n; i++) {
-      const GlyphOp &p = g->ops[i];
-      if (p.t == 'L') line(gx + p.a * sc, gy + p.b * sc, gx + p.c * sc, gy + p.d * sc);
-      else ellipse(gx + p.a * sc, gy + p.b * sc, p.c * sc, p.d * sc, p.mask);
-    }
-    gx += (g->w + .5f) * sc;
-  }
+  struct scope_dl *l = scopeList();
+  int n0 = l->n, drop0 = l->dropped;
+  float ox = l->ox, oy = l->oy, br = l->bright;
+  l->ox = l->oy = 0; l->bright = 1;
+  scope_text(l, s, x, y, h);
+  drawOrbits(*this, *l, n0);
+  l->n = n0; l->dropped = drop0; l->ox = ox; l->oy = oy; l->bright = br;
 }
 
 int DisplayList::finish(BeamPoint *out, int max) {

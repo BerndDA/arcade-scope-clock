@@ -38,7 +38,11 @@ struct scope_orbit {
 	float path_len;       /* beam path per orbit (screen units) */
 };
 
+/* Shapes per frame. A build may set it lower (the ESP32 XY game: 256), the
+ * same for every file of the build. */
+#ifndef SCOPE_DL_MAX
 #define SCOPE_DL_MAX 2048
+#endif
 
 struct scope_dl {
 	float ox, oy;         /* added to every centre (burn-in drift) */

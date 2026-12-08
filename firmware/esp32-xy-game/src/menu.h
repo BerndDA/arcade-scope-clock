@@ -21,7 +21,7 @@ struct MenuSettings {
 enum MenuAction {
   MA_NONE,
   MA_CLOSE,     // back to what was on screen
-  MA_GAME,      // play game arg() (2, 3: the digital and analog clock)
+  MA_GAME,      // play game arg() (2, 3: the digital and analog clock, 4: RING DIVER)
   MA_SCREEN,    // show test screen arg(): 1 test pattern, 2 dot test, 3 logo
   MA_SETTING,   // a setting changed
 };

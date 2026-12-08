@@ -4,7 +4,7 @@ What the clock draws, in plain C: the display list that turns lines, ellipses an
 
 - the [controller](../../controller/) (Pico 2 W): core 0 sends these orbits to the DACs;
 - the [simulator](../../../simulator/wasm/README.md), compiled to WebAssembly: what it shows is what this code produces;
-- the [ESP32 XY game](../../esp32-xy-game/README.md), later (see the port below).
+- the [ESP32 XY game](../../esp32-xy-game/README.md), which turns the orbits into rows of DAC points.
 
 Each game also plays itself (attract mode) until fire is pressed.
 
@@ -24,7 +24,7 @@ Single-precision float, because the RP2350 has an FPU for float only (double is 
 ## Using it
 
 ```c
-static struct scope_dl dl;                 // 2048 orbits, 32 KB
+static struct scope_dl dl;                 // 2048 orbits, 32 KB (-DSCOPE_DL_MAX=… for fewer, the same in every file)
 scope_dl_begin(&dl, drift_x, drift_y);     // every frame
 scope_scene_digital(&dl, &now, false);
 // dl.items[0 .. dl.n): send to the DACs; scope_dl_orbits(&dl) > SCOPE_ORBITS_PER_FRAME stretches the frame
@@ -55,14 +55,16 @@ The same for `runner_*` and `ring_diver_*`. `*_reset(true)` starts the attract m
 
 `make check` compiles everything with `-Wdouble-promotion -Werror` (a stray double constant would make the Pico compute in software), then runs [simulator/tools/port-check.js](../../../simulator/tools/port-check.js). That compares this code, as the simulator's WebAssembly, with the scenes as they were in JavaScript (taken from git), orbit by orbit, for every glyph, random lines and ellipses, 600 times of day on both faces, the test pattern and 300 SID states. Each game runs 60 times for 40 s, in play and in attract mode, with a scripted player and with fixed and varying frame times, and is compared frame by frame, sound effects included. The JavaScript version gets its random numbers from a second copy of the C generator, so both sides see the same rocks and gates. Rebuild the WebAssembly first (`make` in [simulator/wasm](../../../simulator/wasm/)).
 
-Last run (8.5 million orbits): the scenes alike apart from one-DAC-step rounding (float here, double in JavaScript) and 24 samples of the Sound scene's waveform that fall exactly on a saw or pulse edge (it covers two periods of the lowest voice, so samples 32 and 64 sit on the edge). All 180 game runs stay alike for the whole 40 s, with 3 single-frame differences where something crosses an edge a frame apart. Animations that follow the game time (CORE GUARD's pulsing core, BEAM RUNNER's spinning rings) drift a few DAC steps over half a minute, as float and double add up the time differently; the check allows that.
+Last run (14.7 million orbits, the game frames included): the scenes alike apart from one-DAC-step rounding (float here, double in JavaScript) and 24 samples of the Sound scene's waveform that fall exactly on a saw or pulse edge (it covers two periods of the lowest voice, so samples 32 and 64 sit on the edge). All 180 game runs stay alike for the whole 40 s, with 3 single-frame differences where something crosses an edge a frame apart. Animations that follow the game time (CORE GUARD's pulsing core, BEAM RUNNER's spinning rings) drift a few DAC steps over half a minute, as float and double add up the time differently; the check allows that.
 
 Where float and double fall on different sides of an exact value, the port keeps the JavaScript's behaviour:
 
 - BEAM RUNNER's attract mode counts its jumps in frames (held 21 frames, the next after 25), not in 1/60 s steps that land exactly on 0.05 and 0.
 - The check steps 0.0201 s per frame, not 0.02: CORE GUARD's first rock comes after exactly 0.8 s, which 0.02 steps reach on the dot.
 
-Two habits of the JavaScript came along unchanged: in attract mode BEAM RUNNER still queues its die and level-clear sounds, and RING DIVER its crash, because the state has already changed when the sound is queued.
+In attract mode the games are silent, except for BEAM RUNNER's die and level-clear sounds and RING DIVER's crash (the state has already changed when the sound is queued). That came from the JavaScript and is wanted: keep it.
+
+BEAM RUNNER keeps a level in fixed arrays (160 edges, 64 rings, 16 enemies, 24 spikes, 8 springs and checkpoints; the JavaScript grew its arrays). The two levels need at most 47 edges and 20 rings. A bigger level loses what doesn't fit: raise the limits at the top of [runner.c](runner.c), keeping in mind the ESP32's RAM.
 
 ## The port from the simulator
 
@@ -76,6 +78,6 @@ The simulator's scenes started out in JavaScript. They move here one by one; the
 | CORE GUARD | done |
 | BEAM RUNNER | done |
 | RING DIVER (3D tunnel) | done |
-| ESP32 XY game: use this code instead of its C++ copies (src/clock.cpp, the games, src/font.h), turning orbits into DAC points | to do |
+| ESP32 XY game: use this code instead of its C++ copies (src/clock.cpp, the games, src/font.h), turning orbits into DAC points | done ([src/orbits.cpp](../../esp32-xy-game/src/orbits.cpp)); RING DIVER is new there |
 
 The simulator's font and sculpture scenes stay in JavaScript (they are tools for the simulator, not clock features) but draw through this display list and font.

@@ -1,8 +1,8 @@
-// The clock faces, a copy of firmware/common/scope/clock.c (scope_scene_digital,
+// The clock faces from firmware/common/scope/clock.c (scope_scene_digital,
 // scope_scene_analog). The time comes from clockNow(), which the main program (or
 // the host preview) provides. No Arduino code here.
 #pragma once
-#include "game.h"
+#include "scene.h"
 
 struct ClockTime {
   int year, mon, day, wday;   // mon 1..12, day 1..31, wday 0 = Sunday
