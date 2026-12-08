@@ -482,7 +482,10 @@ void runner_update(float dt, struct scope_input input)
 
 void runner_draw(struct scope_dl *dl)
 {
-	const float cam = g.cam, X0 = cam - 1.15f, X1 = cam + 1.15f;
+	/* What is on screen: a strip ±1.15 wide on a scope; on the round tube as
+	 * far as its edge, which then cuts the level round (scope_line) */
+	const float half = dl->round_r > 1.15f ? dl->round_r : 1.15f;
+	const float cam = g.cam, X0 = cam - half, X1 = cam + half;
 #define SX(x) ((x) - cam)
 #define SY(y) ((y) + LEVEL_Y0)
 #define VIS(x) ((x) > X0 && (x) < X1)

@@ -31,6 +31,8 @@ scope_scene_digital(&dl, &now, false);
 // dl.items[0 .. dl.n): send to the DACs; scope_dl_orbits(&dl) > SCOPE_ORBITS_PER_FRAME stretches the frame
 ```
 
+**The round screen:** `scope_dl_round(&dl, SCOPE_TUBE_R)` (kept by `scope_dl_begin`) cuts the picture at the DG7-32's round edge, 1.3 in picture units (the 50 mm picture is ±1 on a 70 mm screen; the phosphor doesn't quite reach the glass, to calibrate on the tube). Lines are cut exactly where they cross it; an ellipse loses the octants whose middle lies beyond it (the hardware blanks whole octants); what is wholly outside costs no beam time. BEAM RUNNER then draws as far as the circle reaches (±1.3) instead of a strip ±1.15 wide, so its level ends round, not square. The other scenes stay within 1.27 and don't change. Without it (0, the default) nothing changes: the scope has no edge. The controller sets it from its SCREEN setting, the simulator in its tube view.
+
 Build all `.c` files with this folder on the include path. For the Pico SDK:
 
 ```cmake

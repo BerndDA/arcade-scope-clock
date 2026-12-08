@@ -375,8 +375,8 @@ int main(void)
 	bool wifi = timesync_init();
 	sleep_ms(1500);     /* time for a serial monitor to attach after the USB reset */
 	help();
-	printf("settings %s; time zone %s, 12 hours %s, drift %s\n", stored ? "from the flash" : "default (none stored)",
-	       settings.tz, settings.h12 ? "on" : "off", settings.drift ? "on" : "off");
+	printf("settings %s; time zone %s, 12 hours %s, drift %s, screen %s\n", stored ? "from the flash" : "default (none stored)",
+	       settings.tz, settings.h12 ? "on" : "off", settings.drift ? "on" : "off", settings.round ? "tube (round)" : "scope");
 	if (wifi) {
 		if (settings.ssid[0]) timesync_connect();
 		else printf("no Wi-Fi network stored: @wifi\n");
@@ -439,6 +439,7 @@ int main(void)
 		float ox = 0, oy = 0;
 		if (settings.drift && (scene != SCENE_TEST || menu_open)) drift(&ox, &oy);
 		scope_dl_begin(dl, ox, oy);
+		scope_dl_round(dl, settings.round ? SCOPE_TUBE_R : 0.0f);   /* the tube cuts the picture round */
 		last_ox = ox;
 		last_oy = oy;
 		clock_now(&t);

@@ -22,6 +22,8 @@ void scope_dl_begin(struct scope_dl *dl, float ox, float oy)
 	dl->dropped = 0;
 }
 
+void scope_dl_round(struct scope_dl *dl, float r) { dl->round_r = r > 0.0f ? r : 0.0f; }
+
 int scope_dl_orbits(const struct scope_dl *dl)
 {
 	int n = 0;
@@ -53,6 +55,22 @@ static void push(struct scope_dl *dl, uint8_t mux, uint16_t sx, uint16_t sy, flo
 
 void scope_ellipse(struct scope_dl *dl, float cx, float cy, float rx, float ry, uint8_t mask)
 {
+	/* The round screen: an octant whose middle lies beyond its edge is dropped
+	 * (the hardware blanks whole octants). Octant k runs from phase k·45°, the
+	 * beam at (−cos φ, sin φ): octant 0 starts at the leftmost point. */
+	if (dl->round_r > 0.0f) {
+		float r2 = dl->round_r * dl->round_r;
+		for (int k = 0; k < 8; k++) {
+			if (!(mask >> k & 1)) {
+				continue;
+			}
+			float phi = ((float)k + 0.5f) * 0.78539816f;
+			float x = cx + dl->ox - rx * cosf(phi), y = cy + dl->oy + ry * sinf(phi);
+			if (x * x + y * y > r2) {
+				mask &= (uint8_t)~(1u << k);
+			}
+		}
+	}
 	if (!mask) {
 		return;
 	}
@@ -66,8 +84,43 @@ void scope_circle(struct scope_dl *dl, float cx, float cy, float r, uint8_t mask
 	scope_ellipse(dl, cx, cy, r, r, mask);
 }
 
+/* The part of a line inside the round screen: false if none. The line
+ * p1 + t (p2 − p1), t in 0..1, meets the circle where |p + t d|² = r². */
+static bool clip_round(const struct scope_dl *dl, float *x1, float *y1, float *x2, float *y2)
+{
+	float px = *x1 + dl->ox, py = *y1 + dl->oy, dx = *x2 - *x1, dy = *y2 - *y1;
+	float a = dx * dx + dy * dy, b = 2.0f * (px * dx + py * dy), c = px * px + py * py - dl->round_r * dl->round_r;
+
+	if (a < 1e-12f) {
+		return c <= 0.0f;   /* a point */
+	}
+	float disc = b * b - 4.0f * a * c;
+	if (disc <= 0.0f) {
+		return false;   /* passes outside */
+	}
+	float sq = sqrtf(disc), t0 = (-b - sq) / (2.0f * a), t1 = (-b + sq) / (2.0f * a);
+	if (t0 < 0.0f) {
+		t0 = 0.0f;
+	}
+	if (t1 > 1.0f) {
+		t1 = 1.0f;
+	}
+	if (t0 >= t1) {
+		return false;
+	}
+	float ox1 = *x1, oy1 = *y1;
+	*x1 = ox1 + t0 * dx;
+	*y1 = oy1 + t0 * dy;
+	*x2 = ox1 + t1 * dx;
+	*y2 = oy1 + t1 * dy;
+	return true;
+}
+
 void scope_line(struct scope_dl *dl, float x1, float y1, float x2, float y2)
 {
+	if (dl->round_r > 0.0f && !clip_round(dl, &x1, &y1, &x2, &y2)) {
+		return;
+	}
 	float dx = (x2 - x1) / 2.0f, dy = (y2 - y1) / 2.0f;
 	uint16_t sx = size_code(fabsf(dx)), sy = size_code(fabsf(dy));
 	uint8_t mux;

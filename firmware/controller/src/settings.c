@@ -3,6 +3,7 @@
  */
 #include "settings.h"
 
+#include <stddef.h>
 #include <string.h>
 
 #include "hardware/flash.h"
@@ -10,7 +11,7 @@
 #include "pico/flash.h"
 
 #define MAGIC   0x53434C4Bu   /* "SCLK" */
-#define VERSION 2
+#define VERSION 3
 /* The sector below BTstack's two (its pairing keys), which sit below the
  * last sector: that one stays free for erratum RP2350-E10 (a UF2 copied onto
  * the drive may write there). */
@@ -22,18 +23,17 @@ struct stored {
 	struct settings s;
 	uint32_t check;
 };
+_Static_assert(offsetof(struct stored, check) == ((8 + sizeof(struct settings) + 3) & ~3u), "the checksum where load_from looks");
 
-/* Version 1: the network and the time zone only */
-struct settings_v1 {
-	char ssid[33];
-	char pass[65];
-	char tz[64];
+/* Each version adds fields at the end: an older one is the start of struct
+ * settings, this many bytes, and its checksum follows at the next multiple of 4 */
+static const size_t version_size[] = {
+	0,
+	offsetof(struct settings, scene),   /* 1: the network and the time zone */
+	offsetof(struct settings, round),   /* 2: + scene, 12 hours, drift */
+	sizeof(struct settings),            /* 3: + the screen */
 };
-struct stored_v1 {
-	uint32_t magic, version;
-	struct settings_v1 s;
-	uint32_t check;
-};
+_Static_assert(sizeof version_size / sizeof version_size[0] == VERSION + 1, "a size for every version");
 
 /* A page multiple: flash_range_program writes whole pages */
 #define STORED_SIZE ((sizeof(struct stored) + FLASH_PAGE_SIZE - 1) / FLASH_PAGE_SIZE * FLASH_PAGE_SIZE)
@@ -55,39 +55,40 @@ static void defaults(void)
 	strcpy(settings.tz, TZ_DEFAULT);
 	settings.scene = 1;   /* the digital clock */
 	settings.drift = true;
+	settings.round = true;   /* the clock's own screen is the tube */
 }
 
-static bool valid(const struct stored *st)
+/* Settings of any version at p: into settings (the newer fields at their
+ * defaults); false if there are none */
+static bool load_from(const uint8_t *p)
 {
-	return st->magic == MAGIC && st->version == VERSION && st->check == fnv(&st->s, sizeof st->s);
-}
+	uint32_t magic, version, check;
 
-static bool valid_v1(const struct stored_v1 *st)
-{
-	return st->magic == MAGIC && st->version == 1 && st->check == fnv(&st->s, sizeof st->s);
+	memcpy(&magic, p, 4);
+	memcpy(&version, p + 4, 4);
+	if (magic != MAGIC || version < 1 || version > VERSION) return false;
+	size_t size = version_size[version];
+	memcpy(&check, p + ((8 + size + 3) & ~(size_t)3), 4);
+	if (check != fnv(p + 8, size)) return false;
+	defaults();
+	memcpy(&settings, p + 8, size);
+	return true;
 }
 
 bool settings_load(void)
 {
-	const struct stored *st = (const struct stored *)(XIP_BASE + OFFSET);
-	const struct stored_v1 *v1 = (const struct stored_v1 *)(XIP_BASE + OFFSET);
-	const struct stored_v1 *old = (const struct stored_v1 *)(XIP_BASE + OFFSET_OLD);
+	const uint8_t *here = (const uint8_t *)(XIP_BASE + OFFSET);
+	uint32_t version;
 	bool moved = false;
 
-	if (valid(st)) {
-		settings = st->s;
+	memcpy(&version, here + 4, 4);
+	if (load_from(here)) {
+		moved = version != VERSION;   /* store it as the current version */
+	} else if (load_from((const uint8_t *)(XIP_BASE + OFFSET_OLD))) {
+		moved = true;   /* version 1 at the old place */
 	} else {
-		/* Version 1, here or at the old place: its network and time zone, the rest as new */
-		if (!valid_v1(v1)) v1 = old;
-		if (!valid_v1(v1)) {
-			defaults();
-			return false;
-		}
 		defaults();
-		memcpy(settings.ssid, v1->s.ssid, sizeof settings.ssid);
-		memcpy(settings.pass, v1->s.pass, sizeof settings.pass);
-		memcpy(settings.tz, v1->s.tz, sizeof settings.tz);
-		moved = true;
+		return false;
 	}
 	settings.ssid[sizeof settings.ssid - 1] = 0;
 	settings.pass[sizeof settings.pass - 1] = 0;

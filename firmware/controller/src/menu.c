@@ -9,7 +9,7 @@
 const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "analog clock",
                                               "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES"};
 
-enum kind { SCENE, HOUR, MINUTE, DAY, MONTH, YEAR, H12, DRIFT, WIFI };
+enum kind { SCENE, HOUR, MINUTE, DAY, MONTH, YEAR, H12, DRIFT, SCREEN, WIFI };
 struct item {
 	const char *label;
 	enum kind kind;
@@ -29,6 +29,7 @@ static const struct item items[] = {
 	{"YEAR", YEAR, 0},
 	{"12 HOURS", H12, 0},
 	{"DRIFT", DRIFT, 0},
+	{"SCREEN", SCREEN, 0},
 	{"WI-FI", WIFI, 0},
 	{"TEST PATTERN", SCENE, SCENE_TEST},
 };
@@ -79,6 +80,7 @@ static bool change(enum kind k, int dir)
 	switch (k) {
 	case H12: settings.h12 = !settings.h12; return true;
 	case DRIFT: settings.drift = !settings.drift; return true;
+	case SCREEN: settings.round = !settings.round; return true;
 	case HOUR: case MINUTE: case DAY: case MONTH: case YEAR: return change_time(k, dir);
 	default: return false;
 	}
@@ -128,6 +130,7 @@ void menu_draw(struct scope_dl *dl)
 		case YEAR: number(v, t.set, 1, t.year); break;
 		case H12: snprintf(v, 16, "%s", settings.h12 ? "ON" : "OFF"); break;
 		case DRIFT: snprintf(v, 16, "%s", settings.drift ? "ON" : "OFF"); break;
+		case SCREEN: snprintf(v, 16, "%s", settings.round ? "TUBE" : "SCOPE"); break;
 		case WIFI: snprintf(v, 16, "%s", timesync_state()); edit = false; break;
 		default: v[0] = 0; edit = false; break;
 		}

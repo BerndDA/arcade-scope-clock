@@ -85,10 +85,11 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | HOUR, MINUTE, DAY, MONTH, YEAR | set the clock by hand (the hour or minute start the seconds at 0); NTP sets it again within the hour if Wi-Fi is up |
 | 12 HOURS | the digital face in 12 hours |
 | DRIFT | burn-in drift |
+| SCREEN | TUBE (the start): the picture is cut round at the DG7-32's edge, and BEAM RUNNER shows as much of its level as fits in the circle; SCOPE: no edge, for the oscilloscope |
 | WI-FI | the state, read only (a network is stored over serial: `@wifi`) |
 | TEST PATTERN | show it |
 
-The shown scene (not the test pattern), 12 hours and the drift are stored in the settings: when the menu closes, or 5 s after the last Start or key, so stepping through the scenes doesn't write the flash each time (every write darkens the beam for about 50 ms). After a restart the clock shows the same scene again. The encoder will drive the same menu: turning for up and down, pressing for OK.
+The shown scene (not the test pattern), 12 hours, the drift and the screen are stored in the settings (version 3; older ones are read and kept): when the menu closes, or 5 s after the last Start or key, so stepping through the scenes doesn't write the flash each time (every write darkens the beam for about 50 ms). After a restart the clock shows the same scene again. The encoder will drive the same menu: turning for up and down, pressing for OK.
 
 ![The menu](docs/menu.png)
 

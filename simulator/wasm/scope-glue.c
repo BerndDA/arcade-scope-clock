@@ -20,6 +20,8 @@ EXPORT void dl_begin(float ox, float oy, float bright)
 	scope_dl_begin(&dl, ox, oy);
 	dl.bright = bright;
 }
+EXPORT void dl_round(float r) { scope_dl_round(&dl, r); }   /* the tube's round screen, 0: none */
+EXPORT float tube_r(void) { return SCOPE_TUBE_R; }
 EXPORT int dl_count(void) { return dl.n; }
 EXPORT int dl_dropped(void) { return dl.dropped; }
 EXPORT const struct scope_orbit *dl_items(void) { return dl.items; }

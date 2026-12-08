@@ -44,15 +44,25 @@ struct scope_orbit {
 #define SCOPE_DL_MAX 2048
 #endif
 
+/* The DG7-32's round screen: its edge in picture units (±1 = the 50 mm
+ * picture, the screen is 70 mm). The phosphor doesn't quite reach the
+ * glass, so a little less than 1.4; to calibrate on the tube. */
+#define SCOPE_TUBE_R 1.3f
+
 struct scope_dl {
 	float ox, oy;         /* added to every centre (burn-in drift) */
 	float bright;         /* scales the repeats of the shapes that follow; 1 normally */
+	float round_r;        /* > 0: a round screen of this radius around 0, 0 (the tube): lines are
+	                       * cut at it, octants of ellipses beyond it dropped. 0: no edge (a scope).
+	                       * Kept by scope_dl_begin. */
 	int n, dropped;       /* dropped: shapes that didn't fit */
 	struct scope_orbit items[SCOPE_DL_MAX];
 };
 
 /* Empty the list; ox, oy shift the whole picture. Sets bright to 1. */
 void scope_dl_begin(struct scope_dl *dl, float ox, float oy);
+/* The round screen's radius (SCOPE_TUBE_R), or 0 for none */
+void scope_dl_round(struct scope_dl *dl, float r);
 /* Total orbits: over SCOPE_ORBITS_PER_FRAME the frame stretches past 20 ms */
 int scope_dl_orbits(const struct scope_dl *dl);
 
