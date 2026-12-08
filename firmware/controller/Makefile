@@ -3,6 +3,7 @@
 #   make flash    compile and load onto the Pico (a running board is rebooted into BOOTSEL)
 #   make tunes    the .sid files in tunes/ to the flash, for SID TUNES (replaces the ones there)
 #   make random-tunes  N random tunes from HVSC into tunes/random/, then make tunes (N=20, FROM=MUSICIANS)
+#   make top-tunes     the 100 classics in tools/top_tunes.txt into tunes/top/, then make tunes
 #   make monitor  the Pico's serial console here; Ctrl+C stops (PORT=/dev/cu.usbmodem... to pick one)
 #   make viewer   the picture and the sound in Chrome (simulator/pico.html on localhost); Ctrl+C stops
 #   make check    host test of stream.c, no Pico needed
@@ -47,6 +48,11 @@ random-tunes:
 	python3 tools/random_tunes.py $(N) $(FROM)
 	$(MAKE) tunes
 
+# A hand-picked list of 100 classics (edit tools/top_tunes.txt), the same way
+top-tunes:
+	python3 tools/random_tunes.py --list tools/top_tunes.txt
+	$(MAKE) tunes
+
 # The menu as the beam would draw it: build-host/menu-1..3.png, the third also
 # as docs/menu.png for the README (needs rsvg-convert)
 preview: build-host/preview
@@ -61,4 +67,4 @@ build-host/preview: test/preview.c src/menu.c src/menu.h $(wildcard ../common/sc
 clean:
 	rm -rf build-host && rm -rf build
 
-.PHONY: check build flash tunes random-tunes monitor viewer preview clean
+.PHONY: check build flash tunes random-tunes top-tunes monitor viewer preview clean
