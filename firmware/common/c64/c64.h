@@ -37,10 +37,26 @@ const char *sid_strerror(int err);
 
 /*
  * Reset the machine to its power-on state and return its 64 KB RAM: copy
- * data_len bytes from data_offset in the file to RAM + load, then call
- * c64_start().
+ * data_len bytes from data_offset in the file to RAM + load (or use
+ * c64_load()), then call c64_start(). With C64_PAGED it returns NULL: use
+ * c64_load().
  */
 uint8_t *c64_reset(void);
+
+/* Copy len bytes into RAM at addr (stops at $FFFF); may be called in pieces */
+void c64_load(uint16_t addr, const uint8_t *data, uint32_t len);
+
+#ifdef C64_PAGED
+/*
+ * C64_PAGED: RAM in 256-byte pages, for platforms without 64 KB to spare.
+ * alloc returns a page (or NULL when the platform has none left), release
+ * takes it back; c64_reset() releases all. A tune that wants more pages than
+ * it gets runs on with writes missing: c64_pages_short() says so.
+ */
+void c64_set_pager(uint8_t *(*alloc)(void), void (*release)(uint8_t *));
+int c64_pages_used(void);
+bool c64_pages_short(void);
+#endif
 
 /* Run the loaded tune's init for song (1-based). */
 int c64_start(const struct sid_tune *t, int song);
@@ -56,6 +72,8 @@ uint32_t c64_clock_hz(void);
 uint16_t c64_pc(void);
 /* Human-readable play mode, for the log. */
 const char *c64_mode_name(void);
+/* The SID registers as the tune last wrote them (before any rescaling), for a picture */
+const uint8_t *c64_sid_regs(void);
 
 /*
  * Provided by the platform: write SID register reg (0..0x18), at cycle

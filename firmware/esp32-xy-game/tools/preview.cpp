@@ -24,7 +24,7 @@ int main(int argc, char **argv) {
   const char *out = argc > 2 ? argv[2] : "preview.pgm";
   bool test = argc > 3 && !strcmp(argv[3], "test"), logo = argc > 3 && !strcmp(argv[3], "logo");
   bool showMenu = argc > 3 && !strcmp(argv[3], "menu");
-  Menu menu; menu.sel = 5;   // on HOUR, so the value arrows show
+  Menu menu; menu.sel = 6;   // on HOUR, so the value arrows show
   MenuSettings ms = { 50, 2, 4, false, 10, 9, 8, 12, 2026, false, 0, true, true };
   for (int i = 3; i < argc; i++) if (!strcmp(argv[i], "z")) dl.settle = 3;   // Z blanking on
   scope_srand(1);

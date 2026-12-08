@@ -1,0 +1,5 @@
+{
+  "name": "c64",
+  "description": "C64 emulator for .sid files (see README.md). For PlatformIO (the ESP32 XY game): only c64.c is built; it includes cpu6502.c itself.",
+  "build": { "srcFilter": ["+<c64.c>"], "flags": ["-O2"] }
+}

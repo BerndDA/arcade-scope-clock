@@ -8,5 +8,5 @@
 #include <stdint.h>
 
 void sidBusBegin();                          // PHI2 on, reset, then the amplifier on
-void sidBusWrite(uint8_t reg, uint8_t val);  // one SID register (0..0x18), about 5 us
+void sidBusWrite(uint8_t reg, uint8_t val);  // one SID register (0..0x18), about 5 us; from any task
 void sidBusReset();                          // RES# low for 20 PHI2 cycles: silence

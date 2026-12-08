@@ -15,11 +15,12 @@ CSRC := $(wildcard $(COMMON)/*.c)
 COBJ := $(patsubst $(COMMON)/%.c,$(HOST)/scope/%.o,$(CSRC))
 DEPS := tools/preview.cpp $(SRC) $(wildcard src/*.h $(COMMON)/*.h)
 
-.PHONY: help build flash monitor run reset preview clean
+.PHONY: help build flash uploadfs monitor run reset preview clean
 
 help:
 	@echo "make build      compile the firmware"
 	@echo "make flash      compile and flash (PORT=/dev/cu.usbserial-... to pick the board)"
+	@echo "make uploadfs   the .sid files in data/ to the flash, for SID TUNES (replaces what was there)"
 	@echo "make monitor    serial monitor: log and keyboard control"
 	@echo "make run        flash, then the monitor"
 	@echo "make reset      restart the board (as the EN button)"
@@ -31,6 +32,9 @@ build:
 
 flash:
 	$(PIO) run -t upload $(if $(PORT),--upload-port $(PORT))
+
+uploadfs:
+	$(PIO) run -t uploadfs $(if $(PORT),--upload-port $(PORT))
 
 monitor:
 	$(PIO) device monitor $(if $(PORT),--port $(PORT))

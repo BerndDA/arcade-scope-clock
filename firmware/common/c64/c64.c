@@ -23,7 +23,102 @@ enum play_mode { MODE_CALL, MODE_REALTIME };
 
 #define CLK cpu.cycles /* the machine's clock, in tune cycles; wraps after an hour */
 
+#ifdef C64_PAGED
+/*
+ * RAM in 256-byte pages from the platform's allocator, taken when a tune
+ * first writes something other than 0 to a page. A page never written reads
+ * 0, as the flat RAM after a reset. Most tunes touch 3 to 10 KB.
+ */
+static uint8_t *page[256];
+static uint8_t *(*page_alloc)(void);
+static void (*page_free)(uint8_t *);
+static int pages_used;
+static bool pages_short;   /* a write found no page: the tune runs on with it missing */
+
+static inline uint8_t ram_rd(uint16_t a)
+{
+	const uint8_t *p = page[a >> 8];
+
+	return p ? p[a & 0xff] : 0;
+}
+
+static uint8_t *page_for(uint16_t a)
+{
+	uint8_t *p = page[a >> 8];
+
+	if (!p) {
+		p = page_alloc ? page_alloc() : NULL;
+		if (!p) {
+			pages_short = true;
+			return NULL;
+		}
+		memset(p, 0, 256);
+		page[a >> 8] = p;
+		pages_used++;
+	}
+	return p;
+}
+
+/* A write; false if it changed nothing */
+static inline bool ram_wr(uint16_t a, uint8_t v)
+{
+	uint8_t *p = page[a >> 8];
+
+	if (!p) {
+		if (!v || !(p = page_for(a))) {
+			return false;
+		}
+	}
+	if (p[a & 0xff] == v) {
+		return false;
+	}
+	p[a & 0xff] = v;
+	return true;
+}
+
+void c64_set_pager(uint8_t *(*alloc)(void), void (*release)(uint8_t *))
+{
+	page_alloc = alloc;
+	page_free = release;
+}
+
+int c64_pages_used(void)
+{
+	return pages_used;
+}
+
+bool c64_pages_short(void)
+{
+	return pages_short;
+}
+
+static void ram_clear(void)
+{
+	for (int i = 0; i < 256; i++) {
+		if (page[i] && page_free) {
+			page_free(page[i]);
+		}
+		page[i] = NULL;
+	}
+	pages_used = 0;
+	pages_short = false;
+}
+#else
 static uint8_t ram[0x10000];
+
+static inline uint8_t ram_rd(uint16_t a) { return ram[a]; }
+
+static inline bool ram_wr(uint16_t a, uint8_t v)
+{
+	if (ram[a] == v) {
+		return false;
+	}
+	ram[a] = v;
+	return true;
+}
+
+static void ram_clear(void) { memset(ram, 0, sizeof(ram)); }
+#endif
 /* Stub KERNAL: pages $EA, $FE and $FF hold code, everything else reads RTS */
 static uint8_t rom_ea[256], rom_fe[256], rom_ff[256];
 static struct cpu6502 cpu;
@@ -601,23 +696,23 @@ static bool touched;
 static inline uint8_t mem_read(uint16_t a)
 {
 	if (a >= 0xd000) {
-		uint8_t p = ram[1];
+		uint8_t p = ram_rd(1);
 
 		if (a >= 0xe000) {
-			return (p & 2) ? rom_read(a) : ram[a];
+			return (p & 2) ? rom_read(a) : ram_rd(a);
 		}
 		if ((p & 3) && (p & 4)) {
 			touched = true;
 			return io_read(a);
 		}
 	}
-	return ram[a];
+	return ram_rd(a);
 }
 
 static inline void mem_write(uint16_t a, uint8_t v)
 {
 	if (a >= 0xd000 && a < 0xe000) {
-		uint8_t p = ram[1];
+		uint8_t p = ram_rd(1);
 
 		if ((p & 3) && (p & 4)) {
 			touched = true;
@@ -625,9 +720,8 @@ static inline void mem_write(uint16_t a, uint8_t v)
 			return;
 		}
 	}
-	if (ram[a] != v) {
+	if (ram_wr(a, v)) {
 		touched = true;
-		ram[a] = v;
 	}
 }
 
@@ -831,14 +925,25 @@ static void run_realtime(uint32_t len)
 
 uint8_t *c64_reset(void)
 {
-	memset(ram, 0, sizeof(ram));
+	static const uint8_t vectors[] = {0x31, 0xea, 0x66, 0xfe, 0x47, 0xfe};
+
+	ram_clear();
 	/* Memory as the KERNAL leaves it after boot; the tune may load over it */
-	ram[0] = 0x2f;
-	ram[1] = 0x37;
-	ram[0x0314] = 0x31; ram[0x0315] = 0xea;
-	ram[0x0316] = 0x66; ram[0x0317] = 0xfe;
-	ram[0x0318] = 0x47; ram[0x0319] = 0xfe;
+	ram_wr(0, 0x2f);
+	ram_wr(1, 0x37);
+	c64_load(0x0314, vectors, sizeof(vectors));
+#ifdef C64_PAGED
+	return NULL;
+#else
 	return ram;
+#endif
+}
+
+void c64_load(uint16_t addr, const uint8_t *data, uint32_t len)
+{
+	for (uint32_t i = 0; i < len && addr + i <= 0xffff; i++) {
+		ram_wr((uint16_t)(addr + i), data[i]);
+	}
 }
 
 int c64_start(const struct sid_tune *t, int song)
@@ -854,7 +959,7 @@ int c64_start(const struct sid_tune *t, int song)
 	cycles_per_line = ntsc ? 65 : 63;
 	lines = ntsc ? 263 : 312;
 	frame_cycles = cycles_per_line * lines;
-	ram[0x02a6] = ntsc ? 0 : 1;
+	ram_wr(0x02a6, ntsc ? 0 : 1);
 
 	/* VIC and CIAs as the KERNAL leaves them: CIA 1 timer A IRQ at about 60 Hz */
 	vic_d011 = 0x1b;
@@ -893,7 +998,7 @@ int c64_start(const struct sid_tune *t, int song)
 
 		mode = MODE_CALL;
 		play_addr = t->play;
-		ram[1] = bank_for(t->init);
+		ram_wr(1, bank_for(t->init));
 		returned = call(t->init, song - 1, INIT_BUDGET);
 		period = speed_bit ? timer_period(&cia1.t[0]) : frame_cycles;
 		if (period < 1000) {
@@ -905,7 +1010,7 @@ int c64_start(const struct sid_tune *t, int song)
 
 	/* Real time: init becomes the main program, returning to the idle sentinel */
 	mode = MODE_REALTIME;
-	ram[1] = t->rsid ? 0x37 : bank_for(t->init);
+	ram_wr(1, t->rsid ? 0x37 : bank_for(t->init));
 	cpu.sp = 0xff;
 	cpu_push(&cpu, 0xff);
 	cpu_push(&cpu, 0xff);
@@ -930,7 +1035,7 @@ int c64_play(void)
 	uint32_t start = CLK;
 	bool ok;
 
-	ram[1] = bank_for(play_addr);
+	ram_wr(1, bank_for(play_addr));
 	ok = call(play_addr, 0, PLAY_BUDGET);
 	if ((int32_t)(start + period - CLK) > 0) {
 		CLK = start + period; /* time passes until the next call */
@@ -954,6 +1059,11 @@ uint32_t c64_period_cycles(void)
 uint32_t c64_clock_hz(void)
 {
 	return clock_hz;
+}
+
+const uint8_t *c64_sid_regs(void)
+{
+	return sid_regs;
 }
 
 const char *c64_mode_name(void)

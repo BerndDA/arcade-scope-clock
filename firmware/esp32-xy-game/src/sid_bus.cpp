@@ -10,6 +10,8 @@ static const uint16_t CTL_AMP_EN = 1 << 14, CTL_RES_N = 1 << 13;
 
 static SPIClass spi(VSPI);
 static uint16_t ctl;
+// The sound driver's timer and the tune player write from different tasks
+static SemaphoreHandle_t lock;
 
 static void shiftOut(uint16_t word) {
   REG_WRITE(GPIO_OUT_W1TC_REG, 1u << PIN_RCLK);
@@ -18,21 +20,26 @@ static void shiftOut(uint16_t word) {
 }
 
 void sidBusWrite(uint8_t reg, uint8_t val) {
+  xSemaphoreTake(lock, portMAX_DELAY);
   shiftOut(ctl | (reg & 0x1F) << 8 | val);
   // CS# low for 2 us: always spans a whole PHI2 cycle, whose falling edge stores.
   // An interrupt in between only makes it longer, which stores the same value again.
   REG_WRITE(GPIO_OUT_W1TC_REG, 1u << PIN_CS);
   esp_rom_delay_us(2);
   REG_WRITE(GPIO_OUT_W1TS_REG, 1u << PIN_CS);
+  xSemaphoreGive(lock);
 }
 
 void sidBusReset() {
+  xSemaphoreTake(lock, portMAX_DELAY);
   ctl &= ~CTL_RES_N; shiftOut(ctl);
   esp_rom_delay_us(20);
   ctl |= CTL_RES_N; shiftOut(ctl);
+  xSemaphoreGive(lock);
 }
 
 void sidBusBegin() {
+  lock = xSemaphoreCreateMutex();
   pinMode(PIN_CS, OUTPUT); digitalWrite(PIN_CS, HIGH);
   pinMode(PIN_OE, OUTPUT); digitalWrite(PIN_OE, HIGH);   // 595 outputs off for now
   pinMode(PIN_RCLK, OUTPUT); digitalWrite(PIN_RCLK, HIGH);

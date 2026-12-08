@@ -21,6 +21,7 @@
 #include "clock.h"
 #include "timesync.h"
 #include "sound.h"
+#include "tunes.h"
 
 static const int PIN_LEFT = 32, PIN_RIGHT = 33, PIN_FIRE = 27, PIN_BOOT = 0, PIN_Z = 4;
 static const int SETTLE_DEFAULT = 3;   // dark points after a jump, in µs at the default speed
@@ -113,11 +114,12 @@ static ScopeGame coreGuard(core_guard_reset, core_guard_update, core_guard_draw)
 static ScopeGame runner(runner_reset, runner_update, runner_draw);
 static ScopeGame ringDiver(ring_diver_reset, ring_diver_update, ring_diver_draw);
 static ClockFace digitalClock(false), analogClock(true);
-// The clock faces count as games here: Start and g cycle through them too.
-// RING DIVER came last, so the saved index of the others stays.
-static Scene *const games[] = { &coreGuard, &runner, &digitalClock, &analogClock, &ringDiver };
-static const char *const gameNames[] = { "CORE GUARD", "BEAM RUNNER", "DIGITAL CLOCK", "ANALOG CLOCK", "RING DIVER" };
-static const int NUM_GAMES = 5;
+static TuneScene tunes;
+// The clock faces and the tune player count as games here: Start and g cycle through them too.
+// New ones come last, so the saved index of the others stays.
+static Scene *const games[] = { &coreGuard, &runner, &digitalClock, &analogClock, &ringDiver, &tunes };
+static const char *const gameNames[] = { "CORE GUARD", "BEAM RUNNER", "DIGITAL CLOCK", "ANALOG CLOCK", "RING DIVER", "SID TUNES" };
+static const int NUM_GAMES = 6;
 static volatile int gameIdx = 0, switchTo = -1;   // switchTo: set by a key, done by the game loop
 static bool switchPlay = false;   // with switchTo: start playing at once, not in attract mode
 static DisplayList dl;
@@ -177,6 +179,7 @@ static int lineLen = -1;   // -1: not typing a line
 static void syncNow() {
   if (!*wifiSsid) { Serial.println("no Wi-Fi network stored: @wifi"); return; }
   if (timeSyncBusy()) { Serial.println("wifi: already syncing"); return; }
+  if (tunesPlaying()) { Serial.println("wifi: not while a tune plays (the heap is short)"); return; }
   timeSyncStart(wifiSsid, wifiPass, tz);
 }
 
@@ -259,7 +262,7 @@ static void printZ() {
 }
 
 static void help() {
-  Serial.println("\nGames and clocks on the scope (CORE GUARD, BEAM RUNNER, RING DIVER, DIGITAL CLOCK, ANALOG CLOCK). Keys:");
+  Serial.println("\nGames and clocks on the scope (CORE GUARD, BEAM RUNNER, RING DIVER, DIGITAL CLOCK, ANALOG CLOCK, SID TUNES). Keys:");
   Serial.println("  a / left arrow    turn left       d / right arrow  turn right");
   Serial.println("  space / up arrow  fire, jump, start   t  test pattern, dot test, logo, game");
   Serial.println("  x  swap X and Y   1  mirror X     2  mirror Y");
@@ -383,7 +386,7 @@ static void key(char c) {
     case '[': if (settle > 0) settle = settle - 1; printZ(); break;
     case 'c': case 'C': {
       ClockTime t = clockNow();
-      if (soundOn) soundChime(SD_CHIME_HOUR, t.hour % 12);
+      if (soundOn && !tunesPlaying()) soundChime(SD_CHIME_HOUR, t.hour % 12);
       Serial.println(soundOn ? "chime" : "sound is off (menu)");
       return;
     }
@@ -477,6 +480,7 @@ static void gameTask(void *) {
     else if (!bothSince) bothSince = now;
     else if (now - bothSince > 1000) { switchTo = (gameIdx + 1) % NUM_GAMES; bothSince = now + 100000; }
     if (switchTo >= 0) {
+      if (switchTo != gameIdx) games[gameIdx]->leave();
       gameIdx = switchTo; switchTo = -1; testPattern = 0;
       games[gameIdx]->reset(!switchPlay); switchPlay = false;
       Serial.printf("game: %s\n", gameNames[gameIdx]);
@@ -490,7 +494,7 @@ static void gameTask(void *) {
     {
       static int lastChime = -1;
       ClockTime t = clockNow();
-      if (soundOn && chimesOn && t.set && t.min % 15 == 0 && t.sec == 0 && t.hour * 60 + t.min != lastChime) {
+      if (soundOn && chimesOn && !tunesPlaying() && t.set && t.min % 15 == 0 && t.sec == 0 && t.hour * 60 + t.min != lastChime) {
         lastChime = t.hour * 60 + t.min;
         soundChime(t.min == 0 ? SD_CHIME_HOUR : t.min / 15 - 1, t.hour % 12);
       }
@@ -520,6 +524,7 @@ static void gameTask(void *) {
       Serial.printf("%d points per frame, beam %.0f passes/s, slowest frame: update %.1f ms, draw %.1f ms, order %.1f ms, %u bytes free\n",
                     framePoints, (passes - statPasses) * 1000.0f / ms, tUpd / 1000.0f, tDraw / 1000.0f, tFin / 1000.0f,
                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+      if (tunesPlaying()) Serial.printf("tune: emulator %d %% of core 0\n", tunesLoad());
       tUpd = tDraw = tFin = 0;
       statT = millis(); statPasses = passes; frames50 = 0;
     }

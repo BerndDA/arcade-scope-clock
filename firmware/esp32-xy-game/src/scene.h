@@ -15,6 +15,7 @@ public:
   virtual void reset(bool attract) = 0;   // attract: plays itself until fire
   virtual void update(float dt, Input in) = 0;
   virtual void draw(DisplayList &dl) = 0;
+  virtual void leave() {}                 // another scene takes over
   virtual ~Scene() {}
 };
 

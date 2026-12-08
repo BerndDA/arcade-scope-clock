@@ -12,6 +12,7 @@ static const Item ITEMS[] = {
   { "RING DIVER", GAME, 4 },
   { "DIGITAL CLOCK", GAME, 2 },
   { "ANALOG CLOCK", GAME, 3 },
+  { "SID TUNES", GAME, 5 },
   { "HOUR", HOUR, 0 },
   { "MINUTE", MINUTE, 0 },
   { "DAY", DAY, 0 },

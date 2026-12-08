@@ -47,6 +47,7 @@ Needs [PlatformIO](https://platformio.org/) (`brew install platformio`). The [Ma
 ```
 make run                 # build, flash, then the serial monitor
 make flash               # build and flash only (pio run -t upload)
+make uploadfs            # the .sid files in data/ to the flash, for SID TUNES
 make monitor             # pio device monitor
 make reset               # restart the board, as the EN button (the clock then waits for its Wi-Fi sync)
 make flash PORT=/dev/cu.usbserial-0001   # when more than one board is connected
@@ -110,6 +111,7 @@ Menu or Select on the pad (or `m` in the serial monitor) opens a menu on the sco
 | --- | --- |
 | CORE GUARD, BEAM RUNNER, RING DIVER | starts the game at once (Start or a fire button isn't needed) |
 | DIGITAL CLOCK, ANALOG CLOCK | the [clock](#clock) faces |
+| SID TUNES | `.sid` files with the Sound scene ([SID tunes](#sid-tunes)) |
 | HOUR, MINUTE, DAY, MONTH, YEAR | set the clock. A new hour or minute starts at second 0 |
 | 12 HOURS | the digital face in 12 hours (1 to 12, no AM/PM) |
 | SOUND | the SID board's sound on or off: game sounds, music, chimes |
@@ -140,7 +142,7 @@ Between syncs the ESP32 keeps the time with its own timer, accurate to a few sec
 
 ## Sound
 
-The [SID board](../../hardware/sid/README.md) plays the clock's own sounds with a real SID: the games' sound effects, BEAM RUNNER's theme while a game runs (not in attract mode), and the Westminster chimes every quarter hour, the full hour with its strokes. They come from the clock's sound driver, [firmware/common/sound](../common/sound/README.md), the same code as in the simulator. No `.sid` tunes: those need the C64 emulator and its 64 KB of RAM, which the ESP32 doesn't have to spare next to Wi-Fi and Bluetooth.
+The [SID board](../../hardware/sid/README.md) plays the clock's own sounds with a real SID: the games' sound effects, BEAM RUNNER's theme while a game runs (not in attract mode), and the Westminster chimes every quarter hour, the full hour with its strokes. They come from the clock's sound driver, [firmware/common/sound](../common/sound/README.md), the same code as in the simulator. `.sid` tunes play in [SID TUNES](#sid-tunes).
 
 Wire the board's J1 (the 2×8 box header; female jumper leads fit its pins):
 
@@ -160,6 +162,21 @@ J1 pins 3 to 6 stay open. The board needs its own 5 V: the USB-C socket J6 with 
 The menu switches SOUND and CHIMES (both on at first, saved); `c` in the serial monitor plays the hour chime at once, to try it out. The chimes need the time set. Without the board connected nothing happens: the writes go nowhere.
 
 How: PHI2 comes from the LEDC (80 MHz ÷ 80, no processor time), each write is a 16-bit word over SPI into the board's two 74HC595s and a 2 µs CS# pulse, about 5 µs on core 0. The driver ticks every 20 ms from an `esp_timer`, so the music keeps its tempo when a game frame runs late; it runs in the timer's existing task, as a task of its own would cost 3 KB of RAM.
+
+## SID tunes
+
+SID TUNES (in the menu, or with Start/`g`) plays `.sid` files on the SID board and shows the clock's Sound scene ([firmware/common/scope/sound.c](../common/scope/sound.c)) with them: per voice the waveform, note and envelope, the filter, and a digi's samples. The picture needs no SID board: it comes from the register writes and an envelope model ([firmware/common/sound/sid_env.c](../common/sound/sid_env.c)), as on the clock.
+
+| | |
+| --- | --- |
+| left/right | the previous/next tune |
+| fire | the next song in the tune |
+
+**Tunes:** put `.sid` files in `data/` here (it stays out of git: HVSC tunes belong to their composers) and run `make uploadfs`. They go to the flash's file system (LittleFS on the 896 KB `spiffs` partition), in name order. `make uploadfs` replaces everything there; `make flash` leaves it alone. With none, the scene says "NO TUNES: MAKE UPLOADFS".
+
+**How:** the shared C64 emulator ([firmware/common/c64](../common/c64/README.md)) runs the tune in a task on core 0, woken by an `esp_timer` at the tune's rate. Its 64 KB of RAM don't fit next to Wi-Fi and Bluetooth, so it is built with `C64_PAGED`: memory in 256-byte pages from the heap, taken as the tune writes to them, at most 96 (24 KB), and never below 14 KB of free heap. That covers about 95 % of the HVSC; a bigger tune plays with writes missing and says "TOO BIG". The file system, the pages and the player's buffers are only taken while the scene is on (about 25 KB with a tune of 10 KB), and the Wi-Fi time sync waits until it is off. The emulator takes a few percent of core 0 for a play-call tune; the log shows it every 5 s.
+
+**Timing:** a write waits, sleeping, until its millisecond is due; within it, writes go out at once. That is fine for music. The nRF player spins to the microsecond, but here that kept core 0 busy for the whole frame with a real-time tune and the picture crawled. Sample tunes (digis) will sound rough on the SID board until the writes get a timer of their own. Chimes stay off while a tune plays.
 
 ## How it works
 

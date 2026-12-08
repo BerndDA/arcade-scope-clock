@@ -7,6 +7,7 @@ CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Wshadow -Werror
 check:
 	mkdir -p build-host
 	cc $(CFLAGS) -c sid_driver.c -o build-host/sid_driver.o
+	cc $(CFLAGS) -c sid_env.c -o build-host/sid_env.o
 	node ../../../simulator/tools/port-check-sound.js
 
 clean:

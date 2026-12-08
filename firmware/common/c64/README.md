@@ -4,7 +4,8 @@ Just enough of a C64 to play `.sid` files: a 6502 and the parts of the machine t
 
 - the [SID player](../../sid-player/README.md) (nRF52840, Zephyr): the firmware that tests the SID board;
 - the [controller](../../controller/) (Pico 2 W), for the clock's sound, once that firmware is written;
-- the [simulator](../../../simulator/wasm/README.md), compiled to WebAssembly.
+- the [simulator](../../../simulator/wasm/README.md), compiled to WebAssembly;
+- the [ESP32 XY game](../../esp32-xy-game/README.md#sid-tunes), with its RAM in pages (`C64_PAGED`).
 
 Code that depends on a platform stays in the firmware that uses it: loading files, timing the SID writes and the bus to the SID board.
 
@@ -14,6 +15,7 @@ Code that depends on a platform stays in the firmware that uses it: loading file
 | [c64.c](c64.c) | Just enough C64: 64 KB RAM, `$01` banking, a stub KERNAL (IRQ and NMI entry and exit), the VIC's raster counter and raster interrupt, both CIAs' timers A and B, PSID/RSID loading |
 | [cpu6502.c](cpu6502.c) | NMOS 6502 with the stable undocumented opcodes, one flat switch; c64.c compiles it in, so memory accesses inline |
 | [test/](test/) | Host tests, see below |
+| [library.json](library.json) | For PlatformIO (the ESP32): builds only c64.c |
 
 ## Using it
 
@@ -26,12 +28,16 @@ target_include_directories(app PRIVATE ${C64_DIR})
 set_source_files_properties(${C64_DIR}/c64.c PROPERTIES COMPILE_OPTIONS "-O2")
 ```
 
-Two compile switches, both off by default (the SID board):
+Load a tune with `c64_reset()`, then `c64_load(load, data, len)` (in pieces if need be; the pointer `c64_reset()` returns works too, but not with `C64_PAGED`), then `c64_start()`. `c64_sid_regs()` gives the SID registers as the tune wrote them, before any rescaling, for a picture.
+
+Three compile switches, all off by default (the SID board):
 
 - `C64_RAW_SID` passes the SID writes on unchanged. Without it, the frequency registers are rescaled for a SID clocked at 1.000 MHz.
 - `C64_SID_IN` sends reads of the SID to an outside SID model (`sid_in()`). The SID board is write-only, so without it the paddles read $FF and the other registers 0. Oscillator 3 always comes from the emulator.
 
-The simulator builds with both.
+- `C64_PAGED` keeps the RAM in 256-byte pages from the platform (`c64_set_pager(alloc, release)`), for a board without 64 KB to spare. A page is taken when a tune first writes something other than 0 to it; one never written reads 0, as the flat RAM after a reset. `c64_reset()` gives them all back. If the platform has no page left, the write is lost and `c64_pages_short()` says so. In the HVSC sample a tune needs 19 pages (4.75 KB) at the median, 46 for 90 % of them, 178 for 99 %.
+
+The simulator builds with `C64_RAW_SID` and `C64_SID_IN`, the ESP32 with `C64_PAGED`.
 
 ## How it works
 
@@ -56,5 +62,6 @@ After a change here, rebuild the simulator's copy (`make` in [simulator/wasm](..
 - `make test-cpu`: Klaus Dormann's 6502 functional test (downloaded on first run), all opcodes and decimal mode.
 - `make test-sid`: 10 s of every 40th tune of a local HVSC copy (`HVSC=~/Downloads/C64Music` by default), on all cores, in about a second. It prints how many passed and lists the failures. A tune passes if it plays notes with some volume, or writes samples to the volume register. A tune still running after 20 s is reported as a hang. `build-host/sid_test -v file.sid` dumps a tune's first SID writes.
 - `make test-rsid`: the same for just the RSID tunes of the sample.
+- `make test-paged`: the sample with flat RAM and with `C64_PAGED`. Every tune must write the same (a hash over every write and its cycle), then it prints how many pages the tunes used.
 
-Last run: the CPU test passes. Of 1528 tunes, 1432 of 1433 PSID tunes and 75 of 82 RSID tunes play (13 more are BASIC tunes, refused). Of the 7 RSID failures, Killer 551 and Monophono are cycle-exact sample players; the other five run into a JAM opcode, not looked into yet.
+Last run: the CPU test passes. Of 1528 tunes, 1432 of 1433 PSID tunes and 75 of 82 RSID tunes play (13 more are BASIC tunes, refused). Of the 7 RSID failures, Killer 551 and Monophono are cycle-exact sample players; the other five run into a JAM opcode, not looked into yet. With `C64_PAGED` all 1528 tunes write exactly the same as with flat RAM.

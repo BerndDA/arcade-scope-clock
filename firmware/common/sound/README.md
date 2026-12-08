@@ -12,6 +12,7 @@ Plain C, single-precision float, no platform code: the writes go to a callback.
 | --- | --- |
 | [sid_driver.h](sid_driver.h) | The interface |
 | [sid_driver.c](sid_driver.c) | The sounds and the driver |
+| [sid_env.h](sid_env.h), [sid_env.c](sid_env.c) | A model of the SID's envelope generators from the register writes alone, for the Sound scene: the SID board can't be read |
 
 ## Using it
 
@@ -36,5 +37,7 @@ Every sound is written as a sequence of what to write at which frame, as the sim
 ## Checks
 
 `make check` compiles with `-Wdouble-promotion -Werror`, then runs [simulator/tools/port-check-sound.js](../../../simulator/tools/port-check-sound.js): it compares this driver, as the simulator's WebAssembly, with the JavaScript driver it replaced (taken from git), write for write and tick for tick. Each effect and chime (every hour) on its own, the demo and the theme over three loops, and 120 random mixes of 3,000 ticks with effects over music, the music stopped and chimes cutting in. Rebuild the WebAssembly first (`make` in [simulator/wasm](../../../simulator/wasm/)).
+
+The envelope model has the same rates as the simulator's SID emulation (`envStep()` in js/sid-worklet.js), stepped in cycles: against it, 2,075 random ADSR and gate writes over 200,000 steps of 100 cycles gave the same levels at every step (a one-off check, not in `make check`).
 
 Last run: 151 cases, about a million writes, all the same except 245 frequency, pulse width or cutoff values one step apart (float here, double in JavaScript); the same tracks running on every tick.
