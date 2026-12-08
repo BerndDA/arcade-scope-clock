@@ -1,0 +1,15 @@
+# The clock's sound driver: host checks.
+#   make check   compile with the Pico's strictness (no double math), then compare with the
+#                simulator's former JavaScript driver (simulator/tools/port-check-sound.js; rebuild
+#                the WebAssembly first: make -C ../../../simulator/wasm)
+CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Wshadow -Werror
+
+check:
+	mkdir -p build-host
+	cc $(CFLAGS) -c sid_driver.c -o build-host/sid_driver.o
+	node ../../../simulator/tools/port-check-sound.js
+
+clean:
+	rm -rf build-host
+
+.PHONY: check clean

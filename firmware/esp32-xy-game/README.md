@@ -1,6 +1,6 @@
 # Games and clocks on an oscilloscope (ESP32, XY mode)
 
-The clock's games [CORE GUARD](../common/scope/core_guard.c) (a turret defends the core against rocks), [BEAM RUNNER](../common/scope/runner.c) (a jump and run) and [RING DIVER](../common/scope/ring_diver.c) (a flight through a tunnel of rings), and its two clock faces (digital and analog), on a plain two-channel scope in XY mode. They are the same C code as on the clock and in the simulator ([firmware/common/scope](../common/scope/README.md)). It needs nothing but an ESP32 board: the two 8-bit DACs drive the beam.
+The clock's games [CORE GUARD](../common/scope/core_guard.c) (a turret defends the core against rocks), [BEAM RUNNER](../common/scope/runner.c) (a jump and run) and [RING DIVER](../common/scope/ring_diver.c) (a flight through a tunnel of rings), and its two clock faces (digital and analog), on a plain two-channel scope in XY mode. They are the same C code as on the clock and in the simulator ([firmware/common/scope](../common/scope/README.md)). With the [SID board](../../hardware/sid/README.md) connected, the games have their sounds and BEAM RUNNER its theme, and the clock chimes every quarter hour (see [Sound](#sound)). It needs nothing but an ESP32 board: the two 8-bit DACs drive the beam.
 
 It is a stand-in for the clock, not a preview of its picture. The clock draws with an analog circle generator, so its circles are smooth. Here every shape is a row of DAC points (256 × 256 steps). Without blanking you see faint lines where the beam jumps from one shape to the next; the strokes are ordered to keep those jumps short. With the scope's Z input connected, the firmware blanks them (see [Z blanking](#z-blanking)).
 
@@ -77,6 +77,7 @@ Keyboard and buttons work at the same time:
 | `@` | | set the [clock](#clock), then enter: `@2026-12-24 18:30`, `@18:30:15`, `@2026-12-24`; `@` alone shows the time |
 | `@wifi`, `@sync`, `@tz` | | the clock over Wi-Fi: store the network, sync now, show or set the time zone (see [Clock](#clock)) |
 | `b` | | show the pad's reports (for debugging) |
+| `c` | | play the hour chime now ([sound](#sound)) |
 | `t` | | test screens in turn: test pattern, dot test, the case logo, back to the game |
 | `x`, `1`, `2` | | swap X/Y, mirror X, mirror Y |
 | `+`, `-` | | beam slower/faster (default 1 µs per point) |
@@ -111,6 +112,8 @@ Menu or Select on the pad (or `m` in the serial monitor) opens a menu on the sco
 | DIGITAL CLOCK, ANALOG CLOCK | the [clock](#clock) faces |
 | HOUR, MINUTE, DAY, MONTH, YEAR | set the clock. A new hour or minute starts at second 0 |
 | 12 HOURS | the digital face in 12 hours (1 to 12, no AM/PM) |
+| SOUND | the SID board's sound on or off: game sounds, music, chimes |
+| CHIMES | the Westminster chimes every quarter hour (with SOUND on) |
 | TEST PATTERN, DOT TEST, LOGO | the test screens (as `t`). The menu or Start gets back to a game |
 | BRIGHTNESS | 100, 70, 50, 35, 25, 15. Needs Z blanking: shows "(NO Z)" when it is off |
 | Z BLANKING | off, high = dark, low = dark (as `z`) |
@@ -135,9 +138,33 @@ The time zone is Germany's by default, summer time included. `@tz` shows it; `@t
 
 Between syncs the ESP32 keeps the time with its own timer, accurate to a few seconds a day. It has no battery: after a power cut, until the sync is through or the time is set, the faces count from 00:00 and say "SET THE TIME IN THE MENU" (analog: "SET TIME").
 
+## Sound
+
+The [SID board](../../hardware/sid/README.md) plays the clock's own sounds with a real SID: the games' sound effects, BEAM RUNNER's theme while a game runs (not in attract mode), and the Westminster chimes every quarter hour, the full hour with its strokes. They come from the clock's sound driver, [firmware/common/sound](../common/sound/README.md), the same code as in the simulator. No `.sid` tunes: those need the C64 emulator and its 64 KB of RAM, which the ESP32 doesn't have to spare next to Wi-Fi and Bluetooth.
+
+Wire the board's J1 (the 2×8 box header; female jumper leads fit its pins):
+
+| SID board J1 | Signal | ESP32 |
+| --- | --- | --- |
+| 7 | PHI2 (1 MHz) | GPIO21 |
+| 8 | CS# | GPIO19 |
+| 9 | OE# | GPIO22 |
+| 11 | SCK | GPIO18 |
+| 12 | SER | GPIO23 |
+| 13 | RCLK | GPIO13 |
+| 1, 15 | +3V3 | 3V3 |
+| 2, 10, 14, 16 | GND | GND |
+
+J1 pins 3 to 6 stay open. The board needs its own 5 V: the USB-C socket J6 with JP4 on 2–3 is simplest. JP1 and JP2/JP3 as for the chip in the socket (see the board's README). The speaker goes on J4, or a line-in on J3.
+
+The menu switches SOUND and CHIMES (both on at first, saved); `c` in the serial monitor plays the hour chime at once, to try it out. The chimes need the time set. Without the board connected nothing happens: the writes go nowhere.
+
+How: PHI2 comes from the LEDC (80 MHz ÷ 80, no processor time), each write is a 16-bit word over SPI into the board's two 74HC595s and a 2 µs CS# pulse, about 5 µs on core 0. The driver ticks every 20 ms from an `esp_timer`, so the music keeps its tempo when a game frame runs late; it runs in the timer's existing task, as a task of its own would cost 3 KB of RAM.
+
 ## How it works
 
 - **Core 0** reads the input, runs the game at 50 Hz and builds the frame. The games and faces ([firmware/common/scope](../common/scope/README.md)) draw orbits for the clock's circle generator: an ellipse with an octant mask, or a line. [src/orbits.cpp](src/orbits.cpp) hands each orbit to `DisplayList` as an arc or a line, and `DisplayList` turns them into strokes of points 0.012 apart (about 1.5 DAC steps), so every part of the picture gets the same beam time. The clock's brightness per shape (`bright`, as in RING DIVER's near rings) has no effect here. Each stroke end gets two extra points, which keeps corners sharp. Strokes come in drawing order, the same every frame; `o` switches to nearest first (shorter jumps, but the picture jitters when something moves).
+- RAM is tight. The Bluetooth scan for the pad pauses while the Wi-Fi time sync runs: Wi-Fi has the radio then anyway, and the scan's records of every device around, on top of Wi-Fi's buffers, ran the heap out (an abort in NimBLE, then a restart).
 - The common code's shape list holds 256 orbits (`SCOPE_DL_MAX` in [platformio.ini](platformio.ini) and the [Makefile](Makefile)), 4 KB from the heap; a frame needs at most about 100 (the unset digital face 91, BEAM RUNNER 102). RAM is tight: the time sync over Wi-Fi needs most of what is left, and with a 16 KB list it ran out of memory (`ESP_ERR_NO_MEM`) and the ESP32 restarted at every start. With 256, about 62 KB are free while a game runs and 22 KB during the sync. The games' sound effects are dropped every frame (no sound here).
 - RING DIVER is the heaviest: about 4,000 points per frame with Z blanking, drawing takes 17 to 20 ms of the 20 ms frame, and the beam redraws about 225 times a second.
 - The two frame buffers come from the heap, not static data: with the Wi-Fi driver linked in, static RAM ran 8 KB short. With Wi-Fi and Bluetooth the firmware is 1.3 MB, so it uses the `huge_app` partition table (3 MB app, no OTA).

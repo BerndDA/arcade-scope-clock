@@ -4,7 +4,7 @@
 
 const uint8_t Menu::BRIGHT[NUM_BRIGHT] = { 100, 70, 50, 35, 25, 15 };
 
-enum Kind { GAME, SCREEN, BRIGHTNESS, ZBLANK, PERIOD, FINE, HOUR, MINUTE, DAY, MONTH, YEAR, H12 };
+enum Kind { GAME, SCREEN, BRIGHTNESS, ZBLANK, PERIOD, FINE, HOUR, MINUTE, DAY, MONTH, YEAR, H12, SOUND, CHIMES };
 struct Item { const char *label; Kind kind; int arg; };
 static const Item ITEMS[] = {
   { "CORE GUARD", GAME, 0 },
@@ -18,6 +18,8 @@ static const Item ITEMS[] = {
   { "MONTH", MONTH, 0 },
   { "YEAR", YEAR, 0 },
   { "12 HOURS", H12, 0 },
+  { "SOUND", SOUND, 0 },
+  { "CHIMES", CHIMES, 0 },
   { "TEST PATTERN", SCREEN, 1 },
   { "DOT TEST", SCREEN, 2 },
   { "LOGO", SCREEN, 3 },
@@ -61,6 +63,8 @@ static bool change(Kind k, int dir, MenuSettings &s) {
       s.year = y; break;
     }
     case H12: s.h12 = !s.h12; return true;
+    case SOUND: s.sound = !s.sound; return true;
+    case CHIMES: s.chimes = !s.chimes; return true;
     default: return false;
   }
   // Month or year: the day may not exist in the new month (31 March to February)
@@ -124,6 +128,8 @@ void Menu::draw(DisplayList &d, const MenuSettings &s) const {
       case MONTH: snprintf(v, sizeof v, "%d", s.mon); break;
       case YEAR: snprintf(v, sizeof v, "%d", s.year); break;
       case H12: snprintf(v, sizeof v, "%s", s.h12 ? "ON" : "OFF"); break;
+      case SOUND: snprintf(v, sizeof v, "%s", s.sound ? "ON" : "OFF"); break;
+      case CHIMES: snprintf(v, sizeof v, "%s", s.chimes ? "ON" : "OFF"); break;
       default: break;
     }
     if (*v) {

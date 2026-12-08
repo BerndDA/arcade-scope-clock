@@ -12,6 +12,7 @@ A clock drawn on an oscilloscope (XY mode) or a DG7-32 CRT by an analog circle g
 | `firmware/controller/` | Pico 2 W clock firmware (Pico SDK, C) | `. firmware/controller/env.sh`, then `cmake -B build && ninja -C build` |
 | `firmware/sid-player/` | nRF52840 SID test player (Zephyr, NCS v3.4.2) | `. firmware/sid-player/env.sh` |
 | `firmware/common/c64/` | C64 emulator (6502, PSID/RSID), shared by the SID player, the controller and the simulator's WASM | `make test` there |
+| `firmware/common/sound/` | The clock's sound driver (effects, chimes, BEAM RUNNER's theme as SID writes), shared by the simulator's WASM and the ESP32 XY game, later the controller | `make check` there |
 | `firmware/common/scope/` | Picture code (display list, font, clock faces, Sound scene, the three games), shared by the controller, the simulator's WASM and the ESP32 XY game | `make check` there |
 | `firmware/esp32-xy-game/`, `firmware/esp32-z-test/`, `firmware/odroid-go-gamepad/` | ESP32, PlatformIO + Arduino | each README |
 | `simulator/` | browser display simulator, games, SID player (WASM) | plain scripts in `js/`, no build step; `node simulator/tools/sid-check.js` |
@@ -25,6 +26,7 @@ A clock drawn on an oscilloscope (XY mode) or a DG7-32 CRT by an analog circle g
 - **Scope settings as a picture.** When the owner has to set up the oscilloscope (a Hameg HM 412), add a setup in `docs/hm412/setups/`, render it with `node hm412.js` and show the picture, not only text.
 - **SID player:** files dropped on the USB drive stay in RAM, never in flash.
 - **C64 emulator** (`firmware/common/c64/`): one copy for the SID player, the controller and the simulator. Keep it free of platform code. After a change, run its `make test` and rebuild `simulator/js/c64-wasm.js` (`make` in `simulator/wasm`).
+- **Sound driver** (`firmware/common/sound/`): the clock's own sounds in C; the simulator runs it from `simulator/js/c64-wasm.js`. Float only. After a change, rebuild the WASM and run `make check` there (compares with the former JS driver from git).
 - **Picture code** (`firmware/common/scope/`): the clock's scenes are written in C there, not in the simulator's JS; the simulator runs them as WASM (`make` in `simulator/wasm`, files checked in). Float only, no double (`make check` enforces it). `simulator/tools/port-check.js` (run by `make check`) compares it with the former JS from git; for a deliberate change in behaviour the comparison will report it, say so in the README there. The ESP32 XY game uses it too (`make preview` there shows its pictures).
 - **Gamepad (ODROID-GO):** the display stays off. Drawing on it from the Arduino loop made the BLE link sluggish and drop. Keep the +9 dBm TX power. A screen version is in the git stash, to retry only with its own task or in ESP-IDF.
 

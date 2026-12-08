@@ -6,6 +6,9 @@
 
 struct Input { bool left, right, fire; };
 
+// Where the games' sound effects go (SCOPE_SFX_*); null: dropped
+extern void (*sceneSfx)(int e);
+
 // What every game offers the main loop
 class Scene {
 public:
@@ -23,7 +26,7 @@ public:
   void reset(bool attract) override { resetFn(attract); }
   void update(float dt, Input in) override {
     updateFn(dt, scope_input{ in.left, in.right, in.fire });
-    while (scope_sfx_take() >= 0) {}   // no sound here: the queue would only fill up
+    for (int e; (e = scope_sfx_take()) >= 0;) if (sceneSfx) sceneSfx(e);
   }
   void draw(DisplayList &dl) override {
     struct scope_dl *s = scopeList();

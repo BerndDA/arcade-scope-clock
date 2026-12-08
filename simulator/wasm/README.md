@@ -3,16 +3,17 @@
 Two parts of the firmware run in the simulator as WebAssembly, so it shows what the firmware's own code produces, not a JavaScript copy of it:
 
 - **The C64 emulator** ([firmware/common/c64](../../firmware/common/c64/README.md): c64.c and cpu6502.c) plays `.sid` files in the SID worklet. It is tested against the HVSC; the simulator gets the same results without a second 6502 written in JavaScript.
+- **The sound driver** ([firmware/common/sound](../../firmware/common/sound/README.md)), in the same module: the sound effects, chimes, demo loop and BEAM RUNNER's theme as SID writes. The worklet ticks it 50 times a second and its SID model plays the writes.
 - **The picture code** ([firmware/common/scope](../../firmware/common/scope/README.md)): the display list and font, the clock faces, the test pattern and the Sound scene. [js/display.js](../js/display.js) wraps it as the `DisplayList` the remaining JavaScript scenes (font, sculpture) draw with, so they go through the firmware's orbit code and font too.
 
 | File | What |
 | --- | --- |
-| [c64-glue.c](c64-glue.c) | The emulator's exports the worklet calls: a file buffer, `load(len, song)`, `play()` (one period of C64 time), `period()`, `clock_hz()`, `pc()`, `mode()`, `strerror_sid()` |
+| [c64-glue.c](c64-glue.c) | The emulator's exports the worklet calls: a file buffer, `load(len, song)`, `play()` (one period of C64 time), `period()`, `clock_hz()`, `pc()`, `mode()`, `strerror_sid()`; and the sound driver's: `drv_init()`, `drv_sfx(e)`, `drv_chime(kind, hour)`, `drv_demo()`, `drv_music()`, `drv_stop_music()`, `drv_tick()`, `drv_clear()`, `drv_tracks()`, `drv_voices()` |
 | [scope-glue.c](scope-glue.c) | The picture code's exports: `dl_begin()`, shapes (`dl_line`, `dl_ellipse`, `dl_text`, `dl_glyph`), the scenes (`scene_digital` …, `scene_sound` after the `snd_*` setters), the games (`cg_*` CORE GUARD, `br_*` BEAM RUNNER, `rd_*` RING DIVER: reset, update, then `scene_…` to draw and `sfx_take` for their sound effects), the font's characters and widths; the orbits come back at `dl_items()`, 16 bytes each (struct scope_orbit) |
 | [pack.cjs](pack.cjs) | Packs a .wasm into a script as base64 ([js/c64-wasm.js](../js/c64-wasm.js), [js/scope-wasm.js](../js/scope-wasm.js)), so the page needs no fetch and opens from file:// too |
 | [Makefile](Makefile) | `make` rebuilds both; needs Emscripten (`brew install emscripten`) |
 
-The emulator imports two functions from the worklet ([js/sid-worklet.js](../js/sid-worklet.js)):
+The module imports three functions from the worklet ([js/sid-worklet.js](../js/sid-worklet.js)):
 
 - `sid_out(reg, value, cycle)`: a SID write and its cycle within the current `play()` call. The
   worklet queues it and plays it at the matching sample, so digis and multi-speed tunes keep their
@@ -20,5 +21,6 @@ The emulator imports two functions from the worklet ([js/sid-worklet.js](../js/s
 - `sid_in(reg)`: a read of the SID, answered by the simulator's SID model (envelope 3, paddles). Oscillator 3
   comes from the emulator itself, at the exact cycle: the simulator's SID runs behind the emulation, so its
   value would stand still for a whole period.
+- `drv_write(reg, value)`: a write of the sound driver, straight to the SID model.
 
-Both js/*-wasm.js files are checked in: run `make` again after every change in firmware/common. The picture code loads asynchronously; the page starts its main loop once it is ready (`scopeReady` in display.js). After a change to the picture code, `make check` in firmware/common/scope compares it with the former JavaScript scenes.
+Both js/*-wasm.js files are checked in: run `make` again after every change in firmware/common. The picture code loads asynchronously; the page starts its main loop once it is ready (`scopeReady` in display.js). After a change to the picture code, `make check` in firmware/common/scope compares it with the former JavaScript scenes; after one to the sound driver, `make check` in firmware/common/sound.

@@ -114,9 +114,10 @@ class C64 {
     return { env: {
       sid_out: (r, v, cycle) => { this.q.push(this.base + cycle, r, v); this.sidWrites++; if (r === 0x18) this.volWrites++; },
       sid_in: r => this.sid.read(r),
+      drv_write: (r, v) => this.sid.write(r, v),   // the sound driver's writes
     } };
   }
-  ready(instance) { this.ex = instance.exports; if (this.ex._initialize) this.ex._initialize(); }
+  ready(instance) { this.ex = instance.exports; if (this.ex._initialize) this.ex._initialize(); this.ex.drv_init(); }
   init(bytes) { return WebAssembly.instantiate(bytes, this.imports()).then(r => this.ready(r.instance)); }
   initSync(bytes) { this.ready(new WebAssembly.Instance(new WebAssembly.Module(bytes), this.imports())); }   // Node tools
   str(p) { const m = new Uint8Array(this.ex.memory.buffer); let s = ''; while (m[p]) s += String.fromCharCode(m[p++]); return s; }
@@ -181,183 +182,38 @@ function parsePSID(buf) {
     name: str(0x16), author: str(0x36), released: str(0x56), data: d.slice(p), file: d, model: ((flags >> 4) & 3) === 2 ? 8580 : 6581 };
 }
 
-// ---------------------------------------------------------------- the clock's own sound driver (50 Hz register writes)
-const FR = hz => Math.max(0, Math.min(65535, Math.round(hz * 16777216 / CLOCK)));
-const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-const hz = name => { const m = /^([A-G])(#?)(-?\d)$/.exec(name); return 440 * Math.pow(2, (12 * (+m[3] + 1) + NOTE[m[1]] + (m[2] ? 1 : 0) - 69) / 12); };
-class Seq {
-  constructor() { this.ev = []; }
-  w(f, r, v) { this.ev.push([f, r, v & 255]); return this; }
-  freq(f, v, h) { const F = FR(h); return this.w(f, v * 7, F).w(f, v * 7 + 1, F >> 8); }
-  pw(f, v, p) { return this.w(f, v * 7 + 2, p).w(f, v * 7 + 3, p >> 8); }
-  env(f, v, ad, sr) { return this.w(f, v * 7 + 5, ad).w(f, v * 7 + 6, sr); }
-  ctrl(f, v, c) { return this.w(f, v * 7 + 4, c); }
-  note(f, v, h, len, wave, ad, sr) { return this.freq(f, v, h).env(f, v, ad, sr).ctrl(f, v, wave | 1).ctrl(f + len, v, wave); }
-  sweep(f, v, len, h0, h1) { for (let i = 0; i <= len; i++) this.freq(f + i, v, h0 * Math.pow(h1 / h0, i / len)); return this; }
-  track(voices, extra = {}) { this.ev.sort((a, b) => a[0] - b[0]); return Object.assign({ voices, ev: this.ev }, extra); }
-}
-const SFX = {
-  shot: () => new Seq().pw(0, 0, 0x800).env(0, 0, 0x00, 0xA2).ctrl(0, 0, 0x41).sweep(0, 0, 7, 1600, 250).ctrl(7, 0, 0x40).track([0]),
-  explode: () => new Seq().env(0, 1, 0x0A, 0x00).ctrl(0, 1, 0x81).sweep(0, 1, 30, 1400, 120).ctrl(30, 1, 0x80).track([1]),
-  bigboom: () => new Seq().env(0, 1, 0x0C, 0x0A).ctrl(0, 1, 0x81).sweep(0, 1, 90, 700, 40).ctrl(90, 1, 0x80)
-    .env(0, 2, 0x0C, 0x00).ctrl(0, 2, 0x11).sweep(0, 2, 90, 110, 30).ctrl(90, 2, 0x10).track([1, 2]),
-  shield: () => new Seq().pw(0, 2, 0x300).env(0, 2, 0x07, 0x00).ctrl(0, 2, 0x41).sweep(0, 2, 12, 900, 200).ctrl(12, 2, 0x40).track([2]),
-  start: () => { const s = new Seq().pw(0, 2, 0x600); ['C5', 'E5', 'G5', 'C6', 'E6'].forEach((n, i) => s.note(i * 4, 2, hz(n), 3, 0x40, 0x08, 0x00)); return s.track([2]); },
-  jump: () => new Seq().pw(0, 0, 0x400).env(0, 0, 0x04, 0x00).ctrl(0, 0, 0x41).sweep(0, 0, 6, 300, 750).ctrl(6, 0, 0x40).track([0]),
-  ring: () => new Seq().pw(0, 2, 0x800).note(0, 2, hz('E6'), 2, 0x40, 0x06, 0x00).note(3, 2, hz('B6'), 4, 0x40, 0x07, 0x00).track([2]),
-  stomp: () => new Seq().env(0, 1, 0x05, 0x00).ctrl(0, 1, 0x81).sweep(0, 1, 6, 900, 200).ctrl(6, 1, 0x80).track([1]),
-  spring: () => new Seq().pw(0, 0, 0x600).env(0, 0, 0x08, 0x00).ctrl(0, 0, 0x41).sweep(0, 0, 14, 200, 1300).ctrl(14, 0, 0x40).track([0]),
-  die: () => new Seq().env(0, 0, 0x0A, 0x00).ctrl(0, 0, 0x21).sweep(0, 0, 40, 800, 80).ctrl(40, 0, 0x20).track([0]),
-  check: () => { const s = new Seq().pw(0, 2, 0x600); ['G5', 'D6'].forEach((n, i) => s.note(i * 4, 2, hz(n), 3, 0x40, 0x07, 0x00)); return s.track([2]); },
-  clear: () => { const s = new Seq().pw(0, 2, 0x700); ['C5', 'E5', 'G5', 'C6', 'E6', 'G6', 'C7'].forEach((n, i) => s.note(i * 4, 2, hz(n), 3, 0x40, 0x08, 0x00)); return s.track([2]); },
-  wave: () => { const s = new Seq().pw(0, 2, 0x600); ['G5', 'C6', 'E6', 'G6'].forEach((n, i) => s.note(i * 3, 2, hz(n), 2, 0x40, 0x06, 0x00)); return s.track([2]); },
-};
-// Westminster quarters: the five changes, in E
-const CHANGES = [null, ['G#4', 'F#4', 'E4', 'B3'], ['E4', 'G#4', 'F#4', 'B3'], ['E4', 'F#4', 'G#4', 'E4'], ['G#4', 'E4', 'F#4', 'B3'], ['B3', 'F#4', 'G#4', 'E4']];
-const PLAN = { q1: [1], q2: [2, 3], q3: [4, 5, 1], hour: [2, 3, 4, 5] };
-function bell(s, f, h) {
-  // voice 1: triangle ring-modulated by voice 3 at an inharmonic ratio = bell partials; voice 2: the fundamental
-  s.freq(f, 2, h * 1.4983).ctrl(f, 2, 0x00);
-  s.note(f, 0, h, 3, 0x14, 0x0A, 0x0A);
-  s.note(f, 1, h, 3, 0x10, 0x09, 0x09);
-}
-function chime(kind, hour) {
-  const s = new Seq().w(0, 0x17, 0).w(0, 0x18, 0x0F);
-  let f = 0;
-  for (const c of PLAN[kind] || PLAN.q1) { for (const n of CHANGES[c]) { bell(s, f, hz(n)); f += 30; } f += 30; }
-  if (kind === 'hour') { f += 30; for (let i = 0; i < (hour || 12); i++) { bell(s, f, hz('E3')); f += 75; } }
-  return s.track([0, 1, 2], { global: true });
-}
-// A short original loop: Am F C G, 125 bpm, filtered PWM bass, frame arpeggio, pulse lead with vibrato
-function demoTune() {
-  const s = new Seq(), ST = 6, CH = [['A2', 'A3', 'C4', 'E4'], ['F2', 'F3', 'A3', 'C4'], ['C3', 'C4', 'E4', 'G4'], ['G2', 'G3', 'B3', 'D4']];
-  const MEL = [[0, 'E5', 4], [4, 'D5', 2], [6, 'C5', 2], [8, 'A4', 6], [14, 'C5', 2], [16, 'F5', 4], [20, 'E5', 2], [22, 'C5', 2], [24, 'A4', 8],
-    [32, 'G5', 4], [36, 'E5', 2], [38, 'C5', 2], [40, 'E5', 4], [44, 'G5', 4], [48, 'B5', 4], [52, 'A5', 2], [54, 'G5', 2], [56, 'D5', 8]];
-  const LOOP = 64 * ST;
-  s.w(0, 0x17, 0xB1).w(0, 0x18, 0x1F).pw(0, 2, 0x600);
-  for (let bar = 0; bar < 4; bar++) {
-    const ch = CH[bar], f0 = bar * 16 * ST;
-    for (let k = 0; k < 8; k++) s.note(f0 + k * 2 * ST, 0, hz(k % 4 === 2 ? ch[1] : ch[0]), ST + 2, 0x40, 0x09, 0x00);
-    s.env(f0, 1, 0x06, 0x90).pw(f0, 1, 0x400).ctrl(f0, 1, 0x41);
-    for (let i = 0; i < 16 * ST; i++) s.freq(f0 + i, 1, hz(ch[1 + i % 3]) * 2);
-    s.ctrl(f0 + 16 * ST - 1, 1, 0x40);
-  }
-  for (let i = 0; i < LOOP; i += 2) {
-    const ph = i / LOOP * 2 * Math.PI;
-    s.pw(i, 0, 0x800 + Math.round(0x600 * Math.sin(ph * 4)));
-    const fc = 0x300 + Math.round(0x250 * (.5 + .5 * Math.sin(ph * 2)));
-    s.w(i, 0x15, fc & 7).w(i, 0x16, fc >> 3);
-  }
-  for (const [st, n, len] of MEL) {
-    const f0 = st * ST, h = hz(n);
-    s.note(f0, 2, h, len * ST - 2, 0x40, 0x28, 0x96);
-    if (len >= 4) for (let i = 12; i < len * ST; i++) s.freq(f0 + i, 2, h * (1 + .006 * Math.sin((i - 12) * .7)));
-  }
-  return s.track([0, 1, 2], { global: true, loop: LOOP });
-}
-// Beam Runner theme: 16 bars at 150 BPM (a sixteenth = 5 frames at 50 Hz), A minor, written for this game.
-// Voice 0: offbeat chord arpeggios and a noise hi-hat. Voice 1: filtered saw bass. Voice 2: pulse lead.
-function runnerTheme() {
-  const s = new Seq(), ST = 5, BAR = 16 * ST;
-  const CH = { Am: ['A', 'C', 'E'], F: ['F', 'A', 'C'], C: ['C', 'E', 'G'], G: ['G', 'B', 'D'], E: ['E', 'G#', 'B'], Em: ['E', 'G', 'B'] };
-  const PROG = ['Am', 'F', 'C', 'G', 'Am', 'F', 'C', 'E', 'F', 'G', 'Em', 'Am', 'F', 'G', 'C', 'E'];
-  const MEL = [
-    [[0, 'A4', 2], [2, 'C5', 2], [4, 'E5', 3], [7, 'D5', 1], [8, 'C5', 2], [10, 'E5', 2], [12, 'A5', 4]],
-    [[0, 'G5', 2], [2, 'F5', 2], [4, 'E5', 2], [6, 'C5', 2], [8, 'A4', 4], [12, 'C5', 2], [14, 'D5', 2]],
-    [[0, 'E5', 3], [3, 'G5', 1], [4, 'E5', 2], [6, 'D5', 2], [8, 'C5', 2], [10, 'D5', 2], [12, 'E5', 2], [14, 'G5', 2]],
-    [[0, 'D5', 6], [6, 'B4', 2], [8, 'G4', 4], [12, 'B4', 2], [14, 'D5', 2]],
-    [[0, 'A4', 2], [2, 'C5', 2], [4, 'E5', 3], [7, 'D5', 1], [8, 'C5', 2], [10, 'E5', 2], [12, 'C6', 4]],
-    [[0, 'B5', 2], [2, 'A5', 2], [4, 'G5', 2], [6, 'F5', 2], [8, 'E5', 2], [10, 'F5', 2], [12, 'A5', 4]],
-    [[0, 'G5', 2], [2, 'E5', 2], [4, 'C5', 2], [6, 'E5', 2], [8, 'G5', 3], [11, 'A5', 1], [12, 'G5', 2], [14, 'E5', 2]],
-    [[0, 'D5', 2], [2, 'B4', 2], [4, 'G#4', 2], [6, 'B4', 2], [8, 'E5', 8]],
-    [[0, 'C6', 4], [4, 'A5', 2], [6, 'F5', 2], [8, 'C5', 4], [12, 'F5', 2], [14, 'A5', 2]],
-    [[0, 'B5', 4], [4, 'G5', 2], [6, 'D5', 2], [8, 'B4', 4], [12, 'D5', 2], [14, 'G5', 2]],
-    [[0, 'G5', 3], [3, 'F#5', 1], [4, 'E5', 2], [6, 'B4', 2], [8, 'E5', 2], [10, 'G5', 2], [12, 'B5', 4]],
-    [[0, 'A5', 6], [6, 'E5', 2], [8, 'C5', 2], [10, 'E5', 2], [12, 'A5', 2], [14, 'B5', 2]],
-    [[0, 'C6', 2], [2, 'B5', 2], [4, 'A5', 2], [6, 'F5', 2], [8, 'A5', 2], [10, 'C6', 2], [12, 'F6', 4]],
-    [[0, 'D6', 2], [2, 'C6', 2], [4, 'B5', 2], [6, 'G5', 2], [8, 'B5', 2], [10, 'D6', 2], [12, 'G6', 4]],
-    [[0, 'E6', 4], [4, 'D6', 2], [6, 'C6', 2], [8, 'G5', 2], [10, 'E5', 2], [12, 'C5', 2], [14, 'E5', 2]],
-    [[0, 'G#5', 4], [4, 'B5', 4], [8, 'E5', 4], [12, 'G#4', 2], [14, 'B4', 2]],
-  ];
-  const LOOP = PROG.length * BAR;
-  s.w(0, 0x17, 0xA2).w(0, 0x18, 0x1F);                       // resonance 10, filter on voice 1 (bass), low-pass, volume 15
-  PROG.forEach((name, bar) => {
-    const f0 = bar * BAR, ch = CH[name], root = ch[0];
-    // Bass: eighths bouncing between octave 2 and 3
-    for (let k = 0; k < 8; k++) s.note(f0 + k * 2 * ST, 1, hz(root + (k % 2 ? '3' : '2')), 2 * ST - 3, 0x20, 0x08, 0x40);
-    // Hi-hat on the beats, chord arpeggio on the offbeat eighths (three notes, one per frame)
-    for (let b = 0; b < 4; b++) {
-      const t = f0 + b * 4 * ST;
-      s.freq(t, 0, 7000).env(t, 0, 0x00, 0x00).ctrl(t, 0, 0x81).ctrl(t + 1, 0, 0x80);
-      const a = t + 2 * ST;
-      s.pw(a, 0, 0x300).env(a, 0, 0x00, 0x70).ctrl(a, 0, 0x41);
-      for (let i = 0; i < 2 * ST - 1; i++) s.freq(a + i, 0, hz(ch[i % 3] + '4') * (ch[i % 3] < root ? 2 : 1));
-      s.ctrl(a + 2 * ST - 1, 0, 0x40);
-    }
-    // Lead
-    for (const [st, n, len] of MEL[bar]) {
-      const t = f0 + st * ST, h = hz(n);
-      s.note(t, 2, h, len * ST - 2, 0x40, 0x08, 0xA6);
-      if (len >= 4) for (let i = 8; i < len * ST; i++) s.freq(t + i, 2, h * (1 + .005 * Math.sin((i - 8) * .8)));
-    }
-  });
-  // Slow sweeps: lead pulse width and bass filter cutoff
-  for (let i = 0; i < LOOP; i += 2) {
-    const ph = i / LOOP * TAU_W;
-    s.pw(i, 2, 0x700 + Math.round(0x500 * Math.sin(ph * 8)));
-    const fc = 0x1C0 + Math.round(0x160 * (.5 + .5 * Math.sin(ph * 4)));
-    s.w(i, 0x15, fc & 7).w(i, 0x16, fc >> 3);
-  }
-  return s.track([0, 1, 2], { music: true, loop: LOOP });
-}
-const TAU_W = 2 * Math.PI;
-
+// ---------------------------------------------------------------- the clock's own sound driver
+// firmware/common/sound/sid_driver.c, in the same WebAssembly as the C64 (js/c64-wasm.js): sound
+// effects, chimes, the demo loop and Beam Runner's theme as SID writes, 50 ticks a second. Its writes
+// come back through drv_write() and go straight to the SID. Music keeps running under the effects:
+// an effect borrows its voices until it ends.
+const CHIME_KINDS = ['q1', 'q2', 'q3', 'hour'];
 class Driver {
-  constructor(sid) { this.sid = sid; this.tracks = []; }
-  clear() { this.tracks = []; }
-  // Music keeps running under sound effects: an effect borrows its voices, and the music's writes
-  // to them are skipped until the effect ends. Its next note takes the voice back.
-  start(t) {
-    let resetGlobal = false;
-    if (t.music) this.tracks = this.tracks.filter(o => !o.music && !o.global);
-    else this.tracks = this.tracks.filter(o => {
-      if (o.music && !t.global) return true;
-      const hit = o.voices.some(v => t.voices.includes(v)); if (hit && (o.global || o.music)) resetGlobal = true; return !hit;
-    });
-    if (resetGlobal && !t.global) { this.sid.write(0x17, 0); this.sid.write(0x18, 0x0F); }
-    if (!t.music && this.tracks.some(o => o.music)) for (const v of t.voices) this.sid.write(v * 7 + 4, 0);   // gate off, so the effect starts with a fresh attack
-    t.pos = 0; t.frame = 0; this.tracks.push(t);
+  constructor(c64) { this.c64 = c64; this.names = null; }
+  get ex() { return this.c64.ex; }
+  has(name) {
+    if (!this.names) { this.names = []; for (let e = 0; e < this.ex.drv_sfx_count(); e++) this.names.push(this.c64.str(this.ex.drv_sfx_name(e))); }
+    return this.names.includes(name);
   }
-  stopMusic() {
-    if (!this.tracks.some(o => o.music)) return;
-    this.tracks = this.tracks.filter(o => !o.music);
-    for (let v = 0; v < 3; v++) this.sid.write(v * 7 + 4, 0);
-    this.sid.write(0x17, 0); this.sid.write(0x18, 0x0F);
-  }
-  tick() {
-    const busy = new Set();
-    for (const t of this.tracks) if (!t.music) for (const v of t.voices) busy.add(v);
-    for (const t of this.tracks) {
-      while (t.pos < t.ev.length && t.ev[t.pos][0] <= t.frame) {
-        const e = t.ev[t.pos++];
-        if (t.music && e[1] < 21 && busy.has((e[1] / 7) | 0)) continue;
-        this.sid.write(e[1], e[2]);
-      }
-      t.frame++;
-      if (t.loop && t.frame >= t.loop) { t.frame = 0; t.pos = 0; }
-    }
-    this.tracks = this.tracks.filter(t => t.loop || t.pos < t.ev.length);
-  }
+  sfx(name) { return this.has(name) ? this.ex.drv_sfx(this.names.indexOf(name)) : 0; }   // the voices it uses (bit mask)
+  chime(kind, hour) { this.ex.drv_chime(Math.max(0, CHIME_KINDS.indexOf(kind)), hour || 0); }
+  demo() { this.ex.drv_demo(); }
+  music() { this.ex.drv_music(); }
+  stopMusic() { this.ex.drv_stop_music(); }
+  clear() { if (this.ex) this.ex.drv_clear(); }
+  tick() { this.ex.drv_tick(); }
+  get active() { return this.ex ? this.ex.drv_tracks() : 0; }
+  get voices() { return this.ex ? this.ex.drv_voices() : 0; }
 }
 
 // ---------------------------------------------------------------- the processor
 class SidPlayer extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.sid = new SID(sampleRate); this.c64 = new C64(this.sid); this.driver = new Driver(this.sid);
+    this.sid = new SID(sampleRate); this.c64 = new C64(this.sid); this.driver = new Driver(this.c64);
     this.mode = 'idle'; this.tickHz = 50; this.tickLeft = 0; this.vizLeft = 0; this.vol = .7; this.tune = null;
     this.trace = new Uint8Array(512); this.traceAt = 0;   // the volume nibble, one per sample: what a digi plays
-    this.waiting = [];   // commands that need the C64 before its WebAssembly is ready
+    this.waiting = [];   // commands that need the WebAssembly (C64 and sound driver) before it is ready
     this.port.onmessage = e => this.cmd(e.data);
   }
   diag() {
@@ -372,7 +228,7 @@ class SidPlayer extends AudioWorkletProcessor {
   }
   cmd(m) {
     try {
-      if ((m.cmd === 'load' || m.cmd === 'song') && !this.c64.ex) { this.waiting.push(m); return; }
+      if (['load', 'song', 'sfx', 'chime', 'demo', 'music'].includes(m.cmd) && !this.c64.ex) { this.waiting.push(m); return; }
       switch (m.cmd) {
         case 'wasm':   // the C64 emulator's WebAssembly, from js/c64-wasm.js
           if (m.sync) { this.c64.initSync(m.bytes); this.cmdWaiting(); }
@@ -380,16 +236,15 @@ class SidPlayer extends AudioWorkletProcessor {
           break;
         case 'load': this.tune = parsePSID(m.data); this.sid.model = this.tune.model; this.startSong(this.tune.start); break;
         case 'song': if (this.tune) this.startSong(Math.max(1, Math.min(this.tune.songs, m.n))); break;
-        case 'sfx': if (SFX[m.name]) {
+        case 'sfx': if (this.driver.has(m.name)) {
           if (this.mode === 'tune') {
-            const t = SFX[m.name]();
-            this.driver.start(t); this.lendVoices();
-            for (const v of t.voices) this.sid.write(v * 7 + 4, 0);   // gate off, so the effect starts with a fresh attack
-          } else { this.toDriver(); this.driver.start(SFX[m.name]()); }
+            const voices = this.driver.sfx(m.name); this.lendVoices();
+            for (let v = 0; v < 3; v++) if (voices >> v & 1) this.sid.write(v * 7 + 4, 0);   // gate off, so the effect starts with a fresh attack
+          } else { this.toDriver(); this.driver.sfx(m.name); }
         } break;
-        case 'chime': this.toDriver(); this.driver.start(chime(m.kind, m.hour)); break;
-        case 'demo': this.toDriver(); this.driver.start(demoTune()); break;
-        case 'music': if (m.on) { this.toDriver(); this.driver.start(runnerTheme()); } else if (this.mode === 'driver') this.driver.stopMusic(); break;
+        case 'chime': this.toDriver(); this.driver.chime(m.kind, m.hour); break;
+        case 'demo': this.toDriver(); this.driver.demo(); break;
+        case 'music': if (m.on) { this.toDriver(); this.driver.music(); } else if (this.mode === 'driver') this.driver.stopMusic(); break;
         case 'stop': this.mode = 'idle'; this.sid.cps = CLOCK / sampleRate; this.sid.reset(); this.driver.clear(); this.info(); break;
         case 'model': this.sid.model = m.model; this.sid.fcCache = -1; break;
         case 'volume': this.vol = m.v; break;
@@ -397,7 +252,7 @@ class SidPlayer extends AudioWorkletProcessor {
     } catch (err) { this.port.postMessage({ type: 'error', msg: String(err && err.message || err) }); }
   }
   cmdWaiting() { const w = this.waiting; this.waiting = []; for (const m of w) this.cmd(m); }
-  lendVoices() { let m = 0; for (const t of this.driver.tracks) for (const v of t.voices) m |= 1 << v; this.c64.lend(m); }
+  lendVoices() { this.c64.lend(this.driver.voices); }
   toDriver() {
     if (this.mode === 'driver') return;
     this.mode = 'driver'; this.c64.borrowed = 0; this.sid.cps = CLOCK / sampleRate; this.sid.reset(); this.sid.write(0x18, 0x0F);
@@ -432,7 +287,7 @@ class SidPlayer extends AudioWorkletProcessor {
         while (this.nextPlay <= this.cyc) this.playPeriod();
         c.flush(this.cyc);
         this.cyc += this.sid.cps;
-        if (this.driver.tracks.length && --this.sfxLeft <= 0) {
+        if (this.driver.active && --this.sfxLeft <= 0) {
           this.sfxLeft += sampleRate / 50;
           this.driver.tick(); this.lendVoices();   // finished effects give their voices back
         }

@@ -1,5 +1,8 @@
 #include "orbits.h"
+#include "scene.h"
 #include <stdlib.h>
+
+void (*sceneSfx)(int e) = nullptr;
 
 struct scope_dl *scopeList() {
   static struct scope_dl *s = (struct scope_dl *)calloc(1, sizeof(struct scope_dl));

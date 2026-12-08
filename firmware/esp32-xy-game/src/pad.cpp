@@ -1,4 +1,5 @@
 #include "pad.h"
+#include "timesync.h"
 #include <Arduino.h>
 #include <NimBLEDevice.h>
 
@@ -71,8 +72,13 @@ static void padTask(void *) {
   scan->setActiveScan(true);   // the name may only be in the scan response
   scan->setInterval(100); scan->setWindow(99);
   bool said = false;
+  // After the serial port is up and the help printed (and the time sync begun), so the log shows the search
+  vTaskDelay(pdMS_TO_TICKS(1000));
   for (;;) {
     if (connected) { digitalWrite(PIN_LED, HIGH); vTaskDelay(pdMS_TO_TICKS(200)); continue; }
+    // Not during the Wi-Fi time sync: Wi-Fi has the radio then, and the scan's
+    // records of every device around plus Wi-Fi's buffers ran the heap out
+    if (timeSyncBusy()) { vTaskDelay(pdMS_TO_TICKS(200)); continue; }
     if (!said) { Serial.println("pad: searching for \"Scope Clock Pad\""); said = true; }
     digitalWrite(PIN_LED, !digitalRead(PIN_LED));
     NimBLEScanResults res = scan->getResults(1500, false);

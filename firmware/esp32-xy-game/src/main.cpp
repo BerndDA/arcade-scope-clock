@@ -4,6 +4,7 @@
 //   Core 1 does nothing but move the beam: it writes one point per microsecond
 //   with interrupts off. Core 0 runs the game at 50 Hz and hands over a new
 //   point list per frame.
+// Sound: the SID board (hardware/sid) on GPIO13, 18, 19, 21, 22, 23 (see sid_bus.h).
 // Controls: the ODROID-GO pad over Bluetooth (Menu or Select opens the menu on
 // the scope), buttons to GND on GPIO32 (left), GPIO33 (right), BOOT or GPIO27
 // (fire), or keys in the serial monitor (see help()).
@@ -19,6 +20,7 @@
 #include "menu.h"
 #include "clock.h"
 #include "timesync.h"
+#include "sound.h"
 
 static const int PIN_LEFT = 32, PIN_RIGHT = 33, PIN_FIRE = 27, PIN_BOOT = 0, PIN_Z = 4;
 static const int SETTLE_DEFAULT = 3;   // dark points after a jump, in µs at the default speed
@@ -127,6 +129,7 @@ static uint32_t menuT;            // last menu input: it closes after 30 s witho
 static bool waitRelease = false;  // after the menu the game gets no input until all is released
 
 static Preferences prefs;
+static bool soundOn = true, chimesOn = true;   // the SID board; chimes need sound on
 
 // ---- The clock: the system time in UTC, kept by the ESP32's timer, shown in
 // the time zone tz (a POSIX TZ string, so summer time switches by itself).
@@ -216,6 +219,7 @@ static void saveSettings() {
   prefs.putBool("swap", swapXY); prefs.putUShort("flip", flipMask);
   prefs.putUInt("period", periodCycles); prefs.putBool("greedy", greedyOrder); prefs.putUChar("game", gameIdx);
   prefs.putBool("fine", fine); prefs.putUChar("bright", brightPct); prefs.putBool("h12", clockH12);
+  prefs.putBool("sound", soundOn); prefs.putBool("chimes", chimesOn);
 }
 
 // The answers to @wifi
@@ -241,6 +245,7 @@ static void loadSettings() {
   swapXY = prefs.getBool("swap", false); flipMask = prefs.getUShort("flip", 0);
   periodCycles = prefs.getUInt("period", CPU_MHZ); greedyOrder = prefs.getBool("greedy", false);
   fine = prefs.getBool("fine", false); clockH12 = prefs.getBool("h12", false);
+  soundOn = prefs.getBool("sound", true); chimesOn = prefs.getBool("chimes", true);
   prefs.getString("tz", TZ_DEFAULT).toCharArray(tz, sizeof tz); applyTz();
   prefs.getString("ssid", "").toCharArray(wifiSsid, sizeof wifiSsid);
   prefs.getString("pass", "").toCharArray(wifiPass, sizeof wifiPass);
@@ -269,6 +274,7 @@ static void help() {
   Serial.println("     @wifi  store a Wi-Fi network: the time comes from NTP once after every start");
   Serial.println("     @sync  sync now      @tz  show or set the time zone (POSIX TZ string)");
   Serial.println("  b  show the ODROID-GO pad's reports");
+  Serial.println("  c  play the hour chime now (sound on the SID board)");
   Serial.println("  m  menu on the scope (Menu or Select on the pad): w/s or arrows choose,");
   Serial.println("     a/d change, space or enter picks, m or q goes back");
   Serial.println("  ?  this help");
@@ -278,7 +284,7 @@ static MenuSettings menuSettings() {
   ClockTime t = clockNow();
   if (!t.set) { t.year = 2026; t.mon = 1; t.day = 1; }   // a sensible start for setting the date
   return { brightPct, zMode, (int)(periodCycles / (CPU_MHZ / 4)), fine,
-           t.hour, t.min, t.day, t.mon, t.year, clockH12, 0 };
+           t.hour, t.min, t.day, t.mon, t.year, clockH12, 0, soundOn, chimesOn };
 }
 
 static void openMenu() { menuOpen = true; menuT = millis(); Serial.println("menu"); }
@@ -295,6 +301,8 @@ static void menuKey(MenuKey k) {
     case MA_SETTING:
       brightPct = s.bright; zMode = s.zMode; periodCycles = s.periodQ * (CPU_MHZ / 4); fine = s.fine;
       clockH12 = s.h12;
+      if (soundOn && !s.sound) soundStop();
+      soundOn = s.sound; chimesOn = s.chimes;
       if (s.timeChanged) {   // a new hour or minute starts at second 0
         setClock(s.year, s.mon, s.day, s.hour, s.min, s.timeChanged & 2 ? 0 : clockNow().sec);
         printClock();
@@ -373,6 +381,12 @@ static void key(char c) {
     case '-': if (periodCycles > CPU_MHZ / 2) periodCycles -= CPU_MHZ / 4; Serial.printf("%.2f us per point\n", periodCycles / (float)CPU_MHZ); break;
     case 'z': case 'Z': zMode = (zMode + 1) % 3; printZ(); break;
     case '[': if (settle > 0) settle = settle - 1; printZ(); break;
+    case 'c': case 'C': {
+      ClockTime t = clockNow();
+      if (soundOn) soundChime(SD_CHIME_HOUR, t.hour % 12);
+      Serial.println(soundOn ? "chime" : "sound is off (menu)");
+      return;
+    }
     case 'b': case 'B': { static bool on = false; on = !on; padSetLog(on); Serial.printf("pad reports %s\n", on ? "shown" : "hidden"); return; }
     case 'g': case 'G': switchTo = (gameIdx + 1) % NUM_GAMES; return;   // saved when the loop switches
     case 'f': case 'F': fine = !fine; Serial.printf("fine lines %s\n", fine ? "on" : "off"); break;
@@ -469,6 +483,18 @@ static void gameTask(void *) {
       saveSettings();
     }
     if (!menuOpen) games[gameIdx]->update(1.0f / 50, in);   // the game waits behind the menu
+    // BEAM RUNNER's theme while a game runs (not in attract mode or after game over), as in the simulator
+    int rs = runner_state();
+    soundMusic(soundOn && games[gameIdx] == &runner && !testPattern && rs != RUNNER_ATTRACT && rs != RUNNER_OVER);
+    // The chimes every quarter hour, once
+    {
+      static int lastChime = -1;
+      ClockTime t = clockNow();
+      if (soundOn && chimesOn && t.set && t.min % 15 == 0 && t.sec == 0 && t.hour * 60 + t.min != lastChime) {
+        lastChime = t.hour * 60 + t.min;
+        soundChime(t.min == 0 ? SD_CHIME_HOUR : t.min / 15 - 1, t.hour % 12);
+      }
+    }
     uint32_t t1 = micros();
 
     while (ready >= 0) vTaskDelay(1);   // the beam hasn't taken the last frame yet
@@ -517,5 +543,7 @@ void setup() {
   dac1Base = READ_PERI_REG(RTC_IO_PAD_DAC1_REG) & ~(RTC_IO_PDAC1_DAC << RTC_IO_PDAC1_DAC_S);
   dac2Base = READ_PERI_REG(RTC_IO_PAD_DAC2_REG) & ~(RTC_IO_PDAC2_DAC << RTC_IO_PDAC2_DAC_S);
   padBegin();
+  soundBegin();
+  sceneSfx = [](int e) { if (soundOn) soundSfx(e); };
   xTaskCreatePinnedToCore(gameTask, "game", 8192, nullptr, 2, nullptr, 0);
 }

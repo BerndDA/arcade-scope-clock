@@ -16,6 +16,8 @@ struct MenuSettings {
   int hour, min, day, mon, year;   // the clock
   bool h12;      // the digital face in 12 hours
   int timeChanged;   // set by key(): 1 the date changed, 2 the hour or minute (seconds start at 0)
+  bool sound;    // the SID board: game sounds and music
+  bool chimes;   // Westminster chimes every quarter hour (with sound on)
 };
 
 enum MenuAction {
