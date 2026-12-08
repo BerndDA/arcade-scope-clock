@@ -18,6 +18,7 @@
 #include "scope.h"
 #include "selfcheck.h"
 #include "settings.h"
+#include "sid_bus.h"
 #include "timesync.h"
 #include "tunes.h"
 
@@ -359,6 +360,7 @@ int main(void)
 	bool stored = settings_load();
 	clock_set_tz(settings.tz);
 	beam_start(&cfg);   /* first: it claims its PIO state machines and DMA channels */
+	sid_bus_init();
 	bool wifi = timesync_init();
 	sleep_ms(1500);     /* time for a serial monitor to attach after the USB reset */
 	help();
@@ -449,7 +451,13 @@ int main(void)
 			printf("%s%s: %d shapes, %d orbits per list; %lu lists, %lu blocks, slowest refill %lu us, %lu late; drift %+d %+d per mille\n",
 			       menu_open ? "menu over " : "", scene_names[scene], last_n, last_orbits, (unsigned long)st.frames, (unsigned long)st.chunks,
 			       (unsigned long)st.fill_us, (unsigned long)st.late, (int)lroundf(last_ox * 1000), (int)lroundf(last_oy * 1000));
-			if (scene == SCENE_TUNES) printf("tunes: the emulator takes %d %% of core 0\n", tunes_load());
+			if (scene == SCENE_TUNES) {
+				struct sid_bus_stats sb;
+				sid_bus_get_stats(&sb, true);
+				printf("tunes: the emulator takes %d %% of core 0; SID bus: %lu writes, latest %lu us late, %lu waiting at most, %lu dropped\n",
+				       tunes_load(), (unsigned long)sb.writes, (unsigned long)sb.late_max, (unsigned long)sb.queued_max,
+				       (unsigned long)sb.dropped);
+			}
 			stat_t = now;
 			stat_now = false;
 		}

@@ -1,0 +1,28 @@
+/*
+ * The SID board's bus (hardware/sid/README.md, "How the Pico drives it"):
+ * PHI2 at 1 MHz on GP20, two 74HC595s on SPI1 (GP26 SCK, GP27 SER) with
+ * their latch on GP28, CS# on GP21, OE# on GP22. Writes go out timed: each
+ * at its own moment, from a hardware alarm's interrupt, as a C64 would
+ * space them. Without the board the pins just toggle (the scope shows them).
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/* Start PHI2, reset the SID, enable the 595s, then the amplifier (10 ms) */
+void sid_bus_init(void);
+
+/* Queue a write for time due_us (time_us_32()); false if the queue is full.
+ * Due times must not go backwards. One caller: the main loop. */
+bool sid_bus_queue(uint32_t due_us, uint8_t reg, uint8_t val);
+/* Drop what is queued, reset the SID (silence) */
+void sid_bus_flush(void);
+
+struct sid_bus_stats {
+	uint32_t writes;     /* sent */
+	uint32_t dropped;    /* queue full */
+	uint32_t late_max;   /* the latest a write went out after its due time (us) */
+	uint32_t queued_max; /* the most writes waiting at once */
+};
+void sid_bus_get_stats(struct sid_bus_stats *st, bool reset);

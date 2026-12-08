@@ -2,9 +2,11 @@
  * SID TUNES, see tunes.h. After the ESP32 XY game's player (src/tunes.cpp
  * there), with the whole 64 KB of C64 RAM (no C64_PAGED: the Pico has room).
  *
- * The main loop runs the play calls that are due, so a period's writes come
- * in a burst at frame time. Fine for the picture; the SID board will need
- * them spread by their cycle stamps (a timer, later).
+ * The main loop runs the emulator 25 ms ahead of time (a frame and a bit),
+ * and every write goes to the SID board's bus with its due time: the
+ * period's start plus its cycle stamp. A hardware alarm sends each at its
+ * moment (sid_bus.c), so the writes come spread as on a C64, not in a burst
+ * at frame time. The picture runs those 25 ms ahead of the sound.
  */
 #include "tunes.h"
 
@@ -14,10 +16,12 @@
 #include "c64.h"
 #include "hardware/flash.h"
 #include "pico/stdlib.h"
+#include "sid_bus.h"
 #include "sid_env.h"
 
 #define MAX_VOL      512   /* volume writes per period kept for the digi picture */
 #define MAX_PER_CALL 16    /* play calls in one frame at most (a 16x multi-speed tune at 50 Hz frames) */
+#define LEAD_US      25000 /* the emulator runs this far ahead of the sound */
 
 /* The block from tools/pack_tunes.py, read in place */
 struct bank_entry {
@@ -37,7 +41,8 @@ static bool playing;
 static struct sid_tune tune;
 static char err[40];             /* shown instead of the author when it won't play */
 static uint32_t clock_hz, period_us;
-static uint64_t next_us;         /* when the next play call is due */
+static uint64_t next_us;         /* when the next period starts (sound time) */
+static uint64_t period_start;    /* when the one being emulated starts: its writes' time 0 */
 static uint64_t busy_us;         /* in the emulator, for tunes_load() */
 
 /* What the scene draws: the registers, the envelopes, a digi's samples */
@@ -62,9 +67,10 @@ static void find_bank(void)
 	ntunes = (int)b->count;
 }
 
-/* The SID writes: no SID board yet, so only the picture's models */
+/* A SID write: to the bus at its time, and to the picture's models */
 void sid_out(uint8_t reg, uint8_t val, uint32_t cycle)
 {
+	sid_bus_queue((uint32_t)(period_start + (uint64_t)cycle * 1000000u / clock_hz), reg, val);
 	if (cycle > env_at) {
 		sid_env_run(&env, cycle - env_at);
 		env_at = cycle;
@@ -123,18 +129,22 @@ static bool start(int i, int song)
 		return false;
 	}
 	c64_reset();
+	sid_bus_flush();
 	c64_load(tune.load, file + tune.data_offset, tune.data_len);
 	cur_song = song ? song : tune.start_song;
 	sid_env_reset(&env);
 	nvol = 0;
 	vol_start = 0;
 	digi_n = 0;
+	/* The tune's clock, known before init (c64_clock_hz() only after c64_start): its writes are timed by it */
+	clock_hz = ((tune.flags >> 2) & 3) == 2 ? 1022727 : 985248;
 	uint64_t t0 = time_us_64();
+	period_start = t0 + LEAD_US;
 	if (c64_start(&tune, cur_song) < 0) printf("tune: init didn't return; playing what it set up\n");
 	busy_us += time_us_64() - t0;
 	clock_hz = c64_clock_hz();
 	period_us = (uint32_t)((uint64_t)c64_period_cycles() * 1000000 / clock_hz);
-	next_us = time_us_64();
+	next_us = period_start + period_us;
 	playing = true;
 	printf("tune %d/%d: %s by %s, song %d/%d, %s, %lu.%02lu Hz\n", i + 1, ntunes, tune.name, tune.author, cur_song,
 	       tune.songs, c64_mode_name(), (unsigned long)(100000000u / period_us / 100),
@@ -157,6 +167,7 @@ void tunes_leave(void)
 {
 	playing = false;
 	c64_reset();
+	sid_bus_flush();
 }
 
 void tunes_update(struct scope_input in)
@@ -173,8 +184,9 @@ void tunes_update(struct scope_input in)
 
 	uint64_t t0 = time_us_64();
 	/* Far behind (a flash write, a slow frame): skip ahead instead of racing */
-	if (t0 > next_us + 200000) next_us = t0;
-	for (int n = 0; n < MAX_PER_CALL && next_us <= t0; n++) {
+	if (t0 > next_us + 200000) next_us = t0 + LEAD_US;
+	for (int n = 0; n < MAX_PER_CALL && next_us <= t0 + LEAD_US; n++) {
+		period_start = next_us;
 		play_period();
 		next_us += period_us;
 	}
