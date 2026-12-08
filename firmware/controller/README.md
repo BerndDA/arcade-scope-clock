@@ -103,7 +103,7 @@ The three games from [../common/scope](../common/scope/README.md) run as scenes:
 
 ## SID TUNES
 
-Plays `.sid` files with the shared C64 emulator ([../common/c64](../common/c64/README.md)) on the SID board's bus and shows the clock's Sound scene with them: per voice the waveform, note and envelope, the filter, and a digi's samples. Left/right (pad or arrow keys) pick the tune, fire the next song in it. The picture needs no SID board: it comes from the register writes and an envelope model ([../common/sound/sid_env.c](../common/sound/sid_env.c)).
+Plays `.sid` files with the shared C64 emulator ([../common/c64](../common/c64/README.md)) on the SID board's bus and shows the clock's Sound scene with them: per voice the waveform, note and envelope, the filter, and a digi's samples. Left/right (pad or arrow keys) pick the tune, fire the next song in it. The tunes come in a random order, new each time the scene starts (left goes back to the one before); the log shows the place in that order, "tune 5/99". The picture needs no SID board: it comes from the register writes and an envelope model ([../common/sound/sid_env.c](../common/sound/sid_env.c)).
 
 **Tunes:** put `.sid` files in `tunes/` here (it stays out of git: HVSC tunes belong to their composers) and run `make tunes`. [tools/pack_tunes.py](tools/pack_tunes.py) packs them, in name order, into one block that picotool writes at 2 MB in the flash; the firmware reads them there in place. Up to 2,080,768 bytes (to the settings' sector), so the firmware must stay below 2 MB (now 0.6 MB). `make tunes` replaces the tunes there; `make flash` leaves them alone. With none, the scene says "NO TUNES: MAKE TUNES".
 

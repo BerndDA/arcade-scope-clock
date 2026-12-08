@@ -15,6 +15,7 @@
 
 #include "c64.h"
 #include "hardware/flash.h"
+#include "pico/rand.h"
 #include "pico/stdlib.h"
 #include "sid_bus.h"
 #include "sid_env.h"
@@ -37,7 +38,8 @@ struct bank {
 static const struct bank *bank;
 static int ntunes;
 
-static int cur, cur_song = 1;
+static int cur, cur_song = 1;   /* cur: the place in order[] */
+static uint8_t order[255];        /* the tunes in a shuffled order, new each time the scene starts */
 static bool playing;
 static struct sid_tune tune;
 static char err[40];             /* shown instead of the author when it won't play */
@@ -128,7 +130,7 @@ static bool start(int i, int song)
 	if (r) {
 		snprintf(err, sizeof err, "%s", sid_strerror(r));
 		snprintf(tune.name, sizeof tune.name, "%s", e->file);
-		printf("tune %d/%d: %s: %s\n", i + 1, ntunes, e->file, err);
+		printf("tune %d/%d: %s: %s\n", cur + 1, ntunes, e->file, err);
 		return false;
 	}
 	c64_reset();
@@ -150,7 +152,7 @@ static bool start(int i, int song)
 	period_us = (uint32_t)((uint64_t)c64_period_cycles() * 1000000 / clock_hz);
 	next_us = period_start + period_us;
 	playing = true;
-	printf("tune %d/%d: %s by %s, song %d/%d, %s, %lu.%02lu Hz\n", i + 1, ntunes, tune.name, tune.author, cur_song,
+	printf("tune %d/%d: %s by %s, song %d/%d, %s, %lu.%02lu Hz\n", cur + 1, ntunes, tune.name, tune.author, cur_song,
 	       tune.songs, c64_mode_name(), (unsigned long)(100000000u / period_us / 100),
 	       (unsigned long)(100000000u / period_us % 100));
 	return true;
@@ -163,8 +165,17 @@ void tunes_enter(void)
 		printf("tunes: none in the flash (make tunes)\n");
 		return;
 	}
-	cur %= ntunes;
-	start(cur, 0);
+	/* Shuffled (Fisher-Yates): left and right step through this order, so
+	 * left goes back to the tune before */
+	for (int i = 0; i < ntunes; i++) order[i] = (uint8_t)i;
+	for (int i = ntunes - 1; i > 0; i--) {
+		int j = (int)(get_rand_32() % (uint32_t)(i + 1));
+		uint8_t t = order[i];
+		order[i] = order[j];
+		order[j] = t;
+	}
+	cur = 0;
+	start(order[cur], 0);
 }
 
 void tunes_leave(void)
@@ -180,9 +191,9 @@ void tunes_update(struct scope_input in)
 	static struct scope_input prev;
 
 	if (ntunes) {
-		if (in.left && !prev.left) { cur = (cur + ntunes - 1) % ntunes; start(cur, 0); }
-		if (in.right && !prev.right) { cur = (cur + 1) % ntunes; start(cur, 0); }
-		if (in.fire && !prev.fire && playing) start(cur, cur_song % tune.songs + 1);
+		if (in.left && !prev.left) { cur = (cur + ntunes - 1) % ntunes; start(order[cur], 0); }
+		if (in.right && !prev.right) { cur = (cur + 1) % ntunes; start(order[cur], 0); }
+		if (in.fire && !prev.fire && playing) start(order[cur], cur_song % tune.songs + 1);
 	}
 	prev = in;
 	if (!playing) return;
