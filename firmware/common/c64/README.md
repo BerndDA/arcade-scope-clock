@@ -33,7 +33,7 @@ Load a tune with `c64_reset()`, then `c64_load(load, data, len)` (in pieces if n
 Three compile switches, all off by default (the SID board):
 
 - `C64_RAW_SID` passes the SID writes on unchanged. Without it, the frequency registers are rescaled for a SID clocked at 1.000 MHz.
-- `C64_SID_IN` sends reads of the SID to an outside SID model (`sid_in()`). The SID board is write-only, so without it the paddles read $FF and the other registers 0. Oscillator 3 always comes from the emulator.
+- `C64_SID_IN` sends reads of the SID to an outside SID model (`sid_in()`). The SID board is write-only, so without it the paddles read $FF and envelope 3 reads 0. Oscillator 3 always comes from the emulator, and so do the write-only registers: they read the last byte written to the SID, as on a real C64, where it lingers on the bus for about 7400 cycles. Players use that for read-modify-write: Fred Gray's Hysteria starts its notes with `STA $D404` and `INC $D404`.
 
 - `C64_PAGED` keeps the RAM in 256-byte pages from the platform (`c64_set_pager(alloc, release)`), for a board without 64 KB to spare. A page is taken when a tune first writes something other than 0 to it; one never written reads 0, as the flat RAM after a reset. `c64_reset()` gives them all back. If the platform has no page left, the write is lost and `c64_pages_short()` says so. In the HVSC sample a tune needs 19 pages (4.75 KB) at the median, 46 for 90 % of them, 178 for 99 %.
 

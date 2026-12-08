@@ -148,6 +148,16 @@ static uint32_t next_event;
 static bool irq_line, nmi_level, nmi_pending;
 
 static uint8_t sid_regs[32];
+
+/*
+ * Reading a write-only SID register gives the last byte written to the SID,
+ * which fades after a while (about 7400 cycles on the 6581). Players rely on
+ * it: Hysteria starts its notes with STA $D404 then INC $D404. The emulator
+ * keeps that byte itself; nothing is read from a real chip.
+ */
+#define SID_BUS_TTL 0x1d00
+static uint8_t sid_bus;
+static uint32_t sid_bus_at;
 static uint16_t freq_out[3];
 
 /*
@@ -628,6 +638,9 @@ static uint8_t io_read(uint16_t a)
 		}
 	}
 	case 0xd400: case 0xd500: case 0xd600: case 0xd700: /* SID */
+		if ((a & 0x1f) <= 0x18 || (a & 0x1f) >= 0x1d) {
+			return CLK - sid_bus_at < SID_BUS_TTL ? sid_bus : 0;
+		}
 		if ((a & 0x1f) == 0x1b) {
 			return osc3_read();
 		}
@@ -661,6 +674,8 @@ static void io_write(uint16_t a, uint8_t v)
 		}
 		break;
 	case 0xd400: case 0xd500: case 0xd600: case 0xd700:
+		sid_bus = v;
+		sid_bus_at = CLK;
 		if ((a & 0x1f) <= 0x18) {
 			sid_write(a & 0x1f, v);
 		}
@@ -983,6 +998,8 @@ int c64_start(const struct sid_tune *t, int song)
 	update_next_event();
 
 	memset(sid_regs, 0, sizeof(sid_regs));
+	sid_bus = 0;
+	sid_bus_at = CLK - SID_BUS_TTL;
 	memset(freq_out, 0, sizeof(freq_out));
 	osc3_acc = 0;
 	osc3_lfsr = 0x7ffff8;
