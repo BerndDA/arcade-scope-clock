@@ -113,3 +113,15 @@ struct scope_sound {
 
 /* dt: time since the last frame (the spectrum bars fall at 1.6 per second) */
 void scope_scene_sound(struct scope_dl *dl, const struct scope_sound *snd, float dt);
+
+/* A menu page (menu.c): the title, up to 9 lines at a time (the list scrolls
+ * to keep sel in view; *top, kept by the caller, is the first line shown),
+ * the cursor on sel, arrows around sel's value when it can be changed, and a
+ * hint at the bottom (or NULL). A line without a value is an action. */
+struct scope_menu_line {
+	const char *label;
+	const char *value;      /* NULL or "": none */
+	bool edit;              /* left/right change the value */
+};
+void scope_menu_draw(struct scope_dl *dl, const char *title, const struct scope_menu_line *lines, int n, int sel,
+                     int *top, const char *hint);

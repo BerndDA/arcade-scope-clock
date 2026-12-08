@@ -10,7 +10,7 @@ set(COMMON ${CMAKE_CURRENT_LIST_DIR}/../common)
 file(GLOB SCOPE_SRC ${COMMON}/scope/*.c)
 
 add_executable(scope_clock
-    src/main.c src/beam.c src/stream.c src/selfcheck.c src/settings.c src/timesync.c src/pad.c src/led.c
+    src/main.c src/beam.c src/stream.c src/selfcheck.c src/settings.c src/timesync.c src/pad.c src/led.c src/menu.c
     ${SCOPE_SRC})
 pico_generate_pio_header(scope_clock ${CMAKE_CURRENT_LIST_DIR}/src/beam.pio)
 target_include_directories(scope_clock PRIVATE src ${COMMON}/scope)

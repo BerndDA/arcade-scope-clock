@@ -10,7 +10,7 @@
 #include "pico/flash.h"
 
 #define MAGIC   0x53434C4Bu   /* "SCLK" */
-#define VERSION 1
+#define VERSION 2
 /* The sector below BTstack's two (its pairing keys), which sit below the
  * last sector: that one stays free for erratum RP2350-E10 (a UF2 copied onto
  * the drive may write there). */
@@ -20,6 +20,18 @@
 struct stored {
 	uint32_t magic, version;
 	struct settings s;
+	uint32_t check;
+};
+
+/* Version 1: the network and the time zone only */
+struct settings_v1 {
+	char ssid[33];
+	char pass[65];
+	char tz[64];
+};
+struct stored_v1 {
+	uint32_t magic, version;
+	struct settings_v1 s;
 	uint32_t check;
 };
 
@@ -41,6 +53,8 @@ static void defaults(void)
 {
 	memset(&settings, 0, sizeof settings);
 	strcpy(settings.tz, TZ_DEFAULT);
+	settings.scene = 1;   /* the digital clock */
+	settings.drift = true;
 }
 
 static bool valid(const struct stored *st)
@@ -48,21 +62,33 @@ static bool valid(const struct stored *st)
 	return st->magic == MAGIC && st->version == VERSION && st->check == fnv(&st->s, sizeof st->s);
 }
 
+static bool valid_v1(const struct stored_v1 *st)
+{
+	return st->magic == MAGIC && st->version == 1 && st->check == fnv(&st->s, sizeof st->s);
+}
+
 bool settings_load(void)
 {
 	const struct stored *st = (const struct stored *)(XIP_BASE + OFFSET);
-	const struct stored *old = (const struct stored *)(XIP_BASE + OFFSET_OLD);
+	const struct stored_v1 *v1 = (const struct stored_v1 *)(XIP_BASE + OFFSET);
+	const struct stored_v1 *old = (const struct stored_v1 *)(XIP_BASE + OFFSET_OLD);
 	bool moved = false;
 
-	if (!valid(st)) {
-		if (!valid(old)) {
+	if (valid(st)) {
+		settings = st->s;
+	} else {
+		/* Version 1, here or at the old place: its network and time zone, the rest as new */
+		if (!valid_v1(v1)) v1 = old;
+		if (!valid_v1(v1)) {
 			defaults();
 			return false;
 		}
-		st = old;
+		defaults();
+		memcpy(settings.ssid, v1->s.ssid, sizeof settings.ssid);
+		memcpy(settings.pass, v1->s.pass, sizeof settings.pass);
+		memcpy(settings.tz, v1->s.tz, sizeof settings.tz);
 		moved = true;
 	}
-	settings = st->s;
 	settings.ssid[sizeof settings.ssid - 1] = 0;
 	settings.pass[sizeof settings.pass - 1] = 0;
 	settings.tz[sizeof settings.tz - 1] = 0;

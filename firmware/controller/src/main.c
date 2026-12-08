@@ -1,8 +1,8 @@
 /*
  * Arcade Scope Clock, controller (Pico 2 W). The output to the circle
  * generator (core 1), the time over Wi-Fi (NTP), the gamepad over BLE, the
- * test pattern, the clock faces and the three games, a self-check of the
- * output, the status LED, commands over USB serial. No sound yet.
+ * test pattern, the clock faces and the three games, the menu, a self-check
+ * of the output, the status LED, commands over USB serial. No sound yet.
  */
 #include <math.h>
 #include <stdio.h>
@@ -11,6 +11,7 @@
 #include "beam.h"
 #include "game.h"
 #include "led.h"
+#include "menu.h"
 #include "pad.h"
 #include "pico/rand.h"
 #include "pico/stdlib.h"
@@ -28,39 +29,55 @@ static const struct stream_cfg cfg = {
 	.settle = 4,   /* 2 us dark after the DACs or the mux changed */
 };
 
-enum scene { SCENE_TEST, SCENE_DIGITAL, SCENE_ANALOG, SCENE_CORE_GUARD, SCENE_RUNNER, SCENE_RING_DIVER, SCENE_COUNT };
-static const char *const scene_names[] = {"test pattern", "digital clock", "analog clock",
-                                          "CORE GUARD", "BEAM RUNNER", "RING DIVER"};
 static enum scene scene = SCENE_DIGITAL;
 
-/* A new scene; a game starts in attract mode (it plays itself until fire) */
-static void set_scene(enum scene s)
+static uint32_t ms_now(void) { return to_ms_since_boot(get_absolute_time()); }
+
+/* Settings are saved a while after the last change, so stepping through the
+ * scenes doesn't write the flash (and darken the beam) each time */
+#define SAVE_DELAY_MS 5000
+static bool save_pending;
+static uint32_t save_at;
+
+static void save_later(void)
+{
+	save_pending = true;
+	save_at = ms_now() + SAVE_DELAY_MS;
+}
+
+/* A new scene; a game starts in attract mode (it plays itself until fire),
+ * or at once when picked in the menu. The scene comes back after a restart
+ * (not the test pattern). */
+static void set_scene(enum scene s, bool attract)
 {
 	scene = s;
-	if (s == SCENE_CORE_GUARD) core_guard_reset(true);
-	else if (s == SCENE_RUNNER) runner_reset(true);
-	else if (s == SCENE_RING_DIVER) ring_diver_reset(true);
+	if (s == SCENE_CORE_GUARD) core_guard_reset(attract);
+	else if (s == SCENE_RUNNER) runner_reset(attract);
+	else if (s == SCENE_RING_DIVER) ring_diver_reset(attract);
 	printf("scene: %s\n", scene_names[s]);
+	if (s != SCENE_TEST && settings.scene != s) {
+		settings.scene = (uint8_t)s;
+		save_later();
+	}
 }
 
 /* Start on the pad: the clock faces and the games in turn (the test pattern only by key) */
 static void next_scene(void)
 {
-	set_scene(scene == SCENE_TEST || scene + 1 == SCENE_COUNT ? SCENE_DIGITAL : (enum scene)(scene + 1));
+	set_scene(scene == SCENE_TEST || scene + 1 == SCENE_COUNT ? SCENE_DIGITAL : (enum scene)(scene + 1), true);
 }
 
 /* The next game; from the clock the first */
 static void next_game(void)
 {
-	set_scene(scene < SCENE_CORE_GUARD || scene + 1 == SCENE_COUNT ? SCENE_CORE_GUARD : (enum scene)(scene + 1));
+	set_scene(scene < SCENE_CORE_GUARD || scene + 1 == SCENE_COUNT ? SCENE_CORE_GUARD : (enum scene)(scene + 1), true);
 }
 
 /* Burn-in drift: the whole picture wanders by up to 3 % of the half width
  * (about 1 mm on the tube), as in the simulator: 0.03 sin(t / 97 s) and
  * 0.03 sin(t / 131 s + 1). The phase from whole milliseconds modulo each
  * period, so it stays exact after weeks. Not for the test pattern, which is
- * for setting up. */
-static bool drift_on = true;
+ * for setting up. On or off in the settings. */
 
 static void drift(float *ox, float *oy)
 {
@@ -76,9 +93,58 @@ static void drift(float *ox, float *oy)
 #define KEY_HOLD_MS 150
 static uint32_t hold_left, hold_right, hold_fire;
 
-static uint32_t ms_now(void) { return to_ms_since_boot(get_absolute_time()); }
 static bool held(uint32_t until) { return (int32_t)(until - ms_now()) > 0; }
 static bool stat_now = true;
+
+/* ---- The menu (menu.c): opened with Menu or Select on the pad, or m */
+#define MENU_IDLE_MS 30000   /* closes after 30 s without a key */
+static bool menu_open, wait_release;
+static uint32_t menu_t;
+
+static void open_menu(void)
+{
+	menu_open = true;
+	menu_t = ms_now();
+	printf("menu\n");
+}
+
+static void close_menu(void)
+{
+	menu_open = false;
+	wait_release = true;   /* the button that closed it shouldn't fire or start the game */
+	if (save_pending) {
+		settings_save();
+		save_pending = false;
+	}
+	printf("menu closed\n");
+}
+
+static void menu_input(enum menu_key k)
+{
+	menu_t = ms_now();
+	switch (menu_key(k)) {
+	case MENU_CLOSE: close_menu(); break;
+	case MENU_SCENE: set_scene(menu_scene(), false); close_menu(); break;
+	case MENU_SETTING: save_later(); break;
+	default: break;
+	}
+}
+
+/* A held direction repeats in the menu: once on press, then after 400 ms every 120 ms */
+struct repeat {
+	bool was;
+	uint32_t next;
+};
+
+static bool repeat(struct repeat *r, bool on, uint32_t now)
+{
+	bool fire = false;
+
+	if (on && !r->was) { fire = true; r->next = now + 400; }
+	else if (on && (int32_t)(now - r->next) >= 0) { fire = true; r->next = now + 120; }
+	r->was = on;
+	return fire;
+}
 
 static void help(void)
 {
@@ -86,9 +152,11 @@ static void help(void)
 	       "  t  test pattern   d  digital clock   a  analog clock\n"
 	       "  k  self-check of the output (records GP2..GP19)\n"
 	       "  s  statistics     b  show the pad's reports     ?  this help\n"
-	       "  r  burn-in drift on/off (on at start)\n"
+	       "  m  menu on the scope: arrows choose and change, enter picks, q or m closes\n"
+	       "  r  burn-in drift on/off\n"
 	       "  g  next game      arrows left/right, space: play (up arrow: fire)\n"
-	       "  Pad: Start = next clock face or game; left/right, A, B or up: play\n"
+	       "  Pad: Start = next clock face or game; left/right, A, B or up: play;\n"
+	       "       Menu or Select: the menu (d-pad, A picks, B back)\n"
 	       "  @  the clock, then enter: @ alone shows it, @18:30[:15] or @2026-12-24 [18:30] sets it\n"
 	       "     @wifi  store a Wi-Fi network (the time comes from NTP, every hour)\n"
 	       "     @sync  connect again now     @tz [POSIX TZ]  show or set the time zone\n"
@@ -206,6 +274,13 @@ static void key(int c)
 	if (esc == 1) { esc = c == '[' ? 2 : 0; return; }
 	if (esc == 2) {
 		esc = 0;
+		if (menu_open) {
+			if (c == 'A') menu_input(MENU_UP);
+			else if (c == 'B') menu_input(MENU_DOWN);
+			else if (c == 'C') menu_input(MENU_RIGHT);
+			else if (c == 'D') menu_input(MENU_LEFT);
+			return;
+		}
 		uint32_t until = ms_now() + KEY_HOLD_MS;
 		if (c == 'D') hold_left = until;
 		else if (c == 'C') hold_right = until;
@@ -231,13 +306,29 @@ static void key(int c)
 		}
 		return;
 	}
+	if (menu_open) {
+		switch (c) {
+		case 'w': menu_input(MENU_UP); return;
+		case 's': menu_input(MENU_DOWN); return;
+		case 'a': menu_input(MENU_LEFT); return;
+		case 'd': menu_input(MENU_RIGHT); return;
+		case ' ': case '\r': case '\n': menu_input(MENU_OK); return;
+		case 'm': case 'q': case 8: case 127: menu_input(MENU_BACK); return;
+		default: break;   /* the other keys as usual */
+		}
+	}
 	switch (c) {
+	case 'm': open_menu(); break;
 	case '@': line_len = 0; line_kind = LINE_CMD; putchar('@'); break;
-	case 't': set_scene(SCENE_TEST); break;
-	case 'd': set_scene(SCENE_DIGITAL); break;
-	case 'a': set_scene(SCENE_ANALOG); break;
+	case 't': set_scene(SCENE_TEST, true); break;
+	case 'd': set_scene(SCENE_DIGITAL, true); break;
+	case 'a': set_scene(SCENE_ANALOG, true); break;
 	case 'g': next_game(); break;
-	case 'r': drift_on = !drift_on; printf("drift %s\n", drift_on ? "on" : "off"); break;
+	case 'r':
+		settings.drift = !settings.drift;
+		printf("drift %s\n", settings.drift ? "on" : "off");
+		save_later();
+		break;
 	case ' ': hold_fire = ms_now() + KEY_HOLD_MS; break;
 	case 'k': selfcheck_run(&cfg); break;
 	case 's': stat_now = true; break;
@@ -267,12 +358,14 @@ int main(void)
 	bool wifi = timesync_init();
 	sleep_ms(1500);     /* time for a serial monitor to attach after the USB reset */
 	help();
-	printf("settings %s; time zone %s\n", stored ? "from the flash" : "default (none stored)", settings.tz);
+	printf("settings %s; time zone %s, 12 hours %s, drift %s\n", stored ? "from the flash" : "default (none stored)",
+	       settings.tz, settings.h12 ? "on" : "off", settings.drift ? "on" : "off");
 	if (wifi) {
 		if (settings.ssid[0]) timesync_connect();
 		else printf("no Wi-Fi network stored: @wifi\n");
 		pad_init();
 	}
+	set_scene(settings.scene > SCENE_TEST && settings.scene < SCENE_COUNT ? (enum scene)settings.scene : SCENE_DIGITAL, true);
 
 	absolute_time_t next = get_absolute_time();
 	for (;;) {
@@ -281,34 +374,60 @@ int main(void)
 		timesync_poll();
 		pad_poll();
 
-		/* The pad: Start for the next scene; the d-pad and A, B to play */
+		/* The pad: Menu or Select for the menu, Start for the next scene; the
+		 * d-pad and A, B to play */
 		static uint8_t pad_prev;
+		static struct repeat rep_u, rep_d, rep_l, rep_r;
+		uint32_t now = ms_now();
 		struct pad_state pad = pad_get();
 		uint8_t pressed = pad.buttons & (uint8_t)~pad_prev;
 		pad_prev = pad.buttons;
-		if (pressed & PAD_START) next_scene();
+		if (menu_open) {
+			if (pressed & (PAD_MENU | PAD_SELECT)) close_menu();
+			else if (pressed & PAD_A) menu_input(MENU_OK);
+			else if (pressed & PAD_B) menu_input(MENU_BACK);
+			if (repeat(&rep_u, pad.up, now)) menu_input(MENU_UP);
+			if (repeat(&rep_d, pad.down, now)) menu_input(MENU_DOWN);
+			if (repeat(&rep_l, pad.left, now)) menu_input(MENU_LEFT);
+			if (repeat(&rep_r, pad.right, now)) menu_input(MENU_RIGHT);
+			if (menu_open && now - menu_t > MENU_IDLE_MS) close_menu();
+		} else {
+			if (pressed & (PAD_MENU | PAD_SELECT)) open_menu();
+			else if (pressed & PAD_START) next_scene();
+		}
 		struct scope_input in = {
 			pad.left || held(hold_left),
 			pad.right || held(hold_right),
 			pad.up || (pad.buttons & (PAD_A | PAD_B)) || held(hold_fire),
 		};
+		if (wait_release) {
+			if (in.left || in.right || in.fire) in = (struct scope_input){0};
+			else wait_release = false;
+		}
 		const float dt = 0.02f;   /* the loop runs at a steady 50 Hz */
-		if (scene == SCENE_CORE_GUARD) core_guard_update(dt, in);
-		else if (scene == SCENE_RUNNER) runner_update(dt, in);
-		else if (scene == SCENE_RING_DIVER) ring_diver_update(dt, in);
+		if (!menu_open) {   /* the game waits behind the menu */
+			if (scene == SCENE_CORE_GUARD) core_guard_update(dt, in);
+			else if (scene == SCENE_RUNNER) runner_update(dt, in);
+			else if (scene == SCENE_RING_DIVER) ring_diver_update(dt, in);
+		}
 		while (scope_sfx_take() >= 0) {}   /* no sound yet */
+		if (save_pending && !menu_open && (int32_t)(now - save_at) >= 0) {
+			settings_save();
+			save_pending = false;
+		}
 
 		struct scope_dl *dl = beam_frame_begin();
 		struct scope_time t;
 		float ox = 0, oy = 0;
-		if (drift_on && scene != SCENE_TEST) drift(&ox, &oy);
+		if (settings.drift && (scene != SCENE_TEST || menu_open)) drift(&ox, &oy);
 		scope_dl_begin(dl, ox, oy);
 		last_ox = ox;
 		last_oy = oy;
 		clock_now(&t);
 		if (wifi) led_poll(t.set, settings.ssid[0] != 0, pad.connected, pressed != 0);
-		if (scene == SCENE_TEST) scope_scene_test(dl);
-		else if (scene == SCENE_DIGITAL) scope_scene_digital(dl, &t, false);
+		if (menu_open) menu_draw(dl);
+		else if (scene == SCENE_TEST) scope_scene_test(dl);
+		else if (scene == SCENE_DIGITAL) scope_scene_digital(dl, &t, settings.h12);
 		else if (scene == SCENE_ANALOG) scope_scene_analog(dl, &t);
 		else if (scene == SCENE_CORE_GUARD) core_guard_draw(dl);
 		else if (scene == SCENE_RUNNER) runner_draw(dl);
@@ -317,12 +436,11 @@ int main(void)
 		last_orbits = scope_dl_orbits(dl);
 		beam_frame_publish(dl);
 
-		uint32_t now = to_ms_since_boot(get_absolute_time());
 		if (stat_now || now - stat_t >= 60000) {
 			struct beam_stats st;
 			beam_get_stats(&st, 1);
-			printf("%s: %d shapes, %d orbits per list; %lu lists, %lu blocks, slowest refill %lu us, %lu late; drift %+d %+d per mille\n",
-			       scene_names[scene], last_n, last_orbits, (unsigned long)st.frames, (unsigned long)st.chunks,
+			printf("%s%s: %d shapes, %d orbits per list; %lu lists, %lu blocks, slowest refill %lu us, %lu late; drift %+d %+d per mille\n",
+			       menu_open ? "menu over " : "", scene_names[scene], last_n, last_orbits, (unsigned long)st.frames, (unsigned long)st.chunks,
 			       (unsigned long)st.fill_us, (unsigned long)st.late, (int)lroundf(last_ox * 1000), (int)lroundf(last_oy * 1000));
 			stat_t = now;
 			stat_now = false;

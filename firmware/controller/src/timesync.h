@@ -18,6 +18,8 @@ bool timesync_init(void);
 void timesync_connect(void);
 /* Call often (every frame): the connection steps and the log lines */
 void timesync_poll(void);
+/* For the menu: "CONNECTED", "CONNECTING", "RETRY", "OFF" (no network) or "NO CHIP" */
+const char *timesync_state(void);
 
 void clock_set_tz(const char *tz);
 /* Local time now; t->set false while the time is unknown */

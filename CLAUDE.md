@@ -9,7 +9,7 @@ A clock drawn on an oscilloscope (XY mode) or a DG7-32 CRT by an analog circle g
 | `hardware/<board>/` | KiCad 10 boards, generated from `tools/design.py` (circuit) and `tools/placement.py` | [hardware/README.md](hardware/README.md): pipeline, board options |
 | `hardware/tools/` | shared generators (schematic, PCB, routing, fab, renders, system GLB) | run from the repo root; `pcbnew` needs KiCad's Python (`KPY`) |
 | `case/` | OpenSCAD case (`arcade_scope_clock_case.scad`), Blender renders, laser exports | [case/README.md](case/README.md), [case/ORDERING.md](case/ORDERING.md) |
-| `firmware/controller/` | Pico 2 W clock firmware (plain Pico SDK, C): output to the circle generator, NTP time, the gamepad over BLE, the games, status LED | `. firmware/controller/env.sh`, then `cmake -B build && ninja -C build`; `make check` (host test); [README](firmware/controller/README.md) |
+| `firmware/controller/` | Pico 2 W clock firmware (plain Pico SDK, C): output to the circle generator, NTP time, the gamepad over BLE, the games, the menu, status LED | `. firmware/controller/env.sh`, then `cmake -B build && ninja -C build`; `make check` (host test); [README](firmware/controller/README.md) |
 | `firmware/sid-player/` | nRF52840 SID test player (Zephyr, NCS v3.4.2) | `. firmware/sid-player/env.sh` |
 | `firmware/common/c64/` | C64 emulator (6502, PSID/RSID), shared by the SID player, the controller, the simulator's WASM and the ESP32 XY game (RAM in pages, `C64_PAGED`) | `make test` there |
 | `firmware/common/sound/` | The clock's sound driver (effects, chimes, BEAM RUNNER's theme as SID writes) and an envelope model for the Sound scene, shared by the simulator's WASM and the ESP32 XY game, later the controller | `make check` there |

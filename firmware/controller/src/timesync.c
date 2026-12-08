@@ -149,6 +149,17 @@ void timesync_poll(void)
 	}
 }
 
+const char *timesync_state(void)
+{
+	if (!chip_ok) return "NO CHIP";
+	switch (state) {
+	case CONNECTING: return "CONNECTING";
+	case UP: return "CONNECTED";
+	case WAIT_RETRY: return "RETRY";
+	default: return "OFF";
+	}
+}
+
 void clock_set_tz(const char *tz)
 {
 	setenv("TZ", tz, 1);

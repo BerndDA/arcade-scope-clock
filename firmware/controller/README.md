@@ -1,12 +1,13 @@
 # Controller firmware (Pico 2 W)
 
-The clock's firmware: plain Pico SDK, C. So far it drives the circle generator's inputs (square waves, SYNC, LDAC, BLANK, mux, the DACs over SPI) from the shared display list ([../common/scope](../common/scope/README.md)), with the test pattern, the clock faces and the three games, checks its own output, gets the time over Wi-Fi (NTP), takes the ODROID-GO gamepad over Bluetooth LE ([../odroid-go-gamepad](../odroid-go-gamepad/README.md)) and shows its state on the Pico's LED. Sound comes with the SID board, a menu with the encoder.
+The clock's firmware: plain Pico SDK, C. So far it drives the circle generator's inputs (square waves, SYNC, LDAC, BLANK, mux, the DACs over SPI) from the shared display list ([../common/scope](../common/scope/README.md)), with the test pattern, the clock faces, the three games and a menu, checks its own output, gets the time over Wi-Fi (NTP), takes the ODROID-GO gamepad over Bluetooth LE ([../odroid-go-gamepad](../odroid-go-gamepad/README.md)) and shows its state on the Pico's LED. Sound comes with the SID board, the encoder for the menu later.
 
 ```sh
 . ./env.sh                          # Pico SDK 2.3.1 from the external drive (../README.md)
 cmake -B build && ninja -C build    # build/scope_clock.uf2
 picotool load -x build/scope_clock.uf2 -f   # flash: -f reboots a running board into BOOTSEL itself
 make check                          # host test of stream.c, no Pico needed
+make preview                        # the menu as the beam draws it: build-host/menu-*.png, docs/menu.png
 ```
 
 A new Pico: hold BOOTSEL while plugging it in, then `picotool load -x build/scope_clock.uf2`.
@@ -16,7 +17,8 @@ A new Pico: hold BOOTSEL while plugging it in, then `picotool load -x build/scop
 | Key | |
 | --- | --- |
 | `t` `d` `a` | test pattern, digital clock (the start), analog clock |
-| `r` | burn-in drift off and on (on at start) |
+| `m` | the menu; in it the arrow keys (or `w` `s` `a` `d`) choose and change, enter or space picks, `q`, `m` or backspace close it |
+| `r` | burn-in drift off and on (stored) |
 | `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER |
 | arrow keys left/right, space or up | play without the pad (each key holds for 150 ms; the terminal's auto-repeat keeps it held) |
 | `k` | self-check of the output, see below |
@@ -30,6 +32,7 @@ A new Pico: hold BOOTSEL while plugging it in, then `picotool load -x build/scop
 | `?` | help |
 | Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
+| Pad **Menu** or **Select** | the menu, see below |
 
 A terminal: `screen /dev/cu.usbmodem* 115200` (leave with Ctrl-A, K, y).
 
@@ -46,9 +49,11 @@ A terminal: `screen /dev/cu.usbmodem* 115200` (leave with Ctrl-A, K, y).
 | [src/settings.c](src/settings.c), [settings.h](src/settings.h) | The Wi-Fi network and the time zone in the flash |
 | [src/pad.c](src/pad.c), [pad.h](src/pad.h) | The gamepad: search, pairing, HID over GATT (BTstack) |
 | [src/btstack_config.h](src/btstack_config.h), [src/clock_gatt.gatt](src/clock_gatt.gatt) | BTstack's settings (LE only) and the clock's own small GATT database |
+| [src/menu.c](src/menu.c), [menu.h](src/menu.h) | The menu's lines and what they do; the scenes (drawn by `scope_menu_draw` in [../common/scope](../common/scope/README.md)) |
 | [src/led.c](src/led.c), [led.h](src/led.h) | The status LED |
 | [src/lwipopts.h](src/lwipopts.h) | lwIP: DHCP, DNS, SNTP every hour |
 | [test/stream_test.c](test/stream_test.c) | Host test (`make check`) |
+| [test/preview.c](test/preview.c) | The menu's picture on the Mac (`make preview`) |
 
 ## How the output works
 
@@ -58,6 +63,24 @@ One orbit is 32 µs (31.25 kHz), 64 steps of 0.5 µs.
 - **`dac_spi`** (PIO0, SM1) waits for each LDAC pulse to end, then sends four words in SPI mode 0 at 9.4 MHz: the DAC8812's X and Y sizes (CS_SIZE, 18 bits: `01`/`10` + 16) and the MCP4922's X and Y centres (CS_POS, 16 bits). These are the next orbit's values; its LDAC pulse moves them to the outputs. They are done about 10 µs into the orbit.
 - **DMA:** each state machine has two channels chained into a ring, each over a block of 32 orbits (1 ms). When both are done with a block, core 1 refills it from the display list (66 µs at most, measured with Wi-Fi, the pad and the games running) and points the channels back at it. The refill runs from RAM: from flash it waited on the XIP cache, which Wi-Fi and Bluetooth on core 0 keep filling, and took up to 650 µs. Core 1 does nothing else, so Wi-Fi and Bluetooth on core 0 can't upset the picture. If the data ever stopped, the pins would stay put and SYNC would stop: the circle generator's spot killer darkens the beam.
 - **Display lists:** three, so core 0 always has a free one: one shown, one waiting, one being drawn. At the end of the list it shows, core 1 takes the waiting one, or shows the same again (a short list repeats several times per 20 ms).
+
+## Menu
+
+Menu or Select on the pad (or `m`) opens it over the picture; the game waits behind it. Up and down choose a line (held: repeats after 400 ms every 120 ms), left and right change a value, A picks a line (on a value it steps forward, so one button does it all), B or Menu/Select close it. It closes by itself after 30 s without a key.
+
+| Line | |
+| --- | --- |
+| DIGITAL CLOCK, ANALOG CLOCK | show it |
+| CORE GUARD, BEAM RUNNER, RING DIVER | play it, at once (Start on the pad shows it in attract mode) |
+| HOUR, MINUTE, DAY, MONTH, YEAR | set the clock by hand (the hour or minute start the seconds at 0); NTP sets it again within the hour if Wi-Fi is up |
+| 12 HOURS | the digital face in 12 hours |
+| DRIFT | burn-in drift |
+| WI-FI | the state, read only (a network is stored over serial: `@wifi`) |
+| TEST PATTERN | show it |
+
+The shown scene (not the test pattern), 12 hours and the drift are stored in the settings: when the menu closes, or 5 s after the last Start or key, so stepping through the scenes doesn't write the flash each time (every write darkens the beam for about 50 ms). After a restart the clock shows the same scene again. The encoder will drive the same menu: turning for up and down, pressing for OK.
+
+![The menu](docs/menu.png)
 
 ## Burn-in drift
 
@@ -73,7 +96,7 @@ The time is UTC as an offset to the Pico's microsecond timer, shown in the time 
 
 With a network stored, the Pico connects at start-up and stays connected. lwIP's SNTP asks `pool.ntp.org`, `time.google.com` or `time.cloudflare.com` at once and then every hour, which keeps the crystal's drift (a few seconds a day) out of sight. A failed or lost connection is tried again after a minute. The Wi-Fi driver runs in the background on core 0 (`pico_cyw43_arch_lwip_threadsafe_background`); `timesync_poll()` in the main loop walks through the connection's steps, so drawing never waits on the network.
 
-**Settings** (network, time zone) live in one 4 KB flash sector with a checksum, below BTstack's two sectors for the pad's pairing keys; the flash's last sector stays free (erratum RP2350-E10: a UF2 copied onto the drive may write there). Settings from the earlier place, the last sector, are moved on the first start. Nothing may read the flash while it is written, so a save stops the output first: core 1 stops the state machines with the beam dark (BLANK low, LDAC and the chip selects high), then waits in RAM with its interrupts off; core 0 erases and writes with its interrupts off; then the output starts again. The beam is dark for about 50 ms; the self-check passes after a save. BTstack's writes (a new pairing) go through the same pause: `beam.c` provides the SDK's flash safety helper, so `flash_safe_execute` stops the output too.
+**Settings** (network, time zone, scene, 12 hours, drift) live in one 4 KB flash sector with a checksum, below BTstack's two sectors for the pad's pairing keys; the flash's last sector stays free (erratum RP2350-E10: a UF2 copied onto the drive may write there). Settings from the earlier place (the last sector) or of the earlier version 1 (network and time zone only) are taken over on the first start. Nothing may read the flash while it is written, so a save stops the output first: core 1 stops the state machines with the beam dark (BLANK low, LDAC and the chip selects high), then waits in RAM with its interrupts off; core 0 erases and writes with its interrupts off; then the output starts again. The beam is dark for about 50 ms; the self-check passes after a save. BTstack's writes (a new pairing) go through the same pause: `beam.c` provides the SDK's flash safety helper, so `flash_safe_execute` stops the output too.
 
 ## Gamepad
 
