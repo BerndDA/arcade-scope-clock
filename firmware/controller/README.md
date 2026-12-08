@@ -119,6 +119,13 @@ The Pico's LED (on the Wi-Fi chip) shows the state, most urgent first:
 | two short flashes every 2 s | time known, the pad isn't connected (searching) |
 | on | all fine; off for a moment on each pad button |
 
+## On the scope before the circle generator
+
+The Pico's own pins carry the orbit signals at 3.3 V, so the scope shows them without the circle generator (J1 stays silent: its buffers get their 5 V from the generator):
+
+- [the square waves](../../docs/hm412/08-controller-squares.svg) in Y-t mode: SIN_SQ (GP2) and COS_SQ (GP3), one orbit 32 µs, and SYNC, LDAC, BLANK on GP4..GP6;
+- [a circle](../../docs/hm412/09-controller-rc-circle.svg) in XY mode: each square wave through two RC low-passes (1 kΩ/10 nF, then 10 kΩ/1 nF) leaves mostly its 31.25 kHz fundamental, 90° apart: a circle about 4 cm across, slightly square-ish. Sizes and positions need the generator's DACs.
+
 ## Self-check
 
 `k` shows a test list of eight different shapes, records GP2..GP19 with PIO1 at 37.5 MHz for three orbits and compares:

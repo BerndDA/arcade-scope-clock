@@ -1,0 +1,160 @@
+{
+ "title": "Controller: the orbit's square waves (no circle generator needed)",
+ "subtitle": "Pico 2 W on the controller board, 10:1 probes on the Pico's own pins. firmware/controller/README.md",
+ "state": {
+  "coupling1": "DC",
+  "coupling2": "DC",
+  "ampl1": "0,1 V",
+  "ampl2": "0,1 V",
+  "monoDual": true,
+  "altChop": false,
+  "trigSource": "I",
+  "trigMode": "int",
+  "level": "AT",
+  "timebase": "5 µs",
+  "horExt": false,
+  "ypos1": 40,
+  "ypos2": -40
+ },
+ "steps": [
+  {
+   "control": "bnc1",
+   "text": "Input I: SIN_SQ, GP2 (Pico pin 4). Ground clip on GND (Pico pin 3)."
+  },
+  {
+   "control": "bnc2",
+   "text": "Input II: COS_SQ, GP3 (Pico pin 5). Ground clip on GND too."
+  },
+  {
+   "control": "coupling1",
+   "text": "DC on both inputs.",
+   "badge": -90
+  },
+  {
+   "control": "ampl1",
+   "text": "0,1 V/cm on both (1 V/cm at the 10:1 probe tips), centre knobs at C.",
+   "badge": -40
+  },
+  {
+   "control": "monoDual",
+   "text": "Mono/Dual in: both channels. Alt/Chop out (alternate)."
+  },
+  {
+   "control": "ypos1",
+   "text": "Y-POS. I: trace I's low level 0,5 cm above the centre line."
+  },
+  {
+   "control": "ypos2",
+   "text": "Y-POS. II: trace II's high level 0,5 cm below the centre line."
+  },
+  {
+   "control": "trigSource",
+   "text": "Trigger source I, int: each orbit starts with SIN_SQ's rising edge."
+  },
+  {
+   "control": "level",
+   "text": "LEVEL at AT."
+  },
+  {
+   "control": "timebase",
+   "text": "5 µs/cm, VARIABLE at Cal."
+  },
+  {
+   "control": "screen",
+   "text": "Two square waves 0 to 3,3 V, one orbit = 32 µs = 6,4 cm; COS_SQ (II) leads SIN_SQ (I) by a quarter period (1,6 cm). The same on GP4 shows SYNC (2 µs high at each orbit start), on GP5 LDAC (1 µs low), on GP6 BLANK (the lit octants: it flickers, every shape has its own)."
+  }
+ ],
+ "screen": {
+  "traces": [
+   {
+    "points": [
+     [
+      -5,
+      3.8
+     ],
+     [
+      -1.8,
+      3.8
+     ],
+     [
+      -1.8,
+      0.5
+     ],
+     [
+      1.4,
+      0.5
+     ],
+     [
+      1.4,
+      3.8
+     ],
+     [
+      4.6,
+      3.8
+     ],
+     [
+      4.6,
+      0.5
+     ],
+     [
+      5,
+      0.5
+     ]
+    ]
+   },
+   {
+    "points": [
+     [
+      -5,
+      -0.5
+     ],
+     [
+      -3.4,
+      -0.5
+     ],
+     [
+      -3.4,
+      -3.8
+     ],
+     [
+      -0.2,
+      -3.8
+     ],
+     [
+      -0.2,
+      -0.5
+     ],
+     [
+      3.0,
+      -0.5
+     ],
+     [
+      3.0,
+      -3.8
+     ],
+     [
+      5,
+      -3.8
+     ]
+    ]
+   }
+  ],
+  "labels": [
+   {
+    "x": -1.8,
+    "y": -2.1,
+    "text": "32 µs = 6,4 cm"
+   },
+   {
+    "x": -4.6,
+    "y": 2.1,
+    "text": "I"
+   },
+   {
+    "x": -4.6,
+    "y": -1.4,
+    "text": "II"
+   }
+  ]
+ }
+}

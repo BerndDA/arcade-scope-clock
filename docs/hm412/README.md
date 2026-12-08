@@ -8,6 +8,8 @@ The front panel of the HM 412, redrawn from the manual's "Frontbild" as SVG. For
 | [01-xy-game.svg](01-xy-game.svg) | [ESP32 XY game](../../firmware/esp32-xy-game/README.md) in XY mode |
 | [06-probe-compensation.svg](06-probe-compensation.svg) | compensating a 10:1 probe on the calibrator |
 | [07-z-test.svg](07-z-test.svg) | [Z input test](../../firmware/esp32-z-test/README.md): grey levels on Z, Y-t mode with external trigger |
+| [08-controller-squares.svg](08-controller-squares.svg) | [controller](../../firmware/controller/README.md#on-the-scope-before-the-circle-generator): the orbit's square waves on the Pico's pins, Y-t |
+| [09-controller-rc-circle.svg](09-controller-rc-circle.svg) | controller: a circle from the square waves through two RC low-passes, XY mode |
 | [02-sid-check1-phi2.svg](02-sid-check1-phi2.svg) to [05-sid-check4-clocks.svg](05-sid-check4-clocks.svg) | [SID player scope check](../../firmware/sid-player/SCOPE-CHECK.md) |
 
 ## The panel in short

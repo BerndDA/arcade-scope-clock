@@ -1,0 +1,357 @@
+{
+ "title": "Controller: a circle from the square waves, XY mode",
+ "subtitle": "Two RC low-passes on a breadboard, 10:1 probes. A tiny stand-in for the circle generator: firmware/controller/README.md",
+ "state": {
+  "horExt": true,
+  "coupling1": "AC",
+  "coupling2": "AC",
+  "ampl1": "20 mV",
+  "ampl2": "20 mV",
+  "monoDual": false,
+  "intens": -60
+ },
+ "steps": [
+  {
+   "control": "bnc2",
+   "text": "Per channel: pin → 1 kΩ → A, 10 nF from A to GND; A → 10 kΩ → B, 1 nF from B to GND. Input II (X): B of the filter on GP2 (Pico pin 4); ground clip on GND (pin 3)."
+  },
+  {
+   "control": "bnc1",
+   "text": "Input I (Y): B of the same filter on GP3 (pin 5). Use the same parts (5 % or better) for both, or the circle tilts into an ellipse."
+  },
+  {
+   "control": "horExt",
+   "text": "Hor.ext. pressed in: XY mode."
+  },
+  {
+   "control": "coupling1",
+   "text": "AC on both: the filters' outputs sit at +1,65 V.",
+   "badge": -90
+  },
+  {
+   "control": "ampl1",
+   "text": "20 mV/cm on both (0,2 V/cm at the 10:1 probe tips), centre knobs at C.",
+   "badge": -40
+  },
+  {
+   "control": "ampl2",
+   "text": "The same: it sets the X size.",
+   "badge": 40
+  },
+  {
+   "control": "intens",
+   "text": "INTENS. low. Turn it down before the Pico stops: the beam would rest as a dot."
+  },
+  {
+   "control": "screen",
+   "text": "A circle about 4,2 cm across (0,84 V peak to peak), slightly square-ish: the filters leave 5 % of the third harmonic. The real circle generator uses a sharper bandpass. No sizes or positions yet: those need its DACs."
+  }
+ ],
+ "screen": {
+  "traces": [
+   {
+    "points": [
+     [
+      2.1,
+      0.0
+     ],
+     [
+      2.092,
+      0.183
+     ],
+     [
+      2.068,
+      0.365
+     ],
+     [
+      2.028,
+      0.544
+     ],
+     [
+      1.973,
+      0.718
+     ],
+     [
+      1.903,
+      0.887
+     ],
+     [
+      1.819,
+      1.05
+     ],
+     [
+      1.72,
+      1.205
+     ],
+     [
+      1.609,
+      1.35
+     ],
+     [
+      1.485,
+      1.485
+     ],
+     [
+      1.35,
+      1.609
+     ],
+     [
+      1.205,
+      1.72
+     ],
+     [
+      1.05,
+      1.819
+     ],
+     [
+      0.887,
+      1.903
+     ],
+     [
+      0.718,
+      1.973
+     ],
+     [
+      0.544,
+      2.028
+     ],
+     [
+      0.365,
+      2.068
+     ],
+     [
+      0.183,
+      2.092
+     ],
+     [
+      0.0,
+      2.1
+     ],
+     [
+      -0.183,
+      2.092
+     ],
+     [
+      -0.365,
+      2.068
+     ],
+     [
+      -0.544,
+      2.028
+     ],
+     [
+      -0.718,
+      1.973
+     ],
+     [
+      -0.887,
+      1.903
+     ],
+     [
+      -1.05,
+      1.819
+     ],
+     [
+      -1.205,
+      1.72
+     ],
+     [
+      -1.35,
+      1.609
+     ],
+     [
+      -1.485,
+      1.485
+     ],
+     [
+      -1.609,
+      1.35
+     ],
+     [
+      -1.72,
+      1.205
+     ],
+     [
+      -1.819,
+      1.05
+     ],
+     [
+      -1.903,
+      0.887
+     ],
+     [
+      -1.973,
+      0.718
+     ],
+     [
+      -2.028,
+      0.544
+     ],
+     [
+      -2.068,
+      0.365
+     ],
+     [
+      -2.092,
+      0.183
+     ],
+     [
+      -2.1,
+      0.0
+     ],
+     [
+      -2.092,
+      -0.183
+     ],
+     [
+      -2.068,
+      -0.365
+     ],
+     [
+      -2.028,
+      -0.544
+     ],
+     [
+      -1.973,
+      -0.718
+     ],
+     [
+      -1.903,
+      -0.887
+     ],
+     [
+      -1.819,
+      -1.05
+     ],
+     [
+      -1.72,
+      -1.205
+     ],
+     [
+      -1.609,
+      -1.35
+     ],
+     [
+      -1.485,
+      -1.485
+     ],
+     [
+      -1.35,
+      -1.609
+     ],
+     [
+      -1.205,
+      -1.72
+     ],
+     [
+      -1.05,
+      -1.819
+     ],
+     [
+      -0.887,
+      -1.903
+     ],
+     [
+      -0.718,
+      -1.973
+     ],
+     [
+      -0.544,
+      -2.028
+     ],
+     [
+      -0.365,
+      -2.068
+     ],
+     [
+      -0.183,
+      -2.092
+     ],
+     [
+      -0.0,
+      -2.1
+     ],
+     [
+      0.183,
+      -2.092
+     ],
+     [
+      0.365,
+      -2.068
+     ],
+     [
+      0.544,
+      -2.028
+     ],
+     [
+      0.718,
+      -1.973
+     ],
+     [
+      0.887,
+      -1.903
+     ],
+     [
+      1.05,
+      -1.819
+     ],
+     [
+      1.205,
+      -1.72
+     ],
+     [
+      1.35,
+      -1.609
+     ],
+     [
+      1.485,
+      -1.485
+     ],
+     [
+      1.609,
+      -1.35
+     ],
+     [
+      1.72,
+      -1.205
+     ],
+     [
+      1.819,
+      -1.05
+     ],
+     [
+      1.903,
+      -0.887
+     ],
+     [
+      1.973,
+      -0.718
+     ],
+     [
+      2.028,
+      -0.544
+     ],
+     [
+      2.068,
+      -0.365
+     ],
+     [
+      2.092,
+      -0.183
+     ],
+     [
+      2.1,
+      -0.0
+     ]
+    ]
+   }
+  ],
+  "labels": [
+   {
+    "x": 2.4,
+    "y": -2.6,
+    "text": "≈ 4,2 cm"
+   }
+  ]
+ }
+}
