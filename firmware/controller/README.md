@@ -3,14 +3,13 @@
 The clock's firmware: plain Pico SDK, C. So far it drives the circle generator's inputs (square waves, SYNC, LDAC, BLANK, mux, the DACs over SPI) from the shared display list ([../common/scope](../common/scope/README.md)), with the test pattern, the clock faces, the three games and a menu, checks its own output, gets the time over Wi-Fi (NTP), takes the ODROID-GO gamepad over Bluetooth LE ([../odroid-go-gamepad](../odroid-go-gamepad/README.md)) and shows its state on the Pico's LED. Sound comes with the SID board, the encoder for the menu later.
 
 ```sh
-. ./env.sh                          # Pico SDK 2.3.1 from the external drive (../README.md)
-cmake -B build && ninja -C build    # build/scope_clock.uf2
-picotool load -x build/scope_clock.uf2 -f   # flash: -f reboots a running board into BOOTSEL itself
+make build                          # build/scope_clock.uf2 (sources env.sh: Pico SDK 2.3.1 from the external drive, ../README.md)
+make flash                          # build and load; a running board is rebooted into BOOTSEL itself
 make check                          # host test of stream.c, no Pico needed
 make preview                        # the menu as the beam draws it: build-host/menu-*.png, docs/menu.png
 ```
 
-A new Pico: hold BOOTSEL while plugging it in, then `picotool load -x build/scope_clock.uf2`.
+By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool load -x build/scope_clock.uf2 -f`. A new Pico: hold BOOTSEL while plugging it in, then `make flash`.
 
 ## Commands (USB serial, 115200)
 

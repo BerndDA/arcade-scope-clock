@@ -1,4 +1,8 @@
-# Host checks of the platform-free parts (the firmware itself: cmake, see README.md)
+# The firmware and the host checks of its platform-free parts.
+#   make build    compile: build/scope_clock.uf2 (Pico SDK from env.sh, external drive)
+#   make flash    compile and load onto the Pico (a running board is rebooted into BOOTSEL)
+#   make check    host test of stream.c, no Pico needed
+#   make preview  the menu as the beam draws it
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc -I../common/scope
 
 check: build-host/stream_test
@@ -7,6 +11,12 @@ check: build-host/stream_test
 build-host/stream_test: test/stream_test.c src/stream.c src/stream.h ../common/scope/dlist.c
 	@mkdir -p build-host
 	cc $(CFLAGS) -o $@ test/stream_test.c src/stream.c ../common/scope/dlist.c -lm
+
+build:
+	. ./env.sh && { [ -f build/build.ninja ] || cmake -B build; } && ninja -C build
+
+flash: build
+	. ./env.sh && picotool load -x build/scope_clock.uf2 -f
 
 # The menu as the beam would draw it: build-host/menu-1..3.png, the third also
 # as docs/menu.png for the README (needs rsvg-convert)
@@ -22,4 +32,4 @@ build-host/preview: test/preview.c src/menu.c src/menu.h $(wildcard ../common/sc
 clean:
 	rm -rf build-host
 
-.PHONY: check preview clean
+.PHONY: check build flash preview clean
