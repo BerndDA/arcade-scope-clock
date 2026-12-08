@@ -1,6 +1,6 @@
 # ODROID-GO gamepad
 
-Turns a Hardkernel ODROID-GO (the ESP32 handheld) into a Bluetooth LE gamepad, "Scope Clock Pad" (a short name: a longer one pushes the HID service out of the 31-byte advertisement, and macOS then ignores the pad). The clock's Pico 2 W is meant to pair with it through Bluepad32 (not written yet: the controller firmware hasn't started). macOS, Windows and Linux also see it as a standard gamepad, so it drives the [simulator](../../simulator/) in a browser too.
+Turns a Hardkernel ODROID-GO (the ESP32 handheld) into a Bluetooth LE gamepad, "Scope Clock Pad" (a short name: a longer one pushes the HID service out of the 31-byte advertisement, and macOS then ignores the pad). The clock's Pico 2 W pairs with it through BTstack's HID host ([../controller](../controller/README.md#gamepad)). macOS, Windows and Linux also see it as a standard gamepad, so it drives the [simulator](../../simulator/) in a browser too.
 
 | ODROID-GO | Reported as | In a browser (Gamepad API) | In the games |
 | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ Flashing over USB replaces the ODROID-GO's own firmware, including its SD card l
 ## Pairing
 
 - **macOS:** System Settings > Bluetooth, then connect "Scope Clock Pad". Chrome and Firefox show it to web pages through the Gamepad API (open the simulator, start a game, press a button). Games built on Apple's Game Controller framework may ignore it, since that framework only accepts the controllers Apple supports.
-- **The clock (planned, untested):** Bluepad32 on the Pico 2 W is to connect to it as a generic BLE gamepad. Pair one host at a time: once connected to the Mac, the pad doesn't advertise for the clock. Unpair or switch Bluetooth off on the Mac first.
+- **The clock:** the Pico 2 W finds it by name, pairs (Just Works, legacy pairing) and reconnects by itself after a restart; `@forgetpad` there pairs anew. Pair one host at a time: once connected to the Mac, the pad doesn't advertise for the clock. Unpair or switch Bluetooth off on the Mac first.
 
 ## Pins
 

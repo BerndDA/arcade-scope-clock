@@ -1,13 +1,15 @@
 /*
  * Arcade Scope Clock, controller (Pico 2 W). The output to the circle
- * generator (core 1), the time over Wi-Fi (NTP), the test pattern and the
- * clock faces, a self-check of the output, commands over USB serial. No
- * sound, pad or games yet.
+ * generator (core 1), the time over Wi-Fi (NTP), the gamepad over BLE, the
+ * test pattern and the clock faces, a self-check of the output, the status
+ * LED, commands over USB serial. No sound or games yet.
  */
 #include <stdio.h>
 #include <string.h>
 
 #include "beam.h"
+#include "led.h"
+#include "pad.h"
 #include "pico/stdlib.h"
 #include "scope.h"
 #include "selfcheck.h"
@@ -33,10 +35,12 @@ static void help(void)
 	printf("\nArcade Scope Clock controller\n"
 	       "  t  test pattern   d  digital clock   a  analog clock\n"
 	       "  k  self-check of the output (records GP2..GP19)\n"
-	       "  s  statistics     ?  this help\n"
+	       "  s  statistics     b  show the pad's reports     ?  this help\n"
+	       "  Pad: Start = next scene\n"
 	       "  @  the clock, then enter: @ alone shows it, @18:30[:15] or @2026-12-24 [18:30] sets it\n"
 	       "     @wifi  store a Wi-Fi network (the time comes from NTP, every hour)\n"
-	       "     @sync  connect again now     @tz [POSIX TZ]  show or set the time zone\n");
+	       "     @sync  connect again now     @tz [POSIX TZ]  show or set the time zone\n"
+	       "     @forgetpad  forget the paired pad and search again\n");
 }
 
 static int days_in_month(int m, int y)
@@ -72,6 +76,7 @@ static void ask(enum line_kind k, const char *prompt)
 static void clock_command(const char *s)
 {
 	if (!strcmp(s, "wifi")) { ask(LINE_SSID, "Wi-Fi network (SSID; empty forgets it): "); return; }
+	if (!strcmp(s, "forgetpad")) { pad_forget(); return; }
 	if (!strcmp(s, "sync")) {
 		if (!settings.ssid[0]) printf("no Wi-Fi network stored: @wifi\n");
 		else timesync_connect();
@@ -170,6 +175,13 @@ static void key(int c)
 	case 'a': scene = SCENE_ANALOG; printf("scene: %s\n", scene_names[scene]); break;
 	case 'k': selfcheck_run(&cfg); break;
 	case 's': stat_now = true; break;
+	case 'b': {
+		static bool on;
+		on = !on;
+		pad_set_log(on);
+		printf("pad reports %s\n", on ? "shown" : "hidden");
+		break;
+	}
 	case '?': case 'h': help(); break;
 	default: break;
 	}
@@ -191,6 +203,7 @@ int main(void)
 	if (wifi) {
 		if (settings.ssid[0]) timesync_connect();
 		else printf("no Wi-Fi network stored: @wifi\n");
+		pad_init();
 	}
 
 	absolute_time_t next = get_absolute_time();
@@ -198,11 +211,23 @@ int main(void)
 		int c;
 		while ((c = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) key(c);
 		timesync_poll();
+		pad_poll();
+
+		/* The pad: Start for the next scene */
+		static uint8_t pad_prev;
+		struct pad_state pad = pad_get();
+		uint8_t pressed = pad.buttons & (uint8_t)~pad_prev;
+		pad_prev = pad.buttons;
+		if (pressed & PAD_START) {
+			scene = (enum scene)((scene + 1) % 3);
+			printf("scene: %s\n", scene_names[scene]);
+		}
 
 		struct scope_dl *dl = beam_frame_begin();
 		struct scope_time t;
 		scope_dl_begin(dl, 0, 0);
 		clock_now(&t);
+		if (wifi) led_poll(t.set, settings.ssid[0] != 0, pad.connected, pressed != 0);
 		if (scene == SCENE_TEST) scope_scene_test(dl);
 		else if (scene == SCENE_DIGITAL) scope_scene_digital(dl, &t, false);
 		else scope_scene_analog(dl, &t);

@@ -18,6 +18,7 @@
 #include "hardware/irq.h"
 #include "hardware/pio.h"
 #include "hardware/sync.h"
+#include "pico/flash.h"
 #include "pico/multicore.h"
 #include "pico/time.h"
 
@@ -187,6 +188,43 @@ void beam_resume(void)
 {
 	pause_req = false;
 	while (paused) tight_loop_contents();
+}
+
+/*
+ * flash_safe_execute() (the settings, BTstack's pairing keys) with the
+ * output paused: the SDK's default would stop core 1 without warning, and
+ * its DMA blocks would run dry. Core 0's interrupts go off first, so a
+ * second writer (BTstack runs in an interrupt) can't cut in.
+ */
+static uint32_t safe_irq;
+
+static bool safe_core_init(bool init)
+{
+	(void)init;
+	return true;
+}
+
+static int safe_enter(uint32_t timeout_ms)
+{
+	(void)timeout_ms;
+	safe_irq = save_and_disable_interrupts();
+	if (running) beam_pause();
+	return PICO_OK;
+}
+
+static int safe_exit(uint32_t timeout_ms)
+{
+	(void)timeout_ms;
+	if (running) beam_resume();
+	restore_interrupts(safe_irq);
+	return PICO_OK;
+}
+
+flash_safety_helper_t *get_flash_safety_helper(void)
+{
+	static flash_safety_helper_t helper = {safe_core_init, safe_enter, safe_exit};
+
+	return &helper;
 }
 
 static void core1_main(void)

@@ -1,0 +1,6 @@
+// The clock's own GATT database: only what a peripheral may ask a central
+PRIMARY_SERVICE, GAP_SERVICE
+CHARACTERISTIC, GAP_DEVICE_NAME, READ, "Arcade Scope Clock"
+
+PRIMARY_SERVICE, GATT_SERVICE
+CHARACTERISTIC, GATT_DATABASE_HASH, READ,
