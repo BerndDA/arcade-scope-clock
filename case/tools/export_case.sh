@@ -3,6 +3,8 @@
 #   laser-black-5mm.svg               acrylic base and saddles, black 5 mm: blue = cut, black = engrave (one file)
 #   laser-black-5mm-cut.dxf/.svg      ... the same as separate cut and engrave files
 #   laser-black-5mm-engrave.dxf/.svg
+#   logo-engrave.svg                  the front logo alone, as engraved (black = engrave)
+#   logo-engrave-chess.svg            ... the same with the chessboard (LOGO_CHESS=true, not used)
 #   laser-clear-3mm.dxf / .svg        top plate + HV cap panels, 3 mm clear acrylic (SVG: blue = cut)
 #   base-printed.stl                  the printed base instead (BASE_TYPE=printed)
 #   assembly.png (acrylic base), assembly-printed.png, laser-*.png   previews
@@ -28,6 +30,10 @@ done
 python3 tools/laser_svg.py export/laser-black-5mm.svg --cut export/laser-black-5mm-cut.svg --engrave export/laser-black-5mm-engrave.svg
 python3 tools/laser_svg.py export/laser-black-5mm-cut.svg --cut export/laser-black-5mm-cut.svg
 python3 tools/laser_svg.py export/laser-black-5mm-engrave.svg --engrave export/laser-black-5mm-engrave.svg --frame export/laser-black-5mm-cut.svg
+run -o export/logo-engrave.svg -D 'part="logo"' $SCAD                                    # the front logo alone
+python3 tools/laser_svg.py export/logo-engrave.svg --engrave export/logo-engrave.svg
+run -o export/logo-engrave-chess.svg -D 'part="logo"' -D 'LOGO_CHESS=true' $SCAD              # ... with the chessboard
+python3 tools/laser_svg.py export/logo-engrave-chess.svg --engrave export/logo-engrave-chess.svg
 for t in 3mm; do
   for ext in dxf svg; do run -o export/laser-clear-$t.$ext -D "part=\"laser_$t\"" $SCAD; done
   python3 tools/laser_svg.py export/laser-clear-$t.svg --cut export/laser-clear-$t.svg

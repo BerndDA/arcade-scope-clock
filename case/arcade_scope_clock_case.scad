@@ -108,10 +108,9 @@ SPK_PITCH = 5;
 SPK_FRAME = 41;          // SID speaker, Visaton FRWS 4 ND (8 ohm): 41 mm square frame, 21 mm deep, magnet 22 mm;
 SPK_SCREWS = 32.2;       // hung under the plate by 4 M3 x 10 screws (3.2 mm holes on a 32.2 mm square) and nuts
 FONT = "Arial:style=Bold";
-LOGO_FONT = "Arial Rounded MT Bold";   // the front logo's wordmark
-LOGO_H = 24;             // front logo: its 100-unit box in mm (the ink: 64 x 18 mm)
-LOGO_TOP = 8;            // front logo, top right: ink below the wall's top edge,
-LOGO_RIGHT = 12;         // and left of its right edge (7 mm clear of the corner joint)
+LOGO_H = 32;             // front logo: its height in mm (32.9 mm wide, as drawn)
+LOGO_X = 0;              // its centre: under the tube, level with the encoder and LED (FRONT_Z)
+LOGO_CHESS = false;      // its grid's cells filled like a chessboard (false: lines only)
 FINGERS = 5;             // acrylic base: finger joints per wall corner
 JOINT_TAB = 20;          // acrylic base: floor tabs into the walls, wall tabs into the plate
 FIT = 0.15;              // slot clearance for tabs, on top of the kerf compensation below
@@ -231,7 +230,7 @@ module gusset(c) {
 //   front: u = x;  right: u = y;  left: u = -y;  back: u = -x
 // holes: [u, v, kind, size]  kind "round" (size = diameter) | "slot" (size = [w, h])
 function front_holes() = [[ENC_X, FRONT_Z, "round", ENC_HOLE], [LED_X, FRONT_Z, "round", LED_HOLE]];
-function front_labels() = [["@logo", BASE_X1 - LOGO_RIGHT, PLATE_Z - LOGO_TOP, LOGO_H],
+function front_labels() = [["@logo", LOGO_X, FRONT_Z, LOGO_H],
                            ["SET", ENC_X, FRONT_Z - 13, 3.2]];
 // right: the BNCs at the front, the power switch at the back (POWER under its nut)
 function right_holes() = concat([for (b = BNC) [b[1], BOARD_Z + b[2], "round", BNC_HOLE]],
@@ -263,21 +262,78 @@ module wall_labels_2d(labels) {
         else text(l[0], size = l[3], font = FONT, halign = "center", valign = "center");
 }
 
-// the front logo (logo/make_logos_b.py, B1): "arcade" over "sc(o)pe clock", the o of scope a
-// little tube face with a sine trace on it. Drawn in the SVG's 100-unit-high box (h = its height
-// in mm), the origin at the ink's top-right corner, so it sits LOGO_TOP / LOGO_RIGHT from the
-// wall's top-right corner. SVG (x, y down) -> here (x - 271.85, 21.8 - y): the ink ends at x = 270.1
-// in the SVG, OpenSCAD's text 1.75 further right. OpenSCAD's text size is
-// 0.727 x the SVG font-size
-module logo_2d(h) {
-    CX = 69.37; CY = 73.81; RO = 14.87; RI = 9.82;     // the o: ring centre, outer / inner radius
-    S = [for (i = [0 : 60]) [CX - 7.07 + 14.13 * i / 60, CY - 4.91 * sin(540 * i / 60)]];   // 1.5 periods
-    scale(h / 100) translate([-271.85, 21.8]) mirror([0, 1]) {   // from here on SVG coordinates (y down)
-        translate([CX, CY]) difference() { circle(RO, $fn = 96); circle(RI, $fn = 96); }
-        for (i = [0 : len(S) - 2]) hull() for (p = [S[i], S[i + 1]]) translate(p) circle(1.3, $fn = 16);
-        for (t = [[3, 40, "arcade", 25, 1.64], [0, 86, "sc", 46, 1], [85.74, 86, "pe clock", 46, 1]])
-            translate([t[0], t[1]]) mirror([0, 1])
-                text(t[2], size = t[3] * 0.727, spacing = t[4], font = LOGO_FONT);
+// the front logo (logo/arcade-scope-clock-engrave.svg, redrawn here so that it engraves cleanly): a
+// clock face standing on the horizon of a vector landscape, two hills behind it, a perspective
+// grid below, its cells filled like a chessboard, with the player's ship. In the SVG's mm (32.9 x
+// 32, y down), h = its height in mm, the origin at its centre. Heavy lines 0.42-0.56 mm, thin ones
+// 0.28-0.3 mm (horizon, hills, ship). The hills are the SVG's own (their inner areas, outlined here). The small cells where the
+// ring and the 5 and 7 ticks cross the horizon down to the hills' base line are filled, the grid's
+// corners are bevelled, and the grid keeps GAP clear of the ship: no slivers finer than the laser
+module logo_2d(h, chess = LOGO_CHESS) {
+    C = [16.44, 13.79];          // clock centre
+    YH = 24.75; WH = 0.28;       // horizon
+    YB = 25.48;                  // the hills' base line, where the ring and the 5 and 7 ticks end
+    W = 0.42; WT = 0.3;          // heavy and thin lines
+    GAP = 0.35;
+    R = 13.56; WR = 0.45;        // ring
+    D = [[14.95, -0.737], [13.47, -1.6], [12.13, -3.43]];   // the grid's left receding lines: x at YH, dx/dy
+    MID = [C[0], 0];             // the middle, as a receding line
+    HL = [26.345, 28.12, 30.5];  // its cross lines
+    HILLS = [[[0.53, 25.61], [3.83, 22.56], [2.64, 25.25]],                // inside the outlines, from the SVG
+             [[2.95, 25.24], [4.27, 22.25], [5.9, 24.07], [6.78, 23.76], [8.22, 24.89], [8.88, 25.33]],
+             [[24.67, 24.89], [25.49, 24.2], [26.53, 24.67], [28.45, 22.45], [30.08, 25.24], [24, 25.33], [24.63, 24.89]],
+             [[32.3, 25.59], [30.41, 25.25], [29, 22.83]]];
+    SHIP = [[13.83, 29.93], [16.44, 25.77], [19.06, 29.93], [16.44, 29.1]];
+    SHIP_HOLES = [[[15.49, 29.11], [16.44, 26.45], [17.4, 29.11], [16.44, 28.81]],
+                  [[18.42, 29.44], [17.73, 29.22], [17, 27.19]], [[15.15, 29.22], [14.47, 29.44], [15.88, 27.19]]];
+    function dir(a) = [sin(a), -cos(a)];                    // clock angle, y down
+    function dx(d, y) = d[0] + d[1] * (y - YH);
+    function edge(d, y) = dx(d, y) - W / 2 * sqrt(1 + d[1] * d[1]);   // outer edge of a receding line
+    function ring_x(y) = C[0] - sqrt(R * R - (y - C[1]) * (y - C[1]));  // left half of the ring
+    module line(a, b, w) { n = [a[1] - b[1], b[0] - a[0]] / norm(b - a) * w / 2; polygon([a + n, b + n, b - n, a - n]); }
+    module band(y0, y1) { translate([-1, y0]) square([2 * C[0] + 2, y1 - y0]); }
+    module both() { children(); translate([2 * C[0], 0]) mirror([1, 0]) children(); }
+    module recede(d, y1) intersection() { line([dx(d, YH - 1), YH - 1], [dx(d, y1 + 1), y1 + 1], W); band(YH, y1); }
+    module cross(y, d) intersection() {                     // left half of a cross line, bevelled into d
+        line([-1, y], [C[0] + 0.01, y], W);
+        polygon([[edge(d, y - 1), y - 1], [C[0] + 1, y - 1], [C[0] + 1, y + 1], [edge(d, y), y + 1], [edge(d, y), y]]);
+    }
+    module cell(a, b, y0, y1) polygon([[dx(a, y0), y0], [dx(b, y0), y0], [dx(b, y1), y1], [dx(a, y1), y1]]);
+    scale(h / 32) translate([-C[0], 16]) mirror([0, 1]) intersection() {   // from here on SVG coordinates (y down)
+        square([2 * C[0], 32]);                             // the SVG's box
+        union() {
+            intersection() {                                // ring and ticks down to the hills' base line
+                union() {
+                    translate(C) difference() { circle(R + WR / 2, $fn = 192); circle(R - WR / 2, $fn = 192); }
+                    for (a = [0 : 30 : 330]) if (a != 180) line(C + 11.33 * dir(a), C + R * dir(a), 0.5);
+                    line([C[0], 22.51], [C[0], YH], 0.5);   // 6: lifted, above the horizon
+                }
+                band(-1, YB);
+            }
+            difference() {                                  // hands, hub
+                union() { line([C[0], 5.69], C, 0.56); line(C, [24.3, 18.03], 0.555); translate(C) circle(1.18, $fn = 64); }
+                translate(C) circle(0.82, $fn = 64);
+            }
+            intersection() { line([0, YH], [2 * C[0], YH], WH); translate(C) circle(R, $fn = 192); }   // horizon
+            both() polygon([[ring_x(YH), YH], [dx(D[2], YH), YH], [dx(D[2], YB), YB], [ring_x(YB), YB]]);
+            difference() {                                  // hills: mitred, the miters at most 0.5 long
+                intersection() { offset(delta = WT) for (p = HILLS) polygon(p); offset(r = 0.5) for (p = HILLS) polygon(p); }
+                for (p = HILLS) polygon(p);
+            }
+            difference() {                                  // grid, every other cell filled (chess)
+                both() {
+                    recede(D[0], 33); recede(D[1], HL[2]); recede(D[2], HL[1]);
+                    cross(HL[0], D[2]); cross(HL[1], D[2]); cross(HL[2], D[1]);
+                    if (chess) {
+                        cell(D[1], D[0], YH, HL[0]);
+                        cell(D[2], D[1], HL[0], HL[1]); cell(D[0], MID, HL[0], HL[1]);
+                        cell(D[1], D[0], HL[1], HL[2]);
+                    }
+                }
+                offset(r = GAP) polygon(SHIP);
+            }
+            difference() { polygon(SHIP); for (p = SHIP_HOLES) polygon(p); }   // ship, as in the SVG
+        }
     }
 }
 
@@ -552,6 +608,7 @@ else if (part == "cap_end") cap_end_2d();
 else if (part == "cap_front") cap_front_2d();
 else if (part == "cap_top") cap_top_2d();
 else if (part == "laser_3mm") laser_3mm();
+else if (part == "logo") logo_2d(LOGO_H);
 // the assembled acrylic case in 3D, one STL per material (case/tools/render_case.sh renders them)
 else if (part == "asm_black") acrylic_base_3d();
 else if (part == "asm_engrave") acrylic_engrave_3d();

@@ -37,7 +37,7 @@ PICO_USB_AXIS = 6.5         # Pico 2 W soldered flat on its 2.54 mm pin headers:
                             # board's underside, from the KiCad model (concept_b.py prints it)
 
 BASE_Y0, BASE_Y1 = -6.0, 241.0          # back wall 3 mm behind the tube and power boards
-FRONT = dict(enc_x=-73.0, led_x=-90.0)    # the logo sits top right (LOGO_TOP / LOGO_RIGHT in the case file)
+FRONT = dict(enc_x=-73.0, led_x=-90.0)    # the logo sits in the middle (LOGO_X in the case file)
 SW_Y = 200.0    # power switch, a 2-pole M6 miniature toggle (one pole to power board J3, one to tube
                 # board J5), in the right wall's rear part, lever up and down: free floor between the
                 # tube board's right edge (x = 68.1) and the wall, clear of the rear corner block (y > 224)
