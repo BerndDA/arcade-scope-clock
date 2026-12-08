@@ -12,7 +12,7 @@ file(GLOB SCOPE_SRC ${COMMON}/scope/*.c)
 set_source_files_properties(${COMMON}/c64/c64.c PROPERTIES COMPILE_OPTIONS "-O2")
 
 add_executable(scope_clock
-    src/main.c src/beam.c src/stream.c src/selfcheck.c src/settings.c src/timesync.c src/pad.c src/led.c src/menu.c src/tunes.c src/sid_bus.c
+    src/main.c src/beam.c src/stream.c src/selfcheck.c src/settings.c src/timesync.c src/pad.c src/led.c src/menu.c src/tunes.c src/sid_bus.c src/viewer.c
     ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c
     ${SCOPE_SRC})
 pico_generate_pio_header(scope_clock ${CMAKE_CURRENT_LIST_DIR}/src/beam.pio)
@@ -28,5 +28,9 @@ pico_btstack_make_gatt_header(scope_clock PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src/
 # Flash and RAM in use, printed at every link
 target_link_options(scope_clock PRIVATE -Wl,--print-memory-usage)
 pico_enable_stdio_usb(scope_clock 1)
+# The Mac viewer (src/viewer.c) sends a frame of several KB: room for it in the USB transmit buffer,
+# and transfers of up to 4 KB at a time (the SDK's 64 bytes, one per millisecond, make only 64 KB/s)
+target_compile_definitions(scope_clock PRIVATE CFG_TUD_CDC_TX_BUFSIZE=16384 CFG_TUD_CDC_EP_BUFSIZE=4096
+    CFG_TUD_CDC_RX_BUFSIZE=4096)   # the receive side arms a transfer only with room for a whole one
 pico_enable_stdio_uart(scope_clock 0)
 pico_add_extra_outputs(scope_clock)

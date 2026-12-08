@@ -1,0 +1,42 @@
+/*
+ * The Mac viewer (simulator/pico.html): without the circle generator or the
+ * SID board, the Pico sends what it would put out over the USB serial port,
+ * and the browser draws the picture and plays the sound with the
+ * simulator's parts.
+ *
+ * Off at the start. The page turns it on with byte 0x02 and off with 0x03;
+ * it also stops when the port closes. Binary packets go between the log
+ * lines, never inside one:
+ *
+ *   0xFE 'V' type, then escaped: len(u16) payload[len] sum(u8: payload bytes added)
+ *
+ * Escaped: the bytes 0xFD, 0xFE, 0xFF as 0xFD followed by 0, 1, 2. So 0xFE
+ * only ever starts a packet (log text is ASCII), and no 0xFF is sent at all.
+ *
+ *   'F' a frame:   t_us(u32) n(u16) orbits(u16) then n struct scope_orbit (16 bytes)
+ *   'S' SID writes: t_us(u32) clock_hz(u32) n(u16) then n x (due_us u32, reg u8, val u8)
+ *   'R' SID reset (a new tune, or the tune stopped)
+ *   'E' a sound effect: its name (the sound driver's, as in the simulator)
+ *
+ * All little-endian; t_us and due_us are time_us_32().
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "scope.h"
+
+/* A byte from the serial input: true if it was the viewer's (0x02, 0x03) */
+bool viewer_key(int c);
+bool viewer_on(void);
+
+/* From the main loop, once a frame: the display list, then the SID writes
+ * collected since the last frame */
+void viewer_frame(const struct scope_dl *dl);
+/* A SID write as it goes to the bus (tunes.c), a reset, a sound effect */
+void viewer_sid(uint32_t due_us, uint8_t reg, uint8_t val, uint32_t clock_hz);
+void viewer_sid_reset(void);
+void viewer_sfx(const char *name);
+/* Since it was turned on: frames not sent because the page fell behind, SID writes lost */
+void viewer_stats(uint32_t *frames_skipped, uint32_t *sid_lost);

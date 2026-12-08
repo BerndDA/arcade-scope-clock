@@ -18,6 +18,7 @@
 #include "pico/stdlib.h"
 #include "sid_bus.h"
 #include "sid_env.h"
+#include "viewer.h"
 
 #define MAX_VOL      512   /* volume writes per period kept for the digi picture */
 #define MAX_PER_CALL 16    /* play calls in one frame at most (a 16x multi-speed tune at 50 Hz frames) */
@@ -70,7 +71,9 @@ static void find_bank(void)
 /* A SID write: to the bus at its time, and to the picture's models */
 void sid_out(uint8_t reg, uint8_t val, uint32_t cycle)
 {
-	sid_bus_queue((uint32_t)(period_start + (uint64_t)cycle * 1000000u / clock_hz), reg, val);
+	uint32_t due = (uint32_t)(period_start + (uint64_t)cycle * 1000000u / clock_hz);
+	sid_bus_queue(due, reg, val);
+	viewer_sid(due, reg, val, clock_hz);
 	if (cycle > env_at) {
 		sid_env_run(&env, cycle - env_at);
 		env_at = cycle;
@@ -130,6 +133,7 @@ static bool start(int i, int song)
 	}
 	c64_reset();
 	sid_bus_flush();
+	viewer_sid_reset();
 	c64_load(tune.load, file + tune.data_offset, tune.data_len);
 	cur_song = song ? song : tune.start_song;
 	sid_env_reset(&env);
@@ -168,6 +172,7 @@ void tunes_leave(void)
 	playing = false;
 	c64_reset();
 	sid_bus_flush();
+	viewer_sid_reset();
 }
 
 void tunes_update(struct scope_input in)

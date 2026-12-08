@@ -3,6 +3,7 @@
 #   make flash    compile and load onto the Pico (a running board is rebooted into BOOTSEL)
 #   make tunes    the .sid files in tunes/ to the flash, for SID TUNES (replaces the ones there)
 #   make monitor  the Pico's serial console here; Ctrl+C stops (PORT=/dev/cu.usbmodem... to pick one)
+#   make viewer   the picture and the sound in Chrome (simulator/pico.html on localhost); Ctrl+C stops
 #   make check    host test of stream.c, no Pico needed
 #   make preview  the menu as the beam draws it
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc -I../common/scope
@@ -24,6 +25,13 @@ PORT ?=
 monitor:
 	python3 tools/monitor.py $(PORT)
 
+# The Mac viewer: Web Serial and the sound's AudioWorklet need a secure page, so localhost, not file://
+VIEWER_PORT ?= 8765
+viewer:
+	@echo "http://localhost:$(VIEWER_PORT)/pico.html in Chrome; Ctrl+C stops the server"
+	@(sleep 1; open -a "Google Chrome" http://localhost:$(VIEWER_PORT)/pico.html) &
+	python3 -m http.server $(VIEWER_PORT) --bind 127.0.0.1 --directory ../../simulator
+
 # Tunes: from 2 MB (TUNES_OFFSET in src/tunes.h) up to the settings' sector, 0x1FC000 bytes
 tunes:
 	@mkdir -p build
@@ -44,4 +52,4 @@ build-host/preview: test/preview.c src/menu.c src/menu.h $(wildcard ../common/sc
 clean:
 	rm -rf build-host && rm -rf build
 
-.PHONY: check build flash tunes monitor preview clean
+.PHONY: check build flash tunes monitor viewer preview clean

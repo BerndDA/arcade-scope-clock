@@ -5,6 +5,7 @@
 function sidWorklet(sampleRate, AudioWorkletProcessor, registerProcessor) {
 'use strict';
 
+const STREAM_LAT = 60000;                   // pico.html: µs behind the Pico's clock
 const CLOCK = 985248;                       // PAL C64 clock, for the clock's own sounds (a tune sets its own)
 const RATE = [9, 32, 63, 95, 149, 220, 267, 313, 392, 977, 1954, 3126, 3907, 11720, 19532, 31251];
 const expMul = e => e >= 93 ? 1 : e >= 54 ? 2 : e >= 26 ? 4 : e >= 14 ? 8 : e >= 6 ? 16 : 30;
@@ -214,6 +215,7 @@ class SidPlayer extends AudioWorkletProcessor {
     this.mode = 'idle'; this.tickHz = 50; this.tickLeft = 0; this.vizLeft = 0; this.vol = .7; this.tune = null;
     this.trace = new Uint8Array(512); this.traceAt = 0;   // the volume nibble, one per sample: what a digi plays
     this.waiting = [];   // commands that need the WebAssembly (C64 and sound driver) before it is ready
+    this.samples = 0; this.sq = []; this.sqHead = 0; this.off = undefined;   // pico.html's stream
     this.port.onmessage = e => this.cmd(e.data);
   }
   diag() {
@@ -248,6 +250,9 @@ class SidPlayer extends AudioWorkletProcessor {
         case 'stop': this.mode = 'idle'; this.sid.cps = CLOCK / sampleRate; this.sid.reset(); this.driver.clear(); this.info(); break;
         case 'model': this.sid.model = m.model; this.sid.fcCache = -1; break;
         case 'volume': this.vol = m.v; break;
+        // pico.html: the controller's own SID writes, timed in its microseconds (time_us_32)
+        case 'streamReset': this.toStream(m.clock); break;
+        case 'streamWrites': this.streamWrites(m); break;
       }
     } catch (err) { this.port.postMessage({ type: 'error', msg: String(err && err.message || err) }); }
   }
@@ -257,6 +262,29 @@ class SidPlayer extends AudioWorkletProcessor {
     if (this.mode === 'driver') return;
     this.mode = 'driver'; this.c64.borrowed = 0; this.sid.cps = CLOCK / sampleRate; this.sid.reset(); this.sid.write(0x18, 0x0F);
     this.driver.clear(); this.tickHz = 50; this.tickLeft = 0; this.info();
+  }
+  // pico.html: writes with the Pico's due times. Played STREAM_LAT behind the Pico's clock (its emulator
+  // already runs 25 ms ahead, then USB and the page add their jitter); the offset follows the Pico's clock.
+  toStream(clock) {
+    if (this.mode !== 'stream') { this.mode = 'stream'; this.info(); }
+    this.sid.reset(); this.driver.clear(); this.sq = []; this.sqHead = 0; this.off = undefined;
+    if (clock) this.sid.cps = clock / sampleRate;
+  }
+  streamWrites(m) {
+    if (this.mode !== 'stream') this.toStream(m.clock);
+    if (m.clock) this.sid.cps = m.clock / sampleRate;
+    const audioUs = this.samples * 1e6 / sampleRate, want = m.now - audioUs - STREAM_LAT;
+    const diff = ((want - this.off) % 4294967296 + 6442450944) % 4294967296 - 2147483648;   // wrap-safe
+    if (this.off === undefined || Math.abs(diff) > 40000) this.off = want; else this.off += diff * .02;
+    const w = m.w;
+    for (let i = 0; i < w.length; i += 2) this.sq.push(w[i], w[i + 1]);
+  }
+  streamFlush() {
+    const q = this.sq;
+    if (this.sqHead >= q.length) return;
+    const now = (this.samples * 1e6 / sampleRate + this.off) >>> 0;
+    while (this.sqHead < q.length && ((q[this.sqHead] - now) | 0) <= 0) { const rv = q[this.sqHead + 1]; this.sid.write(rv >> 8, rv & 255); this.sqHead += 2; }
+    if (this.sqHead > 4000) { q.splice(0, this.sqHead); this.sqHead = 0; }
   }
   startSong(n) {
     const t = this.tune, c = this.c64;
@@ -283,7 +311,9 @@ class SidPlayer extends AudioWorkletProcessor {
   process(_, outputs) {
     const out = outputs[0], L = out[0], n = L.length, c = this.c64;
     for (let i = 0; i < n; i++) {
-      if (this.mode === 'tune') {
+      this.samples++;
+      if (this.mode === 'stream') this.streamFlush();
+      else if (this.mode === 'tune') {
         while (this.nextPlay <= this.cyc) this.playPeriod();
         c.flush(this.cyc);
         this.cyc += this.sid.cps;

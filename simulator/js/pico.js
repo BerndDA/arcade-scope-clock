@@ -1,0 +1,319 @@
+// Pico viewer (pico.html): the controller's display list and SID writes over Web Serial,
+// drawn by the simulator's renderer and played by its SID. The packets: firmware/controller/src/viewer.h
+'use strict';
+
+// Sharper and with less glow than index.html's defaults (focus 1.3, glow 0.7)
+const BEAM_DEFAULTS = { bright: 1, focus: .8, bloom: .3, persist: .025, quad: 0, dxy: 0, h3db: -44, blank: 0, leak: 0 };
+const S = { display: 'tube', phos: 'green', vol: .7, chip: '6581', ...BEAM_DEFAULTS };
+const S_DEFAULTS = { ...S };
+for (const [k, v] of new URLSearchParams(location.hash.slice(1))) if (k in S && v !== '') S[k] = typeof S[k] === 'number' ? +v : v;
+function saveHash() {   // what differs from the defaults, as index.html keeps its settings
+  const q = new URLSearchParams();
+  for (const k of Object.keys(S)) if (S[k] !== S_DEFAULTS[k]) q.set(k, typeof S[k] === 'number' ? String(+S[k].toPrecision(4)) : S[k]);
+  const h = q.toString();
+  history.replaceState(null, '', h ? '#' + h : location.pathname);
+}
+
+const $ = id => document.getElementById(id);
+const logEl = $('log'), statsEl = $('stats'), connectBtn = $('connect'), soundBtn = $('sound');
+
+// ---------------------------------------------------------------------------
+// Log: the Pico's text, as make monitor shows it
+// ---------------------------------------------------------------------------
+// Only whole lines of plain ASCII: the Pico's log is nothing else. A line with any other byte is a
+// piece of a packet read out of step (connected in the middle of one), and is dropped.
+let logText = '', logDirty = false, line = '', lineBad = false;
+function logAdd(s) {
+  for (const ch of s) {
+    if (ch === '\n') { if (!lineBad) logText += line + '\n'; line = ''; lineBad = false; }
+    else if (ch === '\r') continue;
+    else if (ch === '\b') line = line.slice(0, -1);
+    else if (ch === '\t' || (ch >= ' ' && ch < '\x7f')) line += ch;
+    else lineBad = true;
+  }
+  if (line.length > 400) lineBad = true;   // no log line is that long
+  if (logText.length > 60000) logText = logText.slice(logText.indexOf('\n', logText.length - 40000) + 1);
+  logDirty = true;
+}
+const note = s => logAdd('\n[viewer] ' + s + '\n');
+function logFlush() {
+  if (!logDirty) return;
+  const atEnd = logEl.scrollTop + logEl.clientHeight >= logEl.scrollHeight - 30;
+  logEl.textContent = logText + (lineBad ? '' : line);   // the line being typed (@wifi, a prompt) shows at once
+  if (atEnd) logEl.scrollTop = logEl.scrollHeight;
+  logDirty = false;
+}
+
+// ---------------------------------------------------------------------------
+// Sound: the simulator's SID worklet, in its stream mode
+// ---------------------------------------------------------------------------
+const audio = { ctx: null, node: null };
+const sidCmd = m => audio.node && audio.node.port.postMessage(m);
+async function startAudio() {
+  if (!audio.ctx) {
+    const ctx = new AudioContext();
+    let node;
+    try {
+      await ctx.audioWorklet.addModule('js/sid-worklet.js');
+      node = new AudioWorkletNode(ctx, 'sid-player', { numberOfInputs: 0, outputChannelCount: [2] });
+    } catch (err) { node = mainThreadSid(ctx); }   // file:// pages may not load worklets
+    node.connect(ctx.destination);
+    const bin = atob(C64_WASM), bytes = new Uint8Array(bin.length);   // for the sound effects (the sound driver)
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    node.port.postMessage({ cmd: 'wasm', bytes: bytes.buffer }, [bytes.buffer]);
+    audio.ctx = ctx; audio.node = node;
+    sidCmd({ cmd: 'volume', v: S.vol }); sidCmd({ cmd: 'model', model: +S.chip });
+    ctx.onstatechange = syncSound;
+  }
+  if (audio.ctx.state !== 'running') await audio.ctx.resume();
+  syncSound();
+}
+function mainThreadSid(ctx) {
+  let Proc;
+  class Shim { constructor() { this.port = { postMessage: () => {}, onmessage: null }; } }
+  sidWorklet(ctx.sampleRate, Shim, (n, c) => { Proc = c; });
+  const proc = new Proc(), sp = ctx.createScriptProcessor(1024, 0, 2);
+  sp.onaudioprocess = e => {
+    const L = e.outputBuffer.getChannelData(0), R = e.outputBuffer.getChannelData(1);
+    for (let o = 0; o < L.length; o += 128) proc.process([], [[L.subarray(o, o + 128), R.subarray(o, o + 128)]]);
+  };
+  sp.port = { postMessage: m => proc.port.onmessage({ data: m }) };
+  return sp;
+}
+const soundOn = () => audio.ctx && audio.ctx.state === 'running';
+function syncSound() { soundBtn.classList.toggle('on', soundOn()); soundBtn.textContent = soundOn() ? 'Sound on' : 'Sound off'; }
+soundBtn.onclick = () => soundOn() ? audio.ctx.suspend() : startAudio();
+$('vol').value = S.vol;
+$('vol').oninput = e => { S.vol = +e.target.value; sidCmd({ cmd: 'volume', v: S.vol }); saveHash(); };
+$('chip').value = S.chip;
+$('chip').onchange = e => { S.chip = e.target.value; sidCmd({ cmd: 'model', model: +S.chip }); saveHash(); };
+$('display').value = S.display;
+$('display').onchange = e => { S.display = e.target.value; layout(); saveHash(); };
+$('phos').value = S.phos;
+$('phos').onchange = e => { S.phos = e.target.value; layout(); saveHash(); };
+
+// The beam controls and the circle generator's faults, as in index.html (js/ui.js)
+const SLIDERS = {
+  beamSliders: [
+    { k: 'bright', label: 'Brightness', min: .2, max: 3, step: .01, fmt: v => v.toFixed(2) },
+    { k: 'focus', label: 'Focus', hint: 'Spot size: smaller is sharper.', min: .5, max: 4, step: .05, fmt: v => v.toFixed(2) },
+    { k: 'bloom', label: 'Glow', min: 0, max: 2, step: .01, fmt: v => v.toFixed(2) },
+    { k: 'persist', label: 'Persistence', min: .002, max: 2, log: true, fmt: v => v < 1 ? (v * 1000).toFixed(v < .01 ? 1 : 0) + ' ms' : v.toFixed(2) + ' s',
+      hint: 'How long moving things leave a trail.' },
+  ],
+  hwSliders: [
+    { k: 'quad', label: 'Sin/cos phase', min: -15, max: 15, step: .1, fmt: v => v.toFixed(1) + '°', hint: 'Sine/cosine phase error. Filter trimmers off: circles become tilted ellipses.' },
+    { k: 'dxy', label: 'X/Y phase', min: -15, max: 15, step: .1, fmt: v => v.toFixed(1) + '°', hint: 'X/Y channel phase error: lines open into thin ellipses.' },
+    { k: 'h3db', label: 'Third harmonic', min: -70, max: -15, step: 1, fmt: v => v + ' dB', hint: 'Design: about −44 dB. Higher makes circles lumpy.' },
+    { k: 'blank', label: 'Blanking offset', min: -22.5, max: 22.5, step: .5, fmt: v => v.toFixed(1) + '°', hint: 'Blanking timing offset: arcs rotate against their shapes.' },
+    { k: 'leak', label: 'Blanking leakage', min: 0, max: .3, step: .005, fmt: v => (v * 100).toFixed(1) + ' %', hint: 'Shows the blanked beam: retrace and jumps between shapes.' },
+  ],
+};
+const sliderSet = {};
+for (const [box, specs] of Object.entries(SLIDERS)) for (const sp of specs) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = `<span class="lbl"></span><input type="range"><span class="val"></span>`;
+  row.querySelector('.lbl').textContent = sp.label;
+  if (sp.hint) row.title = sp.hint;
+  const inp = row.querySelector('input'), val = row.querySelector('.val');
+  if (sp.log) { inp.min = 0; inp.max = 1000; inp.step = 1; } else { inp.min = sp.min; inp.max = sp.max; inp.step = sp.step; }
+  const toVal = x => sp.log ? sp.min * Math.pow(sp.max / sp.min, x / 1000) : +x;
+  const fromVal = v => sp.log ? Math.log(v / sp.min) / Math.log(sp.max / sp.min) * 1000 : v;
+  const set = v => { S[sp.k] = v; inp.value = fromVal(v); val.textContent = sp.fmt(v); };
+  inp.addEventListener('input', () => { set(toVal(inp.value)); saveHash(); });
+  set(S[sp.k]);
+  sliderSet[sp.k] = set;
+  $(box).appendChild(row);
+}
+$('resetBeam').onclick = () => { for (const [k, v] of Object.entries(BEAM_DEFAULTS)) sliderSet[k](v); saveHash(); };
+
+// ---------------------------------------------------------------------------
+// The packets (viewer.h): 0xFE 'V' type, then escaped (0xFD n for 0xFD + n): len(u16) payload sum(u8)
+// ---------------------------------------------------------------------------
+const stat = { frames: 0, bytes: 0, sid: 0, bad: 0 };
+let frame = null;   // the latest display list: { items, orbits, frameS }
+
+function onFrame(v, len) {
+  const n = v.getUint16(4, true), orbits = v.getUint16(6, true), items = [];
+  if (8 + n * 16 > len) return false;
+  for (let i = 0; i < n; i++) {
+    const o = 8 + i * 16, sx = v.getUint16(o, true), sy = v.getUint16(o + 2, true), px = v.getUint16(o + 4, true), py = v.getUint16(o + 6, true);
+    items.push({ mux: v.getUint8(o + 8), mask: v.getUint8(o + 9), orbits: v.getUint8(o + 10), pathLen: v.getFloat32(o + 12, true),
+      sx, sy, px, py, ax: sizeVal(sx), ay: sizeVal(sy), cx: posVal(px), cy: posVal(py) });
+  }
+  frame = { items, orbits, frameS: Math.max(FRAME_S, orbits * ORBIT_S) };
+  stat.frames++;
+  return true;
+}
+function onSid(v, len) {
+  const now = v.getUint32(0, true), clock = v.getUint32(4, true), n = v.getUint16(8, true);
+  if (10 + n * 6 > len) return false;
+  const w = new Array(n * 2);
+  for (let i = 0; i < n; i++) { const o = 10 + i * 6; w[2 * i] = v.getUint32(o, true); w[2 * i + 1] = v.getUint8(o + 4) << 8 | v.getUint8(o + 5); }
+  stat.sid += n;
+  sidCmd({ cmd: 'streamWrites', now, clock, w });
+  return true;
+}
+
+// The byte stream: log text, with packets in between
+let buf = new Uint8Array(0);
+const text = new TextDecoder('latin1');   // byte for byte: anything above 0x7F marks the line as noise
+function onBytes(chunk) {
+  stat.bytes += chunk.length;
+  const b = new Uint8Array(buf.length + chunk.length);
+  b.set(buf); b.set(chunk, buf.length);
+  let i = 0, textFrom = 0;
+  const flushText = to => { if (to > textFrom) logAdd(text.decode(b.subarray(textFrom, to))); textFrom = to; };
+  // Unescape the body from j: 0xFD n stands for 0xFD + n. null: not all here yet; -1: broken
+  let at;
+  const next = () => {
+    if (at >= b.length) return null;
+    const c = b[at++];
+    if (c < 0xFD) return c;
+    if (c !== 0xFD) return -1;   // 0xFE, 0xFF: never inside a packet
+    if (at >= b.length) return null;
+    const d = b[at++];
+    return d <= 2 ? 0xFD + d : -1;
+  };
+  outer: while (i < b.length) {
+    if (b[i] !== 0xFE) { i++; continue; }
+    flushText(i);
+    if (b.length - i < 3) break;   // the header isn't all here yet
+    const type = String.fromCharCode(b[i + 2]);
+    if (b[i + 1] !== 0x56 || !'FSRE'.includes(type)) { stat.bad++; textFrom = ++i; continue; }
+    at = i + 3;
+    const lo = next(), hi = lo === null || lo < 0 ? lo : next();
+    if (lo === null || hi === null) break;
+    const len = lo | hi << 8;
+    if (lo < 0 || hi < 0 || len > 40000) { stat.bad++; textFrom = ++i; continue; }
+    const p = new Uint8Array(len);
+    let sum = 0;
+    for (let k = 0; k < len; k++) {
+      const c = next();
+      if (c === null) break outer;
+      if (c < 0) { stat.bad++; textFrom = ++i; continue outer; }
+      p[k] = c; sum += c;
+    }
+    const s = next();
+    if (s === null) break;
+    if (s !== (sum & 255)) { stat.bad++; textFrom = ++i; continue; }
+    const v = new DataView(p.buffer);
+    const ok = type === 'F' ? onFrame(v, len) : type === 'S' ? onSid(v, len)
+      : type === 'R' ? (sidCmd({ cmd: 'streamReset' }), true)
+      : (sidCmd({ cmd: 'sfx', name: text.decode(p) }), true);
+    if (!ok) stat.bad++;
+    if (lineBad) { line = ''; lineBad = false; }   // a packet is never inside a log line: a dropped line ends here
+    i = at; textFrom = i;
+  }
+  if (i >= b.length) flushText(b.length);
+  buf = b.slice(textFrom);
+}
+
+// ---------------------------------------------------------------------------
+// Web Serial
+// ---------------------------------------------------------------------------
+const port = { p: null, reader: null, writer: null };
+const enc = new TextEncoder();
+const send = data => port.writer && port.writer.write(typeof data === 'string' ? enc.encode(data) : data).catch(() => {});
+let wanted = null;   // the port picked: after a restart of the Pico it comes back, and we open it again
+async function connect() {
+  if (port.p) { wanted = null; await disconnect(); return; }
+  startAudio().catch(() => {});   // the click allows the sound to start
+  let p;
+  try { p = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x2E8A }] }); }   // Raspberry Pi
+  catch (err) { return; }   // no port picked
+  wanted = p;
+  openPort(p);
+}
+async function openPort(p) {
+  try { await p.open({ baudRate: 115200, bufferSize: 1 << 16 }); }
+  catch (err) { note('could not open the port (make monitor still running?): ' + err.message); return; }
+  try { await p.setSignals({ dataTerminalReady: true }); } catch (err) {}   // the Pico sends only while DTR is set
+  port.p = p; port.writer = p.writable.getWriter();
+  line = ''; lineBad = true;   // joined in the middle: the first line's start is unknown
+  connectBtn.textContent = 'Disconnect'; connectBtn.classList.add('on');
+  note('connected');
+  send(new Uint8Array([0x02]));   // viewer on
+  readLoop(p);
+}
+async function readLoop(p) {
+  while (port.p === p && p.readable) {
+    port.reader = p.readable.getReader();
+    try {
+      for (;;) { const { value, done } = await port.reader.read(); if (done) break; onBytes(value); }
+    } catch (err) { if (port.p === p) note('read: ' + err.message); }
+    finally { port.reader.releaseLock(); port.reader = null; }
+    if (port.p === p && !p.readable) break;
+  }
+  if (port.p === p) closed();
+}
+async function disconnect() {
+  const p = port.p;
+  if (!p) return;
+  try { await port.writer.write(new Uint8Array([0x03])); } catch (err) {}   // viewer off
+  port.p = null;
+  try { if (port.reader) await port.reader.cancel(); } catch (err) {}
+  try { port.writer.releaseLock(); } catch (err) {}
+  try { await p.close(); } catch (err) {}
+  closed();
+}
+function closed() {
+  port.p = null; port.writer = null; frame = null; buf = new Uint8Array(0);
+  sidCmd({ cmd: 'stop' });
+  connectBtn.textContent = 'Connect to the Pico'; connectBtn.classList.remove('on');
+  note('disconnected');
+}
+if (!navigator.serial) { $('noSerial').hidden = false; connectBtn.disabled = true; }
+else {
+  navigator.serial.addEventListener('disconnect', e => { if (e.target === port.p) { port.p = null; closed(); note('the Pico went away (a restart?): waiting for it'); } });
+  navigator.serial.addEventListener('connect', e => { if (wanted && !port.p && e.target.getInfo().usbVendorId === 0x2E8A) setTimeout(() => openPort(e.target), 300); });
+}
+connectBtn.onclick = connect;
+addEventListener('pagehide', () => { if (port.writer) port.writer.write(new Uint8Array([0x03])).catch(() => {}); });
+
+// Keys to the Pico, as a terminal sends them
+const KEYS = { ArrowUp: '\x1b[A', ArrowDown: '\x1b[B', ArrowRight: '\x1b[C', ArrowLeft: '\x1b[D', Enter: '\r', Backspace: '\x7f', Tab: '\t' };
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;   // copy, reload, the controls
+  const k = KEYS[e.key] || (e.key.length === 1 ? e.key : null);
+  if (!k) return;
+  e.preventDefault();
+  if (port.p) send(k);
+});
+
+// ---------------------------------------------------------------------------
+// Drawing: the latest list, as the main simulator draws a frame in real time
+// ---------------------------------------------------------------------------
+let lastT = performance.now(), statT = 0;
+function draw(now) {
+  const dt = Math.min(.1, (now - lastT) / 1000); lastT = now;
+  imp.quad = S.quad * Math.PI / 180; imp.dxy = S.dxy * Math.PI / 180;
+  imp.h3 = Math.pow(10, S.h3db / 20); imp.beta = S.blank * Math.PI / 180; imp.leak = S.leak;
+  segCount = 0;
+  const decay = Math.exp(-dt / S.persist), G = S.bright * .033 * view.unit * (S.focus * view.unit / 250);
+  if (frame) {
+    const scale = (1 - decay) / frame.frameS;
+    let prev = null;
+    for (const it of frame.items) {
+      it.n = clamp(8 * Math.ceil(it.pathLen * view.unit / 32), 16, 512);   // ~4 px per step
+      emitOrbit(it, it.orbits * scale);
+      emitJump(prev, it, scale); prev = it;
+    }
+  }
+  render(decay, G, null);
+  logFlush();
+  if (now - statT >= 1000) {
+    const s = (now - statT) / 1000;
+    statsEl.textContent = port.p
+      ? `${(stat.frames / s).toFixed(0)} frames/s · ${frame ? frame.items.length : 0} shapes, ${frame ? frame.orbits : 0} orbits · ` +
+        `${(stat.sid / s).toFixed(0)} SID writes/s · ${(stat.bytes / s / 1024).toFixed(0)} KB/s` + (stat.bad ? ` · ${stat.bad} bad packets` : '')
+      : 'not connected';
+    stat.frames = stat.bytes = stat.sid = 0;
+    statT = now;
+  }
+  requestAnimationFrame(draw);
+}
+syncSound();
+layout();
+requestAnimationFrame(draw);

@@ -7,6 +7,7 @@ make build                          # build/scope_clock.uf2 (sources env.sh: Pic
 make flash                          # build and load; a running board is rebooted into BOOTSEL itself
 make tunes                          # the .sid files in tunes/ to the flash, for SID TUNES
 make monitor                        # the serial console below in this terminal; Ctrl+C stops it
+make viewer                         # the picture and the sound on the Mac, in Chrome (below); Ctrl+C stops it
 make check                          # host test of stream.c, no Pico needed
 make preview                        # the menu as the beam draws it: build-host/menu-*.png, docs/menu.png
 ```
@@ -55,6 +56,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [tools/pack_tunes.py](tools/pack_tunes.py) | Packs `tunes/*.sid` into one block for the flash (`make tunes`) |
 | [src/menu.c](src/menu.c), [menu.h](src/menu.h) | The menu's lines and what they do; the scenes (drawn by `scope_menu_draw` in [../common/scope](../common/scope/README.md)) |
 | [src/led.c](src/led.c), [led.h](src/led.h) | The status LED |
+| [src/viewer.c](src/viewer.c), [viewer.h](src/viewer.h) | The Mac viewer: the display list and the SID writes over USB, the packet format |
 | [src/lwipopts.h](src/lwipopts.h) | lwIP: DHCP, DNS, SNTP every hour |
 | [test/stream_test.c](test/stream_test.c) | Host test (`make check`) |
 | [test/preview.c](test/preview.c) | The menu's picture on the Mac (`make preview`) |
@@ -132,6 +134,14 @@ The Pico's LED (on the Wi-Fi chip) shows the state, most urgent first:
 | fast blink | time unknown: connecting to Wi-Fi or waiting for NTP |
 | two short flashes every 2 s | time known, the pad isn't connected (searching) |
 | on | all fine; off for a moment on each pad button |
+
+## On the Mac: the viewer
+
+Without the circle generator and the SID board, the Pico can show its picture and play its sound on the Mac: `make viewer` serves [simulator/pico.html](../../simulator/pico.html) on localhost and opens it in Chrome (Web Serial: Chrome or Edge, not Safari or Firefox). Close `make monitor` first, then **Connect to the Pico** and pick its port. The page turns the stream on (byte 0x02; 0x03 or closing the port turns it off), and each frame the Pico sends its display list (16 bytes per shape) and the SID writes of SID TUNES with their due times, plus the games' sound effects by name ([src/viewer.h](src/viewer.h) has the format). The page draws the shapes with the simulator's phosphor renderer, as the DG7-32 or the scope would show them, with the simulator's beam controls (brightness, focus, glow, persistence; sharper and with less glow by default) and the circle generator's faults, plays the writes on the simulator's SID model at their times (60 ms behind the Pico, following its clock) and the effects with the sound driver, and shows the log. Keys typed on the page go to the Pico as from `make monitor`; the pad works as always. After a restart of the Pico (`make flash`) it connects again by itself. The log shows only whole lines of plain ASCII: a piece of a packet read out of step (when it joins in the middle of one) is dropped. `make monitor` turns the stream off when it connects and drops packets in the same way.
+
+What it is not: the circle generator's analog faults (filter phase, third harmonic) and the DACs' settling don't show; the picture is the display list. BEAM RUNNER's theme and the chimes aren't sent yet (the controller doesn't play them either).
+
+Measured: about 48 frames a second, 10 to 180 KB/s (a game about 10 KB/s, the digital clock 45, SID TUNES with Arkanoid 155 to 180 KB/s and 2,100 writes a second), no bad packets. The output stays clean (0 late refills); SID bus writes come at most 64 µs late instead of 28 µs, as sending holds core 0 a little. The SDK's USB serial moves 64 bytes a millisecond, too little: [CMakeLists.txt](CMakeLists.txt) gives it 4 KB transfers and buffers (the receive buffer must be at least as big as a transfer, or keys stop arriving). A packet goes out only when it fits into the transmit buffer whole: if the page falls behind, a frame is skipped (the statistics count it) instead of a packet being cut. And no byte 0xFF is sent: Chrome opens the port with PARMRK, under which macOS doubles every 0xFF, and Chrome didn't reliably undo it (the page showed pieces of packets as text). Packets start with 0xFE and escape 0xFD..0xFF inside.
 
 ## On the scope before the circle generator
 

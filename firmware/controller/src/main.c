@@ -2,7 +2,8 @@
  * Arcade Scope Clock, controller (Pico 2 W). The output to the circle
  * generator (core 1), the time over Wi-Fi (NTP), the gamepad over BLE, the
  * test pattern, the clock faces, the three games, SID TUNES, the menu, a self-check
- * of the output, the status LED, commands over USB serial. No sound yet.
+ * of the output, the status LED, commands over USB serial, the Mac viewer
+ * (picture and sound to simulator/pico.html). No sound on the board yet.
  */
 #include <math.h>
 #include <stdio.h>
@@ -21,6 +22,7 @@
 #include "sid_bus.h"
 #include "timesync.h"
 #include "tunes.h"
+#include "viewer.h"
 
 /* Octant 0 (the circle's leftmost point) starts three quarters into the
  * square waves: the 74LVC2G04 and the bandpass filter both invert, so X
@@ -275,7 +277,7 @@ static void key(int c)
 	bool crlf = after_cr && c == '\n';   /* the \n of a \r\n: the line already ended */
 
 	after_cr = c == '\r';
-	if (crlf) return;
+	if (crlf || viewer_key(c)) return;
 	if (esc == 1) { esc = c == '[' ? 2 : 0; return; }
 	if (esc == 2) {
 		esc = 0;
@@ -418,7 +420,7 @@ int main(void)
 		}
 		/* A tune plays on behind the menu */
 		if (scene == SCENE_TUNES) tunes_update(menu_open ? (struct scope_input){0} : in);
-		while (scope_sfx_take() >= 0) {}   /* no sound yet */
+		for (int e; (e = scope_sfx_take()) >= 0;) viewer_sfx(scope_sfx_name(e));   /* no sound on the board yet */
 		if (save_pending && !menu_open && (int32_t)(now - save_at) >= 0) {
 			settings_save();
 			save_pending = false;
@@ -444,6 +446,7 @@ int main(void)
 		last_n = dl->n;
 		last_orbits = scope_dl_orbits(dl);
 		beam_frame_publish(dl);
+		viewer_frame(dl);
 
 		if (stat_now || now - stat_t >= 60000) {
 			struct beam_stats st;
@@ -457,6 +460,12 @@ int main(void)
 				printf("tunes: the emulator takes %d %% of core 0; SID bus: %lu writes, latest %lu us late, %lu waiting at most, %lu dropped\n",
 				       tunes_load(), (unsigned long)sb.writes, (unsigned long)sb.late_max, (unsigned long)sb.queued_max,
 				       (unsigned long)sb.dropped);
+			}
+			if (viewer_on()) {
+				uint32_t sk, lost;
+				viewer_stats(&sk, &lost);
+				printf("viewer: %lu frames skipped (the page fell behind), %lu SID writes lost\n", (unsigned long)sk,
+				       (unsigned long)lost);
 			}
 			stat_t = now;
 			stat_now = false;

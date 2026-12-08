@@ -1,0 +1,179 @@
+/*
+ * The Mac viewer, see viewer.h. Everything goes out from the main loop
+ * through stdio (no CR/LF translation), so a packet never lands inside a
+ * log line. A frame of 300 shapes is 4.8 KB, 240 KB/s at 50 Hz: the USB
+ * transmit buffer is 16 KB for it, its transfers 4 KB (CMakeLists.txt).
+ *
+ * A packet goes out only when it fits into that buffer whole. Otherwise
+ * stdio would wait for the page, give up after 500 ms and cut the packet
+ * (the page then reads its rest as text). When the page falls behind, a
+ * frame is skipped, and the SID writes wait for the next one.
+ *
+ * No 0xFF goes out: Chrome opens the port with PARMRK, and then macOS
+ * doubles every 0xFF (Chrome should undo it, and doesn't reliably). So
+ * packets start with 0xFE, and inside them 0xFD..0xFF are escaped.
+ */
+#include "viewer.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "pico/stdio.h"
+#include "pico/stdio_usb.h"
+#include "pico/stdlib.h"
+#include "tusb.h"
+
+#define SID_MAX    2048   /* writes per frame (a digi tune: about 300) */
+#define SFX_MAX    16
+#define VIEW_MAX   1024   /* shapes sent per frame: a frame within its 625 orbits has fewer */
+#define SLOW_US    200000 /* a frame that takes longer to send: nobody reads, stop */
+#define PAY_MAX    (8 + VIEW_MAX * sizeof(struct scope_orbit))
+
+static bool on;
+static uint8_t pay[PAY_MAX];                /* a packet's payload */
+static uint8_t enc[3 + 2 * (2 + PAY_MAX + 1)]; /* the packet as sent: escaped, at most twice as long */
+
+static struct { uint32_t due; uint8_t reg, val; } sid[SID_MAX];
+static int nsid;
+static uint32_t sid_clock = 985248;
+static bool sid_reset;
+static char sfx[SFX_MAX][16];
+static int nsfx;
+static uint32_t skipped, sid_dropped;
+
+bool viewer_on(void) { return on; }
+
+static void set(bool v)
+{
+	if (v == on) return;
+	on = v;
+	nsid = nsfx = 0;
+	skipped = sid_dropped = 0;
+	sid_reset = v;   /* start from a silent SID */
+	printf("viewer %s\n", on ? "on: packets follow" : "off");
+}
+
+bool viewer_key(int c)
+{
+	if (c == 0x02) set(true);
+	else if (c == 0x03) set(false);
+	else return false;
+	return true;
+}
+
+static void put16(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
+static void put32(uint8_t *p, uint32_t v) { put16(p, v); put16(p + 2, v >> 16); }
+
+/* One byte of the packet's body: 0xFD..0xFF as 0xFD and 0..2 */
+static uint8_t *esc(uint8_t *o, uint8_t b)
+{
+	if (b >= 0xFD) {
+		*o++ = 0xFD;
+		*o++ = (uint8_t)(b - 0xFD);
+	} else {
+		*o++ = b;
+	}
+	return o;
+}
+
+/* Send the payload in pay[0..len) as a packet, if it fits into the USB
+ * transmit buffer whole (one bigger than the whole buffer waits for it to be
+ * empty); false if not */
+static bool send(char type, uint32_t len)
+{
+	uint8_t sum = 0, *o = enc;
+
+	*o++ = 0xFE;
+	*o++ = 'V';
+	*o++ = (uint8_t)type;
+	o = esc(o, (uint8_t)len);
+	o = esc(o, (uint8_t)(len >> 8));
+	for (uint32_t i = 0; i < len; i++) {
+		sum += pay[i];
+		o = esc(o, pay[i]);
+	}
+	o = esc(o, sum);
+	uint32_t n = (uint32_t)(o - enc), room = tud_cdc_write_available();
+	if (room < n && room < CFG_TUD_CDC_TX_BUFSIZE) return false;
+	stdio_put_string((const char *)enc, (int)n, false, false);
+	return true;
+}
+
+void viewer_frame(const struct scope_dl *dl)
+{
+	if (!on) return;
+	if (!stdio_usb_connected()) {   /* the page closed the port */
+		on = false;
+		return;
+	}
+	uint32_t t0 = time_us_32();
+
+	stdio_flush();
+	if (sid_reset) {
+		if (!send('R', 0)) { skipped++; return; }
+		sid_reset = false;
+	}
+	if (nsid) {
+		uint8_t *p = pay;
+		put32(p, t0);
+		put32(p + 4, sid_clock);
+		put16(p + 8, (uint32_t)nsid);
+		p += 10;
+		for (int i = 0; i < nsid; i++, p += 6) {
+			put32(p, sid[i].due);
+			p[4] = sid[i].reg;
+			p[5] = sid[i].val;
+		}
+		if (send('S', (uint32_t)(p - pay))) nsid = 0;   /* or they wait for the next frame */
+	}
+	for (int i = 0; i < nsfx; i++) {   /* a lost sound effect: rare and harmless */
+		size_t n = strlen(sfx[i]);
+		memcpy(pay, sfx[i], n);
+		send('E', (uint32_t)n);
+	}
+	nsfx = 0;
+
+	int n = dl->n < VIEW_MAX ? dl->n : VIEW_MAX;
+	put32(pay, t0);
+	put16(pay + 4, (uint32_t)n);
+	put16(pay + 6, (uint32_t)scope_dl_orbits(dl));
+	memcpy(pay + 8, dl->items, (size_t)n * sizeof dl->items[0]);   /* little-endian, as the page reads it */
+	if (!send('F', 8 + (uint32_t)n * sizeof dl->items[0])) skipped++;
+
+	if (time_us_32() - t0 > SLOW_US) {
+		on = false;
+		printf("viewer off: nobody reads the packets\n");
+	}
+}
+
+void viewer_sid(uint32_t due_us, uint8_t reg, uint8_t val, uint32_t clock_hz)
+{
+	if (!on) return;
+	sid_clock = clock_hz;
+	if (nsid < SID_MAX) {
+		sid[nsid].due = due_us;
+		sid[nsid].reg = reg;
+		sid[nsid++].val = val;
+	} else {
+		sid_dropped++;
+	}
+}
+
+void viewer_sid_reset(void)
+{
+	if (!on) return;
+	nsid = 0;
+	sid_reset = true;
+}
+
+void viewer_sfx(const char *name)
+{
+	if (!on || nsfx >= SFX_MAX) return;
+	snprintf(sfx[nsfx++], sizeof sfx[0], "%s", name);
+}
+
+void viewer_stats(uint32_t *frames_skipped, uint32_t *sid_lost)
+{
+	*frames_skipped = skipped;
+	*sid_lost = sid_dropped;
+}
