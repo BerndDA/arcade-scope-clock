@@ -1,15 +1,17 @@
 /*
  * Arcade Scope Clock, controller (Pico 2 W). The output to the circle
  * generator (core 1), the time over Wi-Fi (NTP), the gamepad over BLE, the
- * test pattern and the clock faces, a self-check of the output, the status
- * LED, commands over USB serial. No sound or games yet.
+ * test pattern, the clock faces and the three games, a self-check of the
+ * output, the status LED, commands over USB serial. No sound yet.
  */
 #include <stdio.h>
 #include <string.h>
 
 #include "beam.h"
+#include "game.h"
 #include "led.h"
 #include "pad.h"
+#include "pico/rand.h"
 #include "pico/stdlib.h"
 #include "scope.h"
 #include "selfcheck.h"
@@ -25,9 +27,40 @@ static const struct stream_cfg cfg = {
 	.settle = 4,   /* 2 us dark after the DACs or the mux changed */
 };
 
-enum scene { SCENE_TEST, SCENE_DIGITAL, SCENE_ANALOG };
-static const char *const scene_names[] = {"test pattern", "digital clock", "analog clock"};
+enum scene { SCENE_TEST, SCENE_DIGITAL, SCENE_ANALOG, SCENE_CORE_GUARD, SCENE_RUNNER, SCENE_RING_DIVER, SCENE_COUNT };
+static const char *const scene_names[] = {"test pattern", "digital clock", "analog clock",
+                                          "CORE GUARD", "BEAM RUNNER", "RING DIVER"};
 static enum scene scene = SCENE_DIGITAL;
+
+/* A new scene; a game starts in attract mode (it plays itself until fire) */
+static void set_scene(enum scene s)
+{
+	scene = s;
+	if (s == SCENE_CORE_GUARD) core_guard_reset(true);
+	else if (s == SCENE_RUNNER) runner_reset(true);
+	else if (s == SCENE_RING_DIVER) ring_diver_reset(true);
+	printf("scene: %s\n", scene_names[s]);
+}
+
+/* Start on the pad: the clock faces and the games in turn (the test pattern only by key) */
+static void next_scene(void)
+{
+	set_scene(scene == SCENE_TEST || scene + 1 == SCENE_COUNT ? SCENE_DIGITAL : (enum scene)(scene + 1));
+}
+
+/* The next game; from the clock the first */
+static void next_game(void)
+{
+	set_scene(scene < SCENE_CORE_GUARD || scene + 1 == SCENE_COUNT ? SCENE_CORE_GUARD : (enum scene)(scene + 1));
+}
+
+/* Game input from the serial keys: a terminal sends no key-up, so each key
+ * holds for a moment (auto-repeat keeps it held) */
+#define KEY_HOLD_MS 150
+static uint32_t hold_left, hold_right, hold_fire;
+
+static uint32_t ms_now(void) { return to_ms_since_boot(get_absolute_time()); }
+static bool held(uint32_t until) { return (int32_t)(until - ms_now()) > 0; }
 static bool stat_now = true;
 
 static void help(void)
@@ -36,7 +69,8 @@ static void help(void)
 	       "  t  test pattern   d  digital clock   a  analog clock\n"
 	       "  k  self-check of the output (records GP2..GP19)\n"
 	       "  s  statistics     b  show the pad's reports     ?  this help\n"
-	       "  Pad: Start = next scene\n"
+	       "  g  next game      arrows left/right, space: play (up arrow: fire)\n"
+	       "  Pad: Start = next clock face or game; left/right, A, B or up: play\n"
 	       "  @  the clock, then enter: @ alone shows it, @18:30[:15] or @2026-12-24 [18:30] sets it\n"
 	       "     @wifi  store a Wi-Fi network (the time comes from NTP, every hour)\n"
 	       "     @sync  connect again now     @tz [POSIX TZ]  show or set the time zone\n"
@@ -146,10 +180,21 @@ static void key(int c)
 {
 	static char line[80];
 	static bool after_cr;
+	static int esc;   /* arrow keys: ESC [ A..D */
 	bool crlf = after_cr && c == '\n';   /* the \n of a \r\n: the line already ended */
 
 	after_cr = c == '\r';
 	if (crlf) return;
+	if (esc == 1) { esc = c == '[' ? 2 : 0; return; }
+	if (esc == 2) {
+		esc = 0;
+		uint32_t until = ms_now() + KEY_HOLD_MS;
+		if (c == 'D') hold_left = until;
+		else if (c == 'C') hold_right = until;
+		else if (c == 'A') hold_fire = until;
+		return;
+	}
+	if (c == 27 && line_len < 0) { esc = 1; return; }
 	if (line_len >= 0) {   /* a line after @: echoed (the password as *), ends with enter */
 		if (c == '\r' || c == '\n') {
 			printf("\n");
@@ -170,9 +215,11 @@ static void key(int c)
 	}
 	switch (c) {
 	case '@': line_len = 0; line_kind = LINE_CMD; putchar('@'); break;
-	case 't': scene = SCENE_TEST; printf("scene: %s\n", scene_names[scene]); break;
-	case 'd': scene = SCENE_DIGITAL; printf("scene: %s\n", scene_names[scene]); break;
-	case 'a': scene = SCENE_ANALOG; printf("scene: %s\n", scene_names[scene]); break;
+	case 't': set_scene(SCENE_TEST); break;
+	case 'd': set_scene(SCENE_DIGITAL); break;
+	case 'a': set_scene(SCENE_ANALOG); break;
+	case 'g': next_game(); break;
+	case ' ': hold_fire = ms_now() + KEY_HOLD_MS; break;
 	case 'k': selfcheck_run(&cfg); break;
 	case 's': stat_now = true; break;
 	case 'b': {
@@ -193,6 +240,7 @@ int main(void)
 	int last_n = 0, last_orbits = 0;
 
 	stdio_init_all();
+	scope_srand(get_rand_32());
 	bool stored = settings_load();
 	clock_set_tz(settings.tz);
 	beam_start(&cfg);   /* first: it claims its PIO state machines and DMA channels */
@@ -213,15 +261,22 @@ int main(void)
 		timesync_poll();
 		pad_poll();
 
-		/* The pad: Start for the next scene */
+		/* The pad: Start for the next scene; the d-pad and A, B to play */
 		static uint8_t pad_prev;
 		struct pad_state pad = pad_get();
 		uint8_t pressed = pad.buttons & (uint8_t)~pad_prev;
 		pad_prev = pad.buttons;
-		if (pressed & PAD_START) {
-			scene = (enum scene)((scene + 1) % 3);
-			printf("scene: %s\n", scene_names[scene]);
-		}
+		if (pressed & PAD_START) next_scene();
+		struct scope_input in = {
+			pad.left || held(hold_left),
+			pad.right || held(hold_right),
+			pad.up || (pad.buttons & (PAD_A | PAD_B)) || held(hold_fire),
+		};
+		const float dt = 0.02f;   /* the loop runs at a steady 50 Hz */
+		if (scene == SCENE_CORE_GUARD) core_guard_update(dt, in);
+		else if (scene == SCENE_RUNNER) runner_update(dt, in);
+		else if (scene == SCENE_RING_DIVER) ring_diver_update(dt, in);
+		while (scope_sfx_take() >= 0) {}   /* no sound yet */
 
 		struct scope_dl *dl = beam_frame_begin();
 		struct scope_time t;
@@ -230,7 +285,10 @@ int main(void)
 		if (wifi) led_poll(t.set, settings.ssid[0] != 0, pad.connected, pressed != 0);
 		if (scene == SCENE_TEST) scope_scene_test(dl);
 		else if (scene == SCENE_DIGITAL) scope_scene_digital(dl, &t, false);
-		else scope_scene_analog(dl, &t);
+		else if (scene == SCENE_ANALOG) scope_scene_analog(dl, &t);
+		else if (scene == SCENE_CORE_GUARD) core_guard_draw(dl);
+		else if (scene == SCENE_RUNNER) runner_draw(dl);
+		else ring_diver_draw(dl);
 		last_n = dl->n;
 		last_orbits = scope_dl_orbits(dl);
 		beam_frame_publish(dl);

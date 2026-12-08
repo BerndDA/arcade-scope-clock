@@ -16,7 +16,7 @@ pico_generate_pio_header(scope_clock ${CMAKE_CURRENT_LIST_DIR}/src/beam.pio)
 target_include_directories(scope_clock PRIVATE src ${COMMON}/scope)
 # The shared picture code is float only (the RP2350's FPU has no double)
 target_compile_options(scope_clock PRIVATE -Wall -Wextra -Wdouble-promotion)
-target_link_libraries(scope_clock pico_stdlib pico_multicore hardware_pio hardware_dma hardware_flash
+target_link_libraries(scope_clock pico_stdlib pico_rand pico_multicore hardware_pio hardware_dma hardware_flash
     pico_cyw43_arch_lwip_threadsafe_background pico_lwip_sntp
     pico_btstack_ble pico_btstack_cyw43)
 # The clock's GATT database (clock_gatt.h) for BTstack's ATT server

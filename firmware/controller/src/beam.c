@@ -41,7 +41,7 @@ static volatile int shown = -1, waiting = -1;
 static volatile struct beam_stats stats;
 
 /* Core 1, at the end of a list: the newest one, or the same again */
-static const struct scope_dl *next_frame(void *ctx)
+static const struct scope_dl *__not_in_flash_func(next_frame)(void *ctx)
 {
 	(void)ctx;
 	int w = __atomic_exchange_n(&waiting, -1, __ATOMIC_ACQ_REL);
@@ -74,7 +74,7 @@ void beam_get_stats(struct beam_stats *st, int reset)
 	if (reset) stats.fill_us = 0;
 }
 
-static void refill(int b)
+static void __not_in_flash_func(refill)(int b)
 {
 	uint32_t t0 = time_us_32();
 
@@ -88,7 +88,7 @@ static void refill(int b)
 	stats.chunks++;
 }
 
-static void dma_irq(void)
+static void __not_in_flash_func(dma_irq)(void)
 {
 	for (int b = 0; b < 2; b++) {
 		if (dma_irqn_get_channel_status(1, ch_pin[b])) {

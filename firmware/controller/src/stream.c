@@ -5,6 +5,18 @@
 
 #include <string.h>
 
+/* On the Pico the refill runs from RAM: from flash it waits on the XIP cache,
+ * which Wi-Fi and Bluetooth on core 0 keep filling (slowest refill 600 us
+ * instead of 140 us) */
+#if PICO_ON_DEVICE
+#include "pico.h"
+#define RAM_FUNC(f) __not_in_flash_func(f)
+#define RAM_DATA    __not_in_flash("stream")
+#else
+#define RAM_FUNC(f) f
+#define RAM_DATA
+#endif
+
 /* The fixed signals of a step: the square waves 90 degrees apart (cosine
  * leads), SYNC for the first 2 us, LDAC low for the first 1 us */
 static uint8_t base_pins(int s)
@@ -18,13 +30,13 @@ static uint8_t base_pins(int s)
 	return b;
 }
 
-uint32_t stream_spi_word(bool wait, bool size_chip, int nbits, uint32_t data)
+uint32_t RAM_FUNC(stream_spi_word)(bool wait, bool size_chip, int nbits, uint32_t data)
 {
 	return (wait ? SPI_WAIT : 0) | (size_chip ? SPI_SIZE : 0) | (uint32_t)(nbits - 1) << 25 |
 	       (data & ((1u << nbits) - 1)) << (25 - nbits);
 }
 
-static const struct stream_orbit dark = {0, 0, 2048, 2048, SCOPE_MUX_ZERO, 0};
+static const struct stream_orbit RAM_DATA dark = {0, 0, 2048, 2048, SCOPE_MUX_ZERO, 0};
 
 void stream_init(struct stream *s, const struct stream_cfg *cfg, stream_frame_fn frame, void *ctx)
 {
@@ -46,13 +58,13 @@ bool stream_lit(const struct stream_cfg *cfg, uint8_t mask, int step)
 }
 
 /* Bit 4 (BLANK) of each byte for a nibble of four steps */
-static const uint32_t spread[16] = {
+static const uint32_t RAM_DATA spread[16] = {
 	0x00000000, 0x00000010, 0x00001000, 0x00001010, 0x00100000, 0x00100010, 0x00101000, 0x00101010,
 	0x10000000, 0x10000010, 0x10001000, 0x10001010, 0x10100000, 0x10100010, 0x10101000, 0x10101010,
 };
 
 /* The lit steps of an octant mask: bit n = step n */
-static uint64_t lit_steps(const struct stream_cfg *cfg, uint8_t mask)
+static uint64_t RAM_FUNC(lit_steps)(const struct stream_cfg *cfg, uint8_t mask)
 {
 	uint64_t oct = 0;
 	int r = (cfg->blank_phase % STREAM_STEPS + STREAM_STEPS) % STREAM_STEPS;
@@ -62,7 +74,7 @@ static uint64_t lit_steps(const struct stream_cfg *cfg, uint8_t mask)
 	return r ? oct << r | oct >> (STREAM_STEPS - r) : oct;
 }
 
-void stream_orbit_pins(const struct stream *s, const struct stream_orbit *o, bool changed, uint32_t *pins)
+void RAM_FUNC(stream_orbit_pins)(const struct stream *s, const struct stream_orbit *o, bool changed, uint32_t *pins)
 {
 	uint32_t mux = (uint32_t)((o->mux & 1 ? PIN_MUX0 : 0) | (o->mux & 2 ? PIN_MUX1 : 0)) * 0x01010101u;
 	uint64_t lit = lit_steps(&s->cfg, o->mask);
@@ -71,7 +83,7 @@ void stream_orbit_pins(const struct stream *s, const struct stream_orbit *o, boo
 	for (int w = 0; w < STREAM_PIN_WORDS; w++) pins[w] = s->base_w[w] | mux | spread[lit >> (4 * w) & 15];
 }
 
-void stream_orbit_spi(const struct stream_orbit *o, uint32_t *spi)
+void RAM_FUNC(stream_orbit_spi)(const struct stream_orbit *o, uint32_t *spi)
 {
 	/* DAC8812: A1 A0 = 01 DAC A (X), 10 DAC B (Y), then 16 bits */
 	spi[0] = stream_spi_word(true, true, 18, 1u << 16 | o->sx);
@@ -82,7 +94,7 @@ void stream_orbit_spi(const struct stream_orbit *o, uint32_t *spi)
 }
 
 /* The orbit after the current one, from the list */
-static struct stream_orbit next_orbit(struct stream *s)
+static struct stream_orbit RAM_FUNC(next_orbit)(struct stream *s)
 {
 	for (int tries = 0; tries < 2; tries++) {
 		if (s->dl && s->item < s->dl->n) {
@@ -104,12 +116,12 @@ static struct stream_orbit next_orbit(struct stream *s)
 	return dark;   /* still nothing to show */
 }
 
-static bool same_dacs(const struct stream_orbit *a, const struct stream_orbit *b)
+static bool RAM_FUNC(same_dacs)(const struct stream_orbit *a, const struct stream_orbit *b)
 {
 	return a->sx == b->sx && a->sy == b->sy && a->px == b->px && a->py == b->py && a->mux == b->mux;
 }
 
-void stream_fill(struct stream *s, uint32_t *pins, uint32_t *spi, int n)
+void RAM_FUNC(stream_fill)(struct stream *s, uint32_t *pins, uint32_t *spi, int n)
 {
 	for (int i = 0; i < n; i++) {
 		struct stream_orbit next = next_orbit(s);

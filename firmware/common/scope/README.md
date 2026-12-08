@@ -2,7 +2,7 @@
 
 What the clock draws, in plain C: the display list that turns lines, ellipses and text into orbits with their DAC codes, the vector font, and the scenes. One copy for:
 
-- the [controller](../../controller/) (Pico 2 W): core 0 sends these orbits to the DACs;
+- the [controller](../../controller/) (Pico 2 W): core 0 draws the clock faces and the games, core 1 sends the orbits to the circle generator;
 - the [simulator](../../../simulator/wasm/README.md), compiled to WebAssembly: what it shows is what this code produces;
 - the [ESP32 XY game](../../esp32-xy-game/README.md), which turns the orbits into rows of DAC points.
 
