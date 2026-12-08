@@ -65,7 +65,7 @@ def strip_packets(buf):
         pieces[-1] += buf[i:j]
         if len(buf) - j < 3:
             return pieces, buf[j:]
-        if buf[j + 1] != 0x56 or buf[j + 2] not in b'FSRE':
+        if buf[j + 1] != 0x56 or buf[j + 2] not in b'FSR':
             pieces[-1].append(0xFE)   # not a packet: Lines drops the line
             i = j + 1
             continue

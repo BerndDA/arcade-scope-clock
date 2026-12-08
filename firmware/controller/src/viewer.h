@@ -1,6 +1,7 @@
 /*
  * The Mac viewer (simulator/pico.html): without the circle generator or the
- * SID board, the Pico sends what it would put out over the USB serial port,
+ * SID board, the Pico sends what it would put out over the USB serial port
+ * (the display list, every SID write: SID TUNES and the clock's own sounds),
  * and the browser draws the picture and plays the sound with the
  * simulator's parts.
  *
@@ -15,8 +16,8 @@
  *
  *   'F' a frame:   t_us(u32) n(u16) orbits(u16) then n struct scope_orbit (16 bytes)
  *   'S' SID writes: t_us(u32) clock_hz(u32) n(u16) then n x (due_us u32, reg u8, val u8)
- *   'R' SID reset (a new tune, or the tune stopped)
- *   'E' a sound effect: its name (the sound driver's, as in the simulator)
+ *   'R' SID reset (a new tune, or the tune stopped; when turned on, followed
+ *       by the 25 registers as they are)
  *
  * All little-endian; t_us and due_us are time_us_32().
  */
@@ -34,9 +35,8 @@ bool viewer_on(void);
 /* From the main loop, once a frame: the display list, then the SID writes
  * collected since the last frame */
 void viewer_frame(const struct scope_dl *dl);
-/* A SID write as it goes to the bus (tunes.c), a reset, a sound effect */
+/* A SID write as it goes to the bus (tunes.c, sound.c), the SID's reset */
 void viewer_sid(uint32_t due_us, uint8_t reg, uint8_t val, uint32_t clock_hz);
 void viewer_sid_reset(void);
-void viewer_sfx(const char *name);
 /* Since it was turned on: frames not sent because the page fell behind, SID writes lost */
 void viewer_stats(uint32_t *frames_skipped, uint32_t *sid_lost);

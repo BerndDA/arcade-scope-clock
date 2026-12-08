@@ -2,8 +2,9 @@
  * Arcade Scope Clock, controller (Pico 2 W). The output to the circle
  * generator (core 1), the time over Wi-Fi (NTP), the gamepad over BLE, the
  * test pattern, the clock faces, the three games, SID TUNES, the menu, a self-check
- * of the output, the status LED, commands over USB serial, the Mac viewer
- * (picture and sound to simulator/pico.html). No sound on the board yet.
+ * of the output, the status LED, the clock's sounds (effects, BEAM RUNNER's
+ * theme, chimes) for the SID board, commands over USB serial, the Mac viewer
+ * (picture and sound to simulator/pico.html).
  */
 #include <math.h>
 #include <stdio.h>
@@ -20,6 +21,7 @@
 #include "selfcheck.h"
 #include "settings.h"
 #include "sid_bus.h"
+#include "sound.h"
 #include "timesync.h"
 #include "tunes.h"
 #include "viewer.h"
@@ -54,9 +56,15 @@ static void save_later(void)
  * (not the test pattern). */
 static void set_scene(enum scene s, bool attract)
 {
-	if (scene == SCENE_TUNES && s != SCENE_TUNES) tunes_leave();
+	if (scene == SCENE_TUNES && s != SCENE_TUNES) {
+		tunes_leave();
+		sound_resume();
+	}
+	if (s == SCENE_TUNES && scene != SCENE_TUNES) {
+		sound_pause();
+		tunes_enter();
+	}
 	scene = s;
-	if (s == SCENE_TUNES) tunes_enter();
 	if (s == SCENE_CORE_GUARD) core_guard_reset(attract);
 	else if (s == SCENE_RUNNER) runner_reset(attract);
 	else if (s == SCENE_RING_DIVER) ring_diver_reset(attract);
@@ -363,6 +371,7 @@ int main(void)
 	clock_set_tz(settings.tz);
 	beam_start(&cfg);   /* first: it claims its PIO state machines and DMA channels */
 	sid_bus_init();
+	sound_init();
 	bool wifi = timesync_init();
 	sleep_ms(1500);     /* time for a serial monitor to attach after the USB reset */
 	help();
@@ -420,7 +429,6 @@ int main(void)
 		}
 		/* A tune plays on behind the menu */
 		if (scene == SCENE_TUNES) tunes_update(menu_open ? (struct scope_input){0} : in);
-		for (int e; (e = scope_sfx_take()) >= 0;) viewer_sfx(scope_sfx_name(e));   /* no sound on the board yet */
 		if (save_pending && !menu_open && (int32_t)(now - save_at) >= 0) {
 			settings_save();
 			save_pending = false;
@@ -434,6 +442,7 @@ int main(void)
 		last_ox = ox;
 		last_oy = oy;
 		clock_now(&t);
+		sound_frame(scene == SCENE_RUNNER, &t);   /* the effects of this frame's update start now */
 		if (wifi) led_poll(t.set, settings.ssid[0] != 0, pad.connected, pressed != 0);
 		if (menu_open) menu_draw(dl);
 		else if (scene == SCENE_TEST) scope_scene_test(dl);

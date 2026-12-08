@@ -12,8 +12,8 @@ file(GLOB SCOPE_SRC ${COMMON}/scope/*.c)
 set_source_files_properties(${COMMON}/c64/c64.c PROPERTIES COMPILE_OPTIONS "-O2")
 
 add_executable(scope_clock
-    src/main.c src/beam.c src/stream.c src/selfcheck.c src/settings.c src/timesync.c src/pad.c src/led.c src/menu.c src/tunes.c src/sid_bus.c src/viewer.c
-    ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c
+    src/main.c src/beam.c src/stream.c src/selfcheck.c src/settings.c src/timesync.c src/pad.c src/led.c src/menu.c src/tunes.c src/sid_bus.c src/viewer.c src/sound.c
+    ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c ${COMMON}/sound/sid_driver.c
     ${SCOPE_SRC})
 pico_generate_pio_header(scope_clock ${CMAKE_CURRENT_LIST_DIR}/src/beam.pio)
 target_include_directories(scope_clock PRIVATE src ${COMMON}/scope ${COMMON}/c64 ${COMMON}/sound)

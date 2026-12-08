@@ -12,7 +12,7 @@ A clock drawn on an oscilloscope (XY mode) or a DG7-32 CRT by an analog circle g
 | `firmware/controller/` | Pico 2 W clock firmware (plain Pico SDK, C): output to the circle generator, NTP time, the gamepad over BLE, the games, SID TUNES, the menu, status LED | `make build`, `make flash` (they source `env.sh`), `make tunes`; `make check` (host test); [README](firmware/controller/README.md) |
 | `firmware/sid-player/` | nRF52840 SID test player (Zephyr, NCS v3.4.2) | `. firmware/sid-player/env.sh` |
 | `firmware/common/c64/` | C64 emulator (6502, PSID/RSID), shared by the SID player, the controller, the simulator's WASM and the ESP32 XY game (RAM in pages, `C64_PAGED`) | `make test` there |
-| `firmware/common/sound/` | The clock's sound driver (effects, chimes, BEAM RUNNER's theme as SID writes) and an envelope model for the Sound scene, shared by the simulator's WASM and the ESP32 XY game, later the controller | `make check` there |
+| `firmware/common/sound/` | The clock's sound driver (effects, chimes, BEAM RUNNER's theme as SID writes) and an envelope model for the Sound scene, shared by the simulator's WASM, the ESP32 XY game and the controller | `make check` there |
 | `firmware/common/scope/` | Picture code (display list, font, clock faces, Sound scene, the three games), shared by the controller, the simulator's WASM and the ESP32 XY game | `make check` there |
 | `firmware/esp32-xy-game/`, `firmware/esp32-z-test/`, `firmware/odroid-go-gamepad/` | ESP32, PlatformIO + Arduino | each README |
 | `simulator/` | browser display simulator, games, SID player (WASM); `pico.html`: the controller's picture and sound over USB | plain scripts in `js/`, no build step; `node simulator/tools/sid-check.js`; `make viewer` in the controller |

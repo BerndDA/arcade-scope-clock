@@ -58,9 +58,7 @@ async function startAudio() {
       node = new AudioWorkletNode(ctx, 'sid-player', { numberOfInputs: 0, outputChannelCount: [2] });
     } catch (err) { node = mainThreadSid(ctx); }   // file:// pages may not load worklets
     node.connect(ctx.destination);
-    const bin = atob(C64_WASM), bytes = new Uint8Array(bin.length);   // for the sound effects (the sound driver)
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    node.port.postMessage({ cmd: 'wasm', bytes: bytes.buffer }, [bytes.buffer]);
+    node.port.onmessage = e => { if (e.data.type === 'stream') audio.lat = e.data.lat; };
     audio.ctx = ctx; audio.node = node;
     sidCmd({ cmd: 'volume', v: S.vol }); sidCmd({ cmd: 'model', model: +S.chip });
     ctx.onstatechange = syncSound;
@@ -70,7 +68,7 @@ async function startAudio() {
 }
 function mainThreadSid(ctx) {
   let Proc;
-  class Shim { constructor() { this.port = { postMessage: () => {}, onmessage: null }; } }
+  class Shim { constructor() { this.port = { postMessage: m => { if (m.type === 'stream') audio.lat = m.lat; }, onmessage: null }; } }
   sidWorklet(ctx.sampleRate, Shim, (n, c) => { Proc = c; });
   const proc = new Proc(), sp = ctx.createScriptProcessor(1024, 0, 2);
   sp.onaudioprocess = e => {
@@ -143,6 +141,7 @@ function onFrame(v, len) {
       sx, sy, px, py, ax: sizeVal(sx), ay: sizeVal(sy), cx: posVal(px), cy: posVal(py) });
   }
   frame = { items, orbits, frameS: Math.max(FRAME_S, orbits * ORBIT_S) };
+  sidCmd({ cmd: 'streamClock', now: v.getUint32(0, true) });   // the sound's timing follows every frame
   stat.frames++;
   return true;
 }
@@ -181,7 +180,7 @@ function onBytes(chunk) {
     flushText(i);
     if (b.length - i < 3) break;   // the header isn't all here yet
     const type = String.fromCharCode(b[i + 2]);
-    if (b[i + 1] !== 0x56 || !'FSRE'.includes(type)) { stat.bad++; textFrom = ++i; continue; }
+    if (b[i + 1] !== 0x56 || !'FSR'.includes(type)) { stat.bad++; textFrom = ++i; continue; }
     at = i + 3;
     const lo = next(), hi = lo === null || lo < 0 ? lo : next();
     if (lo === null || hi === null) break;
@@ -200,8 +199,7 @@ function onBytes(chunk) {
     if (s !== (sum & 255)) { stat.bad++; textFrom = ++i; continue; }
     const v = new DataView(p.buffer);
     const ok = type === 'F' ? onFrame(v, len) : type === 'S' ? onSid(v, len)
-      : type === 'R' ? (sidCmd({ cmd: 'streamReset' }), true)
-      : (sidCmd({ cmd: 'sfx', name: text.decode(p) }), true);
+      : (sidCmd({ cmd: 'streamReset' }), true);
     if (!ok) stat.bad++;
     if (lineBad) { line = ''; lineBad = false; }   // a packet is never inside a log line: a dropped line ends here
     i = at; textFrom = i;
@@ -307,7 +305,9 @@ function draw(now) {
     const s = (now - statT) / 1000;
     statsEl.textContent = port.p
       ? `${(stat.frames / s).toFixed(0)} frames/s · ${frame ? frame.items.length : 0} shapes, ${frame ? frame.orbits : 0} orbits · ` +
-        `${(stat.sid / s).toFixed(0)} SID writes/s · ${(stat.bytes / s / 1024).toFixed(0)} KB/s` + (stat.bad ? ` · ${stat.bad} bad packets` : '')
+        `${(stat.sid / s).toFixed(0)} SID writes/s · ${(stat.bytes / s / 1024).toFixed(0)} KB/s` +
+        (soundOn() && audio.lat ? ` · sound ${Math.round(audio.lat / 1000 + (audio.ctx.baseLatency + (audio.ctx.outputLatency || 0)) * 1000)} ms after the picture` : '') +
+        (stat.bad ? ` · ${stat.bad} bad packets` : '')
       : 'not connected';
     stat.frames = stat.bytes = stat.sid = 0;
     statT = now;

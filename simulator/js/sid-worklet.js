@@ -5,7 +5,6 @@
 function sidWorklet(sampleRate, AudioWorkletProcessor, registerProcessor) {
 'use strict';
 
-const STREAM_LAT = 60000;                   // pico.html: µs behind the Pico's clock
 const CLOCK = 985248;                       // PAL C64 clock, for the clock's own sounds (a tune sets its own)
 const RATE = [9, 32, 63, 95, 149, 220, 267, 313, 392, 977, 1954, 3126, 3907, 11720, 19532, 31251];
 const expMul = e => e >= 93 ? 1 : e >= 54 ? 2 : e >= 26 ? 4 : e >= 14 ? 8 : e >= 6 ? 16 : 30;
@@ -252,7 +251,8 @@ class SidPlayer extends AudioWorkletProcessor {
         case 'volume': this.vol = m.v; break;
         // pico.html: the controller's own SID writes, timed in its microseconds (time_us_32)
         case 'streamReset': this.toStream(m.clock); break;
-        case 'streamWrites': this.streamWrites(m); break;
+        case 'streamClock': this.streamClock(m.now); break;
+        case 'streamWrites': this.streamClock(m.now); this.streamWrites(m); break;
       }
     } catch (err) { this.port.postMessage({ type: 'error', msg: String(err && err.message || err) }); }
   }
@@ -263,25 +263,41 @@ class SidPlayer extends AudioWorkletProcessor {
     this.mode = 'driver'; this.c64.borrowed = 0; this.sid.cps = CLOCK / sampleRate; this.sid.reset(); this.sid.write(0x18, 0x0F);
     this.driver.clear(); this.tickHz = 50; this.tickLeft = 0; this.info();
   }
-  // pico.html: writes with the Pico's due times. Played STREAM_LAT behind the Pico's clock (its emulator
-  // already runs 25 ms ahead, then USB and the page add their jitter); the offset follows the Pico's clock.
+  // pico.html: writes with the Pico's due times (its time_us_32). They play `lat` behind the Pico's
+  // clock as it arrives: just more than the arrival jitter of the last 3 s (USB, the page's thread),
+  // so the writes are never late and the sound stays as close to the picture as it can.
   toStream(clock) {
     if (this.mode !== 'stream') { this.mode = 'stream'; this.info(); }
-    this.sid.reset(); this.driver.clear(); this.sq = []; this.sqHead = 0; this.off = undefined;
+    this.sid.reset(); this.driver.clear(); this.sq = []; this.sqHead = 0;
     if (clock) this.sid.cps = clock / sampleRate;
+  }
+  // Every packet's send time: x = arrival (audio time) − send time (Pico time, unwrapped)
+  streamClock(now) {
+    const audioUs = this.samples * 1e6 / sampleRate;
+    const step = this.lastNow === undefined ? 0 : (now - this.lastNow) | 0;
+    if (this.lastNow === undefined || Math.abs(step) > 2e6) { this.picoUn = now; this.xs = []; this.off = undefined; }   // a new start
+    else this.picoUn += step;
+    this.lastNow = now;
+    const xs = this.xs;
+    xs.push(audioUs - this.picoUn);
+    if (xs.length > 150) xs.shift();
+    let lo = Infinity, hi = -Infinity;
+    for (const x of xs) { if (x < lo) lo = x; if (x > hi) hi = x; }
+    this.lat = Math.min(100000, Math.max(12000, hi - lo + 8000));
+    const want = -(lo + this.lat);   // Pico time = audio time + off
+    if (this.off === undefined || Math.abs(want - this.off) > 30000) this.off = want; else this.off += (want - this.off) * .05;
+    if (--this.latSay <= 0 || !(this.latSay > 0)) { this.latSay = 25; this.port.postMessage({ type: 'stream', lat: this.lat }); }
   }
   streamWrites(m) {
     if (this.mode !== 'stream') this.toStream(m.clock);
     if (m.clock) this.sid.cps = m.clock / sampleRate;
-    const audioUs = this.samples * 1e6 / sampleRate, want = m.now - audioUs - STREAM_LAT;
-    const diff = ((want - this.off) % 4294967296 + 6442450944) % 4294967296 - 2147483648;   // wrap-safe
-    if (this.off === undefined || Math.abs(diff) > 40000) this.off = want; else this.off += diff * .02;
     const w = m.w;
     for (let i = 0; i < w.length; i += 2) this.sq.push(w[i], w[i + 1]);
   }
   streamFlush() {
     const q = this.sq;
     if (this.sqHead >= q.length) return;
+    if (this.off === undefined) return;
     const now = (this.samples * 1e6 / sampleRate + this.off) >>> 0;
     while (this.sqHead < q.length && ((q[this.sqHead] - now) | 0) <= 0) { const rv = q[this.sqHead + 1]; this.sid.write(rv >> 8, rv & 255); this.sqHead += 2; }
     if (this.sqHead > 4000) { q.splice(0, this.sqHead); this.sqHead = 0; }

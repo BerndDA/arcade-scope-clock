@@ -24,7 +24,6 @@
 #include "tusb.h"
 
 #define SID_MAX    2048   /* writes per frame (a digi tune: about 300) */
-#define SFX_MAX    16
 #define VIEW_MAX   1024   /* shapes sent per frame: a frame within its 625 orbits has fewer */
 #define SLOW_US    200000 /* a frame that takes longer to send: nobody reads, stop */
 #define PAY_MAX    (8 + VIEW_MAX * sizeof(struct scope_orbit))
@@ -37,8 +36,8 @@ static struct { uint32_t due; uint8_t reg, val; } sid[SID_MAX];
 static int nsid;
 static uint32_t sid_clock = 985248;
 static bool sid_reset;
-static char sfx[SFX_MAX][16];
-static int nsfx;
+static uint8_t shadow[25];   /* the SID's registers as last written: the page's SID starts from them */
+static uint32_t shadow_clock = 985248;
 static uint32_t skipped, sid_dropped;
 
 bool viewer_on(void) { return on; }
@@ -47,9 +46,18 @@ static void set(bool v)
 {
 	if (v == on) return;
 	on = v;
-	nsid = nsfx = 0;
+	nsid = 0;
 	skipped = sid_dropped = 0;
-	sid_reset = v;   /* start from a silent SID */
+	sid_reset = v;   /* the page's SID: reset, then the registers as they are (a theme may be playing) */
+	if (v) {
+		uint32_t now = time_us_32();
+		for (int r = 0; r < 25; r++) {
+			sid[nsid].due = now;
+			sid[nsid].reg = (uint8_t)r;
+			sid[nsid++].val = shadow[r];
+		}
+		sid_clock = shadow_clock;
+	}
 	printf("viewer %s\n", on ? "on: packets follow" : "off");
 }
 
@@ -126,13 +134,6 @@ void viewer_frame(const struct scope_dl *dl)
 		}
 		if (send('S', (uint32_t)(p - pay))) nsid = 0;   /* or they wait for the next frame */
 	}
-	for (int i = 0; i < nsfx; i++) {   /* a lost sound effect: rare and harmless */
-		size_t n = strlen(sfx[i]);
-		memcpy(pay, sfx[i], n);
-		send('E', (uint32_t)n);
-	}
-	nsfx = 0;
-
 	int n = dl->n < VIEW_MAX ? dl->n : VIEW_MAX;
 	put32(pay, t0);
 	put16(pay + 4, (uint32_t)n);
@@ -148,6 +149,8 @@ void viewer_frame(const struct scope_dl *dl)
 
 void viewer_sid(uint32_t due_us, uint8_t reg, uint8_t val, uint32_t clock_hz)
 {
+	if (reg < 25) shadow[reg] = val;
+	shadow_clock = clock_hz;
 	if (!on) return;
 	sid_clock = clock_hz;
 	if (nsid < SID_MAX) {
@@ -161,15 +164,10 @@ void viewer_sid(uint32_t due_us, uint8_t reg, uint8_t val, uint32_t clock_hz)
 
 void viewer_sid_reset(void)
 {
+	memset(shadow, 0, sizeof shadow);
 	if (!on) return;
 	nsid = 0;
 	sid_reset = true;
-}
-
-void viewer_sfx(const char *name)
-{
-	if (!on || nsfx >= SFX_MAX) return;
-	snprintf(sfx[nsfx++], sizeof sfx[0], "%s", name);
 }
 
 void viewer_stats(uint32_t *frames_skipped, uint32_t *sid_lost)
