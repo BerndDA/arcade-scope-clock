@@ -178,6 +178,17 @@ SID TUNES (in the menu, or with Start/`g`) plays `.sid` files on the SID board a
 
 **Timing:** a write waits, sleeping, until its millisecond is due; within it, writes go out at once. That is fine for music. The nRF player spins to the microsecond, but here that kept core 0 busy for the whole frame with a real-time tune and the picture crawled. Sample tunes (digis) will sound rough on the SID board until the writes get a timer of their own. Chimes stay off while a tune plays.
 
+**TODO: the pad loses its link while a tune plays.** A few seconds (13 to 40 s) after the pad connects in SID TUNES, the pad reports a supervision timeout (`disconnect reason 0x208` in its log): it heard nothing from this board for 2.5 s. This board doesn't notice: it logs no disconnect, receives no reports from the connect on, and so never searches again; only a reset helps. Found with both serial logs and a debug key, in tests that start both boards from scratch:
+
+| While SID TUNES runs | Link |
+| --- | --- |
+| Arkanoid (real time, 38 % of core 0) | drops after 13 to 20 s |
+| Commando (play call, 7 %) | drops after 13 s |
+| Arkanoid, emulator on, no writes to the SID bus | drops after 39 s |
+| player task and timers on, emulator off | holds (40 s) |
+
+So it is the emulator running, not the SPI writes, and not simply the load. Not yet tried: the emulator task on core 1 or at a lower priority than 3, its stack (3 KB), the heap the pages take from Bluetooth (about 35 KB stay free), and the other games for comparison. The pad's task runs at priority 4 since this was found; at 1 it didn't even finish connecting.
+
 ## How it works
 
 - **Core 0** reads the input, runs the game at 50 Hz and builds the frame. The games and faces ([firmware/common/scope](../common/scope/README.md)) draw orbits for the clock's circle generator: an ellipse with an octant mask, or a line. [src/orbits.cpp](src/orbits.cpp) hands each orbit to `DisplayList` as an arc or a line, and `DisplayList` turns them into strokes of points 0.012 apart (about 1.5 DAC steps), so every part of the picture gets the same beam time. The clock's brightness per shape (`bright`, as in RING DIVER's near rings) has no effect here. Each stroke end gets two extra points, which keeps corners sharp. Strokes come in drawing order, the same every frame; `o` switches to nearest first (shorter jumps, but the picture jitters when something moves).
