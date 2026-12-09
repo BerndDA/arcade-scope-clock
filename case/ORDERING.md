@@ -45,8 +45,9 @@ The case (acrylic variant) is made of two laser-cut sheets. The files come from 
 | Solvent acrylic cement (e.g. Acrifix 1R 0192) and a needle applicator | 1 | Corner blocks, HV cap (and the saddle tabs, if you want them fixed). Walls and floor need none. Use with good ventilation |
 | Rubber grommet, 12 mm hole | 1 | Socket wires through the top plate |
 | Rubber edge trim (U-profile) | ~12 cm | Neck hole in the HV cap |
-| Hook-and-loop strap, ~20 mm wide | 1 | Over the tube at the front saddle |
-| Self-adhesive felt, 2 mm | small piece | Saddle linings |
+| O-ring, 63 × 4 mm, NBR or EPDM ("O-Ring 63 x 4") | 1 (+1 spare) | Over the tube's funnel behind the front saddle, hooked on the two nylon screws. 60–70 mm inner diameter works |
+| M3 × 20 nylon screws, black ("Zylinderkopfschraube M3 x 20 Polyamid schwarz") + 4 M3 nylon nuts + 2 M3 nylon washers | 2 | Posts for the O-ring, through the front saddle's 3.2 mm holes: a nut on the back face, the O-ring, a washer and a nut at the end. Nylon, not steel, so nothing magnetic sits next to the beam |
+| Self-adhesive felt, 2 mm ("Filzband selbstklebend 2 mm") | ~20 cm | Saddle linings, both saddles |
 | Rubber bumpers, Ø 8 × 8 mm with M3 stud (8 mm) and flange nut ("Gummipuffer M3") | 4 | Feet: the stud goes up through the floor's M3 holes near the corners, the nut holds it on top (3 mm of stud above the 5 mm floor). The floor sits 3 mm above the walls' bottom edges, so the walls stand 5 mm off the table |
 | HV warning sticker | 1 | HV cap |
 | Power switch: 2-pole miniature toggle (2 × ON-ON or 2 × OFF-ON), M6 × 0.75 bushing, at least 2 A | 1 | Right wall, rear part, 6.4 mm hole (`SW_HOLE`, also fits a 1/4"-40 bushing), lever up and down. Its thread must be at least 8 mm long for the 5 mm wall plus washer and nut. The model has a stand-in of the usual size (body 13 × 13 × 10 mm); a body up to 20 × 32 mm fits. Not an illuminated one: a mains lamp won't light at 5–15 V |

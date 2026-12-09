@@ -11,7 +11,8 @@ concept-b (VARIANT=wide, the default), concept-b-long (VARIANT=long) or acrylic-
 VARIANT=acrylic is the case as it will be built (case/arcade_scope_clock_case.scad): the long
 layout with the laser-cut parts imported from OpenSCAD (asm_*.stl in $STL_DIR, see
 tools/render_case.sh): glossy black 5 mm base with finger joints and engraved labels, clear
-top plate, saddles and HV cap with their tabs, a hook-and-loop strap through the front saddle.
+top plate, saddles and HV cap with their tabs, an O-ring over the funnel on two nylon screws
+through the front saddle.
 
 The boards are the real KiCad models. In the long variant all five (with the SID sound board) are placed as in
 case/case_layout.scad (tube board and power board side by side behind the circle generator,
@@ -140,7 +141,8 @@ M = {
     "felt": mat("felt", (0.02, 0.02, 0.02), rough=0.95),
     "blackacr": mat("black_acrylic", (0.008, 0.008, 0.009), rough=0.06, coat=1.0),
     "engrave": mat("engraved", (0.42, 0.42, 0.42), rough=0.9),
-    "velcro": mat("velcro", (0.015, 0.015, 0.017), rough=0.95),
+    "nylon": mat("nylon", (0.02, 0.02, 0.022), rough=0.5),
+    "rubber": mat("rubber", (0.012, 0.012, 0.012), rough=0.7),
 }
 
 
@@ -856,8 +858,8 @@ def saddle(y, r, name):
 FRONT_D = 18.0                         # the rim is only 10 mm: the front saddle holds the funnel, inside the base
 front_r = FACE_R - (FACE_R - NECK_R) * (FRONT_D - RIM_L) / FUNNEL_L
 if ACR:
-    # 5 mm black saddles (tabs through the top plate), 2 mm felt in the cut-outs; a hook-and-loop
-    # strap over the funnel, through the two slots in the front saddle
+    # 5 mm black saddles (tabs through the top plate), 2 mm felt in the cut-outs; an O-ring over
+    # the funnel behind the front saddle, hooked on two M3 nylon screws through it
     stl("saddles", M["blackacr"])
     rear_y = fy + RIM_L + FUNNEL_L + 32
 
@@ -887,13 +889,67 @@ if ACR:
     for y, r in ((fy + FRONT_D, front_r), (rear_y, NECK_R)):       # felt, 2 mm, in the cut-outs
         band("felt", [(X + r * math.cos(a), tz_ + r * math.sin(a)) for a in np.linspace(math.radians(-15), math.radians(-165), 40)],
              y, 6.0, 2.0, M["felt"])
-    # strap: 10 mm wide, over the rim just in front of the saddle, down into the saddle's slots
-    sy_ = fy + FRONT_D - 3 - 6
-    rs = FACE_R + 0.4
-    slot_z = tz_ - front_r * 0.35
-    arc = [(X + rs * math.cos(a), tz_ + rs * math.sin(a)) for a in np.linspace(math.radians(192), math.radians(-12), 70)]
-    band("strap", [(X - front_r - 7, slot_z - 4)] + arc + [(X + front_r + 7, slot_z - 4)], sy_, 10.0, 1.2, M["velcro"])
-    grab("Saddles (black acrylic) and strap")
+    # O-ring posts: M3 x 20 nylon screws from the front (case: saddle_posts), a nut on the back face,
+    # the O-ring (63 x 4 mm, two strands side by side), a washer and a nut at the end
+    yf, yb = fy + FRONT_D - 2.5, fy + FRONT_D + 2.5
+    pz = tz_ - front_r * 0.35
+    yc = yb + 6.6                                  # between the strands
+    for sx in (-1, 1):
+        px = X + sx * (front_r + 7)
+        cyl((px, yf - 2.6, pz), (px, yf, pz), 2.75, M["nylon"], verts=32)        # head
+        cyl((px, yf, pz), (px, yf + 20, pz), 1.5, M["nylon"], verts=24)          # shaft
+        cyl((px, yb, pz), (px, yb + 2.4, pz), 3.18, M["nylon"], verts=6)         # nut
+        cyl((px, yb + 10.8, pz), (px, yb + 11.3, pz), 3.5, M["nylon"], verts=32)  # washer
+        cyl((px, yb + 11.3, pz), (px, yb + 13.7, pz), 3.18, M["nylon"], verts=6)  # nut
+
+    def tube_r(d):                                 # tube radius d mm behind the face
+        return FACE_R - (FACE_R - NECK_R) * min(1.0, max(0.0, d - RIM_L) / FUNNEL_L)
+
+    # The O-ring hooks over each post and wraps its outer side; both strands are tangent to the post
+    # and to the funnel and lie side by side on it: the outer strand (A, nearer the saddle) on the
+    # common tangent with the post and the tube on one side, the inner strand (B) on the one that
+    # passes between them. Seen from the front, B stays inside A, so they don't cross.
+    cord = 4.0
+    pa = 1.5 + cord / 2                            # cord centre round the post
+    C = Vector((X, tz_))
+
+    def post_c(sx):
+        return Vector((X + sx * (front_r + 7), pz))
+
+    def normal(sx, cos_):
+        """Angle of the tangent line's outward normal (pointing up and away from the tube's axis)."""
+        dv = C - post_c(sx)
+        return math.atan2(dv.y, dv.x) - sx * math.acos(cos_ / dv.length)
+
+    def on(c, r, a):
+        return c + r * Vector((math.cos(a), math.sin(a)))
+
+    ya, yb2 = yc - cord / 2 - 0.1, yc + cord / 2 + 0.1
+    ba, bb = tube_r(ya - fy) + cord / 2, tube_r(yb2 - fy) + cord / 2
+    na = {sx: normal(sx, pa - ba) for sx in (-1, 1)}          # A: post point at na, tube point at na
+    nb = {sx: normal(sx, -(pa + bb)) for sx in (-1, 1)}       # B: post point at nb + pi, tube point at nb
+
+    def strand(y, b, n, post_ang):
+        pts = [on(post_c(-1), pa, post_ang[-1])]
+        pts += [on(C, b, t) for t in np.linspace(n[-1], n[1], 60)]
+        pts += [on(post_c(1), pa, post_ang[1])]
+        return [(p.x, y, p.y) for p in pts]
+
+    def wrap(sx, a0, a1, y0, y1, k=32):
+        """Round the post from angle a0 to a1 (the outer side), y from y0 to y1, ends excluded."""
+        return [(on(post_c(sx), pa, a0 + (a1 - a0) * i / k).x, y0 + (y1 - y0) * i / k,
+                 on(post_c(sx), pa, a0 + (a1 - a0) * i / k).y) for i in range(1, k)]
+
+    pb = {sx: nb[sx] + math.pi for sx in (-1, 1)}
+    # right post: clockwise from A's point to B's; left post: counter-clockwise from B's to A's
+    r_end = pb[1] - 2 * math.pi if pb[1] > na[1] else pb[1]
+    l_start = pb[-1] + 2 * math.pi if pb[-1] < na[-1] else pb[-1]
+    loop = strand(ya, ba, na, {-1: na[-1], 1: na[1]})
+    loop += wrap(1, na[1], r_end, ya, yb2)
+    loop += list(reversed(strand(yb2, bb, nb, pb)))
+    loop += wrap(-1, l_start, na[-1], yb2, ya)
+    curve_obj("o_ring", [loop], cord / 2, M["rubber"], closed=True)
+    grab("Saddles (black acrylic) and O-ring")
 else:
     saddle(fy + FRONT_D, front_r, "front_saddle")
     saddle(y_neck + 30, NECK_R, "rear_saddle")

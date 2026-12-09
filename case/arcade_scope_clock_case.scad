@@ -459,7 +459,11 @@ function saddle_w(r) = 2 * (r + 14);
 function saddle_tabs(r) = [-(saddle_w(r) / 2 - 10), saddle_w(r) / 2 - 10];
 
 // in its own plane: x across, y up from the top plate; tabs go down through the plate
-module saddle_2d(r, strap = false) {
+// the front saddle's two posts for the O-ring over the funnel: M3 nylon screws (not steel: no
+// magnetism near the beam), beside the cut-out, a third of the radius below the axis
+POST_D = 3.2;
+function saddle_posts(r) = [for (sx = [-1, 1]) [sx * (r + 7), TUBE_Z - BASE_H - r * 0.35]];
+module saddle_2d(r, posts = false) {
     w = saddle_w(r);
     h = TUBE_Z - BASE_H - r * 0.15;          // top of the saddle, a little below the axis
     cz = TUBE_Z - BASE_H;
@@ -469,8 +473,7 @@ module saddle_2d(r, strap = false) {
             for (x = saddle_tabs(r)) translate([x - TAB_L / 2, -PLATE_T]) square([TAB_L, PLATE_T + 1]);
         }
         translate([0, cz]) circle(r = r + FELT);
-        if (strap) for (sx = [-1, 1])        // slots for a hook-and-loop strap over the face
-            translate([sx * (r + 7), cz - r * 0.35]) square([3, 10], center = true);
+        if (posts) for (p = saddle_posts(r)) translate(p) circle(d = POST_D, $fn = 24);
     }
 }
 
@@ -540,7 +543,7 @@ module laser_black_parts(engrave) {
             translate([GUSSET / 2 + (i % 6) * (GUSSET + 3), 2 * (FLOOR_TOP + WALL_H + PLATE_T + GAP) + GUSSET / 2 + floor(i / 6) * (GUSSET + 3)])
                 corner_block_2d();
         if (!engrave) translate([0, 2 * (FLOOR_TOP + WALL_H + PLATE_T + GAP) + 2 * (GUSSET + 3) + GAP / 2 + PLATE_T]) {
-            translate([saddle_w(SADDLES[0][1]) / 2, 0]) saddle_2d(SADDLES[0][1], strap = true);
+            translate([saddle_w(SADDLES[0][1]) / 2, 0]) saddle_2d(SADDLES[0][1], posts = true);
             translate([saddle_w(SADDLES[0][1]) + GAP + saddle_w(SADDLES[1][1]) / 2, 0]) saddle_2d(SADDLES[1][1]);
         }
     }
@@ -597,7 +600,7 @@ module acrylic_engrave_3d() {
 
 module top_plate_3d() { translate([0, 0, PLATE_Z]) linear_extrude(PLATE_T) top_plate_2d(); }
 module saddles_3d() {
-    upright(SADDLES[0][0], SADDLE_T) saddle_2d(SADDLES[0][1], strap = true);
+    upright(SADDLES[0][0], SADDLE_T) saddle_2d(SADDLES[0][1], posts = true);
     upright(SADDLES[1][0], SADDLE_T) saddle_2d(SADDLES[1][1]);
 }
 module hv_cap_3d() {
@@ -628,7 +631,7 @@ else if (part == "wall_right") wall_right_2d();
 else if (part == "laser_black") laser_black();
 else if (part == "laser_black_engrave") laser_black(engrave = true);
 else if (part == "top_plate") top_plate_2d();
-else if (part == "saddle_front") saddle_2d(SADDLES[0][1], strap = true);
+else if (part == "saddle_front") saddle_2d(SADDLES[0][1], posts = true);
 else if (part == "saddle_rear") saddle_2d(SADDLES[1][1]);
 else if (part == "cap_side") cap_side_2d();
 else if (part == "cap_end") cap_end_2d();
