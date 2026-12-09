@@ -28,7 +28,7 @@
 #define CTL_AMP_EN (1u << 14)
 #define CTL_RES_N  (1u << 13)
 
-#define QSIZE 1024   /* a power of two; a digi tune queues a few hundred in 25 ms */
+#define QSIZE 2048   /* a power of two; a digi tune queues a few hundred in 25 ms, @digi 800 (32 kHz) */
 
 static struct {
 	uint32_t due;

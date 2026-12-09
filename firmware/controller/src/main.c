@@ -25,6 +25,7 @@
 #include "timesync.h"
 #include "tunes.h"
 #include "viewer.h"
+#include "digi_play.h"
 
 /* Octant 0 (the circle's leftmost point) starts three quarters into the
  * square waves: the 74LVC2G04 and the bandpass filter both invert, so X
@@ -61,6 +62,7 @@ static void set_scene(enum scene s, bool attract)
 		sound_resume();
 	}
 	if (s == SCENE_TUNES && scene != SCENE_TUNES) {
+		digi_stop();   /* SID TUNES takes the SID */
 		sound_pause();
 		tunes_enter();
 	}
@@ -175,7 +177,8 @@ static void help(void)
 	       "  @  the clock, then enter: @ alone shows it, @18:30[:15] or @2026-12-24 [18:30] sets it\n"
 	       "     @wifi  store a Wi-Fi network (the time comes from NTP, every hour)\n"
 	       "     @sync  connect again now     @tz [POSIX TZ]  show or set the time zone\n"
-	       "     @forgetpad  forget the paired pad and search again\n");
+	       "     @forgetpad  forget the paired pad and search again\n"
+	       "     @digi [6581|8580] [16|22|32] [s0|s1|s2]  a sampled clip on the SID (again: stop)\n");
 }
 
 static int days_in_month(int m, int y)
@@ -212,6 +215,11 @@ static void clock_command(const char *s)
 {
 	if (!strcmp(s, "wifi")) { ask(LINE_SSID, "Wi-Fi network (SSID; empty forgets it): "); return; }
 	if (!strcmp(s, "forgetpad")) { pad_forget(); return; }
+	if (!strncmp(s, "digi", 4) && (!s[4] || s[4] == ' ')) {
+		if (scene == SCENE_TUNES) printf("digi: not in SID TUNES (it has the SID)\n");
+		else digi_command(s[4] ? s + 5 : "");
+		return;
+	}
 	if (!strcmp(s, "sync")) {
 		if (!settings.ssid[0]) printf("no Wi-Fi network stored: @wifi\n");
 		else timesync_connect();
@@ -429,6 +437,7 @@ int main(void)
 		}
 		/* A tune plays on behind the menu */
 		if (scene == SCENE_TUNES) tunes_update(menu_open ? (struct scope_input){0} : in);
+		digi_update();
 		if (save_pending && !menu_open && (int32_t)(now - save_at) >= 0) {
 			settings_save();
 			save_pending = false;

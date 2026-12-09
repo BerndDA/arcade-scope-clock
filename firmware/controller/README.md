@@ -33,6 +33,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@tz [TZ]` | show or set the time zone, a POSIX TZ string; Germany (`CET-1CEST,M3.5.0,M10.5.0/3`) by default |
 | `b` | show the pad's reports (again: hide them) |
 | `@forgetpad` | forget the paired pad and search again |
+| `@digi [6581\|8580] [16\|22\|32] [s0\|s1\|s2]` | a sampled test clip on the SID (below); again: stop |
 | `?` | help |
 | Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
@@ -54,6 +55,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [src/pad.c](src/pad.c), [pad.h](src/pad.h) | The gamepad: search, pairing, HID over GATT (BTstack) |
 | [src/btstack_config.h](src/btstack_config.h), [src/clock_gatt.gatt](src/clock_gatt.gatt) | BTstack's settings (LE only) and the clock's own small GATT database |
 | [src/tunes.c](src/tunes.c), [tunes.h](src/tunes.h) | SID TUNES: the tunes in the flash, the C64 emulator's play calls, the Sound scene's input |
+| [src/digi_play.c](src/digi_play.c), [digi_play.h](src/digi_play.h), [src/digi_clip.S](src/digi_clip.S), [digi/clip.raw](digi/clip.raw) | `@digi`: the test clip for sampled sound on the SID, played from the flash |
 | [src/sound.c](src/sound.c), [sound.h](src/sound.h) | The clock's own sounds with the shared driver ([../common/sound](../common/sound/README.md)): effects, BEAM RUNNER's theme, chimes |
 | [src/sid_bus.c](src/sid_bus.c), [sid_bus.h](src/sid_bus.h) | The SID board's bus (PHI2, the 595s on SPI1, CS#, OE#) and the timed queue of writes |
 | [tools/pack_tunes.py](tools/pack_tunes.py) | Packs `tunes/*.sid` into one block for the flash (`make tunes`) |
@@ -113,6 +115,16 @@ Plays `.sid` files with the shared C64 emulator ([../common/c64](../common/c64/R
 
 **How:** the emulator has the whole 64 KB of C64 RAM (no `C64_PAGED`: the Pico has room; RAM in use went from 196 to 264 KB). The main loop runs the emulator 25 ms ahead of time, the play calls of each frame together (at most 16, so even a 16× multi-speed tune keeps up); a tune plays on behind the menu. Core 0's share, in the statistics: Rob Hubbard's Commando (a play call 50 times a second) 2 to 4 %, Martin Galway's Arkanoid (real time, with digi drums) 18 to 21 %. The ESP32 needed 7 and 38 % for them. The output stayed clean (0 late blocks, the self-check passes), and in over a minute of Arkanoid the Pico logged no drop of the pad's link (on the ESP32 it dropped after 13 to 20 s; still to confirm with buttons pressed). 
 **Timing** ([src/sid_bus.c](src/sid_bus.c)): every write goes into a queue with its due time, the period's start plus its cycle stamp, and a hardware alarm sends each at that moment, as a C64 would space them: a digi's volume writes all through the period, not in a burst at frame time. A write takes about 4 µs: 16 bits at 10 MHz into the two 595s, the latch, then CS# low for 2 µs (a whole PHI2 cycle). The statistics show the writes, how late the latest went out, the queue's peak and dropped writes. Measured: at most 28 µs late (the interrupt's own latency), Arkanoid about 2,200 writes a second with up to 250 waiting, nothing dropped, also across tune changes. Two things hold core 0's interrupts and make writes late: a settings save (about 30 ms, after a scene or option change) and the self-check (`k`, about 90 ms). The bus works without the SID board, so the scope shows it: [CS# on J4 pin 8](../../docs/hm412/10-controller-sid-writes.svg). The picture runs the 25 ms ahead of the sound.
+
+## Sampled sound (@digi)
+
+The first step towards web radio: the SID plays sampled sound, one write to `$D418` per sample ([../common/sound/digi.c](../common/sound/README.md#sampled-sound-digis)). `@digi` plays a 15 s test clip from the flash: speech, plucked chords, a sine sweep from 100 Hz to 7.5 kHz. `@digi` again stops it; so does entering SID TUNES, which has the SID. The clock's sounds wait meanwhile.
+
+- **Rate:** 32 kHz by default, 16 or 22 (22.05) kHz to compare. The clip is 16 kHz, interpolated up. At 32 kHz the second-order noise shaping has room above speech: about 12 dB less noise below 4 kHz than at 16 kHz (the host check in `common/sound`). Each write is an interrupt of about 6 us on core 0: some 20 % of it at 32 kHz.
+- **Table:** `6581` or `8580`, the level tables measured on the simulator's SID model. Pick the one the viewer's chip menu shows: they are right for the viewer, not for a real chip yet (each gets its own, measured once the SID board is there).
+- **Noise shaping:** `s0` none, `s1` first order, `s2` second (default; `s1` at 16 kHz).
+
+`make clip` makes the clip again ([tools/make_clip.py](tools/make_clip.py): macOS `say`, the chords and the sweep, at 16 kHz, 16-bit); `make flash` takes it into the firmware.
 
 ## Time
 

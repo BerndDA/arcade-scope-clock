@@ -13,8 +13,12 @@ set_source_files_properties(${COMMON}/c64/c64.c PROPERTIES COMPILE_OPTIONS "-O2"
 
 add_executable(scope_clock
     src/main.c src/beam.c src/stream.c src/selfcheck.c src/settings.c src/timesync.c src/pad.c src/led.c src/menu.c src/tunes.c src/sid_bus.c src/viewer.c src/sound.c
-    ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c ${COMMON}/sound/sid_driver.c
+    src/digi_play.c src/digi_clip.S
+    ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c ${COMMON}/sound/sid_driver.c ${COMMON}/sound/digi.c ${COMMON}/sound/digi_levels.c
     ${SCOPE_SRC})
+# @digi's test clip, in the flash as it is (tools/make_clip.py makes it)
+set(DIGI_CLIP ${CMAKE_CURRENT_LIST_DIR}/digi/clip.raw)
+set_source_files_properties(src/digi_clip.S PROPERTIES COMPILE_DEFINITIONS "DIGI_CLIP=\"${DIGI_CLIP}\"" OBJECT_DEPENDS ${DIGI_CLIP})
 pico_generate_pio_header(scope_clock ${CMAKE_CURRENT_LIST_DIR}/src/beam.pio)
 target_include_directories(scope_clock PRIVATE src ${COMMON}/scope ${COMMON}/c64 ${COMMON}/sound)
 # The shared picture code is float only (the RP2350's FPU has no double)
