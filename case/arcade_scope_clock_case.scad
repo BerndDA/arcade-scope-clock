@@ -154,6 +154,15 @@ SADDLES = [[TUBE_FACE_Y + FRONT_SADDLE_D, tube_r_at(FRONT_SADDLE_D)],    // [y, 
            [TUBE_FACE_Y + TUBE_CYL_L + TUBE_FUNNEL_L + 32, TUBE_NECK_D / 2]];   // rear on the neck
 CAP_H = TUBE_Z + max(TUBE_BASE_D, SOCKET_D) / 2 + 8 - BASE_H;           // above the plate
 CAP_NECK_HOLE = TUBE_NECK_D + 6;                                         // with an edge-trim grommet
+// vent slots in the cap: the heater (1.9 W) sits in the neck under the cap. A low row in both sides
+// lets cool air in, a high row in the sides and the back lets the warm air out. None in the lid
+// (dust, a dropped paperclip on the socket pins) or the front (the neck hole). 2 mm wide: no finger
+// or tool gets to the pins at cathode potential.
+CAP_VENT_W = 2;          // slot width
+CAP_VENT_L = 16;         // slot length, upright
+CAP_VENT_PITCH = 6;
+CAP_VENT_EDGE = 6;       // from the plate and from the lid to the slot ends
+CAP_VENT_END = 10;       // from the side panels' ends (the front and back panels are glued in there)
 
 IX0 = BASE_X0 + WALL; IX1 = BASE_X1 - WALL; IY0 = BASE_Y0 + WALL; IY1 = BASE_Y1 - WALL;   // inside
 FEET = [for (x = [IX0 + FOOT_IN, IX1 - FOOT_IN], y = [IY0 + FOOT_IN, IY1 - FOOT_IN]) [x, y]];   // acrylic base
@@ -469,14 +478,32 @@ module saddle_2d(r, strap = false) {
 function cap_l() = CAP_Y1 - CAP_Y0;
 function cap_tabs() = [CAP_Y0 + cap_l() / 4, CAP_Y0 + 3 * cap_l() / 4];
 
+// a row of upright vent slots, rounded ends, centred between x0 and x1, the slots from y to y + CAP_VENT_L
+module cap_vents_2d(x0, x1, y) {
+    n = floor((x1 - x0 - CAP_VENT_W) / CAP_VENT_PITCH) + 1;
+    xs = (x0 + x1) / 2 - (n - 1) * CAP_VENT_PITCH / 2;
+    for (i = [0 : n - 1]) translate([xs + i * CAP_VENT_PITCH, y + CAP_VENT_L / 2])
+        hull() for (sy = [-1, 1]) translate([0, sy * (CAP_VENT_L - CAP_VENT_W) / 2]) circle(d = CAP_VENT_W, $fn = 16);
+}
+CAP_VENT_LOW = CAP_VENT_EDGE;
+CAP_VENT_HIGH = CAP_H - CAP_T - CAP_VENT_EDGE - CAP_VENT_L;
 module cap_side_2d() {                         // two of them: x = along y, y = up
-    square([cap_l(), CAP_H - CAP_T]);
+    difference() {
+        square([cap_l(), CAP_H - CAP_T]);
+        for (y = [CAP_VENT_LOW, CAP_VENT_HIGH]) cap_vents_2d(CAP_VENT_END, cap_l() - CAP_VENT_END, y);
+    }
     for (y = cap_tabs()) translate([y - CAP_Y0 - 7.5, -PLATE_T]) square([15, PLATE_T + 1]);
 }
-module cap_end_2d() { square([CAP_W - 2 * CAP_T, CAP_H - CAP_T]); }     // back, between the sides
+module cap_panel_2d() { square([CAP_W - 2 * CAP_T, CAP_H - CAP_T]); }   // front or back, between the sides
+module cap_end_2d() {                                                    // back, with a high row of vents
+    difference() {
+        cap_panel_2d();
+        cap_vents_2d(CAP_VENT_END - CAP_T, CAP_W - CAP_T - CAP_VENT_END, CAP_VENT_HIGH);
+    }
+}
 module cap_front_2d() {                                                  // front, with the neck hole
     difference() {
-        cap_end_2d();
+        cap_panel_2d();
         translate([CAP_W / 2 - CAP_T, TUBE_Z - BASE_H]) circle(d = CAP_NECK_HOLE);
     }
 }
