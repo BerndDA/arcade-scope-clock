@@ -1,8 +1,8 @@
 /*
- * @digi, see digi_play.h. As SID TUNES does it (tunes.c): the main loop works
- * 25 ms ahead and queues each write with its due time; the bus's alarm sends
- * it at its moment (sid_bus.c). The clip is 16 kHz; other rates take it
- * interpolated (linear).
+ * Sampled sound on the SID, see digi_play.h. As SID TUNES does it (tunes.c):
+ * the main loop works 25 ms ahead and queues each write with its due time;
+ * the bus's alarm sends it at its moment (sid_bus.c). The source's samples
+ * are resampled to the write rate by linear interpolation.
  */
 #include "digi_play.h"
 
@@ -10,25 +10,30 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "digi.h"   /* ../common/sound: the encoder and the level tables */
 #include "pico/stdlib.h"
 #include "sid_bus.h"
 #include "sound.h"
 #include "viewer.h"
 
-#define PAL_HZ  985248
-#define CLIP_HZ 16000
-#define LEAD_US 25000     /* the samples queued ahead */
+#define PAL_HZ    985248
+#define LEAD_US   25000   /* the samples queued ahead */
 #define SETTLE_US 30000   /* after the setup: the envelopes at their sustain */
 #define BEHIND_US 10000   /* further behind (a slow frame): skip ahead */
-
-extern const int16_t digi_clip[];
-extern const uint8_t digi_clip_end[];
+#define SRC_MAX   512     /* source samples fetched at a time */
 
 static bool on;
 static struct digi enc;
-static uint32_t rate, t0, n, i;   /* samples out since t0 */
+static digi_source src;
+static void (*stop_cb)(void);
+static uint32_t rate, t0, i;   /* writes since t0 */
 static uint32_t wdue;
+
+/* The resampler: the source between s0 and s1, at phase 0..1 */
+static float sbuf[SRC_MAX];
+static int s_n, s_at;
+static uint32_t s_hz;
+static float s0, s1, phase, step;
+static bool s_end;
 
 bool digi_playing(void) { return on; }
 
@@ -47,61 +52,73 @@ void digi_stop(void)
 	sid_bus_flush();   /* due times never go back: the sounds start from an empty queue */
 	viewer_sid_reset();
 	sound_resume();
+	void (*cb)(void) = stop_cb;
+	stop_cb = NULL;
+	if (cb) cb();
 }
 
-void digi_command(const char *args)
+bool digi_opts_parse(struct digi_opts *o, const char *args)
 {
-	if (on) {
-		digi_stop();
-		printf("digi: stopped\n");
-		return;
-	}
-	const struct digi_chip *chip = &digi_sim6581;
+	char buf[48];
 	int khz = 32, order = -1;
-	char buf[40];
+
+	o->chip = &digi_sim6581;
 	strncpy(buf, args, sizeof buf - 1);
 	buf[sizeof buf - 1] = 0;
 	for (char *t = strtok(buf, " "); t; t = strtok(NULL, " ")) {
-		if (!strcmp(t, "6581")) chip = &digi_sim6581;
-		else if (!strcmp(t, "8580")) chip = &digi_sim8580;
+		if (!strcmp(t, "6581")) o->chip = &digi_sim6581;
+		else if (!strcmp(t, "8580")) o->chip = &digi_sim8580;
 		else if (t[0] == 's' && t[1] >= '0' && t[1] <= '2' && !t[2]) order = t[1] - '0';
 		else if (!strcmp(t, "16") || !strcmp(t, "22") || !strcmp(t, "32")) khz = atoi(t);
-		else {
-			printf("digi: [6581|8580] [16|22|32] [s0|s1|s2]\n");
-			return;
-		}
+		else return false;
 	}
-	if (order < 0) order = khz == 16 ? 1 : 2;
-	rate = khz == 22 ? 22050 : (uint32_t)khz * 1000;
-	n = (uint32_t)((digi_clip_end - (const uint8_t *)digi_clip) / 2);
+	o->order = order >= 0 ? order : khz == 16 ? 1 : 2;
+	o->rate = khz == 22 ? 22050 : (uint32_t)khz * 1000;
+	return true;
+}
 
+void digi_play(digi_source source, const struct digi_opts *o, void (*on_stop)(void))
+{
+	digi_stop();
 	sound_pause();
 	sid_bus_flush();
 	viewer_sid_reset();
 	wdue = time_us_32();
-	digi_setup(chip, write);
-	digi_begin(&enc, chip, order);
+	digi_setup(o->chip, write);
+	digi_begin(&enc, o->chip, o->order);
+	src = source;
+	stop_cb = on_stop;
+	rate = o->rate;
 	t0 = wdue + SETTLE_US;
 	i = 0;
+	s_n = s_at = 0;
+	s_hz = 0;
+	s0 = s1 = phase = step = 0.0f;
+	s_end = false;
 	on = true;
-	printf("digi: %.1f s at %lu Hz, %s, %d levels, noise shaping %d (@digi stops)\n",
-	       (double)((float)n / CLIP_HZ), (unsigned long)rate, chip->name, chip->n, order);
 }
 
-/* The clip at clip position p (16.16 fixed point), -1..1 */
-static float clip_at(uint64_t p)
+/* The next source sample; silence while it has none */
+static float next_src(void)
 {
-	uint32_t k = (uint32_t)(p >> 16);
-	float f = (float)(p & 0xFFFF) * (1.0f / 65536.0f);
-	float a = digi_clip[k], b = k + 1 < n ? digi_clip[k + 1] : 0.0f;
-	return (a + (b - a) * f) * (1.0f / 32768.0f);
+	if (s_at >= s_n && !s_end) {
+		uint32_t hz = s_hz;
+		int n = src(sbuf, SRC_MAX, &hz);
+		if (n < 0) s_end = true;
+		s_n = n > 0 ? n : 0;
+		s_at = 0;
+		if (n > 0 && hz != s_hz) {
+			s_hz = hz;
+			step = (float)hz / (float)rate;
+		}
+	}
+	return s_at < s_n ? sbuf[s_at++] : 0.0f;
 }
 
 void digi_update(void)
 {
 	if (!on) return;
 	uint32_t now = time_us_32(), until = now + LEAD_US;
-	uint64_t step = ((uint64_t)CLIP_HZ << 16) / rate;   /* clip samples per sample, 16.16 */
 
 	if ((int32_t)(now - due_of(i)) > BEHIND_US) {   /* behind: on from now, not a burst */
 		uint32_t k = (uint32_t)((uint64_t)(now - t0) * rate / 1000000u);
@@ -110,13 +127,60 @@ void digi_update(void)
 	for (;; i++) {
 		uint32_t due = due_of(i);
 		if ((int32_t)(due - until) > 0) return;
-		uint64_t p = (uint64_t)i * step;
-		if ((p >> 16) >= n) {
+		if (step <= 0.0f) {   /* no source sample yet: its rate is unknown */
+			s1 = next_src();
+			if (step <= 0.0f) phase = 0.0f;
+		} else {
+			phase += step;
+			while (phase >= 1.0f) {
+				phase -= 1.0f;
+				s0 = s1;
+				s1 = next_src();
+			}
+		}
+		if (s_end && s_at >= s_n) {
 			digi_stop();
-			printf("digi: done\n");
 			return;
 		}
 		wdue = due;
-		write(0x18, digi_next(&enc, clip_at(p)));
+		write(0x18, digi_next(&enc, s0 + (s1 - s0) * phase));
 	}
+}
+
+/* ---- @digi: the test clip */
+
+#define CLIP_HZ 16000
+extern const int16_t digi_clip[];
+extern const uint8_t digi_clip_end[];
+static uint32_t clip_at;
+
+static int clip_read(float *buf, int max, uint32_t *hz)
+{
+	uint32_t n = (uint32_t)((digi_clip_end - (const uint8_t *)digi_clip) / 2);
+	int k = 0;
+
+	*hz = CLIP_HZ;
+	if (clip_at >= n) return -1;
+	while (k < max && clip_at < n) buf[k++] = (float)digi_clip[clip_at++] * (1.0f / 32768.0f);
+	return k;
+}
+
+static void clip_done(void) { printf("digi: stopped\n"); }
+
+void digi_command(const char *args)
+{
+	struct digi_opts o;
+
+	if (on) {
+		digi_stop();
+		return;
+	}
+	if (!digi_opts_parse(&o, args)) {
+		printf("digi: [6581|8580] [16|22|32] [s0|s1|s2]\n");
+		return;
+	}
+	clip_at = 0;
+	digi_play(clip_read, &o, clip_done);
+	printf("digi: the test clip at %lu Hz, %s, %d levels, noise shaping %d (@digi stops)\n",
+	       (unsigned long)o.rate, o.chip->name, o.chip->n, o.order);
 }

@@ -34,6 +34,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `b` | show the pad's reports (again: hide them) |
 | `@forgetpad` | forget the paired pad and search again |
 | `@digi [6581\|8580] [16\|22\|32] [s0\|s1\|s2]` | a sampled test clip on the SID (below); again: stop |
+| `@radio`, `@radio N [options]`, `@radio http://...`, `@radio off` | web radio on the SID (below): the stations, play one, stop |
 | `?` | help |
 | Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
@@ -56,6 +57,8 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [src/btstack_config.h](src/btstack_config.h), [src/clock_gatt.gatt](src/clock_gatt.gatt) | BTstack's settings (LE only) and the clock's own small GATT database |
 | [src/tunes.c](src/tunes.c), [tunes.h](src/tunes.h) | SID TUNES: the tunes in the flash, the C64 emulator's play calls, the Sound scene's input |
 | [src/digi_play.c](src/digi_play.c), [digi_play.h](src/digi_play.h), [src/digi_clip.S](src/digi_clip.S), [digi/clip.raw](digi/clip.raw) | `@digi`: the test clip for sampled sound on the SID, played from the flash |
+| [src/radio.c](src/radio.c), [radio.h](src/radio.h) | `@radio`: an MP3 stream over HTTP, decoded and played as digis |
+| [third_party/minimp3](third_party/minimp3/README.md) | The MP3 decoder (public domain), one change: its scratch is static |
 | [src/sound.c](src/sound.c), [sound.h](src/sound.h) | The clock's own sounds with the shared driver ([../common/sound](../common/sound/README.md)): effects, BEAM RUNNER's theme, chimes |
 | [src/sid_bus.c](src/sid_bus.c), [sid_bus.h](src/sid_bus.h) | The SID board's bus (PHI2, the 595s on SPI1, CS#, OE#) and the timed queue of writes |
 | [tools/pack_tunes.py](tools/pack_tunes.py) | Packs `tunes/*.sid` into one block for the flash (`make tunes`) |
@@ -125,6 +128,15 @@ The first step towards web radio: the SID plays sampled sound, one write to `$D4
 - **Noise shaping:** `s0` none, `s1` first order, `s2` second (default; `s1` at 16 kHz).
 
 `make clip` makes the clip again ([tools/make_clip.py](tools/make_clip.py): macOS `say`, the chords and the sweep, at 16 kHz, 16-bit); `make flash` takes it into the firmware.
+
+## Web radio (@radio)
+
+`@radio` lists the stations (80s80s and 90s90s channels, MP3 at 128 kbit/s; the list is in [src/radio.c](src/radio.c)); `@radio 2` plays the second, `@radio http://...` any MP3 stream over plain HTTP, `@radio off` stops (so do `@digi` and SID TUNES). The `@digi` options can follow: `@radio 2 16 s1`. It needs Wi-Fi (`@wifi`).
+
+- **Network:** lwIP's raw TCP in the CYW43 driver's background context, HTTP/1.0, redirects followed (the stations' short addresses send on to their stream servers, with a session key: keep the short ones). After a lost connection it connects again in 3 s.
+- **Buffer:** 64 KB, 4 s at 128 kbit/s: the C64 emulator's RAM, idle while the radio plays. TCP data is acknowledged only while the ring has room for a whole window more, so the station sends no faster than the ring empties. Playback starts at 1 s of stream; when it runs dry the SID is silent until 1 s is back.
+- **Sound:** [minimp3](third_party/minimp3/README.md) decodes a frame at a time in the main loop, mixed to mono, through a compressor (instant attack, about 0.5 s release: loud and even, as the few levels want it), resampled to the write rate (linear), then the digi encoder as for `@digi`.
+- **Status:** every 10 s a line: the state, the bitrate, the buffer, how much of core 0 the decoding takes, underruns.
 
 ## Time
 

@@ -26,6 +26,7 @@
 #include "tunes.h"
 #include "viewer.h"
 #include "digi_play.h"
+#include "radio.h"
 
 /* Octant 0 (the circle's leftmost point) starts three quarters into the
  * square waves: the 74LVC2G04 and the bandpass filter both invert, so X
@@ -178,7 +179,8 @@ static void help(void)
 	       "     @wifi  store a Wi-Fi network (the time comes from NTP, every hour)\n"
 	       "     @sync  connect again now     @tz [POSIX TZ]  show or set the time zone\n"
 	       "     @forgetpad  forget the paired pad and search again\n"
-	       "     @digi [6581|8580] [16|22|32] [s0|s1|s2]  a sampled clip on the SID (again: stop)\n");
+	       "     @digi [6581|8580] [16|22|32] [s0|s1|s2]  a sampled clip on the SID (again: stop)\n"
+	       "     @radio  web radio on the SID: the stations; @radio N plays one, @radio off\n");
 }
 
 static int days_in_month(int m, int y)
@@ -218,6 +220,11 @@ static void clock_command(const char *s)
 	if (!strncmp(s, "digi", 4) && (!s[4] || s[4] == ' ')) {
 		if (scene == SCENE_TUNES) printf("digi: not in SID TUNES (it has the SID)\n");
 		else digi_command(s[4] ? s + 5 : "");
+		return;
+	}
+	if (!strncmp(s, "radio", 5) && (!s[5] || s[5] == ' ')) {
+		if (scene == SCENE_TUNES) printf("radio: not in SID TUNES (it has the SID)\n");
+		else radio_command(s + 5);
 		return;
 	}
 	if (!strcmp(s, "sync")) {
@@ -437,6 +444,7 @@ int main(void)
 		}
 		/* A tune plays on behind the menu */
 		if (scene == SCENE_TUNES) tunes_update(menu_open ? (struct scope_input){0} : in);
+		radio_poll();
 		digi_update();
 		if (save_pending && !menu_open && (int32_t)(now - save_at) >= 0) {
 			settings_save();
