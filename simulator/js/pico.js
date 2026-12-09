@@ -303,8 +303,9 @@ addEventListener('pagehide', () => { if (port.writer) port.writer.write(new Uint
 // Keys to the Pico, as a terminal sends them
 const KEYS = { ArrowUp: '\x1b[A', ArrowDown: '\x1b[B', ArrowRight: '\x1b[C', ArrowLeft: '\x1b[D', Enter: '\r', Backspace: '\x7f', Tab: '\t' };
 addEventListener('keydown', e => {
-  if (e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;   // copy, reload, the controls
-  const k = KEYS[e.key] || (e.key.length === 1 ? e.key : null);
+  if (e.metaKey || e.ctrlKey || e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;   // copy, reload, the controls
+  // Option types characters on a Mac (German layout: @ is Option+L): those go, Option with other keys doesn't
+  const k = e.altKey ? (e.key.length === 1 ? e.key : null) : KEYS[e.key] || (e.key.length === 1 ? e.key : null);
   if (!k) return;
   e.preventDefault();
   if (port.p) send(k);
