@@ -1,6 +1,6 @@
 # Controller firmware (Pico 2 W)
 
-The clock's firmware: plain Pico SDK, C. So far it drives the circle generator's inputs (square waves, SYNC, LDAC, BLANK, mux, the DACs over SPI) from the shared display list ([../common/scope](../common/scope/README.md)), with the test pattern, the clock faces, the three games, SID TUNES and a menu, plays the clock's own sounds (the games' effects, BEAM RUNNER's theme, the Westminster chimes every quarter hour) as SID writes, checks its own output, gets the time over Wi-Fi (NTP), takes the ODROID-GO gamepad over Bluetooth LE ([../odroid-go-gamepad](../odroid-go-gamepad/README.md)) and shows its state on the Pico's LED. They are heard with the SID board, or on the Mac now (the viewer, below); the encoder for the menu comes later.
+The clock's firmware: plain Pico SDK, C. So far it drives the circle generator's inputs (square waves, SYNC, LDAC, BLANK, mux, the DACs over SPI) from the shared display list ([../common/scope](../common/scope/README.md)), with the test pattern, the clock faces, the three games, SID TUNES, a web radio and a menu, plays the clock's own sounds (the games' effects, BEAM RUNNER's theme, the Westminster chimes every quarter hour) as SID writes, checks its own output, gets the time over Wi-Fi (NTP), takes the ODROID-GO gamepad over Bluetooth LE ([../odroid-go-gamepad](../odroid-go-gamepad/README.md)) and shows its state on the Pico's LED. They are heard with the SID board, or on the Mac now (the viewer, below); the encoder for the menu comes later.
 
 ```sh
 make build                          # build/scope_clock.uf2 (sources env.sh: Pico SDK 2.3.1 from the external drive, ../README.md); prints flash and RAM in use
@@ -23,7 +23,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `t` `d` `a` | test pattern, digital clock (the start), analog clock |
 | `m` | the menu; in it the arrow keys (or `w` `s` `a` `d`) choose and change, enter or space picks, `q`, `m` or backspace close it |
 | `r` | burn-in drift off and on (stored) |
-| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES |
+| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO |
 | arrow keys left/right, space or up | play without the pad (each key holds for 150 ms; the terminal's auto-repeat keeps it held) |
 | `k` | self-check of the output, see below |
 | `s` | statistics now (otherwise every minute): shapes and orbits per list, lists and blocks so far, the slowest refill, late refills, the drift |
@@ -36,7 +36,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@digi [6581\|8580] [16\|22\|32] [s0\|s1\|s2]` | a sampled test clip on the SID (below); again: stop |
 | `@radio`, `@radio N [options]`, `@radio http://...`, `@radio off` | web radio on the SID (below): the stations, play one, stop |
 | `?` | help |
-| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES) |
+| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
 | Pad **Menu** or **Select** | the menu, see below |
 
@@ -94,7 +94,7 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | WI-FI | the state, read only (a network is stored over serial: `@wifi`) |
 | TEST PATTERN | show it |
 
-The shown scene (not the test pattern), 12 hours, the drift and the screen are stored in the settings (version 3; older ones are read and kept): when the menu closes, or 5 s after the last Start or key, so stepping through the scenes doesn't write the flash each time (every write darkens the beam for about 50 ms). After a restart the clock shows the same scene again. The encoder will drive the same menu: turning for up and down, pressing for OK.
+The shown scene (not the test pattern), 12 hours, the drift, the screen and the web radio's station are stored in the settings (version 4; older ones are read and kept): when the menu closes, or 5 s after the last Start or key, so stepping through the scenes doesn't write the flash each time (every write darkens the beam for about 50 ms). After a restart the clock shows the same scene again. The encoder will drive the same menu: turning for up and down, pressing for OK.
 
 ![The menu](docs/menu.png)
 
@@ -110,7 +110,7 @@ The three games from [../common/scope](../common/scope/README.md) run as scenes:
 
 Plays `.sid` files with the shared C64 emulator ([../common/c64](../common/c64/README.md)) on the SID board's bus and shows the clock's Sound scene with them: per voice the waveform, note and envelope, the filter, and a digi's samples. Left/right (pad or arrow keys) pick the tune, fire the next song in it. The tunes come in a random order, new each time the scene starts (left goes back to the one before); the log shows the place in that order, "tune 5/99". The picture needs no SID board: it comes from the register writes and an envelope model ([../common/sound/sid_env.c](../common/sound/sid_env.c)).
 
-**Tunes:** put `.sid` files in `tunes/` here (it stays out of git: HVSC tunes belong to their composers) and run `make tunes`. [tools/pack_tunes.py](tools/pack_tunes.py) packs them, in name order, into one block that picotool writes at 2 MB in the flash; the firmware reads them there in place. Up to 2,080,768 bytes (to the settings' sector), so the firmware must stay below 2 MB (now 0.6 MB). `make tunes` replaces the tunes there; `make flash` leaves them alone. With none, the scene says "NO TUNES: MAKE TUNES".
+**Tunes:** put `.sid` files in `tunes/` here (it stays out of git: HVSC tunes belong to their composers) and run `make tunes`. [tools/pack_tunes.py](tools/pack_tunes.py) packs them, in name order, into one block that picotool writes at 2 MB in the flash; the firmware reads them there in place. Up to 2,080,768 bytes (to the settings' sector), so the firmware must stay below 2 MB (now 1.2 MB, with the `@digi` clip). `make tunes` replaces the tunes there; `make flash` leaves them alone. With none, the scene says "NO TUNES: MAKE TUNES".
 
 **Random tunes:** `make random-tunes` ([tools/random_tunes.py](tools/random_tunes.py)) picks 20 tunes at random from the High Voltage SID Collection, downloads them from a mirror ([hafnium.prg.dtu.dk](https://hafnium.prg.dtu.dk/HVSC/C64Music/); `HVSC_MIRROR=...` for another) into `tunes/random/` (replacing the last ones), keeps only those the simulator's copy of the C64 emulator plays ([sid-check.js](../../simulator/tools/sid-check.js): not silent, not stuck; a warning such as "loads below $07E8" doesn't count), and runs `make tunes`: they join the ones in `tunes/` itself. `N=40` for more, `FROM=GAMES`, `DEMOS` or `ALL` instead of `MUSICIANS`. HVSC has no API: the list of every tune (`DOCUMENTS/Songlengths.md5`, 52,327 tunes, kept in `tunes/` after the first run) gives the paths. Each run brings a new set.
 
@@ -131,11 +131,14 @@ The first step towards web radio: the SID plays sampled sound, one write to `$D4
 
 ## Web radio (@radio)
 
+**WEB RADIO** is a scene, after SID TUNES (Start on the pad, or the menu): it plays the station last chosen (kept in the settings) as soon as Wi-Fi is up. Left/right on the pad change the station, fire stops and plays. The picture ([../common/scope/radio.c](../common/scope/README.md)): the station, the song from the stream (artist and title), the waveform and the spectrum of what was just played, the station's number between two arrows, or what the radio is doing (connecting, buffering with a bar, no Wi-Fi). In the viewer the picture waits for the sound, as in SID TUNES.
+
 `@radio` lists the stations (80s80s and 90s90s channels, MP3 at 128 kbit/s; the list is in [src/radio.c](src/radio.c)); `@radio 2` plays the second, `@radio http://...` any MP3 stream over plain HTTP, `@radio off` stops (so do `@digi` and SID TUNES). The `@digi` options can follow: `@radio 2 16 s1`. It needs Wi-Fi (`@wifi`).
 
 - **Network:** lwIP's raw TCP in the CYW43 driver's background context, HTTP/1.0, redirects followed (the stations' short addresses send on to their stream servers, with a session key: keep the short ones). After a lost connection it connects again in 3 s.
 - **Buffer:** 64 KB, 4 s at 128 kbit/s: the C64 emulator's RAM, idle while the radio plays. TCP data is acknowledged only while the ring has room for a whole window more, so the station sends no faster than the ring empties. Playback starts at 1 s of stream; when it runs dry the SID is silent until 1 s is back.
 - **Sound:** [minimp3](third_party/minimp3/README.md) decodes a frame at a time in the main loop, mixed to mono, through a compressor (instant attack, about 0.5 s release: loud and even, as the few levels want it), resampled to the write rate (linear), then the digi encoder as for `@digi`.
+- **Song:** the stream's ICY metadata (`icy-metaint`): taken out before the ring, `StreamTitle` as the title (Latin-1 made UTF-8), and a `radio: now ...` line in the log when it changes.
 - **Status:** every 10 s a line: the state, the bitrate, the buffer, how much of core 0 the decoding takes, underruns.
 
 ## Time

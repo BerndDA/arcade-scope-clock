@@ -7,7 +7,7 @@
 #include "timesync.h"
 
 const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "analog clock",
-                                              "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES"};
+                                              "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO"};
 
 enum kind { SCENE, HOUR, MINUTE, DAY, MONTH, YEAR, H12, DRIFT, SCREEN, WIFI };
 struct item {
@@ -22,6 +22,7 @@ static const struct item items[] = {
 	{"BEAM RUNNER", SCENE, SCENE_RUNNER},
 	{"RING DIVER", SCENE, SCENE_RING_DIVER},
 	{"SID TUNES", SCENE, SCENE_TUNES},
+	{"WEB RADIO", SCENE, SCENE_RADIO},
 	{"HOUR", HOUR, 0},
 	{"MINUTE", MINUTE, 0},
 	{"DAY", DAY, 0},

@@ -14,6 +14,14 @@
  * addresses send on to their stream servers). Playback starts at 1 s of
  * stream in the ring; when it runs dry the SID is silent until 1 s is back.
  * After a lost connection it connects again (the short address) in 3 s.
+ *
+ * The song's title comes in the stream itself (ICY metadata): every
+ * icy-metaint bytes of audio a length byte, then StreamTitle='...';. It is
+ * taken out before the ring. Some stations send Latin-1: made UTF-8.
+ *
+ * The WEB RADIO scene (radio_enter ... radio_draw) plays the station in the
+ * settings, left/right change it, fire stops and plays; its picture is
+ * common/scope/radio.c, from the samples just played.
  */
 #include "radio.h"
 
@@ -28,6 +36,7 @@
 #include "lwip/tcp.h"
 #include "pico/cyw43_arch.h"
 #include "pico/stdlib.h"
+#include "settings.h"
 #include "timesync.h"
 
 #define MINIMP3_ONLY_MP3
@@ -67,6 +76,12 @@ static char hline[URL_MAX + 32];   /* a header line */
 static int hlen, http_code;
 static bool hfirst;
 static char location[URL_MAX];
+/* ICY metadata (lwIP context; the title read under the lwIP lock) */
+static uint32_t meta_int, audio_left, meta_left;
+static char meta[256];
+static uint32_t meta_len;
+static char title[128];
+static volatile uint32_t title_seq;
 
 static uint8_t *ring;   /* the C64 emulator's RAM, from c64_reset() */
 static volatile uint32_t r_in, r_out;   /* bytes in, bytes out, counting on */
@@ -84,7 +99,12 @@ static int kbps;
 static bool playing;    /* false while (re)buffering */
 static float env = 0.1f;   /* the compressor's level */
 static struct digi_opts opts;
-static int station = -1;
+static int station = -1;   /* the list's, while it plays; -1 for an address or nothing */
+/* The scene */
+static bool in_scene, paused;
+static float vis[512];      /* the samples just played, for the picture */
+static uint32_t vis_at;
+static uint32_t title_said;
 /* Statistics since the last status line */
 static uint32_t dec_us, dec_frames, underruns, status_at;
 
@@ -156,6 +176,8 @@ static void header_line(void)
 		http_code = sp ? atoi(sp + 1) : 0;
 		hfirst = false;
 		location[0] = 0;
+	} else if (!strncasecmp(hline, "icy-metaint:", 12)) {
+		meta_int = (uint32_t)atoi(hline + 12);
 	} else if (!strncasecmp(hline, "location:", 9)) {
 		const char *v = hline + 9;
 		while (*v == ' ') v++;
@@ -171,6 +193,8 @@ static bool headers_done(void)
 {
 	if (http_code == 200) {
 		st = BODY;
+		audio_left = meta_int;
+		meta_left = 0;
 		return true;
 	}
 	if ((http_code == 301 || http_code == 302 || http_code == 303 || http_code == 307) && location[0]) {
@@ -187,6 +211,83 @@ static bool headers_done(void)
 	snprintf(why, sizeof why, "the station answered %d", http_code);
 	retry_later(why);
 	return false;
+}
+
+/* Audio into the ring */
+static void put(const uint8_t *b, uint32_t m)
+{
+	uint32_t room = RING_SIZE - ring_used();
+	if (m > room) m = room;   /* can't happen with the window kept small enough */
+	uint32_t at = r_in % RING_SIZE, first = RING_SIZE - at < m ? RING_SIZE - at : m;
+	memcpy(ring + at, b, first);
+	memcpy(ring, b + first, m - first);
+	r_in += m;
+}
+
+/* StreamTitle='...'; into title, as UTF-8 */
+static void meta_done(void)
+{
+	meta[meta_len < sizeof meta ? meta_len : sizeof meta - 1] = 0;
+	const char *t = strstr(meta, "StreamTitle='");
+	if (!t) return;
+	t += 13;
+	const char *e = strstr(t, "';");
+	size_t n = e ? (size_t)(e - t) : strlen(t);
+	/* Valid UTF-8? Otherwise Latin-1 */
+	bool utf8 = true;
+	for (size_t i = 0; i < n && utf8; i++) {
+		uint8_t c = (uint8_t)t[i];
+		int more = c < 0x80 ? 0 : (c & 0xE0) == 0xC0 ? 1 : (c & 0xF0) == 0xE0 ? 2 : (c & 0xF8) == 0xF0 ? 3 : -1;
+		if (more < 0) utf8 = false;
+		for (int j = 1; j <= more && utf8; j++) utf8 = i + (size_t)j < n && ((uint8_t)t[i + (size_t)j] & 0xC0) == 0x80;
+		if (more > 0) i += (size_t)more;
+	}
+	size_t o = 0;
+	for (size_t i = 0; i < n && o + 3 < sizeof title; i++) {
+		uint8_t c = (uint8_t)t[i];
+		if (utf8 || c < 0x80) {
+			title[o++] = (char)c;
+		} else {
+			title[o++] = (char)(0xC0 | c >> 6);
+			title[o++] = (char)(0x80 | (c & 0x3F));
+		}
+	}
+	title[o] = 0;
+	title_seq++;
+}
+
+/* Stream bytes: audio, with the metadata taken out */
+static void body(const uint8_t *b, uint32_t n)
+{
+	while (n) {
+		if (!meta_int) {
+			put(b, n);
+			return;
+		}
+		if (meta_left) {
+			uint32_t m = meta_left < n ? meta_left : n;
+			for (uint32_t i = 0; i < m; i++)
+				if (meta_len < sizeof meta - 1) meta[meta_len++] = (char)b[i];
+			meta_left -= m;
+			b += m;
+			n -= m;
+			if (!meta_left) {
+				meta_done();
+				audio_left = meta_int;
+			}
+		} else if (!audio_left) {   /* the length byte */
+			meta_left = 16u * *b++;
+			n--;
+			meta_len = 0;
+			if (!meta_left) audio_left = meta_int;
+		} else {
+			uint32_t m = audio_left < n ? audio_left : n;
+			put(b, m);
+			audio_left -= m;
+			b += m;
+			n -= m;
+		}
+	}
 }
 
 static err_t recv_ret(struct tcp_pcb *tpcb) { return aborted == tpcb ? ERR_ABRT : ERR_OK; }
@@ -223,14 +324,7 @@ static err_t on_recv(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err)
 				hline[hlen++] = c;
 			}
 		}
-		if (st == BODY && k < n) {
-			uint32_t room = RING_SIZE - ring_used(), m = n - k;
-			if (m > room) m = room;   /* can't happen with the window kept small enough */
-			uint32_t at = r_in % RING_SIZE, first = RING_SIZE - at < m ? RING_SIZE - at : m;
-			memcpy(ring + at, b + k, first);
-			memcpy(ring, b + k + first, m - first);
-			r_in += m;
-		}
+		if (st == BODY && k < n) body(b + k, (uint32_t)(n - k));
 	}
 	unacked += p->tot_len;
 	pbuf_free(p);
@@ -258,11 +352,12 @@ static err_t on_connected(void *arg, struct tcp_pcb *tpcb, err_t err)
 	char req[URL_MAX + 256];
 	int n = snprintf(req, sizeof req,
 	                 "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: ScopeClock/1.0\r\nAccept: */*\r\n"
-	                 "Icy-MetaData: 0\r\nConnection: close\r\n\r\n", path, host);
+	                 "Icy-MetaData: 1\r\nConnection: close\r\n\r\n", path, host);
 	st = HEADERS;
 	hlen = 0;
 	hfirst = true;
 	http_code = 0;
+	meta_int = 0;
 	tcp_write(tpcb, req, (u16_t)n, TCP_WRITE_FLAG_COPY);
 	tcp_output(tpcb);
 	return ERR_OK;
@@ -375,6 +470,7 @@ static int radio_read(float *buf, int max, uint32_t *out_hz)
 	}
 	int n = m_n - m_at < max ? m_n - m_at : max;
 	memcpy(buf, mono + m_at, (size_t)n * sizeof *buf);
+	for (int k = 0; k < n; k++) vis[vis_at++ % 512] = buf[k];
 	m_at += n;
 	*out_hz = hz;
 	return n;
@@ -404,6 +500,36 @@ static void list(void)
 	if (st != OFF) printf("radio: %s, %s\n", st_name[st], url);
 }
 
+/* Play an address (idx: its place in the list, or -1); false without Wi-Fi */
+static bool play(int idx, const char *u)
+{
+	if (strcmp(timesync_state(), "CONNECTED")) return false;
+	digi_stop();   /* calls on_digi_stop if the radio played */
+	station = idx;
+	ring = c64_reset();   /* borrowed: SID TUNES isn't on (main.c refuses @radio there) */
+	snprintf(start_url, sizeof start_url, "%s", u);
+	snprintf(url, sizeof url, "%s", u);
+	r_in = r_out = 0;
+	in_len = m_n = m_at = 0;
+	playing = false;
+	env = 0.1f;
+	mp3dec_init(&dec);
+	dec_us = dec_frames = underruns = 0;
+	status_at = ms_now() + STATUS_MS;
+	redirects = 0;
+	memset(vis, 0, sizeof vis);
+	cyw43_arch_lwip_begin();
+	title[0] = 0;
+	title_said = ++title_seq;
+	start();
+	cyw43_arch_lwip_end();
+	if (st == OFF) return true;
+	digi_play(radio_read, &opts, on_digi_stop);
+	printf("radio: %s at %lu Hz, %s, noise shaping %d\n", idx >= 0 ? stations[idx].name : u,
+	       (unsigned long)opts.rate, opts.chip->name, opts.order);
+	return true;
+}
+
 void radio_command(const char *args)
 {
 	while (*args == ' ') args++;
@@ -413,6 +539,7 @@ void radio_command(const char *args)
 	}
 	if (!strcmp(args, "off")) {
 		if (st == OFF && !digi_playing()) printf("radio: off\n");
+		if (in_scene) paused = true;   /* or the scene starts it again */
 		digi_stop();
 		return;
 	}
@@ -426,48 +553,108 @@ void radio_command(const char *args)
 		list();
 		return;
 	}
-	int n = atoi(what);
-	const char *u = n >= 1 && n <= NSTATIONS ? stations[n - 1].url : what;
+	int n = atoi(what), idx = n >= 1 && n <= NSTATIONS ? n - 1 : -1;
+	const char *u = idx >= 0 ? stations[idx].url : what;
 	if (strncmp(u, "http://", 7)) {
 		list();
 		return;
 	}
-	if (strcmp(timesync_state(), "CONNECTED")) {
-		printf("radio: no Wi-Fi (%s; @wifi)\n", timesync_state());
-		return;
-	}
+	if (in_scene && idx >= 0) settings.station = (uint8_t)idx;   /* main.c saves it */
+	paused = false;
+	if (!play(idx, u)) printf("radio: no Wi-Fi (%s; @wifi)\n", timesync_state());
+}
 
-	digi_stop();   /* calls on_digi_stop if the radio played */
-	station = n >= 1 && n <= NSTATIONS ? n - 1 : -1;
-	ring = c64_reset();   /* borrowed: SID TUNES isn't on (main.c refuses @radio there) */
-	snprintf(start_url, sizeof start_url, "%s", u);
-	snprintf(url, sizeof url, "%s", u);
-	r_in = r_out = 0;
-	in_len = m_n = m_at = 0;
-	playing = false;
-	env = 0.1f;
-	mp3dec_init(&dec);
-	dec_us = dec_frames = underruns = 0;
-	status_at = ms_now() + STATUS_MS;
-	redirects = 0;
+/* ---- The scene */
+
+static int scene_station(void) { return settings.station < NSTATIONS ? settings.station : 0; }
+
+void radio_enter(void)
+{
+	in_scene = true;
+	paused = false;
+	digi_opts_parse(&opts, "");   /* the defaults */
+}
+
+void radio_leave(void)
+{
+	in_scene = false;
+	digi_stop();
+}
+
+bool radio_update(struct scope_input in)
+{
+	static struct scope_input prev;
+	int n = scene_station();
+	bool changed = false;
+
+	if (in.left && !prev.left) n = (n + NSTATIONS - 1) % NSTATIONS;
+	if (in.right && !prev.right) n = (n + 1) % NSTATIONS;
+	if (n != scene_station()) {
+		settings.station = (uint8_t)n;
+		changed = true;
+		paused = false;
+		digi_stop();   /* radio_poll starts the new one */
+	}
+	if (in.fire && !prev.fire) {
+		paused = !paused;
+		if (paused) digi_stop();
+	}
+	prev = in;
+	return changed;
+}
+
+void radio_draw(struct scope_dl *dl, float dt)
+{
+	static struct scope_radio r;
+	int idx = station >= 0 ? station : scene_station();
+	const char *w = timesync_state();
+
+	memset(&r, 0, sizeof r);
+	snprintf(r.station, sizeof r.station, "%.39s", st != OFF && station < 0 ? host : stations[idx].name);
 	cyw43_arch_lwip_begin();
-	start();
+	snprintf(r.title, sizeof r.title, "%s", title);
 	cyw43_arch_lwip_end();
-	if (st == OFF) return;
-	digi_play(radio_read, &opts, on_digi_stop);
-	printf("radio: %s at %lu Hz, %s, noise shaping %d (@radio off stops)\n", station >= 0 ? stations[station].name : u,
-	       (unsigned long)opts.rate, opts.chip->name, opts.order);
+	r.progress = -1.0f;
+	r.index = idx + 1;
+	r.count = NSTATIONS;
+	if (paused) snprintf(r.state, sizeof r.state, "STOPPED: FIRE PLAYS");
+	else if (strcmp(w, "CONNECTED")) snprintf(r.state, sizeof r.state, strcmp(w, "OFF") ? "WI-FI %s" : "NO WI-FI: @WIFI", w);
+	else if (st == DNS || st == CONNECT || st == HEADERS || st == OFF) snprintf(r.state, sizeof r.state, "CONNECTING");
+	else if (st == RETRY) snprintf(r.state, sizeof r.state, "LOST: TRYING AGAIN");
+	else if (!playing) {
+		snprintf(r.state, sizeof r.state, "BUFFERING");
+		r.progress = (float)ring_used() / ((float)PREBUF_S * 16000.0f);
+	}
+	if (st == BODY && playing) {
+		r.n = 512;
+		for (int k = 0; k < 512; k++) r.wave[k] = vis[(vis_at + (uint32_t)k) % 512];
+		r.rate = (float)hz;
+	}
+	scope_scene_radio(dl, &r, dt);
 }
 
 void radio_poll(void)
 {
-	if (st == OFF) return;
 	uint32_t now = ms_now();
 
+	/* The scene plays its station whenever it can: at the start, after Wi-Fi came, after a change */
+	if (in_scene && !paused && st == OFF && !digi_playing()) {
+		int idx = scene_station();
+		play(idx, stations[idx].url);
+	}
+	if (st == OFF) return;
 	if (st == RETRY && (int32_t)(now - retry_at) >= 0) {
 		cyw43_arch_lwip_begin();
 		if (st == RETRY) start();
 		cyw43_arch_lwip_end();
+	}
+	if (title_seq != title_said) {
+		char t[sizeof title];
+		cyw43_arch_lwip_begin();
+		snprintf(t, sizeof t, "%s", title);
+		title_said = title_seq;
+		cyw43_arch_lwip_end();
+		if (t[0]) printf("radio: now %s\n", t);
 	}
 	if ((int32_t)(now - status_at) >= 0) {
 		uint32_t span = STATUS_MS + now - status_at;

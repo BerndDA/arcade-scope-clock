@@ -17,6 +17,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #define SCOPE_ORBIT_HZ         31250
@@ -72,6 +73,9 @@ void scope_line(struct scope_dl *dl, float x1, float y1, float x2, float y2);
 /* UTF-8 text, centred on x, y; h is the cap height */
 void scope_text(struct scope_dl *dl, const char *s, float x, float y, float h);
 float scope_text_width(const char *s, float h);
+/* Only the characters the font can draw (others as a space), runs of spaces
+ * as one, trimmed, at most max characters (sound.c) */
+void scope_text_clean(char *out, size_t size, const char *s, int max);
 /* One glyph with its cell's origin (baseline, left) at x0, y0; s = half the cap height */
 void scope_glyph(struct scope_dl *dl, uint32_t cp, float x0, float y0, float s);
 
@@ -123,6 +127,21 @@ struct scope_sound {
 
 /* dt: time since the last frame (the spectrum bars fall at 1.6 per second) */
 void scope_scene_sound(struct scope_dl *dl, const struct scope_sound *snd, float dt);
+
+/* Web radio (radio.c): the station, the song (the stream's "Artist - Title"
+ * in two lines), the sound's waveform and spectrum from its samples, and the
+ * station's number between two arrows */
+struct scope_radio {
+	char station[40];       /* UTF-8 */
+	char title[128];        /* what plays, UTF-8; may be empty */
+	char state[40];         /* empty while it plays; else "CONNECTING", "NO WI-FI: @WIFI", ... */
+	float progress;         /* 0..1: a bar under the state (buffering), or < 0 for none */
+	int index, count;       /* station index of count, from 1 */
+	int n;                  /* samples in wave[], the latest first-to-last */
+	float wave[512];        /* -1..1 */
+	float rate;             /* their rate in Hz */
+};
+void scope_scene_radio(struct scope_dl *dl, const struct scope_radio *r, float dt);
 
 /* A menu page (menu.c): the title, up to 9 lines at a time (the list scrolls
  * to keep sel in view; *top, kept by the caller, is the first line shown),

@@ -85,8 +85,8 @@ static float harmonic(uint8_t c, int n, float pw)
 	return a;
 }
 
-/* Characters the font can draw, runs of spaces as one, trimmed, at most max characters */
-static void clean_text(char *out, size_t size, const char *s, int max)
+/* See scope.h */
+void scope_text_clean(char *out, size_t size, const char *s, int max)
 {
 	size_t o = 0;
 	int n = 0;
@@ -150,9 +150,9 @@ void scope_scene_sound(struct scope_dl *dl, const struct scope_sound *snd, float
 	float vol = (float)(r[0x18] & 15) / 15.0f;
 	char txt[80];
 	if (snd->mode == SCOPE_SND_TUNE) {
-		clean_text(txt, sizeof txt, snd->name, 22);
+		scope_text_clean(txt, sizeof txt, snd->name, 22);
 		scope_text(dl, txt, 0.0f, 0.9f, 0.08f);
-		clean_text(txt, sizeof txt, snd->author, 26);
+		scope_text_clean(txt, sizeof txt, snd->author, 26);
 		scope_text(dl, txt, 0.0f, 0.78f, 0.06f);
 	} else {
 		scope_text(dl, snd->mode == SCOPE_SND_DRIVER ? "CLOCK SOUND DRIVER" : "SID IDLE", 0.0f, 0.86f, 0.09f);

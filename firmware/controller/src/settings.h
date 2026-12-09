@@ -1,7 +1,8 @@
 /*
  * Settings in one flash sector (4 KB, below BTstack's), with a checksum: the
  * Wi-Fi network, the time zone, the scene at start, the digital face's 12
- * hours, the burn-in drift and the screen (the round tube or a scope). Writing pauses the output for
+ * hours, the burn-in drift, the screen (the round tube or a scope) and the
+ * web radio's station. Writing pauses the output for
  * about 50 ms (flash_safe_execute, see beam.c): the flash can't be read
  * while it is written.
  */
@@ -22,6 +23,8 @@ struct settings {
 	bool drift;      /* burn-in drift */
 	/* version 3 */
 	bool round;      /* the round tube: the picture is cut at its edge (SCOPE_TUBE_R); off for a scope */
+	/* version 4 */
+	uint8_t station; /* the web radio's, from 0 (radio.c's list) */
 };
 
 extern struct settings settings;

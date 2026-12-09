@@ -16,6 +16,7 @@ Single-precision float, because the RP2350 has an FPU for float only (double is 
 | [dlist.c](dlist.c) | Display list: shapes to DAC codes (DAC8812 sizes, MCP4922 centre, mux, octant mask, repeats); the font (with the German and French accented letters built from a base letter and an accent); UTF-8; a small PRNG |
 | [clock.c](clock.c) | The digital and the analog face, the test pattern |
 | [sound.c](sound.c) | The Sound scene: the SID's voices, waveform and spectrum, drawn from the registers the firmware wrote and an envelope model |
+| [radio.c](radio.c) | The web radio's scene: station, song (artist and title in two lines), waveform and spectrum of the samples just played, the station's number or what the radio does (a bar while it buffers) |
 | [menu.c](menu.c) | A menu page: title, a scrolling list of lines with values, the cursor (the look of the ESP32 XY game's menu); the lines and what they do are the firmware's |
 | [game.h](game.h), [sfx.c](sfx.c) | What the games share: the input (left, right, fire) and the queue of sound effects for the SID driver |
 | [core_guard.c](core_guard.c) | CORE GUARD: a turret circles the core and shoots the rocks that fall in; eight shield segments |

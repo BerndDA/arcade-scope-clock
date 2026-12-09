@@ -34,7 +34,7 @@
 bool viewer_key(int c);
 bool viewer_on(void);
 
-/* A frame's flag: SID TUNES on screen, no game or menu to answer. The page
+/* A frame's flag: SID TUNES or the web radio on screen, no game or menu to answer. The page
  * then shows the picture as late as it plays the sound, so the two match;
  * otherwise as soon as it comes, so a game doesn't lag behind the pad. */
 #define VIEWER_TUNES 0x01

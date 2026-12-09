@@ -1,5 +1,5 @@
 /*
- * The menu on the scope: a clock face, a game, SID TUNES or the test pattern; the time
+ * The menu on the scope: a clock face, a game, SID TUNES, the web radio or the test pattern; the time
  * and date by hand; the digital face's 12 hours; the burn-in drift; the
  * Wi-Fi state. Up/down choose a line, left/right change a value, OK picks
  * (on a value it steps forward, so one button does it all), BACK closes.
@@ -11,7 +11,7 @@
 
 /* Stored in the settings by number: new ones go last */
 enum scene { SCENE_TEST, SCENE_DIGITAL, SCENE_ANALOG, SCENE_CORE_GUARD, SCENE_RUNNER, SCENE_RING_DIVER, SCENE_TUNES,
-             SCENE_COUNT };
+             SCENE_RADIO, SCENE_COUNT };
 extern const char *const scene_names[SCENE_COUNT];
 
 enum menu_key { MENU_UP, MENU_DOWN, MENU_LEFT, MENU_RIGHT, MENU_OK, MENU_BACK };

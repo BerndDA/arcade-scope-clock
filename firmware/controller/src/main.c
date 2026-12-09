@@ -58,6 +58,7 @@ static void save_later(void)
  * (not the test pattern). */
 static void set_scene(enum scene s, bool attract)
 {
+	if (scene == SCENE_RADIO && s != SCENE_RADIO) radio_leave();
 	if (scene == SCENE_TUNES && s != SCENE_TUNES) {
 		tunes_leave();
 		sound_resume();
@@ -67,6 +68,7 @@ static void set_scene(enum scene s, bool attract)
 		sound_pause();
 		tunes_enter();
 	}
+	if (s == SCENE_RADIO && scene != SCENE_RADIO) radio_enter();
 	scene = s;
 	if (s == SCENE_CORE_GUARD) core_guard_reset(attract);
 	else if (s == SCENE_RUNNER) runner_reset(attract);
@@ -224,7 +226,11 @@ static void clock_command(const char *s)
 	}
 	if (!strncmp(s, "radio", 5) && (!s[5] || s[5] == ' ')) {
 		if (scene == SCENE_TUNES) printf("radio: not in SID TUNES (it has the SID)\n");
-		else radio_command(s + 5);
+		else {
+			uint8_t was = settings.station;
+			radio_command(s + 5);
+			if (settings.station != was) save_later();
+		}
 		return;
 	}
 	if (!strcmp(s, "sync")) {
@@ -444,6 +450,7 @@ int main(void)
 		}
 		/* A tune plays on behind the menu */
 		if (scene == SCENE_TUNES) tunes_update(menu_open ? (struct scope_input){0} : in);
+		if (scene == SCENE_RADIO && radio_update(menu_open ? (struct scope_input){0} : in)) save_later();
 		radio_poll();
 		digi_update();
 		if (save_pending && !menu_open && (int32_t)(now - save_at) >= 0) {
@@ -469,11 +476,12 @@ int main(void)
 		else if (scene == SCENE_CORE_GUARD) core_guard_draw(dl);
 		else if (scene == SCENE_RUNNER) runner_draw(dl);
 		else if (scene == SCENE_RING_DIVER) ring_diver_draw(dl);
+		else if (scene == SCENE_RADIO) radio_draw(dl, dt);
 		else tunes_draw(dl, dt);
 		last_n = dl->n;
 		last_orbits = scope_dl_orbits(dl);
 		beam_frame_publish(dl);
-		viewer_frame(dl, scene == SCENE_TUNES && !menu_open ? VIEWER_TUNES : 0);
+		viewer_frame(dl, (scene == SCENE_TUNES || scene == SCENE_RADIO) && !menu_open ? VIEWER_TUNES : 0);
 
 		if (stat_now || now - stat_t >= 60000) {
 			struct beam_stats st;
