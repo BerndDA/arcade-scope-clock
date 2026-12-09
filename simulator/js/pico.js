@@ -130,7 +130,36 @@ $('resetBeam').onclick = () => { for (const [k, v] of Object.entries(BEAM_DEFAUL
 // The packets (viewer.h): 0xFE 'V' type, then escaped (0xFD n for 0xFD + n): len(u16) payload sum(u8)
 // ---------------------------------------------------------------------------
 const stat = { frames: 0, bytes: 0, sid: 0, bad: 0 };
-let frame = null;   // the latest display list: { items, orbits, frameS }
+let frame = null;   // the display list drawn: { items, orbits, frameS, t (Pico µs), tunes }
+
+// SID TUNES (the frame's flag): the picture waits as long as the sound, so the two match. A game or
+// the menu shows each frame as it comes: the pad must not lag. Each frame is due at its Pico time on
+// the page's clock (earliest arrival of the last 3 s, as the worklet does it for the sound) plus that
+// delay; the delay grows at half speed (no frozen picture) and drops at once (the pad answers).
+const pic = { q: [], xs: [], tUn: 0, lastT: undefined, delay: 0, want: 0 };
+const soundLagMs = () => soundOn() && audio.lat ? audio.lat / 1000 + (audio.ctx.baseLatency + (audio.ctx.outputLatency || 0)) * 1000 : 0;
+function frameIn(f) {
+  const step = pic.lastT === undefined ? 0 : (f.t - pic.lastT) | 0;
+  if (pic.lastT === undefined || Math.abs(step) > 2e6) { pic.tUn = f.t; pic.xs = []; pic.q = []; }   // a new start
+  else pic.tUn += step;
+  pic.lastT = f.t;
+  f.at = pic.tUn / 1000;   // Pico ms, unwrapped
+  pic.xs.push(performance.now() - f.at);
+  if (pic.xs.length > 150) pic.xs.shift();
+  pic.want = f.tunes ? soundLagMs() : 0;
+  pic.q.push(f);
+  if (pic.q.length > 100) pic.q.shift();   // 2 s: more than the sound ever waits
+}
+function frameNow(now, dt) {
+  if (pic.want < pic.delay) pic.delay = pic.want;
+  else pic.delay = Math.min(pic.want, pic.delay + dt * 500);
+  if (!pic.q.length) return;
+  if (pic.delay <= 0) { frame = pic.q[pic.q.length - 1]; pic.q = []; return; }
+  const due = now - Math.min(...pic.xs) - pic.delay;   // Pico ms whose frame shows now
+  let i = -1;
+  while (i + 1 < pic.q.length && pic.q[i + 1].at <= due) i++;
+  if (i >= 0) { frame = pic.q[i]; pic.q.splice(0, i + 1); }
+}
 
 function onFrame(v, len) {
   const n = v.getUint16(4, true), orbits = v.getUint16(6, true), items = [];
@@ -140,8 +169,9 @@ function onFrame(v, len) {
     items.push({ mux: v.getUint8(o + 8), mask: v.getUint8(o + 9), orbits: v.getUint8(o + 10), pathLen: v.getFloat32(o + 12, true),
       sx, sy, px, py, ax: sizeVal(sx), ay: sizeVal(sy), cx: posVal(px), cy: posVal(py) });
   }
-  frame = { items, orbits, frameS: Math.max(FRAME_S, orbits * ORBIT_S) };
-  sidCmd({ cmd: 'streamClock', now: v.getUint32(0, true) });   // the sound's timing follows every frame
+  const t = v.getUint32(0, true), tunes = 8 + n * 16 < len && (v.getUint8(8 + n * 16) & 1) === 1;   // flags: older firmware sends none
+  frameIn({ items, orbits, frameS: Math.max(FRAME_S, orbits * ORBIT_S), t, tunes });
+  sidCmd({ cmd: 'streamClock', now: t });   // the sound's timing follows every frame
   stat.frames++;
   return true;
 }
@@ -257,7 +287,7 @@ async function disconnect() {
   closed();
 }
 function closed() {
-  port.p = null; port.writer = null; frame = null; buf = new Uint8Array(0);
+  port.p = null; port.writer = null; frame = null; pic.q = []; pic.lastT = undefined; buf = new Uint8Array(0);
   sidCmd({ cmd: 'stop' });
   connectBtn.textContent = 'Connect to the Pico'; connectBtn.classList.remove('on');
   note('disconnected');
@@ -289,6 +319,7 @@ function draw(now) {
   imp.quad = S.quad * Math.PI / 180; imp.dxy = S.dxy * Math.PI / 180;
   imp.h3 = Math.pow(10, S.h3db / 20); imp.beta = S.blank * Math.PI / 180; imp.leak = S.leak;
   segCount = 0;
+  frameNow(now, dt);
   const decay = Math.exp(-dt / S.persist), G = S.bright * .033 * view.unit * (S.focus * view.unit / 250);
   if (frame) {
     const scale = (1 - decay) / frame.frameS;
@@ -306,7 +337,8 @@ function draw(now) {
     statsEl.textContent = port.p
       ? `${(stat.frames / s).toFixed(0)} frames/s · ${frame ? frame.items.length : 0} shapes, ${frame ? frame.orbits : 0} orbits · ` +
         `${(stat.sid / s).toFixed(0)} SID writes/s · ${(stat.bytes / s / 1024).toFixed(0)} KB/s` +
-        (soundOn() && audio.lat ? ` · sound ${Math.round(audio.lat / 1000 + (audio.ctx.baseLatency + (audio.ctx.outputLatency || 0)) * 1000)} ms after the picture` : '') +
+        (!soundLagMs() ? '' : frame && frame.tunes ? ` · picture held back ${Math.round(pic.delay)} ms to the sound (SID TUNES)`
+          : ` · sound ${Math.round(soundLagMs())} ms after the picture`) +
         (stat.bad ? ` · ${stat.bad} bad packets` : '')
       : 'not connected';
     stat.frames = stat.bytes = stat.sid = 0;

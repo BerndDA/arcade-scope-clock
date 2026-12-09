@@ -14,7 +14,9 @@
  * Escaped: the bytes 0xFD, 0xFE, 0xFF as 0xFD followed by 0, 1, 2. So 0xFE
  * only ever starts a packet (log text is ASCII), and no 0xFF is sent at all.
  *
- *   'F' a frame:   t_us(u32) n(u16) orbits(u16) then n struct scope_orbit (16 bytes)
+ *   'F' a frame:   t_us(u32) n(u16) orbits(u16) then n struct scope_orbit (16 bytes),
+ *                  then flags(u8): bit 0 VIEWER_TUNES (a page that reads no flags
+ *                  ignores the byte; firmware that sends none means 0)
  *   'S' SID writes: t_us(u32) clock_hz(u32) n(u16) then n x (due_us u32, reg u8, val u8)
  *   'R' SID reset (a new tune, or the tune stopped; when turned on, followed
  *       by the 25 registers as they are)
@@ -32,9 +34,14 @@
 bool viewer_key(int c);
 bool viewer_on(void);
 
-/* From the main loop, once a frame: the display list, then the SID writes
- * collected since the last frame */
-void viewer_frame(const struct scope_dl *dl);
+/* A frame's flag: SID TUNES on screen, no game or menu to answer. The page
+ * then shows the picture as late as it plays the sound, so the two match;
+ * otherwise as soon as it comes, so a game doesn't lag behind the pad. */
+#define VIEWER_TUNES 0x01
+
+/* From the main loop, once a frame: the display list with its flags, then
+ * the SID writes collected since the last frame */
+void viewer_frame(const struct scope_dl *dl, uint8_t flags);
 /* A SID write as it goes to the bus (tunes.c, sound.c), the SID's reset */
 void viewer_sid(uint32_t due_us, uint8_t reg, uint8_t val, uint32_t clock_hz);
 void viewer_sid_reset(void);

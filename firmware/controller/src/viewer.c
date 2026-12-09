@@ -26,7 +26,7 @@
 #define SID_MAX    2048   /* writes per frame (a digi tune: about 300) */
 #define VIEW_MAX   1024   /* shapes sent per frame: a frame within its 625 orbits has fewer */
 #define SLOW_US    200000 /* a frame that takes longer to send: nobody reads, stop */
-#define PAY_MAX    (8 + VIEW_MAX * sizeof(struct scope_orbit))
+#define PAY_MAX    (8 + VIEW_MAX * sizeof(struct scope_orbit) + 1)
 
 static bool on;
 static uint8_t pay[PAY_MAX];                /* a packet's payload */
@@ -107,7 +107,7 @@ static bool send(char type, uint32_t len)
 	return true;
 }
 
-void viewer_frame(const struct scope_dl *dl)
+void viewer_frame(const struct scope_dl *dl, uint8_t flags)
 {
 	if (!on) return;
 	if (!stdio_usb_connected()) {   /* the page closed the port */
@@ -139,7 +139,9 @@ void viewer_frame(const struct scope_dl *dl)
 	put16(pay + 4, (uint32_t)n);
 	put16(pay + 6, (uint32_t)scope_dl_orbits(dl));
 	memcpy(pay + 8, dl->items, (size_t)n * sizeof dl->items[0]);   /* little-endian, as the page reads it */
-	if (!send('F', 8 + (uint32_t)n * sizeof dl->items[0])) skipped++;
+	uint32_t len = 8 + (uint32_t)n * sizeof dl->items[0];
+	pay[len++] = flags;
+	if (!send('F', len)) skipped++;
 
 	if (time_us_32() - t0 > SLOW_US) {
 		on = false;

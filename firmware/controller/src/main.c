@@ -456,7 +456,7 @@ int main(void)
 		last_n = dl->n;
 		last_orbits = scope_dl_orbits(dl);
 		beam_frame_publish(dl);
-		viewer_frame(dl);
+		viewer_frame(dl, scene == SCENE_TUNES && !menu_open ? VIEWER_TUNES : 0);
 
 		if (stat_now || now - stat_t >= 60000) {
 			struct beam_stats st;
