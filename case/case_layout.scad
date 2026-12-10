@@ -3,7 +3,7 @@
 
 // heights (dz) are above the boards' underside; the case adds its own standoff height
 CG_EDGE = 103.10;   // right edge of the circle generator
-BASE_Y0 = -6.00;
+LAYOUT_Y0 = -6.00;   // front of the base for the DG7-32; the case moves it forward for a longer tube
 BASE_Y1 = 241.00;
 
 // boards: [name, x0, y0, x1, y1]
@@ -17,7 +17,7 @@ PICO_USB = [67.21, 6.50];   // Pico micro-USB, left wall: [y, dz] (Pico soldered
 TB_USB_C = [54.05, 3.20];    // tube board J1 (15 V PD), back wall: [x, dz]
 SID_JACK = [138.05, 4.10];   // SID board J3 (line out), left wall: [y, dz]
 SID_USB_C = [149.30, 3.20];  // SID board J6 (5 V), left wall: [y, dz]
-GROMMET = [-4.00, 167.00];   // socket wires down to the tube board
+LAYOUT_GROMMET = [-4.00, 167.00];   // socket wires down to the tube board (DG7-32)
 SPEAKER = [-83.00, 201.00, 36.00];   // top plate: [x, y, cone diameter]
 ENC_X = -73.0;
 LED_X = -90.0;

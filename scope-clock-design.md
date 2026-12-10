@@ -141,7 +141,7 @@ The tube board replaces the scope and reads the same X, Y, BLANK and SYNC signal
 
 What it contains:
 
-- **CRT and shield:** the **Philips/Valvo DG7-32**, a 7 cm round, green, low-voltage scope tube, plus a mu-metal shield. It's the most available small round tube in Europe: new old stock from German sellers, around €65–80. The DG7-32/01 has the same outline but more sensitive D1 plates, so check which one you have. Fallbacks: the Soviet 6LO1I (small rectangular screen, 1.2 kV, cheap and common) or 8LO39 (3" round, but 270 mm long, so the case grows). From the Philips datasheet (1957):
+- **CRT and shield:** the **Philips/Valvo DG7-32**, a 7 cm round, green, low-voltage scope tube, plus a mu-metal shield. It's the most available small round tube in Europe: new old stock from German sellers, around €65–80. The DG7-32/01 has the same outline but more sensitive D1 plates, so check which one you have. Fallbacks: the Soviet 6LO1I (small rectangular screen, 1.2 kV, cheap and common) or 8LO39 (3" round, but 270 mm long, so the case grows). The case can also be drawn for the **Telefunken DG7-74A** (76 mm flat face, 300 mm long, `TUBE` in [case/](case/README.md)). That tube is about three times as sensitive as the DG7-32 (13.5 V/cm X, 8 V/cm Y at 500 / 1000 V) and has a post-deflection anode: the tube board would need a second positive pump for it (about +760 V), lower deflection gains and a smaller brightness range (cut-off −25 to −36 V). Its plate pairs sit on the same socket pins, with X and Y swapped (6/7 = X, 9/10 = Y). From the Philips datasheet (1957):
 
   | | DG7-32 |
   | --- | --- |

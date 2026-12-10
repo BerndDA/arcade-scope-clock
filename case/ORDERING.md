@@ -3,6 +3,8 @@
 The case (acrylic variant) is made of two laser-cut sheets. The files come from `tools/export_case.sh` and live in [export/](export/).
 
 > **Before ordering:** the case is drawn for a DG7-32 tube from its datasheet. The saddles, the HV cap and the top plate's slots depend on it, so measure your tube (face and neck diameter, funnel length), adjust the `TUBE_*` values in [arcade_scope_clock_case.scad](arcade_scope_clock_case.scad) if needed, and re-export first.
+>
+> **For a DG7-74A** order the files in [export/dg7-74a/](export/dg7-74a/) instead (same names). Its black sheet is larger: 584 × 485 mm (check the shop's maximum), the clear one 345 × 357 mm, and the top plate 220 × 355 mm. The other hardware differs a little: a 75 × 4 mm O-ring, a 16 mm grommet, four more T-slot screws and square nuts (16), a silicone boot for the a2 contact and about 40 cm of silicone HV wire (at least 3 kV) for its lead; see [README.md](README.md).
 
 ## What to order
 

@@ -5,8 +5,9 @@
 Inputs in the work folder given after `--`: conn.json (hardware/tools/connectors_json.py) and
 <board>.glb (KiCad 3D export, origin at the board's lower-left corner), then the output folder.
 Writes <name>.png (3/4 front view) and <name>-inside.png (top plate off), where <name> is
-concept-b (VARIANT=wide, the default), concept-b-long (VARIANT=long) or acrylic-case
-(VARIANT=acrylic).
+concept-b (VARIANT=wide, the default), concept-b-long (VARIANT=long), acrylic-case
+(VARIANT=acrylic) or acrylic-case-dg7-74a (VARIANT=acrylic-dg7-74a: the same case drawn for the
+Telefunken DG7-74A, TUBE="DG7-74A" in the .scad, 108 mm deeper at the front).
 
 VARIANT=acrylic is the case as it will be built (case/arcade_scope_clock_case.scad): the long
 layout with the laser-cut parts imported from OpenSCAD (asm_*.stl in $STL_DIR, see
@@ -53,8 +54,13 @@ V = {
 # acrylic: "floor" is the floor's top (5 mm floor, 3 mm above the walls' bottom edges)
 # 8 mm rubber feet under the floor (3 mm up): the table at z = -5
 V["acrylic"] = dict(V["long"], out="acrylic-case", floor=8.0, wall=5.0, base_h=56.0, front_z=31.5, table_z=-5.0)
+# the DG7-74A: as case/arcade_scope_clock_case.scad with TUBE="DG7-74A" (its BASE_Y0, TUBE_FACE_Y,
+# GROMMET, TS_Y); the cameras follow the base's middle forward
+V["acrylic-dg7-74a"] = dict(V["acrylic"], out="acrylic-case-dg7-74a", tube="DG7-74A", y0=-114.0, face_y=-120.0,
+                            grommet=(-4.0, 205.0), ts_y=(-83.0, -9.75, 63.5, 136.75, 210.0),
+                            front=((-560, -640, 380), (-5, 30, 30), 60), inside=((-300, -420, 860), (0, 80, 20), 56))
 V = V[VARIANT]
-ACR = VARIANT == "acrylic"
+ACR = VARIANT.startswith("acrylic")
 PLACE = V["place"]
 FLOOR = V.get("floor", 3.0)         # base floor thickness (acrylic: 5 mm black)
 STANDOFF = 6.0                      # brass standoffs under every board
@@ -68,10 +74,16 @@ BASE_Y0, BASE_Y1 = V["y0"], V["y1"]
 TB = V["tb"]
 TUBE_X, TUBE_FACE_Y = 0.0, V["face_y"]
 REAL_TB = "tube-board" in PLACE          # long: the routed tube board; wide: the old stand-in
-# DG7-32 (datasheet maxima): face 71 mm, rim 10, funnel 55, neck 38 mm x 76, base 18
-FACE_R, NECK_R, RIM_L, FUNNEL_L, NECK_L = 35.5, 19.0, 10.0, 55.0, 76.0
+# the tube, as the case's TUBE_* values (datasheet maxima)
+T74 = V.get("tube") == "DG7-74A"
+if T74:   # DG7-74A: face 78 mm, rim 45, funnel 80, neck 40 mm x 162, base 18; a2 contact 41 mm behind the face
+    FACE_R, NECK_R, RIM_L, FUNNEL_L, NECK_L = 39.0, 20.0, 45.0, 80.0, 162.0
+    FRONT_D, REAR_D, A2_D = 20.0, 60.0, 41.0
+else:     # DG7-32: face 71 mm, rim 10, funnel 55, neck 38 mm x 76, base 18
+    FACE_R, NECK_R, RIM_L, FUNNEL_L, NECK_L = 35.5, 19.0, 10.0, 55.0, 76.0
+    FRONT_D, REAR_D, A2_D = 18.0, 32.0, 0.0   # the rim is only 10 mm: the front saddle holds the funnel
 TUBE_Z = BASE_H + 14.0 + FACE_R          # tube axis: plate + saddle + face radius
-GROMMET_XY = (-4.0, 167.0)               # case/case_layout.scad (long variant)
+GROMMET_XY = V.get("grommet", (-4.0, 167.0))   # case/case_layout.scad (long variant)
 SPEAKER = (-83.0, 201.0, 36.0)            # case_layout.py: SID speaker under the top plate, [x, y, cone diameter]
 TABLE_Z = V.get("table_z", -4.0)          # the table under the feet
 PAD_AT, PAD_TURN = (-75.0, BASE_Y0 - 72.0, TABLE_Z), -22.0  # gamepad on the table
@@ -447,7 +459,7 @@ if ACR:
     for x in (-77.0, 0.0, 77.0):
         cyl((x, BASE_Y0, zs), (x, BASE_Y0 - 1.0, zs), 3.0, M["steel"])
         cyl((x, BASE_Y1, zs), (x, BASE_Y1 + 1.0, zs), 3.0, M["steel"])
-    for y in (25.0, 117.5, 210.0):
+    for y in V.get("ts_y", (25.0, 117.5, 210.0)):
         cyl((BASE_X0, y, zs), (BASE_X0 - 1.0, y, zs), 3.0, M["steel"])
         cyl((BASE_X1, y, zs), (BASE_X1 + 1.0, y, zs), 3.0, M["steel"])
     grab("Floor screws (M3 x 15, extra-thin head, through the walls)")
@@ -745,7 +757,7 @@ shell(cyl(P(y_fun), P(y_neck), FACE_R + 0.6, M["glass"], r2=NECK_R + 0.6, cap=Fa
 shell(cyl(P(y_neck), P(y_neck + NECK_L), NECK_R, M["glass"], cap=False, name="neck"), 1.2)
 # electron gun inside the neck: cathode, G1, anodes, then Y and X deflection plates
 gy = y_neck + NECK_L
-G = 0.62                                               # the gun, shortened to the DG7-32's 76 mm neck
+G = 1.0 if T74 else 0.62                               # the gun, shortened to the DG7-32's 76 mm neck
 for y0, y1, r, m in ((gy - 4, gy - 16, 4.0, M["nickel"]), (gy - 17, gy - 21, 5.5, M["nickel"]), (gy - 23, gy - 38, 6.0, M["steel"]),
                      (gy - 40, gy - 44, 6.5, M["nickel"]), (gy - 46, gy - 60, 6.0, M["steel"]), (gy - 62, gy - 66, 6.5, M["nickel"])):
     cyl(P(gy - G * (gy - y0)), P(gy - G * (gy - y1)), r, m)
@@ -793,6 +805,28 @@ if REAL_TB:                               # JST XH housings on the tube board
         xs, ys = [q.x for q in ps], [q.y for q in ps]
         box(min(xs) - 2.9, min(ys) - 2.5, zt - 3.0, max(xs) + 2.9, max(ys) + 2.5, zt + 1.0, M["white"], bevel=0.3)
 
+if A2_D:                                  # DG7-74A: the a2 contact (~+760 V) under a red silicone boot, on the
+    ya2 = fy + A2_D                       # right; its lead (silicone HV wire) along the tube above the saddles,
+    boot = Vector(P(ya2, FACE_R))         # into the cap through the neck hole, down the grommet to the board
+    cyl(boot + Vector((-1, 0, 0)), boot + Vector((5, 0, 0)), 7.0, M["red"], name="a2_boot")
+    cyl(boot + Vector((5, 0, 0)), boot + Vector((9, 0, 0)), 7.0, M["red"], r2=2.5)
+    a = math.radians(12)                  # the lead's angle above the axis, on the right: clear of the saddles
+
+    def on_tube(y, r):
+        return Vector(P(y, r * math.cos(a), r * math.sin(a)))
+    lead = [boot + Vector((9, 0, 0)), boot + Vector((11, 6, 2)), on_tube(ya2 + 16, FACE_R + 3)]
+    lead += [on_tube(y, FACE_R + 3 - (FACE_R - NECK_R) * min(1.0, max(0.0, y - fy - RIM_L) / FUNNEL_L))
+             for y in np.linspace(fy + RIM_L, gy - 10, 40)]
+    curve_obj("a2_lead", [lead], 1.4, M["red"])
+    mid = Vector((grommet.x + 7.0, grommet.y, BASE_H + 2))
+    if REAL_TB:                           # beside J4 (the board has no a2 connector yet)
+        j1, j5 = pad("tube-board", "J4", "1"), pad("tube-board", "J4", "5")
+        end = Vector((*(j5 + (j5 - j1).normalized() * 8).xy, top("tube-board", j5, 1.5) + 1.0))
+    else:
+        end = wire_ends[-1] + Vector((6, 0, 0))
+    curve_obj("a2_lead_b", [(lead[-1], lead[-1] + Vector((0, 14, 0)), mid + Vector((0, 0, 14)), mid)], 1.4, M["red"], bezier=True)
+    curve_obj("a2_lead_c", [(mid, mid + Vector((0, 0, -12)), end + Vector((0, 0, 18)), end)], 1.4, M["red"], bezier=True)
+    cyl((grommet.x, grommet.y, BASE_H - 3.5), (grommet.x, grommet.y, BASE_H + 1.5), 10, M["rubber"])  # 16 mm grommet
 grab("Tube socket wires")
 
 # a vector game on the phosphor, slightly in front of the screen layer: the scene on the scope in
@@ -800,7 +834,7 @@ grab("Tube socket wires")
 # lines and short arcs, as the circle generator draws them: a ship firing at drifting rings,
 # sparks where one was hit, the score and the ships left.
 SY = fy + 3.1
-GK = 0.42                                              # scope screen mm -> tube face mm
+GK = 0.42 * FACE_R / 35.5                              # scope screen mm -> tube face mm
 
 
 def pt(u, v):
@@ -855,13 +889,12 @@ def saddle(y, r, name):
     return o
 
 
-FRONT_D = 18.0                         # the rim is only 10 mm: the front saddle holds the funnel, inside the base
-front_r = FACE_R - (FACE_R - NECK_R) * (FRONT_D - RIM_L) / FUNNEL_L
+front_r = FACE_R - (FACE_R - NECK_R) * max(0.0, FRONT_D - RIM_L) / FUNNEL_L   # on the funnel or the rim
 if ACR:
     # 5 mm black saddles (tabs through the top plate), 2 mm felt in the cut-outs; an O-ring over
     # the funnel behind the front saddle, hooked on two M3 nylon screws through it
     stl("saddles", M["blackacr"])
-    rear_y = fy + RIM_L + FUNNEL_L + 32
+    rear_y = fy + RIM_L + FUNNEL_L + REAR_D
 
     def band(name, pts, y, width, thick, material):
         """A flat band along a polyline in the x-z plane (pts: (x, z)), width along y, thickness
@@ -890,7 +923,7 @@ if ACR:
         band("felt", [(X + r * math.cos(a), tz_ + r * math.sin(a)) for a in np.linspace(math.radians(-15), math.radians(-165), 40)],
              y, 6.0, 2.0, M["felt"])
     # O-ring posts: M3 x 20 nylon screws from the front (case: saddle_posts), a nut on the back face,
-    # the O-ring (63 x 4 mm, two strands side by side), a washer and a nut at the end
+    # the O-ring (63 x 4 mm, DG7-74A 75 x 4, two strands side by side), a washer and a nut at the end
     yf, yb = fy + FRONT_D - 2.5, fy + FRONT_D + 2.5
     pz = tz_ - front_r * 0.35
     yc = yb + 6.6                                  # between the strands
