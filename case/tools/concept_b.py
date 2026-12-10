@@ -60,9 +60,9 @@ V["acrylic"] = dict(V["long"], out="acrylic-case", floor=8.0, wall=5.0, base_h=5
 # generator, both USB-C through the right wall; the power switch on the front (SW_X), mirroring the
 # encoder. The cameras follow the base's middle forward
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from case_layout import PLACE_74A   # noqa: E402
+from case_layout import PLACE_74A, SOURCE_74A, TUBE_BOARD_74A_X1   # noqa: E402
 V["acrylic-dg7-74a"] = dict(V["acrylic"], out="acrylic-case-dg7-74a", tube="DG7-74A", y0=-114.0, face_y=-120.0,
-                            place=dict(PLACE_74A),
+                            place=dict(PLACE_74A), source=SOURCE_74A,
                             right=((600, -420, 330), (0, 70, 30), 60),     # the right wall: BNCs and both USB-C
                             sw_x=73.0, grommet=(-4.0, 205.0), ts_y=(-54.0, 24.33, 102.67, 181.0),
                             front=((-560, -640, 380), (-5, 30, 30), 60), inside=((-300, -420, 860), (0, 80, 20), 56))
@@ -71,6 +71,12 @@ if "sw_x" in V:                     # the switch on the front instead of the rig
     V.pop("sw_y", None)
 ACR = VARIANT.startswith("acrylic")
 PLACE = V["place"]
+SOURCE = V.get("source", {})        # layout name -> KiCad board, where it differs (DG7-74A: tube-board-74a)
+for n_, b_ in SOURCE.items():
+    CONN[n_] = CONN[b_]
+for n_, (x_, y_, t_) in PLACE.items():   # x None: right edge at TUBE_BOARD_74A_X1, as case_layout.py
+    if x_ is None:
+        PLACE[n_] = (TUBE_BOARD_74A_X1 - CONN[n_]["w"], y_, t_)
 FLOOR = V.get("floor", 3.0)         # base floor thickness (acrylic: 5 mm black)
 STANDOFF = 6.0                      # brass standoffs under every board
 BOARD_Z = FLOOR + STANDOFF
@@ -370,7 +376,7 @@ def usb_receptacle(board, ref="J1"):
 verts = {}
 for name, (wx, wy, turn) in PLACE.items():
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(WORK, name + ".glb"), merge_vertices=True)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(WORK, SOURCE.get(name, name) + ".glb"), merge_vertices=True)
     parts = [o for o in bpy.data.objects if o not in before]
     for m in {s.material for o in parts for s in getattr(o, "material_slots", []) if s.material}:
         p = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if m.use_nodes else None
@@ -856,7 +862,10 @@ if A2_D:                                  # DG7-74A: the a2 contact (~+760 V) un
         curve_obj("a2_tie", [ring], 0.5, M["black"], closed=True)
         box(c.x - 1.6, c.y - 1.2, c.z + 1.6, c.x + 1.6, c.y + 1.2, c.z + 4.0, M["black"], bevel=0.3)
     mid = Vector((grommet.x + 7.0, grommet.y, BASE_H + 2))
-    if REAL_TB:                           # beside J4 (the board has no a2 connector yet)
+    if REAL_TB and "J6" in CONN["tube-board"]["connectors"]:   # soldered into J6 (tube-board-74a)
+        j6 = pad("tube-board", "J6", "1")
+        end = Vector((j6.x, j6.y, top("tube-board", j6, 1.5) + 1.0))
+    elif REAL_TB:                         # beside J4 (a board without an a2 pad)
         j1, j5 = pad("tube-board", "J4", "1"), pad("tube-board", "J4", "5")
         end = Vector((*(j5 + (j5 - j1).normalized() * 8).xy, top("tube-board", j5, 1.5) + 1.0))
     else:
