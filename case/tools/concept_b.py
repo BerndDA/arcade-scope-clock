@@ -55,13 +55,15 @@ V = {
 # 8 mm rubber feet under the floor (3 mm up): the table at z = -5
 V["acrylic"] = dict(V["long"], out="acrylic-case", floor=8.0, wall=5.0, base_h=56.0, front_z=31.5, table_z=-5.0)
 # the DG7-74A: as case/arcade_scope_clock_case.scad with TUBE="DG7-74A" (its BASE_Y0, TUBE_FACE_Y,
-# GROMMET, TS_Y, FRONT_SHIFT): the front boards 93 mm forward, 18 mm behind the front wall, the power
-# and tube boards at the back; the power switch on the front (SW_X), mirroring the encoder. The cameras
-# follow the base's middle forward
-FRONT_SHIFT = -93.0
+# GROMMET, TS_Y) and the boards as case_layout.py places them for it (PLACE_74A): the front boards
+# 18 mm behind the front wall, the tube board across the back and the power board behind the circle
+# generator, both USB-C through the right wall; the power switch on the front (SW_X), mirroring the
+# encoder. The cameras follow the base's middle forward
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from case_layout import PLACE_74A   # noqa: E402
 V["acrylic-dg7-74a"] = dict(V["acrylic"], out="acrylic-case-dg7-74a", tube="DG7-74A", y0=-114.0, face_y=-120.0,
-                            place={n: (x, y + (FRONT_SHIFT if n in ("controller", "circle-generator", "sid") else 0.0), t)
-                                   for n, (x, y, t) in V["long"]["place"].items()},
+                            place=dict(PLACE_74A),
+                            right=((600, -420, 330), (0, 70, 30), 60),     # the right wall: BNCs and both USB-C
                             sw_x=73.0, grommet=(-4.0, 205.0), ts_y=(-54.0, 24.33, 102.67, 181.0),
                             front=((-560, -640, 380), (-5, 30, 30), 60), inside=((-300, -420, 860), (0, 80, 20), 56))
 V = V[VARIANT]
@@ -828,25 +830,38 @@ if REAL_TB:                               # JST XH housings on the tube board
         box(min(xs) - 2.9, min(ys) - 2.5, zt - 3.0, max(xs) + 2.9, max(ys) + 2.5, zt + 1.0, M["white"], bevel=0.3)
 
 if A2_D:                                  # DG7-74A: the a2 contact (~+760 V) under a red silicone boot, on the
-    ya2 = fy + A2_D                       # right; its lead (silicone HV wire) along the tube above the saddles,
-    boot = Vector(P(ya2, FACE_R))         # into the cap through the neck hole, down the grommet to the board
-    cyl(boot + Vector((-1, 0, 0)), boot + Vector((5, 0, 0)), 7.0, M["red"], name="a2_boot")
-    cyl(boot + Vector((5, 0, 0)), boot + Vector((9, 0, 0)), 7.0, M["red"], r2=2.5)
-    a = math.radians(12)                  # the lead's angle above the axis, on the right: clear of the saddles
+    ya2 = fy + A2_D                       # right. Its lead (3 mm silicone HV wire) bends back out of the boot
+    boot = Vector(P(ya2, FACE_R))         # and runs along the tube's right side, 8 mm below the axis (the case's
+    cyl(boot + Vector((-1, 0, 0)), boot + Vector((5, 0, 0)), 7.0, M["red"], name="a2_boot")   # A2_LEAD_DZ),
+    cyl(boot + Vector((5, 0, 0)), boot + Vector((9, 0, 0)), 7.0, M["red"], r2=2.5)            # through the rear
+    LDZ = -8.0                            # saddle (a cable tie each side) and the HV cap's right side
+    rear_y_ = fy + RIM_L + FUNNEL_L + REAR_D
+    cap_hole_y = gy - 18 + 14             # case: CAP_Y0 + A2_CAP_D
 
-    def on_tube(y, r):
-        return Vector(P(y, r * math.cos(a), r * math.sin(a)))
-    lead = [boot + Vector((9, 0, 0)), boot + Vector((11, 6, 2)), on_tube(ya2 + 16, FACE_R + 3)]
-    lead += [on_tube(y, FACE_R + 3 - (FACE_R - NECK_R) * min(1.0, max(0.0, y - fy - RIM_L) / FUNNEL_L))
-             for y in np.linspace(fy + RIM_L, gy - 10, 40)]
+    def tube_r_(y):
+        return FACE_R - (FACE_R - NECK_R) * min(1.0, max(0.0, y - fy - RIM_L) / FUNNEL_L)
+
+    def lead_x(y):                        # beside the glass, at least at the saddle's hole (r + 7)
+        return X + max(math.sqrt(max(tube_r_(y) ** 2 - LDZ ** 2, 0.0)) + 4.5, NECK_R + 7)
+    tip = boot + Vector((9, 0, 0))
+    y1 = ya2 + 24
+    p1 = Vector((lead_x(y1), y1, tz_ + LDZ))
+    curve_obj("a2_lead_a", [(tip, tip + Vector((6, 2, 0)), p1 + Vector((4, -12, 0)), p1)], 1.4, M["red"], bezier=True)
+    lead = [Vector((lead_x(y), y, tz_ + LDZ)) for y in np.linspace(y1, cap_hole_y - 12, 60)]
+    lead += [Vector((X + 30 - 3, cap_hole_y, tz_ + LDZ))]          # through the cap's side panel (x = +30 - 3)
     curve_obj("a2_lead", [lead], 1.4, M["red"])
+    for dy in (-4.5, 4.5):                # cable ties either side of the rear saddle: the saddle takes a pull
+        c = Vector((X + NECK_R + 7, rear_y_ + dy, tz_ + LDZ))
+        ring = [tuple(c + Vector((2.0 * math.cos(t), 0, 2.0 * math.sin(t)))) for t in np.linspace(0, 2 * math.pi, 25)]
+        curve_obj("a2_tie", [ring], 0.5, M["black"], closed=True)
+        box(c.x - 1.6, c.y - 1.2, c.z + 1.6, c.x + 1.6, c.y + 1.2, c.z + 4.0, M["black"], bevel=0.3)
     mid = Vector((grommet.x + 7.0, grommet.y, BASE_H + 2))
     if REAL_TB:                           # beside J4 (the board has no a2 connector yet)
         j1, j5 = pad("tube-board", "J4", "1"), pad("tube-board", "J4", "5")
         end = Vector((*(j5 + (j5 - j1).normalized() * 8).xy, top("tube-board", j5, 1.5) + 1.0))
     else:
         end = wire_ends[-1] + Vector((6, 0, 0))
-    curve_obj("a2_lead_b", [(lead[-1], lead[-1] + Vector((0, 14, 0)), mid + Vector((0, 0, 14)), mid)], 1.4, M["red"], bezier=True)
+    curve_obj("a2_lead_b", [(lead[-1], lead[-1] + Vector((-10, 6, 0)), mid + Vector((0, 0, 14)), mid)], 1.4, M["red"], bezier=True)
     curve_obj("a2_lead_c", [(mid, mid + Vector((0, 0, -12)), end + Vector((0, 0, 18)), end)], 1.4, M["red"], bezier=True)
     cyl((grommet.x, grommet.y, BASE_H - 3.5), (grommet.x, grommet.y, BASE_H + 1.5), 10, M["rubber"])  # 16 mm grommet
 grab("Tube socket wires")
@@ -1289,5 +1304,11 @@ def shoot(fname, loc, look_at, lens, hide=()):
 only = os.environ.get("VIEW", "")
 if only in ("", "front"):
     shoot(V["out"], *V["front"])
+if os.environ.get("CAM"):            # CAM="x,y,z,tx,ty,tz,lens": one picture from there, <out>-cam.png (for checks)
+    c = [float(v) for v in os.environ["CAM"].split(",")]
+    shoot(V["out"] + "-cam", c[0:3], c[3:6], c[6])
+    sys.exit(0)
+if "right" in V and only in ("", "right"):
+    shoot(V["out"] + "-right", *V["right"])
 if only in ("", "inside"):
     shoot(V["out"] + "-inside", *V["inside"], hide=[plate] + plate_screws + list(pad_group.children))   # the pad would only show its edge

@@ -80,29 +80,39 @@ GROMMET_D = TUBE_A2 > 0 ? 16 : 12;   // the a2 lead goes down through it too
 FRONT_SADDLE_D = T74 ? 20 : 18;  // the DG7-32's rim is only 10 mm: its front saddle holds the funnel, inside
                                  // the base. The DG7-74A's sits on its rim, clear of the a2 contact
 REAR_SADDLE_D = T74 ? 60 : 32;   // rear saddle: on the neck, this far behind the funnel
+// The a2 lead (silicone, 3 mm) runs back along the tube's right side, A2_LEAD_DZ below the axis: through a
+// snug hole in the rear saddle (a small cable tie on the lead on each side: the saddle takes a pull,
+// not the contact's glass seal), then through a hole in the HV cap's right side, A2_CAP_D behind its
+// front, and down the grommet with the socket wires
+A2_LEAD_DZ = -8;
+A2_LEAD_HOLE = 3.5;
+A2_CAP_D = 14;
+A2_CAP_HOLE = 4;
 
 // ---------------------------------------------------------------- base
 WALL = ACRYLIC_BASE ? 5 : 3;            // wall and floor thickness
 
 // ---------------------------------------------------------------- boards
-// case_layout.scad places the boards for the DG7-32's base. In a longer base (the DG7-74A's) the
-// front boards (controller, circle generator, SID board) move forward with the front wall, FRONT_GAP
-// behind it, and with them their standoffs and openings in the side walls; the power and tube boards
-// stay at the back, the tube board under the socket. The ribbon and cables between them get longer.
-FRONT_GAP = 18;          // front boards' front edge to the front wall's inside (longer base)
-function is_front(n) = len([for (f = FRONT_BOARDS) if (f == n) 1]) > 0;
-LAYOUT_FRONT = min([for (b = LAYOUT_BOARDS) if (is_front(b[0])) b[2]]);
-FRONT_SHIFT = BASE_Y0 < LAYOUT_Y0 ? BASE_Y0 + WALL + FRONT_GAP - LAYOUT_FRONT : 0;
-function fdy(n) = is_front(n) ? FRONT_SHIFT : 0;
-BOARDS = [for (b = LAYOUT_BOARDS) [b[0], b[1], b[2] + fdy(b[0]), b[3], b[4] + fdy(b[0])]];
-HOLES = [for (h = LAYOUT_HOLES) [h[0], h[1], h[2], h[3] + fdy(h[0])]];
-BNC = [for (b = LAYOUT_BNC) [b[0], b[1] + FRONT_SHIFT, b[2]]];
-PICO_USB = [LAYOUT_PICO_USB[0] + FRONT_SHIFT, LAYOUT_PICO_USB[1]];
-SID_JACK = [LAYOUT_SID_JACK[0] + FRONT_SHIFT, LAYOUT_SID_JACK[1]];
-SID_USB_C = [LAYOUT_SID_USB_C[0] + FRONT_SHIFT, LAYOUT_SID_USB_C[1]];
-// the power switch: on the right wall's rear part (SW_Y); with the boards 18 mm behind the front wall
-// it goes on the front instead, mirroring the encoder, labelled POWER like the encoder's SET
-SW_FRONT = FRONT_SHIFT != 0;
+// case_layout.scad has two board layouts. DG7-32 (D32_*): the tube board and the power board at the
+// back, their USB-C through the back wall. DG7-74A (D74_*, the 108 mm longer base): the controller,
+// circle generator and SID board FRONT_GAP behind the front wall, with their openings in the side
+// walls; the tube board turned across the back under the socket, the power board behind the circle
+// generator, both USB-C through the right wall. The ribbon from the circle generator to the tube
+// board is about 27 cm long there.
+FRONT_GAP = 18;          // DG7-74A: front boards' front edge to the front wall's inside
+assert(!T74 || abs(D74_FRONT_Y - (BASE_Y0 + WALL + FRONT_GAP)) < 0.01,
+       "case_layout.py: FRONT_SHIFT_74A doesn't put the front boards FRONT_GAP behind the DG7-74A's front wall");
+BOARDS = T74 ? D74_BOARDS : D32_BOARDS;
+HOLES = T74 ? D74_HOLES : D32_HOLES;
+BNC = T74 ? D74_BNC : D32_BNC;
+USB_BACK = T74 ? D74_USB_BACK : D32_USB_BACK;      // [label, x, dz]
+USB_RIGHT = T74 ? D74_USB_RIGHT : D32_USB_RIGHT;   // [label, y, dz]
+PICO_USB = T74 ? D74_PICO_USB : D32_PICO_USB;
+SID_JACK = T74 ? D74_SID_JACK : D32_SID_JACK;
+SID_USB_C = T74 ? D74_SID_USB_C : D32_SID_USB_C;
+// the power switch: on the right wall's rear part (SW_Y); in the DG7-74A's base it goes on the front
+// instead, mirroring the encoder, labelled POWER like the encoder's SET
+SW_FRONT = T74;
 SW_X = -ENC_X;
 FLOOR = WALL;
 FLOOR_LIFT = ACRYLIC_BASE ? 3 : 0;      // acrylic base: floor underside above the walls' bottom edges
@@ -295,23 +305,25 @@ function front_holes() = concat([[ENC_X, FRONT_Z, "round", ENC_HOLE], [LED_X, FR
                               SW_FRONT ? [[SW_X, FRONT_Z, "round", SW_HOLE]] : []);
 function front_labels() = concat([["@logo", LOGO_X, FRONT_Z, LOGO_H], ["SET", ENC_X, FRONT_Z - 13, 3.2]],
                                SW_FRONT ? [["POWER", SW_X, FRONT_Z - 13, 3.2]] : []);
-// right: the BNCs at the front, the power switch at the back, all in one line, the labels above them
+// right: the BNCs at the front, the power switch at the back (DG7-74A: both USB-C inputs instead), all in
+// one line, the labels above them
 function right_holes() = concat([for (b = BNC) [b[1], BOARD_Z + b[2], "round", BNC_HOLE]],
+                                [for (u = USB_RIGHT) [u[1], BOARD_Z + u[2], "slot", USB_C_CUT]],
                                 SW_FRONT ? [] : [[SW_Y, SW_Z, "round", SW_HOLE]]);
 function right_labels() = concat([for (b = BNC) [b[0], b[1], BOARD_Z + b[2] + 11, 5]],
+                                 [for (u = USB_RIGHT) [u[0], u[1], BOARD_Z + u[2] + USB_C_CUT[1] / 2 + 5, 4.5]],
                                  SW_FRONT ? [] : [["POWER", SW_Y, SW_Z + 11, 3.6]]);
 // left: the Pico's micro-USB; the SID board's line out and USB-C (5 V) in one slot, labelled SID
 function left_holes() = [[-PICO_USB[0], BOARD_Z + PICO_USB[1], "slot", PICO_USB_CUT],
                          [(SID_SLOT_U[0] + SID_SLOT_U[1]) / 2, BOARD_Z + SID_SLOT_V, "slot", SID_SLOT]];
 function left_labels() = [["USB", -PICO_USB[0], BOARD_Z + PICO_USB[1] + PICO_USB_CUT[1] / 2 + 5, 4.5],
                           ["SID", (SID_SLOT_U[0] + SID_SLOT_U[1]) / 2, BOARD_Z + SID_SLOT_V + SID_SLOT_R + 5, 4.5]];
-// back: both USB-C inputs (power board 5 V, tube board 15 V), vent slots across the whole wall except
+// back: both USB-C inputs (power board 5 V, tube board 15 V; DG7-74A: none), vent slots across the whole wall except
 // around them; the outer ones stay clear of the corner blocks behind the wall's top corners
-function back_holes() = concat([for (u = [USB_C, TB_USB_C]) [-u[0], BOARD_Z + u[1], "slot", USB_C_CUT]],
-                               [for (x = [-84 : 8 : 84]) if (abs(x - USB_C[0]) > 12 && abs(x - TB_USB_C[0]) > 12)
+function back_holes() = concat([for (u = USB_BACK) [-u[1], BOARD_Z + u[2], "slot", USB_C_CUT]],
+                               [for (x = [-84 : 8 : 84]) if (len([for (u = USB_BACK) if (abs(x - u[1]) <= 12) 1]) == 0)
                                     [-x, FLOOR_TOP + 12 + 10, "slot", [2.5, 20]]]);
-function back_labels() = [["5V", -USB_C[0], BOARD_Z + USB_C[1] + USB_C_CUT[1] / 2 + 5, 4.5],
-                          ["15V", -TB_USB_C[0], BOARD_Z + TB_USB_C[1] + USB_C_CUT[1] / 2 + 5, 4.5]];
+function back_labels() = [for (u = USB_BACK) [u[0], -u[1], BOARD_Z + u[2] + USB_C_CUT[1] / 2 + 5, 4.5]];
 
 module wall_holes_2d(holes) {
     for (h = holes) translate([h[0], h[1]])
@@ -518,7 +530,7 @@ function saddle_tabs(r) = [-(saddle_w(r) / 2 - 10), saddle_w(r) / 2 - 10];
 // magnetism near the beam), beside the cut-out, a third of the radius below the axis
 POST_D = 3.2;
 function saddle_posts(r) = [for (sx = [-1, 1]) [sx * (r + 7), TUBE_Z - BASE_H - r * 0.35]];
-module saddle_2d(r, posts = false) {
+module saddle_2d(r, posts = false, lead = false) {
     w = saddle_w(r);
     h = TUBE_Z - BASE_H - r * 0.15;          // top of the saddle, a little below the axis
     cz = TUBE_Z - BASE_H;
@@ -529,6 +541,7 @@ module saddle_2d(r, posts = false) {
         }
         translate([0, cz]) circle(r = r + FELT);
         if (posts) for (p = saddle_posts(r)) translate(p) circle(d = POST_D, $fn = 24);
+        if (lead) translate([r + 7, cz + A2_LEAD_DZ]) circle(d = A2_LEAD_HOLE, $fn = 24);   // the a2 lead
     }
 }
 
@@ -545,10 +558,11 @@ module cap_vents_2d(x0, x1, y) {
 }
 CAP_VENT_LOW = CAP_VENT_EDGE;
 CAP_VENT_HIGH = CAP_H - CAP_T - CAP_VENT_EDGE - CAP_VENT_L;
-module cap_side_2d() {                         // two of them: x = along y, y = up
-    difference() {
+module cap_side_2d(lead = false) {              // two of them: x = along y, y = up; the right one
+    difference() {                              // with the a2 lead's hole (lead = true)
         square([cap_l(), CAP_H - CAP_T]);
         for (y = [CAP_VENT_LOW, CAP_VENT_HIGH]) cap_vents_2d(CAP_VENT_END, cap_l() - CAP_VENT_END, y);
+        if (lead) translate([A2_CAP_D, TUBE_Z - BASE_H + A2_LEAD_DZ]) circle(d = A2_CAP_HOLE, $fn = 24);
     }
     for (y = cap_tabs()) translate([y - CAP_Y0 - 7.5, -PLATE_T]) square([15, PLATE_T + 1]);
 }
@@ -573,7 +587,7 @@ module kerf(k) { offset(delta = k / 2) children(); }   // the cut line half a ke
 module laser_3mm() kerf(KERF_3) {
     translate([-BASE_X0, -BASE_Y0]) top_plate_2d();
     translate([OW + 10, 0]) {
-        for (i = [0, 1]) translate([0, i * (CAP_H + 8) + PLATE_T]) cap_side_2d();
+        for (i = [0, 1]) translate([0, i * (CAP_H + 8) + PLATE_T]) cap_side_2d(lead = i == 1 && TUBE_A2 > 0);
         translate([0, 2 * (CAP_H + 8)]) cap_front_2d();
         translate([CAP_W, 2 * (CAP_H + 8)]) cap_end_2d();
         translate([0, 3 * (CAP_H + 8) - 4]) cap_top_2d();
@@ -599,7 +613,7 @@ module laser_black_parts(engrave) {
                 corner_block_2d();
         if (!engrave) translate([0, 2 * (FLOOR_TOP + WALL_H + PLATE_T + GAP) + 2 * (GUSSET + 3) + GAP / 2 + PLATE_T]) {
             translate([saddle_w(SADDLES[0][1]) / 2, 0]) saddle_2d(SADDLES[0][1], posts = true);
-            translate([saddle_w(SADDLES[0][1]) + GAP + saddle_w(SADDLES[1][1]) / 2, 0]) saddle_2d(SADDLES[1][1]);
+            translate([saddle_w(SADDLES[0][1]) + GAP + saddle_w(SADDLES[1][1]) / 2, 0]) saddle_2d(SADDLES[1][1], lead = TUBE_A2 > 0);
         }
     }
 }
@@ -658,11 +672,11 @@ module acrylic_engrave_3d() {
 module top_plate_3d() { translate([0, 0, PLATE_Z]) linear_extrude(PLATE_T) top_plate_2d(); }
 module saddles_3d() {
     upright(SADDLES[0][0], SADDLE_T) saddle_2d(SADDLES[0][1], posts = true);
-    upright(SADDLES[1][0], SADDLE_T) saddle_2d(SADDLES[1][1]);
+    upright(SADDLES[1][0], SADDLE_T) saddle_2d(SADDLES[1][1], lead = TUBE_A2 > 0);
 }
 module hv_cap_3d() {
     for (x = [-CAP_W / 2, CAP_W / 2 - CAP_T]) translate([x, CAP_Y0, BASE_H])
-        rotate([90, 0, 90]) linear_extrude(CAP_T) cap_side_2d();
+        rotate([90, 0, 90]) linear_extrude(CAP_T) cap_side_2d(lead = x > 0 && TUBE_A2 > 0);
     translate([-CAP_W / 2 + CAP_T, CAP_Y0 + CAP_T, BASE_H]) rotate([90, 0, 0]) linear_extrude(CAP_T) cap_front_2d();
     translate([-CAP_W / 2 + CAP_T, CAP_Y1, BASE_H]) rotate([90, 0, 0]) linear_extrude(CAP_T) cap_end_2d();
     translate([-CAP_W / 2, CAP_Y0, BASE_H + CAP_H - CAP_T]) linear_extrude(CAP_T) cap_top_2d();
@@ -689,7 +703,7 @@ else if (part == "laser_black") laser_black();
 else if (part == "laser_black_engrave") laser_black(engrave = true);
 else if (part == "top_plate") top_plate_2d();
 else if (part == "saddle_front") saddle_2d(SADDLES[0][1], posts = true);
-else if (part == "saddle_rear") saddle_2d(SADDLES[1][1]);
+else if (part == "saddle_rear") saddle_2d(SADDLES[1][1], lead = TUBE_A2 > 0);
 else if (part == "cap_side") cap_side_2d();
 else if (part == "cap_end") cap_end_2d();
 else if (part == "cap_front") cap_front_2d();

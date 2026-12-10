@@ -4,9 +4,9 @@
 #   case/tools/render_case.sh       -> case/acrylic-case.png, case/acrylic-case-inside.png (top plate off)
 #   case/tools/render_case.sh glb   -> case/acrylic-case.glb (3D model for hardware/pcb-viewer.html)
 #                                      and case/acrylic-case-only.glb (the case alone)
-# VIEW=front|inside for one picture, SAMPLES=64 for a quick look. Needs KiCad, OpenSCAD and Blender.
+# VIEW=front|inside (|right for the DG7-74A) for one picture, SAMPLES=64 for a quick look. Needs KiCad, OpenSCAD and Blender.
 # TUBE=DG7-74A: the case drawn for the Telefunken DG7-74A, as acrylic-case-dg7-74a[-inside].png,
-# acrylic-case-dg7-74a.glb and acrylic-case-dg7-74a-only.glb.
+# acrylic-case-dg7-74a-right.png (the right wall), acrylic-case-dg7-74a.glb and acrylic-case-dg7-74a-only.glb.
 # The laser-cut parts come from OpenSCAD in their assembled positions (part="asm_*"), one STL per
 # material; tools/concept_b.py (VARIANT=acrylic) adds everything else.
 set -e
