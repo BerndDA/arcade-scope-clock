@@ -2,7 +2,7 @@
 
 Written by `hardware/tools/order_list.py` from `tools/design.py`; don't edit, change the design and rerun.
 
-**JLCPCB** makes the board and places 137 parts: upload `tube-board-74a-gerbers.zip`, `tube-board-74a-bom.csv` and `tube-board-74a-cpl.csv` from this folder. Everything below is ordered separately.
+**JLCPCB** makes the board and places 142 parts: upload `tube-board-74a-gerbers.zip`, `tube-board-74a-bom.csv` and `tube-board-74a-cpl.csv` from this folder. Everything below is ordered separately.
 
 ## Hand-fitted parts on the board
 
@@ -11,9 +11,9 @@ Written by `hardware/tools/order_list.py` from `tools/design.py`; don't edit, ch
 | 1 | 2.54 mm pin header 1x02, plus a jumper (or a 2-pin Dupont housing to the switch) | J5 | Power switch |
 | 1 | 2x5 box header 2.54 ([LCSC C5665](https://www.lcsc.com/product-detail/C5665.html)) | J2 | From circle generator J6 |
 | 2 | JST B5B-XH-A ([LCSC C157991](https://www.lcsc.com/product-detail/C157991.html)) | J3, J4 | Tube: h, h/k, k, g1, g3, Tube: D3, D4, a1, D1, D2 |
-| 15 | RDER73A104K5E1H03A, 100 nF 1 kV X7R, 5 mm ([LCSC C1620052](https://www.lcsc.com/product-detail/C1620052.html)) | C30, C32, C31, C33, C34, C11, C12, C13, C14, C15, C16, C17, C18, C19, C20 | 100nF 1kV |
 | 1 | Solder pad for the a2 HV wire (the wire is on the order list) | J6 | Tube: a2 (HV wire) |
 | 1 | EGS2GM4R7F12OT, 4.7 uF 400 V radial ([LCSC C112470](https://www.lcsc.com/product-detail/C112470.html)) | C10 | 4.7uF 400V |
+| 10 | RDER73A104K5E1H03A, 100 nF 1 kV X7R, 5 mm ([LCSC C1620052](https://www.lcsc.com/product-detail/C1620052.html)) | C11, C12, C13, C14, C15, C16, C17, C18, C19, C20 | 100nF 1kV |
 | 1 | EVISUN B1509S-3WR2, 15 V -> 9 V 3 W isolated, SIP ([LCSC C22388247](https://www.lcsc.com/product-detail/C22388247.html)) | PS1 | B1509S-3WR2 |
 | 1 | Bourns 3296W-1-503LF | RV1 | 50k brightness |
 | 1 | Bourns 3296W-1-105LF | RV2 | 1M focus |

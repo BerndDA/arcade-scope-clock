@@ -5084,7 +5084,7 @@
 			(at 61.595 170.18 0)
 			(effects (font (size 1.27 1.27)) (justify left))
 		)
-		(property "Footprint" "Capacitor_THT:C_Disc_D7.5mm_W5.0mm_P5.00mm"
+		(property "Footprint" "Capacitor_SMD:C_1812_4532Metric"
 			(at 61.9252 171.45 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -5093,11 +5093,8 @@
 			(at 60.96 167.64 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "" (at 60.96 167.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "RDER73A104K5E1H03A, 100 nF 1 kV X7R, 5 mm (LCSC C1620052)"
-			(at 60.96 167.64 0)
-			(effects (font (size 1.27 1.27)) (hide yes))
-		)
+		(property "LCSC" "C106147" (at 60.96 167.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "C1812X104K102T" (at 60.96 167.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "4316e094-1e5c-5561-9ac5-4cefbe247947"))
 		(pin "2" (uuid "855bd0ac-ede9-53e3-9e7b-c385c7bf444e"))
 		(instances
@@ -5208,7 +5205,7 @@
 			(at 71.755 208.28 0)
 			(effects (font (size 1.27 1.27)) (justify left))
 		)
-		(property "Footprint" "Capacitor_THT:C_Disc_D7.5mm_W5.0mm_P5.00mm"
+		(property "Footprint" "Capacitor_SMD:C_1812_4532Metric"
 			(at 72.0852 209.55 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -5217,11 +5214,8 @@
 			(at 71.12 205.74 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "" (at 71.12 205.74 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "RDER73A104K5E1H03A, 100 nF 1 kV X7R, 5 mm (LCSC C1620052)"
-			(at 71.12 205.74 0)
-			(effects (font (size 1.27 1.27)) (hide yes))
-		)
+		(property "LCSC" "C106147" (at 71.12 205.74 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "C1812X104K102T" (at 71.12 205.74 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "1422ff68-0511-5168-8cf1-699f5c478001"))
 		(pin "2" (uuid "0f9e7a73-e2db-5e61-9216-be25e2944f77"))
 		(instances
@@ -5334,7 +5328,7 @@
 			(at 84.455 170.18 0)
 			(effects (font (size 1.27 1.27)) (justify left))
 		)
-		(property "Footprint" "Capacitor_THT:C_Disc_D7.5mm_W5.0mm_P5.00mm"
+		(property "Footprint" "Capacitor_SMD:C_1812_4532Metric"
 			(at 84.7852 171.45 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -5343,11 +5337,8 @@
 			(at 83.82 167.64 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "" (at 83.82 167.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "RDER73A104K5E1H03A, 100 nF 1 kV X7R, 5 mm (LCSC C1620052)"
-			(at 83.82 167.64 0)
-			(effects (font (size 1.27 1.27)) (hide yes))
-		)
+		(property "LCSC" "C106147" (at 83.82 167.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "C1812X104K102T" (at 83.82 167.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "9aa88153-f811-5c5f-9981-2eda28b0fd81"))
 		(pin "2" (uuid "0039e0fa-45fc-5c0a-81ec-4383f7592c6e"))
 		(instances
@@ -5458,7 +5449,7 @@
 			(at 94.615 208.28 0)
 			(effects (font (size 1.27 1.27)) (justify left))
 		)
-		(property "Footprint" "Capacitor_THT:C_Disc_D7.5mm_W5.0mm_P5.00mm"
+		(property "Footprint" "Capacitor_SMD:C_1812_4532Metric"
 			(at 94.9452 209.55 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -5467,11 +5458,8 @@
 			(at 93.98 205.74 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "" (at 93.98 205.74 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "RDER73A104K5E1H03A, 100 nF 1 kV X7R, 5 mm (LCSC C1620052)"
-			(at 93.98 205.74 0)
-			(effects (font (size 1.27 1.27)) (hide yes))
-		)
+		(property "LCSC" "C106147" (at 93.98 205.74 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "C1812X104K102T" (at 93.98 205.74 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "870aa9d7-23d3-5e04-86da-501c3c52b221"))
 		(pin "2" (uuid "f5a8be22-4336-56eb-a19e-963b8cfb8b32"))
 		(instances
@@ -5889,7 +5877,7 @@
 		(uuid "e227d647-1040-5f80-ba91-e686e879e86f")
 		(property "Reference" "C34" (at 109.855 248.92 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Value" "100nF 1kV" (at 109.855 254 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Footprint" "Capacitor_THT:C_Disc_D7.5mm_W5.0mm_P5.00mm"
+		(property "Footprint" "Capacitor_SMD:C_1812_4532Metric"
 			(at 110.1852 255.27 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -5898,11 +5886,8 @@
 			(at 109.22 251.46 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "" (at 109.22 251.46 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "RDER73A104K5E1H03A, 100 nF 1 kV X7R, 5 mm (LCSC C1620052)"
-			(at 109.22 251.46 0)
-			(effects (font (size 1.27 1.27)) (hide yes))
-		)
+		(property "LCSC" "C106147" (at 109.22 251.46 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "C1812X104K102T" (at 109.22 251.46 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "343844a8-5f0a-5b73-8b68-9fb0306246c3"))
 		(pin "2" (uuid "e46484fd-9b73-5d27-a4c5-653004c423a1"))
 		(instances
@@ -5932,7 +5917,7 @@
 		(uuid "baf2489a-6cd9-502e-892f-b6e21ca89a93")
 		(property "Reference" "J6" (at 101.6 269.24 0) (effects (font (size 1.27 1.27))))
 		(property "Value" "Tube: a2 (HV wire)" (at 101.6 274.32 0) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "Connector_Wire:SolderWire-1sqmm_1x01_D1.4mm_OD3.9mm_Relief"
+		(property "Footprint" "Connector_Wire:SolderWire-1sqmm_1x01_D1.4mm_OD3.9mm"
 			(at 101.6 271.78 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)

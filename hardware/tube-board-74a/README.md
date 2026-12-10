@@ -4,7 +4,22 @@
 
 The driver for the Telefunken DG7-74A (3", post-deflection acceleration), next to the DG7-32 board in [../tube-board/](../tube-board/), which stays unchanged. It is a copy of that board with the changes the DG7-74A needs. Like that board, it reads the 2×5 interface (X, Y, BLANK, SYNC) from the circle generator's J6. The case for it is the DG7-74A variant in [../../case/](../../case/).
 
-**Status:** circuit done ([tools/design.py](tools/design.py), schematic generated, netlist checked). Not placed or routed yet: [tools/placement.py](tools/placement.py) is still the DG7-32 board's.
+**Status:** routed, 2 layers, 158 × 88 mm, DRC clean (only the DG7-32 board's four silkscreen warnings at the slot). Fab files are in [fab/](fab/): JLCPCB places 142 parts, and the rest is in [fab/tube-board-74a-order.md](fab/tube-board-74a-order.md). Not built yet.
+
+The circuit as data, with every value and the reason for it: [tools/design.py](tools/design.py). Placement, the HV areas and the isolation slot: [tools/placement.py](tools/placement.py).
+
+![The board, top](tube-board-74a-top.png)
+
+## Layout
+
+The DG7-32 board's layout with a 30 mm wide band added for a2, between the HT boost and the negative pumps:
+
+- **Top:** the two positive pump stages (H500, H750) and their bleeders.
+- **Bottom:** the a2 output: the zener, the 4 × 100k, the filter capacitor and J6, the pad for the HV wire.
+- **No ground pour** in the band.
+- **The strip:** 8 mm without copper between the band and the negative pumps. A DRC rule checks the 8 mm to the negative pumps and the cathode side. SW_HT, the switch node that drives both pump blocks, crosses the strip on a track drawn in `placement.py`.
+
+![Placement and connections](tube-board-74a-placement.png)
 
 ## What differs from the DG7-32 board
 

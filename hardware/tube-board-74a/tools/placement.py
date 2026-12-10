@@ -1,19 +1,25 @@
-"""Board outline and part placement for tube-board.kicad_pcb.
+"""Board outline and part placement for tube-board-74a.kicad_pcb.
+
+The DG7-32 board's placement (hardware/tube-board/tools/placement.py) with a 30 mm wide band
+(E) put in for the DG7-74A's a2 supply: everything right of x = 67.5 moves E to the right.
 
 Board coordinates in mm, origin at the top-left board corner, y down; rotation in
 degrees counter-clockwise (KiCad convention); side "F" (top) or "B" (bottom).
 
-Three voltage worlds, kept apart:
+Four voltage worlds, kept apart:
 
-  +-------------------+-------------------------+----------------------------------+
-  | USB-C, CH224D,    | HT boost (MC34063, FET, | charge pumps, N1 -> N2 -> N3     |
-  | +12 V   (0-15 V)  | L, HT caps) 0..+251 V   | (-255 / -505 / -760 V), K filter,|
-  |                   |                         | grid zener                        |
-  +-------------------+------+--------+--+------+----------------------------------+
-  | deflection X, Y (op-amps, PZTA42  | J4 | J2, PS1 in | slot | cathode side at K   |
-  | pairs, loads) +60..+251 V         |    | opto in    |      | (-490 V): heater,   |
-  |                                   |    |            |      | opto out, grid, J3  |
-  +-----------------------------------+----+------------+------+---------------------+
+  +-----------------+----------------------+--------------+-------------------------------+
+  | USB-C, CH224D,  | HT boost (MC34063,   | a2 pumps     | charge pumps, N1 -> N2 -> N3  |
+  | +12 V  (0-15 V) | FET, L) 0..+251 V    | H500, H750   | (-255 / -505 / -760 V), K     |
+  |                 |                      | (+500/+750)  | filter, grid zener            |
+  +-----------------+-------+-----+--------+--------------+-+-----+-----------------------+
+  | deflection X, Y (op-amps,   | J4 | J2 | a2 out: zener, | PS1 in | slot | cathode side |
+  | PZTA42 pairs, loads)        |    |    | 4 x 100k, J6   | opto in|      | at K (-490 V)|
+  +-----------------------------+----+----+----------------+--------+------+--------------+
+
+The a2 band (HVA nets, up to +750 V) keeps 8 mm from the negative pumps (PUMP, down to
+-760 V) and the cathode side (HVN, -490 to -610 V): a DRC rule. Its own clearance is 1.6 mm,
+as a net class, so the router keeps it too. No GND pour in the a2 band.
 
 The slot runs between the 6N137's input and output pads and on past the isolated
 module, so the cathode side's creepage to ground is the slot, not the board surface.
@@ -27,7 +33,8 @@ one HV footprint (transistors, J4, the module's 2.54 mm SIP) are exempt: the par
 rated for it. The cathode side gets a K pour instead of GND; the GND pour leaves the pump
 area out (no rule area: Freerouting would treat it as a keepout).
 """
-BOARD_W = 128.0
+E = 30.0                       # the a2 band: everything right of x = 67.5 sits E further right
+BOARD_W = 128.0 + E
 DX = 8.0                       # everything right of the deflection block sits 8 mm further right
 BOARD_H = 88.0
 ROW2 = 8.0                     # the bottom row sits 8 mm lower: a corridor for VIN15, HT, VB
@@ -39,15 +46,18 @@ NET_CLASSES = [
     ("HVP", 0.3, 1.1, 0.8, 0.3),        # 1 mm (+0.1 for the router's rounding): the router keeps it too
     ("HVN", 0.3, 0.3, 0.6, 0.3),
     ("PUMP", 0.4, 1.1, 0.8, 0.3),
+    ("HVA", 0.4, 1.6, 0.8, 0.3),        # the a2 supply, up to +750 V
 ]
 HVP = ["HT", "SW_HT", "ANODE", "FB_M", "X_C1", "X_C2", "Y_C1", "Y_C2",
        "PLATE_X1", "PLATE_X2", "PLATE_Y1", "PLATE_Y2"]
 PUMP = ["P1", "P2", "P3", "N1", "N2", "N3", "N1_BL"]
+HVA = ["HP1", "HP2", "H500", "H750", "H500_BL", "H750_BL", "A2Z", "A2Z_1", "A2Z_2",
+       "A2_1", "A2_2", "A2_3", "A2"]
 HVN = ["K", "G_NEG", "V9K", "V5K", "HTR", "HSW", "HBST", "HFB", "HEN", "BLK_O", "Q3B", "Q3C",
        "BRT", "DRV", "GRID", "G1_OUT", "F_M", "F_TOP", "F_WIP", "G3_OUT"]
 NETCLASS_PATTERNS = ([("Power", f"/{n}") for n in ("VBUS", "VPD", "VSENSE")] + [("Power", "+12V")]
                      + [("HVP", f"/{n}") for n in HVP] + [("PUMP", f"/{n}") for n in PUMP]
-                     + [("HVN", f"/{n}") for n in HVN])
+                     + [("HVN", f"/{n}") for n in HVN] + [("HVA", f"/{n}") for n in HVA])
 FULL_GND_PREFIXES = ("U", "J", "C")
 FULL_GND_REFS = ("R3",)        # its GND pad sits among the CH224D's tracks: spokes get starved
 
@@ -55,16 +65,29 @@ DRU = """(version 1)
 (rule "cathode side to everything else"
   (constraint clearance (min 1.5mm))
   (condition "A.NetClass == 'HVN' && B.NetClass != 'HVN' && B.NetClass != 'PUMP' && !A.memberOfFootprint('PS1') && !B.memberOfFootprint('PS1') && !(A.memberOfFootprint('R18') && B.NetName == '/N2') && !(A.memberOfFootprint('R19') && B.NetName == '/N3') && !(A.memberOfFootprint('R30') && B.NetName == 'GND')"))
+(rule "a2 supply to the negative pumps and the cathode side"
+  (constraint clearance (min 8mm))
+  (condition "A.NetClass == 'HVA' && (B.NetClass == 'PUMP' || B.NetClass == 'HVN')"))
 (rule "pins of one HV part"
   (constraint clearance (min 0.2mm))
   (condition "(A.memberOfFootprint('J4') && B.memberOfFootprint('J4')) || (A.memberOfFootprint('Q2') && B.memberOfFootprint('Q2')) || (A.memberOfFootprint('Q6') && B.memberOfFootprint('Q6')) || (A.memberOfFootprint('Q7') && B.memberOfFootprint('Q7')) || (A.memberOfFootprint('Q10') && B.memberOfFootprint('Q10')) || (A.memberOfFootprint('Q11') && B.memberOfFootprint('Q11'))"))
+(rule "pins of one a2 diode (1 kV parts, 255 V each)"
+  (constraint clearance (min 1.2mm))
+  (condition "(A.memberOfFootprint('D11') && B.memberOfFootprint('D11')) || (A.memberOfFootprint('D12') && B.memberOfFootprint('D12')) || (A.memberOfFootprint('D13') && B.memberOfFootprint('D13')) || (A.memberOfFootprint('D14') && B.memberOfFootprint('D14'))"))
 """
 
-SLOT = (66.4 + DX, 47.5 + ROW2, 67.2 + DX, 86.0)       # isolation slot: opto input | output, on towards PS1
-K_AREA = (67.6 + DX, 42.0 + ROW2, BOARD_W, BOARD_H)       # cathode side: K pour
-PUMP_AREA = (62.0 + DX, 0.0, BOARD_W, 42.0)         # charge pumps: no pour
-STITCH_EXCLUDE = [K_AREA, PUMP_AREA]
-STITCH_CLEAR = {f"/{n}": 1.1 for n in HVP + PUMP} | {f"/{n}": 1.6 for n in HVN}          # stitch.py: no GND vias where there's no GND pour
+SLOT = (66.4 + DX + E, 47.5 + ROW2, 67.2 + DX + E, 86.0)       # isolation slot: opto input | output, on towards PS1
+K_AREA = (67.6 + DX + E, 42.0 + ROW2, BOARD_W, BOARD_H)       # cathode side: K pour
+PUMP_AREA = (62.0 + DX + E, 0.0, BOARD_W, 42.0)     # charge pumps: no pour
+HVA_AREAS = [(68.0, 0.0, 62.0 + DX + E, 42.0), (68.0, 49.0, 95.5, BOARD_H)]   # the top one up to the pumps   # a2 pumps and a2 out: no pour
+STITCH_EXCLUDE = [K_AREA, PUMP_AREA] + HVA_AREAS
+# 8 mm without copper between the a2 pumps (+750 V) and the negative pumps (-255 V and below):
+# the router only knows net classes, so this keeps it from running an a2 track over there.
+# Above it, SW_HT (both blocks' drive) crosses on a pre-drawn track (C30/C31 turned so their
+# SW_HT pads face up; C13's SW_HT pad is its lower one, below P1).
+SW_HT_Y = 7.0
+KEEPOUTS = [(92.5, 8.5, 100.5, 44.0, "a2 | negative pumps")]
+STITCH_CLEAR = {f"/{n}": 1.2 for n in HVP + PUMP} | {f"/{n}": 1.6 for n in HVN} | {f"/{n}": 1.7 for n in HVA}          # stitch.py: no GND vias where there's no GND pour
 
 PLACE = {
     # ---- 15 V in (top left)
@@ -181,11 +204,35 @@ for _ref in ("U4", "C23", "L2", "C24", "R21", "R22", "U5", "C25", "C26"):
     PLACE[_ref] = (_x + 4.0, _y, _r, _s)
 PLACE["C19"] = (69.0 + DX, 46.0, 180, "F")      # cathode filter: K pad in the K area, GND pad in the corridor
 
+# the a2 band: everything right of it moves E to the right
+for _ref, (_x, _y, _r, _s) in list(PLACE.items()):
+    if _x >= 67.5 and not _ref.startswith("H") and _ref != "PS1":     # PS1 follows SLOT, already moved
+        PLACE[_ref] = (_x + E, _y, _r, _s)
+PLACE.update({
+    # a2 pumps (top): stage 1 by the HT boost, stage 2 to its right; bleeders below
+    "C30": (72.0, 8.0, 270, "F"), "D11": (72.0, 17.0, 90, "F"), "D12": (77.5, 17.0, 90, "F"), "C32": (77.5, 27.0, 90, "F"),
+    "C31": (85.0, 8.0, 270, "F"), "D13": (85.0, 17.0, 90, "F"), "D14": (90.5, 17.0, 90, "F"), "C33": (90.5, 27.0, 90, "F"),
+    "R67": (72.0, 33.0, 270, "F"), "R68": (72.0, 38.5, 270, "F"),     # H500 bleeder, to HT
+    "R69": (85.0, 33.0, 270, "F"), "R70": (85.0, 38.5, 270, "F"),     # H750 bleeder, to H500
+    # a2 out (bottom): zener and its current, arc limit and filter, the HV wire
+    "D15": (72.0, 54.0, 90, "F"),
+    "R75": (72.0, 61.0, 270, "F"), "R76": (72.0, 67.0, 270, "F"), "R77": (72.0, 73.0, 270, "F"),
+    "R71": (80.0, 54.0, 270, "F"), "R72": (80.0, 60.0, 270, "F"), "R73": (80.0, 66.0, 270, "F"), "R74": (80.0, 72.0, 270, "F"),
+    "C34": (80.0, 80.0, 90, "F"),
+    "J6": (88.0, 62.0, 0, "F"),
+    # the N1 bleeder, turned: R17's GND pad at the bottom, a straight track down to C19's GND pad
+    # (its old way to the GND pour, to the left, is now the keepout)
+    "R16": (102.0, 26.0, 270, "F"), "R17": (102.0, 31.5, 270, "F"),
+})
+# resistor chains (bleeders, zener current, arc limit) are turned 270: pad 1 on top, so each
+# one's pad 2 meets the next one's pad 1
+
 # render_placement.py colours
 NET_COLORS = [
     ("HT", "#d7191c", "HT +251 V"), ("SW_HT", "#d7191c", "HT +251 V"),
     ("K", "#2c7bb6", "cathode side (K, -490 V)"), ("G_NEG", "#2c7bb6", "cathode side (K, -490 V)"),
     ("N1", "#7b3294", "pumps"), ("N2", "#7b3294", "pumps"), ("N3", "#7b3294", "pumps"),
+    ("H500", "#e66101", "a2 supply"), ("H750", "#e66101", "a2 supply"), ("A2", "#e66101", "a2 supply"),
     ("X_IN", "#1a9850", "X / Y in"), ("Y_IN", "#1a9850", "X / Y in"),
 ]
 
@@ -194,7 +241,7 @@ NET_COLORS = [
 # quarter turn clockwise short, the HT7550 (SOT-23) a quarter turn the other way,
 # and the RS1M (SMA) models have the cathode band on the opposite end to the US1M
 JLC_ROTATION = {"U6": 270, "Q2": 270, "U4": 270, "U5": 90,
-                **{f"D{n}": 180 for n in range(4, 10)}}
+                **{f"D{n}": 180 for n in (*range(4, 10), *range(11, 15))}}
 
 LABEL = (59.5, 46.5, 1.0)
 TITLE_AT = (22.0, 69.0)
@@ -202,13 +249,31 @@ TITLE_AT = (22.0, 69.0)
 
 def customize(board, ctx):
     """The isolation slot (Edge.Cuts), a K pour under the cathode side, and the GND pours
-    cut back to leave the charge-pump area without copper (both layers)."""
+    cut back to leave the charge-pump and a2 areas without copper (both layers)."""
     pcbnew = ctx.pcbnew
     # VPD leaves the CH224D's 0.4 mm-pitch pin 2 on a pre-drawn 0.2 mm stub (no router neck-down)
     px, py = ctx.pad("U1", "2")
     cx, cy = ctx.pad("C3", "1")
     ctx.track("/VPD", [(px, py), (px - 1.2, py), (px - 1.2, cy), (cx, cy)], 0.2)
     ctx.track("/VPD", [(px - 1.2, cy), (cx, cy)], 0.4)
+    # and on from the polyfuse (F1) to that stub: the DG7-32 board's route, which the router
+    # doesn't find again here (F.Cu to a via, B.Cu down the left, a via by the stub)
+    fx, fy = ctx.pad("F1", "2")
+    ctx.track("/VPD", [(fx, fy), (fx - 0.45, fy), (12.77, 13.64)], 0.4)
+    ctx.via(12.77, 13.64, "/VPD")
+    ctx.track("/VPD", [(12.77, 13.64), (12.77, 19.59), (11.22, 21.14), (11.22, 24.92)], 0.4, pcbnew.B_Cu)
+    ctx.via(11.22, 24.92, "/VPD")
+    ctx.track("/VPD", [(11.22, 24.92), (11.22, 25.47), (px - 1.2, py)], 0.4)
+    # SW_HT from the a2 pumps' C31 over the keepout to the negative pumps' C13
+    ax, ay = ctx.pad("C31", "1")
+    bx, by = ctx.pad("C13", "1")
+    ctx.track("/SW_HT", [(ax, ay), (ax, SW_HT_Y), (bx - 2.0, SW_HT_Y), (bx, by)], 0.4)
+    gx, gy = ctx.pad("R17", "2")
+    cx, cy = ctx.pad("C19", "2")
+    ctx.track("GND", [(gx, gy), (cx, cy)], 0.4)
+    # the corridor's GND pour, cut off from the rest by the tracks down to the a2 band: vias
+    for x in (97.0, 130.0):
+        ctx.via(x, 46.0, "GND")
     # C4's GND end gets boxed in by the CH224D's tracks: its own via, just below it
     px, py = ctx.pad("C4", "2")
     ctx.track("GND", [(px, py), (px + 0.8, py + 2.0)], 0.4)
@@ -227,12 +292,14 @@ def customize(board, ctx):
     board.Add(slot)
     for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
         ctx.add_zone(layer, "/K", ctx.rect_poly(*K_AREA), priority=1, name="K")
-    px0, py0 = PUMP_AREA[:2]
-    chain = pcbnew.SHAPE_LINE_CHAIN()
-    for x, y in ((0, 0), (px0, 0), (px0, PUMP_AREA[3]), (BOARD_W, PUMP_AREA[3]), (BOARD_W, BOARD_H), (0, BOARD_H)):
-        chain.Append(ctx.mm(x, y))
-    chain.SetClosed(True)
+    gnd = pcbnew.SHAPE_POLY_SET()
+    gnd.AddOutline(ctx.rect_poly(0, 0, BOARD_W, BOARD_H))
+    for area in [PUMP_AREA] + HVA_AREAS:
+        cut = pcbnew.SHAPE_POLY_SET()
+        cut.AddOutline(ctx.rect_poly(*area))
+        gnd.BooleanSubtract(cut)
     for z in board.Zones():
         if z.GetNetname() == "GND":
             z.Outline().RemoveAllContours()
-            z.Outline().AddOutline(chain)
+            for i in range(gnd.OutlineCount()):
+                z.Outline().AddOutline(gnd.Outline(i))

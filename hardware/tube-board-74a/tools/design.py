@@ -76,7 +76,8 @@ caps are stacked (N1-GND, N2-N1, N3-N2), so each sees ~255 V.
 Positive pumps for a2, from the same switch node, stacked on HT: stage n has a pump cap from
 SW_HT to HPn, a clamp diode from the rail below (HT, then H500) and a diode to its rail
 (H500 ~ +500 V, H750 ~ +750 V). The holding caps are stacked again (H500-HT, H750-H500),
-so each cap and diode sees ~255 V, and the pump caps up to ~500 V.
+so each cap and diode sees ~255 V, and the pump caps up to ~500 V. The caps are 100 nF 1 kV
+in 1812 (SMD, placed by JLCPCB), smaller than the negative pumps' discs.
 - Bleeders 2 x 1M per stage (~125 uA, ~0.1 W from HT): discharge both rails with the board.
 - D15, a 120 V zener (the same part as D10), from H750 to A2Z: a2 ~ +630 V, Ua2 / Ua1
   ~1.82 (limit 2). 3 x 1M from A2Z to HT keep ~125 uA in it (and bleed a2).
@@ -156,7 +157,8 @@ FP_IDC10 = "Connector_IDC:IDC-Header_2x05_P2.54mm_Vertical"
 FP_HDR2 = "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
 FP_JST5 = "Connector_JST:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical"
 FP_QFN20 = "Package_DFN_QFN:QFN-20-1EP_3x3mm_P0.4mm_EP1.65x1.65mm"
-FP_HVWIRE = "Connector_Wire:SolderWire-1sqmm_1x01_D1.4mm_OD3.9mm_Relief"   # 3 mm HV wire
+FP_C1812 = "Capacitor_SMD:C_1812_4532Metric"                  # 100 nF 1 kV for the a2 pumps
+FP_HVWIRE = "Connector_Wire:SolderWire-1sqmm_1x01_D1.4mm_OD3.9mm"   # 3 mm HV wire, soldered in (held at the case grommet)
 
 GROUPS = [
     ("15 V in: USB-C PD (CH224D asks for 15 V), +12 V", 4, 6, 46, 58),
@@ -222,10 +224,10 @@ for i in range(4):
 prev = "HT"
 for n, rail in ((1, "H500"), (2, "H750")):
     x = 24 + 9 * (n - 1)
-    C(f"C{29 + n}", "100nF 1kV", x, 66, "SW_HT", f"HP{n}", fp=FP_C1KV)
+    C(f"C{29 + n}", "100nF 1kV", x, 66, "SW_HT", f"HP{n}", fp=FP_C1812)
     part(f"D{9 + 2 * n}", "Device:D", "RS1M", FP_SMA, x + 4, 71, {"1": f"HP{n}", "2": prev})
     part(f"D{10 + 2 * n}", "Device:D", "RS1M", FP_SMA, x + 4, 76, {"1": rail, "2": f"HP{n}"})
-    C(f"C{31 + n}", "100nF 1kV", x + 4, 81, rail, prev, fp=FP_C1KV)
+    C(f"C{31 + n}", "100nF 1kV", x + 4, 81, rail, prev, fp=FP_C1812)
     R(f"R{65 + 2 * n}", "1M", 41 + 4 * (n - 1), 68, rail, f"{rail}_BL", fp=FP_R1206)   # bleeders
     R(f"R{66 + 2 * n}", "1M", 41 + 4 * (n - 1), 78, f"{rail}_BL", prev, fp=FP_R1206)
     prev = rail
@@ -234,7 +236,7 @@ for i, (a, b) in enumerate((("A2Z", "A2Z_1"), ("A2Z_1", "A2Z_2"), ("A2Z_2", "HT"
     R(f"R{75 + i}", "1M", 32 + 4 * i, 90, a, b, fp=FP_R1206)   # zener current, a2 bleeder
 for i, (a, b) in enumerate((("A2Z", "A2_1"), ("A2_1", "A2_2"), ("A2_2", "A2_3"), ("A2_3", "A2"))):
     R(f"R{71 + i}", "100k", 26 + 4 * i, 99, a, b, fp=FP_R1206)   # arc limit and filter
-C("C34", "100nF 1kV", 43, 99, "A2", "HT", fp=FP_C1KV)
+C("C34", "100nF 1kV", 43, 99, "A2", "HT", fp=FP_C1812)
 part("J6", "Connector_Generic:Conn_01x01", "Tube: a2 (HV wire)", FP_HVWIRE, 40, 107, {"1": "A2"})
 
 # ================================================================ HT boost
@@ -442,9 +444,10 @@ BY_REF = {
 for n in range(3, 15):
     BY_REF[f"D{n}"] = BY_REF.get(f"D{n}") or ('C7420358', 'RS1M')
 BY_REF["D3"] = ('C412437', 'US1M')
-for ref in ("C11", "C12", "C13", "C14", "C15", "C16", "C17", "C18", "C19", "C20",
-            "C30", "C31", "C32", "C33", "C34"):
+for ref in ("C11", "C12", "C13", "C14", "C15", "C16", "C17", "C18", "C19", "C20"):
     BY_REF[ref] = ('', 'RDER73A104K5E1H03A, 100 nF 1 kV X7R, 5 mm (LCSC C1620052)')
+for ref in ("C30", "C31", "C32", "C33", "C34"):
+    BY_REF[ref] = ('C106147', 'C1812X104K102T')
 for ref in ("Q6", "Q7", "Q10", "Q11"):
     BY_REF[ref] = ('C82085', 'PZTA42T1G')
 for ref in ("Q8", "Q9", "Q12", "Q13"):
