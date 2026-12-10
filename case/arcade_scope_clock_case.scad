@@ -83,6 +83,27 @@ REAR_SADDLE_D = T74 ? 60 : 32;   // rear saddle: on the neck, this far behind th
 
 // ---------------------------------------------------------------- base
 WALL = ACRYLIC_BASE ? 5 : 3;            // wall and floor thickness
+
+// ---------------------------------------------------------------- boards
+// case_layout.scad places the boards for the DG7-32's base. In a longer base (the DG7-74A's) the
+// front boards (controller, circle generator, SID board) move forward with the front wall, FRONT_GAP
+// behind it, and with them their standoffs and openings in the side walls; the power and tube boards
+// stay at the back, the tube board under the socket. The ribbon and cables between them get longer.
+FRONT_GAP = 18;          // front boards' front edge to the front wall's inside (longer base)
+function is_front(n) = len([for (f = FRONT_BOARDS) if (f == n) 1]) > 0;
+LAYOUT_FRONT = min([for (b = LAYOUT_BOARDS) if (is_front(b[0])) b[2]]);
+FRONT_SHIFT = BASE_Y0 < LAYOUT_Y0 ? BASE_Y0 + WALL + FRONT_GAP - LAYOUT_FRONT : 0;
+function fdy(n) = is_front(n) ? FRONT_SHIFT : 0;
+BOARDS = [for (b = LAYOUT_BOARDS) [b[0], b[1], b[2] + fdy(b[0]), b[3], b[4] + fdy(b[0])]];
+HOLES = [for (h = LAYOUT_HOLES) [h[0], h[1], h[2], h[3] + fdy(h[0])]];
+BNC = [for (b = LAYOUT_BNC) [b[0], b[1] + FRONT_SHIFT, b[2]]];
+PICO_USB = [LAYOUT_PICO_USB[0] + FRONT_SHIFT, LAYOUT_PICO_USB[1]];
+SID_JACK = [LAYOUT_SID_JACK[0] + FRONT_SHIFT, LAYOUT_SID_JACK[1]];
+SID_USB_C = [LAYOUT_SID_USB_C[0] + FRONT_SHIFT, LAYOUT_SID_USB_C[1]];
+// the power switch: on the right wall's rear part (SW_Y); with the boards 18 mm behind the front wall
+// it goes on the front instead, mirroring the encoder, labelled POWER like the encoder's SET
+SW_FRONT = FRONT_SHIFT != 0;
+SW_X = -ENC_X;
 FLOOR = WALL;
 FLOOR_LIFT = ACRYLIC_BASE ? 3 : 0;      // acrylic base: floor underside above the walls' bottom edges
 FLOOR_TOP = FLOOR_LIFT + FLOOR;         // floor top above the base's underside
@@ -160,11 +181,13 @@ TS_DEPTH = 11.5;
 TS_NUT_W = 5.8;          // cross bar for the nut, TS_NUT_AT from the floor's edge
 TS_NUT_T = 2.1;
 TS_NUT_AT = 4;
-TS_X = [-77, 0, 77];     // screws through the front and back walls (x) and the side walls (y), clear
-TS_END = 31;             // side walls: the first and last screw this far from the base's ends, the rest
-TS_N = BASE_Y1 - BASE_Y0 > 300 ? 5 : 3;   // evenly between (DG7-32: 25, 117.5, 210; the long DG7-74A base: 5,
-                         // since 4 evenly spaced would sit on the controller's and circle generator's
-                         // standoffs). All clear of the walls' holes and labels
+TS_X_FRONT = [ENC_X, 0, -ENC_X];   // front wall: under the encoder, the logo and the switch's place (SW_X)
+TS_X = [-77, 0, 77];     // screws through the back wall (x) and the side walls (y), clear
+TS_LONG = BASE_Y1 - BASE_Y0 > 300;     // the DG7-74A's base
+TS_END = TS_LONG ? 60 : 31;  // side walls: the first and last screw this far from the base's ends, the rest
+TS_N = TS_LONG ? 4 : 3;  // evenly between: DG7-32 25, 117.5, 210; DG7-74A -54, 24.3, 102.7, 181 (with 31 at
+                         // the ends, or 5 screws, one sits on a front board's standoff). All clear of the
+                         // walls' holes and labels and of the standoffs and feet
 TS_Y = [for (i = [0 : TS_N - 1]) BASE_Y0 + TS_END + i * (BASE_Y1 - BASE_Y0 - 2 * TS_END) / (TS_N - 1)];
 
 // ---------------------------------------------------------------- clear acrylic parts
@@ -268,14 +291,15 @@ module gusset(c) {
 // Each wall in its outside view: u to the right, v = height above the base's underside.
 //   front: u = x;  right: u = y;  left: u = -y;  back: u = -x
 // holes: [u, v, kind, size]  kind "round" (size = diameter) | "slot" (size = [w, h])
-function front_holes() = [[ENC_X, FRONT_Z, "round", ENC_HOLE], [LED_X, FRONT_Z, "round", LED_HOLE]];
-function front_labels() = [["@logo", LOGO_X, FRONT_Z, LOGO_H],
-                           ["SET", ENC_X, FRONT_Z - 13, 3.2]];
+function front_holes() = concat([[ENC_X, FRONT_Z, "round", ENC_HOLE], [LED_X, FRONT_Z, "round", LED_HOLE]],
+                              SW_FRONT ? [[SW_X, FRONT_Z, "round", SW_HOLE]] : []);
+function front_labels() = concat([["@logo", LOGO_X, FRONT_Z, LOGO_H], ["SET", ENC_X, FRONT_Z - 13, 3.2]],
+                               SW_FRONT ? [["POWER", SW_X, FRONT_Z - 13, 3.2]] : []);
 // right: the BNCs at the front, the power switch at the back, all in one line, the labels above them
 function right_holes() = concat([for (b = BNC) [b[1], BOARD_Z + b[2], "round", BNC_HOLE]],
-                                [[SW_Y, SW_Z, "round", SW_HOLE]]);
+                                SW_FRONT ? [] : [[SW_Y, SW_Z, "round", SW_HOLE]]);
 function right_labels() = concat([for (b = BNC) [b[0], b[1], BOARD_Z + b[2] + 11, 5]],
-                                 [["POWER", SW_Y, SW_Z + 11, 3.6]]);
+                                 SW_FRONT ? [] : [["POWER", SW_Y, SW_Z + 11, 3.6]]);
 // left: the Pico's micro-USB; the SID board's line out and USB-C (5 V) in one slot, labelled SID
 function left_holes() = [[-PICO_USB[0], BOARD_Z + PICO_USB[1], "slot", PICO_USB_CUT],
                          [(SID_SLOT_U[0] + SID_SLOT_U[1]) / 2, BOARD_Z + SID_SLOT_V, "slot", SID_SLOT]];
@@ -385,7 +409,7 @@ module logo_2d(h, chess = LOGO_CHESS) {
 // joints and tabs only locate the parts. The top plate screws into corner blocks (below).
 function seg() = (FLOOR_TOP + WALL_H) / FINGERS;
 // along a wall, from its outside-left end: two at a quarter from the ends; a wall over 300 mm (the
-// DG7-74A's sides) gets one halfway between each two T-slot screws
+// DG7-74A's sides) gets three, each halfway between two T-slot screws
 function wall_tabs(len) = len > 300 ? [for (i = [0 : TS_N - 2]) TS_END + (i + 0.5) * (len - 2 * TS_END) / (TS_N - 1)]
                                     : [len * 0.25, len * 0.75];
 
@@ -418,7 +442,7 @@ module wall_engrave_2d(labels, u_of) {
 }
 
 // front and back keep the even finger segments at their ends, the sides the odd ones
-module wall_front_2d()  { wall_2d(OW, true, front_holes(), BASE_X0, [for (x = TS_X) x - BASE_X0]); }
+module wall_front_2d()  { wall_2d(OW, true, front_holes(), BASE_X0, [for (x = TS_X_FRONT) x - BASE_X0]); }
 module wall_back_2d()   { wall_2d(OW, true, back_holes(), -BASE_X1, [for (x = TS_X) BASE_X1 - x]); }
 module wall_right_2d()  { wall_2d(OD, false, right_holes(), BASE_Y0, [for (y = TS_Y) y - BASE_Y0]); }
 module wall_left_2d()   { wall_2d(OD, false, left_holes(), -BASE_Y1, [for (y = TS_Y) BASE_Y1 - y]); }
@@ -440,10 +464,8 @@ module floor_2d() {
             for (u = wall_tabs(OW)) translate([BASE_X0 + u - JOINT_TAB / 2, BASE_Y0]) square([JOINT_TAB, OD]);
             for (u = wall_tabs(OD)) translate([BASE_X0, BASE_Y0 + u - JOINT_TAB / 2]) square([OW, JOINT_TAB]);
         }
-        for (x = TS_X) {
-            translate([x, IY0]) tslot_2d();
-            translate([x, IY1]) mirror([0, 1]) tslot_2d();
-        }
+        for (x = TS_X_FRONT) translate([x, IY0]) tslot_2d();
+        for (x = TS_X) translate([x, IY1]) mirror([0, 1]) tslot_2d();
         for (y = TS_Y) {
             translate([IX0, y]) rotate(-90) tslot_2d();
             translate([IX1, y]) rotate(90) tslot_2d();

@@ -39,6 +39,8 @@ PICO_USB_AXIS = 6.5         # Pico 2 W soldered flat on its 2.54 mm pin headers:
 
 BASE_Y0, BASE_Y1 = -6.0, 241.0          # back wall 3 mm behind the tube and power boards; the front for the
                                         # DG7-32 (LAYOUT_Y0): a longer tube moves it forward (TUBE in the case)
+FRONT_BOARDS = ("controller", "circle-generator", "sid")   # in a longer base (the DG7-74A's) these move forward
+                                                         # with the front wall; the power and tube boards stay
 FRONT = dict(enc_x=-73.0, led_x=-90.0)    # the logo sits in the middle (LOGO_X in the case file)
 SW_Y = 200.0    # power switch, a 2-pole M6 miniature toggle (one pole to power board J3, one to tube
                 # board J5), in the right wall's rear part, lever up and down: free floor between the
@@ -81,19 +83,20 @@ def main():
            f"// Layout: concept B long. x right, y back, z up (mm); tube axis at x = 0.", "",
            "// heights (dz) are above the boards' underside; the case adds its own standoff height",
            f"CG_EDGE = {f(cg_edge)};   // right edge of the circle generator", f"LAYOUT_Y0 = {f(BASE_Y0)};   // front of the base for the DG7-32; the case moves it forward for a longer tube", f"BASE_Y1 = {f(BASE_Y1)};", "",
-           "// boards: [name, x0, y0, x1, y1]",
-           "BOARDS = [" + ", ".join(f'["{n}", {f(a)}, {f(b)}, {f(c)}, {f(d)}]' for n, a, b, c, d in rects) + "];",
+           "// boards: [name, x0, y0, x1, y1]. The case moves the front boards (FRONT_BOARDS) forward in a longer base",
+           "LAYOUT_BOARDS = [" + ", ".join(f'["{n}", {f(a)}, {f(b)}, {f(c)}, {f(d)}]' for n, a, b, c, d in rects) + "];",
            "// M3 mounting holes: [board, ref, x, y]",
-           "HOLES = [" + ", ".join(f'["{n}", "{r}", {f(x)}, {f(y)}]' for n, r, x, y in holes) + "];",
+           "LAYOUT_HOLES = [" + ", ".join(f'["{n}", "{r}", {f(x)}, {f(y)}]' for n, r, x, y in holes) + "];",
            "// BNC sockets through the right wall: [label, y, dz]",
-           "BNC = [" + ", ".join(f'["{l}", {f(y)}, {f(z)}]' for l, y, z in bnc) + "];",
+           "LAYOUT_BNC = [" + ", ".join(f'["{l}", {f(y)}, {f(z)}]' for l, y, z in bnc) + "];",
            f"USB_C = [{f(usb_c[0])}, {f(usb_c[1])}];      // power board J1 (5 V), back wall: [x, dz]",
-           f"PICO_USB = [{f(pico[0])}, {f(pico[1])}];   // Pico micro-USB, left wall: [y, dz] (Pico soldered flat)",
+           f"LAYOUT_PICO_USB = [{f(pico[0])}, {f(pico[1])}];   // Pico micro-USB, left wall: [y, dz] (Pico soldered flat)",
            f"TB_USB_C = [{f(tb_usb[0])}, {f(tb_usb[1])}];    // tube board J1 (15 V PD), back wall: [x, dz]",
-           f"SID_JACK = [{f(sid_jack[0])}, {f(sid_jack[1])}];   // SID board J3 (line out), left wall: [y, dz]",
-           f"SID_USB_C = [{f(sid_usb[0])}, {f(sid_usb[1])}];  // SID board J6 (5 V), left wall: [y, dz]",
+           f"LAYOUT_SID_JACK = [{f(sid_jack[0])}, {f(sid_jack[1])}];   // SID board J3 (line out), left wall: [y, dz]",
+           f"LAYOUT_SID_USB_C = [{f(sid_usb[0])}, {f(sid_usb[1])}];  // SID board J6 (5 V), left wall: [y, dz]",
            f"LAYOUT_GROMMET = [{f(grommet[0])}, {f(grommet[1])}];   // socket wires down to the tube board (DG7-32)",
            f"SPEAKER = [{f(SPEAKER[0])}, {f(SPEAKER[1])}, {f(SPEAKER[2])}];   // top plate: [x, y, cone diameter]",
+           "FRONT_BOARDS = [" + ", ".join(f'"{n}"' for n in FRONT_BOARDS) + "];   // these move with the front wall",
            f"ENC_X = {FRONT['enc_x']};", f"LED_X = {FRONT['led_x']};", f"SW_Y = {SW_Y};   // power switch, right wall"]
     print("\n".join(out))
 

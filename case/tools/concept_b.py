@@ -55,11 +55,18 @@ V = {
 # 8 mm rubber feet under the floor (3 mm up): the table at z = -5
 V["acrylic"] = dict(V["long"], out="acrylic-case", floor=8.0, wall=5.0, base_h=56.0, front_z=31.5, table_z=-5.0)
 # the DG7-74A: as case/arcade_scope_clock_case.scad with TUBE="DG7-74A" (its BASE_Y0, TUBE_FACE_Y,
-# GROMMET, TS_Y); the cameras follow the base's middle forward
+# GROMMET, TS_Y, FRONT_SHIFT): the front boards 93 mm forward, 18 mm behind the front wall, the power
+# and tube boards at the back; the power switch on the front (SW_X), mirroring the encoder. The cameras
+# follow the base's middle forward
+FRONT_SHIFT = -93.0
 V["acrylic-dg7-74a"] = dict(V["acrylic"], out="acrylic-case-dg7-74a", tube="DG7-74A", y0=-114.0, face_y=-120.0,
-                            grommet=(-4.0, 205.0), ts_y=(-83.0, -9.75, 63.5, 136.75, 210.0),
+                            place={n: (x, y + (FRONT_SHIFT if n in ("controller", "circle-generator", "sid") else 0.0), t)
+                                   for n, (x, y, t) in V["long"]["place"].items()},
+                            sw_x=73.0, grommet=(-4.0, 205.0), ts_y=(-54.0, 24.33, 102.67, 181.0),
                             front=((-560, -640, 380), (-5, 30, 30), 60), inside=((-300, -420, 860), (0, 80, 20), 56))
 V = V[VARIANT]
+if "sw_x" in V:                     # the switch on the front instead of the right wall
+    V.pop("sw_y", None)
 ACR = VARIANT.startswith("acrylic")
 PLACE = V["place"]
 FLOOR = V.get("floor", 3.0)         # base floor thickness (acrylic: 5 mm black)
@@ -456,8 +463,9 @@ if ACR:
             plate_screws.append(cyl((x, y, BASE_H), (x, y, BASE_H + 1.6), 2.8, M["steel"]))
     grab("Top plate (clear acrylic)")
     zs = FLOOR - 2.5                               # T-slot screws (6 x 1 mm head) through the walls
-    for x in (-77.0, 0.0, 77.0):
+    for x in (V["enc_x"], 0.0, -V["enc_x"]):     # front: under the encoder, the logo and the switch (TS_X_FRONT)
         cyl((x, BASE_Y0, zs), (x, BASE_Y0 - 1.0, zs), 3.0, M["steel"])
+    for x in (-77.0, 0.0, 77.0):                 # back (TS_X)
         cyl((x, BASE_Y1, zs), (x, BASE_Y1 + 1.0, zs), 3.0, M["steel"])
     for y in V.get("ts_y", (25.0, 117.5, 210.0)):
         cyl((BASE_X0, y, zs), (BASE_X0 - 1.0, y, zs), 3.0, M["steel"])
@@ -663,6 +671,20 @@ if "sw_y" in V:
     tip = sw + Vector((4, 0, 0))
     end = tip + Vector((11 * math.cos(math.radians(18)), 0, 11 * math.sin(math.radians(18))))
     cyl(tip, end, 1.2, M["nickel"], r2=1.6, verts=32)                                               # lever
+    cyl(end, end + (end - tip).normalized() * 0.8, 1.6, M["nickel"], r2=1.0, verts=32)
+
+if "sw_x" in V:                    # the same switch on the front, lever up (on) and out
+    sw = Vector((V["sw_x"], BASE_Y0, FRONT_Z))
+    box(sw.x - 6.5, sw.y + WALL + 1.5, sw.z - 6.5, sw.x + 6.5, sw.y + WALL + 11.5, sw.z + 6.5, M["bakelite"], bevel=0.6)
+    for dx in (-2.5, 2.5):
+        for dz in (-4.7, 0.0, 4.7):
+            box(sw.x + dx - 1.0, sw.y + WALL + 11.5, sw.z + dz - 0.25, sw.x + dx + 1.0, sw.y + WALL + 16.5, sw.z + dz + 0.25, M["brass"])
+    cyl(sw + Vector((0, WALL + 1.5, 0)), sw + Vector((0, -4, 0)), 3.0, M["nickel"], verts=40)         # bushing
+    cyl(sw + Vector((0, 0.01, 0)), sw + Vector((0, -0.5, 0)), 5.0, M["nickel"], verts=40)             # washer
+    cyl(sw + Vector((0, -0.5, 0)), sw + Vector((0, -2.5, 0)), 4.6, M["nickel"], verts=6)              # hex nut (8 mm)
+    tip = sw + Vector((0, -4, 0))
+    end = tip + Vector((0, -11 * math.cos(math.radians(18)), 11 * math.sin(math.radians(18))))
+    cyl(tip, end, 1.2, M["nickel"], r2=1.6, verts=32)                                                # lever
     cyl(end, end + (end - tip).normalized() * 0.8, 1.6, M["nickel"], r2=1.0, verts=32)
 
 grab("Front and side panel parts")
