@@ -4858,8 +4858,8 @@
 		(dnp no)
 		(uuid "94436d3a-d7e2-5c4f-840c-d588fe7d2d08")
 		(property "Reference" "J3" (at 35.56 210.82 0) (effects (font (size 1.27 1.27))))
-		(property "Value" "Tube: h, h/k, k, g1, g3" (at 35.56 226.06 0) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "Connector_JST:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical"
+		(property "Value" "Tube: g1, k, h, h/k, g3" (at 35.56 226.06 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "Connector_JST:JST_VH_B5P-VH_1x05_P3.96mm_Vertical"
 			(at 35.56 218.44 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -4869,7 +4869,7 @@
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
 		(property "LCSC" "" (at 35.56 218.44 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "JST B5B-XH-A (LCSC C157991)"
+		(property "MPN" "JST B5P-VH (3.96 mm, 5-pin)"
 			(at 35.56 218.44 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -4882,25 +4882,25 @@
 			(project "tube-board-74a" (path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "J3") (unit 1)))
 		)
 	)
-	(label "HTR"
+	(label "G1_OUT"
 		(at 30.48 213.36 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "215cf03e-7803-51f0-a296-f5c43944fcf0")
+		(uuid "2fa56d08-435e-5715-b529-c24a2c06ce01")
 	)
 	(label "K"
 		(at 30.48 215.9 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
 		(uuid "c681ed9e-7f74-567e-9c7c-5fb13892064c")
 	)
-	(label "K"
+	(label "HTR"
 		(at 30.48 218.44 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "9952e3b9-840e-5aff-b966-3301a2e6752b")
+		(uuid "12dc66f1-f4b0-5e1c-a2da-afc3e8247d2e")
 	)
-	(label "G1_OUT"
+	(label "K"
 		(at 30.48 220.98 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "193f7fb8-ed67-51ea-b9a6-0e797602443a")
+		(uuid "5babc744-8947-5b76-976d-0d34651b2704")
 	)
 	(label "G3_OUT"
 		(at 30.48 223.52 180)
@@ -7802,7 +7802,7 @@
 		(dnp no)
 		(uuid "11ce2d1a-aaa1-5d44-a820-6f03e84ffa35")
 		(property "Reference" "R19" (at 250.952 132.08 90) (effects (font (size 1.27 1.27))))
-		(property "Value" "1M" (at 248.92 132.08 90) (effects (font (size 1.27 1.27))))
+		(property "Value" "100k" (at 248.92 132.08 90) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Resistor_SMD:R_1206_3216Metric"
 			(at 247.142 132.08 90)
 			(effects (font (size 1.27 1.27)) (hide yes))
@@ -7812,8 +7812,8 @@
 			(at 248.92 132.08 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C17927" (at 248.92 132.08 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "1206W4F1004T5E" (at 248.92 132.08 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C17900" (at 248.92 132.08 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "1206W4F1003T5E" (at 248.92 132.08 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "d9c9c63e-99c9-5e01-a756-02cf9e0e1f16"))
 		(pin "2" (uuid "8862508d-b996-5b66-82ce-befb8d2949fb"))
 		(instances
@@ -7827,10 +7827,50 @@
 		(effects (font (size 1.27 1.27)) (justify left bottom))
 		(uuid "854088e8-0396-5ecb-9b0c-4ec4bd3ab31b")
 	)
-	(label "N3"
+	(label "GN_M"
 		(at 248.92 135.89 270)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "31cd0fa0-64c7-56a6-aed1-5eae5a32f300")
+		(uuid "dfc87067-3b85-539a-af09-ee96d713085d")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 248.92 142.24 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "7377a219-d4ba-5758-841a-9b88c175b06e")
+		(property "Reference" "R78" (at 250.952 142.24 90) (effects (font (size 1.27 1.27))))
+		(property "Value" "100k" (at 248.92 142.24 90) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric"
+			(at 247.142 142.24 90)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
+		(property "Datasheet" "" (at 248.92 142.24 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Resistor"
+			(at 248.92 142.24 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
+		(property "LCSC" "C17900" (at 248.92 142.24 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "1206W4F1003T5E" (at 248.92 142.24 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "f17e3a78-78a3-52bf-987f-863750251492"))
+		(pin "2" (uuid "35ee0ce6-cec4-5461-90ce-2f042978edb7"))
+		(instances
+			(project "tube-board-74a"
+				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "R78") (unit 1))
+			)
+		)
+	)
+	(label "GN_M"
+		(at 248.92 138.43 90)
+		(effects (font (size 1.27 1.27)) (justify left bottom))
+		(uuid "a03bcae5-9296-5684-a4f6-b05eb495fe6b")
+	)
+	(label "N3"
+		(at 248.92 146.05 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "72fb0e91-2242-52c1-bb24-143579eb5b88")
 	)
 	(symbol
 		(lib_id "Device:C")
@@ -8798,7 +8838,7 @@
 		(dnp no)
 		(uuid "f0767961-5cdb-572c-b2ea-4ddae677a8b0")
 		(property "Reference" "R26" (at 225.552 218.44 90) (effects (font (size 1.27 1.27))))
-		(property "Value" "2.7k" (at 223.52 218.44 90) (effects (font (size 1.27 1.27))))
+		(property "Value" "10k" (at 223.52 218.44 90) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 221.742 218.44 90)
 			(effects (font (size 1.27 1.27)) (hide yes))
@@ -8808,8 +8848,8 @@
 			(at 223.52 218.44 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C13167" (at 223.52 218.44 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "0603WAF2701T5E" (at 223.52 218.44 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C25804" (at 223.52 218.44 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "0603WAF1002T5E" (at 223.52 218.44 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "daa8aa4b-38f7-503c-8932-a47f26cc6d3a"))
 		(pin "2" (uuid "bc156ae5-4abf-5206-99d1-a3bd2a910059"))
 		(instances
@@ -8838,7 +8878,7 @@
 		(dnp no)
 		(uuid "3d19ddcf-eb86-5fd0-96d9-a2a5cd8f44ce")
 		(property "Reference" "RV1" (at 229.235 233.68 90) (effects (font (size 1.27 1.27))))
-		(property "Value" "50k brightness" (at 231.14 233.68 90) (effects (font (size 1.27 1.27))))
+		(property "Value" "200k brightness" (at 231.14 233.68 90) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Potentiometer_THT:Potentiometer_Bourns_3296W_Vertical"
 			(at 233.68 233.68 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
@@ -8855,7 +8895,7 @@
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
 		(property "LCSC" "" (at 233.68 233.68 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "Bourns 3296W-1-503LF"
+		(property "MPN" "Bourns 3296W-1-204LF"
 			(at 233.68 233.68 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -8918,10 +8958,10 @@
 		(effects (font (size 1.27 1.27)) (justify left bottom))
 		(uuid "ade9242a-cfc3-5025-ad05-f8359402ce54")
 	)
-	(label "G_NEG"
+	(label "DRV_M"
 		(at 243.84 252.73 270)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "70be1fbc-971d-5691-b63d-571860ad51e6")
+		(uuid "02961ac8-5c08-5b40-adb0-7c68a3ad45cf")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -8950,10 +8990,10 @@
 			)
 		)
 	)
-	(label "DRV"
+	(label "DRV_M"
 		(at 254 245.11 90)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "14b62672-0985-595a-9c2a-3ac21862e72c")
+		(uuid "9d6f4fdc-71b1-54c0-b34b-99e66797109d")
 	)
 	(label "G_NEG"
 		(at 254 252.73 270)

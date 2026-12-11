@@ -17,21 +17,22 @@ Four voltage worlds, kept apart:
   | PZTA42 pairs, loads)        |    |    | 4 x 100k, J6   | opto in|      | at K (-490 V)|
   +-----------------------------+----+----+----------------+--------+------+--------------+
 
-The a2 band (HVA nets, up to +750 V) keeps 8 mm from the negative pumps (PUMP, down to
--760 V) and the cathode side (HVN, -490 to -610 V): a DRC rule. Its own clearance is 1.6 mm,
-as a net class, so the router keeps it too. No GND pour in the a2 band.
+The a2 band (HVA nets, up to +750 V) has no GND pour, and an 8 mm keepout strip separates
+it from the negative pumps.
 
 The slot runs between the 6N137's input and output pads and on past the isolated
 module, so the cathode side's creepage to ground is the slot, not the board surface.
 USB-C on the left edge: in the case, that edge goes to a wall.
 
-Clearances: PUMP nets (the charge-pump nodes, up to 760 V to ground) and HVP (HT, anode,
-plates, collectors) 1 mm to anything, as net classes, so Freerouting keeps them too; HVN
-(the cathode side, ~490 V below ground) 1.5 mm to anything not HVN, as a DRC rule (the
-router only knows net classes; placement and the slot keep that side apart). Pins within
-one HV footprint (transistors, J4, the module's 2.54 mm SIP) are exempt: the parts are
-rated for it. The cathode side gets a K pour instead of GND; the GND pour leaves the pump
-area out (no rule area: Freerouting would treat it as a keepout).
+Clearances: NET_V gives every high-voltage net its voltage to ground, and _dru() writes a
+DRC rule for every pair of nets from it: IPC-2221B B2 (external, uncoated), e.g. 1.25 mm up
+to 300 V, 2.5 mm up to 500 V, 3.8 mm at 760 V, 5.1 mm at 1020 V. Nets on the switch node
+(SW_HT, the pump nodes) are compared at the same instant. Pads within one part rated for
+its voltages (HV_PARTS) are exempt from each other, nothing else is. Freerouting only knows
+net classes, so the classes carry the usual clearance of their nets; DRC then checks the
+real pairs. The cathode side gets a K pour instead of GND; the GND pour leaves the pump
+and a2 areas out (no rule area: Freerouting would treat it as a keepout), and both pours
+keep the IPC spacing on their own, through the rules.
 """
 E = 30.0                       # the a2 band: everything right of x = 67.5 sits E further right
 BOARD_W = 128.0 + E
@@ -43,51 +44,145 @@ CORNER_R = 2.0
 NET_CLASSES = [
     ("Default", 0.25, 0.2, 0.6, 0.3),
     ("Power", 0.4, 0.2, 0.6, 0.3),
-    ("HVP", 0.3, 1.1, 0.8, 0.3),        # 1 mm (+0.1 for the router's rounding): the router keeps it too
-    ("HVN", 0.3, 0.3, 0.6, 0.3),
-    ("PUMP", 0.4, 1.1, 0.8, 0.3),
+    ("HVP", 0.3, 1.3, 0.8, 0.3),        # router clearances: IPC-2221B B2 for the class's usual
+    ("HVN", 0.3, 0.3, 0.6, 0.3),        # neighbours, +0.1 for the router's rounding. The DRC
+    ("PUMP", 0.4, 1.3, 0.8, 0.3),       # rules below check every pair by its real voltage
     ("HVA", 0.4, 1.6, 0.8, 0.3),        # the a2 supply, up to +750 V
+    ("HVF", 0.3, 1.3, 0.6, 0.3),       # focus divider and g3: up to ~330 V from the cathode side
+    ("HVG", 0.3, 0.65, 0.6, 0.3),      # grid drive: ~120 V from the cathode
+]
+# What Freerouting keeps between classes (class_class rules in its DSN): the largest IPC
+# spacing between the two classes' nets that the router can still meet, +0.1 mm. DRC checks
+# every pair exactly. No HVA-HVP pair: several a2 parts have an HT pad next to their a2 pad,
+# and the router would then reach neither.
+ROUTER_CLASS_CLEARANCE = [
+    ("HVA", "Default", 3.3), ("HVA", "Power", 3.3), ("HVA", "PUMP", 4.0),
+    ("HVA", "HVN", 4.0), ("HVA", "HVF", 4.0), ("HVA", "HVG", 4.0),
+    ("PUMP", "Default", 2.6), ("PUMP", "Power", 2.6),
+    ("HVN", "Power", 1.6), ("HVG", "Default", 1.6), ("HVG", "Power", 1.6),
 ]
 HVP = ["HT", "SW_HT", "ANODE", "FB_M", "X_C1", "X_C2", "Y_C1", "Y_C2",
        "PLATE_X1", "PLATE_X2", "PLATE_Y1", "PLATE_Y2"]
-PUMP = ["P1", "P2", "P3", "N1", "N2", "N3", "N1_BL"]
+PUMP = ["P1", "P2", "P3", "N1", "N2", "N3", "N1_BL", "GN_M"]
 HVA = ["HP1", "HP2", "H500", "H750", "H500_BL", "H750_BL", "A2Z", "A2Z_1", "A2Z_2",
        "A2_1", "A2_2", "A2_3", "A2"]
-HVN = ["K", "G_NEG", "V9K", "V5K", "HTR", "HSW", "HBST", "HFB", "HEN", "BLK_O", "Q3B", "Q3C",
-       "BRT", "DRV", "GRID", "G1_OUT", "F_M", "F_TOP", "F_WIP", "G3_OUT"]
+HVN = ["K", "V9K", "V5K", "HTR", "HSW", "HBST", "HFB", "HEN", "BLK_O", "Q3B", "Q3C",
+       "BRT"]
+HVG = ["G_NEG", "DRV", "DRV_M", "GRID", "G1_OUT"]
+HVF = ["F_M", "F_TOP", "F_WIP", "G3_OUT"]
 NETCLASS_PATTERNS = ([("Power", f"/{n}") for n in ("VBUS", "VPD", "VSENSE")] + [("Power", "+12V")]
                      + [("HVP", f"/{n}") for n in HVP] + [("PUMP", f"/{n}") for n in PUMP]
-                     + [("HVN", f"/{n}") for n in HVN] + [("HVA", f"/{n}") for n in HVA])
+                     + [("HVN", f"/{n}") for n in HVN] + [("HVA", f"/{n}") for n in HVA]
+                     + [("HVF", f"/{n}") for n in HVF] + [("HVG", f"/{n}") for n in HVG])
 FULL_GND_PREFIXES = ("U", "J", "C")
 FULL_GND_REFS = ("R3",)        # its GND pad sits among the CH224D's tracks: spokes get starved
 
-DRU = """(version 1)
-(rule "cathode side to everything else"
-  (constraint clearance (min 1.5mm))
-  (condition "A.NetClass == 'HVN' && B.NetClass != 'HVN' && B.NetClass != 'PUMP' && !A.memberOfFootprint('PS1') && !B.memberOfFootprint('PS1') && !(A.memberOfFootprint('R18') && B.NetName == '/N2') && !(A.memberOfFootprint('R19') && B.NetName == '/N3') && !(A.memberOfFootprint('R30') && B.NetName == 'GND')"))
-(rule "a2 supply to the negative pumps and the cathode side"
-  (constraint clearance (min 8mm))
-  (condition "A.NetClass == 'HVA' && (B.NetClass == 'PUMP' || B.NetClass == 'HVN')"))
-(rule "pins of one HV part"
-  (constraint clearance (min 0.2mm))
-  (condition "(A.memberOfFootprint('J4') && B.memberOfFootprint('J4')) || (A.memberOfFootprint('Q2') && B.memberOfFootprint('Q2')) || (A.memberOfFootprint('Q6') && B.memberOfFootprint('Q6')) || (A.memberOfFootprint('Q7') && B.memberOfFootprint('Q7')) || (A.memberOfFootprint('Q10') && B.memberOfFootprint('Q10')) || (A.memberOfFootprint('Q11') && B.memberOfFootprint('Q11'))"))
-(rule "pins of one a2 diode (1 kV parts, 255 V each)"
-  (constraint clearance (min 1.2mm))
-  (condition "(A.memberOfFootprint('D11') && B.memberOfFootprint('D11')) || (A.memberOfFootprint('D12') && B.memberOfFootprint('D12')) || (A.memberOfFootprint('D13') && B.memberOfFootprint('D13')) || (A.memberOfFootprint('D14') && B.memberOfFootprint('D14'))"))
-"""
+# ---------------------------------------------------------------- HV clearances
+# Every HV net's voltage to GND (min, max), from design.py. The nets that ride on the switch
+# node (SW_HT, 0 / +256 V) are given as an offset to it, so a pump node and the switch node
+# are compared at the same instant. Every other net (Default, Power) is 0-15 V.
+NET_V = {
+    "HT": (251, 251), "ANODE": (125, 125), "FB_M": (125, 125),
+    **{n: (60, 190) for n in ("X_C1", "X_C2", "Y_C1", "Y_C2", "PLATE_X1", "PLATE_X2", "PLATE_Y1", "PLATE_Y2")},
+    "N1": (-255, -255), "N2": (-505, -505), "N3": (-760, -760), "N1_BL": (-128, -128),
+    "GN_M": (-685, -685),
+    **{n: (-491, -476) for n in ("K", "V9K", "V5K", "HTR", "HSW", "HBST", "HFB", "HEN", "BLK_O", "Q3B", "Q3C")},
+    "G_NEG": (-610, -610), **{n: (-610, -476) for n in ("BRT", "DRV", "GRID", "G1_OUT")},
+    "DRV_M": (-610, -543),
+    "F_M": (-163, -163), "F_TOP": (-327, -327), "F_WIP": (-490, -327), "G3_OUT": (-490, -327),
+    "H500": (506, 506), "H750": (756, 756), "H500_BL": (378, 378), "H750_BL": (631, 631),
+    "A2Z": (636, 636), "A2Z_1": (507, 507), "A2Z_2": (379, 379),
+    "A2_1": (636, 636), "A2_2": (636, 636), "A2_3": (636, 636), "A2": (636, 636),
+}
+SW_V = 256                     # the switch node swings 0 .. SW_V
+NET_SW = {"SW_HT": 0, "P1": -SW_V, "P2": -2 * SW_V, "P3": -3 * SW_V, "HP1": 251, "HP2": 507}
+LV = (0, 15)
+
+
+def _levels(n):
+    """The net's possible voltages as (switch state, volts) pairs."""
+    if n in NET_SW:
+        return [(s, NET_SW[n] + s) for s in (0, SW_V)]
+    lo, hi = NET_V.get(n, LV)
+    return [(None, lo), (None, hi)]
+
+
+def delta_v(a, b):
+    """Largest voltage between nets a and b, comparing switch-node nets at the same instant."""
+    return max(abs(va - vb) for sa, va in _levels(a) for sb, vb in _levels(b)
+               if sa is None or sb is None or sa == sb)
+
+
+def ipc_b2(v):
+    """IPC-2221B, external conductors, uncoated, sea level to 3050 m (B2), in mm."""
+    for top, mm in ((30, 0.1), (150, 0.6), (300, 1.25), (500, 2.5)):
+        if v <= top:
+            return mm
+    return 2.5 + 0.005 * (v - 500)
+
+
+# Pads of one part keep the part's own spacing: each is rated for what it carries (1 kV
+# caps and diodes, 300 V transistors, resistor chains at <= 160 V per resistor, the
+# isolated module, the connectors). Only pad to pad inside the part is exempt.
+HV_PARTS = (["J3", "J4", "J6", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q10", "Q11", "PS1", "U4", "U5", "U6",
+             "D3", "D10", "D15", "RV1", "RV2", "L2"]
+            + [f"D{n}" for n in range(4, 10)] + [f"D{n}" for n in range(11, 15)]
+            + [f"C{n}" for n in (*range(10, 21), *range(22, 27), *range(30, 35))]
+            + [f"R{n}" for n in (11, 12, 14, 15, 16, 17, 18, 19, *range(20, 33), *range(42, 52),
+                                 *range(57, 67), *range(67, 79))])
+
+
+def _dru():
+    nets = sorted(set(NET_V) | set(NET_SW))
+    rules = ['(version 1)',
+             '# Generated by placement.py from NET_V: IPC-2221B B2 (uncoated) between every pair',
+             '# of high-voltage nets, and from each to the low-voltage nets (0-15 V).']
+    lv = "(B.NetClass == 'Default' || B.NetClass == 'Power')"
+    for i, a in enumerate(nets):
+        need = {}
+        for b in nets[i + 1:]:
+            need.setdefault(ipc_b2(delta_v(a, b)), []).append(b)
+        need.setdefault(ipc_b2(delta_v(a, "GND")), []).append(None)
+        for mm, bs in sorted(need.items()):
+            mm = max(mm, 0.2)          # also overrides the router's class clearances
+            terms = [f"B.NetName == '/{b}'" for b in bs if b]
+            if None in bs:
+                terms.append(lv)
+            cond = f"A.NetName == '/{a}' && ({' || '.join(terms)})"
+            rules.append(f'(rule "{a} {mm:.2f}"\n  (constraint clearance (min {mm:.2f}mm))\n  (condition "{cond}"))')
+    # a track leaving a pad of a part ends at the pad's centre, a bit nearer the part's other
+    # pad than the pad's own edge is: allow it the part's own spacing
+    for ref, net, mm in (("C13", "P1", 2.8), ("C15", "P2", 2.8), ("C17", "P3", 2.8), ("R32", "G3_OUT", 1.0), ("R32", "F_WIP", 1.0)):
+        rules.append(f'(rule "{ref} and its own {net} track"\n  (constraint clearance (min {mm}mm))\n'
+                     f'  (condition "A.memberOfFootprint(\'{ref}\') && B.NetName == \'/{net}\'"))')
+    for ref in HV_PARTS:
+        rules.append(f'(rule "pins of {ref}"\n  (constraint clearance (min 0.2mm))\n'
+                     f'  (condition "A.memberOfFootprint(\'{ref}\') && B.memberOfFootprint(\'{ref}\')"))')
+    return "\n".join(rules) + "\n"
+
+
+DRU = _dru()
 
 SLOT = (66.4 + DX + E, 47.5 + ROW2, 67.2 + DX + E, 86.0)       # isolation slot: opto input | output, on towards PS1
 K_AREA = (67.6 + DX + E, 42.0 + ROW2, BOARD_W, BOARD_H)       # cathode side: K pour
 PUMP_AREA = (62.0 + DX + E, 0.0, BOARD_W, 42.0)     # charge pumps: no pour
 HVA_AREAS = [(68.0, 0.0, 62.0 + DX + E, 42.0), (68.0, 49.0, 95.5, BOARD_H)]   # the top one up to the pumps   # a2 pumps and a2 out: no pour
 STITCH_EXCLUDE = [K_AREA, PUMP_AREA] + HVA_AREAS
-# 8 mm without copper between the a2 pumps (+750 V) and the negative pumps (-255 V and below):
+# 6 mm without copper between the a2 pumps (+750 V) and the negative pumps (-255 V and below;
+# H750 runs down its left edge, 7.2 mm from R16):
 # the router only knows net classes, so this keeps it from running an a2 track over there.
 # Above it, SW_HT (both blocks' drive) crosses on a pre-drawn track (C30/C31 turned so their
-# SW_HT pads face up; C13's SW_HT pad is its lower one, below P1).
-SW_HT_Y = 7.0
-KEEPOUTS = [(92.5, 8.5, 100.5, 44.0, "a2 | negative pumps")]
-STITCH_CLEAR = {f"/{n}": 1.2 for n in HVP + PUMP} | {f"/{n}": 1.6 for n in HVN} | {f"/{n}": 1.7 for n in HVA}          # stitch.py: no GND vias where there's no GND pour
+# SW_HT pads face up; so do the negative pumps' C13, C15 and C17, so each pump node leaves
+# its cap downwards, away from the switch node).
+SW_HT_Y = 6.4
+KEEPOUTS = [(94.5, 8.5, 100.5, 44.0, "a2 | negative pumps"),
+            (74.5, 41.0, 84.7, 43.3, "under the a2 pumps"),    # keeps the corridor's tracks 2.5 mm from H500
+            (85.3, 41.0, 92.5, 43.3, "under the a2 pumps, right")]
+# H750 crosses the corridor on F.Cu at x = 85 (R69 to D15, pre-drawn): no other F.Cu track
+# there, so nothing in the corridor comes nearer than its 3.8 mm
+H750_X = 85.0
+CORRIDOR_F_KEEPOUTS = [(68.0, 43.3, H750_X - 0.3, 49.2), (H750_X + 0.3, 43.3, 95.5, 49.2)]
+STITCH_CLEAR = {f"/{n}": ipc_b2(delta_v(n, "GND")) + 0.1 for n in HVP + PUMP + HVN + HVF + HVG + HVA}   # stitch.py: GND vias keep the IPC spacing
 
 PLACE = {
     # ---- 15 V in (top left)
@@ -115,9 +210,9 @@ PLACE = {
     "R14": (44.0, 37.5, 0, "F"), "R15": (44.0, 40.5, 0, "F"), "C12": (30.0, 38.5, 0, "F"),
     "TP2": (58.0, 29.0, 0, "F"),
     # ---- charge pumps (top right): stage n at x = 68 / 84 / 100
-    "C13": (68.0, 9.0, 90, "F"), "D4": (68.0, 17.0, 90, "F"), "D5": (73.5, 17.0, 90, "F"), "C14": (73.5, 30.0, 90, "F"),
-    "C15": (84.0, 9.0, 90, "F"), "D6": (84.0, 17.0, 90, "F"), "D7": (89.5, 17.0, 90, "F"), "C16": (89.5, 30.0, 90, "F"),
-    "C17": (100.0, 9.0, 90, "F"), "D8": (100.0, 17.0, 90, "F"), "D9": (105.5, 17.0, 90, "F"), "C18": (105.5, 30.0, 90, "F"),
+    "C13": (68.0, 4.0, 270, "F"), "D4": (68.0, 17.0, 90, "F"), "D5": (73.5, 17.0, 270, "F"), "C14": (73.5, 30.0, 90, "F"),
+    "C15": (84.0, 4.0, 270, "F"), "D6": (84.0, 17.0, 90, "F"), "D7": (89.5, 17.0, 90, "F"), "C16": (89.5, 30.0, 90, "F"),
+    "C17": (100.0, 4.0, 270, "F"), "D8": (100.0, 17.0, 90, "F"), "D9": (105.5, 17.0, 90, "F"), "C18": (105.5, 30.0, 90, "F"),
     "R16": (64.0, 26.0, 90, "F"), "R17": (64.0, 31.5, 90, "F"),     # N1 bleeder, near the GND pour
     "R18": (95.0, 25.0, 90, "F"),
     "D10": (112.0, 20.0, 90, "F"), "R19": (112.0, 26.5, 90, "F"), "C20": (112.0, 36.0, 90, "F"),
@@ -141,8 +236,8 @@ PLACE = {
     "Q3": (83.5, 57.5, 0, "F"), "R26": (87.5, 56.0, 90, "F"),
     "RV1": (97.0, 48.5, 0, "F"),
     "R27": (101.0, 55.0, 90, "F"), "R28": (104.0, 55.0, 90, "F"),
-    "Q4": (92.0, 61.0, 0, "F"), "Q5": (96.5, 61.0, 0, "F"), "R29": (101.0, 61.5, 0, "F"),
-    "R31": (73.0, 44.5, 0, "F"), "RV2": (86.0, 45.0, 0, "F"), "R32": (88.0, 51.0, 90, "F"),
+    "Q4": (92.0, 61.0, 180, "F"), "Q5": (96.5, 61.0, 0, "F"), "R29": (101.0, 61.5, 0, "F"),
+    "R31": (73.0, 44.5, 0, "F"), "RV2": (86.0, 45.0, 0, "F"), "R32": (88.0, 51.0, 270, "F"),
     "J3": (115.5, 52.0, 270, "F"),
     # ---- mounting holes
     "H1": (3.5, 3.5, 0, "F"), "H2": (BOARD_W - 3.5, 3.5, 0, "F"),
@@ -210,19 +305,20 @@ for _ref, (_x, _y, _r, _s) in list(PLACE.items()):
         PLACE[_ref] = (_x + E, _y, _r, _s)
 PLACE.update({
     # a2 pumps (top): stage 1 by the HT boost, stage 2 to its right; bleeders below
-    "C30": (72.0, 8.0, 270, "F"), "D11": (72.0, 17.0, 90, "F"), "D12": (77.5, 17.0, 90, "F"), "C32": (77.5, 27.0, 90, "F"),
-    "C31": (85.0, 8.0, 270, "F"), "D13": (85.0, 17.0, 90, "F"), "D14": (90.5, 17.0, 90, "F"), "C33": (90.5, 27.0, 90, "F"),
+    "C30": (72.0, 8.0, 270, "F"), "D11": (72.0, 17.0, 270, "F"), "D12": (77.5, 17.0, 90, "F"), "C32": (77.5, 27.0, 270, "F"),
+    "C31": (85.0, 8.0, 270, "F"), "D13": (85.0, 17.0, 270, "F"), "D14": (90.5, 17.0, 90, "F"), "C33": (90.5, 27.0, 90, "F"),
     "R67": (72.0, 33.0, 270, "F"), "R68": (72.0, 38.5, 270, "F"),     # H500 bleeder, to HT
-    "R69": (85.0, 33.0, 270, "F"), "R70": (85.0, 38.5, 270, "F"),     # H750 bleeder, to H500
+    "R70": (85.0, 33.0, 90, "F"), "R69": (85.0, 38.5, 90, "F"),       # H750 bleeder, to H500: H750 at the bottom
     # a2 out (bottom): zener and its current, arc limit and filter, the HV wire
-    "D15": (72.0, 54.0, 90, "F"),
+    "D15": (85.0, 52.5, 270, "F"),     # straight below R69's H750 pad: H750 crosses the corridor here
     "R75": (72.0, 61.0, 270, "F"), "R76": (72.0, 67.0, 270, "F"), "R77": (72.0, 73.0, 270, "F"),
     "R71": (80.0, 54.0, 270, "F"), "R72": (80.0, 60.0, 270, "F"), "R73": (80.0, 66.0, 270, "F"), "R74": (80.0, 72.0, 270, "F"),
-    "C34": (80.0, 80.0, 90, "F"),
+    "C34": (80.0, 80.0, 270, "F"),     # its a2 pad up, to R74; the HT pad away from the a2 track
     "J6": (88.0, 62.0, 0, "F"),
     # the N1 bleeder, turned: R17's GND pad at the bottom, a straight track down to C19's GND pad
     # (its old way to the GND pour, to the left, is now the keepout)
     "R16": (102.0, 26.0, 270, "F"), "R17": (102.0, 31.5, 270, "F"),
+    "R78": (154.5, 24.0, 90, "F"),     # grid rail feed, second half: right of R19
 })
 # resistor chains (bleeders, zener current, arc limit) are turned 270: pad 1 on top, so each
 # one's pad 2 meets the next one's pad 1
@@ -268,6 +364,77 @@ def customize(board, ctx):
     ax, ay = ctx.pad("C31", "1")
     bx, by = ctx.pad("C13", "1")
     ctx.track("/SW_HT", [(ax, ay), (ax, SW_HT_Y), (bx - 2.0, SW_HT_Y), (bx, by)], 0.4)
+    # BLANK_IN from J2 up into the corridor and along it to R23, clear of the a2 band and J6
+    jx, jy = ctx.pad("J2", "5")
+    rx, ry = ctx.pad("R23", "1")
+    ctx.track("/BLANK_IN", [(jx, jy), (jx + 1.27, jy - 1.27), (jx + 1.27, 46.5), (95.8, 46.5), (95.8, ry)], 0.25, pcbnew.B_Cu)
+    ctx.via(95.8, ry, "/BLANK_IN")
+    ctx.track("/BLANK_IN", [(95.8, ry), (rx, ry)], 0.25)
+    # focus: the trimmer's wiper to R32, and g3 on to J3 pin 5 (RV2's pins sit too close
+    # together for the router's 1.3 mm)
+    wx, wy = ctx.pad("RV2", "2")
+    ax, ay = ctx.pad("R32", "1")
+    ctx.track("/F_WIP", [(wx, wy), (wx, ay), (ax, ay)], 0.3)
+    # The a2 ladder, drawn in: every stage's diodes and caps face so that each node joins its
+    # pads straight across, without a pad of another node in between (D11, D13 and C32 turned)
+    P = ctx.pad
+    ctx.track("/HP1", [P("C30", "2"), P("D11", "1"), P("D12", "2")], 0.4)
+    ctx.track("/HP2", [P("C31", "2"), P("D13", "1"), P("D14", "2")], 0.4)
+    ctx.track("/H500", [P("D12", "1"), P("D13", "2")], 0.4)
+    ctx.track("/H500", [P("D12", "1"), P("C32", "1")], 0.4)
+    ax, ay = P("D13", "2")
+    rx, ry = P("R70", "2")
+    cx, cy = P("C33", "2")
+    ctx.track("/H500", [(ax, ay), (rx, ry)], 0.4)
+    ctx.track("/H500", [(ax, cy), (cx, cy)], 0.4)
+    cx, cy = P("C32", "1")
+    rx, ry = P("R67", "1")
+    ctx.track("/H500", [(cx, cy), (rx + 1.5, cy), (rx, cy + 1.5), (rx, ry)], 0.4)
+    cx, cy = P("C32", "2")
+    rx, ry = P("R68", "2")
+    ctx.track("/HT", [(cx, cy), (cx, ry - 1.5), (cx - 1.5, ry), (rx, ry)], 0.4)
+    # H750 from D14 round the right of C33 (its H500 pad faces up) into C33's lower pad, and on
+    # down the right of the bleeder column to R69's lower pad
+    dx, dy = P("D14", "1")
+    cx, cy = P("C33", "1")
+    hx, hy = P("R69", "1")
+    ctx.track("/H750", [(dx, dy), (dx + 3.4, dy + 3.4), (dx + 3.4, cy), (cx, cy)], 0.4)
+    ctx.track("/H750", [(cx, cy), (hx + 3.5, cy + 2.0), (hx + 3.5, hy), (hx, hy)], 0.4)
+    # the cathode side's pads join the K pour solid: spokes get starved among the HV clearances
+    for fp in board.GetFootprints():
+        for p in fp.Pads():
+            if p.GetNetname() == "/K":
+                p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+    # H750 from R69 straight down across the corridor to the zener D15
+    hx, hy = ctx.pad("R69", "1")
+    dx, dy = ctx.pad("D15", "1")
+    ctx.track("/H750", [(hx, hy), (dx, dy)], 0.4)
+    # J6 (a2, a through-hole pad) keeps every bottom-side track 3.2 mm away; its own a2 track is on F.Cu
+    jx, jy = ctx.pad("J6", "1")
+    ctx.add_track_keepout(ctx.rect_poly(jx - 5.3, jy - 5.3, jx + 5.3, jy + 5.3), pcbnew.B_Cu, "around J6")
+    for x0, y0, x1, y1 in CORRIDOR_F_KEEPOUTS:
+        ctx.add_track_keepout(ctx.rect_poly(x0, y0, x1, y1), pcbnew.F_Cu, "corridor: H750 crossing")
+    bx, by = ctx.pad("R32", "2")
+    jx, jy = ctx.pad("J3", "5")
+    ctx.track("/G3_OUT", [(bx, by), (bx + 2.5, by + 1.2)], 0.3)
+    ctx.via(bx + 2.5, by + 1.2, "/G3_OUT")
+    ctx.track("/G3_OUT", [(bx + 2.5, by + 1.2), (bx + 2.5 + (jy - by - 1.2), jy), (jx, jy)], 0.3, pcbnew.B_Cu)
+    # the N1 bleeder's middle (R17's GND pad keeps the router 2.6 mm away from it)
+    ctx.track("/N1_BL", [ctx.pad("R16", "2"), ctx.pad("R17", "1")], 0.4)
+    # the first negative stage, drawn in (D5 turned: P1 across the top, N1 across the bottom):
+    # P1 from D4 to D5, N1 from D5 to D6, down to C14 and over to the bleeder R16; D4's GND end
+    # is boxed in by them, so it goes down on B.Cu to C14's GND, which joins R17's
+    ctx.track("/P1", [ctx.pad("D4", "2"), ctx.pad("D5", "1")], 0.4)
+    ctx.track("/N1", [ctx.pad("D6", "1"), ctx.pad("D5", "2"), ctx.pad("C14", "2")], 0.4)
+    ctx.track("/N1", [ctx.pad("C14", "2"), ctx.pad("R16", "1")], 0.4)
+    dx, dy = ctx.pad("D4", "1")
+    cx, cy = ctx.pad("C14", "1")
+    gx, gy = ctx.pad("R17", "2")
+    ctx.track("GND", [(dx, dy), (dx, dy + 3.0)], 0.4)
+    ctx.via(dx, dy + 3.0, "GND")
+    ctx.track("GND", [(dx, dy + 3.0), (dx, gy)], 0.4, pcbnew.B_Cu)
+    ctx.via(dx, gy, "GND")
+    ctx.track("GND", [(cx, cy), (cx - 3.0, gy), (gx, gy)], 0.4)
     gx, gy = ctx.pad("R17", "2")
     cx, cy = ctx.pad("C19", "2")
     ctx.track("GND", [(gx, gy), (cx, cy)], 0.4)
@@ -278,6 +445,23 @@ def customize(board, ctx):
     px, py = ctx.pad("C4", "2")
     ctx.track("GND", [(px, py), (px + 0.8, py + 2.0)], 0.4)
     ctx.via(px + 0.8, py + 2.0, "GND")
+    # C7's GND end gets boxed in by U3's tracks too: its own via, to the right
+    px, py = ctx.pad("C7", "2")
+    ctx.track("GND", [(px, py), (px + 1.9, py - 0.6)], 0.4)
+    ctx.via(px + 1.9, py - 0.6, "GND")
+    # PLATE_X1 from R48 into J4 pin 4 from the left, between the anode and D2 pins
+    rx, ry = ctx.pad("R48", "2")
+    jx, jy = ctx.pad("J4", "4")
+    ctx.track("/PLATE_X1", [(rx, ry), (rx + 2.0, ry), (jx - 3.0, jy), (jx, jy)], 0.3)
+    # a2 from C34 straight to J6 on F.Cu: no a2 via near the corridor's low-voltage tracks
+    ax, ay = ctx.pad("C34", "1")
+    jx, jy = ctx.pad("J6", "1")
+    ctx.track("/A2", [(ax, ay), (jx, jy)], 0.4)
+    # A2Z from the zener to the arc-limit chain and the zener-current chain
+    ctx.track("/A2Z", [ctx.pad("D15", "2"), ctx.pad("R71", "1"), ctx.pad("R75", "1")], 0.4)
+    # and the end of the arc-limit chain, R73 -> R74 -> C34, straight down
+    for (r1, p1), (r2, p2), net in ((("R73", "2"), ("R74", "1"), "/A2_3"), (("R74", "2"), ("C34", "1"), "/A2")):
+        ctx.track(net, [ctx.pad(r1, p1), ctx.pad(r2, p2)], 0.4)
     # R15's GND end sits in the corridor, where the F.Cu pour is thin: its own via
     px, py = ctx.pad("R15", "2")
     ctx.track("GND", [(px, py), (px + 0.8, py + 1.6)], 0.4)
