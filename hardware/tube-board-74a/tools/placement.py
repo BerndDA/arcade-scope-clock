@@ -51,6 +51,16 @@ NET_CLASSES = [
     ("HVF", 0.3, 1.3, 0.6, 0.3),       # focus divider and g3: up to ~330 V from the cathode side
     ("HVG", 0.3, 0.65, 0.6, 0.3),      # grid drive: ~120 V from the cathode
 ]
+# What Freerouting keeps between classes (class_class rules in its DSN): the largest IPC
+# spacing between the two classes' nets that the router can still meet, +0.1 mm. DRC checks
+# every pair exactly. No HVA-HVP pair: several a2 parts have an HT pad next to their a2 pad,
+# and the router would then reach neither.
+ROUTER_CLASS_CLEARANCE = [
+    ("HVA", "Default", 3.3), ("HVA", "Power", 3.3), ("HVA", "PUMP", 4.0),
+    ("HVA", "HVN", 4.0), ("HVA", "HVF", 4.0), ("HVA", "HVG", 4.0),
+    ("PUMP", "Default", 2.6), ("PUMP", "Power", 2.6),
+    ("HVN", "Power", 1.6), ("HVG", "Default", 1.6), ("HVG", "Power", 1.6),
+]
 HVP = ["HT", "SW_HT", "ANODE", "FB_M", "X_C1", "X_C2", "Y_C1", "Y_C2",
        "PLATE_X1", "PLATE_X2", "PLATE_Y1", "PLATE_Y2"]
 PUMP = ["P1", "P2", "P3", "N1", "N2", "N3", "N1_BL", "GN_M"]
@@ -369,6 +379,9 @@ def customize(board, ctx):
     cx, cy = ctx.pad("C33", "1")
     hx, hy = ctx.pad("R69", "1")
     ctx.track("/H750", [(cx, cy), (hx + 3.5, cy + 2.0), (hx + 3.5, hy), (hx, hy)], 0.4)
+    # and up from there round C33's H500 pad to D14, the pump diode
+    dx, dy = ctx.pad("D14", "1")
+    ctx.track("/H750", [(dx, dy), (hx + 2.2, dy + 3.3), (hx + 2.2, cy + 0.7), (hx + 3.5, cy + 2.0)], 0.4)
     # the cathode side's pads join the K pour solid: spokes get starved among the HV clearances
     for fp in board.GetFootprints():
         for p in fp.Pads():
@@ -388,6 +401,8 @@ def customize(board, ctx):
     ctx.track("/G3_OUT", [(bx, by), (bx + 2.5, by + 1.2)], 0.3)
     ctx.via(bx + 2.5, by + 1.2, "/G3_OUT")
     ctx.track("/G3_OUT", [(bx + 2.5, by + 1.2), (bx + 2.5 + (jy - by - 1.2), jy), (jx, jy)], 0.3, pcbnew.B_Cu)
+    # the N1 bleeder's middle (R17's GND pad keeps the router 2.6 mm away from it)
+    ctx.track("/N1_BL", [ctx.pad("R16", "2"), ctx.pad("R17", "1")], 0.4)
     gx, gy = ctx.pad("R17", "2")
     cx, cy = ctx.pad("C19", "2")
     ctx.track("GND", [(gx, gy), (cx, cy)], 0.4)
@@ -402,10 +417,21 @@ def customize(board, ctx):
     px, py = ctx.pad("C7", "2")
     ctx.track("GND", [(px, py), (px + 1.9, py - 0.6)], 0.4)
     ctx.via(px + 1.9, py - 0.6, "GND")
+    # PLATE_X1 from R48 into J4 pin 4 from the left, between the anode and D2 pins
+    rx, ry = ctx.pad("R48", "2")
+    jx, jy = ctx.pad("J4", "4")
+    ctx.track("/PLATE_X1", [(rx, ry), (rx + 2.0, ry), (jx - 3.0, jy), (jx, jy)], 0.3)
     # a2 from C34 straight to J6 on F.Cu: no a2 via near the corridor's low-voltage tracks
     ax, ay = ctx.pad("C34", "1")
     jx, jy = ctx.pad("J6", "1")
     ctx.track("/A2", [(ax, ay), (jx, jy)], 0.4)
+    # A2Z from the zener to the arc-limit chain and the zener-current chain
+    ctx.track("/A2Z", [ctx.pad("D15", "2"), ctx.pad("R71", "1"), ctx.pad("R75", "1")], 0.4)
+    # HP2 from the second a2 stage's clamp diode to its output diode, between their other pads
+    ctx.track("/HP2", [ctx.pad("D13", "1"), ctx.pad("D14", "2")], 0.4)
+    # and the end of the arc-limit chain, R73 -> R74 -> C34, straight down
+    for (r1, p1), (r2, p2), net in ((("R73", "2"), ("R74", "1"), "/A2_3"), (("R74", "2"), ("C34", "1"), "/A2")):
+        ctx.track(net, [ctx.pad(r1, p1), ctx.pad(r2, p2)], 0.4)
     # R15's GND end sits in the corridor, where the F.Cu pour is thin: its own via
     px, py = ctx.pad("R15", "2")
     ctx.track("GND", [(px, py), (px + 0.8, py + 1.6)], 0.4)

@@ -14,7 +14,9 @@ around them. The board is backed up to <board>.kicad_pcb.pre-autoroute first.
 Board options (placement.py): PLANE_LAYERS, inner layers kept free of signal tracks
 (e.g. "In1|In2"; default none, env PLANE_LAYERS overrides); ROUTER_SKIP_VIAS, via
 sizes the router must not use, as "<diameter um>:<drill um>" (default 250:150, the
-via-in-pad size).
+via-in-pad size); ROUTER_CLASS_CLEARANCE, [(class, class, mm)]: clearances between two net
+classes ("Default" is KiCad's default class), written into the DSN as class_class rules, so
+the router keeps them although each class has only one clearance of its own.
 """
 import argparse
 import os
@@ -68,6 +70,20 @@ def main():
         normal = [n for n in names if not any(v in n for v in skip_vias)]
         return "(via " + " ".join(normal) + ")"
     text = re.sub(r"\(via ((?:\s*\"?Via[^()]*?)+)\)", keep_normal, text, count=1)
+    # clearances between pairs of net classes
+    pairs = B.opt("ROUTER_CLASS_CLEARANCE", ())
+    if pairs:
+        name = lambda c: "kicad_default" if c == "Default" else c
+        rules = "".join(f"\n    (class_class (classes {name(a)} {name(b)})\n      (rule (clearance {round(mm * 1000)})))"
+                        for a, b, mm in pairs)
+        last = text.rfind("(class ")
+        depth, i = 0, last
+        while True:
+            depth += {"(": 1, ")": -1}.get(text[i], 0)
+            i += 1
+            if depth == 0:
+                break
+        text = text[:i] + rules + text[i:]
     # plane layers become "power" layers in the DSN: Freerouting puts no tracks there
     if plane_layers:
         text = re.sub(r"(\(layer (?:%s)\.Cu\s*\(type )signal\)" % plane_layers, r"\1power)", text)
