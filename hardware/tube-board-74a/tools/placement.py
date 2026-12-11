@@ -378,6 +378,9 @@ def customize(board, ctx):
     hx, hy = ctx.pad("R69", "1")
     dx, dy = ctx.pad("D15", "1")
     ctx.track("/H750", [(hx, hy), (dx, dy)], 0.4)
+    # J6 (a2, a through-hole pad) keeps every bottom-side track 3.2 mm away; its own a2 track is on F.Cu
+    jx, jy = ctx.pad("J6", "1")
+    ctx.add_track_keepout(ctx.rect_poly(jx - 5.3, jy - 5.3, jx + 5.3, jy + 5.3), pcbnew.B_Cu, "around J6")
     for x0, y0, x1, y1 in CORRIDOR_F_KEEPOUTS:
         ctx.add_track_keepout(ctx.rect_poly(x0, y0, x1, y1), pcbnew.F_Cu, "corridor: H750 crossing")
     bx, by = ctx.pad("R32", "2")
