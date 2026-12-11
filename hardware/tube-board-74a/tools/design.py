@@ -14,7 +14,9 @@ What differs from the DG7-32 board:
 - Lower deflection gains: the DG7-74A needs about 1/2 of the DG7-32's plate voltage. The
   firmware's +-1 is larger than the screen, so the beam reaches all of it and the firmware
   cuts the picture at the round edge.
-- Brightness: R26 2.7k, so the grid goes from about -1.4 V (brightest) to -59 V.
+- Brightness: R26 11k and a 200k trimmer against 200k to the grid rail: the grid goes from
+  about -1.6 V (brightest) to -59 V.
+- J3 is a JST VH (3.96 mm), J4 a JST XH (2.5 mm): the tube's two plugs can't be swapped.
 - J4: the DG7-74A's plate pins (D1/D2 are X, D3/D4 are Y; see "Tube connections").
 Everything else (supply, HT, cathode, heater, focus, blanking) is the DG7-32 board's.
 
@@ -28,7 +30,7 @@ frank.pocnet.net/sheets/201/3/3ARP1.pdf), design-centre maximum values, against 
 - Ua1 (anode) 1000 V                             ~615 V
 - Ua2 / Ua1 2 max                                ~1.82 (the 120 V zener; see below)
 - Ug3 (focus) 500 V                              0-163 V
-- Ug1 -250 to 0 V (positive peak 0 V)            -1.4 to -120 V
+- Ug1 -250 to 0 V (positive peak 0 V)            -1.6 to -120 V
 - Heater to cathode 180 V                        0 V (tied)
 - Anode to any deflection plate, peak, 500 V     +-32 V (X), +-19 V (Y); 125 V at most
 - Anode input 1 W                                ~0.07 W (beam ~100 uA at 615 V)
@@ -38,6 +40,26 @@ Why the zener: every HV rail comes from the same switch node, so without it a2 =
 K = -2 HT give Ua2 / Ua1 = 5 HT / 2.5 HT = 2.0, exactly the limit, whatever HT is. With a
 fixed 120 V drop the ratio is 2 - 120 V / (2.5 HT) = 1.82, below 2 for any HT, and beam
 current hardly moves it (the zener is stiff, unlike a divider).
+
+Worst case of the ratio. Ua2 - 2 Ua1 = (a2 - K) - 2 (a1 - K) = a2 - HT - K (a1 = HT / 2),
+so the margin below 2 is (Vz - dN + dP) / Ua1, where dN and dP are how far the negative and
+positive pumps fall short of their ideal -2 HT and +3 HT. The ratio stays below 2 whenever
+Vz > dN - dP.
+- Vz: the BZD27C120P is 114-127 V at its 5 mA test current; D15 runs at ~0.13 mA, where an
+  avalanche diode of this voltage sits a few per cent lower. Even 20 % low (96 V): 1.84.
+- dN - dP: each chain loses about two diode drops per stage and its load times the pumps'
+  output impedance (~1/(f C) = 140 ohm per stage, at < 1 mA): a few volts. The ratio would
+  reach 2 only if the negative side fell ~100 V further short than the positive side.
+- D15 shorted (a zener's usual failure): a2 = H750, ratio ~2.0, at the limit. D15 open: a2
+  = HT through 3M, ratio ~1.2.
+- Start: the heater is cold for the first seconds, so there is no beam. a2 is the slowest
+  rail (400k x 100 nF = 40 ms), so it rises after a1 and the ratio climbs to its final value
+  from below.
+- Switch-off: HT falls first (12 mA from 4.7 uF, ~0.1 s). With HT at 0 the ratio is
+  1 + (a2 - HT) / |K|: above 2 if C34 (a2 over HT, ~385 V, through 3.4M: ~0.34 s) holds more
+  than K does. The beam goes off with V5K within milliseconds (the 6N137 then blanks), so the
+  ratio would only go above 2 with no beam. Measure it at the first switch-off: K, a1 and a2
+  on a scope through HV probes (a 10 Mohm meter on a2 pulls it down through the 400k).
 
 At this board's voltages (a1 to cathode ~615 V) everything scales by 615 / 500 = 1.23 (the
 3ARP1 sheet: focus 10-22 % and cut-off 5-7.2 % of Ua1; deflection 63.6-73.6 (D1D2) and
@@ -70,7 +92,12 @@ Negative pumps from the MOSFET drain (a 0 -> ~255 V square wave): three stages g
 caps are stacked (N1-GND, N2-N1, N3-N2), so each sees ~255 V.
 - Cathode K = N2 through 4.7k / 100 nF: about -490 V, so anode to cathode ~615 V (DG7-32:
   500 V typical, 800 V max; a little brighter and ~20 % less deflection than at 500 V).
-- Grid rail G_NEG = K - 120 V: 120 V zener from K, fed from N3 through 1M.
+- Grid rail G_NEG = K - 120 V: 120 V zener from K, fed from N3 through 2 x 100k: ~0.75 mA
+  (N3 - G_NEG ~150 V). With the beam on, the driver's 200k pull-down takes up to 0.6 mA of it
+  (DRV at most ~1 V above K, Q4's base-collector junction clamps it), so the zener keeps
+  >= 0.15 mA and the rail holds. (The DG7-32 board's 1M feed gives 150 uA against its 50k
+  pull-down's 2.4 mA: there G_NEG rises to ~15 V below K whenever the beam is on.) Cost:
+  ~0.6 mA more from N3, ~0.45 W more from HT (~3.9 W of the boost's ~5 W).
 - Focus g3: divider GND - 2 x 1M - 1M trimmer - K: 0 to ~160 V above the cathode
   (needed: 62-135 V).
 Positive pumps for a2, from the same switch node, stacked on HT: stage n has a pump cap from
@@ -94,11 +121,13 @@ SIP pins 1 / 2 | 4 / 6, hand-fitted) makes V9K.
 - +5 V (V5K): HT7550 LDO for the opto and the grid driver.
 - Blanking: BLANK (high = beam on, from the circle generator through its spot killer) lights
   the 6N137's LED; its output (at K) goes low and turns on Q (MMBTA92), which pulls the
-  driver node DRV up through 4.7k + the brightness trimmer against 2 x 100k to G_NEG:
-  beam on = -1.4 to -59 V (brightness; R26 2.7k keeps g1 below 0 V), beam off = -120 V
-  (the DG7-74A's cut-off here: -31 to -44 V).
-  A complementary emitter follower (MMBTA42 / MMBTA92) drives the grid's capacitance, so
-  the edges are short (~0.5 us) without a stiff, power-hungry pull-down. No BLANK signal
+  driver node DRV up through R26 11k + the 200k brightness trimmer against 200k (2 x 100k
+  in series) to G_NEG: beam on = 4.9 V - 124.9 V x (11k..211k) / (211k..411k) = -1.6 to
+  -59 V (brightness; R26 keeps g1 below 0 V), beam off = -120 V (the DG7-74A's cut-off
+  here: -31 to -44 V).
+  A complementary emitter follower (MMBTA42 / MMBTA92) drives the grid's capacitance. DRV
+  itself (~15 pF) falls through the 200k: ~1.3 us from full brightness to cut-off (0.44 RC).
+  A stiffer pull-down would need more current than the rail can give. No BLANK signal
   (cable unplugged, controller off): LED off, beam off.
 
 Deflection amplifiers (X and Y the same, gain set by one resistor): long-tailed pair of
@@ -119,8 +148,10 @@ final anode: no astigmatism from a plate offset.
 - PZTA42 at ~120 V x 2.5-3.2 mA = 0.3-0.4 W (SOT-223, 1.5 W). HT total ~12 mA, ~3 W.
 
 Tube connections (the socket sits on the tube, its wires come down through the case's
-grommet): J3 cathode group, J4 deflection group, kept apart (their potentials differ by
-~600 V). DG7-74A Duodecal pins (verify on the socket): 1 f, 2 g1, 3 k, 4 g3, 6 D2, 7 D1,
+grommet): J3 cathode group (JST VH: g1, k, h, h/k, g3), J4 deflection group (JST XH),
+kept apart (their potentials differ by ~600 V). Different connector series, so the plugs
+can't be swapped; on J3, g1 and g3 sit at the ends, with the cathode pins between them
+(next-pin voltages <= ~165 V, the VH's rating is 250 V). DG7-74A Duodecal pins (verify on the socket): 1 f, 2 g1, 3 k, 4 g3, 6 D2, 7 D1,
 8 a1, 9 D3, 10 D4, 12 f. D3/D4 (pins 9/10) are the Y pair, to J4 pins 1/2; D1/D2 (7/6) the
 X pair, to J4 pins 4/5. Swap a pair's wires to mirror that axis. a2 is the side contact on
 the bulb, on D2's side (right, seen from the front): J6, its own HV wire with a clip.
@@ -156,6 +187,7 @@ FP_OPTO = "Package_DIP:SMDIP-8_W9.53mm"
 FP_IDC10 = "Connector_IDC:IDC-Header_2x05_P2.54mm_Vertical"
 FP_HDR2 = "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
 FP_JST5 = "Connector_JST:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical"
+FP_VH5 = "Connector_JST:JST_VH_B5P-VH_1x05_P3.96mm_Vertical"     # J3 only: keyed apart from J4
 FP_QFN20 = "Package_DFN_QFN:QFN-20-1EP_3x3mm_P0.4mm_EP1.65x1.65mm"
 FP_C1812 = "Capacitor_SMD:C_1812_4532Metric"                  # 100 nF 1 kV for the a2 pumps
 FP_HVWIRE = "Connector_Wire:SolderWire-1sqmm_1x01_D1.4mm_OD3.9mm"   # 3 mm HV wire, soldered in (held at the case grommet)
@@ -209,8 +241,10 @@ part("J2", "Connector_Generic:Conn_02x05_Odd_Even", "From circle generator J6", 
     "2": "GND", "4": "GND", "6": "GND", "8": "GND", "9": "GND", "10": None})
 TP("TP1", "SYNC_IN", 21, 79)
 # cathode group (all within ~130 V of each other, ~-490 V to ground)
-part("J3", "Connector_Generic:Conn_01x05", "Tube: h, h/k, k, g1, g3", FP_JST5, 14, 86,
-     {"1": "HTR", "2": "K", "3": "K", "4": "G1_OUT", "5": "G3_OUT"})
+# JST VH (3.96 mm), not XH like J4: the two plugs can't be swapped. g1 and g3 (up to ~300 V
+# apart) sit at the ends, with the cathode pins between them
+part("J3", "Connector_Generic:Conn_01x05", "Tube: g1, k, h, h/k, g3", FP_VH5, 14, 86,
+     {"1": "G1_OUT", "2": "K", "3": "HTR", "4": "K", "5": "G3_OUT"})
 # deflection group (+75 to +175 V)
 part("J4", "Connector_Generic:Conn_01x05", "Tube: D3, D4, a1, D1, D2", FP_JST5, 14, 98,
      {"1": "PLATE_Y1", "2": "PLATE_Y2", "3": "ANODE", "4": "PLATE_X1", "5": "PLATE_X2"})
@@ -282,7 +316,8 @@ R("R17", "1M", 112, 46, "N1_BL", "GND", fp=FP_R1206)
 R("R18", "4.7k", 112, 52, "N2", "K", fp=FP_R1206)             # cathode filter
 C("C19", "100nF 1kV", 116, 56, "K", fp=FP_C1KV)
 part("D10", "Device:D_Zener", "BZD27C120P", FP_SOD123F, 104, 52, {"1": "K", "2": "G_NEG"})
-R("R19", "1M", 98, 52, "G_NEG", "N3", fp=FP_R1206)
+R("R19", "100k", 98, 52, "G_NEG", "GN_M", fp=FP_R1206)      # grid rail feed, 2 x 100k: ~0.75 mA
+R("R78", "100k", 98, 56, "GN_M", "N3", fp=FP_R1206)
 C("C20", "100nF 1kV", 104, 46, "K", "G_NEG", fp=FP_C1KV)
 
 # ================================================================ cathode side (at K)
@@ -312,11 +347,11 @@ C("C27", "100nF", 70, 100, "V5K", "K")
 R("R24", "1k", 72, 86, "V5K", "BLK_O")
 R("R25", "2.2k", 76, 92, "BLK_O", "Q3B")
 part("Q3", "Transistor_BJT:MMBTA92", "MMBTA92", FP_SOT23, 82, 92, {"1": "Q3B", "2": "V5K", "3": "Q3C"})
-R("R26", "2.7k", 88, 86, "Q3C", "BRT")
-part("RV1", "Device:R_Potentiometer_Trim", "50k brightness", FP_TRIM, 92, 92,
-     {"1": "BRT", "2": "DRV", "3": "DRV"}, mpn="Bourns 3296W-1-503LF")
-R("R27", "100k", 96, 98, "DRV", "G_NEG", fp=FP_R1206)
-R("R28", "100k", 100, 98, "DRV", "G_NEG", fp=FP_R1206)
+R("R26", "11k", 88, 86, "Q3C", "BRT")
+part("RV1", "Device:R_Potentiometer_Trim", "200k brightness", FP_TRIM, 92, 92,
+     {"1": "BRT", "2": "DRV", "3": "DRV"}, mpn="Bourns 3296W-1-204LF")
+R("R27", "100k", 96, 98, "DRV", "DRV_M", fp=FP_R1206)      # 2 x 100k in series: 200k
+R("R28", "100k", 100, 98, "DRV_M", "G_NEG", fp=FP_R1206)
 part("Q4", "Transistor_BJT:MMBTA42", "MMBTA42", FP_SOT23, 106, 88, {"1": "DRV", "2": "GRID", "3": "K"})
 part("Q5", "Transistor_BJT:MMBTA92", "MMBTA92", FP_SOT23, 106, 98, {"1": "DRV", "2": "GRID", "3": "G_NEG"})
 R("R29", "1k", 112, 92, "GRID", "G1_OUT")
@@ -436,7 +471,7 @@ BY_REF = {
     'Q5': ('C20069146', 'MMBTA92'),
     'C10': ('', 'EGS2GM4R7F12OT, 4.7 uF 400 V radial (LCSC C112470)'),
     'J2': ('', '2x5 box header 2.54 (LCSC C5665)'),
-    'J3': ('', 'JST B5B-XH-A (LCSC C157991)'),
+    'J3': ('', 'JST B5P-VH (3.96 mm, 5-pin)'),
     'J4': ('', 'JST B5B-XH-A (LCSC C157991)'),
     'J5': ('', '2.54 mm pin header 1x02, plus a jumper (or a 2-pin Dupont housing to the switch)'),
     'J6': ('', 'Solder pad for the a2 HV wire (the wire is on the order list)'),
@@ -460,8 +495,10 @@ finish(jlc=JLC, by_ref=BY_REF)
 ORDER_EXTRAS = [
     (1, "CRT Telefunken DG7-74A", "new old stock", "The display"),
     (1, "Duodecal (B12A) 12-pin tube socket with solder lugs", "", "On the tube's base"),
-    (2, "JST XH housing, 5-pin", "JST XHP-5", "Socket wires to J3 and J4"),
-    (10, "JST XH crimp contact", "JST SXH-001T-P0.6", "Socket wires to J3 and J4"),
+    (1, "JST XH housing, 5-pin", "JST XHP-5", "Socket wires to J4 (deflection)"),
+    (5, "JST XH crimp contact", "JST SXH-001T-P0.6", "Socket wires to J4"),
+    (1, "JST VH housing, 5-pin", "JST VHR-5N", "Socket wires to J3 (cathode group)"),
+    (5, "JST VH crimp contact", "JST SVH-21T-P1.1", "Socket wires to J3"),
     ("10 × ~25 cm", "HV wire, stranded, silicone or PTFE, rated ≥ 1 kV, several colours", "",
      "Socket to J3/J4: up to ~600 V between the groups"),
     ("~40 cm", "HV wire, silicone, 3 mm OD, rated ≥ 3 kV DC", "", "a2: J6 to the bulb's side contact, outside along the tube"),
