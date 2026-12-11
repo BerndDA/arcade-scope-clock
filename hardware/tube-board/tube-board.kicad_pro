@@ -547,6 +547,14 @@
       },
       {
         "netclass": "HVN",
+        "pattern": "/DRV_M"
+      },
+      {
+        "netclass": "HVN",
+        "pattern": "/GN_M"
+      },
+      {
+        "netclass": "HVN",
         "pattern": "/GRID"
       },
       {

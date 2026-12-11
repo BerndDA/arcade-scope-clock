@@ -44,7 +44,7 @@ HVP = ["HT", "SW_HT", "ANODE", "FB_M", "X_C1", "X_C2", "Y_C1", "Y_C2",
        "PLATE_X1", "PLATE_X2", "PLATE_Y1", "PLATE_Y2"]
 PUMP = ["P1", "P2", "P3", "N1", "N2", "N3", "N1_BL"]
 HVN = ["K", "G_NEG", "V9K", "V5K", "HTR", "HSW", "HBST", "HFB", "HEN", "BLK_O", "Q3B", "Q3C",
-       "BRT", "DRV", "GRID", "G1_OUT", "F_M", "F_TOP", "F_WIP", "G3_OUT"]
+       "BRT", "DRV", "DRV_M", "GN_M", "GRID", "G1_OUT", "F_M", "F_TOP", "F_WIP", "G3_OUT"]
 NETCLASS_PATTERNS = ([("Power", f"/{n}") for n in ("VBUS", "VPD", "VSENSE")] + [("Power", "+12V")]
                      + [("HVP", f"/{n}") for n in HVP] + [("PUMP", f"/{n}") for n in PUMP]
                      + [("HVN", f"/{n}") for n in HVN])
@@ -54,7 +54,7 @@ FULL_GND_REFS = ("R3",)        # its GND pad sits among the CH224D's tracks: spo
 DRU = """(version 1)
 (rule "cathode side to everything else"
   (constraint clearance (min 1.5mm))
-  (condition "A.NetClass == 'HVN' && B.NetClass != 'HVN' && B.NetClass != 'PUMP' && !A.memberOfFootprint('PS1') && !B.memberOfFootprint('PS1') && !(A.memberOfFootprint('R18') && B.NetName == '/N2') && !(A.memberOfFootprint('R19') && B.NetName == '/N3') && !(A.memberOfFootprint('R30') && B.NetName == 'GND')"))
+  (condition "A.NetClass == 'HVN' && B.NetClass != 'HVN' && B.NetClass != 'PUMP' && !A.memberOfFootprint('PS1') && !B.memberOfFootprint('PS1') && !(A.memberOfFootprint('R18') && B.NetName == '/N2') && !(A.memberOfFootprint('R67') && B.NetName == '/N3') && !(A.memberOfFootprint('R30') && B.NetName == 'GND')"))
 (rule "pins of one HV part"
   (constraint clearance (min 0.2mm))
   (condition "(A.memberOfFootprint('J4') && B.memberOfFootprint('J4')) || (A.memberOfFootprint('Q2') && B.memberOfFootprint('Q2')) || (A.memberOfFootprint('Q6') && B.memberOfFootprint('Q6')) || (A.memberOfFootprint('Q7') && B.memberOfFootprint('Q7')) || (A.memberOfFootprint('Q10') && B.memberOfFootprint('Q10')) || (A.memberOfFootprint('Q11') && B.memberOfFootprint('Q11'))"))
@@ -97,7 +97,8 @@ PLACE = {
     "C17": (100.0, 9.0, 90, "F"), "D8": (100.0, 17.0, 90, "F"), "D9": (105.5, 17.0, 90, "F"), "C18": (105.5, 30.0, 90, "F"),
     "R16": (64.0, 26.0, 90, "F"), "R17": (64.0, 31.5, 90, "F"),     # N1 bleeder, near the GND pour
     "R18": (95.0, 25.0, 90, "F"),
-    "D10": (112.0, 20.0, 90, "F"), "R19": (112.0, 26.5, 90, "F"), "C20": (112.0, 36.0, 90, "F"),
+    "R67": (112.0, 11.0, 90, "F"), "R19": (112.0, 17.5, 90, "F"),     # grid rail feed, N3 -> G_NEG
+    "D10": (112.0, 24.0, 90, "F"), "C20": (112.0, 36.0, 90, "F"),
     "TP3": (106.0, 44.0, 0, "F"), "TP4": (116.5, 31.0, 0, "F"),
     # ---- deflection (bottom left): X band from y 41, Y band from y 60 (+ ROW2)
     "R33": (3.5, 41.0, 0, "F"), "R34": (7.5, 41.0, 0, "F"), "C28": (11.5, 41.0, 0, "F"),     # VB / VBIAS, above the bands

@@ -29,7 +29,12 @@ Negative pumps from the MOSFET drain (a 0 -> ~255 V square wave): three stages g
 caps are stacked (N1-GND, N2-N1, N3-N2), so each sees ~255 V.
 - Cathode K = N2 through 4.7k / 100 nF: about -490 V, so anode to cathode ~615 V (DG7-32:
   500 V typical, 800 V max; a little brighter and ~20 % less deflection than at 500 V).
-- Grid rail G_NEG = K - 120 V: 120 V zener from K, fed from N3 through 1M.
+- Grid rail G_NEG = K - 120 V: 120 V zener D10 from K, fed from N3 through 2 x 100k
+  (R19, R67; ~75 V each): N3 - G_NEG ~150 V, so ~0.75 mA. The blanking divider draws up
+  to ~0.57 mA from it while the beam is on (see Blanking), so the zener keeps ~0.2 mA and
+  G_NEG stays at K - 120 V. (The first draft fed it through 1M, ~150 uA, against 2 x 100k
+  in parallel to DRV, ~2.4 mA with the beam on: G_NEG sat only ~15 V below K and "beam
+  off" didn't reach cut-off.) Cost: ~0.6 mA more from N3, ~0.45 W more from HT.
 - Focus g3: divider GND - 2 x 1M - 1M trimmer - K: 0 to ~160 V above the cathode
   (datasheet: 0-120 V).
 
@@ -41,11 +46,15 @@ SIP pins 1 / 2 | 4 / 6, hand-fitted) makes V9K.
 - +5 V (V5K): HT7550 LDO for the opto and the grid driver.
 - Blanking: BLANK (high = beam on, from the circle generator through its spot killer) lights
   the 6N137's LED; its output (at K) goes low and turns on Q (MMBTA92), which pulls the
-  driver node DRV up through 4.7k + the brightness trimmer against 2 x 100k to G_NEG:
-  beam on = -6 to -60 V (brightness), beam off = -120 V (cut-off is -50 to -100 V).
+  driver node DRV up through R26 18k + the brightness trimmer RV1 (200k) against
+  R27 + R28 = 2 x 100k in series (200k, DRV - DRV_M - G_NEG, ~62 V each) to G_NEG:
+  DRV = 4.9 V - 124.9 V x (R26 + RV1) / (R26 + RV1 + 200k) above K, so
+  beam on = -5.4 to -60 V (brightness), beam off = -120 V (cut-off is -50 to -100 V).
+  The pull-down is high (it is all the grid rail's feed can carry, see above): the
+  emitter follower's base falls to cut-off in ~1.3 us (rises in well under 1 us).
   A complementary emitter follower (MMBTA42 / MMBTA92) drives the grid's capacitance, so
-  the edges are short (~0.5 us) without a stiff, power-hungry pull-down. No BLANK signal
-  (cable unplugged, controller off): LED off, beam off.
+  only DRV's own few pF see the 200k. No BLANK signal (cable unplugged, controller off):
+  LED off, beam off.
 
 Deflection amplifiers (X and Y the same, gain set by one resistor): long-tailed pair of
 300 V NPNs (PZTA42) with a current sink under each emitter (MMBT3904, 2.5 mA from a 3.24 V
@@ -70,7 +79,7 @@ swap a pair's wires to mirror that axis.
 from parts import *
 
 TITLE = "Arcade scope clock tube board"
-REV = "0.1"
+REV = "0.2"
 PAPER = "A3"
 COMMENTS = ["DG7-32 CRT: HV supplies, deflection amplifiers, blanking. UP TO 750 V",
             "Values and decisions: hardware/tube-board/tools/design.py"]
@@ -197,7 +206,8 @@ R("R17", "1M", 112, 46, "N1_BL", "GND", fp=FP_R1206)
 R("R18", "4.7k", 112, 52, "N2", "K", fp=FP_R1206)             # cathode filter
 C("C19", "100nF 1kV", 116, 56, "K", fp=FP_C1KV)
 part("D10", "Device:D_Zener", "BZD27C120P", FP_SOD123F, 104, 52, {"1": "K", "2": "G_NEG"})
-R("R19", "1M", 98, 52, "G_NEG", "N3", fp=FP_R1206)
+R("R19", "100k", 95, 52, "G_NEG", "GN_M", fp=FP_R1206)       # grid rail feed, ~0.75 mA
+R("R67", "100k", 91, 52, "GN_M", "N3", fp=FP_R1206)
 C("C20", "100nF 1kV", 104, 46, "K", "G_NEG", fp=FP_C1KV)
 
 # ================================================================ cathode side (at K)
@@ -227,11 +237,11 @@ C("C27", "100nF", 70, 100, "V5K", "K")
 R("R24", "1k", 72, 86, "V5K", "BLK_O")
 R("R25", "2.2k", 76, 92, "BLK_O", "Q3B")
 part("Q3", "Transistor_BJT:MMBTA92", "MMBTA92", FP_SOT23, 82, 92, {"1": "Q3B", "2": "V5K", "3": "Q3C"})
-R("R26", "4.7k", 88, 86, "Q3C", "BRT", fp=FP_R1206)
-part("RV1", "Device:R_Potentiometer_Trim", "50k brightness", FP_TRIM, 92, 92,
-     {"1": "BRT", "2": "DRV", "3": "DRV"}, mpn="Bourns 3296W-1-503LF")
-R("R27", "100k", 96, 98, "DRV", "G_NEG", fp=FP_R1206)
-R("R28", "100k", 100, 98, "DRV", "G_NEG", fp=FP_R1206)
+R("R26", "18k", 88, 86, "Q3C", "BRT")
+part("RV1", "Device:R_Potentiometer_Trim", "200k brightness", FP_TRIM, 92, 92,
+     {"1": "BRT", "2": "DRV", "3": "DRV"}, mpn="Bourns 3296W-1-204LF")
+R("R27", "100k", 96, 98, "DRV", "DRV_M", fp=FP_R1206)     # in series: 200k to the grid rail
+R("R28", "100k", 100, 98, "DRV_M", "G_NEG", fp=FP_R1206)
 part("Q4", "Transistor_BJT:MMBTA42", "MMBTA42", FP_SOT23, 106, 88, {"1": "DRV", "2": "GRID", "3": "K"})
 part("Q5", "Transistor_BJT:MMBTA92", "MMBTA92", FP_SOT23, 106, 98, {"1": "DRV", "2": "GRID", "3": "G_NEG"})
 R("R29", "1k", 112, 92, "GRID", "G1_OUT")
@@ -312,6 +322,7 @@ JLC = {
     ('510k', FP_R0603): ('C23192', '0603WAF5103T5E'),
     ('47k', FP_R0603): ('C25819', '0603WAF4702T5E'),
     ('2.2k', FP_R0603): ('C4190', '0603WAF2201T5E'),
+    ('18k', FP_R0603): ('C25810', '0603WAF1802T5E'),
     ('100k', FP_R0603): ('C25803', '0603WAF1003T5E'),
     ('2.7k', FP_R0603): ('C13167', '0603WAF2701T5E'),
     ('100R', FP_R0603): ('C22775', '0603WAF1000T5E'),
