@@ -4,7 +4,7 @@
 
 The driver for the Telefunken DG7-74A (3", post-deflection acceleration), next to the DG7-32 board in [../tube-board/](../tube-board/), which stays unchanged. It is a copy of that board with the changes the DG7-74A needs. Like that board, it reads the 2×5 interface (X, Y, BLANK, SYNC) from the circle generator's J6. The case for it is the DG7-74A variant in [../../case/](../../case/).
 
-**Status:** routed again after a review (new grid-rail feed, J3 a JST VH, IPC-2221B B2 clearance rules for every pair of high-voltage nets): 2 layers, still 158 × 88 mm, DRC clean with refilled pours and matching the schematic (five silkscreen warnings at the board edge and the slot). Fab files are in [fab/](fab/): JLCPCB places 143 parts, and the rest is in [fab/tube-board-74a-order.md](fab/tube-board-74a-order.md). Before ordering, see "Before ordering" below. Not built yet.
+**Status:** routed again after a review (new grid-rail feed, J3 a JST VH, IPC-2221B B2 clearance rules for every pair of high-voltage nets, 8 mm above 1300 V, a2 through two 62 V zeners): 2 layers, still 158 × 88 mm, DRC clean with refilled pours and matching the schematic (five silkscreen warnings at the board edge and the slot). Fab files are in [fab/](fab/): JLCPCB places 144 parts, and the rest is in [fab/tube-board-74a-order.md](fab/tube-board-74a-order.md). Before ordering, see "Before ordering" below. Not built yet.
 
 The circuit as data, with every value and the reason for it: [tools/design.py](tools/design.py). Placement, the HV areas and the isolation slot: [tools/placement.py](tools/placement.py).
 
@@ -15,11 +15,11 @@ The circuit as data, with every value and the reason for it: [tools/design.py](t
 The DG7-32 board's layout with a 30 mm wide band added for a2, between the HT boost and the negative pumps:
 
 - **Top:** the two positive pump stages (H500, H750) and their bleeders.
-- **Bottom:** the a2 output: the zener, the 4 × 100k, the filter capacitor and J6, the pad for the HV wire.
+- **Bottom:** the a2 output: the two zeners, the 4 × 100k, the filter capacitor and J6, the pad for the HV wire.
 - **No ground pour** in the band.
-- **The strip:** 8 mm without copper between the band and the negative pumps. SW_HT, the switch node that drives both pump blocks, crosses the strip on a track drawn in `placement.py`.
+- **The strip:** 6 mm without copper between the band and the negative pumps (the nearest pair across it, H750 to N1, is 1005 V apart: IPC asks 5.0 mm). SW_HT, the switch node that drives both pump blocks, crosses the strip on a track drawn in `placement.py`.
 
-**Clearances.** `placement.py` lists every high-voltage net with its voltage to ground and writes a DRC rule for every pair of nets: the IPC-2221B spacing for external, uncoated conductors (B2). For example, 1.25 mm up to 300 V, 2.5 mm up to 500 V, 3.8 mm at 760 V and 5.1 mm at 1020 V. The switch node and the pump nodes ride on the same square wave, so they're compared at the same instant. Only pads within one part rated for the voltage (the HV capacitors, diodes, transistors, resistor chains, connectors and the isolated module) are exempt from each other. The GND and K pours keep the same spacing.
+**Clearances.** `placement.py` lists every high-voltage net with its voltage to ground and writes a DRC rule for every pair of nets: the IPC-2221B spacing for external, uncoated conductors (B2). For example, 1.25 mm up to 300 V, 2.5 mm up to 500 V, 3.8 mm at 760 V and 5.1 mm at 1020 V. Nets more than 1300 V apart (H750 and a2 against N3 and P3) get at least 8 mm, more than IPC's 6.5–7.6 mm; on the board they are more than 40 mm apart. The switch node and the pump nodes ride on the same square wave, so they're compared at the same instant. Only pads within one part rated for the voltage (the HV capacitors, diodes, transistors, resistor chains, connectors and the isolated module) are exempt from each other. The GND and K pours keep the same spacing.
 
 ![Placement and connections](tube-board-74a-placement.png)
 
@@ -27,7 +27,7 @@ The DG7-32 board's layout with a 30 mm wide band added for a2, between the HT bo
 
 | Block | Change | Why |
 | --- | --- | --- |
-| a2 (post-deflection anode) | Two positive pump stages on HT (about +750 V), then a 120 V zener, 4 × 100k and 100 nF: about +630 V on J6, a soldered HV wire to the bulb's side contact | The zener keeps a2 / a1 at about 1.82; the limit is 2. The filter keeps switching ripple off a2, so the picture size doesn't breathe |
+| a2 (post-deflection anode) | Two positive pump stages on HT (about +750 V), then two 62 V zeners in series, 4 × 100k and 100 nF: about +630 V on J6, a soldered HV wire to the bulb's side contact | The zeners keep a2 / a1 at about 1.81; the limit is 2. Two in series, so one shorting still leaves 1.90 The filter keeps switching ripple off a2, so the picture size doesn't breathe |
 | Deflection | Gain resistors 3.9k (X) and 6.8k (Y): gains 25.6 and 14.7 | The firmware's ±1 (±2.5 V) becomes about 77 × 75 mm, larger than the 68 mm screen, so the beam can reach all of it. The firmware shrinks the picture to fit and cuts it at the round edge |
 | Brightness | R26 10k, a 200k trimmer, 200k (2 × 100k) to the grid rail: grid −1.0 V (brightest) to −59 V | Cut-off is −31 to −44 V here; g1 must never go above 0 V |
 | Grid rail | Fed from N3 through 2 × 100k (~0.75 mA) instead of 1M | The DG7-32 board's 1M gives 150 µA, but its 50k pull-down draws 2.4 mA while the beam is on, so the rail rises to ~15 V below the cathode and doesn't blank. Here the pull-down takes at most 0.6 mA. Blanking falls to cut-off in ~1.3 µs |
@@ -47,7 +47,7 @@ From Telefunken's export data sheet for the same tube, the [3ARP1](https://frank
 | --- | --- | --- |
 | a2 to cathode | 2000 V | about 1120 V |
 | a1 to cathode | 1000 V | about 615 V |
-| a2 / a1 | 2 | about 1.82 (1.80 to 1.85 with the zener's spread; see below) |
+| a2 / a1 | 2 | about 1.81 (up to 1.84 with the parts' spread; 1.90 with one zener shorted; see below) |
 | Focus g3 | 500 V | 0 to 163 V |
 | Grid g1 | −250 to 0 V | −1.0 to −120 V |
 | Heater to cathode | 180 V | 0 V (tied) |
@@ -56,12 +56,24 @@ From Telefunken's export data sheet for the same tube, the [3ARP1](https://frank
 
 `design.py` explains each value.
 
-**a2 / a1, worst case.** The margin below 2 is (V<sub>Z</sub> − ΔN + ΔP) / U<sub>a1</sub>. V<sub>Z</sub> is D15's drop. ΔN and ΔP are how far the negative and positive pumps fall short of their ideal voltages. D15 is specified at 5 mA (114–127 V) but runs at ~0.13 mA, a few per cent lower; even 96 V gives 1.84. The pumps' shortfalls are a few volts each, so the ratio only reaches 2 if D15 shorts (then exactly 2.0). At power-on a2 is the slowest rail, so the ratio rises to its final value from below. At switch-off HT falls first. If C34 then holds a2 up longer than the cathode supply holds K, the ratio passes 2. The beam is cut off by then, but this hasn't been measured. Check it at the first switch-off: K, a1 and a2 on a scope through HV probes.
+**a2 / a1, worst case.** The margin below 2 is (V<sub>Z</sub> − ΔN + ΔP) / U<sub>a1</sub>. V<sub>Z</sub> is the drop across D15 + D16 (2 × 62 V). ΔN and ΔP are how far the negative and positive pumps fall short of their ideal voltages, a few volts each. The zeners run at ~0.13 mA, below their test current, so they drop a little less than 124 V: 100 V still gives 1.83–1.84, 60 V (one of them shorted) 1.90. Only both shorted give 2.0.
+
+**Start, switch-off, hot restart.** [tools/hv_sim.py](tools/hv_sim.py) models the HV network over time (pumps, zeners, bleeders, loads; no beam current) and reports the highest a2 / a1 and how far the blanked grid sits beyond the worst-case cut-off (7.2 % of U<sub>a1</sub>):
+
+| Case | Highest a2 / a1 | Beam-off margin |
+| --- | --- | --- |
+| Cold start | 1.81 | 2.5× |
+| Switch-off | 1.81, then falling to ~1.35 within 0.7 s | 2.5× |
+| Switch-off, 12 mA deflection load left on HT (worst case) | 1.80 | 2.5× |
+| Hot restart after 0.05–1.5 s off | 1.81 | 2.5× |
+| Parts' spread (caps ±20 %, resistors ±5 %, 8 sets) | 1.84 | 2.5× |
+
+At switch-off a2 can't stay up on C34: once it is above H750, the zeners conduct forward and a2 follows H750 down with HT. The deflection stops about 1 ms before the grid driver loses its supply, so a beam that was on rests at the centre for that moment, too short to mark the screen. All of this is a model: check it at the first switch-off and a quick restart (K, a1 and a2 on a scope through HV probes).
 
 ## Before ordering and building
 
 - The 3ARP1 sheet has pin 6 = D1 and 7 = D2; the DG7-74A sheet has them the other way round. This only mirrors X: check it on the tube, and swap the X pair's wires if needed.
-- On the board, keep at least 8 mm between the +750 V rail and the −760 V rail. Every other pair is checked by the DRC rules (see Clearances).
+- The DRC rules check every pair of HV nets, the 8 mm between the +750 V and −760 V sides included (see Clearances).
 - Have the high-voltage layout reviewed by someone else before ordering. The DRC checks copper clearance on the board, not the harness or the assembled tube socket.
-- Measure a2 / a1 at the first switch-off (see above).
+- Measure a2 / a1 at the first switch-off and a quick restart, and the drop across D15 + D16 while running (see above).
 - From the socket to J3 and J4, use HV wire rated for at least 1 kV. For a2, use 3 mm silicone wire rated for 3 kV or more.

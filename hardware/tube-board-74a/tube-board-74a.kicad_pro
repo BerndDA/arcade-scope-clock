@@ -624,6 +624,10 @@
       },
       {
         "netclass": "HVA",
+        "pattern": "/A2Z_M"
+      },
+      {
+        "netclass": "HVA",
         "pattern": "/A2Z"
       },
       {

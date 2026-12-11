@@ -9,8 +9,8 @@ the scope gets). The plan is in scope-clock-design.md, "Later: the raw tube boar
 
 What differs from the DG7-32 board:
 - a2, the post-deflection anode (a side contact on the bulb, 41 mm behind the face): two
-  positive pump stages on top of HT give about +750 V; a 120 V zener takes it down to about
-  +630 V (see the limits below), filtered, on J6 (a soldered HV wire).
+  positive pump stages on top of HT give about +750 V; two 62 V zeners in series take it down
+  to about +630 V (see the limits below), filtered, on J6 (a soldered HV wire).
 - Lower deflection gains: the DG7-74A needs about 1/2 of the DG7-32's plate voltage. The
   firmware's +-1 is larger than the screen, so the beam reaches all of it and the firmware
   cuts the picture at the round edge.
@@ -28,7 +28,7 @@ Limits, from the same tube's export data sheet (Telefunken 3ARP1, JEDEC release 
 frank.pocnet.net/sheets/201/3/3ARP1.pdf), design-centre maximum values, against this board:
 - Ua2 (post-accelerator) 2000 V                  board ~1120 V to the cathode
 - Ua1 (anode) 1000 V                             ~615 V
-- Ua2 / Ua1 2 max                                ~1.82 (the 120 V zener; see below)
+- Ua2 / Ua1 2 max                                ~1.81 (the 2 x 62 V zeners; see below)
 - Ug3 (focus) 500 V                              0-163 V
 - Ug1 -250 to 0 V (positive peak 0 V)            -1.0 to -120 V
 - Heater to cathode 180 V                        0 V (tied)
@@ -36,30 +36,43 @@ frank.pocnet.net/sheets/201/3/3ARP1.pdf), design-centre maximum values, against 
 - Anode input 1 W                                ~0.07 W (beam ~100 uA at 615 V)
 - g1 circuit 10 Mohm, deflection circuits 5 Mohm 1k, 51k
 - Heater 6.3 V, 0.3 A +-10 %                     6.1 V
-Why the zener: every HV rail comes from the same switch node, so without it a2 = 3 HT and
+Why the zeners: every HV rail comes from the same switch node, so without them a2 = 3 HT and
 K = -2 HT give Ua2 / Ua1 = 5 HT / 2.5 HT = 2.0, exactly the limit, whatever HT is. With a
-fixed 120 V drop the ratio is 2 - 120 V / (2.5 HT) = 1.82, below 2 for any HT, and beam
-current hardly moves it (the zener is stiff, unlike a divider).
+fixed drop Vz (D15 + D16, 2 x 62 V) the ratio is 2 - Vz / (2.5 HT) = 1.81, below 2 for any
+HT, and beam current hardly moves it (a zener is stiff, unlike a divider). Two in series, so
+that one shorting (a zener's usual failure) still leaves 1.90.
 
 Worst case of the ratio. Ua2 - 2 Ua1 = (a2 - K) - 2 (a1 - K) = a2 - HT - K (a1 = HT / 2),
 so the margin below 2 is (Vz - dN + dP) / Ua1, where dN and dP are how far the negative and
 positive pumps fall short of their ideal -2 HT and +3 HT. The ratio stays below 2 whenever
 Vz > dN - dP.
-- Vz: the BZD27C120P is 114-127 V at its 5 mA test current; D15 runs at ~0.13 mA, where an
-  avalanche diode of this voltage sits a few per cent lower. Even 20 % low (96 V): 1.84.
+- Vz: the BZT52C62 is 58-66 V at its test current (a few mA); D15 and D16 run at ~0.13 mA, where
+  a zener of this voltage sits a few per cent lower. tools/hv_sim.py: 124 V gives 1.81, 100 V
+  1.83-1.84 over the parts' tolerances, 60 V (one zener shorted, or both half their voltage)
+  1.90; only both shorted gives 2.0. Not measured yet: check D15 + D16 at bring-up.
 - dN - dP: each chain loses about two diode drops per stage and its load times the pumps'
   output impedance (~1/(f C) = 140 ohm per stage, at < 1 mA): a few volts. The ratio would
-  reach 2 only if the negative side fell ~100 V further short than the positive side.
-- D15 shorted (a zener's usual failure): a2 = H750, ratio ~2.0, at the limit. D15 open: a2
-  = HT through 3M, ratio ~1.2.
-- Start: the heater is cold for the first seconds, so there is no beam. a2 is the slowest
-  rail (400k x 100 nF = 40 ms), so it rises after a1 and the ratio climbs to its final value
-  from below.
-- Switch-off: HT falls first (12 mA from 4.7 uF, ~0.1 s). With HT at 0 the ratio is
-  1 + (a2 - HT) / |K|: above 2 if C34 (a2 over HT, ~385 V, through 3.4M: ~0.34 s) holds more
-  than K does. The beam goes off with V5K within milliseconds (the 6N137 then blanks), so the
-  ratio would only go above 2 with no beam. Measure it at the first switch-off: K, a1 and a2
-  on a scope through HV probes (a 10 Mohm meter on a2 pulls it down through the 400k).
+  reach 2 only if the negative side fell ~120 V further short than the positive side.
+- D15 or D16 open: a2 = HT through 3M, ratio ~1.2.
+Start, switch-off and hot restart: tools/hv_sim.py (the HV network as a transient model:
+pumps, zeners, bleeders, loads; the boost a 5 W source, ideal diodes; no beam current).
+- Start: a2 is the slowest rail (400k x 100 nF = 40 ms), so the ratio climbs to its final
+  value from below. The heater is cold for the first seconds: no beam.
+- Switch-off: the boost stops, and within milliseconds so does the deflection's 12 mA load
+  (+12 V and the current sinks come from the same 15 V), so HT falls slowly (~0.9 s, its
+  dividers). a2 can't stay up on C34: once it is above H750, the zeners conduct forward
+  and a2 follows H750 down, and H750 rides on HT. The model: the ratio falls from 1.81 to
+  ~1.35 within 0.7 s, also with the 12 mA left on HT (worst case) and over the parts'
+  tolerances (caps +-20 %, resistors +-5 %), never above its running value.
+- Beam off: blanked (no BLANK, or V5K gone: Q3 off), g1 sits at G_NEG, held ~115 V below K
+  by C20. The model: K - g1 stays >= 2.5 x the worst-case cut-off (7.2 % of Ua1, scaled
+  as Ua1 falls) through switch-off and restart. Between the deflection stopping and V5K
+  going (VIN15 from ~13 to ~8.5 V, about 1 ms) a beam that was on rests at the centre:
+  too short to mark the screen.
+- Hot restart (heater still hot, off 0.05-1.5 s): as a cold start, ratio <= 1.81, beam-off
+  margin >= 2.5 (BLANK comes from the controller, after the rails are up).
+- To measure at the first switch-off and a quick restart: K, a1 and a2 on a scope through
+  HV probes (a 10 Mohm meter on a2 pulls it down through the 400k).
 
 At this board's voltages (a1 to cathode ~615 V) everything scales by 615 / 500 = 1.23 (the
 3ARP1 sheet: focus 10-22 % and cut-off 5-7.2 % of Ua1; deflection 63.6-73.6 (D1D2) and
@@ -106,12 +119,14 @@ SW_HT to HPn, a clamp diode from the rail below (HT, then H500) and a diode to i
 so each cap and diode sees ~255 V, and the pump caps up to ~500 V. The caps are 100 nF 1 kV
 in 1812 (SMD, placed by JLCPCB), smaller than the negative pumps' discs.
 - Bleeders 2 x 1M per stage (~125 uA, ~0.1 W from HT): discharge both rails with the board.
-- D15, a 120 V zener (the same part as D10), from H750 to A2Z: a2 ~ +630 V, Ua2 / Ua1
-  ~1.82 (limit 2). 3 x 1M from A2Z to HT keep ~125 uA in it (and bleed a2).
+- D15 + D16, two 62 V zeners in series (BZT52C62), from H750 to A2Z: a2 ~ +630 V, Ua2 / Ua1
+  ~1.81 (limit 2; one shorted: 1.90). 3 x 1M from A2Z to HT keep ~125 uA in them (and bleed
+  a2); ~8 mW each.
 - a2 = A2Z through 4 x 100k (arc limit ~1.6 mA, ~160 V on each 1206) into 100 nF to HT:
   4 Hz corner, so no 70 kHz ripple reaches a2 (ripple on a2 would make the picture size
   breathe). A beam current of 10 uA drops 4 V there: 0.4 % of Ua2.
-- Creepage: H750 to N3 is ~1510 V, a2 to N3 ~1390 V. Keep at least 8 mm between them.
+- Creepage: H750 to N3 is ~1510 V, a2 to N3 ~1390 V. The DRC rules keep at least 8 mm
+  between any two nets more than 1300 V apart (IPC-2221B B2 would ask 6.5-7.6 mm).
 
 Cathode side (everything referenced to K, about -490 V): EVISUN B1509S-3WR2 isolated module
 (LCSC C22388247: 15 V in, 9 V / 333 mA out, 3 W unregulated, 1500 V DC isolation for 1 min,
@@ -173,6 +188,7 @@ FP_R1206 = "Resistor_SMD:R_1206_3216Metric"
 FP_USBC = "Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12"
 FP_FUSE = "Fuse:Fuse_1812_4532Metric"
 FP_SOD123F = "Diode_SMD:D_SOD-123F"
+FP_SOD123 = "Diode_SMD:D_SOD-123"
 FP_SMA = "Diode_SMD:D_SMA"
 FP_SOT23 = "Package_TO_SOT_SMD:SOT-23"
 FP_SOT89 = "Package_TO_SOT_SMD:SOT-89-3"
@@ -265,7 +281,8 @@ for n, rail in ((1, "H500"), (2, "H750")):
     R(f"R{65 + 2 * n}", "1M", 41 + 4 * (n - 1), 68, rail, f"{rail}_BL", fp=FP_R1206)   # bleeders
     R(f"R{66 + 2 * n}", "1M", 41 + 4 * (n - 1), 78, f"{rail}_BL", prev, fp=FP_R1206)
     prev = rail
-part("D15", "Device:D_Zener", "BZD27C120P", FP_SOD123F, 26, 90, {"1": "H750", "2": "A2Z"})
+part("D15", "Device:D_Zener", "BZT52C62", FP_SOD123, 24, 89, {"1": "H750", "2": "A2Z_M"})   # 2 x 62 V:
+part("D16", "Device:D_Zener", "BZT52C62", FP_SOD123, 24, 94, {"1": "A2Z_M", "2": "A2Z"})   # one short leaves 1.90
 for i, (a, b) in enumerate((("A2Z", "A2Z_1"), ("A2Z_1", "A2Z_2"), ("A2Z_2", "HT"))):
     R(f"R{75 + i}", "1M", 32 + 4 * i, 90, a, b, fp=FP_R1206)   # zener current, a2 bleeder
 for i, (a, b) in enumerate((("A2Z", "A2_1"), ("A2_1", "A2_2"), ("A2_2", "A2_3"), ("A2_3", "A2"))):
@@ -460,7 +477,8 @@ BY_REF = {
     'L1': ('C10145', 'SMDRH104R-221MT'),
     'D3': ('C412437', 'US1M'),
     'D10': ('C362293', 'BZD27C120P'),
-    'D15': ('C362293', 'BZD27C120P'),
+    'D15': ('C2993048', 'BZT52C62'),
+    'D16': ('C2993048', 'BZT52C62'),
     'PS1': ('', 'EVISUN B1509S-3WR2, 15 V -> 9 V 3 W isolated, SIP (LCSC C22388247)'),
     'U4': ('C527684', 'TPS54202HDDCR'),
     'L2': ('C6364795', 'ANR4020T150M'),
