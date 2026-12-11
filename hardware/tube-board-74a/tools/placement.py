@@ -168,13 +168,14 @@ K_AREA = (67.6 + DX + E, 42.0 + ROW2, BOARD_W, BOARD_H)       # cathode side: K 
 PUMP_AREA = (62.0 + DX + E, 0.0, BOARD_W, 42.0)     # charge pumps: no pour
 HVA_AREAS = [(68.0, 0.0, 62.0 + DX + E, 42.0), (68.0, 49.0, 95.5, BOARD_H)]   # the top one up to the pumps   # a2 pumps and a2 out: no pour
 STITCH_EXCLUDE = [K_AREA, PUMP_AREA] + HVA_AREAS
-# 8 mm without copper between the a2 pumps (+750 V) and the negative pumps (-255 V and below):
+# 6 mm without copper between the a2 pumps (+750 V) and the negative pumps (-255 V and below;
+# H750 runs down its left edge, 7.2 mm from R16):
 # the router only knows net classes, so this keeps it from running an a2 track over there.
 # Above it, SW_HT (both blocks' drive) crosses on a pre-drawn track (C30/C31 turned so their
 # SW_HT pads face up; so do the negative pumps' C13, C15 and C17, so each pump node leaves
 # its cap downwards, away from the switch node).
 SW_HT_Y = 6.4
-KEEPOUTS = [(92.5, 8.5, 100.5, 44.0, "a2 | negative pumps"),
+KEEPOUTS = [(94.5, 8.5, 100.5, 44.0, "a2 | negative pumps"),
             (74.5, 41.0, 84.7, 43.3, "under the a2 pumps"),    # keeps the corridor's tracks 2.5 mm from H500
             (85.3, 41.0, 92.5, 43.3, "under the a2 pumps, right")]
 # H750 crosses the corridor on F.Cu at x = 85 (R69 to D15, pre-drawn): no other F.Cu track
@@ -209,7 +210,7 @@ PLACE = {
     "R14": (44.0, 37.5, 0, "F"), "R15": (44.0, 40.5, 0, "F"), "C12": (30.0, 38.5, 0, "F"),
     "TP2": (58.0, 29.0, 0, "F"),
     # ---- charge pumps (top right): stage n at x = 68 / 84 / 100
-    "C13": (68.0, 4.0, 270, "F"), "D4": (68.0, 17.0, 90, "F"), "D5": (73.5, 17.0, 90, "F"), "C14": (73.5, 30.0, 90, "F"),
+    "C13": (68.0, 4.0, 270, "F"), "D4": (68.0, 17.0, 90, "F"), "D5": (73.5, 17.0, 270, "F"), "C14": (73.5, 30.0, 90, "F"),
     "C15": (84.0, 4.0, 270, "F"), "D6": (84.0, 17.0, 90, "F"), "D7": (89.5, 17.0, 90, "F"), "C16": (89.5, 30.0, 90, "F"),
     "C17": (100.0, 4.0, 270, "F"), "D8": (100.0, 17.0, 90, "F"), "D9": (105.5, 17.0, 90, "F"), "C18": (105.5, 30.0, 90, "F"),
     "R16": (64.0, 26.0, 90, "F"), "R17": (64.0, 31.5, 90, "F"),     # N1 bleeder, near the GND pour
@@ -304,8 +305,8 @@ for _ref, (_x, _y, _r, _s) in list(PLACE.items()):
         PLACE[_ref] = (_x + E, _y, _r, _s)
 PLACE.update({
     # a2 pumps (top): stage 1 by the HT boost, stage 2 to its right; bleeders below
-    "C30": (72.0, 8.0, 270, "F"), "D11": (72.0, 17.0, 90, "F"), "D12": (77.5, 17.0, 90, "F"), "C32": (77.5, 27.0, 90, "F"),
-    "C31": (85.0, 8.0, 270, "F"), "D13": (85.0, 17.0, 90, "F"), "D14": (90.5, 17.0, 90, "F"), "C33": (90.5, 27.0, 90, "F"),
+    "C30": (72.0, 8.0, 270, "F"), "D11": (72.0, 17.0, 270, "F"), "D12": (77.5, 17.0, 90, "F"), "C32": (77.5, 27.0, 270, "F"),
+    "C31": (85.0, 8.0, 270, "F"), "D13": (85.0, 17.0, 270, "F"), "D14": (90.5, 17.0, 90, "F"), "C33": (90.5, 27.0, 90, "F"),
     "R67": (72.0, 33.0, 270, "F"), "R68": (72.0, 38.5, 270, "F"),     # H500 bleeder, to HT
     "R70": (85.0, 33.0, 90, "F"), "R69": (85.0, 38.5, 90, "F"),       # H750 bleeder, to H500: H750 at the bottom
     # a2 out (bottom): zener and its current, arc limit and filter, the HV wire
@@ -374,14 +375,31 @@ def customize(board, ctx):
     wx, wy = ctx.pad("RV2", "2")
     ax, ay = ctx.pad("R32", "1")
     ctx.track("/F_WIP", [(wx, wy), (wx, ay), (ax, ay)], 0.3)
-    # H750 from C33 down the right of the bleeder column to R69's lower pad (the router can't
-    # reach that pad between R69's other pad and the keepout)
-    cx, cy = ctx.pad("C33", "1")
-    hx, hy = ctx.pad("R69", "1")
+    # The a2 ladder, drawn in: every stage's diodes and caps face so that each node joins its
+    # pads straight across, without a pad of another node in between (D11, D13 and C32 turned)
+    P = ctx.pad
+    ctx.track("/HP1", [P("C30", "2"), P("D11", "1"), P("D12", "2")], 0.4)
+    ctx.track("/HP2", [P("C31", "2"), P("D13", "1"), P("D14", "2")], 0.4)
+    ctx.track("/H500", [P("D12", "1"), P("D13", "2")], 0.4)
+    ctx.track("/H500", [P("D12", "1"), P("C32", "1")], 0.4)
+    ax, ay = P("D13", "2")
+    rx, ry = P("R70", "2")
+    cx, cy = P("C33", "2")
+    ctx.track("/H500", [(ax, ay), (rx, ry)], 0.4)
+    ctx.track("/H500", [(ax, cy), (cx, cy)], 0.4)
+    cx, cy = P("C32", "1")
+    rx, ry = P("R67", "1")
+    ctx.track("/H500", [(cx, cy), (rx + 1.5, cy), (rx, cy + 1.5), (rx, ry)], 0.4)
+    cx, cy = P("C32", "2")
+    rx, ry = P("R68", "2")
+    ctx.track("/HT", [(cx, cy), (cx, ry - 1.5), (cx - 1.5, ry), (rx, ry)], 0.4)
+    # H750 from D14 round the right of C33 (its H500 pad faces up) into C33's lower pad, and on
+    # down the right of the bleeder column to R69's lower pad
+    dx, dy = P("D14", "1")
+    cx, cy = P("C33", "1")
+    hx, hy = P("R69", "1")
+    ctx.track("/H750", [(dx, dy), (dx + 3.4, dy + 3.4), (dx + 3.4, cy), (cx, cy)], 0.4)
     ctx.track("/H750", [(cx, cy), (hx + 3.5, cy + 2.0), (hx + 3.5, hy), (hx, hy)], 0.4)
-    # and up from there round C33's H500 pad to D14, the pump diode
-    dx, dy = ctx.pad("D14", "1")
-    ctx.track("/H750", [(dx, dy), (hx + 2.2, dy + 3.3), (hx + 2.2, cy + 0.7), (hx + 3.5, cy + 2.0)], 0.4)
     # the cathode side's pads join the K pour solid: spokes get starved among the HV clearances
     for fp in board.GetFootprints():
         for p in fp.Pads():
@@ -403,6 +421,20 @@ def customize(board, ctx):
     ctx.track("/G3_OUT", [(bx + 2.5, by + 1.2), (bx + 2.5 + (jy - by - 1.2), jy), (jx, jy)], 0.3, pcbnew.B_Cu)
     # the N1 bleeder's middle (R17's GND pad keeps the router 2.6 mm away from it)
     ctx.track("/N1_BL", [ctx.pad("R16", "2"), ctx.pad("R17", "1")], 0.4)
+    # the first negative stage, drawn in (D5 turned: P1 across the top, N1 across the bottom):
+    # P1 from D4 to D5, N1 from D5 to D6, down to C14 and over to the bleeder R16; D4's GND end
+    # is boxed in by them, so it goes down on B.Cu to C14's GND, which joins R17's
+    ctx.track("/P1", [ctx.pad("D4", "2"), ctx.pad("D5", "1")], 0.4)
+    ctx.track("/N1", [ctx.pad("D6", "1"), ctx.pad("D5", "2"), ctx.pad("C14", "2")], 0.4)
+    ctx.track("/N1", [ctx.pad("C14", "2"), ctx.pad("R16", "1")], 0.4)
+    dx, dy = ctx.pad("D4", "1")
+    cx, cy = ctx.pad("C14", "1")
+    gx, gy = ctx.pad("R17", "2")
+    ctx.track("GND", [(dx, dy), (dx, dy + 3.0)], 0.4)
+    ctx.via(dx, dy + 3.0, "GND")
+    ctx.track("GND", [(dx, dy + 3.0), (dx, gy)], 0.4, pcbnew.B_Cu)
+    ctx.via(dx, gy, "GND")
+    ctx.track("GND", [(cx, cy), (cx - 3.0, gy), (gx, gy)], 0.4)
     gx, gy = ctx.pad("R17", "2")
     cx, cy = ctx.pad("C19", "2")
     ctx.track("GND", [(gx, gy), (cx, cy)], 0.4)
@@ -427,8 +459,6 @@ def customize(board, ctx):
     ctx.track("/A2", [(ax, ay), (jx, jy)], 0.4)
     # A2Z from the zener to the arc-limit chain and the zener-current chain
     ctx.track("/A2Z", [ctx.pad("D15", "2"), ctx.pad("R71", "1"), ctx.pad("R75", "1")], 0.4)
-    # HP2 from the second a2 stage's clamp diode to its output diode, between their other pads
-    ctx.track("/HP2", [ctx.pad("D13", "1"), ctx.pad("D14", "2")], 0.4)
     # and the end of the arc-limit chain, R73 -> R74 -> C34, straight down
     for (r1, p1), (r2, p2), net in ((("R73", "2"), ("R74", "1"), "/A2_3"), (("R74", "2"), ("C34", "1"), "/A2")):
         ctx.track(net, [ctx.pad(r1, p1), ctx.pad(r2, p2)], 0.4)

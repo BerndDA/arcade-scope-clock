@@ -14,8 +14,8 @@ What differs from the DG7-32 board:
 - Lower deflection gains: the DG7-74A needs about 1/2 of the DG7-32's plate voltage. The
   firmware's +-1 is larger than the screen, so the beam reaches all of it and the firmware
   cuts the picture at the round edge.
-- Brightness: R26 11k and a 200k trimmer against 200k to the grid rail: the grid goes from
-  about -1.6 V (brightest) to -59 V.
+- Brightness: R26 10k and a 200k trimmer against 200k to the grid rail: the grid goes from
+  about -1.0 V (brightest) to -59 V.
 - J3 is a JST VH (3.96 mm), J4 a JST XH (2.5 mm): the tube's two plugs can't be swapped.
 - J4: the DG7-74A's plate pins (D1/D2 are X, D3/D4 are Y; see "Tube connections").
 Everything else (supply, HT, cathode, heater, focus, blanking) is the DG7-32 board's.
@@ -30,7 +30,7 @@ frank.pocnet.net/sheets/201/3/3ARP1.pdf), design-centre maximum values, against 
 - Ua1 (anode) 1000 V                             ~615 V
 - Ua2 / Ua1 2 max                                ~1.82 (the 120 V zener; see below)
 - Ug3 (focus) 500 V                              0-163 V
-- Ug1 -250 to 0 V (positive peak 0 V)            -1.6 to -120 V
+- Ug1 -250 to 0 V (positive peak 0 V)            -1.0 to -120 V
 - Heater to cathode 180 V                        0 V (tied)
 - Anode to any deflection plate, peak, 500 V     +-32 V (X), +-19 V (Y); 125 V at most
 - Anode input 1 W                                ~0.07 W (beam ~100 uA at 615 V)
@@ -121,9 +121,9 @@ SIP pins 1 / 2 | 4 / 6, hand-fitted) makes V9K.
 - +5 V (V5K): HT7550 LDO for the opto and the grid driver.
 - Blanking: BLANK (high = beam on, from the circle generator through its spot killer) lights
   the 6N137's LED; its output (at K) goes low and turns on Q (MMBTA92), which pulls the
-  driver node DRV up through R26 11k + the 200k brightness trimmer against 200k (2 x 100k
-  in series) to G_NEG: beam on = 4.9 V - 124.9 V x (11k..211k) / (211k..411k) = -1.6 to
-  -59 V (brightness; R26 keeps g1 below 0 V), beam off = -120 V (the DG7-74A's cut-off
+  driver node DRV up through R26 10k + the 200k brightness trimmer against 200k (2 x 100k
+  in series) to G_NEG: beam on = 4.9 V - 124.9 V x (10k..210k) / (210k..410k) = -1.0 to
+  -59 V (brightness; R26 keeps g1 below 0 V, still -0.7 V with the rail 5 % low), beam off = -120 V (the DG7-74A's cut-off
   here: -31 to -44 V).
   A complementary emitter follower (MMBTA42 / MMBTA92) drives the grid's capacitance. DRV
   itself (~15 pF) falls through the 200k: ~1.3 us from full brightness to cut-off (0.44 RC).
@@ -347,7 +347,7 @@ C("C27", "100nF", 70, 100, "V5K", "K")
 R("R24", "1k", 72, 86, "V5K", "BLK_O")
 R("R25", "2.2k", 76, 92, "BLK_O", "Q3B")
 part("Q3", "Transistor_BJT:MMBTA92", "MMBTA92", FP_SOT23, 82, 92, {"1": "Q3B", "2": "V5K", "3": "Q3C"})
-R("R26", "11k", 88, 86, "Q3C", "BRT")
+R("R26", "10k", 88, 86, "Q3C", "BRT")
 part("RV1", "Device:R_Potentiometer_Trim", "200k brightness", FP_TRIM, 92, 92,
      {"1": "BRT", "2": "DRV", "3": "DRV"}, mpn="Bourns 3296W-1-204LF")
 R("R27", "100k", 96, 98, "DRV", "DRV_M", fp=FP_R1206)      # 2 x 100k in series: 200k

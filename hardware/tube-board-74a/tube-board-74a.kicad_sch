@@ -8838,7 +8838,7 @@
 		(dnp no)
 		(uuid "f0767961-5cdb-572c-b2ea-4ddae677a8b0")
 		(property "Reference" "R26" (at 225.552 218.44 90) (effects (font (size 1.27 1.27))))
-		(property "Value" "11k" (at 223.52 218.44 90) (effects (font (size 1.27 1.27))))
+		(property "Value" "10k" (at 223.52 218.44 90) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 221.742 218.44 90)
 			(effects (font (size 1.27 1.27)) (hide yes))
@@ -8848,8 +8848,8 @@
 			(at 223.52 218.44 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "" (at 223.52 218.44 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "" (at 223.52 218.44 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C25804" (at 223.52 218.44 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "0603WAF1002T5E" (at 223.52 218.44 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "daa8aa4b-38f7-503c-8932-a47f26cc6d3a"))
 		(pin "2" (uuid "bc156ae5-4abf-5206-99d1-a3bd2a910059"))
 		(instances

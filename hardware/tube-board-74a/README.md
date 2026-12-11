@@ -4,7 +4,7 @@
 
 The driver for the Telefunken DG7-74A (3", post-deflection acceleration), next to the DG7-32 board in [../tube-board/](../tube-board/), which stays unchanged. It is a copy of that board with the changes the DG7-74A needs. Like that board, it reads the 2×5 interface (X, Y, BLANK, SYNC) from the circle generator's J6. The case for it is the DG7-74A variant in [../../case/](../../case/).
 
-**Status:** being re-laid out after a review: new grid-rail feed, J3 changed to JST VH, and IPC-2221B clearance rules for every pair of high-voltage nets. The board file and [fab/](fab/) are still the previous revision: don't order until they're regenerated. Not built yet.
+**Status:** routed again after a review (new grid-rail feed, J3 a JST VH, IPC-2221B B2 clearance rules for every pair of high-voltage nets): 2 layers, still 158 × 88 mm, DRC clean with refilled pours and matching the schematic (five silkscreen warnings at the board edge and the slot). Fab files are in [fab/](fab/): JLCPCB places 143 parts, and the rest is in [fab/tube-board-74a-order.md](fab/tube-board-74a-order.md). Before ordering, see "Before ordering" below. Not built yet.
 
 The circuit as data, with every value and the reason for it: [tools/design.py](tools/design.py). Placement, the HV areas and the isolation slot: [tools/placement.py](tools/placement.py).
 
@@ -29,7 +29,7 @@ The DG7-32 board's layout with a 30 mm wide band added for a2, between the HT bo
 | --- | --- | --- |
 | a2 (post-deflection anode) | Two positive pump stages on HT (about +750 V), then a 120 V zener, 4 × 100k and 100 nF: about +630 V on J6, a soldered HV wire to the bulb's side contact | The zener keeps a2 / a1 at about 1.82; the limit is 2. The filter keeps switching ripple off a2, so the picture size doesn't breathe |
 | Deflection | Gain resistors 3.9k (X) and 6.8k (Y): gains 25.6 and 14.7 | The firmware's ±1 (±2.5 V) becomes about 77 × 75 mm, larger than the 68 mm screen, so the beam can reach all of it. The firmware shrinks the picture to fit and cuts it at the round edge |
-| Brightness | R26 11k, a 200k trimmer, 200k (2 × 100k) to the grid rail: grid −1.6 V (brightest) to −59 V | Cut-off is −31 to −44 V here; g1 must never go above 0 V |
+| Brightness | R26 10k, a 200k trimmer, 200k (2 × 100k) to the grid rail: grid −1.0 V (brightest) to −59 V | Cut-off is −31 to −44 V here; g1 must never go above 0 V |
 | Grid rail | Fed from N3 through 2 × 100k (~0.75 mA) instead of 1M | The DG7-32 board's 1M gives 150 µA, but its 50k pull-down draws 2.4 mA while the beam is on, so the rail rises to ~15 V below the cathode and doesn't blank. Here the pull-down takes at most 0.6 mA. Blanking falls to cut-off in ~1.3 µs |
 | Tube wiring | J3 (JST VH, 3.96 mm): g1, k, h, h/k, g3; J4 (JST XH, 2.5 mm): D3, D4 (Y), a1, D1, D2 (X); J6: a2 | Different connector series, so the plugs can't be swapped. On J3, g1 and g3 sit at the ends, with the cathode pins between them. DG7-74A pins: 1 f, 2 g1, 3 k, 4 g3, 6/7 D1/D2, 8 a1, 9/10 D3/D4, 12 f |
 
@@ -49,7 +49,7 @@ From Telefunken's export data sheet for the same tube, the [3ARP1](https://frank
 | a1 to cathode | 1000 V | about 615 V |
 | a2 / a1 | 2 | about 1.82 (1.80 to 1.85 with the zener's spread; see below) |
 | Focus g3 | 500 V | 0 to 163 V |
-| Grid g1 | −250 to 0 V | −1.6 to −120 V |
+| Grid g1 | −250 to 0 V | −1.0 to −120 V |
 | Heater to cathode | 180 V | 0 V (tied) |
 | a1 to any deflection plate | 500 V | ±32 V (X), ±19 V (Y) |
 | Heater | 6.3 V, 0.3 A | 6.1 V |
