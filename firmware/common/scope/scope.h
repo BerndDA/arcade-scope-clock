@@ -45,10 +45,18 @@ struct scope_orbit {
 #define SCOPE_DL_MAX 2048
 #endif
 
-/* The DG7-32's round screen: its edge in picture units (±1 = the 50 mm
- * picture, the screen is 70 mm). The phosphor doesn't quite reach the
- * glass, so a little less than 1.4; to calibrate on the tube. */
+/* The tube's round screen: its edge in picture units. A build for the
+ * DG7-74A defines SCOPE_TUBE_DG7_74A (controller: make build TUBE=DG7-74A).
+ *   DG7-32: ±1 = the 50 mm picture, the screen is 70 mm. The phosphor
+ *     doesn't quite reach the glass, so a little less than 1.4.
+ *   DG7-74A (hardware/tube-board-74a, gains 3.9k X, 6.8k Y): ±1 = about
+ *     77 x 75 mm, the useful screen 68 mm: 34 / 38.5 = 0.88.
+ * Both to calibrate on the tube. */
+#ifdef SCOPE_TUBE_DG7_74A
+#define SCOPE_TUBE_R 0.88f
+#else
 #define SCOPE_TUBE_R 1.3f
+#endif
 
 struct scope_dl {
 	float ox, oy;         /* added to every centre (burn-in drift) */

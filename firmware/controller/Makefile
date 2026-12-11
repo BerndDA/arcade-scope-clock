@@ -1,5 +1,6 @@
 # The firmware and the host checks of its platform-free parts.
 #   make build    compile: build/scope_clock.uf2 (Pico SDK from env.sh, external drive)
+#                 TUBE=DG7-74A for the DG7-74A's screen edge (kept until TUBE=DG7-32)
 #   make flash    compile and load onto the Pico (a running board is rebooted into BOOTSEL)
 #   make tunes    the .sid files in tunes/ to the flash, for SID TUNES (replaces the ones there)
 #   make random-tunes  N random tunes from HVSC into tunes/random/, then make tunes (N=20, FROM=MUSICIANS)
@@ -18,8 +19,10 @@ build-host/stream_test: test/stream_test.c src/stream.c src/stream.h ../common/s
 	@mkdir -p build-host
 	cc $(CFLAGS) -o $@ test/stream_test.c src/stream.c ../common/scope/dlist.c -lm
 
+# TUBE=DG7-74A (or DG7-32, the start) picks the tube; the build folder keeps it for the next builds
+TUBE ?=
 build:
-	. ./env.sh && { [ -f build/build.ninja ] || cmake -B build; } && ninja -C build
+	. ./env.sh && { [ -f build/build.ninja ] && [ -z "$(TUBE)" ] || cmake -B build $(if $(TUBE),-DTUBE=$(TUBE)); } && ninja -C build
 
 flash: build
 	. ./env.sh && picotool load -x build/scope_clock.uf2 -f

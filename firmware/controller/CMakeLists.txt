@@ -38,5 +38,14 @@ pico_enable_stdio_usb(scope_clock 1)
 # and transfers of up to 4 KB at a time (the SDK's 64 bytes, one per millisecond, make only 64 KB/s)
 target_compile_definitions(scope_clock PRIVATE CFG_TUD_CDC_TX_BUFSIZE=16384 CFG_TUD_CDC_EP_BUFSIZE=4096
     CFG_TUD_CDC_RX_BUFSIZE=4096)   # the receive side arms a transfer only with room for a whole one
+# The tube (make build TUBE=DG7-74A; kept in the build folder until changed): its screen's edge, SCOPE_TUBE_R
+set(TUBE "DG7-32" CACHE STRING "The tube: DG7-32 or DG7-74A")
+set_property(CACHE TUBE PROPERTY STRINGS DG7-32 DG7-74A)
+if(TUBE STREQUAL "DG7-74A")
+    target_compile_definitions(scope_clock PRIVATE SCOPE_TUBE_DG7_74A)
+elseif(NOT TUBE STREQUAL "DG7-32")
+    message(FATAL_ERROR "TUBE must be DG7-32 or DG7-74A, not ${TUBE}")
+endif()
+message(STATUS "Tube: ${TUBE}")
 pico_enable_stdio_uart(scope_clock 0)
 pico_add_extra_outputs(scope_clock)

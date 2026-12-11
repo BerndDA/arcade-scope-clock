@@ -5,6 +5,7 @@ The clock's firmware: plain Pico SDK, C. So far it drives the circle generator's
 ```sh
 make build                          # build/scope_clock.uf2 (sources env.sh: Pico SDK 2.3.1 from the external drive, ../README.md); prints flash and RAM in use
 make flash                          # build and load; a running board is rebooted into BOOTSEL itself
+make flash TUBE=DG7-74A             # for the DG7-74A (hardware/tube-board-74a): its screen's edge; the build folder keeps it, TUBE=DG7-32 goes back
 make tunes                          # the .sid files in tunes/ to the flash, for SID TUNES
 make random-tunes                   # 20 random tunes from HVSC (N=40 FROM=GAMES ...), then make tunes
 make top-tunes                      # 100 hand-picked classics (tools/top_tunes.txt), then make tunes
@@ -90,7 +91,7 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | HOUR, MINUTE, DAY, MONTH, YEAR | set the clock by hand (the hour or minute start the seconds at 0); NTP sets it again within the hour if Wi-Fi is up |
 | 12 HOURS | the digital face in 12 hours |
 | DRIFT | burn-in drift |
-| SCREEN | TUBE (the start): the picture is cut round at the DG7-32's edge, and BEAM RUNNER shows as much of its level as fits in the circle; SCOPE: no edge, for the oscilloscope |
+| SCREEN | TUBE (the start): the picture is cut round at the tube's edge (`SCOPE_TUBE_R`: 1.3 for the DG7-32, 0.88 for the DG7-74A with `TUBE=DG7-74A`), and BEAM RUNNER shows as much of its level as fits in the circle; SCOPE: no edge, for the oscilloscope |
 | WI-FI | the state, read only (a network is stored over serial: `@wifi`) |
 | TEST PATTERN | show it |
 
