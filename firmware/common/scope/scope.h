@@ -131,6 +131,7 @@ struct scope_time {
 
 void scope_scene_digital(struct scope_dl *dl, const struct scope_time *t, bool h12);
 void scope_scene_analog(struct scope_dl *dl, const struct scope_time *t);
+/* The test pattern: for the scope's ±1; on a tube scaled to its edge, plus a circle at 0.98 of it */
 void scope_scene_test(struct scope_dl *dl);
 
 /* Sound: drawn only from what the firmware knows, the SID registers it wrote

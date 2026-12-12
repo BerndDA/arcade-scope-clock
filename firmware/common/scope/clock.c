@@ -76,18 +76,24 @@ void scope_scene_analog(struct scope_dl *dl, const struct scope_time *t)
 
 void scope_scene_test(struct scope_dl *dl)
 {
-	scope_circle(dl, 0.0f, 0.0f, 0.95f, 0xFF);
-	scope_circle(dl, 0.0f, 0.0f, 0.6f, 0xFF);
-	scope_circle(dl, 0.0f, 0.0f, 0.3f, 0xFF);
-	for (int k = 0; k < 12; k++) {
-		float a = (float)k * 3.14159265f / 12.0f, c = cosf(a) * 0.9f, s = sinf(a) * 0.9f;
+	/* Laid out for the scope's ±1. On a tube (a round edge) scaled to its
+	 * edge, with one more circle just inside it: set the tube's gain until
+	 * that circle runs round along the phosphor's edge. */
+	const float k = dl->round_r > 0.0f ? dl->round_r : 1.0f;
+
+	if (dl->round_r > 0.0f) scope_circle(dl, 0.0f, 0.0f, 0.98f * k, 0xFF);
+	scope_circle(dl, 0.0f, 0.0f, 0.95f * k, 0xFF);
+	scope_circle(dl, 0.0f, 0.0f, 0.6f * k, 0xFF);
+	scope_circle(dl, 0.0f, 0.0f, 0.3f * k, 0xFF);
+	for (int i = 0; i < 12; i++) {
+		float a = (float)i * 3.14159265f / 12.0f, c = cosf(a) * 0.9f * k, s = sinf(a) * 0.9f * k;
 		scope_line(dl, -c, -s, c, s);
 	}
-	/* Octant demo: small circle k lights only octant k */
-	for (int k = 0; k < 8; k++) {
-		float ph = ((float)k + 0.5f) * SCOPE_TAU / 8.0f;
-		scope_circle(dl, -cosf(ph) * 0.78f, sinf(ph) * 0.78f, 0.07f, (uint8_t)(1u << k));
+	/* Octant demo: small circle i lights only octant i */
+	for (int i = 0; i < 8; i++) {
+		float ph = ((float)i + 0.5f) * SCOPE_TAU / 8.0f;
+		scope_circle(dl, -cosf(ph) * 0.78f * k, sinf(ph) * 0.78f * k, 0.07f * k, (uint8_t)(1u << i));
 	}
-	scope_ellipse(dl, 0.0f, 0.0f, 0.45f, 0.15f, 0xFF);
-	scope_ellipse(dl, 0.0f, 0.0f, 0.15f, 0.45f, 0xFF);
+	scope_ellipse(dl, 0.0f, 0.0f, 0.45f * k, 0.15f * k, 0xFF);
+	scope_ellipse(dl, 0.0f, 0.0f, 0.15f * k, 0.45f * k, 0xFF);
 }
