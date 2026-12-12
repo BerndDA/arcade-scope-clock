@@ -200,6 +200,7 @@ The ODROID-GO gamepad ([../odroid-go-gamepad](../odroid-go-gamepad/README.md)) i
 
 - **Search:** an active scan for the name `Scope Clock Pad` (it may only be in the scan response), so no other HID device nearby gets picked.
 - **Pairing:** "Just Works" with bonding, nothing to confirm. The pad offers only legacy pairing; BTstack allows only Secure Connections by default, so `pad.c` turns that off (otherwise: `pairing failed (0x05, reason 3)`).
+- **Timing:** the Pico asks for a connection interval of 7.5 to 15 ms, latency 0 and a 4 s supervision timeout; the log shows what the link got (`link 7.50 ms, latency 0`) at the connection and after every change. With BTstack's default (10 to 30 ms, latency 4) the pad asks for 30 to 45 ms, its fix meant for macOS ([../odroid-go-gamepad](../odroid-go-gamepad/README.md)).
 - **Again:** the pad's address is stored (BTstack's TLV, only when it changed: every flash write darkens the beam for a moment). After a restart or a lost link the Pico connects to it directly, twice, then searches again. If the pad lost its bond (reflashed), the Pico drops its own and pairs anew.
 - `@forgetpad` drops the bond and searches.
 - The report is 6 bytes after the report ID: buttons, X and Y (0, 16384 or 32767), and a hat byte. The buttons are A `0x01`, B `0x02`, Select `0x04`, Start `0x08`, Menu `0x10`, Volume `0x20`.

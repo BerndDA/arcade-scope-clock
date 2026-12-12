@@ -7,6 +7,8 @@
  * HID service and take its input reports. The pad's address goes into
  * BTstack's flash storage (TLV), so the next start connects to it directly;
  * a lost connection is retried, after 10 s without luck it searches again.
+ * Connection timing: 7.5 to 15 ms, latency 0, 4 s timeout (BTstack's own
+ * 10-30 ms with latency 4 made the pad ask for 30-45 ms, meant for macOS).
  *
  * Everything here runs in the CYW43 driver's background interrupt on core 0
  * (BTstack's run loop). It only sets the state and queues log lines; the
@@ -212,6 +214,13 @@ static void hci_event(uint8_t packet_type, uint16_t channel, uint8_t *packet, ui
 		connect_tries = 0;
 		connect_stored();
 		break;
+	case HCI_EVENT_LE_META:
+		if (hci_event_le_meta_get_subevent_code(packet) != HCI_SUBEVENT_LE_CONNECTION_UPDATE_COMPLETE) break;
+		note("link %u.%02u ms, latency %u",
+		     hci_subevent_le_connection_update_complete_get_conn_interval(packet) * 125 / 100,
+		     hci_subevent_le_connection_update_complete_get_conn_interval(packet) * 125 % 100,
+		     hci_subevent_le_connection_update_complete_get_conn_latency(packet));
+		break;
 	case HCI_EVENT_META_GAP:
 		if (hci_event_gap_meta_get_subevent_code(packet) != GAP_SUBEVENT_LE_CONNECTION_COMPLETE) break;
 		if (state != W4_CONNECTED) break;
@@ -223,6 +232,10 @@ static void hci_event(uint8_t packet_type, uint16_t channel, uint8_t *packet, ui
 			break;
 		}
 		con = gap_subevent_le_connection_complete_get_connection_handle(packet);
+		note("link %u.%02u ms, latency %u",
+		     gap_subevent_le_connection_complete_get_conn_interval(packet) * 125 / 100,
+		     gap_subevent_le_connection_complete_get_conn_interval(packet) * 125 % 100,
+		     gap_subevent_le_connection_complete_get_conn_latency(packet));
 		state = W4_ENCRYPTED;
 		sm_request_pairing(con);   /* the bond's keys if it has one, else pairing */
 		break;
@@ -292,6 +305,8 @@ void pad_init(void)
 	sm_set_io_capabilities(IO_CAPABILITY_NO_INPUT_NO_OUTPUT);
 	sm_set_authentication_requirements(SM_AUTHREQ_SECURE_CONNECTION | SM_AUTHREQ_BONDING);
 	sm_set_secure_connections_only_mode(false);   /* BTstack's default; the pad pairs legacy */
+	/* 7.5-15 ms, latency 0, 4 s supervision timeout; scan values as BTstack's */
+	gap_set_connection_parameters(0x0060, 0x0030, 6, 12, 0, 400, 0, 0);
 	gatt_client_init();
 	att_server_init(profile_data, NULL, NULL);
 	hids_host_init(descriptor_storage, sizeof descriptor_storage);
