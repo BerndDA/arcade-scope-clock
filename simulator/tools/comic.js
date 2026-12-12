@@ -5,9 +5,18 @@
 //     --screen tube|scope   the DG7-32's round screen (default) or the scope's ±1
 //     --eps <px>            Douglas-Peucker tolerance in image pixels (default 1.2)
 //     --min <px>            drop strokes shorter than this (default 4)
+//   or a traced SVG (autotrace --centerline, xkcd-trace.sh): its paths are flattened and go the same way
 //     --budget <orbits>     raise the tolerance until the picture fits (default 625: 50 Hz)
 //     --panel <n>           only the n-th panel of a strip (1, 2, ...; split at the white gutters)
 //     --frame keep|drop     the panel's border (default drop: the drawing fills the round screen)
+//     --pages               the text apart from the picture: the picture on every page, the speech in
+//                           reading order, as many blocks a page as fit the budget (page-N.png,
+//                           pages.png; classes.png shows what was taken for text). Finds the text
+//                           with macOS's text recognition (ocr.swift, compiled into build/comics)
+//     --font                the text in the clock's own font instead of the handwriting (the lines
+//                           as recognised; one size, one left edge and even lines a speech; the tails stay drawn)
+//     --ocr <png>           the picture to read the text from (default: the one traced; for an SVG
+//                           from xkcd-trace.sh its dl/comic.png, the boxes scaled to the trace)
 //     --out <dir>           default build/comics/<name>
 //
 // The image goes through ImageMagick (magick) to grey values; the rest is here: threshold, thinning
@@ -25,15 +34,15 @@ const ROOT = path.join(__dirname, '..', '..');
 const ORBIT_HZ = 31250, BUDGET_50HZ = 625;
 
 // ---- Options
-const args = process.argv.slice(2);
-const opt = { screen: 'tube', eps: 1.2, min: 4, budget: BUDGET_50HZ, out: null, panel: 0, frame: 'drop' };
+const args = process.argv.slice(2).flatMap(a => (a === '--pages' || a === '--font' ? [a, '1'] : [a]));
+const opt = { screen: 'tube', eps: 1.2, min: 4, budget: BUDGET_50HZ, out: null, panel: 0, frame: 'drop', pages: 0, font: 0, ocr: null };
 let src = null;
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
-  if (a.startsWith('--')) { const k = a.slice(2), v = args[++i]; opt[k] = ['screen', 'out', 'frame'].includes(k) ? v : +v; }
+  if (a.startsWith('--')) { const k = a.slice(2), v = args[++i]; opt[k] = ['screen', 'out', 'frame', 'ocr'].includes(k) ? v : +v; }
   else src = a;
 }
-if (!src) { console.error('usage: node simulator/tools/comic.js <xkcd number | file.png> [--screen tube|scope] [--eps px] [--min px] [--budget orbits] [--panel n] [--frame keep|drop] [--out dir]'); process.exit(1); }
+if (!src) { console.error('usage: node simulator/tools/comic.js <xkcd number | file.png> [--screen tube|scope] [--eps px] [--min px] [--budget orbits] [--panel n] [--frame keep|drop] [--pages] [--font] [--ocr png] [--out dir]'); process.exit(1); }
 
 // ---- The image: an xkcd comic (by number, cached) or a file
 async function getImage() {
@@ -167,6 +176,37 @@ function trace(sk) {
   return lines.map(l => l.map(i => [i % w, (i / w) | 0]));
 }
 
+// ---- Or the strokes of a traced SVG: every path's subpaths as polylines (M L C Q Z, absolute, as
+// autotrace writes them), curves in steps of about one pixel
+function svgStrokes(text) {
+  const polys = [];
+  for (const m of text.matchAll(/<path[^>]*\sd="([^"]*)"/g)) {
+    const tok = m[1].match(/[MLCQZ]|-?[\d.]+(?:e-?\d+)?/gi);
+    let i = 0, cmd = '', cur = null, x = 0, y = 0, x0 = 0, y0 = 0;
+    const num = () => +tok[i++];
+    const curve = (pts) => {
+      const L = pts.reduce((s, p, k) => (k ? s + Math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1]) : 0), 0), n = Math.max(2, Math.ceil(L));
+      for (let k = 1; k <= n; k++) {
+        const t = k / n, u = 1 - t;
+        cur.push(pts.length === 4
+          ? [0, 1].map(a => u * u * u * pts[0][a] + 3 * u * u * t * pts[1][a] + 3 * u * t * t * pts[2][a] + t * t * t * pts[3][a])
+          : [0, 1].map(a => u * u * pts[0][a] + 2 * u * t * pts[1][a] + t * t * pts[2][a]));
+      }
+    };
+    while (i < tok.length) {
+      if (/[A-Z]/i.test(tok[i])) cmd = tok[i++].toUpperCase();
+      if (cmd === 'M') { if (cur && cur.length > 1) polys.push(cur); x = x0 = num(); y = y0 = num(); cur = [[x, y]]; cmd = 'L'; }
+      else if (cmd === 'L') { x = num(); y = num(); cur.push([x, y]); }
+      else if (cmd === 'C') { const p = [[x, y], [num(), num()], [num(), num()], [num(), num()]]; curve(p); [x, y] = p[3]; }
+      else if (cmd === 'Q') { const p = [[x, y], [num(), num()], [num(), num()]]; curve(p); [x, y] = p[2]; }
+      else if (cmd === 'Z') { cur.push([x0, y0]); x = x0; y = y0; cmd = ''; }
+      else i++;
+    }
+    if (cur && cur.length > 1) polys.push(cur);
+  }
+  return polys;
+}
+
 // ---- Simplifying (Douglas-Peucker), and round closed loops as circles
 function rdp(pts, eps) {
   if (pts.length < 3) return pts;
@@ -215,6 +255,90 @@ function vectorize(polys, eps, minLen) {
   return shapes;
 }
 
+// ---- Text apart from the picture, with macOS's text recognition (Vision, ocr.swift): its text lines,
+// stacked at about one line spacing and overlapping sideways, are a block (a speech); a stroke mostly
+// inside a block's box is its text. A speech's tail is a thin stroke with one end at the block.
+// Returns the blocks in reading order (indices into polys) and the rest: the picture.
+function box(p) {
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const [x, y] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  return { x0, x1, y0, y1, w: x1 - x0, h: y1 - y0 };
+}
+function ocr(img, out, srcFile) {   // the text lines; srcFile: another picture of the same, scaled to img
+  const bin = path.join(ROOT, 'build', 'comics', 'ocr'), src = path.join(__dirname, 'ocr.swift');
+  if (!fs.existsSync(bin) || fs.statSync(bin).mtimeMs < fs.statSync(src).mtimeMs) {
+    fs.mkdirSync(path.dirname(bin), { recursive: true });
+    execFileSync('swiftc', ['-O', src, '-o', bin]);
+  }
+  // read at 1600 px or more on the long side: small handwriting comes out better (no lost apostrophes)
+  const png = path.join(out, 'ocr.png');
+  let pic = img, input = null;
+  if (srcFile) {
+    pic = readGrey(srcFile);
+    if (Math.abs((img.w / pic.w) / (img.h / pic.h) - 1) > 0.02) throw new Error(`--ocr ${srcFile}: not the same shape as the picture traced`);
+  }
+  input = Buffer.concat([Buffer.from(`P5 ${pic.w} ${pic.h} 255\n`), Buffer.from(pic.px)]);
+  const up = Math.max(1, Math.ceil(1600 / Math.max(pic.w, pic.h)));
+  execFileSync('magick', ['pgm:-', '-filter', 'Lanczos', '-resize', `${up * 100}%`, png], { input });
+  const sx = img.w / (pic.w * up), sy = img.h / (pic.h * up);
+  const lines = execFileSync(bin, [png], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).map(l => JSON.parse(l));
+  fs.unlinkSync(png);
+  return lines.filter(l => l.conf > 0.3).map(l => ({ text: l.text, x0: l.box[0] * sx, y0: l.box[1] * sy, x1: l.box[2] * sx, y1: l.box[3] * sy }));
+}
+function splitText(polys, lines) {
+  const B = polys.map(box), n = polys.length;
+  if (!lines.length) return { H: 0, blocks: [], rest: [...Array(n).keys()] };
+  const H = lines.map(l => l.y1 - l.y0).sort((a, b) => a - b)[lines.length >> 1];   // line height
+  let blocks = lines.map(l => ({ b: { ...l }, text: [l.text], lines: [l], m: [] }));
+  for (let merged = true; merged;) {
+    merged = false;
+    for (let i = 0; i < blocks.length && !merged; i++) for (let j = i + 1; j < blocks.length && !merged; j++) {
+      const a = blocks[i].b, c = blocks[j].b;
+      const vgap = Math.max(a.y0, c.y0) - Math.min(a.y1, c.y1), hov = Math.min(a.x1, c.x1) - Math.max(a.x0, c.x0);
+      if (vgap < 0.5 * H && hov > 0) {
+        blocks[i].b = { x0: Math.min(a.x0, c.x0), y0: Math.min(a.y0, c.y0), x1: Math.max(a.x1, c.x1), y1: Math.max(a.y1, c.y1) };
+        blocks[i].text.push(...blocks[j].text); blocks[i].lines.push(...blocks[j].lines); blocks.splice(j, 1); merged = true;
+      }
+    }
+  }
+  const taken = new Set(), m = 0.15 * H;
+  const inside = (x, y, b) => x >= b.x0 - m && x <= b.x1 + m && y >= b.y0 - m && y <= b.y1 + m;
+  for (let i = 0; i < n; i++) {   // text: at least 80 % of the stroke inside one block
+    const k = blocks.find(k => polys[i].filter(([x, y]) => inside(x, y, k.b)).length >= 0.8 * polys[i].length);
+    if (k) { k.m.push(i); taken.add(i); }
+  }
+  for (let i = 0; i < n; i++) {   // tails: thin, not long, one end at a block
+    if (taken.has(i)) continue;
+    const p = polys[i], L = length(p);
+    if (L < 0.3 * H || L > 20 * H || Math.min(B[i].w, B[i].h) > 6 * H) continue;
+    const near = ([x, y], b) => x > b.x0 - 0.5 * H && x < b.x1 + 0.5 * H && y > b.y0 - 0.7 * H && y < b.y1 + 0.7 * H;
+    const k = blocks.find(k => near(p[0], k.b) || near(p[p.length - 1], k.b));
+    if (k) { k.m.push(i); taken.add(i); k.tail = (k.tail || 0) + 1; (k.tails = k.tails || []).push(i); }
+  }
+  blocks = blocks.filter(k => k.m.length);
+  for (const k of blocks) k.b = k.m.map(i => B[i]).reduce((a, c) => ({ x0: Math.min(a.x0, c.x0), y0: Math.min(a.y0, c.y0), x1: Math.max(a.x1, c.x1), y1: Math.max(a.y1, c.y1) }));
+  blocks.sort((a, c) => (Math.abs(a.b.y0 - c.b.y0) < 2 * H ? a.b.x0 - c.b.x0 : a.b.y0 - c.b.y0));
+  return { H, blocks, rest: [...Array(n).keys()].filter(i => !taken.has(i)) };
+}
+
+// What was taken for what, over the original: the picture grey, each block in its own colour
+function classes(file, out, img, polys, split) {
+  const col = ['#e33', '#26f', '#e90', '#a3c', '#0a8', '#c50', '#08c', '#d4a'];
+  const pl = p => p.map(([x, y]) => `${(x - (img.x0 || 0)).toFixed(1)},${(y - (img.y0 || 0)).toFixed(1)}`).join(' ');
+  let g = '';
+  for (const i of split.rest) g += `<polyline points="${pl(polys[i])}" stroke="#999"/>`;
+  split.blocks.forEach((k, j) => {
+    const c = col[j % col.length], b = k.b, x0 = img.x0 || 0, y0 = img.y0 || 0;
+    g += `<rect x="${b.x0 - x0 - 3}" y="${b.y0 - y0 - 3}" width="${b.x1 - b.x0 + 6}" height="${b.y1 - b.y0 + 6}" stroke="${c}" stroke-dasharray="6 4" opacity="0.6"/>`;
+    g += `<text x="${b.x0 - x0}" y="${b.y0 - y0 - 6}" fill="${c}" stroke="none" font-size="${Math.max(12, split.H)}" font-family="Helvetica">${j + 1}</text>`;
+    for (const i of k.m) g += `<polyline points="${pl(polys[i])}" stroke="${c}"/>`;
+  });
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${img.w}" height="${img.h}"><rect width="100%" height="100%" fill="#fff"/><g fill="none" stroke-width="${Math.max(1.5, img.w / 500)}">${g}</g></svg>`;
+  fs.writeFileSync(path.join(out, 'classes.svg'), svg);
+  execFileSync('rsvg-convert', ['-w', '1000', path.join(out, 'classes.svg'), '-o', path.join(out, 'classes.png')]);
+  fs.unlinkSync(path.join(out, 'classes.svg'));
+}
+
 // ---- Into picture units, and through the firmware's picture code
 function loadScope() {
   const ctx = {}; vm.createContext(ctx);
@@ -228,6 +352,7 @@ function fit(shapes, screen) {
   const pts = [], mids = [];
   for (const s of shapes) {
     if (s.t === 'l') { pts.push([s.x1, s.y1], [s.x2, s.y2]); mids.push([(s.x1 + s.x2) / 2, (s.y1 + s.y2) / 2]); }
+    else if (s.t === 't') { const x1 = s.xl + s.w, y0 = s.yc - s.h / 2, y1 = s.yc + s.h / 2; pts.push([s.xl, y0], [x1, y0], [s.xl, y1], [x1, y1]); mids.push([s.xl, y0], [x1, y1]); }
     else { for (let k = 0; k < 16; k++) pts.push([s.cx + s.rx * Math.cos(k * Math.PI / 8), s.cy + s.ry * Math.sin(k * Math.PI / 8)]); mids.push([s.cx, s.cy]); }
   }
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
@@ -240,12 +365,40 @@ function fit(shapes, screen) {
   } else k = 0.97 / Math.max(1e-9, (x1 - x0) / 2, (y1 - y0) / 2);
   return { X: x => (x - mx) * k, Y: y => (my - y) * k, k };
 }
-function toOrbits(mod, shapes, screen) {
-  const W = new WebAssembly.Instance(mod, {}).exports, f = fit(shapes, screen), X = f.X, Y = f.Y;
+function setText(W, str) {
+  const b = Buffer.from(str + '\0', 'utf8');
+  new Uint8Array(W.memory.buffer, W.text_buf(), b.length).set(b);
+}
+// The recognised lines in the clock's font: each speech one cap height (70 % of its lines' boxes, less
+// where a line would get wider than its box) and one left edge; characters the font lacks as their
+// letter without the accent (the recognition reads 17TH as 17ȚH), else left out
+function fontText(mod, split) {
+  const W = new WebAssembly.Instance(mod, {}).exports;
+  const clean = str => [...str].map(c => {
+    if (c === ' ' || W.font_has(c.codePointAt(0))) return c;
+    const base = c.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return base && [...base].every(b => W.font_has(b.codePointAt(0))) ? base : c === '…' ? '...' : '';
+  }).join('');
+  const width = str => { setText(W, str); return W.text_width(1); };
+  return split.blocks.map(k => {
+    const ls = k.lines.slice().sort((a, c) => a.y0 - c.y0).map(l => ({ ...l, s: clean(l.text) }));
+    const left = Math.min(...ls.map(l => l.x0));
+    const h = Math.min(...ls.map(l => Math.min(0.7 * (l.y1 - l.y0), (l.x1 - left) / width(l.s))));
+    const y0 = (ls[0].y0 + ls[0].y1) / 2, y1 = (ls[ls.length - 1].y0 + ls[ls.length - 1].y1) / 2;   // lines evenly spaced
+    return ls.map((l, q) => ({ t: 't', s: l.s, xl: left, yc: ls.length > 1 ? y0 + q * (y1 - y0) / (ls.length - 1) : y0, h, w: width(l.s) * h, line: l }));
+  });
+}
+function toOrbits(mod, shapes, screen, f = fit(shapes, screen)) {
+  const W = new WebAssembly.Instance(mod, {}).exports, X = f.X, Y = f.Y;
   W.dl_begin(0, 0, 1); W.dl_round(screen === 'tube' ? W.tube_r() : 0); W.dl_gain(1, 1);
   const pic = shapes.map(s => s.t === 'l' ? { t: 'l', x1: X(s.x1), y1: Y(s.y1), x2: X(s.x2), y2: Y(s.y2) }
+    : s.t === 't' ? { t: 't', s: s.s, x: X(s.xl + s.w / 2), y: Y(s.yc), h: s.h * f.k }
     : { t: 'e', cx: X(s.cx), cy: Y(s.cy), rx: s.rx * f.k, ry: s.ry * f.k });
-  for (const s of pic) s.t === 'l' ? W.dl_line(s.x1, s.y1, s.x2, s.y2) : W.dl_ellipse(s.cx, s.cy, s.rx, s.ry, 0xFF);
+  for (const s of pic) {
+    if (s.t === 'l') W.dl_line(s.x1, s.y1, s.x2, s.y2);
+    else if (s.t === 'e') W.dl_ellipse(s.cx, s.cy, s.rx, s.ry, 0xFF);
+    else { setText(W, s.s); W.dl_text(s.x, s.y, s.h); }
+  }
   const n = W.dl_count(), sz = W.dl_item_size(), v = new DataView(W.memory.buffer, W.dl_items(), n * sz), items = [];
   let orbits = 0;
   for (let i = 0; i < n; i++) {
@@ -269,7 +422,7 @@ function orbitPath(it, S, cx0, cy0) {
   }
   return d;
 }
-function preview(file, out, img, res, credit, screen, eps) {
+function preview(file, out, img, res, credit, screen, eps, name = 'preview', note = '') {
   const S = 300, P = 2 * S * 1.4, ih = Math.round(P * img.h / img.w), H = Math.max(P, ih) + 70;
   const cx0 = P + P / 2, cy0 = H / 2 - 10, hz = ORBIT_HZ / Math.max(1, res.orbits);
   let g = '';
@@ -277,38 +430,116 @@ function preview(file, out, img, res, credit, screen, eps) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${2 * P}" height="${H}" font-family="Helvetica">
 <defs><filter id="glow" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
 <rect width="100%" height="100%" fill="#111"/>
+<rect x="10" y="${(H - 60 - ih) / 2}" width="${P - 20}" height="${ih}" fill="#fff"/>
 <svg x="10" y="${(H - 60 - ih) / 2}" width="${P - 20}" height="${ih}" viewBox="${img.x0 || 0} ${img.y0 || 0} ${img.w} ${img.h}"><image xlink:href="${file}" width="${img.fw}" height="${img.fh}"/></svg>
 ${screen === 'tube' ? `<circle cx="${cx0}" cy="${cy0}" r="${1.3 * S}" fill="#010401" stroke="#333" stroke-width="10"/>` : `<rect x="${cx0 - S * 1.25}" y="${cy0 - S}" width="${S * 2.5}" height="${S * 2}" fill="#010401" stroke="#333" stroke-width="6"/>`}
 <g fill="none" stroke="#8f8" stroke-width="1.6" filter="url(#glow)">${g}</g>
-<text x="${P + 20}" y="${H - 38}" fill="#ccc" font-size="20">${res.items.length} shapes, ${res.orbits} orbits: ${hz >= 50 ? '50' : hz.toFixed(1)} Hz${res.orbits > BUDGET_50HZ ? ' (over 625: the frame stretches)' : ''} · tolerance ${eps.toFixed(2)} px</text>
+<text x="${P + 20}" y="${H - 38}" fill="#ccc" font-size="20">${res.items.length} shapes, ${res.orbits} orbits: ${hz >= 50 ? '50' : hz.toFixed(1)} Hz${res.orbits > BUDGET_50HZ ? ' (over 625: the frame stretches)' : ''} · tolerance ${eps.toFixed(2)} px${note}</text>
 <text x="20" y="${H - 14}" fill="#999" font-size="16">${credit.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>
 </svg>`;
-  const svgFile = path.join(out, 'preview.svg');
+  const svgFile = path.join(out, name + '.svg');
   fs.writeFileSync(svgFile, svg);
-  execFileSync('rsvg-convert', ['-w', '1600', svgFile, '-o', path.join(out, 'preview.png')], { cwd: out });
+  execFileSync('rsvg-convert', ['-w', '1600', svgFile, '-o', path.join(out, name + '.png')], { cwd: out });
+  fs.unlinkSync(svgFile);
+}
+
+// The picture on every page, the speeches in reading order, as many a page as fit the budget. Every
+// page has the same scale (fitted to all of it), so the picture stays put while the text changes. A
+// speech too big for a page goes in parts between its lines, after a sentence where it can.
+function pages(im, out, img, polys, mod, split) {
+  const eps = opt.eps;
+  const local = path.join(out, path.basename(im.file));
+  if (path.resolve(im.file) !== local) fs.copyFileSync(im.file, local);
+  classes(path.basename(local), out, img, polys, split);
+  const vec = idx => vectorize(idx.map(i => polys[i]), eps, opt.min);
+  const font = opt.font ? fontText(mod, split) : null;
+  // each speech as its lines: the line's strokes (or its text in the font) and the tails nearest it
+  const blockLines = split.blocks.map((k, j) => {
+    const ls = k.lines.slice().sort((a, c) => a.y0 - c.y0), per = ls.map(() => []);
+    const tails = new Set(k.tails || []);
+    for (const i of k.m) {
+      if (font && !tails.has(i)) continue;
+      const b = box(polys[i]), y = (b.y0 + b.y1) / 2;
+      let best = 0; ls.forEach((l, q) => { if (Math.abs(y - (l.y0 + l.y1) / 2) < Math.abs(y - (ls[best].y0 + ls[best].y1) / 2)) best = q; });
+      per[best].push(i);
+    }
+    return ls.map((l, q) => ({ sh: vec(per[q]).concat(font ? [font[j][q]] : []), end: /[.!?]["')]*$/.test(l.text.trim()) }));
+  });
+  const pic = vec(split.rest), all = pic.concat(blockLines.flat().flatMap(l => l.sh));
+  const f = fit(all, opt.screen), cost = sh => toOrbits(mod, sh, opt.screen, f).orbits;
+  const units = [];
+  blockLines.forEach((ls, j) => {
+    const whole = ls.flatMap(l => l.sh);
+    if (cost(pic.concat(whole)) <= opt.budget || ls.length < 2) { units.push({ sh: whole, id: `${j + 1}` }); return; }
+    let part = [], n = 0;
+    const flush = upto => { units.push({ sh: part.slice(0, upto).flatMap(l => l.sh), id: `${j + 1}${'abcdefgh'[n++]}` }); part = part.slice(upto); };
+    for (const l of ls) {
+      if (part.length && cost(pic.concat(part.concat([l]).flatMap(x => x.sh))) > opt.budget) {
+        let at = part.length; for (let q = part.length - 1; q > 0; q--) if (part[q - 1].end) { at = q; break; }
+        if (!part[part.length - 1].end && at < part.length) flush(at); else flush(part.length);
+      }
+      part.push(l);
+    }
+    flush(part.length);
+  });
+  const groups = [];
+  for (const u of units) {
+    const last = groups[groups.length - 1];
+    if (last && cost(pic.concat(last.sh, u.sh)) <= opt.budget) { last.sh.push(...u.sh); last.ids.push(u.id); }
+    else groups.push({ sh: u.sh.slice(), ids: [u.id] });
+  }
+  console.log(`${im.credit}\n  ${img.w} x ${img.h} px, ${polys.length} strokes; text lines ${split.H.toFixed(0)} px high${font ? ', in the clock font' : ''}`);
+  split.blocks.forEach((k, j) => console.log(`  speech ${j + 1}: "${k.lines.map(l => l.text).join(' / ')}"${k.tail ? ` (${k.tail} tail)` : ''}, ${cost(blockLines[j].flatMap(l => l.sh))} orbits`));
+  console.log(`  picture alone: ${split.rest.length} strokes, ${cost(pic)} orbits`);
+  const files = [];
+  groups.forEach((g, n) => {
+    const res = toOrbits(mod, pic.concat(g.sh), opt.screen, f), name = `page-${n + 1}`;
+    preview(path.basename(local), out, img, res, im.credit, opt.screen, eps, name, ` · page ${n + 1}/${groups.length}: speech ${g.ids.join(', ')}`);
+    files.push(path.join(out, name + '.png'));
+    console.log(`  page ${n + 1}: speech ${g.ids.join(', ')}, ${res.orbits} orbits${res.orbits > opt.budget ? ' (over the budget: one line too big)' : ''}`);
+  });
+  const sheet = path.join(out, 'pages.png');
+  execFileSync('magick', [...files.map(f => ['(', f, '-crop', '800x10000+800+0', '+repage', ')']).flat(), '+append', '-resize', `${1200 * files.length}x`, sheet], { cwd: out });
+  fs.writeFileSync(path.join(out, 'lines.json'), JSON.stringify({ credit: im.credit, screen: opt.screen, eps,
+    picture: toOrbits(mod, pic, opt.screen, f).pic, pages: groups.map(g => toOrbits(mod, g.sh, opt.screen, f).pic) }));
+  console.log(`  ${path.join(out, 'classes.png')}\n  ${sheet}`);
 }
 
 (async () => {
   const im = await getImage();
   const out = opt.out ? path.resolve(opt.out) : im.dir;
   fs.mkdirSync(out, { recursive: true });
+  const svg = /\.svg$/i.test(im.file);
   let img = readGrey(im.file);
   const fw = img.w, fh = img.h;
-  const all = panels(img);
+  const all = svg ? [] : panels(img);
   if (opt.panel) {
     if (!all[opt.panel - 1]) throw new Error(`panel ${opt.panel}: the comic has ${all.length}`);
     img = crop(img, all[opt.panel - 1]);
   }
   img.fw = fw; img.fh = fh;
-  let polys = trace(thin(img));
+  let polys = svg ? svgStrokes(fs.readFileSync(im.file, 'utf8')) : trace(thin(img));
   const framed = polys.filter(p => isFrame(p, img.w, img.h)).length;
   if (opt.frame === 'drop') polys = polys.filter(p => !isFrame(p, img.w, img.h));
   const mod = loadScope();
+  let split = null, text = [];
+  if (opt.pages || opt.font) {
+    let src = opt.ocr ? path.resolve(opt.ocr) : null;
+    if (!src && svg) { const d = path.join(path.dirname(im.file), 'dl', 'comic.png'); if (fs.existsSync(d)) src = d; }
+    split = splitText(polys, ocr(img, out, src));
+  }
+  if (opt.pages) return pages(im, out, img, polys, mod, split);
+  if (opt.font) {   // the speech strokes out (their tails stay), the recognised lines in their place
+    const keep = new Set(split.rest.concat(split.blocks.flatMap(k => k.tails || [])));
+    polys = polys.filter((_, i) => keep.has(i));
+    text = fontText(mod, split).flat();
+    console.log(`  text: ${text.map(t => t.s).join(' / ')}`);
+  }
   let eps = opt.eps, res, shapes;
   for (;;) {
-    shapes = vectorize(polys, eps, opt.min);
+    shapes = vectorize(polys, eps, opt.min).concat(text);
     res = toOrbits(mod, shapes, opt.screen);
-    if (res.orbits <= opt.budget || eps > 8) break;
+    if (res.orbits <= opt.budget || eps > 7 * opt.eps) break;
     eps *= 1.25;
   }
   const local = path.join(out, path.basename(im.file));
@@ -316,7 +547,7 @@ ${screen === 'tube' ? `<circle cx="${cx0}" cy="${cy0}" r="${1.3 * S}" fill="#010
   preview(path.basename(local), out, img, res, im.credit, opt.screen, eps);
   fs.writeFileSync(path.join(out, 'lines.json'), JSON.stringify({ credit: im.credit, screen: opt.screen, eps, shapes: res.pic }, null, 0));
   const hz = ORBIT_HZ / Math.max(1, res.orbits);
-  console.log(`${im.credit}\n  ${all.length} panel(s)${opt.panel ? `, panel ${opt.panel}` : ''}${framed && opt.frame === 'drop' ? ', border dropped' : ''}; ${img.w} x ${img.h} px, ${polys.length} strokes traced -> ${shapes.length} shapes (${shapes.filter(s => s.t === 'e').length} circles), tolerance ${eps.toFixed(2)} px`);
+  console.log(`${im.credit}\n  ${all.length} panel(s)${opt.panel ? `, panel ${opt.panel}` : ''}${framed && opt.frame === 'drop' ? ', border dropped' : ''}; ${img.w} x ${img.h} px, ${polys.length} strokes traced -> ${shapes.length} shapes (${shapes.filter(s => s.t === 'e').length} circles${text.length ? `, ${text.length} text lines` : ''}), tolerance ${eps.toFixed(2)} px`);
   console.log(`  ${res.orbits} orbits a frame: ${hz >= 50 ? '50 Hz' : hz.toFixed(1) + ' Hz (over the 625 of 50 Hz)'}${res.dropped ? `, ${res.dropped} shapes dropped (list full)` : ''}`);
   console.log(`  ${path.join(out, 'preview.png')}`);
 })().catch(e => { console.error(e.message); process.exit(1); });
