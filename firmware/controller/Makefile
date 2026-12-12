@@ -1,6 +1,6 @@
 # The firmware and the host checks of its platform-free parts.
 #   make build    compile: build/scope_clock.uf2 (Pico SDK from env.sh, external drive)
-#                 TUBE=DG7-74A for the DG7-74A's screen edge (kept until TUBE=DG7-32)
+#                 for the DG7-74A (option C); TUBE=DG7-32 for the DG7-32 (kept until TUBE=DG7-74A)
 #   make flash    compile and load onto the Pico (a running board is rebooted into BOOTSEL)
 #   make sidkick  the same firmware for a bare Pico 2 W with a SIDKick pico wired straight to it
 #                 (build-sidkick/scope_clock.uf2; make flash-sidkick loads it). TUBE= as for build
@@ -22,7 +22,7 @@ build-host/stream_test: test/stream_test.c src/stream.c src/stream.h ../common/s
 	@mkdir -p build-host
 	cc $(CFLAGS) -o $@ test/stream_test.c src/stream.c ../common/scope/dlist.c -lm
 
-# TUBE=DG7-74A (or DG7-32, the start) picks the tube; the build folder keeps it for the next builds
+# TUBE=DG7-32 (or DG7-74A, the default) picks the tube; the build folder keeps it for the next builds
 TUBE ?=
 build:
 	. ./env.sh && { [ -f build/build.ninja ] && [ -z "$(TUBE)" ] || cmake -B build $(if $(TUBE),-DTUBE=$(TUBE)); } && ninja -C build

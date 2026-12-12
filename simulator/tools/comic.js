@@ -14,7 +14,7 @@
 //                           pages.png; classes.png shows what was taken for text). Finds the text
 //                           with macOS's text recognition (ocr.swift, compiled into build/comics)
 //     --font                the text in the clock's own font instead of the handwriting (the lines
-//                           as recognised; one size, one left edge and even lines a speech; the tails stay drawn)
+//                           as recognised; one size and even lines a speech, left-aligned or centred as drawn; the tails stay drawn)
 //     --ocr <png>           the picture to read the text from (default: the one traced; for an SVG
 //                           from xkcd-trace.sh its dl/comic.png, the boxes scaled to the trace)
 //     --trace               (an xkcd number) trace with autotrace's centre lines instead (xkcd-trace.sh,
@@ -300,32 +300,46 @@ function splitText(polys, lines) {
   const B = polys.map(box), n = polys.length;
   if (!lines.length) return { H: 0, blocks: [], rest: [...Array(n).keys()] };
   const H = lines.map(l => l.y1 - l.y0).sort((a, b) => a - b)[lines.length >> 1];   // line height
-  let blocks = lines.map(l => ({ b: { ...l }, text: [l.text], lines: [l], m: [] }));
-  for (let merged = true; merged;) {
-    merged = false;
-    for (let i = 0; i < blocks.length && !merged; i++) for (let j = i + 1; j < blocks.length && !merged; j++) {
-      const a = blocks[i].b, c = blocks[j].b;
-      const vgap = Math.max(a.y0, c.y0) - Math.min(a.y1, c.y1), hov = Math.min(a.x1, c.x1) - Math.max(a.x0, c.x0);
-      if (vgap < 0.5 * H && hov > 0) {
-        blocks[i].b = { x0: Math.min(a.x0, c.x0), y0: Math.min(a.y0, c.y0), x1: Math.max(a.x1, c.x1), y1: Math.max(a.y1, c.y1) };
-        blocks[i].text.push(...blocks[j].text); blocks[i].lines.push(...blocks[j].lines); blocks.splice(j, 1); merged = true;
-      }
-    }
+  // a speech: lines one under the other (less than half a line apart) that line up with the line
+  // above (left edge, centre or right edge within a line height, or mostly over it): two speakers
+  // side by side or one above the other stay apart
+  const rows = [];
+  for (const l of lines.slice().sort((a, c) => a.x0 - c.x0)) {   // pieces of one row, side by side, as one line
+    const r = rows.find(r => Math.min(r.y1, l.y1) - Math.max(r.y0, l.y0) > 0.5 * Math.min(r.y1 - r.y0, l.y1 - l.y0) && l.x0 - r.x1 < 0.8 * H && l.x0 > r.x0);
+    if (r) { r.text += ' ' + l.text; r.x1 = Math.max(r.x1, l.x1); r.y0 = Math.min(r.y0, l.y0); r.y1 = Math.max(r.y1, l.y1); }
+    else rows.push({ ...l });
+  }
+  lines = rows;
+  let blocks = [];
+  for (const l of lines.slice().sort((a, c) => a.y0 - c.y0)) {
+    const cx = (l.x0 + l.x1) / 2;
+    const k = blocks.find(k => {
+      const u = k.lines[k.lines.length - 1], ucx = (u.x0 + u.x1) / 2;
+      const vgap = l.y0 - u.y1, hov = Math.min(l.x1, u.x1) - Math.max(l.x0, u.x0);
+      const lined = Math.abs(l.x0 - u.x0) < H || Math.abs(cx - ucx) < H || Math.abs(l.x1 - u.x1) < H ||
+        hov > 0.6 * Math.min(l.x1 - l.x0, u.x1 - u.x0);   // handwriting wanders: or mostly one over the other
+      return vgap < 0.5 * H && vgap > -0.5 * H && hov > 0 && lined;
+    });
+    if (k) { k.lines.push(l); k.text.push(l.text); k.b = { x0: Math.min(k.b.x0, l.x0), y0: Math.min(k.b.y0, l.y0), x1: Math.max(k.b.x1, l.x1), y1: Math.max(k.b.y1, l.y1) }; }
+    else blocks.push({ b: { ...l }, text: [l.text], lines: [l], m: [] });
   }
   const taken = new Set(), m = 0.15 * H;
   const inside = (x, y, b) => x >= b.x0 - m && x <= b.x1 + m && y >= b.y0 - m && y <= b.y1 + m;
-  for (let i = 0; i < n; i++) {   // text: at least 80 % of the stroke inside one block
-    const k = blocks.find(k => polys[i].filter(([x, y]) => inside(x, y, k.b)).length >= 0.8 * polys[i].length);
+  for (let i = 0; i < n; i++) {   // text: at least 80 % of the stroke inside the lines of one speech
+    const k = blocks.find(k => polys[i].filter(([x, y]) => k.lines.some(l => inside(x, y, l))).length >= 0.8 * polys[i].length);
     if (k) { k.m.push(i); taken.add(i); }
   }
-  for (let i = 0; i < n; i++) {   // tails: thin, not long, one end at a block
+  for (let i = 0; i < n; i++) {   // tails: thin, fairly straight (at most twice as long as from end to end), one end at a block
     if (taken.has(i)) continue;
-    const p = polys[i], L = length(p);
-    if (L < 0.3 * H || L > 20 * H || Math.min(B[i].w, B[i].h) > 6 * H) continue;
+    const p = polys[i], L = length(p), chord = Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]);
+    if (L < 0.3 * H || L > 12 * H || Math.min(B[i].w, B[i].h) > 3 * H || L > 2 * chord + 0.5 * H) continue;
     const near = ([x, y], b) => x > b.x0 - 0.5 * H && x < b.x1 + 0.5 * H && y > b.y0 - 0.7 * H && y < b.y1 + 0.7 * H;
     const k = blocks.find(k => near(p[0], k.b) || near(p[p.length - 1], k.b));
     if (k) { k.m.push(i); taken.add(i); k.tail = (k.tail || 0) + 1; (k.tails = k.tails || []).push(i); }
   }
+  // a tail stays in the picture, on every page: what looks like one may be part of the drawing, and
+  // a page without it would lose that
+  for (const k of blocks) for (const i of k.tails || []) { taken.delete(i); k.m.splice(k.m.indexOf(i), 1); }
   blocks = blocks.filter(k => k.m.length);
   for (const k of blocks) k.b = k.m.map(i => B[i]).reduce((a, c) => ({ x0: Math.min(a.x0, c.x0), y0: Math.min(a.y0, c.y0), x1: Math.max(a.x1, c.x1), y1: Math.max(a.y1, c.y1) }));
   blocks.sort((a, c) => (Math.abs(a.b.y0 - c.b.y0) < 2 * H ? a.b.x0 - c.b.x0 : a.b.y0 - c.b.y0));
@@ -385,7 +399,11 @@ function setText(W, str) {
 // letter without the accent (the recognition reads 17TH as 17ȚH), else left out
 function fontText(mod, split) {
   const W = new WebAssembly.Instance(mod, {}).exports;
-  const clean = str => [...str].map(c => {
+  // Cyrillic and Greek look-alikes as Latin capitals (xkcd writes in capitals; the recognition reads
+  // a small raised TH as тн even in English only)
+  const look = { а: 'A', в: 'B', е: 'E', к: 'K', м: 'M', н: 'H', о: 'O', р: 'P', с: 'C', т: 'T', у: 'Y', х: 'X', і: 'I',
+    А: 'A', В: 'B', Е: 'E', К: 'K', М: 'M', Н: 'H', О: 'O', Р: 'P', С: 'C', Т: 'T', У: 'Y', Х: 'X', І: 'I', Α: 'A', Β: 'B', Ε: 'E', Η: 'H', Ι: 'I', Κ: 'K', Μ: 'M', Ν: 'N', Ο: 'O', Ρ: 'P', Τ: 'T', Χ: 'X', Υ: 'Y', Ζ: 'Z' };
+  const clean = str => [...str].map(c => look[c] || c).map(c => {
     if (c === ' ' || W.font_has(c.codePointAt(0))) return c;
     const base = c.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     return base && [...base].every(b => W.font_has(b.codePointAt(0))) ? base : c === '…' ? '...' : '';
@@ -394,9 +412,14 @@ function fontText(mod, split) {
   return split.blocks.map(k => {
     const ls = k.lines.slice().sort((a, c) => a.y0 - c.y0).map(l => ({ ...l, s: clean(l.text) }));
     const left = Math.min(...ls.map(l => l.x0));
-    const h = Math.min(...ls.map(l => Math.min(0.7 * (l.y1 - l.y0), (l.x1 - left) / width(l.s))));
+    const spread = v => Math.max(...v) - Math.min(...v);   // left-aligned if the left edges vary less than the centres
+    const flush = ls.length < 2 || spread(ls.map(l => l.x0)) <= spread(ls.map(l => (l.x0 + l.x1) / 2));
+    const h = Math.min(...ls.map(l => Math.min(0.7 * (l.y1 - l.y0), (flush ? l.x1 - left : l.x1 - l.x0) / width(l.s))));
     const y0 = (ls[0].y0 + ls[0].y1) / 2, y1 = (ls[ls.length - 1].y0 + ls[ls.length - 1].y1) / 2;   // lines evenly spaced
-    return ls.map((l, q) => ({ t: 't', s: l.s, xl: left, yc: ls.length > 1 ? y0 + q * (y1 - y0) / (ls.length - 1) : y0, h, w: width(l.s) * h, line: l }));
+    return ls.map((l, q) => {
+      const w = width(l.s) * h;
+      return { t: 't', s: l.s, xl: flush ? left : (l.x0 + l.x1 - w) / 2, yc: ls.length > 1 ? y0 + q * (y1 - y0) / (ls.length - 1) : y0, h, w, line: l };
+    });
   });
 }
 function toOrbits(mod, shapes, screen, f = fit(shapes, screen)) {

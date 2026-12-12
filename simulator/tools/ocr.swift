@@ -17,6 +17,8 @@ let w = Double(cg.width), h = Double(cg.height)
 let req = VNRecognizeTextRequest()
 req.recognitionLevel = .accurate
 req.usesLanguageCorrection = true
+req.automaticallyDetectsLanguage = false   // English only: no Cyrillic look-alikes (14тн for 14TH)
+req.recognitionLanguages = ["en-US"]
 try VNImageRequestHandler(cgImage: cg, options: [:]).perform([req])
 for o in req.results ?? [] {
   guard let c = o.topCandidates(1).first else { continue }

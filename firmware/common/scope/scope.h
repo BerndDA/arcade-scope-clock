@@ -55,7 +55,7 @@ struct scope_orbit {
  *     picture units: X 34 / 38.5 / 1.3 = 0.679, Y 34 / 37.5 / 1.3 = 0.697
  *     (which also makes circles round). 1.3 x 0.679 = 0.88 at the outputs.
  * All to calibrate on the tube (its sensitivity is ±8 %). A build for the
- * DG7-74A defines SCOPE_TUBE_DG7_74A (controller: make build TUBE=DG7-74A). */
+ * DG7-74A defines SCOPE_TUBE_DG7_74A (the controller's default; make build TUBE=DG7-32 for the other). */
 #define SCOPE_TUBE_R          1.3f
 #define SCOPE_DG7_32_GAIN_X   1.0f
 #define SCOPE_DG7_32_GAIN_Y   1.0f

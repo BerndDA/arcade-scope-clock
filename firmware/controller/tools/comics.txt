@@ -6,3 +6,30 @@
 3325    # Light-Day
 149     # Sandwich
 2347    # Dependency
+# From a random scan (simulator/tools/comic-scan.js)
+407     # Cheap GPS
+490     # Morning Routine
+506     # Theft of the Magi
+1077    # Home Organization
+1272    # Shadowfacts
+1307    # Buzzfeed Christmas
+1334    # Second
+1462    # Blind Trials
+1754    # Tornado Safety Tips
+1984    # Misinterpretation
+2345    # Wish on a Shooting Star
+2374    # 10,000 Hours
+2447    # Hammer Incident
+2598    # Graphic Designers
+2608    # Family Reunion
+2683    # Fan Theories
+2884    # Log Alignment
+2901    # Geographic Qualifiers
+2906    # Earth
+3028    # D Roll
+3062    # Off By One
+3145    # Piercing
+3146    # Fantastic Four
+3170    # Service Outage
+3229    # Grammar
+3270    # Toasting Marshmallows
