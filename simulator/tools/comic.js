@@ -9,6 +9,10 @@
 //     --budget <orbits>     raise the tolerance until the picture fits (default 625: 50 Hz)
 //     --panel <n>           only the n-th panel of a strip (1, 2, ...; split at the white gutters)
 //     --frame keep|drop     the panel's border (default drop: the drawing fills the round screen)
+//     --panels auto|whole   with --pages, a strip of panels each with its own border (split at the
+//                           white gutters): auto (default) shows them one after another, each without
+//                           its border and as large as fits, its own speeches on its own pages;
+//                           whole keeps the strip as one picture
 //     --pages               the text apart from the picture: the picture on every page, the speech in
 //                           reading order, as many blocks a page as fit the budget (page-N.png,
 //                           pages.png; classes.png shows what was taken for text). Finds the text
@@ -37,15 +41,15 @@ const ORBIT_HZ = 31250, BUDGET_50HZ = 625;
 
 // ---- Options
 const args = process.argv.slice(2).flatMap(a => (['--pages', '--font', '--trace'].includes(a) ? [a, '1'] : [a]));
-const opt = { screen: 'tube', eps: 1.2, min: 4, budget: BUDGET_50HZ, out: null, panel: 0, frame: 'drop', pages: 0, font: 0, ocr: null, trace: 0 };
+const opt = { screen: 'tube', eps: 1.2, min: 4, budget: BUDGET_50HZ, out: null, panel: 0, panels: 'auto', frame: 'drop', pages: 0, font: 0, ocr: null, trace: 0 };
 const given = new Set();
 let src = null;
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
-  if (a.startsWith('--')) { const k = a.slice(2), v = args[++i]; given.add(k); opt[k] = ['screen', 'out', 'frame', 'ocr'].includes(k) ? v : +v; }
+  if (a.startsWith('--')) { const k = a.slice(2), v = args[++i]; given.add(k); opt[k] = ['screen', 'out', 'frame', 'ocr', 'panels'].includes(k) ? v : +v; }
   else src = a;
 }
-if (!src) { console.error('usage: node simulator/tools/comic.js <xkcd number | file.png> [--screen tube|scope] [--eps px] [--min px] [--budget orbits] [--panel n] [--frame keep|drop] [--pages] [--font] [--ocr png] [--trace] [--out dir]'); process.exit(1); }
+if (!src) { console.error('usage: node simulator/tools/comic.js <xkcd number | file.png> [--screen tube|scope] [--eps px] [--min px] [--budget orbits] [--panel n] [--panels auto|whole] [--frame keep|drop] [--pages] [--font] [--ocr png] [--trace] [--out dir]'); process.exit(1); }
 
 // ---- The image: an xkcd comic (by number, cached) or a file
 async function getImage() {
@@ -246,9 +250,9 @@ function asCircle(pts) {   // a closed loop that is round: centre, radii; else n
 }
 
 // The panel's border: a stroke that spans nearly the whole picture both ways
-function isFrame(p, w, h) {
+function isFrame(p, w, h, ox = 0, oy = 0) {   // ox, oy: where the panel starts in the picture
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-  for (const [x, y] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  for (const [x, y] of p) { x0 = Math.min(x0, x - ox); x1 = Math.max(x1, x - ox); y0 = Math.min(y0, y - oy); y1 = Math.max(y1, y - oy); }
   if (x1 - x0 > 0.9 * w && y1 - y0 > 0.9 * h) return true;
   // or a piece of it: a long stroke all along one edge
   const m = 6, edge = (x0 > w - m || x1 < m) && y1 - y0 > 0.3 * h || (y0 > h - m || y1 < m) && x1 - x0 > 0.3 * w;
@@ -347,17 +351,22 @@ function splitText(polys, lines) {
 }
 
 // What was taken for what, over the original: the picture grey, each block in its own colour
-function classes(file, out, img, polys, split) {
+// parts: [{ polys, split, r }], a panel each (r its box, outlined in blue; its border, dropped, not drawn)
+function classes(out, img, parts) {
   const col = ['#e33', '#26f', '#e90', '#a3c', '#0a8', '#c50', '#08c', '#d4a'];
-  const pl = p => p.map(([x, y]) => `${(x - (img.x0 || 0)).toFixed(1)},${(y - (img.y0 || 0)).toFixed(1)}`).join(' ');
-  let g = '';
-  for (const i of split.rest) g += `<polyline points="${pl(polys[i])}" stroke="#999"/>`;
-  split.blocks.forEach((k, j) => {
-    const c = col[j % col.length], b = k.b, x0 = img.x0 || 0, y0 = img.y0 || 0;
-    g += `<rect x="${b.x0 - x0 - 3}" y="${b.y0 - y0 - 3}" width="${b.x1 - b.x0 + 6}" height="${b.y1 - b.y0 + 6}" stroke="${c}" stroke-dasharray="6 4" opacity="0.6"/>`;
-    g += `<text x="${b.x0 - x0}" y="${b.y0 - y0 - 6}" fill="${c}" stroke="none" font-size="${Math.max(12, split.H)}" font-family="Helvetica">${j + 1}</text>`;
-    for (const i of k.m) g += `<polyline points="${pl(polys[i])}" stroke="${c}"/>`;
-  });
+  const x0 = img.x0 || 0, y0 = img.y0 || 0;
+  const pl = p => p.map(([x, y]) => `${(x - x0).toFixed(1)},${(y - y0).toFixed(1)}`).join(' ');
+  let g = '', j = 0;
+  for (const { polys, split, r } of parts) {
+    if (r) g += `<rect x="${r.x0 - x0}" y="${r.y0 - y0}" width="${r.x1 - r.x0}" height="${r.y1 - r.y0}" stroke="#7ad" stroke-dasharray="2 6"/>`;
+    for (const i of split.rest) g += `<polyline points="${pl(polys[i])}" stroke="#999"/>`;
+    for (const k of split.blocks) {
+      const c = col[j % col.length], b = k.b;
+      g += `<rect x="${b.x0 - x0 - 3}" y="${b.y0 - y0 - 3}" width="${b.x1 - b.x0 + 6}" height="${b.y1 - b.y0 + 6}" stroke="${c}" stroke-dasharray="6 4" opacity="0.6"/>`;
+      g += `<text x="${b.x0 - x0}" y="${b.y0 - y0 - 6}" fill="${c}" stroke="none" font-size="${Math.max(12, split.H)}" font-family="Helvetica">${++j}</text>`;
+      for (const i of k.m) g += `<polyline points="${pl(polys[i])}" stroke="${c}"/>`;
+    }
+  }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${img.w}" height="${img.h}"><rect width="100%" height="100%" fill="#fff"/><g fill="none" stroke-width="${Math.max(1.5, img.w / 500)}">${g}</g></svg>`;
   fs.writeFileSync(path.join(out, 'classes.svg'), svg);
   execFileSync('rsvg-convert', ['-w', '1000', path.join(out, 'classes.svg'), '-o', path.join(out, 'classes.png')]);
@@ -480,11 +489,9 @@ ${screen === 'tube' ? `<circle cx="${cx0}" cy="${cy0}" r="${1.3 * S}" fill="#010
 // The picture on every page, the speeches in reading order, as many a page as fit the budget. Every
 // page has the same scale (fitted to all of it), so the picture stays put while the text changes. A
 // speech too big for a page goes in parts between its lines, after a sentence where it can.
-function pages(im, out, img, polys, mod, split) {
+// One panel (polys, split: its strokes and speeches); returns its picture and pages, fitted to the screen.
+function panelPages(polys, mod, split, first, log) {
   const eps = opt.eps;
-  const local = path.join(out, path.basename(im.file));
-  if (path.resolve(im.file) !== local) fs.copyFileSync(im.file, local);
-  classes(path.basename(local), out, img, polys, split);
   const vec = idx => vectorize(idx.map(i => polys[i]), eps, opt.min);
   const font = opt.font ? fontText(mod, split) : null;
   // each speech as its lines: the line's strokes (or its text in the font) and the tails nearest it
@@ -503,10 +510,10 @@ function pages(im, out, img, polys, mod, split) {
   const f = fit(all, opt.screen), cost = sh => toOrbits(mod, sh, opt.screen, f).orbits;
   const units = [];
   blockLines.forEach((ls, j) => {
-    const whole = ls.flatMap(l => l.sh);
-    if (cost(pic.concat(whole)) <= opt.budget || ls.length < 2) { units.push({ sh: whole, id: `${j + 1}` }); return; }
+    const whole = ls.flatMap(l => l.sh), id = first + j + 1;
+    if (cost(pic.concat(whole)) <= opt.budget || ls.length < 2) { units.push({ sh: whole, id: `${id}` }); return; }
     let part = [], n = 0;
-    const flush = upto => { units.push({ sh: part.slice(0, upto).flatMap(l => l.sh), id: `${j + 1}${'abcdefgh'[n++]}` }); part = part.slice(upto); };
+    const flush = upto => { units.push({ sh: part.slice(0, upto).flatMap(l => l.sh), id: `${id}${'abcdefgh'[n++]}` }); part = part.slice(upto); };
     for (const l of ls) {
       if (part.length && cost(pic.concat(part.concat([l]).flatMap(x => x.sh))) > opt.budget) {
         let at = part.length; for (let q = part.length - 1; q > 0; q--) if (part[q - 1].end) { at = q; break; }
@@ -522,21 +529,62 @@ function pages(im, out, img, polys, mod, split) {
     if (last && cost(pic.concat(last.sh, u.sh)) <= opt.budget) { last.sh.push(...u.sh); last.ids.push(u.id); }
     else groups.push({ sh: u.sh.slice(), ids: [u.id] });
   }
-  console.log(`${im.credit}\n  ${img.w} x ${img.h} px, ${polys.length} strokes; text lines ${split.H.toFixed(0)} px high${font ? ', in the clock font' : ''}`);
-  split.blocks.forEach((k, j) => console.log(`  speech ${j + 1}: "${k.lines.map(l => l.text).join(' / ')}"${k.tail ? ` (${k.tail} tail)` : ''}, ${cost(blockLines[j].flatMap(l => l.sh))} orbits`));
-  console.log(`  picture alone: ${split.rest.length} strokes, ${cost(pic)} orbits`);
-  const files = [];
-  groups.forEach((g, n) => {
-    const res = toOrbits(mod, pic.concat(g.sh), opt.screen, f), name = `page-${n + 1}`;
-    preview(path.basename(local), out, img, res, im.credit, opt.screen, eps, name, ` · page ${n + 1}/${groups.length}: speech ${g.ids.join(', ')}`);
-    files.push(path.join(out, name + '.png'));
-    console.log(`  page ${n + 1}: speech ${g.ids.join(', ')}, ${res.orbits} orbits${res.orbits > opt.budget ? ' (over the budget: one line too big)' : ''}`);
+  if (!groups.length) groups.push({ sh: [], ids: [] });   // a panel without speech: one page, the picture
+  split.blocks.forEach((k, j) => log(`speech ${first + j + 1}: "${k.lines.map(l => l.text).join(' / ')}"${k.tail ? ` (${k.tail} tail)` : ''}, ${cost(blockLines[j].flatMap(l => l.sh))} orbits`));
+  log(`picture alone: ${split.rest.length} strokes, ${cost(pic)} orbits`);
+  return { pic, groups, f };
+}
+
+// The comic's pages, panel after panel (parts: see classes); writes page-N.png, pages.png and lines.json
+function pages(im, out, img, parts, mod) {
+  const local = path.join(out, path.basename(im.file));
+  if (path.resolve(im.file) !== local) fs.copyFileSync(im.file, local);
+  classes(out, img, parts);
+  console.log(`${im.credit}\n  ${img.w} x ${img.h} px, ${parts.length} panel(s)${parts.length > 1 ? ', each on its own, its border dropped' : ''}; text lines ${Math.max(...parts.map(p => p.split.H)).toFixed(0)} px high${opt.font ? ', in the clock font' : ''}`);
+  const files = [], panels = [];
+  let first = 0, n = 0;
+  const total = parts.length;
+  const done = parts.map((p, q) => {
+    const log = s => console.log(`  ${total > 1 ? `panel ${q + 1}: ` : ''}${s}`);
+    const res = panelPages(p.polys, mod, p.split, first, log);
+    first += p.split.blocks.length;
+    return res;
+  });
+  const count = done.reduce((s, d) => s + d.groups.length, 0);
+  done.forEach(({ pic, groups, f }, q) => {
+    const r = parts[q].r, view = r ? { ...img, x0: r.x0, y0: r.y0, w: r.x1 - r.x0, h: r.y1 - r.y0 } : img;
+    groups.forEach(g => {
+      const res = toOrbits(mod, pic.concat(g.sh), opt.screen, f), name = `page-${++n}`;
+      const what = g.ids.length ? `speech ${g.ids.join(', ')}` : 'no speech';
+      preview(path.basename(local), out, view, res, im.credit, opt.screen, opt.eps, name, ` · page ${n}/${count}${total > 1 ? `, panel ${q + 1}` : ''}: ${what}`);
+      files.push(path.join(out, name + '.png'));
+      console.log(`  page ${n}${total > 1 ? ` (panel ${q + 1})` : ''}: ${what}, ${res.orbits} orbits${res.orbits > opt.budget ? ' (over the budget: one line too big)' : ''}`);
+    });
+    panels.push({ picture: toOrbits(mod, pic, opt.screen, f).pic, pages: groups.map(g => toOrbits(mod, g.sh, opt.screen, f).pic) });
   });
   const sheet = path.join(out, 'pages.png');
-  execFileSync('magick', [...files.map(f => ['(', f, '-crop', '800x10000+800+0', '+repage', ')']).flat(), '+append', '-resize', `${1200 * files.length}x`, sheet], { cwd: out });
-  fs.writeFileSync(path.join(out, 'lines.json'), JSON.stringify({ num: im.num, title: im.title, credit: im.credit, screen: opt.screen, eps,
-    picture: toOrbits(mod, pic, opt.screen, f).pic, pages: groups.map(g => toOrbits(mod, g.sh, opt.screen, f).pic) }));
+  execFileSync('magick', [...files.map(f => ['(', f, '-crop', '800x10000+800+0', '+repage', ')']).flat(), '-background', '#111', '-gravity', 'center', '+append', '-resize', `${1200 * files.length}x`, sheet], { cwd: out });
+  fs.writeFileSync(path.join(out, 'lines.json'), JSON.stringify({ num: im.num, title: im.title, credit: im.credit, screen: opt.screen, eps: opt.eps, panels }));
   console.log(`  ${path.join(out, 'classes.png')}\n  ${sheet}`);
+}
+
+// A strip's panels for --pages: the boxes between the white gutters (found in the PNG: for a trace its
+// comic.png, scaled to the trace), only if there are several and each has its own border; else none
+function stripPanels(im, img, polys, svg) {
+  if (opt.panels === 'whole') return [];
+  let png = img, sx = 1, sy = 1;
+  if (svg) {
+    const f = path.join(im.dir, 'comic.png');
+    if (!fs.existsSync(f)) return [];
+    png = readGrey(f); sx = img.w / png.w; sy = img.h / png.h;
+  }
+  const rs = panels(png).map(r => ({ x0: r.x0 * sx, x1: r.x1 * sx, y0: r.y0 * sy, y1: r.y1 * sy }));
+  if (rs.length < 2) return [];
+  const pad = 3 * Math.max(sx, sy);
+  const inR = (r, x, y) => x > r.x0 - pad && x < r.x1 + pad && y > r.y0 - pad && y < r.y1 + pad;
+  const framed = r => polys.some(p => p.every(([x, y]) => inR(r, x, y)) && isFrame(p, r.x1 - r.x0, r.y1 - r.y0, r.x0, r.y0));
+  if (!rs.every(framed)) { if (opt.panels === 'split') console.log(`  ${rs.length} panels, not all with a border: the comic as a whole`); return []; }
+  return rs;
 }
 
 (async () => {
@@ -553,16 +601,28 @@ function pages(im, out, img, polys, mod, split) {
   }
   img.fw = fw; img.fh = fh;
   let polys = svg ? svgStrokes(fs.readFileSync(im.file, 'utf8')) : trace(thin(img));
-  const framed = polys.filter(p => isFrame(p, img.w, img.h)).length;
+  const polys0 = polys, framed = polys.filter(p => isFrame(p, img.w, img.h)).length;
   if (opt.frame === 'drop') polys = polys.filter(p => !isFrame(p, img.w, img.h));
   const mod = loadScope();
   let split = null, text = [];
   if (opt.pages || opt.font) {
     let src = opt.ocr ? path.resolve(opt.ocr) : null;
     if (!src && svg) { const d = path.join(path.dirname(im.file), 'dl', 'comic.png'); if (fs.existsSync(d)) src = d; }
-    split = splitText(polys, ocr(img, out, src));
+    const lines = ocr(img, out, src);
+    if (opt.pages) {   // a strip panel by panel: its strokes and text lines, without its border
+      const rs = opt.panel ? [] : stripPanels(im, img, polys0, svg);
+      if (!rs.length) return pages(im, out, img, [{ polys, split: splitText(polys, lines), r: null }], mod);
+      const mid = b => [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
+      const near = (r, [x, y]) => Math.max(r.x0 - x, x - r.x1, 0) + Math.max(r.y0 - y, y - r.y1, 0);
+      const home = b => { const c = mid(b); let best = 0; rs.forEach((r, q) => { if (near(r, c) < near(rs[best], c)) best = q; }); return best; };
+      const owner = polys0.map(p => home(box(p))), lineOwner = lines.map(home);
+      return pages(im, out, img, rs.map((r, q) => {
+        const ps = polys0.filter((p, i) => owner[i] === q && !isFrame(p, r.x1 - r.x0, r.y1 - r.y0, r.x0, r.y0));
+        return { polys: ps, split: splitText(ps, lines.filter((_, i) => lineOwner[i] === q)), r };
+      }), mod);
+    }
+    split = splitText(polys, lines);
   }
-  if (opt.pages) return pages(im, out, img, polys, mod, split);
   if (opt.font) {   // the speech strokes out (their tails stay), the recognised lines in their place
     const keep = new Set(split.rest.concat(split.blocks.flatMap(k => k.tails || [])));
     polys = polys.filter((_, i) => keep.has(i));

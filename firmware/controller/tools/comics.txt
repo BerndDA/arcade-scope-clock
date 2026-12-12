@@ -1,11 +1,12 @@
 # make comics: the xkcd comics for COMICS, one a line: its number, then options for
-# simulator/tools/comic.js if it needs any (--panel 2, --budget 600, ...). # starts a comment.
-# Single-panel comics: a strip of several panels gets too small on the round screen.
+# simulator/tools/comic.js if it needs any (--panels whole, --budget 600, ...). # starts a comment.
+# A strip of framed panels comes panel by panel, each without its border, as large as fits.
 # xkcd is Randall Munroe's, CC BY-NC 2.5: the clock shows the credit on each comic's title page.
 386     # Duty Calls
 3325    # Light-Day
 149     # Sandwich
 2347    # Dependency
+2219    # Earthquake Early Warnings (3 panels)
 # From a random scan (simulator/tools/comic-scan.js)
 407     # Cheap GPS
 490     # Morning Routine

@@ -5,7 +5,8 @@
 //
 //   node tools/pack_comics.js <list> <out.bin> <max bytes>
 //
-// The list: one comic a line, its number and options for comic.js (--panel 2, --budget 600, ...);
+// The list: one comic a line, its number and options for comic.js (--panels whole, --budget 600, ...);
+// a strip of framed panels comes panel by panel, each without its border;
 // # starts a comment. With autotrace installed the comics are traced with it (--trace); the
 // conversions are kept in build/comics/xkcd-N/ (preview pictures there), delete one to redo it.
 'use strict';
@@ -52,7 +53,7 @@ for (const line of entries) {
   try { log = execFileSync('node', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }); }
   catch { console.error(`xkcd ${num}: conversion failed, left out`); continue; }
   const j = JSON.parse(fs.readFileSync(path.join(ROOT, 'build', 'comics', 'xkcd-' + num, 'lines.json'), 'utf8'));
-  const orbits = [...log.matchAll(/page \d+: .*?, (\d+) orbits/g)].map(m => +m[1]);
+  const orbits = [...log.matchAll(/page \d+(?: \(panel \d+\))?: .*?, (\d+) orbits/g)].map(m => +m[1]);
   comics.push({ j, orbits });
 }
 
@@ -60,17 +61,17 @@ const start = 8 + 4 * comics.length, offsets = [];
 const head = parts.length;
 for (const { j } of comics) {
   offsets.push(start + parts.slice(head).reduce((s, b) => s + b.length, 0));
-  u16(j.num); str(clean(j.title || '')); u8(j.pages.length);
-  list(j.picture);
-  for (const p of j.pages) list(p);
+  u16(j.num); str(clean(j.title || '')); u8(j.panels.length);
+  for (const pn of j.panels) { list(pn.picture); u8(pn.pages.length); for (const p of pn.pages) list(p); }
 }
 const hdr = Buffer.alloc(start);
-hdr.write('CMX1', 0, 'latin1'); hdr.writeUInt16LE(comics.length, 4);
+hdr.write('CMX2', 0, 'latin1'); hdr.writeUInt16LE(comics.length, 4);
 offsets.forEach((o, i) => hdr.writeUInt32LE(o, 8 + 4 * i));
 const bin = Buffer.concat([hdr, ...parts.slice(head)]);
 for (const [i, { j, orbits }] of comics.entries()) {
   const size = (i + 1 < offsets.length ? offsets[i + 1] : bin.length) - offsets[i];
-  console.log(`xkcd ${String(j.num).padStart(4)} ${clean(j.title).padEnd(28)} ${j.pages.length} page(s), ${orbits.join(' + ')} orbits, ${size} bytes${orbits.some(o => o > 625) ? '  (a page over 625 orbits: it flickers)' : ''}`);
+  const pages = j.panels.reduce((n, pn) => n + pn.pages.length, 0), panels = j.panels.length > 1 ? ` in ${j.panels.length} panels` : '';
+  console.log(`xkcd ${String(j.num).padStart(4)} ${clean(j.title).padEnd(28)} ${pages} page(s)${panels}, ${orbits.join(' + ')} orbits, ${size} bytes${orbits.some(o => o > 625) ? '  (a page over 625 orbits: it flickers)' : ''}`);
 }
 if (bin.length > max) { console.error(`${bin.length} bytes: more than the ${max} the flash has for comics`); process.exit(1); }
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
