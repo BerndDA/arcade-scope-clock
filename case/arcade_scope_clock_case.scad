@@ -595,26 +595,41 @@ module laser_3mm() kerf(KERF_3) {
 }
 // black sheet: floor, the four walls (outside face up, so the labels engrave on the outside),
 // 12 corner blocks, the two saddles. laser_black is the cut file, laser_black_engrave the labels at the same spots.
+// Packed tight (shops charge by the sheet): the side walls stand on end beside the floor, the front
+// and back walls above the floor, and beside them the saddles, one over the other, and the blocks.
 GAP = 8;
-function wall_row(i) = OD + GAP + FLOOR_TOP + i * (FLOOR_TOP + WALL_H + PLATE_T + GAP);
+WALL_TALL = FLOOR_TOP + WALL_H + PLATE_T;                       // a wall's full height
+function wall_row(i) = OD + GAP + FLOOR_TOP + i * (WALL_TALL + GAP);
+LB_X0 = OW + GAP;                                               // the column right of the floor
+LB_W = OW + 2 * (GAP + WALL_TALL);                              // the sheet's width
+LB_Y0 = OD + GAP;                                               // the strip above the floor
+function saddle_tall(r) = TUBE_Z - BASE_H - r * 0.15 + PLATE_T; // with its tabs
+BLOCK_PITCH = GUSSET + 3;
+LB_BLOCKS_X = LB_X0 + saddle_w(SADDLES[1][1]) + GAP;            // the blocks beside the rear saddle, 3 x 4
+LB_BLOCKS_Y = LB_Y0 + saddle_tall(SADDLES[0][1]) + GAP;
 module laser_black(engrave = false) {
     if (engrave) laser_black_parts(true);
     else kerf(KERF_5) laser_black_parts(false);
 }
 module laser_black_parts(engrave) {
+    assert(saddle_w(SADDLES[0][1]) <= LB_W - LB_X0, "black sheet: the front saddle is wider than its place");
+    assert(LB_BLOCKS_X + 3 * BLOCK_PITCH - 3 <= LB_W, "black sheet: no room for the corner blocks");
+    assert(LB_BLOCKS_Y + 4 * BLOCK_PITCH - 3 <= LB_Y0 + 2 * WALL_TALL + GAP, "black sheet: no room for the corner blocks");
+    assert(LB_BLOCKS_Y + saddle_tall(SADDLES[1][1]) <= LB_Y0 + 2 * WALL_TALL + GAP + 1, "black sheet: the saddles are too tall");
     if (!engrave) translate([-BASE_X0, -BASE_Y0]) floor_2d();
     translate([0, wall_row(0)]) if (engrave) wall_engrave_2d(front_labels(), BASE_X0); else wall_front_2d();
     translate([0, wall_row(1)]) if (engrave) wall_engrave_2d(back_labels(), -BASE_X1); else wall_back_2d();
-    translate([OW + GAP, 0]) {
-        translate([0, FLOOR_TOP]) if (engrave) wall_engrave_2d(right_labels(), BASE_Y0); else wall_right_2d();
-        translate([0, 2 * FLOOR_TOP + WALL_H + PLATE_T + GAP]) if (engrave) wall_engrave_2d(left_labels(), -BASE_Y1); else wall_left_2d();
-        if (!engrave) for (i = [0 : 11])
-            translate([GUSSET / 2 + (i % 6) * (GUSSET + 3), 2 * (FLOOR_TOP + WALL_H + PLATE_T + GAP) + GUSSET / 2 + floor(i / 6) * (GUSSET + 3)])
+    // the side walls on end (turned, not mirrored: the outside stays up)
+    translate([LB_X0 + WALL_TALL - FLOOR_TOP, 0]) rotate(90)
+        if (engrave) wall_engrave_2d(right_labels(), BASE_Y0); else wall_right_2d();
+    translate([LB_X0 + 2 * WALL_TALL + GAP - FLOOR_TOP, 0]) rotate(90)
+        if (engrave) wall_engrave_2d(left_labels(), -BASE_Y1); else wall_left_2d();
+    if (!engrave) {
+        translate([LB_X0 + saddle_w(SADDLES[0][1]) / 2, LB_Y0 + PLATE_T]) saddle_2d(SADDLES[0][1], posts = true);
+        translate([LB_X0 + saddle_w(SADDLES[1][1]) / 2, LB_BLOCKS_Y + PLATE_T]) saddle_2d(SADDLES[1][1], lead = TUBE_A2 > 0);
+        for (i = [0 : 11])
+            translate([LB_BLOCKS_X + GUSSET / 2 + (i % 3) * BLOCK_PITCH, LB_BLOCKS_Y + GUSSET / 2 + floor(i / 3) * BLOCK_PITCH])
                 corner_block_2d();
-        if (!engrave) translate([0, 2 * (FLOOR_TOP + WALL_H + PLATE_T + GAP) + 2 * (GUSSET + 3) + GAP / 2 + PLATE_T]) {
-            translate([saddle_w(SADDLES[0][1]) / 2, 0]) saddle_2d(SADDLES[0][1], posts = true);
-            translate([saddle_w(SADDLES[0][1]) + GAP + saddle_w(SADDLES[1][1]) / 2, 0]) saddle_2d(SADDLES[1][1], lead = TUBE_A2 > 0);
-        }
     }
 }
 
