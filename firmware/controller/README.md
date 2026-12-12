@@ -9,6 +9,7 @@ make flash TUBE=DG7-74A             # for the DG7-74A (hardware/tube-board-74a):
 make tunes                          # the .sid files in tunes/ to the flash, for SID TUNES
 make random-tunes                   # 20 random tunes from HVSC (N=40 FROM=GAMES ...), then make tunes
 make top-tunes                      # 100 hand-picked classics (tools/top_tunes.txt), then make tunes
+make comics                         # the xkcd comics in tools/comics.txt, converted on this Mac, to the flash, for COMICS
 make monitor                        # the serial console below in this terminal; Ctrl+C stops it
 make viewer                         # the picture and the sound on the Mac, in Chrome (below); Ctrl+C stops it
 make flash-sidkick                  # the same for a bare Pico 2 W with a SIDKick pico wired to it (below), in build-sidkick/
@@ -25,7 +26,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `t` `d` `a` | test pattern, digital clock (the start), analog clock |
 | `m` | the menu; in it the arrow keys (or `w` `s` `a` `d`) choose and change, enter or space picks, `q`, `m` or backspace close it |
 | `r` | burn-in drift off and on (stored) |
-| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO |
+| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS |
 | arrow keys left/right, space or up | play without the pad (each key holds for 150 ms; the terminal's auto-repeat keeps it held) |
 | `k` | self-check of the output, see below |
 | `s` | statistics now (otherwise every minute): shapes and orbits per list, lists and blocks so far, the slowest refill, late refills, the drift |
@@ -39,7 +40,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@radio`, `@radio N [options]`, `@radio http://...`, `@radio off` | web radio on the SID (below): the stations, play one, stop |
 | `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
 | `?` | help |
-| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO) |
+| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
 | Pad **Menu** or **Select** | the menu, see below |
 
@@ -65,6 +66,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [src/sound.c](src/sound.c), [sound.h](src/sound.h) | The clock's own sounds with the shared driver ([../common/sound](../common/sound/README.md)): effects, BEAM RUNNER's theme, chimes |
 | [src/sid_bus.c](src/sid_bus.c), [sid_bus.h](src/sid_bus.h) | The SID board's bus (PHI2, the 595s on SPI1, CS#, OE#) and the timed queue of writes |
 | [tools/pack_tunes.py](tools/pack_tunes.py) | Packs `tunes/*.sid` into one block for the flash (`make tunes`) |
+| [src/comics.h](src/comics.h), [tools/pack_comics.js](tools/pack_comics.js), [tools/comics.txt](tools/comics.txt) | COMICS: where the pack sits in the flash; converts and packs the comics in the list (`make comics`) |
 | [src/menu.c](src/menu.c), [menu.h](src/menu.h) | The menu's lines and what they do; the scenes (drawn by `scope_menu_draw` in [../common/scope](../common/scope/README.md)) |
 | [src/led.c](src/led.c), [led.h](src/led.h) | The status LED |
 | [src/viewer.c](src/viewer.c), [viewer.h](src/viewer.h) | The Mac viewer: the display list and the SID writes over USB, the packet format |
@@ -121,6 +123,14 @@ Plays `.sid` files with the shared C64 emulator ([../common/c64](../common/c64/R
 
 **How:** the emulator has the whole 64 KB of C64 RAM (no `C64_PAGED`: the Pico has room; RAM in use went from 196 to 264 KB). The main loop runs the emulator 25 ms ahead of time, the play calls of each frame together (at most 16, so even a 16× multi-speed tune keeps up); a tune plays on behind the menu. Core 0's share, in the statistics: Rob Hubbard's Commando (a play call 50 times a second) 2 to 4 %, Martin Galway's Arkanoid (real time, with digi drums) 18 to 21 %. The ESP32 needed 7 and 38 % for them. The output stayed clean (0 late blocks, the self-check passes), and in over a minute of Arkanoid the Pico logged no drop of the pad's link (on the ESP32 it dropped after 13 to 20 s; still to confirm with buttons pressed). 
 **Timing** ([src/sid_bus.c](src/sid_bus.c)): every write goes into a queue with its due time, the period's start plus its cycle stamp, and a hardware alarm sends each at that moment, as a C64 would space them: a digi's volume writes all through the period, not in a burst at frame time. A write takes about 4 µs: 16 bits at 10 MHz into the two 595s, the latch, then CS# low for 2 µs (a whole PHI2 cycle). The statistics show the writes, how late the latest went out, the queue's peak and dropped writes. Measured: at most 28 µs late (the interrupt's own latency), Arkanoid about 2,200 writes a second with up to 250 waiting, nothing dropped, also across tune changes. Two things hold core 0's interrupts and make writes late: a settings save (about 30 ms, after a scene or option change) and the self-check (`k`, about 90 ms). The bus works without the SID board, so the scope shows it: [CS# on J4 pin 8](../../docs/hm412/10-controller-sid-writes.svg). The picture runs the 25 ms ahead of the sound.
+
+## COMICS
+
+xkcd comics on the tube ([../common/scope/comic.c](../common/scope/comic.c)): for each a title page with the number, the title and the credit the licence asks for ("by Randall Munroe, xkcd.com, CC BY-NC 2.5"), then its pages, each the whole picture with the next speeches in the clock's font, at most 625 orbits, so 50 Hz. A page stays 4 s and 0.06 s more for each character on it (at most 15 s), then the next; after the last comic the first again. Left/right (pad or arrow keys) go to the comic before or after, fire to the next page. With none in the flash, the scene says "NO COMICS: MAKE COMICS".
+
+**Comics:** list them in [tools/comics.txt](tools/comics.txt), one a line, the number and options for the converter if a comic needs any, and run `make comics`. [tools/pack_comics.js](tools/pack_comics.js) converts each on this Mac with [simulator/tools/comic.js](../../simulator/tools/comic.js) (`--trace --pages --font`: autotrace's centre lines, the text apart from the picture with macOS's text recognition, see [../common/scope](../common/scope/README.md)), prints the pages and their orbits, packs them in the format comic.c describes (lines and ellipses as 16-bit coordinates, the text as strings: about 1 to 4 KB a comic) and picotool writes it at 1.75 MB, the 256 KB below the tunes ([src/comics.h](src/comics.h)). `make flash` and `make tunes` leave it alone. The conversions stay in `build/comics/xkcd-N/` with their preview pictures (`pages.png`); delete one to convert it again. Single-panel comics work best: a strip of several panels gets too small on the round screen, and its text unreadable. The text recognition can misread a word (2347's "A PROJECT" comes out "A PROTECT").
+
+Since the comics sit at 1.75 MB, the firmware must end below it: `make build` checks (now 1.19 MB). The simulator plays the same pack: its Comics scene, `build/comics.bin` loaded or dropped on the page.
 
 ## Without the SID board: a SIDKick pico
 

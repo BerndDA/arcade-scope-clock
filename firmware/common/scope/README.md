@@ -22,6 +22,7 @@ Single-precision float, because the RP2350 has an FPU for float only (double is 
 | [core_guard.c](core_guard.c) | CORE GUARD: a turret circles the core and shoots the rocks that fall in; eight shield segments |
 | [runner.c](runner.c), [runner_levels.c](runner_levels.c) | BEAM RUNNER, a jump and run; its levels are ASCII maps, easy to edit |
 | [ring_diver.c](ring_diver.c) | RING DIVER, a 3D tunnel flight: every ring one orbit, the gates rings with octant blanking, the 8 lanes the 8 octants |
+| [comic.c](comic.c) | COMICS: xkcd comics from a pack (the format at its top; the controller's `make comics` makes it from the converter below): a title page with the credit, then the pages, the text in the clock's font |
 
 ## Using it
 

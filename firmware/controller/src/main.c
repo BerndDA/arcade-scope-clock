@@ -11,6 +11,8 @@
 #include <string.h>
 
 #include "beam.h"
+#include "comics.h"
+#include "hardware/flash.h"
 #include "game.h"
 #include "led.h"
 #include "menu.h"
@@ -75,6 +77,7 @@ static void set_scene(enum scene s, bool attract)
 	if (s == SCENE_CORE_GUARD) core_guard_reset(attract);
 	else if (s == SCENE_RUNNER) runner_reset(attract);
 	else if (s == SCENE_RING_DIVER) ring_diver_reset(attract);
+	else if (s == SCENE_COMICS) comic_reset();
 	printf("scene: %s\n", scene_names[s]);
 	if (s != SCENE_TEST && settings.scene != s) {
 		settings.scene = (uint8_t)s;
@@ -177,7 +180,8 @@ static void help(void)
 	       "  r  burn-in drift on/off\n"
 	       "  g  next game      arrows left/right, space: play (up arrow: fire)\n"
 	       "     SID TUNES: left/right the tune, fire the next song (make tunes loads them)\n"
-	       "  Pad: Start = next clock face, game or SID TUNES; left/right, A, B or up: play;\n"
+	       "     COMICS: left/right the comic, fire the next page (make comics loads them)\n"
+	       "  Pad: Start = next clock face, game, SID TUNES or COMICS; left/right, A, B or up: play;\n"
 	       "       Menu or Select: the menu (d-pad, A picks, B back)\n"
 	       "  @  the clock, then enter: @ alone shows it, @18:30[:15] or @2026-12-24 [18:30] sets it\n"
 	       "     @wifi  store a Wi-Fi network (the time comes from NTP, every hour)\n"
@@ -403,6 +407,7 @@ int main(void)
 	beam_start(&cfg);   /* first: it claims its PIO state machines and DMA channels */
 	sid_bus_init();
 	sound_init();
+	comic_pack((const uint8_t *)(XIP_BASE + COMICS_OFFSET), COMICS_SIZE);   /* make comics; none: erased flash */
 	bool wifi = timesync_init();
 	sleep_ms(1500);     /* time for a serial monitor to attach after the USB reset */
 	help();
@@ -457,6 +462,7 @@ int main(void)
 			if (scene == SCENE_CORE_GUARD) core_guard_update(dt, in);
 			else if (scene == SCENE_RUNNER) runner_update(dt, in);
 			else if (scene == SCENE_RING_DIVER) ring_diver_update(dt, in);
+			else if (scene == SCENE_COMICS) comic_update(dt, in);
 		}
 		/* A tune plays on behind the menu */
 		if (scene == SCENE_TUNES) tunes_update(menu_open ? (struct scope_input){0} : in);
@@ -490,6 +496,7 @@ int main(void)
 		else if (scene == SCENE_RUNNER) runner_draw(dl);
 		else if (scene == SCENE_RING_DIVER) ring_diver_draw(dl);
 		else if (scene == SCENE_RADIO) radio_draw(dl, dt);
+		else if (scene == SCENE_COMICS) comic_draw(dl);
 		else tunes_draw(dl, dt);
 		last_n = dl->n;
 		last_orbits = scope_dl_orbits(dl);

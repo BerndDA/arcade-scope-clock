@@ -41,3 +41,12 @@ int runner_state(void);   /* RUNNER_*: the theme music plays while a game runs *
 void ring_diver_reset(bool attract);
 void ring_diver_update(float dt, struct scope_input in);
 void ring_diver_draw(struct scope_dl *dl);
+
+/* COMICS: xkcd comics from a pack (comic.c; made by the controller's make
+ * comics): a title page with the credit, then the pages. Left/right: the
+ * comic before or after, fire: the next page. Not a game: no attract mode. */
+void comic_pack(const uint8_t *data, uint32_t size);   /* NULL or a bad pack: none */
+int comic_count(void);
+void comic_reset(void);
+void comic_update(float dt, struct scope_input in);
+void comic_draw(struct scope_dl *dl);

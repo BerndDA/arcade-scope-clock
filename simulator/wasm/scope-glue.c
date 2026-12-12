@@ -100,6 +100,15 @@ EXPORT void br_update(float dt, int left, int right, int fire) { runner_update(d
 EXPORT int br_state(void) { return runner_state(); }
 EXPORT void scene_runner(void) { runner_draw(&dl); }
 
+/* COMICS: the simulator copies a comics.bin into comic_buf(), then comic_load(size) */
+static uint8_t comics[256 * 1024];
+EXPORT uint8_t *comic_buf(void) { return comics; }
+EXPORT int comic_max(void) { return sizeof comics; }
+EXPORT int comic_load(int size) { comic_pack(size > 0 ? comics : 0, (uint32_t)size); return comic_count(); }
+EXPORT void cx_reset(void) { comic_reset(); }
+EXPORT void cx_update(float dt, int left, int right, int fire) { comic_update(dt, input(left, right, fire)); }
+EXPORT void scene_comic(void) { comic_draw(&dl); }
+
 EXPORT void rd_reset(int attract) { ring_diver_reset(attract); }
 EXPORT void rd_update(float dt, int left, int right, int fire) { ring_diver_update(dt, input(left, right, fire)); }
 EXPORT void scene_ring_diver(void) { ring_diver_draw(&dl); }

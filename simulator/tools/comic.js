@@ -17,6 +17,8 @@
 //                           as recognised; one size, one left edge and even lines a speech; the tails stay drawn)
 //     --ocr <png>           the picture to read the text from (default: the one traced; for an SVG
 //                           from xkcd-trace.sh its dl/comic.png, the boxes scaled to the trace)
+//     --trace               (an xkcd number) trace with autotrace's centre lines instead (xkcd-trace.sh,
+//                           the 2x image): smoother; the tolerance then in its 4x pixels (4.8, --min 6)
 //     --out <dir>           default build/comics/<name>
 //
 // The image goes through ImageMagick (magick) to grey values; the rest is here: threshold, thinning
@@ -34,15 +36,16 @@ const ROOT = path.join(__dirname, '..', '..');
 const ORBIT_HZ = 31250, BUDGET_50HZ = 625;
 
 // ---- Options
-const args = process.argv.slice(2).flatMap(a => (a === '--pages' || a === '--font' ? [a, '1'] : [a]));
-const opt = { screen: 'tube', eps: 1.2, min: 4, budget: BUDGET_50HZ, out: null, panel: 0, frame: 'drop', pages: 0, font: 0, ocr: null };
+const args = process.argv.slice(2).flatMap(a => (['--pages', '--font', '--trace'].includes(a) ? [a, '1'] : [a]));
+const opt = { screen: 'tube', eps: 1.2, min: 4, budget: BUDGET_50HZ, out: null, panel: 0, frame: 'drop', pages: 0, font: 0, ocr: null, trace: 0 };
+const given = new Set();
 let src = null;
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
-  if (a.startsWith('--')) { const k = a.slice(2), v = args[++i]; opt[k] = ['screen', 'out', 'frame', 'ocr'].includes(k) ? v : +v; }
+  if (a.startsWith('--')) { const k = a.slice(2), v = args[++i]; given.add(k); opt[k] = ['screen', 'out', 'frame', 'ocr'].includes(k) ? v : +v; }
   else src = a;
 }
-if (!src) { console.error('usage: node simulator/tools/comic.js <xkcd number | file.png> [--screen tube|scope] [--eps px] [--min px] [--budget orbits] [--panel n] [--frame keep|drop] [--pages] [--font] [--ocr png] [--out dir]'); process.exit(1); }
+if (!src) { console.error('usage: node simulator/tools/comic.js <xkcd number | file.png> [--screen tube|scope] [--eps px] [--min px] [--budget orbits] [--panel n] [--frame keep|drop] [--pages] [--font] [--ocr png] [--trace] [--out dir]'); process.exit(1); }
 
 // ---- The image: an xkcd comic (by number, cached) or a file
 async function getImage() {
@@ -61,7 +64,15 @@ async function getImage() {
       if (!r.ok) throw new Error(`${info.img}: HTTP ${r.status}`);
       fs.writeFileSync(imgFile, Buffer.from(await r.arrayBuffer()));
     }
-    return { file: imgFile, dir, name: 'xkcd-' + src,
+    if (opt.trace) {   // xkcd-trace.sh writes xkcd-N/ (dl/comic.png, the 2x image, and trace.svg) where it runs
+      const svgFile = path.join(dir, 'xkcd-' + src, 'trace.svg');
+      if (!fs.existsSync(svgFile)) execFileSync('bash', [path.join(__dirname, 'xkcd-trace.sh'), src], { cwd: dir, stdio: ['ignore', 'ignore', 'inherit'] });
+      if (!given.has('eps')) opt.eps = 4.8;
+      if (!given.has('min')) opt.min = 6;
+      return { file: svgFile, dir, name: 'xkcd-' + src, num: +src, title: info.safe_title,
+        credit: `xkcd ${src} "${info.safe_title}" by Randall Munroe, xkcd.com/${src}, CC BY-NC 2.5` };
+    }
+    return { file: imgFile, dir, name: 'xkcd-' + src, num: +src, title: info.safe_title,
       credit: `xkcd ${src} "${info.safe_title}" by Randall Munroe, xkcd.com/${src}, CC BY-NC 2.5` };
   }
   const name = path.basename(src).replace(/\.[^.]+$/, '');
@@ -500,7 +511,7 @@ function pages(im, out, img, polys, mod, split) {
   });
   const sheet = path.join(out, 'pages.png');
   execFileSync('magick', [...files.map(f => ['(', f, '-crop', '800x10000+800+0', '+repage', ')']).flat(), '+append', '-resize', `${1200 * files.length}x`, sheet], { cwd: out });
-  fs.writeFileSync(path.join(out, 'lines.json'), JSON.stringify({ credit: im.credit, screen: opt.screen, eps,
+  fs.writeFileSync(path.join(out, 'lines.json'), JSON.stringify({ num: im.num, title: im.title, credit: im.credit, screen: opt.screen, eps,
     picture: toOrbits(mod, pic, opt.screen, f).pic, pages: groups.map(g => toOrbits(mod, g.sh, opt.screen, f).pic) }));
   console.log(`  ${path.join(out, 'classes.png')}\n  ${sheet}`);
 }

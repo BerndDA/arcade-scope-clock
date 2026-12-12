@@ -16,7 +16,7 @@ all: ../js/c64-wasm.js ../js/scope-wasm.js
 
 ../js/scope-wasm.js: scope-glue.c $(wildcard $(SCOPE)/*.c) $(SCOPE)/scope.h pack.cjs
 	$(EMCC) -I$(SCOPE) scope-glue.c $(SCOPE)/*.c -o scope.wasm \
-		-sINITIAL_MEMORY=262144 -sSTACK_SIZE=65536
+		-sINITIAL_MEMORY=655360 -sSTACK_SIZE=65536   # 256 KB of it: a comics pack
 	node pack.cjs scope.wasm $@ SCOPE_WASM "the firmware's picture code (firmware/common/scope)"
 	rm -f scope.wasm
 

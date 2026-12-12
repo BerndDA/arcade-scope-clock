@@ -7,7 +7,7 @@ set(CMAKE_C_STANDARD 11)
 pico_sdk_init()
 
 set(COMMON ${CMAKE_CURRENT_LIST_DIR}/../common)
-file(GLOB SCOPE_SRC ${COMMON}/scope/*.c)
+file(GLOB SCOPE_SRC CONFIGURE_DEPENDS ${COMMON}/scope/*.c)   # a new file there joins at the next build
 # The C64 emulator: c64.c only (it includes cpu6502.c), always -O2: the hot path
 set_source_files_properties(${COMMON}/c64/c64.c PROPERTIES COMPILE_OPTIONS "-O2")
 

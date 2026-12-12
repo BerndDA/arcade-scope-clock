@@ -102,7 +102,11 @@ async function loadSid(file) {
 }
 document.getElementById('sidfile').onchange = e => { loadSid(e.target.files[0]); e.target.value = ''; };
 addEventListener('dragover', e => e.preventDefault());
-addEventListener('drop', e => { e.preventDefault(); loadSid(e.dataTransfer.files[0]); });
+addEventListener('drop', e => {   // a .sid file, or a comics.bin (make comics) for COMICS
+  e.preventDefault();
+  const f = e.dataTransfer.files[0];
+  if (f && /\.bin$/i.test(f.name)) loadComics(f); else loadSid(f);
+});
 document.getElementById('songPrev').onclick = () => audio.info && sidCmd({ cmd: 'song', n: audio.info.song - 1 });
 document.getElementById('songNext').onclick = () => audio.info && sidCmd({ cmd: 'song', n: audio.info.song + 1 });
 let lastChime = -1, musicOn = false;

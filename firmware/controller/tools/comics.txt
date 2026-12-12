@@ -1,0 +1,8 @@
+# make comics: the xkcd comics for COMICS, one a line: its number, then options for
+# simulator/tools/comic.js if it needs any (--panel 2, --budget 600, ...). # starts a comment.
+# Single-panel comics: a strip of several panels gets too small on the round screen.
+# xkcd is Randall Munroe's, CC BY-NC 2.5: the clock shows the credit on each comic's title page.
+386     # Duty Calls
+3325    # Light-Day
+149     # Sandwich
+2347    # Dependency

@@ -7,6 +7,7 @@
 #   make tunes    the .sid files in tunes/ to the flash, for SID TUNES (replaces the ones there)
 #   make random-tunes  N random tunes from HVSC into tunes/random/, then make tunes (N=20, FROM=MUSICIANS)
 #   make top-tunes     the 100 classics in tools/top_tunes.txt into tunes/top/, then make tunes
+#   make comics   the xkcd comics in tools/comics.txt, converted, to the flash, for COMICS (replaces them)
 #   make monitor  the Pico's serial console here; Ctrl+C stops (PORT=/dev/cu.usbmodem... to pick one)
 #   make viewer   the picture and the sound in Chrome (simulator/pico.html on localhost); Ctrl+C stops
 #   make clip     @digi's test clip: digi/clip.raw (macOS say), then make flash
@@ -25,6 +26,7 @@ build-host/stream_test: test/stream_test.c src/stream.c src/stream.h ../common/s
 TUBE ?=
 build:
 	. ./env.sh && { [ -f build/build.ninja ] && [ -z "$(TUBE)" ] || cmake -B build $(if $(TUBE),-DTUBE=$(TUBE)); } && ninja -C build
+	@$(MAKE) --no-print-directory size BIN=build/scope_clock.bin
 
 flash: build
 	. ./env.sh && picotool load -x build/scope_clock.uf2 -f
@@ -32,6 +34,11 @@ flash: build
 # A bare Pico 2 W with a SIDKick pico on its pins, no 595s (src/sid_bus.c): its own build folder
 sidkick:
 	. ./env.sh && { [ -f build-sidkick/build.ninja ] && [ -z "$(TUBE)" ] || cmake -B build-sidkick -DSID_BUS=PARALLEL $(if $(TUBE),-DTUBE=$(TUBE)); } && ninja -C build-sidkick
+	@$(MAKE) --no-print-directory size BIN=build-sidkick/scope_clock.bin
+
+# The firmware ends below the comics at 1.75 MB (COMICS_OFFSET in src/comics.h)
+size:
+	@n=$$(stat -f %z $(BIN)); if [ $$n -gt 1835008 ]; then echo "$(BIN): $$n bytes, over the 1835008 below the comics"; exit 1; fi; echo "$(BIN): $$n bytes of 1835008"
 
 flash-sidkick: sidkick
 	. ./env.sh && picotool load -x build-sidkick/scope_clock.uf2 -f
@@ -52,6 +59,13 @@ tunes:
 	@mkdir -p build
 	python3 tools/pack_tunes.py tunes build/tunes.bin 0x1FC000
 	. ./env.sh && picotool load build/tunes.bin -t bin -o 0x10200000 -f
+
+# Comics: converted on this Mac (simulator/tools/comic.js, macOS's text recognition, autotrace if
+# there), packed into 256 KB at 1.75 MB (COMICS_OFFSET in src/comics.h, below the tunes)
+comics:
+	@mkdir -p build
+	node tools/pack_comics.js tools/comics.txt build/comics.bin 0x40000
+	. ./env.sh && picotool load build/comics.bin -t bin -o 0x101C0000 -f
 
 clip:
 	python3 tools/make_clip.py
@@ -83,4 +97,4 @@ build-host/preview: test/preview.c src/menu.c src/menu.h $(wildcard ../common/sc
 clean:
 	rm -rf build-host build build-sidkick
 
-.PHONY: check build flash sidkick flash-sidkick clip tunes random-tunes top-tunes monitor viewer preview clean
+.PHONY: check build flash sidkick flash-sidkick size comics clip tunes random-tunes top-tunes monitor viewer preview clean

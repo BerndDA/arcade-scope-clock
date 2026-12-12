@@ -2,7 +2,7 @@
 'use strict';
 
 addEventListener('keydown', e => {
-  if ((S.scene === 'game' || S.scene === 'runner' || S.scene === 'diver') && ['ArrowLeft', 'ArrowRight', 'ArrowUp', ' ', 'a', 'd', 'w'].includes(e.key)) e.preventDefault();
+  if ((S.scene === 'game' || S.scene === 'runner' || S.scene === 'diver' || S.scene === 'comics') && ['ArrowLeft', 'ArrowRight', 'ArrowUp', ' ', 'a', 'd', 'w'].includes(e.key)) e.preventDefault();
   if (e.target.tagName !== 'SELECT') keys.add(e.key.toLowerCase());
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -35,6 +35,7 @@ function buildFrame(dt) {
   else if (S.scene === 'font') sceneFont(dl, Math.min(dt, .1));
   else if (S.scene === 'sculpt') sceneSculpt(dl, Math.min(dt, .1));
   else if (S.scene === 'diver') { diver.update(Math.min(dt, .05), readInput()); diver.draw(dl); }
+  else if (S.scene === 'comics') { comics.update(Math.min(dt, .05), readInput()); comics.draw(dl); }
   else if (S.scene === 'runner') { runner.update(Math.min(dt, .05), readInput()); runner.draw(dl); }
   else { game.update(Math.min(dt, .05), readInput()); game.draw(dl); }
   if (game.events.length) {
@@ -143,5 +144,6 @@ scopeReady.then(() => {   // the display list is the firmware's code, as WebAsse
   game.reset(true);
   runner.reset(true);
   diver.reset(true);
+  comics.reset();
   requestAnimationFrame(frame);
 });
