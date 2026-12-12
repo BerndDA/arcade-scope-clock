@@ -37,6 +37,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@forgetpad` | forget the paired pad and search again |
 | `@digi [6581\|8580] [16\|22\|32] [s0\|s1\|s2]` | a sampled test clip on the SID (below); again: stop |
 | `@radio`, `@radio N [options]`, `@radio http://...`, `@radio off` | web radio on the SID (below): the stations, play one, stop |
+| `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
 | `?` | help |
 | Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
@@ -142,6 +143,14 @@ The picture comes from [tools/sidkick_wiring.py](tools/sidkick_wiring.py) (label
 The SIDKick has no level shifters, so its pins are the RP2350's: the Pico's 3.3 V is right, and nothing on the bus may see 5 V. Its USB stays unplugged while it gets 5 V on pin 25 (its README).
 
 **What's different from the board** ([src/sid_bus.c](src/sid_bus.c)): the SIDKick polls the bus once per PHI2 cycle, a little after the rising edge, and reads the data again shortly after. A write puts address and data on the pins, holds CS# low for 1.4 µs (always past one rising edge) and keeps the data 0.3 µs after it; a write may be taken twice, which changes nothing. Its emulation steps once per PHI2 cycle, but it times its audio for the clock set in its config (PAL, 985,248 Hz, by default). So PHI2 runs at 150 MHz ÷ 152 = 986.8 kHz here, and the emulator rescales the frequencies to that (`C64_OUT_CLOCK_HZ`, [../common/c64](../common/c64/README.md)): within 3 cents of the tune's pitch. RES# isn't a reset on the SIDKick: held low for 2,500 cycles it reboots, for seconds it changes its timing or restores its factory settings. So the bus clears the SID by writing 0 to every register, and register numbers above $18 aren't sent ($FF to $D41F opens its config mode).
+
+**Testing the wiring:** `@sidtest` ([src/sidtest.c](src/sidtest.c), 14 s, not in SID TUNES or WEB RADIO) names each step on the console as it plays:
+
+1. **Voices:** 440 Hz on voice 1, 2 and 3 in turn. A missing or wrong voice: an address line.
+2. **Data bits:** a sawtooth whose frequency's high byte has one bit set, D0 to D7: an octave ladder from 15 Hz (a buzz) to 1.9 kHz. A missing bit leaves its step silent; a bit stuck at 1 shifts every step.
+3. **Volume:** a 440 Hz triangle while $D418 counts down from 15 to 0. Missing D0–D3 bits make steps repeat or jump.
+
+Nothing at all: power, PHI2, CS#, R/W, or D0 (the gate bit in every note). Only part 2 silent: D5 (sawtooth); only parts 1 and 3: D4 (triangle). It works on the SID board as well, and in the viewer.
 
 **Sound:** the SKpico2350DAC has a line out on the three pins in its top-left corner (right, GND, left, top to bottom). The SKpico2350PWM has only PWM on pin 27, made for the C64's own filter: it needs a low-pass and a coupling capacitor before an amplifier.
 

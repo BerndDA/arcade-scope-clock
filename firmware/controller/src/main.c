@@ -26,6 +26,7 @@
 #include "tunes.h"
 #include "viewer.h"
 #include "digi_play.h"
+#include "sidtest.h"
 #include "radio.h"
 
 /* Octant 0 (the circle's leftmost point) starts three quarters into the
@@ -63,6 +64,7 @@ static void set_scene(enum scene s, bool attract)
 		tunes_leave();
 		sound_resume();
 	}
+	if ((s == SCENE_TUNES || s == SCENE_RADIO) && s != scene) sidtest_stop();   /* they take the SID */
 	if (s == SCENE_TUNES && scene != SCENE_TUNES) {
 		digi_stop();   /* SID TUNES takes the SID */
 		sound_pause();
@@ -182,7 +184,8 @@ static void help(void)
 	       "     @sync  connect again now     @tz [POSIX TZ]  show or set the time zone\n"
 	       "     @forgetpad  forget the paired pad and search again\n"
 	       "     @digi [6581|8580] [16|22|32] [s0|s1|s2]  a sampled clip on the SID (again: stop)\n"
-	       "     @radio  web radio on the SID: the stations; @radio N plays one, @radio off\n");
+	       "     @radio  web radio on the SID: the stations; @radio N plays one, @radio off\n"
+	       "     @sidtest  voices, data bits and volume in turn, to find a bad bus line (again: stop)\n");
 }
 
 static int days_in_month(int m, int y)
@@ -219,12 +222,19 @@ static void clock_command(const char *s)
 {
 	if (!strcmp(s, "wifi")) { ask(LINE_SSID, "Wi-Fi network (SSID; empty forgets it): "); return; }
 	if (!strcmp(s, "forgetpad")) { pad_forget(); return; }
+	if (!strcmp(s, "sidtest")) {
+		if (scene == SCENE_TUNES || scene == SCENE_RADIO) printf("sidtest: not in SID TUNES or WEB RADIO (they have the SID)\n");
+		else sidtest_command();
+		return;
+	}
 	if (!strncmp(s, "digi", 4) && (!s[4] || s[4] == ' ')) {
+		sidtest_stop();
 		if (scene == SCENE_TUNES) printf("digi: not in SID TUNES (it has the SID)\n");
 		else digi_command(s[4] ? s + 5 : "");
 		return;
 	}
 	if (!strncmp(s, "radio", 5) && (!s[5] || s[5] == ' ')) {
+		sidtest_stop();
 		if (scene == SCENE_TUNES) printf("radio: not in SID TUNES (it has the SID)\n");
 		else {
 			uint8_t was = settings.station;
@@ -453,6 +463,7 @@ int main(void)
 		if (scene == SCENE_RADIO && radio_update(menu_open ? (struct scope_input){0} : in)) save_later();
 		radio_poll();
 		digi_update();
+		sidtest_update();
 		if (save_pending && !menu_open && (int32_t)(now - save_at) >= 0) {
 			settings_save();
 			save_pending = false;
