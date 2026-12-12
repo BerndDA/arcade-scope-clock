@@ -13,6 +13,7 @@
 #include "beam.h"
 #include "comics.h"
 #include "hardware/flash.h"
+#include "hardware/watchdog.h"
 #include "game.h"
 #include "led.h"
 #include "menu.h"
@@ -47,6 +48,7 @@ static uint32_t ms_now(void) { return to_ms_since_boot(get_absolute_time()); }
 /* Settings are saved a while after the last change, so stepping through the
  * scenes doesn't write the flash (and darken the beam) each time */
 #define SAVE_DELAY_MS 5000
+#define WATCHDOG_MS 4000     /* the main loop runs every 20 ms; the slowest step (a settings save) takes 50 ms */
 static bool save_pending;
 static uint32_t save_at;
 
@@ -419,6 +421,12 @@ int main(void)
 		pad_init();
 	}
 	set_scene(settings.scene > SCENE_TEST && settings.scene < SCENE_COUNT ? (enum scene)settings.scene : SCENE_DIGITAL, true);
+	/* A hung core 0 (Wi-Fi, BTstack, the flash) would leave the last picture
+	 * standing: a wrong time, and no burn-in drift. The main loop feeds the
+	 * watchdog every 20 ms; after 4 s without it the Pico starts again.
+	 * Paused while a debugger holds the cores. */
+	if (watchdog_caused_reboot()) printf("started again by the watchdog: the main loop had stopped\n");
+	watchdog_enable(WATCHDOG_MS, true);
 
 	absolute_time_t next = get_absolute_time();
 	for (;;) {
@@ -533,6 +541,7 @@ int main(void)
 			stat_now = false;
 		}
 
+		watchdog_update();
 		next = delayed_by_ms(next, 20);
 		sleep_until(next);
 	}
