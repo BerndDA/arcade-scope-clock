@@ -23,6 +23,8 @@
 
 #define CONNECT_MS 30000
 #define RETRY_MS   60000
+#define QUICK_MS   5000    /* the first retries: the first join after a start often fails, the next works */
+#define QUICK_N    3
 #define Y2000      946684800
 
 enum state { IDLE, CONNECTING, UP, WAIT_RETRY };
@@ -30,12 +32,14 @@ enum state { IDLE, CONNECTING, UP, WAIT_RETRY };
 static bool chip_ok;
 static enum state state = IDLE;
 static uint32_t state_ms;
+static int fails;                    /* in a row: the first QUICK_N are retried after QUICK_MS */
 static int64_t offset_us;            /* UTC in us = time_us_64() + offset_us */
 static volatile bool time_known;
 static volatile bool ntp_news;       /* set by SNTP (background interrupt), printed by poll */
 static volatile uint32_t ntp_count;
 
 static uint32_t now_ms(void) { return to_ms_since_boot(get_absolute_time()); }
+static uint32_t retry_ms(void) { return fails >= 1 && fails <= QUICK_N ? QUICK_MS : RETRY_MS; }
 
 /* SNTP_SET_SYSTEM_TIME_US: called by lwIP with the Unix time */
 void timesync_ntp_set(unsigned long sec, unsigned long us)
@@ -129,8 +133,10 @@ void timesync_poll(void)
 			printf("wifi: connected, %s; asking NTP\n", ip4addr_ntoa(netif_ip4_addr(netif_default)));
 			start_sntp();
 			set_state(UP);
+			fails = 0;
 		} else if (st == CYW43_LINK_FAIL || st == CYW43_LINK_NONET || st == CYW43_LINK_BADAUTH || age > CONNECT_MS) {
-			printf("wifi: not connected (%s), again in %d s\n", age > CONNECT_MS ? "timeout" : link_text(st), RETRY_MS / 1000);
+			fails++;
+			printf("wifi: not connected (%s), again in %d s\n", age > CONNECT_MS ? "timeout" : link_text(st), (int)(retry_ms() / 1000));
 			set_state(WAIT_RETRY);
 		}
 		break;
@@ -142,7 +148,7 @@ void timesync_poll(void)
 		}
 		break;
 	case WAIT_RETRY:
-		if (age > RETRY_MS) timesync_connect();
+		if (age > retry_ms()) timesync_connect();
 		break;
 	default:
 		break;
