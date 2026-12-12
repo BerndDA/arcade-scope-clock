@@ -21,7 +21,14 @@ EXPORT void dl_begin(float ox, float oy, float bright)
 	dl.bright = bright;
 }
 EXPORT void dl_round(float r) { scope_dl_round(&dl, r); }   /* the tube's round screen, 0: none */
-EXPORT float tube_r(void) { return SCOPE_TUBE_R; }
+EXPORT float tube_r(void) { return SCOPE_TUBE_R; }   /* the edge, in picture units: both tubes */
+EXPORT void dl_gain(float gx, float gy) { scope_dl_gain(&dl, gx, gy); }   /* picture units to the outputs */
+/* The tube's gain: tube 0 the DG7-32, 1 the DG7-74A; axis 0 X, 1 Y */
+EXPORT float tube_gain(int tube, int axis)
+{
+	if (tube == 1) return axis ? SCOPE_DG7_74A_GAIN_Y : SCOPE_DG7_74A_GAIN_X;
+	return axis ? SCOPE_DG7_32_GAIN_Y : SCOPE_DG7_32_GAIN_X;
+}
 EXPORT int dl_count(void) { return dl.n; }
 EXPORT int dl_dropped(void) { return dl.dropped; }
 EXPORT const struct scope_orbit *dl_items(void) { return dl.items; }

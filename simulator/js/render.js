@@ -3,14 +3,23 @@
 
 // ---------------------------------------------------------------------------
 // Beam colour: per-channel tone-map weights. Bright lines saturate towards white,
-// as on a real screen. Green differs between the scope (P31) and the DG7-32.
+// as on a real screen. Green differs between the scope (P31) and the tubes.
 const PHOSPHORS = {
   green: { scope: { col: [.28, 1, .55], name: 'P31 green phosphor' }, tube: { col: [.42, 1, .32], name: 'green phosphor' } },
   blue: { col: [.25, .6, 1], name: 'P11 blue phosphor' },
   amber: { col: [1, .5, .1], name: 'P134 amber phosphor' },
   white: { col: [.85, .92, 1], name: 'P4 white phosphor' },
 };
-function phosphor() { const p = PHOSPHORS[S.phos] || PHOSPHORS.green; return p.col ? p : p[S.display === 'tube' ? 'tube' : 'scope']; }
+function phosphor() { const p = PHOSPHORS[S.phos] || PHOSPHORS.green; return p.col ? p : p[isTube() ? 'tube' : 'scope']; }
+
+// The screens: S.display 'scope' (XY mode, 8 × 10 div), or a tube. A tube's screen fills the canvas:
+// r_mm its radius, x_mm / y_mm what ±1 at the outputs becomes (the picture code's gain fits the
+// picture to it: firmware/common/scope/scope.h).
+const TUBES = {
+  tube: { gain: 0, r_mm: 35, x_mm: 25, y_mm: 25, caption: 'Philips DG7-32 · 7 cm screen · 50 mm picture · ' },
+  tube74: { gain: 1, r_mm: 34, x_mm: 38.5, y_mm: 37.5, caption: 'Telefunken DG7-74A · 68 mm screen · full-screen deflection (option C) · ' },
+};
+const isTube = () => S.display in TUBES;
 
 // ---------------------------------------------------------------------------
 // WebGL2: phosphor accumulation, glow, tone mapping
@@ -147,7 +156,7 @@ function bindTex(prog, name, tex, unit) {
 }
 
 function render(decay, G, head) {
-  const sigma = S.focus * view.unit / 250;
+  const sigma = S.focus * view.spot / 250;
   gl.bindVertexArray(emptyVAO);
   gl.enable(gl.BLEND);
   // 1. decay what is already on the phosphor
@@ -178,7 +187,7 @@ function render(decay, G, head) {
   // 4. to the screen
   pass(progOut, null);
   bindTex(progOut, 'accum', accum.tex, 0); bindTex(progOut, 'bloom', bloomA.tex, 1);
-  const tube = S.display === 'tube';
+  const tube = isTube();
   gl.uniform1f(progOut.u.G, G / FMT.k); gl.uniform1f(progOut.u.bloomAmt, S.bloom * 1.6);
   gl.uniform1f(progOut.u.tube, tube ? 1 : 0);
   const col = phosphor().col;
@@ -194,7 +203,7 @@ function render(decay, G, head) {
 // ---------------------------------------------------------------------------
 const screenArea = document.getElementById('screenArea'), screenEl = document.getElementById('screen'), bezel = document.getElementById('bezel');
 function layout() {
-  const tube = S.display === 'tube';
+  const tube = isTube(), T = TUBES[S.display];
   bezel.classList.toggle('tube', tube);
   const r = screenArea.getBoundingClientRect(), pad = tube ? 50 : 42;   // bezel padding and a little air
   const aw = r.width - pad, ah = r.height - pad;
@@ -205,8 +214,11 @@ function layout() {
   const dpr = Math.min(2, devicePixelRatio || 1);
   view.dpr = dpr; view.w = Math.round(w * dpr); view.h = Math.round(h * dpr);
   view.cx = view.w / 2; view.cy = view.h / 2;
-  // Scope: 8 × 10 divisions, ±1 (±2.5 V) = ±3.2 div. Tube: 50 mm picture on a 70 mm screen.
-  view.unit = tube ? view.w / 2 * 25 / 35 : view.h * .4;
+  // Scope: 8 × 10 divisions, ±1 (±2.5 V) = ±3.2 div. Tube: its millimetres (TUBES).
+  if (tube) {
+    const mm = view.w / 2 / T.r_mm;   // px per mm
+    view.unit = T.x_mm * mm; view.unitY = T.y_mm * mm; view.spot = 25 * mm;   // the beam as wide as on the DG7-32
+  } else view.unit = view.unitY = view.spot = view.h * .4;
   for (const c of [glCanvas, ovCanvas]) { c.width = view.w; c.height = view.h; }
   accum = makeFBO(view.w, view.h);
   bloomA = makeFBO(Math.ceil(view.w / 4), Math.ceil(view.h / 4));
@@ -214,7 +226,7 @@ function layout() {
   liveReset();
   drawFaceplate();
   document.getElementById('caption').textContent = (tube
-    ? 'Philips DG7-32 · 7 cm screen · 50 mm picture · '
+    ? T.caption
     : 'Oscilloscope in XY mode · Z input for blanking · ') + phosphor().name;
 }
 function drawFaceplate() {

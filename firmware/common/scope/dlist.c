@@ -24,6 +24,15 @@ void scope_dl_begin(struct scope_dl *dl, float ox, float oy)
 
 void scope_dl_round(struct scope_dl *dl, float r) { dl->round_r = r > 0.0f ? r : 0.0f; }
 
+void scope_dl_gain(struct scope_dl *dl, float gx, float gy)
+{
+	dl->gain_x = gx;
+	dl->gain_y = gy;
+}
+
+static float gain_x(const struct scope_dl *dl) { return dl->gain_x > 0.0f ? dl->gain_x : 1.0f; }
+static float gain_y(const struct scope_dl *dl) { return dl->gain_y > 0.0f ? dl->gain_y : 1.0f; }
+
 int scope_dl_orbits(const struct scope_dl *dl)
 {
 	int n = 0;
@@ -43,8 +52,8 @@ static void push(struct scope_dl *dl, uint8_t mux, uint16_t sx, uint16_t sy, flo
 	struct scope_orbit *o = &dl->items[dl->n++];
 	o->sx = sx;
 	o->sy = sy;
-	o->px = pos_code(cx + dl->ox);
-	o->py = pos_code(cy + dl->oy);
+	o->px = pos_code((cx + dl->ox) * gain_x(dl));
+	o->py = pos_code((cy + dl->oy) * gain_y(dl));
 	o->mux = mux;
 	o->mask = mask;
 	/* Repeat long shapes so every shape gets about the same beam time per unit length */
@@ -76,7 +85,7 @@ void scope_ellipse(struct scope_dl *dl, float cx, float cy, float rx, float ry, 
 	}
 	/* Ramanujan's perimeter */
 	float per = 3.14159265f * (3.0f * (rx + ry) - sqrtf((3.0f * rx + ry) * (rx + 3.0f * ry)));
-	push(dl, SCOPE_MUX_COS, size_code(rx), size_code(ry), cx, cy, mask, per);
+	push(dl, SCOPE_MUX_COS, size_code(rx * gain_x(dl)), size_code(ry * gain_y(dl)), cx, cy, mask, per);
 }
 
 void scope_circle(struct scope_dl *dl, float cx, float cy, float r, uint8_t mask)
@@ -122,7 +131,7 @@ void scope_line(struct scope_dl *dl, float x1, float y1, float x2, float y2)
 		return;
 	}
 	float dx = (x2 - x1) / 2.0f, dy = (y2 - y1) / 2.0f;
-	uint16_t sx = size_code(fabsf(dx)), sy = size_code(fabsf(dy));
+	uint16_t sx = size_code(fabsf(dx) * gain_x(dl)), sy = size_code(fabsf(dy) * gain_y(dl));
 	uint8_t mux;
 	/* Below one DAC step an axis is zero: no slope to choose */
 	if (!sy) {

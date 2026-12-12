@@ -45,17 +45,28 @@ struct scope_orbit {
 #define SCOPE_DL_MAX 2048
 #endif
 
-/* The tube's round screen: its edge in picture units. A build for the
- * DG7-74A defines SCOPE_TUBE_DG7_74A (controller: make build TUBE=DG7-74A).
+/* The tubes. The scenes are laid out for a round screen whose edge is at
+ * 1.3 picture units (SCOPE_TUBE_R) on both; the gain (picture units to the
+ * ±2.5 V outputs, per axis) fits that to the tube.
  *   DG7-32: ±1 = the 50 mm picture, the screen is 70 mm. The phosphor
- *     doesn't quite reach the glass, so a little less than 1.4.
- *   DG7-74A (hardware/tube-board-74a, gains 3.9k X, 6.8k Y): ±1 = about
- *     77 x 75 mm, the useful screen 68 mm: 34 / 38.5 = 0.88.
- * Both to calibrate on the tube. */
+ *     doesn't quite reach the glass, so a little less than 1.4. Gain 1.
+ *   DG7-74A (hardware/tube-board-74a, option C: gains 3.9k X, 6.8k Y): ±2.5 V
+ *     = about 77 x 75 mm, the useful screen 68 mm. The edge, 34 mm, is 1.3
+ *     picture units: X 34 / 38.5 / 1.3 = 0.679, Y 34 / 37.5 / 1.3 = 0.697
+ *     (which also makes circles round). 1.3 x 0.679 = 0.88 at the outputs.
+ * All to calibrate on the tube (its sensitivity is ±8 %). A build for the
+ * DG7-74A defines SCOPE_TUBE_DG7_74A (controller: make build TUBE=DG7-74A). */
+#define SCOPE_TUBE_R          1.3f
+#define SCOPE_DG7_32_GAIN_X   1.0f
+#define SCOPE_DG7_32_GAIN_Y   1.0f
+#define SCOPE_DG7_74A_GAIN_X  0.679f
+#define SCOPE_DG7_74A_GAIN_Y  0.697f
 #ifdef SCOPE_TUBE_DG7_74A
-#define SCOPE_TUBE_R 0.88f
+#define SCOPE_TUBE_GAIN_X SCOPE_DG7_74A_GAIN_X
+#define SCOPE_TUBE_GAIN_Y SCOPE_DG7_74A_GAIN_Y
 #else
-#define SCOPE_TUBE_R 1.3f
+#define SCOPE_TUBE_GAIN_X SCOPE_DG7_32_GAIN_X
+#define SCOPE_TUBE_GAIN_Y SCOPE_DG7_32_GAIN_Y
 #endif
 
 struct scope_dl {
@@ -64,6 +75,8 @@ struct scope_dl {
 	float round_r;        /* > 0: a round screen of this radius around 0, 0 (the tube): lines are
 	                       * cut at it, octants of ellipses beyond it dropped. 0: no edge (a scope).
 	                       * Kept by scope_dl_begin. */
+	float gain_x, gain_y; /* picture units to the outputs (the tube); 0 counts as 1, so a list
+	                       * that never sets it is as before. Kept by scope_dl_begin. */
 	int n, dropped;       /* dropped: shapes that didn't fit */
 	struct scope_orbit items[SCOPE_DL_MAX];
 };
@@ -72,6 +85,10 @@ struct scope_dl {
 void scope_dl_begin(struct scope_dl *dl, float ox, float oy);
 /* The round screen's radius (SCOPE_TUBE_R), or 0 for none */
 void scope_dl_round(struct scope_dl *dl, float r);
+/* Picture units to the outputs, per axis: the tube's SCOPE_*_GAIN_*, 1 for a scope.
+ * Centres (the drift too) and sizes are scaled; the round edge and the
+ * brightness (path_len) stay in picture units. */
+void scope_dl_gain(struct scope_dl *dl, float gx, float gy);
 /* Total orbits: over SCOPE_ORBITS_PER_FRAME the frame stretches past 20 ms */
 int scope_dl_orbits(const struct scope_dl *dl);
 

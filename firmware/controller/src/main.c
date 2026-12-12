@@ -475,6 +475,8 @@ int main(void)
 		if (settings.drift && (scene != SCENE_TEST || menu_open)) drift(&ox, &oy);
 		scope_dl_begin(dl, ox, oy);
 		scope_dl_round(dl, settings.round ? SCOPE_TUBE_R : 0.0f);   /* the tube cuts the picture round */
+		if (settings.round) scope_dl_gain(dl, SCOPE_TUBE_GAIN_X, SCOPE_TUBE_GAIN_Y);   /* and sizes it (the DG7-74A) */
+		else scope_dl_gain(dl, 1.0f, 1.0f);   /* a scope: as drawn */
 		last_ox = ox;
 		last_oy = oy;
 		clock_now(&t);
@@ -492,7 +494,14 @@ int main(void)
 		last_n = dl->n;
 		last_orbits = scope_dl_orbits(dl);
 		beam_frame_publish(dl);
-		viewer_frame(dl, (scene == SCENE_TUNES || scene == SCENE_RADIO) && !menu_open ? VIEWER_TUNES : 0);
+		viewer_frame(dl, ((scene == SCENE_TUNES || scene == SCENE_RADIO) && !menu_open ? VIEWER_TUNES : 0) |
+		                 VIEWER_SCREEN | (settings.round ? VIEWER_ROUND : 0) |
+#ifdef SCOPE_TUBE_DG7_74A
+		                 VIEWER_DG7_74A
+#else
+		                 0
+#endif
+		);
 
 		if (stat_now || now - stat_t >= 60000) {
 			struct beam_stats st;

@@ -161,6 +161,16 @@ function frameNow(now, dt) {
   if (i >= 0) { frame = pic.q[i]; pic.q.splice(0, i + 1); }
 }
 
+// The Pico's screen (its SCREEN setting, the tube it was built for): shown when it changes, so a
+// screen picked here to compare stays until then
+let picoScreen = null;
+function followScreen(want) {
+  if (want === picoScreen) return;
+  picoScreen = want;
+  if (S.display === want) return;
+  S.display = want; $('display').value = want; layout(); saveHash();
+  note(`screen: ${$('display').selectedOptions[0].textContent}, as the Pico draws for`);
+}
 function onFrame(v, len) {
   const n = v.getUint16(4, true), orbits = v.getUint16(6, true), items = [];
   if (8 + n * 16 > len) return false;
@@ -169,7 +179,9 @@ function onFrame(v, len) {
     items.push({ mux: v.getUint8(o + 8), mask: v.getUint8(o + 9), orbits: v.getUint8(o + 10), pathLen: v.getFloat32(o + 12, true),
       sx, sy, px, py, ax: sizeVal(sx), ay: sizeVal(sy), cx: posVal(px), cy: posVal(py) });
   }
-  const t = v.getUint32(0, true), tunes = 8 + n * 16 < len && (v.getUint8(8 + n * 16) & 1) === 1;   // flags: older firmware sends none
+  const flags = 8 + n * 16 < len ? v.getUint8(8 + n * 16) : 0;   // older firmware sends none
+  const t = v.getUint32(0, true), tunes = (flags & 1) === 1;
+  if (flags & 2) followScreen(flags & 4 ? (flags & 8 ? 'tube74' : 'tube') : 'scope');
   frameIn({ items, orbits, frameS: Math.max(FRAME_S, orbits * ORBIT_S), t, tunes });
   sidCmd({ cmd: 'streamClock', now: t });   // the sound's timing follows every frame
   stat.frames++;
@@ -321,7 +333,7 @@ function draw(now) {
   imp.h3 = Math.pow(10, S.h3db / 20); imp.beta = S.blank * Math.PI / 180; imp.leak = S.leak;
   segCount = 0;
   frameNow(now, dt);
-  const decay = Math.exp(-dt / S.persist), G = S.bright * .033 * view.unit * (S.focus * view.unit / 250);
+  const decay = Math.exp(-dt / S.persist), G = S.bright * .033 * view.spot * (S.focus * view.spot / 250);
   if (frame) {
     const scale = (1 - decay) / frame.frameS;
     let prev = null;

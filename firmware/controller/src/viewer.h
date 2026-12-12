@@ -15,8 +15,10 @@
  * only ever starts a packet (log text is ASCII), and no 0xFF is sent at all.
  *
  *   'F' a frame:   t_us(u32) n(u16) orbits(u16) then n struct scope_orbit (16 bytes),
- *                  then flags(u8): bit 0 VIEWER_TUNES (a page that reads no flags
- *                  ignores the byte; firmware that sends none means 0)
+ *                  then flags(u8): bit 0 VIEWER_TUNES, bit 1 VIEWER_SCREEN (bits 2
+ *                  and 3 are valid), bit 2 VIEWER_ROUND (SCREEN TUBE, else SCOPE),
+ *                  bit 3 VIEWER_DG7_74A (a TUBE=DG7-74A build). A page that reads
+ *                  no flags ignores the byte; firmware that sends none means 0
  *   'S' SID writes: t_us(u32) clock_hz(u32) n(u16) then n x (due_us u32, reg u8, val u8)
  *   'R' SID reset (a new tune, or the tune stopped; when turned on, followed
  *       by the 25 registers as they are)
@@ -37,7 +39,10 @@ bool viewer_on(void);
 /* A frame's flag: SID TUNES or the web radio on screen, no game or menu to answer. The page
  * then shows the picture as late as it plays the sound, so the two match;
  * otherwise as soon as it comes, so a game doesn't lag behind the pad. */
-#define VIEWER_TUNES 0x01
+#define VIEWER_TUNES   0x01   /* the picture waits for the sound */
+#define VIEWER_SCREEN  0x02   /* the next two bits say which screen */
+#define VIEWER_ROUND   0x04   /* the round tube (SCREEN TUBE), not the scope */
+#define VIEWER_DG7_74A 0x08   /* the tube is the DG7-74A */
 
 /* From the main loop, once a frame: the display list with its flags, then
  * the SID writes collected since the last frame */

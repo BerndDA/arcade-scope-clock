@@ -6,7 +6,9 @@
 // generator's faults applied
 // ---------------------------------------------------------------------------
 const imp = { quad: 0, dxy: 0, h3: 0, beta: 0, leak: 0 };
-const view = { w: 1, h: 1, cx: 0, cy: 0, unit: 1, dpr: 1 };
+// unit, unitY: px per output unit (±1 = ±2.5 V) in X and Y; spot: the screen's scale for the beam's
+// width and brightness (the same as unit on the scope and the DG7-32)
+const view = { w: 1, h: 1, cx: 0, cy: 0, unit: 1, unitY: 1, spot: 1, dpr: 1 };
 let bx = 0, by = 0;
 function sq(t) { return Math.sin(t) + imp.h3 * Math.sin(3 * t); }   // filtered square wave
 function beamAt(it, phi) {
@@ -17,7 +19,7 @@ function beamAt(it, phi) {
   else if (it.mux === MUX_SIN) Y = it.ay * sq(th - imp.dxy);
   else if (it.mux === MUX_NSIN) Y = -it.ay * sq(th - imp.dxy);
   bx = view.cx + (it.cx + X) * view.unit;
-  by = view.cy - (it.cy + Y) * view.unit;
+  by = view.cy - (it.cy + Y) * view.unitY;
 }
 
 // Segment buffer: x0, y0, x1, y1 (device px), energy

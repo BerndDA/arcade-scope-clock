@@ -57,7 +57,9 @@ class DisplayList {
   constructor(ox = 0, oy = 0) { this.items = []; this.ox = ox; this.oy = oy; }
   run(f, bright = 1) {
     SW.dl_begin(this.ox, this.oy, bright);
-    SW.dl_round(typeof S !== 'undefined' && S.display === 'tube' ? SW.tube_r() : 0);   // the tube cuts the picture round
+    const T = typeof S !== 'undefined' && typeof TUBES !== 'undefined' ? TUBES[S.display] : null;
+    SW.dl_round(T ? SW.tube_r() : 0);   // a tube cuts the picture round
+    SW.dl_gain(T ? SW.tube_gain(T.gain, 0) : 1, T ? SW.tube_gain(T.gain, 1) : 1);   // and sizes it for its screen
     f();
     const n = SW.dl_count(), size = SW.dl_item_size(), v = new DataView(SW.memory.buffer, SW.dl_items(), n * size);
     for (let i = 0; i < n; i++) {

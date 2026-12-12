@@ -99,7 +99,7 @@ function frame(now) {
   audioFrame();
   if (now - statT > 250) saveHash();
   segCount = 0;
-  let decay, G = S.bright * .033 * view.unit * (S.focus * view.unit / 250), head = null;
+  let decay, G = S.bright * .033 * view.spot * (S.focus * view.spot / 250), head = null;
   if (S.speed >= 1) {
     // Real time: draw the whole display list once, as its average light output.
     const dl = buildFrame(Math.min(dtReal, .05));
