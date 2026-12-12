@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2571" height="2484" viewBox="0 0 2571 2484" font-family="Helvetica, Arial, sans-serif">
+<rect width="2571" height="2484" fill="#ffffff"/>
+<image xlink:href="sidkick-photo.png" x="660" y="150" width="1271" height="2034"/>
+<text x="1285.5" y="70" font-size="52" font-weight="bold" text-anchor="middle">SIDKick pico 2350 → bare Pico 2 W (make flash-sidkick)</text>
+<text x="1285.5" y="120" font-size="32" text-anchor="middle" fill="#444">SID pin, signal, and where it goes. Orange: bus. Red: 5 V. Blue: GND. Grey: leave open.</text>
+<line x1="1110.0" y1="780" x2="630" y2="780" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1110.0" y1="780" x2="630" y2="780" stroke="#888888" stroke-width="3.5"/>
+<circle cx="1110.0" cy="780" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1110.0" cy="780" r="24" fill="none" stroke="#888888" stroke-width="5"/>
+<text x="620" y="791" font-size="31" text-anchor="end" xml:space="preserve"><tspan fill="#888888" font-weight="bold">RES#</tspan><tspan fill="#222"> → open</tspan><tspan fill="#666" font-weight="bold">  5</tspan></text>
+<line x1="1111.1870967741936" y1="872" x2="630" y2="872" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1111.1870967741936" y1="872" x2="630" y2="872" stroke="#e07a00" stroke-width="3.5"/>
+<circle cx="1111.1870967741936" cy="872" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1111.1870967741936" cy="872" r="24" fill="none" stroke="#e07a00" stroke-width="5"/>
+<text x="620" y="883" font-size="31" text-anchor="end" xml:space="preserve"><tspan fill="#e07a00" font-weight="bold">PHI2</tspan><tspan fill="#222"> → GP20 (Pico pin 26)</tspan><tspan fill="#666" font-weight="bold">  6</tspan></text>
+<line x1="1112.5290322580645" y1="976" x2="630" y2="976" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1112.5290322580645" y1="976" x2="630" y2="976" stroke="#2050c0" stroke-width="3.5"/>
+<circle cx="1112.5290322580645" cy="976" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1112.5290322580645" cy="976" r="24" fill="none" stroke="#2050c0" stroke-width="5"/>
+<text x="620" y="987" font-size="31" text-anchor="end" xml:space="preserve"><tspan fill="#2050c0" font-weight="bold">R/W</tspan><tspan fill="#222"> → GND</tspan><tspan fill="#666" font-weight="bold">  7</tspan></text>
+<line x1="1113.8709677419356" y1="1080" x2="630" y2="1080" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1113.8709677419356" y1="1080" x2="630" y2="1080" stroke="#e07a00" stroke-width="3.5"/>
+<circle cx="1113.8709677419356" cy="1080" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1113.8709677419356" cy="1080" r="24" fill="none" stroke="#e07a00" stroke-width="5"/>
+<text x="620" y="1091" font-size="31" text-anchor="end" xml:space="preserve"><tspan fill="#e07a00" font-weight="bold">CS#</tspan><tspan fill="#222"> → GP21 (Pico pin 27)</tspan><tspan fill="#666" font-weight="bold">  8</tspan></text>
+<line x1="1115.1870967741936" y1="1182" x2="630" y2="1182" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1115.1870967741936" y1="1182" x2="630" y2="1182" stroke="#e07a00" stroke-width="3.5"/>
+<circle cx="1115.1870967741936" cy="1182" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1115.1870967741936" cy="1182" r="24" fill="none" stroke="#e07a00" stroke-width="5"/>
+<text x="620" y="1193" font-size="31" text-anchor="end" xml:space="preserve"><tspan fill="#e07a00" font-weight="bold">A0</tspan><tspan fill="#222"> → GP15 (Pico pin 20)</tspan><tspan fill="#666" font-weight="bold">  9</tspan></text>
+<line x1="1116.5290322580645" y1="1286" x2="630" y2="1286" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1116.5290322580645" y1="1286" x2="630" y2="1286" stroke="#e07a00" stroke-width="3.5"/>
+<circle cx="1116.5290322580645" cy="1286" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1116.5290322580645" cy="1286" r="24" fill="none" stroke="#e07a00" stroke-width="5"/>
+<text x="620" y="1297" font-size="31" text-anchor="end" xml:space="preserve"><tspan fill="#e07a00" font-weight="bold">A1</tspan><tspan fill="#222"> → GP22 (Pico pin 29)</tspan><tspan fill="#666" font-weight="bold">  10</tspan></text>
+<line x1="1117.8709677419356" y1="1390" x2="630" y2="1390" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1117.8709677419356" y1="1390" x2="630" y2="1390" stroke="#e07a00" stroke-width="3.5"/>
+<circle cx="1117.8709677419356" cy="1390" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1117.8709677419356" cy="1390" r="24" fill="none" stroke="#e07a00" stroke-width="5"/>
+<text x="620" y="1401" font-size="31" text-anchor="end" xml:space="preserve"><tspan fill="#e07a00" font-weight="bold">A2</tspan><tspan fill="#222"> → GP26 (Pico pin 31)</tspan><tspan fill="#666" font-weight="bold">  11</tspan></text>
+<line x1="1119.2129032258065" y1="1494" x2="630" y2="1494" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1119.2129032258065" y1="1494" x2="630" y2="1494" stroke="#e07a00" stroke-width="3.5"/>
+<circle cx="1119.2129032258065" cy="1494" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1119.2129032258065" cy="1494" r="24" fill="none" stroke="#e07a00" stroke-width="5"/>
+<text x="620" y="1505" font-size="31" text-anchor="end" xml:space="preserve"><tspan fill="#e07a00" font-weight="bold">A3</tspan><tspan fill="#222"> → GP27 (Pico pin 32)</tspan><tspan fill="#666" font-weight="bold">  12</tspan></text>
+<line x1="1120.5806451612902" y1="1600" x2="630" y2="1600" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1120.5806451612902" y1="1600" x2="630" y2="1600" stroke="#e07a00" stroke-width="3.5"/>
+<circle cx="1120.5806451612902" cy="1600" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1120.5806451612902" cy="1600" r="24" fill="none" stroke="#e07a00" stroke-width="5"/>
+<text x="620" y="1611" font-size="31" text-anchor="end" xml:space="preserve"><tspan fill="#e07a00" font-weight="bold">A4</tspan><tspan fill="#222"> → GP28 (Pico pin 34)</tspan><tspan fill="#666" font-weight="bold">  13</tspan></text>
+<line x1="1121.9741935483871" y1="1708" x2="630" y2="1708" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1121.9741935483871" y1="1708" x2="630" y2="1708" stroke="#2050c0" stroke-width="3.5"/>
+<circle cx="1121.9741935483871" cy="1708" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1121.9741935483871" cy="1708" r="24" fill="none" stroke="#2050c0" stroke-width="5"/>
+<text x="620" y="1719" font-size="31" text-anchor="end" xml:space="preserve"><tspan fill="#2050c0" font-weight="bold">GND</tspan><tspan fill="#222"> → GND (Pico pin 38)</tspan><tspan fill="#666" font-weight="bold">  14</tspan></text>
+<line x1="1700.0" y1="355" x2="1961" y2="355" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1700.0" y1="355" x2="1961" y2="355" stroke="#888888" stroke-width="3.5"/>
+<circle cx="1700.0" cy="355" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1700.0" cy="355" r="24" fill="none" stroke="#888888" stroke-width="5"/>
+<text x="1971" y="366" font-size="31" text-anchor="start" xml:space="preserve"><tspan fill="#666" font-weight="bold">28  </tspan><tspan fill="#888888" font-weight="bold">VDD</tspan><tspan fill="#222"> → – (not needed)</tspan></text>
+<line x1="1702.0268656716419" y1="452" x2="1961" y2="452" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1702.0268656716419" y1="452" x2="1961" y2="452" stroke="#888888" stroke-width="3.5"/>
+<circle cx="1702.0268656716419" cy="452" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1702.0268656716419" cy="452" r="24" fill="none" stroke="#888888" stroke-width="5"/>
+<text x="1971" y="463" font-size="31" text-anchor="start" xml:space="preserve"><tspan fill="#666" font-weight="bold">27  </tspan><tspan fill="#888888" font-weight="bold">AUDIO (PWM)</tspan><tspan fill="#222"> → – (line out instead)</tspan></text>
+<line x1="1704.1164179104478" y1="552" x2="1961" y2="552" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1704.1164179104478" y1="552" x2="1961" y2="552" stroke="#888888" stroke-width="3.5"/>
+<circle cx="1704.1164179104478" cy="552" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1704.1164179104478" cy="552" r="24" fill="none" stroke="#888888" stroke-width="5"/>
+<text x="1971" y="563" font-size="31" text-anchor="start" xml:space="preserve"><tspan fill="#666" font-weight="bold">26  </tspan><tspan fill="#888888" font-weight="bold">EXT IN</tspan><tspan fill="#222"> → –</tspan></text>
+<line x1="1706.2059701492537" y1="652" x2="1961" y2="652" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1706.2059701492537" y1="652" x2="1961" y2="652" stroke="#d0202a" stroke-width="3.5"/>
+<circle cx="1706.2059701492537" cy="652" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1706.2059701492537" cy="652" r="24" fill="none" stroke="#d0202a" stroke-width="5"/>
+<text x="1971" y="663" font-size="31" text-anchor="start" xml:space="preserve"><tspan fill="#666" font-weight="bold">25  </tspan><tspan fill="#d0202a" font-weight="bold">VCC 5 V</tspan><tspan fill="#222"> → VBUS (Pico pin 40)</tspan></text>
+<line x1="1708.379104477612" y1="756" x2="1961" y2="756" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1708.379104477612" y1="756" x2="1961" y2="756" stroke="#888888" stroke-width="3.5"/>
+<circle cx="1708.379104477612" cy="756" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1708.379104477612" cy="756" r="24" fill="none" stroke="#888888" stroke-width="5"/>
+<text x="1971" y="767" font-size="31" text-anchor="start" xml:space="preserve"><tspan fill="#666" font-weight="bold">24  </tspan><tspan fill="#888888" font-weight="bold">POTX</tspan><tspan fill="#222"> → –</tspan></text>
+<line x1="1710.55223880597" y1="860" x2="1961" y2="860" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1710.55223880597" y1="860" x2="1961" y2="860" stroke="#888888" stroke-width="3.5"/>
+<circle cx="1710.55223880597" cy="860" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1710.55223880597" cy="860" r="24" fill="none" stroke="#888888" stroke-width="5"/>
+<text x="1971" y="871" font-size="31" text-anchor="start" xml:space="preserve"><tspan fill="#666" font-weight="bold">23  </tspan><tspan fill="#888888" font-weight="bold">POTY</tspan><tspan fill="#222"> → –</tspan></text>
+<line x1="1712.641791044776" y1="960" x2="1961" y2="960" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1712.641791044776" y1="960" x2="1961" y2="960" stroke="#e07a00" stroke-width="3.5"/>
+<circle cx="1712.641791044776" cy="960" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1712.641791044776" cy="960" r="24" fill="none" stroke="#e07a00" stroke-width="5"/>
+<text x="1971" y="971" font-size="31" text-anchor="start" xml:space="preserve"><tspan fill="#666" font-weight="bold">22  </tspan><tspan fill="#e07a00" font-weight="bold">D7</tspan><tspan fill="#222"> → GP14 (Pico pin 19)</tspan></text>
+<line x1="1714.7731343283583" y1="1062" x2="1961" y2="1062" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1714.7731343283583" y1="1062" x2="1961" y2="1062" stroke="#e07a00" stroke-width="3.5"/>
+<circle cx="1714.7731343283583" cy="1062" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1714.7731343283583" cy="1062" r="24" fill="none" stroke="#e07a00" stroke-width="5"/>
+<text x="1971" y="1073" font-size="31" text-anchor="start" xml:space="preserve"><tspan fill="#666" font-weight="bold">21  </tspan><tspan fill="#e07a00" font-weight="bold">D6</tspan><tspan fill="#222"> → GP13 (Pico pin 17)</tspan></text>
+<line x1="1716.9462686567165" y1="1166" x2="1961" y2="1166" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1716.9462686567165" y1="1166" x2="1961" y2="1166" stroke="#e07a00" stroke-width="3.5"/>
+<circle cx="1716.9462686567165" cy="1166" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1716.9462686567165" cy="1166" r="24" fill="none" stroke="#e07a00" stroke-width="5"/>
+<text x="1971" y="1177" font-size="31" text-anchor="start" xml:space="preserve"><tspan fill="#666" font-weight="bold">20  </tspan><tspan fill="#e07a00" font-weight="bold">D5</tspan><tspan fill="#222"> → GP12 (Pico pin 16)</tspan></text>
+<line x1="1719.202985074627" y1="1274" x2="1961" y2="1274" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1719.202985074627" y1="1274" x2="1961" y2="1274" stroke="#e07a00" stroke-width="3.5"/>
+<circle cx="1719.202985074627" cy="1274" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1719.202985074627" cy="1274" r="24" fill="none" stroke="#e07a00" stroke-width="5"/>
+<text x="1971" y="1285" font-size="31" text-anchor="start" xml:space="preserve"><tspan fill="#666" font-weight="bold">19  </tspan><tspan fill="#e07a00" font-weight="bold">D4</tspan><tspan fill="#222"> → GP11 (Pico pin 15)</tspan></text>
+<line x1="1721.4179104477612" y1="1380" x2="1961" y2="1380" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1721.4179104477612" y1="1380" x2="1961" y2="1380" stroke="#e07a00" stroke-width="3.5"/>
+<circle cx="1721.4179104477612" cy="1380" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1721.4179104477612" cy="1380" r="24" fill="none" stroke="#e07a00" stroke-width="5"/>
+<text x="1971" y="1391" font-size="31" text-anchor="start" xml:space="preserve"><tspan fill="#666" font-weight="bold">18  </tspan><tspan fill="#e07a00" font-weight="bold">D3</tspan><tspan fill="#222"> → GP10 (Pico pin 14)</tspan></text>
+<line x1="1723.6328358208955" y1="1486" x2="1961" y2="1486" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1723.6328358208955" y1="1486" x2="1961" y2="1486" stroke="#e07a00" stroke-width="3.5"/>
+<circle cx="1723.6328358208955" cy="1486" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1723.6328358208955" cy="1486" r="24" fill="none" stroke="#e07a00" stroke-width="5"/>
+<text x="1971" y="1497" font-size="31" text-anchor="start" xml:space="preserve"><tspan fill="#666" font-weight="bold">17  </tspan><tspan fill="#e07a00" font-weight="bold">D2</tspan><tspan fill="#222"> → GP9 (Pico pin 12)</tspan></text>
+<line x1="1725.8477611940298" y1="1592" x2="1961" y2="1592" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1725.8477611940298" y1="1592" x2="1961" y2="1592" stroke="#e07a00" stroke-width="3.5"/>
+<circle cx="1725.8477611940298" cy="1592" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1725.8477611940298" cy="1592" r="24" fill="none" stroke="#e07a00" stroke-width="5"/>
+<text x="1971" y="1603" font-size="31" text-anchor="start" xml:space="preserve"><tspan fill="#666" font-weight="bold">16  </tspan><tspan fill="#e07a00" font-weight="bold">D1</tspan><tspan fill="#222"> → GP1 (Pico pin 2)</tspan></text>
+<line x1="1728.020895522388" y1="1696" x2="1961" y2="1696" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="1728.020895522388" y1="1696" x2="1961" y2="1696" stroke="#e07a00" stroke-width="3.5"/>
+<circle cx="1728.020895522388" cy="1696" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="1728.020895522388" cy="1696" r="24" fill="none" stroke="#e07a00" stroke-width="5"/>
+<text x="1971" y="1707" font-size="31" text-anchor="start" xml:space="preserve"><tspan fill="#666" font-weight="bold">15  </tspan><tspan fill="#e07a00" font-weight="bold">D0</tspan><tspan fill="#222"> → GP0 (Pico pin 1)</tspan></text>
+<line x1="960" y1="245" x2="630" y2="245" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="960" y1="245" x2="630" y2="245" stroke="#7a3db8" stroke-width="3.5"/>
+<circle cx="960" cy="245" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="960" cy="245" r="24" fill="none" stroke="#7a3db8" stroke-width="5"/>
+<text x="620" y="256" font-size="31" text-anchor="end" xml:space="preserve"><tspan fill="#7a3db8" font-weight="bold">line out R</tspan><tspan fill="#222"> → amp</tspan></text>
+<line x1="960" y1="345" x2="630" y2="345" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="960" y1="345" x2="630" y2="345" stroke="#2050c0" stroke-width="3.5"/>
+<circle cx="960" cy="345" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="960" cy="345" r="24" fill="none" stroke="#2050c0" stroke-width="5"/>
+<text x="620" y="356" font-size="31" text-anchor="end" xml:space="preserve"><tspan fill="#2050c0" font-weight="bold">line out GND</tspan><tspan fill="#222"> → amp GND</tspan></text>
+<line x1="960" y1="445" x2="630" y2="445" stroke="#000" stroke-width="7" opacity="0.55"/>
+<line x1="960" y1="445" x2="630" y2="445" stroke="#7a3db8" stroke-width="3.5"/>
+<circle cx="960" cy="445" r="24" fill="none" stroke="#000" stroke-width="8" opacity="0.55"/>
+<circle cx="960" cy="445" r="24" fill="none" stroke="#7a3db8" stroke-width="5"/>
+<text x="620" y="456" font-size="31" text-anchor="end" xml:space="preserve"><tspan fill="#7a3db8" font-weight="bold">line out L</tspan><tspan fill="#222"> → amp</tspan></text>
+<text x="60" y="2254" font-size="31" fill="#222">Pins 1–4 (the filter caps) aren't fitted: the line-out header sits there. That gives the numbering.</text>
+<text x="60" y="2300" font-size="31" fill="#222">Check before wiring (unpowered): pin 14 and the line-out's middle pin beep to each other.</text>
+<text x="60" y="2346" font-size="31" fill="#222">Line out R / GND / L from the top, as the SIDKick README says. About 2 V RMS: amp gain down.</text>
+<text x="60" y="2392" font-size="31" fill="#222">Not used: the 2-pin header at the bottom, the four inner holes, the two holes left of them, the square pads.</text>
+<text x="60" y="2438" font-size="31" fill="#222">Keep the SIDKick's USB unplugged while VBUS feeds pin 25.</text>
+</svg>

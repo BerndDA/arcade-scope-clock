@@ -2,6 +2,8 @@
 #   make build    compile: build/scope_clock.uf2 (Pico SDK from env.sh, external drive)
 #                 TUBE=DG7-74A for the DG7-74A's screen edge (kept until TUBE=DG7-32)
 #   make flash    compile and load onto the Pico (a running board is rebooted into BOOTSEL)
+#   make sidkick  the same firmware for a bare Pico 2 W with a SIDKick pico wired straight to it
+#                 (build-sidkick/scope_clock.uf2; make flash-sidkick loads it). TUBE= as for build
 #   make tunes    the .sid files in tunes/ to the flash, for SID TUNES (replaces the ones there)
 #   make random-tunes  N random tunes from HVSC into tunes/random/, then make tunes (N=20, FROM=MUSICIANS)
 #   make top-tunes     the 100 classics in tools/top_tunes.txt into tunes/top/, then make tunes
@@ -26,6 +28,13 @@ build:
 
 flash: build
 	. ./env.sh && picotool load -x build/scope_clock.uf2 -f
+
+# A bare Pico 2 W with a SIDKick pico on its pins, no 595s (src/sid_bus.c): its own build folder
+sidkick:
+	. ./env.sh && { [ -f build-sidkick/build.ninja ] && [ -z "$(TUBE)" ] || cmake -B build-sidkick -DSID_BUS=PARALLEL $(if $(TUBE),-DTUBE=$(TUBE)); } && ninja -C build-sidkick
+
+flash-sidkick: sidkick
+	. ./env.sh && picotool load -x build-sidkick/scope_clock.uf2 -f
 
 PORT ?=
 monitor:
@@ -72,6 +81,6 @@ build-host/preview: test/preview.c src/menu.c src/menu.h $(wildcard ../common/sc
 	cc $(CFLAGS) -o $@ test/preview.c src/menu.c $(wildcard ../common/scope/*.c) -lm
 
 clean:
-	rm -rf build-host && rm -rf build
+	rm -rf build-host build build-sidkick
 
-.PHONY: check build flash clip tunes random-tunes top-tunes monitor viewer preview clean
+.PHONY: check build flash sidkick flash-sidkick clip tunes random-tunes top-tunes monitor viewer preview clean

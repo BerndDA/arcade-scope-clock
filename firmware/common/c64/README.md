@@ -41,7 +41,7 @@ The simulator builds with `C64_RAW_SID` and `C64_SID_IN`, the ESP32 with `C64_PA
 
 ## How it works
 
-- **Pitch:** PHI2 on the SID board is 1.000 MHz, but tunes are written for a PAL C64 at 985 kHz or an NTSC one at 1.023 MHz. The frequency registers are rescaled on the way out, so tunes play in the right key. Envelope times are 1.5 % shorter than on a PAL C64, which you can't hear.
+- **Pitch:** PHI2 on the SID board is 1.000 MHz, but tunes are written for a PAL C64 at 985 kHz or an NTSC one at 1.023 MHz. The frequency registers are rescaled on the way out, so tunes play in the right key. Envelope times are 1.5 % shorter than on a PAL C64, which you can't hear. A build can set another PHI2 with `-DC64_OUT_CLOCK_HZ=...`: the controller's SIDKick build runs it at 986,842 Hz ([../../controller](../../controller/README.md#without-the-sid-board-a-sidkick-pico)).
 - **Two ways to run a tune.**
   - *Play calls*, for PSID tunes with a play address: init once, then play at the tune's rate (VBI at 50 or 60 Hz, or its CIA timer), with interrupts off.
   - *Real time*, for RSID tunes and PSID tunes with play address 0: the C64 runs without pause, init as its main program. Interrupts come from the CIA timers and the raster compare, NMIs from CIA 2, as on the real machine, so main loops, multi-speed raster tricks and NMI sample players work.

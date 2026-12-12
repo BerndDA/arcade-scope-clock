@@ -6,6 +6,19 @@
  * that are due and sets the alarm for the next. One write takes about 4 us:
  * 16 bits at 10 MHz, the latch, then CS# low for 2 us (always a whole PHI2
  * cycle, whose falling edge stores the value).
+ *
+ * SID_BUS_PARALLEL (make sidkick): no 595s. A SIDKick pico (an RP2040/RP2350
+ * SID replacement) is wired straight to a bare Pico 2 W's free pins, the ones
+ * the circle generator's output leaves (it keeps GP2-8 and GP16-19):
+ *   D0 GP0, D1 GP1, D2-D7 GP9-GP14, A0 GP15, A1 GP22, A2 GP26, A3 GP27,
+ *   A4 GP28, PHI2 GP20, CS# GP21; R/W to GND, RES# open.
+ * The SIDKick polls the bus once per PHI2 cycle, a little after the rising
+ * edge, and reads the data again shortly after; it steps its emulation per
+ * PHI2 cycle but paces the audio for its configured PAL clock (985248 Hz).
+ * So PHI2 runs at 150 MHz / 152 = 986842 Hz here, and the emulator rescales
+ * the frequencies to that (C64_OUT_CLOCK_HZ). Its RES# doesn't reset the SID:
+ * held low for 2500 cycles it reboots the SIDKick, for seconds it changes its
+ * timing or restores the factory settings. So it isn't driven.
  */
 #include "sid_bus.h"
 
@@ -16,6 +29,29 @@
 #include "hardware/sync.h"
 #include "hardware/timer.h"
 #include "pico/stdlib.h"
+
+#ifdef SID_BUS_PARALLEL
+
+#define PIN_PHI2 20
+#define PIN_CS   21
+#define PHI2_WRAP 151   /* 152 clocks a cycle: 986842 Hz */
+
+static const uint8_t PIN_D[8] = {0, 1, 9, 10, 11, 12, 13, 14};
+static const uint8_t PIN_A[5] = {15, 22, 26, 27, 28};
+static uint32_t d_bits[256], a_bits[32], bus_mask;
+
+static void __not_in_flash_func(write_reg)(uint8_t reg, uint8_t val)
+{
+	if (reg > 0x18) return;   /* $D41F = $FF would open the SIDKick's config mode */
+	gpio_put_masked(bus_mask, a_bits[reg] | d_bits[val]);
+	busy_wait_at_least_cycles(15);        /* 100 ns setup */
+	gpio_put(PIN_CS, 0);
+	busy_wait_at_least_cycles(210);       /* 1.4 us: past one rising edge plus the SIDKick's sampling delays */
+	gpio_put(PIN_CS, 1);
+	busy_wait_at_least_cycles(45);        /* 300 ns hold: it reads the data a little after CS# */
+}
+
+#else
 
 #define PIN_PHI2 20
 #define PIN_CS   21
@@ -28,17 +64,7 @@
 #define CTL_AMP_EN (1u << 14)
 #define CTL_RES_N  (1u << 13)
 
-#define QSIZE 2048   /* a power of two; a digi tune queues a few hundred in 25 ms, @digi 800 (32 kHz) */
-
-static struct {
-	uint32_t due;
-	uint8_t reg, val;
-} q[QSIZE];
-static volatile uint32_t q_head, q_tail;   /* head: next to send (the alarm); tail: next free (the main loop) */
-static volatile bool armed;                /* the alarm will come: it has writes to send */
-static int alarm = -1;
 static uint16_t ctl;
-static volatile struct sid_bus_stats stats;
 
 static void __not_in_flash_func(shift_out)(uint16_t word)
 {
@@ -54,6 +80,19 @@ static void __not_in_flash_func(write_reg)(uint8_t reg, uint8_t val)
 	busy_wait_at_least_cycles(2 * 150);   /* 2 us at 150 MHz */
 	gpio_put(PIN_CS, 1);
 }
+
+#endif
+
+#define QSIZE 2048   /* a power of two; a digi tune queues a few hundred in 25 ms, @digi 800 (32 kHz) */
+
+static struct {
+	uint32_t due;
+	uint8_t reg, val;
+} q[QSIZE];
+static volatile uint32_t q_head, q_tail;   /* head: next to send (the alarm); tail: next free (the main loop) */
+static volatile bool armed;                /* the alarm will come: it has writes to send */
+static int alarm = -1;
+static volatile struct sid_bus_stats stats;
 
 /* The alarm: send what is due, then wait for the next */
 static void __not_in_flash_func(on_alarm)(uint alarm_num)
@@ -108,11 +147,15 @@ void sid_bus_flush(void)
 	hardware_alarm_cancel((uint)alarm);
 	armed = false;
 	q_head = q_tail;
+#ifdef SID_BUS_PARALLEL
+	for (uint8_t r = 0; r <= 0x18; r++) write_reg(r, 0);   /* no reset line: all registers 0, silent */
+#else
 	ctl &= ~CTL_RES_N;   /* reset: all registers 0, silent */
 	shift_out(ctl);
 	busy_wait_us(20);    /* more than ten PHI2 cycles */
 	ctl |= CTL_RES_N;
 	shift_out(ctl);
+#endif
 	restore_interrupts(irq);
 }
 
@@ -131,6 +174,27 @@ void sid_bus_get_stats(struct sid_bus_stats *st, bool reset)
 
 void sid_bus_init(void)
 {
+#ifdef SID_BUS_PARALLEL
+	for (int i = 0; i < 8; i++) bus_mask |= 1u << PIN_D[i];
+	for (int i = 0; i < 5; i++) bus_mask |= 1u << PIN_A[i];
+	for (uint32_t v = 0; v < 256; v++)
+		for (int i = 0; i < 8; i++) if (v & (1u << i)) d_bits[v] |= 1u << PIN_D[i];
+	for (uint32_t a = 0; a < 32; a++)
+		for (int i = 0; i < 5; i++) if (a & (1u << i)) a_bits[a] |= 1u << PIN_A[i];
+	gpio_init_mask(bus_mask | 1u << PIN_CS);
+	gpio_put_masked(bus_mask | 1u << PIN_CS, 1u << PIN_CS);
+	gpio_set_dir_out_masked(bus_mask | 1u << PIN_CS);
+
+	/* PHI2: 986842 Hz, half high (150 MHz / 152) */
+	uint slice = pwm_gpio_to_slice_num(PIN_PHI2);
+	gpio_set_function(PIN_PHI2, GPIO_FUNC_PWM);
+	pwm_set_clkdiv_int_frac(slice, (uint8_t)(clock_get_hz(clk_sys) / 150000000u), 0);
+	pwm_set_wrap(slice, PHI2_WRAP);
+	pwm_set_gpio_level(PIN_PHI2, (PHI2_WRAP + 1) / 2);
+	pwm_set_enabled(slice, true);
+	busy_wait_us(20);
+	for (uint8_t r = 0; r <= 0x18; r++) write_reg(r, 0);   /* silent, whatever it held */
+#else
 	gpio_init(PIN_CS);
 	gpio_put(PIN_CS, 1);
 	gpio_set_dir(PIN_CS, GPIO_OUT);
@@ -164,6 +228,7 @@ void sid_bus_init(void)
 	sleep_ms(10);
 	ctl |= CTL_AMP_EN;
 	shift_out(ctl);
+#endif
 
 	alarm = hardware_alarm_claim_unused(true);
 	hardware_alarm_set_callback((uint)alarm, on_alarm);

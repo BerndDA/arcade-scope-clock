@@ -12,7 +12,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define C64_OUT_CLOCK_HZ 1000000u /* PHI2 we generate */
+#ifndef C64_OUT_CLOCK_HZ
+#define C64_OUT_CLOCK_HZ 1000000u /* PHI2 we generate (the controller's SIDKick build: 986842u) */
+#endif
 #define C64_HEADER_MAX   (0x7c + 2) /* header plus the optional load address */
 
 struct sid_tune {

@@ -4,6 +4,9 @@
  * their latch on GP28, CS# on GP21, OE# on GP22. Writes go out timed: each
  * at its own moment, from a hardware alarm's interrupt, as a C64 would
  * space them. Without the board the pins just toggle (the scope shows them).
+ *
+ * SID_BUS_PARALLEL (make sidkick): a SIDKick pico on a bare Pico 2 W's pins
+ * instead, without 595s; see sid_bus.c.
  */
 #pragma once
 

@@ -11,6 +11,7 @@ make random-tunes                   # 20 random tunes from HVSC (N=40 FROM=GAMES
 make top-tunes                      # 100 hand-picked classics (tools/top_tunes.txt), then make tunes
 make monitor                        # the serial console below in this terminal; Ctrl+C stops it
 make viewer                         # the picture and the sound on the Mac, in Chrome (below); Ctrl+C stops it
+make flash-sidkick                  # the same for a bare Pico 2 W with a SIDKick pico wired to it (below), in build-sidkick/
 make check                          # host test of stream.c, no Pico needed
 make preview                        # the menu as the beam draws it: build-host/menu-*.png, docs/menu.png
 ```
@@ -119,6 +120,30 @@ Plays `.sid` files with the shared C64 emulator ([../common/c64](../common/c64/R
 
 **How:** the emulator has the whole 64 KB of C64 RAM (no `C64_PAGED`: the Pico has room; RAM in use went from 196 to 264 KB). The main loop runs the emulator 25 ms ahead of time, the play calls of each frame together (at most 16, so even a 16× multi-speed tune keeps up); a tune plays on behind the menu. Core 0's share, in the statistics: Rob Hubbard's Commando (a play call 50 times a second) 2 to 4 %, Martin Galway's Arkanoid (real time, with digi drums) 18 to 21 %. The ESP32 needed 7 and 38 % for them. The output stayed clean (0 late blocks, the self-check passes), and in over a minute of Arkanoid the Pico logged no drop of the pad's link (on the ESP32 it dropped after 13 to 20 s; still to confirm with buttons pressed). 
 **Timing** ([src/sid_bus.c](src/sid_bus.c)): every write goes into a queue with its due time, the period's start plus its cycle stamp, and a hardware alarm sends each at that moment, as a C64 would space them: a digi's volume writes all through the period, not in a burst at frame time. A write takes about 4 µs: 16 bits at 10 MHz into the two 595s, the latch, then CS# low for 2 µs (a whole PHI2 cycle). The statistics show the writes, how late the latest went out, the queue's peak and dropped writes. Measured: at most 28 µs late (the interrupt's own latency), Arkanoid about 2,200 writes a second with up to 250 waiting, nothing dropped, also across tune changes. Two things hold core 0's interrupts and make writes late: a settings save (about 30 ms, after a scene or option change) and the self-check (`k`, about 90 ms). The bus works without the SID board, so the scope shows it: [CS# on J4 pin 8](../../docs/hm412/10-controller-sid-writes.svg). The picture runs the 25 ms ahead of the sound.
+
+## Without the SID board: a SIDKick pico
+
+Until the SID board is there, a **SIDKick pico** (an RP2040/RP2350 SID replacement, made to plug into a C64's SID socket) plays everything the board would: the clock's sounds, SID TUNES, @digi and the web radio. The controller's J4 has too few pins for it without the 595s, so it goes on a **bare Pico 2 W** with this firmware, built with `SID_BUS=PARALLEL` (`make sidkick`, `make flash-sidkick`; its own build folder, so `make build` stays for the controller). The circle generator's pins (GP2–8, GP16–19) are left alone; the picture is in the viewer.
+
+![The SIDKick's pins and where each goes](docs/sidkick-wiring.png)
+
+The picture comes from [tools/sidkick_wiring.py](tools/sidkick_wiring.py) (labels over [docs/sidkick-photo.png](docs/sidkick-photo.png)). The left row has no pins 1–4 (the filter caps, which the SIDKick doesn't need); the line-out header sits there, and that gives the numbering. Check: pin 14 and the line-out's middle pin beep to each other.
+
+| SIDKick (SID pin) | Pico 2 W GPIO (board pin) |
+| --- | --- |
+| D0–D7 (15–22) | GP0 (1), GP1 (2), GP9 (12), GP10 (14), GP11 (15), GP12 (16), GP13 (17), GP14 (19) |
+| A0–A4 (9–13) | GP15 (20), GP22 (29), GP26 (31), GP27 (32), GP28 (34) |
+| PHI2 (6) | GP20 (26) |
+| CS# (8) | GP21 (27) |
+| R/W (7) | GND: write-only, so the SIDKick never drives the bus |
+| RES# (5) | open (the SIDKick has a pull-up) |
+| VCC (25), GND (14) | VBUS (40), GND (38): the USB's 5 V; both together take well under a USB port's 500 mA |
+
+The SIDKick has no level shifters, so its pins are the RP2350's: the Pico's 3.3 V is right, and nothing on the bus may see 5 V. Its USB stays unplugged while it gets 5 V on pin 25 (its README).
+
+**What's different from the board** ([src/sid_bus.c](src/sid_bus.c)): the SIDKick polls the bus once per PHI2 cycle, a little after the rising edge, and reads the data again shortly after. A write puts address and data on the pins, holds CS# low for 1.4 µs (always past one rising edge) and keeps the data 0.3 µs after it; a write may be taken twice, which changes nothing. Its emulation steps once per PHI2 cycle, but it times its audio for the clock set in its config (PAL, 985,248 Hz, by default). So PHI2 runs at 150 MHz ÷ 152 = 986.8 kHz here, and the emulator rescales the frequencies to that (`C64_OUT_CLOCK_HZ`, [../common/c64](../common/c64/README.md)): within 3 cents of the tune's pitch. RES# isn't a reset on the SIDKick: held low for 2,500 cycles it reboots, for seconds it changes its timing or restores its factory settings. So the bus clears the SID by writing 0 to every register, and register numbers above $18 aren't sent ($FF to $D41F opens its config mode).
+
+**Sound:** the SKpico2350DAC has a line out on the three pins in its top-left corner (right, GND, left, top to bottom). The SKpico2350PWM has only PWM on pin 27, made for the C64's own filter: it needs a low-pass and a coupling capacitor before an amplifier.
 
 ## Sampled sound (@digi)
 
