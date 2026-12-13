@@ -14,6 +14,7 @@ A clock drawn on an oscilloscope (XY mode) or a DG7-32 CRT by an analog circle g
 | `firmware/common/c64/` | C64 emulator (6502, PSID/RSID), shared by the SID player, the controller, the simulator's WASM and the ESP32 XY game (RAM in pages, `C64_PAGED`) | `make test` there |
 | `firmware/common/sound/` | The clock's sound driver (effects, chimes, BEAM RUNNER's theme as SID writes) and an envelope model for the Sound scene, shared by the simulator's WASM, the ESP32 XY game and the controller | `make check` there |
 | `firmware/common/scope/` | Picture code (display list, font, clock faces, Sound scene, the games), shared by the controller, the simulator's WASM and the ESP32 XY game | `make check` there |
+| `firmware/scope-video/` | experiment: a separate Pico firmware that plays video as filled rings (Z blanked in 125 ns steps), fed over USB by `tools/play.js`; `simulator/video.html` shows it on the Mac | [README](firmware/scope-video/README.md) |
 | `firmware/esp32-xy-game/`, `firmware/esp32-z-test/`, `firmware/odroid-go-gamepad/` | ESP32, PlatformIO + Arduino | each README |
 | `simulator/` | browser display simulator, games, SID player (WASM); `pico.html`: the controller's picture and sound over USB | plain scripts in `js/`, no build step; `node simulator/tools/sid-check.js`; `make viewer` in the controller |
 | `docs/hm412/` | Hameg HM 412 front panel and setup pictures | [docs/hm412/README.md](docs/hm412/README.md) |

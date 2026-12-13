@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Arcade Scope Clock – ring video</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0b0d0c; --panel:#141816; --line:#232a26; --text:#cfd8d2; --dim:#7f8c84; --acc:#7dffa0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 13px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 16px 24px; }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  .dim { color: var(--dim); }
+  #views { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; margin: 14px 0; }
+  figure { margin: 0; }
+  figcaption { color: var(--dim); font-size: 12px; margin-top: 4px; }
+  #tube { width: 600px; height: 600px; background: #000; border-radius: 50%; display: block; }
+  #src { width: 300px; height: 300px; background: #000; display: block; image-rendering: auto; }
+  #drop { border: 1px dashed var(--line); border-radius: 8px; padding: 10px 12px; margin-top: 12px; width: 300px; }
+  #drop.over { border-color: var(--acc); }
+  .controls { display: grid; grid-template-columns: max-content 180px 60px; gap: 6px 10px; align-items: center; margin-top: 14px; }
+  .controls output { color: var(--acc); font-variant-numeric: tabular-nums; }
+  button, select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; font: inherit; }
+  button:hover { border-color: var(--acc); }
+  #stats { font-variant-numeric: tabular-nums; margin-top: 12px; white-space: pre; color: var(--dim); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ring video <span class="dim" style="font-weight:400;font-size:13px">– how the scope-video firmware would draw a video, on the Mac</span></h1>
+  <div class="dim">Every frame becomes filled rings round the middle: each ring is one orbit of the circle generator, cut into steps the Z input switches on or off (firmware/scope-video). The picture on the left is what the phosphor would show.</div>
+
+  <div id="views">
+    <figure>
+      <canvas id="tube" width="600" height="600"></canvas>
+      <figcaption>The tube: the rings' lit steps, with the spot's size and the Z input's speed.</figcaption>
+    </figure>
+    <div>
+      <figure>
+        <canvas id="src" width="300" height="300"></canvas>
+        <figcaption>The source, cut to a square.</figcaption>
+      </figure>
+      <div id="drop">
+        <div><input type="file" id="file" accept="video/*,image/*"></div>
+        <div class="dim" style="margin-top:4px">or drop a video here</div>
+        <div style="margin-top:8px; display:flex; gap:8px">
+          <button id="cam">Webcam</button><button id="test">Test picture</button><button id="pause">Pause</button>
+        </div>
+      </div>
+      <div class="controls">
+        <label for="rings">Rings</label><input type="range" id="rings" min="32" max="256" step="16" value="128"><output id="ringsV"></output>
+        <label for="steps">Steps per ring</label>
+        <select id="steps"><option value="64">64 (the clock's VIDEO scene)</option><option value="256" selected>256 (scope-video)</option></select><span></span>
+        <label for="gamma">Gamma</label><input type="range" id="gamma" min="0.6" max="3" step="0.1" value="1.6"><output id="gammaV"></output>
+        <label for="spot">Spot</label><input type="range" id="spot" min="0" max="6" step="0.25" value="1"><output id="spotV"></output>
+        <label for="z">Z input</label>
+        <select id="z"><option value="0">ideal</option><option value="1" selected>scope (HM 412 Z)</option><option value="2">tube (DG7, slow Z amp)</option></select><span></span>
+        <label for="glow">Brightness</label><input type="range" id="glow" min="0.3" max="3" step="0.1" value="1.2"><output id="glowV"></output>
+        <label for="bw">Black and white</label><input type="checkbox" id="bw"><span></span>
+        <label for="invert">Invert</label><input type="checkbox" id="invert"><span></span>
+      </div>
+      <div id="stats"></div>
+    </div>
+  </div>
+</main>
+
+<script src="js/ringvideo.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const tube = $('tube'), tctx = tube.getContext('2d');
+const srcC = $('src'), sctx = srcC.getContext('2d', { willReadFrequently: true });
+const W = tube.width, PX = 512, STEP_NS_256 = 125;
+const work = document.createElement('canvas');
+work.width = work.height = PX;
+const wctx = work.getContext('2d', { willReadFrequently: true });
+const grey = new Uint8Array(PX * PX);
+const video = document.createElement('video');
+video.muted = true; video.loop = true; video.playsInline = true;
+let source = 'test', paused = false, enc = null, map = null, t0 = performance.now();
+
+// Settings and the things made from them
+function opts() {
+  return { rings: +$('rings').value, steps: +$('steps').value, gamma: +$('gamma').value,
+    bw: $('bw').checked, invert: $('invert').checked };
+}
+function rebuild() {
+  const o = opts();
+  for (const id of ['rings', 'gamma', 'spot', 'glow']) $(id + 'V').textContent = $(id).value;
+  enc = RingVideo.makeEncoder({ rings: o.rings, steps: o.steps, px: PX, gamma: o.gamma, bw: o.bw, invert: o.invert });
+  // Each tube pixel: which ring and step lights it, and how bright a lit step looks there. The beam
+  // spends the same time on each step, spread over a piece r dphi long: the light per area goes as R / r.
+  map = new Int32Array(W * W).fill(-1);
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+    const u = (x + 0.5) / W * 2 - 1, v = 1 - (y + 0.5) / W * 2, r = Math.hypot(u, v);
+    if (r >= 1) continue;
+    const i = Math.min(o.rings - 1, Math.floor(r * o.rings));
+    let phi = Math.atan2(v, -u); if (phi < 0) phi += 2 * Math.PI;   // 0 at the left, clockwise over the top
+    const k = Math.min(o.steps - 1, Math.floor(phi / (2 * Math.PI) * o.steps));
+    map[y * W + x] = i * o.steps + k;
+  }
+  if (paused) frame();
+}
+for (const id of ['rings', 'steps', 'gamma', 'bw', 'invert']) $(id).addEventListener('input', rebuild);
+for (const id of ['spot', 'glow', 'z']) $(id).addEventListener('input', () => { for (const k of ['spot', 'glow']) $(k + 'V').textContent = $(k).value; if (paused) frame(); });
+
+// Z input: the beam's brightness follows the step bits through a filter that turns on and off at its
+// own speed (time constants in ns). The beam goes from ring to ring without a break, so it runs on.
+const Z = [ { on: 1, off: 1 }, { on: 40, off: 60 }, { on: 500, off: 1300 } ];
+let lit = new Float32Array(0);
+function zFilter() {
+  const n = enc.rings * enc.steps, z = Z[+$('z').value];
+  const dt = STEP_NS_256 * 256 / enc.steps;    // a ring is always one 32 us orbit
+  const aOn = 1 - Math.exp(-dt / z.on), aOff = 1 - Math.exp(-dt / z.off);
+  if (lit.length !== n) lit = new Float32Array(n);
+  const b = enc.bits;
+  let s = 0;
+  for (let pass = 0; pass < 2; pass++)          // the second pass starts from where the beam ended
+    for (let j = 0; j < n; j++) {
+      const on = (b[j >> 3] >> (j & 7)) & 1;
+      s += (on - s) * (on > s ? aOn : aOff);
+      lit[j] = s;
+    }
+}
+
+// The phosphor: lit steps on their pixels, blurred by the spot, then green.
+const acc = new Float32Array(W * W), tmp = new Float32Array(W * W);
+const out = tctx.createImageData(W, W);
+function boxBlur(a, b, rad) {
+  if (rad < 1) return;
+  const n = 2 * rad + 1;
+  for (let y = 0; y < W; y++) {                 // rows a -> b
+    let s = 0; const o = y * W;
+    for (let x = -rad; x <= rad; x++) s += a[o + Math.min(W - 1, Math.max(0, x))];
+    for (let x = 0; x < W; x++) {
+      b[o + x] = s / n;
+      s += a[o + Math.min(W - 1, x + rad + 1)] - a[o + Math.max(0, x - rad)];
+    }
+  }
+  for (let x = 0; x < W; x++) {                 // columns b -> a
+    let s = 0;
+    for (let y = -rad; y <= rad; y++) s += b[Math.min(W - 1, Math.max(0, y)) * W + x];
+    for (let y = 0; y < W; y++) {
+      a[y * W + x] = s / n;
+      s += b[Math.min(W - 1, y + rad + 1) * W + x] - b[Math.max(0, y - rad) * W + x];
+    }
+  }
+}
+function drawTube() {
+  zFilter();
+  const R = enc.rings, S = enc.steps, glow = +$('glow').value;
+  for (let p = 0; p < W * W; p++) {
+    const j = map[p];
+    if (j < 0) { acc[p] = 0; continue; }
+    const i = (j / S) | 0;
+    acc[p] = lit[j] * R / (i + 0.5);
+  }
+  // spot: about a Gaussian from three box blurs; its width in pixels of this 600 px picture
+  const sigma = +$('spot').value * W / 300;
+  if (sigma > 0) {
+    const rad = Math.max(1, Math.round(Math.sqrt(sigma * sigma * 4 + 1) / 2));
+    for (let k = 0; k < 3; k++) boxBlur(acc, tmp, rad);
+  }
+  const d = out.data;
+  for (let p = 0; p < W * W; p++) {
+    const v = 1 - Math.exp(-acc[p] * glow * 1.6);   // the phosphor saturates
+    const g = Math.pow(v, 1 / 2.2);
+    d[4 * p] = 255 * g * g * 0.35;
+    d[4 * p + 1] = 255 * g;
+    d[4 * p + 2] = 255 * g * g * 0.5;
+    d[4 * p + 3] = 255;
+  }
+  tctx.putImageData(out, 0, 0);
+}
+
+// Sources: a file, the webcam, or a test picture drawn here
+function testPicture(t) {
+  const c = wctx;
+  c.fillStyle = '#000'; c.fillRect(0, 0, PX, PX);
+  c.save(); c.translate(PX / 2, PX / 2); c.rotate(t * 0.3);
+  for (let a = 0; a < 12; a++) {
+    c.fillStyle = a % 2 ? '#fff' : '#444';
+    c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, PX * 0.48, a * Math.PI / 6, (a + 1) * Math.PI / 6); c.fill();
+  }
+  c.restore();
+  c.fillStyle = '#000'; c.beginPath(); c.arc(PX / 2, PX / 2, PX * 0.3, 0, 7); c.fill();
+  const g = c.createLinearGradient(PX * 0.25, 0, PX * 0.75, 0);
+  g.addColorStop(0, '#000'); g.addColorStop(1, '#fff');
+  c.fillStyle = g; c.fillRect(PX * 0.25, PX * 0.56, PX * 0.5, PX * 0.07);
+  c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = `bold ${PX * 0.11}px system-ui, sans-serif`;
+  const d = new Date(Date.now());
+  c.fillText(d.toTimeString().slice(0, 8), PX / 2, PX * 0.5);
+  c.beginPath(); c.arc(PX / 2 + Math.cos(t * 2) * PX * 0.18, PX * 0.38, PX * 0.03, 0, 7); c.fill();
+}
+function grab() {
+  if (source === 'test') testPicture((performance.now() - t0) / 1000);
+  else if (source === 'video') {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw) return false;
+    const s = Math.min(vw, vh);
+    wctx.drawImage(video, (vw - s) / 2, (vh - s) / 2, s, s, 0, 0, PX, PX);
+  }
+  sctx.drawImage(work, 0, 0, srcC.width, srcC.height);
+  const d = wctx.getImageData(0, 0, PX, PX).data;
+  for (let p = 0; p < PX * PX; p++) grey[p] = (d[4 * p] * 77 + d[4 * p + 1] * 150 + d[4 * p + 2] * 29) >> 8;
+  return true;
+}
+
+let frames = 0, ms = 0, statT = performance.now();
+function frame() {
+  const a = performance.now();
+  if (!grab()) return;
+  enc.encode(grey);
+  drawTube();
+  ms += performance.now() - a; frames++;
+  const now = performance.now();
+  if (now - statT > 1000 || paused) {
+    const R = enc.rings, sweep = 2 * R * 32e-3;   // out and back, a ring per 32 us orbit
+    let on = 0; for (const v of enc.bits) { let x = v; while (x) { on += x & 1; x >>= 1; } }
+    $('stats').textContent =
+      `${R} rings x ${enc.steps} steps = ${R * enc.steps} dots per frame, ${(100 * on / (R * enc.steps)).toFixed(0)} % lit\n` +
+      `Each ring is one orbit (32 us): out and back takes ${sweep.toFixed(1)} ms, ${(1000 / sweep).toFixed(0)} Hz on the tube\n` +
+      `${R * enc.steps / 8} bytes per frame, ${(R * enc.steps / 8 * 25 / 1024).toFixed(0)} KiB/s at 25 fps\n` +
+      `Here: ${(ms / Math.max(1, frames)).toFixed(1)} ms per frame on the Mac`;
+    frames = 0; ms = 0; statT = now;
+  }
+}
+function loop() {
+  if (!paused) frame();
+  requestAnimationFrame(loop);
+}
+
+function useVideo(srcObj, url) {
+  video.pause();
+  if (video.srcObject) { for (const t of video.srcObject.getTracks()) t.stop(); video.srcObject = null; }
+  if (srcObj) video.srcObject = srcObj; else video.src = url;
+  source = 'video'; paused = false; $('pause').textContent = 'Pause';
+  video.play().catch(e => alert('Cannot play this: ' + e.message));
+}
+function useFile(f) {
+  if (!f) return;
+  if (f.type.startsWith('image/')) {
+    const img = new Image();
+    img.onload = () => {
+      if (video.srcObject) { for (const t of video.srcObject.getTracks()) t.stop(); video.srcObject = null; }
+      video.pause(); source = 'image'; paused = false; $('pause').textContent = 'Pause';
+      const s = Math.min(img.width, img.height);
+      wctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, PX, PX);
+    };
+    img.src = URL.createObjectURL(f);
+    return;
+  }
+  useVideo(null, URL.createObjectURL(f));
+}
+
+$('file').addEventListener('change', e => useFile(e.target.files[0]));
+const drop = $('drop');
+for (const el of [drop, tube, srcC]) {
+  el.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+  el.addEventListener('dragleave', () => drop.classList.remove('over'));
+  el.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); useFile(e.dataTransfer.files[0]); });
+}
+$('cam').addEventListener('click', async () => {
+  try { useVideo(await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } })); }
+  catch (e) { alert('No webcam: ' + e.message); }
+});
+$('test').addEventListener('click', () => {
+  video.pause(); if (video.srcObject) { for (const t of video.srcObject.getTracks()) t.stop(); video.srcObject = null; }
+  source = 'test'; paused = false; $('pause').textContent = 'Pause';
+});
+$('pause').addEventListener('click', () => {
+  paused = !paused; $('pause').textContent = paused ? 'Play' : 'Pause';
+  if (source === 'video') paused ? video.pause() : video.play();
+});
+
+rebuild();
+loop();
+</script>
+</body>
+</html>
