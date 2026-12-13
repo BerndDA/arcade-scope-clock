@@ -153,6 +153,17 @@ void scope_line(struct scope_dl *dl, float x1, float y1, float x2, float y2)
 	push(dl, mux, sx, sy, (x1 + x2) / 2.0f, (y1 + y2) / 2.0f, 0xFF, 4.0f * hypotf(dx, dy));
 }
 
+void scope_ble_mark(struct scope_dl *dl, float x, float y, float h)
+{
+	float a = h / 2.0f, b = h / 4.0f;
+
+	scope_line(dl, x - b, y + b, x + b, y - b);
+	scope_line(dl, x + b, y - b, x, y - a);
+	scope_line(dl, x, y - a, x, y + a);
+	scope_line(dl, x, y + a, x + b, y + b);
+	scope_line(dl, x + b, y + b, x - b, y - b);
+}
+
 /* ---- Font ---------------------------------------------------------------- */
 
 struct glyph_op {

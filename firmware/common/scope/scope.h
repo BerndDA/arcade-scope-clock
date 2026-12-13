@@ -101,6 +101,9 @@ void scope_orbit_shape(const struct scope_dl *dl, const struct scope_orbit *o, f
 void scope_ellipse(struct scope_dl *dl, float cx, float cy, float rx, float ry, uint8_t mask);
 void scope_circle(struct scope_dl *dl, float cx, float cy, float r, uint8_t mask);
 void scope_line(struct scope_dl *dl, float x1, float y1, float x2, float y2);
+/* The Bluetooth rune, h high, centred on x, y: five lines (the controller
+ * shows it while the gamepad is connected) */
+void scope_ble_mark(struct scope_dl *dl, float x, float y, float h);
 /* UTF-8 text, centred on x, y; h is the cap height */
 void scope_text(struct scope_dl *dl, const char *s, float x, float y, float h);
 float scope_text_width(const char *s, float h);

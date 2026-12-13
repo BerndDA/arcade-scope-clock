@@ -188,6 +188,35 @@ static void drift(float *ox, float *oy)
 	*oy = 0.03f * sinf((float)(ms % 823097u) * (two_pi / 823097.0f) + 1.0f);   /* 2 pi 131 s */
 }
 
+/* The Bluetooth rune while the pad is connected. Against burn-in it travels
+ * round the edge, one lap an hour (6 degrees a minute: too slow to see it
+ * move), anticlockwise from just left of 12 o'clock, where it starts after
+ * a restart. On the tube at 1.17 of the 1.3 edge; on a scope (the 1.3 edge
+ * falls past its ±1) along the square's border at 0.93. */
+#define BLE_LAP_MS 3600000u
+
+static void ble_mark(struct scope_dl *dl)
+{
+	float u = (float)(time_us_64() / 1000 % BLE_LAP_MS) / (float)BLE_LAP_MS;   /* 0..1 of the lap */
+
+	if (settings.round) {
+		float a = 1.8326f + u * 6.2831853f;   /* from 105 degrees */
+		scope_ble_mark(dl, 1.17f * cosf(a), 1.17f * sinf(a), 0.1f);
+		return;
+	}
+	/* The square: 4 sides, anticlockwise from the top, a little left of its middle */
+	const float e = 0.93f;
+	float p = fmodf(u * 4.0f + 0.66f, 4.0f), t = p - floorf(p);
+	float x, y;
+	switch ((int)p) {
+	case 0: x = e - 2.0f * e * t; y = e; break;     /* top, right to left */
+	case 1: x = -e; y = e - 2.0f * e * t; break;    /* left, down */
+	case 2: x = -e + 2.0f * e * t; y = -e; break;   /* bottom, to the right */
+	default: x = e; y = -e + 2.0f * e * t; break;   /* right, up */
+	}
+	scope_ble_mark(dl, x, y, 0.1f);
+}
+
 /* Game input from the serial keys: a terminal sends no key-up, so each key
  * holds for a moment (auto-repeat keeps it held) */
 #define KEY_HOLD_MS 150
@@ -583,6 +612,7 @@ int main(void)
 		else if (scene == SCENE_KIWI) kiwi_draw(dl);
 		else tunes_draw(dl, dt);
 		if (!menu_open && pad_picture_due()) pad_picture_take(dl);   /* the pad's card */
+		if (pad.connected && scene != SCENE_TEST) ble_mark(dl);   /* after the snapshot: not on the card */
 		last_n = dl->n;
 		last_orbits = scope_dl_orbits(dl);
 		beam_frame_publish(dl);
