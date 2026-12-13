@@ -28,7 +28,7 @@ A clock drawn on an oscilloscope (XY mode) or a DG7-32 CRT by an analog circle g
 - **C64 emulator** (`firmware/common/c64/`): one copy for the SID player, the controller, the simulator and the ESP32 XY game. Keep it free of platform code. After a change, run its `make test` and rebuild `simulator/js/c64-wasm.js` (`make` in `simulator/wasm`).
 - **Sound driver** (`firmware/common/sound/`): the clock's own sounds in C; the simulator runs it from `simulator/js/c64-wasm.js`. Float only. After a change, rebuild the WASM and run `make check` there (compares with the former JS driver from git).
 - **Picture code** (`firmware/common/scope/`): the clock's scenes are written in C there, not in the simulator's JS; the simulator runs them as WASM (`make` in `simulator/wasm`, files checked in). Float only, no double (`make check` enforces it). `simulator/tools/port-check.js` (run by `make check`) compares it with the former JS from git; for a deliberate change in behaviour the comparison will report it, say so in the README there. The ESP32 XY game uses it too (`make preview` there shows its pictures).
-- **Gamepad (ODROID-GO):** the display stays off. Drawing on it from the Arduino loop made the BLE link sluggish and drop. Keep the +9 dBm TX power. A screen version is in the git stash, to retry only with its own task or in ESP-IDF.
+- **Gamepad (ODROID-GO):** the display shows only the cards the clock sends at a scene change, drawn by their own low-priority task. No live picture, and no drawing from the Arduino loop: that made the BLE link sluggish and drop (the old button test is in the git stash). Keep the +9 dBm TX power.
 
 ## Tools on this Mac
 

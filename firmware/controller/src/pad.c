@@ -13,6 +13,14 @@
  * Everything here runs in the CYW43 driver's background interrupt on core 0
  * (BTstack's run loop). It only sets the state and queues log lines; the
  * main loop prints them (pad_poll), so a printf can't block the radio.
+ *
+ * The card for the pad's screen (pad_card_*): once the HID service runs,
+ * look for the pad's card characteristic (firmware/odroid-go-gamepad, same
+ * UUID); a pad without it (an older firmware) just gets no cards. A card
+ * goes out in chunks of the ATT MTU less 4 bytes, written without response
+ * as fast as BTstack can take them, each with a header byte: 0x80 the first,
+ * 0x40 the last. A new card restarts the transfer; after a reconnect the
+ * latest card is sent again.
  */
 #include "pad.h"
 
@@ -48,6 +56,16 @@ static void *tlv_ctx;
 static int connect_tries;
 
 static volatile struct pad_state cur;
+
+/* The card: 5c0c1a01-7d1e-4b8a-9f3e-0d6a5c0c1a00 */
+static const uint8_t CARD_UUID[16] = {0x5c, 0x0c, 0x1a, 0x01, 0x7d, 0x1e, 0x4b, 0x8a,
+                                      0x9f, 0x3e, 0x0d, 0x6a, 0x5c, 0x0c, 0x1a, 0x00};
+static char card[PAD_CARD_MAX], card_next[PAD_CARD_MAX];   /* card: being sent (BTstack's); card_next: being built (main loop's) */
+static uint16_t card_len, card_pos, card_next_len, card_handle;
+static bool card_dirty, card_waiting, card_found;
+static int card_tries;
+static btstack_timer_source_t card_timer;
+static btstack_context_callback_registration_t card_cb;
 static volatile bool log_reports;
 
 /* ---- Log lines for the main loop */
@@ -156,6 +174,93 @@ static bool adv_has_name(const uint8_t *packet)
 	return false;
 }
 
+/* ---- The card */
+static void card_kick(void);
+
+static void card_can_write(void *ctx)
+{
+	(void)ctx;
+	card_waiting = false;
+	if (state != READY || !card_handle || !card_dirty) return;
+	uint16_t mtu = ATT_DEFAULT_MTU;
+	gatt_client_get_mtu(con, &mtu);
+	uint8_t chunk[256];
+	uint16_t n = (uint16_t)(mtu - 4);   /* the ATT header (3) and ours (1) */
+	if (n > sizeof chunk - 1) n = sizeof chunk - 1;
+	if (n > card_len - card_pos) n = (uint16_t)(card_len - card_pos);
+	chunk[0] = (uint8_t)((card_pos == 0 ? 0x80 : 0) | (card_pos + n == card_len ? 0x40 : 0));
+	memcpy(chunk + 1, card + card_pos, n);
+	if (gatt_client_write_value_of_characteristic_without_response(con, card_handle, (uint16_t)(n + 1), chunk) == ERROR_CODE_SUCCESS) {
+		card_pos = (uint16_t)(card_pos + n);
+		if (card_pos >= card_len) {
+			card_dirty = false;
+			return;
+		}
+	}
+	card_kick();
+}
+
+static void card_kick(void)
+{
+	if (state != READY || !card_handle || !card_dirty || card_waiting) return;
+	card_waiting = true;   /* first: the callback may come at once */
+	card_cb.callback = card_can_write;
+	if (gatt_client_request_to_write_without_response(&card_cb, con) != ERROR_CODE_SUCCESS) card_waiting = false;
+}
+
+static void card_discover(btstack_timer_source_t *ts);
+
+static void card_gatt_event(uint8_t packet_type, uint16_t channel, uint8_t *packet, uint16_t size)
+{
+	(void)packet_type;
+	(void)channel;
+	(void)size;
+	switch (hci_event_packet_get_type(packet)) {
+	case GATT_EVENT_CHARACTERISTIC_QUERY_RESULT: {
+		gatt_client_characteristic_t c;
+		gatt_event_characteristic_query_result_get_characteristic(packet, &c);
+		card_handle = c.value_handle;
+		break;
+	}
+	case GATT_EVENT_QUERY_COMPLETE: {
+		uint16_t mtu = ATT_DEFAULT_MTU;
+		gatt_client_get_mtu(con, &mtu);
+		if (card_handle) note("screen found (MTU %u)", mtu);
+		else note("no screen on the pad (no card service)");
+		card_found = true;
+		card_kick();
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+/* After the HID service is up: the GATT client may still be busy, so retry */
+static void card_discover(btstack_timer_source_t *ts)
+{
+	(void)ts;
+	if (state != READY || card_found) return;
+	if (gatt_client_discover_characteristics_for_handle_range_by_uuid128(card_gatt_event, con, 1, 0xffff, CARD_UUID) == ERROR_CODE_SUCCESS)
+		return;
+	if (++card_tries > 20) return;
+	btstack_run_loop_set_timer(&card_timer, 250);
+	btstack_run_loop_add_timer(&card_timer);
+}
+
+static void card_connected(void)
+{
+	card_handle = 0;
+	card_found = card_waiting = false;
+	card_tries = 0;
+	card_pos = 0;
+	card_dirty = card_len > 0;
+	btstack_run_loop_remove_timer(&card_timer);
+	btstack_run_loop_set_timer_handler(&card_timer, card_discover);
+	btstack_run_loop_set_timer(&card_timer, 100);
+	btstack_run_loop_add_timer(&card_timer);
+}
+
 static void hid_event(uint8_t packet_type, uint16_t channel, uint8_t *packet, uint16_t size)
 {
 	(void)packet_type;
@@ -183,6 +288,7 @@ static void hid_event(uint8_t packet_type, uint16_t channel, uint8_t *packet, ui
 		struct pad_state s = {true, false, false, false, false, 0};
 		cur = s;
 		note("connected");
+		card_connected();
 		break;
 	}
 	case GATTSERVICE_SUBEVENT_HID_REPORT:
@@ -242,6 +348,9 @@ static void hci_event(uint8_t packet_type, uint16_t channel, uint8_t *packet, ui
 	case HCI_EVENT_DISCONNECTION_COMPLETE: {
 		uint8_t reason = hci_event_disconnection_complete_get_reason(packet);
 		con = HCI_CON_HANDLE_INVALID;
+		card_handle = 0;
+		card_waiting = false;
+		btstack_run_loop_remove_timer(&card_timer);
 		struct pad_state s = {0};
 		cur = s;
 		if (state == SCANNING || state == W4_WORKING) break;
@@ -347,5 +456,42 @@ void pad_forget(void)
 	state = SCANNING;   /* the disconnect event then leaves it alone */
 	btstack_run_loop_remove_timer(&timer);
 	start_scan();
+	cyw43_thread_exit();
+}
+
+/* ---- The card, built by the main loop */
+void pad_card_begin(void)
+{
+	card_next_len = 0;
+}
+
+void pad_card_line(char tag, const char *fmt, ...)
+{
+	if (card_next_len + 3 > PAD_CARD_MAX) return;
+	char *p = card_next + card_next_len;
+	size_t room = PAD_CARD_MAX - card_next_len;
+	*p = tag;
+	va_list ap;
+	va_start(ap, fmt);
+	int n = vsnprintf(p + 1, room - 1, fmt, ap);
+	va_end(ap);
+	if (n < 0) return;
+	if ((size_t)n > room - 3) n = (int)(room - 3);   /* cut: room for the newline */
+	for (int i = 1; i <= n; i++)
+		if (p[i] == '\n') p[i] = ' ';
+	p[n + 1] = '\n';
+	card_next_len = (uint16_t)(card_next_len + n + 2);
+}
+
+void pad_card_send(void)
+{
+	/* The same again: nothing. card is written only here, so it can be compared unlocked */
+	if (card_next_len == card_len && !memcmp(card, card_next, card_len)) return;
+	cyw43_thread_enter();
+	memcpy(card, card_next, card_next_len);
+	card_len = card_next_len;
+	card_pos = 0;
+	card_dirty = card_len > 0;
+	card_kick();
 	cyw43_thread_exit();
 }

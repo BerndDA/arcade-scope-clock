@@ -36,6 +36,7 @@
 #include "lwip/tcp.h"
 #include "pico/cyw43_arch.h"
 #include "pico/stdlib.h"
+#include "pad.h"
 #include "settings.h"
 #include "timesync.h"
 
@@ -633,8 +634,31 @@ void radio_draw(struct scope_dl *dl, float dt)
 	scope_scene_radio(dl, &r, dt);
 }
 
+/* The pad's screen (pad.h): the station and what plays. Built every frame;
+ * pad_card_send sends it only when it changed. */
+static void card(void)
+{
+	int idx = station >= 0 ? station : scene_station();
+	char t[sizeof title];
+
+	cyw43_arch_lwip_begin();
+	snprintf(t, sizeof t, "%s", title);
+	cyw43_arch_lwip_end();
+	pad_card_begin();
+	pad_card_line('K', "WEB RADIO   %d of %d", idx + 1, NSTATIONS);
+	pad_card_line('T', "%s", st != OFF && station < 0 ? host : stations[idx].name);
+	if (paused) pad_card_line('S', "Stopped");
+	else if (strcmp(timesync_state(), "CONNECTED")) pad_card_line('S', "No Wi-Fi yet (%s)", timesync_state());
+	if (t[0] && !paused) pad_card_line('X', "%s", t);
+	pad_card_line('H', "LEFT / RIGHT: the station   A: stop or play");
+	pad_card_line('H', "START: next scene   MENU or SELECT: the menu");
+	pad_card_send();
+}
+
 void radio_poll(void)
 {
+	if (in_scene) card();
+
 	uint32_t now = ms_now();
 
 	/* The scene plays its station whenever it can: at the start, after Wi-Fi came, after a change */

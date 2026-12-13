@@ -15,6 +15,7 @@
 
 #include "c64.h"
 #include "hardware/flash.h"
+#include "pad.h"
 #include "pico/rand.h"
 #include "pico/stdlib.h"
 #include "sid_bus.h"
@@ -118,6 +119,29 @@ static void play_period(void)
 	period_us = (uint32_t)((uint64_t)period * 1000000 / clock_hz);   /* a tune may change its speed */
 }
 
+/* The pad's screen: the tune, its song, where it is in the list (pad.h) */
+static void card(bool ok)
+{
+	static const char *const chip[] = {"", "6581", "8580", "6581 or 8580"};
+	static const char *const video[] = {"", "PAL", "NTSC", "PAL or NTSC"};
+
+	pad_card_begin();
+	pad_card_line('K', "SID TUNES   %d of %d", cur + 1, ntunes);
+	pad_card_line('T', "%s", tune.name[0] ? tune.name : "?");
+	if (!ok) {
+		pad_card_line('S', "Won't play: %s", err);
+	} else {
+		pad_card_line('S', "%s", tune.author[0] ? tune.author : "?");
+		if (tune.released[0]) pad_card_line('L', "Released\t%s", tune.released);
+		pad_card_line('L', "Song\t%d of %d", cur_song, tune.songs);
+		const char *c = chip[(tune.flags >> 4) & 3], *v = video[(tune.flags >> 2) & 3];
+		if (*c || *v) pad_card_line('L', "Made for\t%s%s%s", c, *c && *v ? ", " : "", v);
+	}
+	pad_card_line('H', "LEFT / RIGHT: the tune   %s", tune.songs > 1 ? "A: the next song" : "");
+	pad_card_line('H', "START: next scene   MENU or SELECT: the menu");
+	pad_card_send();
+}
+
 /* Load tune i and start song (0: its start song); false with err set */
 static bool start(int i, int song)
 {
@@ -131,13 +155,15 @@ static bool start(int i, int song)
 		snprintf(err, sizeof err, "%s", sid_strerror(r));
 		snprintf(tune.name, sizeof tune.name, "%s", e->file);
 		printf("tune %d/%d: %s: %s\n", cur + 1, ntunes, e->file, err);
+		card(false);
 		return false;
 	}
+	cur_song = song ? song : tune.start_song;
+	card(true);   /* first, while the tune is silent: the pad draws it before the music starts */
 	c64_reset();
 	sid_bus_flush();
 	viewer_sid_reset();
 	c64_load(tune.load, file + tune.data_offset, tune.data_len);
-	cur_song = song ? song : tune.start_song;
 	sid_env_reset(&env);
 	nvol = 0;
 	vol_start = 0;
@@ -163,6 +189,11 @@ void tunes_enter(void)
 	find_bank();
 	if (!ntunes) {
 		printf("tunes: none in the flash (make tunes)\n");
+		pad_card_begin();
+		pad_card_line('K', "SID TUNES");
+		pad_card_line('T', "No tunes in the flash");
+		pad_card_line('X', "make tunes in firmware/controller loads the .sid files in tunes/.");
+		pad_card_send();
 		return;
 	}
 	/* Shuffled (Fisher-Yates): left and right step through this order, so

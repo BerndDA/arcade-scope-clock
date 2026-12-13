@@ -58,6 +58,76 @@ static void save_later(void)
 	save_at = ms_now() + SAVE_DELAY_MS;
 }
 
+/* The pad's screen: what the scene is and how to play it (pad.h). SID TUNES
+ * and WEB RADIO send their own, with the tune or the station. */
+static void scene_card(enum scene s, bool attract)
+{
+	static const char *const wday[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+	static const char *const month[] = {"January", "February", "March", "April", "May", "June", "July",
+	                                    "August", "September", "October", "November", "December"};
+	const char *nav = "START: next scene   MENU or SELECT: the menu";
+
+	if (s == SCENE_TUNES || s == SCENE_RADIO) return;
+	pad_card_begin();
+	switch (s) {
+	case SCENE_TEST:
+		pad_card_line('K', "SETUP");
+		pad_card_line('T', "Test pattern");
+		pad_card_line('X', "For setting up the scope or the tube: size, centre, focus and the circle's phase.");
+		break;
+	case SCENE_DIGITAL:
+	case SCENE_ANALOG: {
+		struct scope_time t;
+		clock_now(&t);
+		pad_card_line('K', "CLOCK");
+		pad_card_line('T', s == SCENE_DIGITAL ? "Digital clock" : "Analog clock");
+		if (t.set) pad_card_line('S', "%s, %d %s %d", wday[t.wday % 7], t.day, month[(t.month + 11) % 12], t.year);
+		else pad_card_line('S', "The time isn't known yet");
+		pad_card_line('L', "Wi-Fi\t%s%s%s", settings.ssid[0] ? settings.ssid : "none (@wifi)", settings.ssid[0] ? ", " : "",
+		              settings.ssid[0] ? timesync_state() : "");
+		pad_card_line('L', "Hours\t%s", settings.h12 ? "12" : "24");
+		break;
+	}
+	case SCENE_CORE_GUARD:
+		pad_card_line('K', "GAME");
+		pad_card_line('T', "CORE GUARD");
+		pad_card_line('X', "A turret circles the core and shoots the rocks that fall in. Eight shield segments protect the core.");
+		pad_card_line('H', "LEFT / RIGHT: circle the core   A or B: fire");
+		break;
+	case SCENE_RUNNER:
+		pad_card_line('K', "GAME");
+		pad_card_line('T', "BEAM RUNNER");
+		pad_card_line('X', "Run, jump, stomp the sparks, grab the rings and reach the spinning exit.");
+		pad_card_line('H', "LEFT / RIGHT: run   A, B or UP: jump (hold it: higher)");
+		break;
+	case SCENE_RING_DIVER:
+		pad_card_line('K', "GAME");
+		pad_card_line('T', "RING DIVER");
+		pad_card_line('X', "A flight through a tunnel of rings: turn to the gap in each gate.");
+		pad_card_line('H', "LEFT / RIGHT: turn in the tunnel");
+		break;
+	case SCENE_COMICS:
+		pad_card_line('K', "COMICS");
+		pad_card_line('T', "xkcd on the scope");
+		if (comic_count()) pad_card_line('L', "Comics\t%d", comic_count());
+		else pad_card_line('X', "No comics in the flash: make comics.");
+		pad_card_line('S', "by Randall Munroe, xkcd.com (CC BY-NC 2.5)");
+		pad_card_line('H', "LEFT / RIGHT: the comic   A: the next page");
+		break;
+	case SCENE_KIWI:
+		pad_card_line('K', "ORACLE");
+		pad_card_line('T', "KIWI DES SCHICKSALS");
+		pad_card_line('X', "Ask the kiwi a question, then press A: it spins its seeds and answers.");
+		pad_card_line('H', "A: ask the kiwi");
+		break;
+	default:
+		break;
+	}
+	if (s >= SCENE_CORE_GUARD && s <= SCENE_RING_DIVER && attract) pad_card_line('H', "A: start (it plays itself until then)");
+	pad_card_line('H', "%s", nav);
+	pad_card_send();
+}
+
 /* A new scene; a game starts in attract mode (it plays itself until fire),
  * or at once when picked in the menu. The scene comes back after a restart
  * (not the test pattern). */
@@ -82,6 +152,7 @@ static void set_scene(enum scene s, bool attract)
 	else if (s == SCENE_COMICS) comic_reset();
 	else if (s == SCENE_KIWI) kiwi_reset(attract);
 	printf("scene: %s\n", scene_names[s]);
+	scene_card(s, attract);
 	if (s != SCENE_TEST && settings.scene != s) {
 		settings.scene = (uint8_t)s;
 		save_later();

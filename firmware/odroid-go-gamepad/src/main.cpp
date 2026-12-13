@@ -8,26 +8,86 @@
 // In a browser that is buttons[0..5] and axes[0..1]: the games use axis 0 for left/right and
 // buttons 0/1 (A/B) to fire.
 //
-// The blue LED blinks while it waits for a connection and stays on when connected. The display
-// stays dark (backlight off) and the speaker silent, to save the battery.
+// The blue LED blinks while it waits for a connection and stays on when connected. The speaker
+// stays silent.
+//
+// The display (screen.cpp) shows a card the clock writes to the pad when its scene changes (the
+// SID tune, the game, the clock face): a service of its own, "Scope Clock Card". Drawn once by a
+// task below the loop's priority; the backlight goes out 30 s later, Volume lights it again.
 
 #include <Arduino.h>
 #include <BleGamepad.h>
 #include <NimBLEDevice.h>
 #include <esp_wifi.h>
+#include "screen.h"
 
 // ODROID-GO pins (Hardkernel's odroid-go library). The buttons pull low when pressed; the d-pad is
 // two resistor ladders on ADC inputs.
 constexpr int PIN_A = 32, PIN_B = 33, PIN_SELECT = 27, PIN_START = 39, PIN_MENU = 13, PIN_VOLUME = 0;
 constexpr int PIN_JOY_X = 34, PIN_JOY_Y = 35;
-constexpr int PIN_LED = 2, PIN_BACKLIGHT = 14, PIN_SPEAKER = 25, PIN_SPEAKER_EN = 26;
+constexpr int PIN_LED = 2, PIN_SPEAKER = 25, PIN_SPEAKER_EN = 26;
 constexpr int PIN_BATTERY = 36;              // through a 2:1 divider
 
 constexpr int AXIS_MIN = 0, AXIS_MAX = 32767, AXIS_MID = 16384;
 
+// The card service: the clock writes a card in chunks (write without response), each with a header
+// byte: 0x80 the first chunk, 0x40 the last. The card's text format is in screen.cpp. The UUIDs
+// are the controller's too (firmware/controller/src/pad.c).
+static const char *CARD_SERVICE = "5c0c1a00-7d1e-4b8a-9f3e-0d6a5c0c1a00";
+static const char *CARD_CHAR = "5c0c1a01-7d1e-4b8a-9f3e-0d6a5c0c1a00";
+constexpr size_t CARD_MAX = 1024;
+
+class CardWrites : public NimBLECharacteristicCallbacks {
+  char buf[CARD_MAX];
+  size_t len = 0;
+  bool open = false;
+
+  // NimBLE's host task (core 0): only collects the chunks; screen.cpp's task draws
+  void onWrite(NimBLECharacteristic *c, NimBLEConnInfo &) override {
+    const NimBLEAttValue v = c->getValue();
+    if (v.size() < 1) return;
+    const uint8_t head = v[0];
+    if (head & 0x80) { len = 0; open = true; }
+    if (!open) return;                       // a chunk without its start
+    size_t n = v.size() - 1;
+    if (len + n > CARD_MAX) n = CARD_MAX - len;
+    memcpy(buf + len, v.data() + 1, n);
+    len += n;
+    if (head & 0x40) {
+      open = false;
+      screenCard(buf, len);
+    }
+  }
+};
+
+// The library's server with the card service added before it starts advertising
+class ClockPad : public BleGamepad {
+public:
+  using BleGamepad::BleGamepad;
+
+protected:
+  void onStarted(NimBLEServer *server) override {
+    NimBLEService *svc = server->createService(CARD_SERVICE);
+    NimBLECharacteristic *c = svc->createCharacteristic(CARD_CHAR, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR);
+    c->setCallbacks(new CardWrites());
+  }
+};
+
 // short name: flags, appearance, name and the HID service UUID must fit the 31-byte advertisement,
 // or the UUID is dropped and macOS doesn't list it as a gamepad
-BleGamepad pad("Scope Clock Pad", "ODROID-GO", 100);
+ClockPad pad("Scope Clock Pad", "ODROID-GO", 100);
+
+static const char CARD_WAITING[] =
+    "KSCOPE CLOCK PAD\n"
+    "TWaiting for the clock\n"
+    "XThe clock finds the pad by itself once it runs. On a Mac: System Settings > Bluetooth, "
+    "\"Scope Clock Pad\".\n"
+    "HVOLUME: screen on\n";
+static const char CARD_CONNECTED[] =
+    "KSCOPE CLOCK PAD\n"
+    "TConnected\n"
+    "XThe clock shows what it plays here when its scene changes.\n"
+    "HVOLUME: screen on\n";
 
 struct Input {
   int8_t x = 0, y = 0;                       // -1, 0, 1: left/up is -1
@@ -132,8 +192,6 @@ void send(const Input &in) {
 
 void setup() {
   Serial.begin(115200);
-  pinMode(PIN_BACKLIGHT, OUTPUT);
-  digitalWrite(PIN_BACKLIGHT, LOW);          // display dark: it isn't initialised anyway
   pinMode(PIN_SPEAKER, OUTPUT);
   digitalWrite(PIN_SPEAKER, LOW);
   pinMode(PIN_SPEAKER_EN, OUTPUT);
@@ -153,6 +211,9 @@ void setup() {
   cfg.setWhichAxes(true, true, false, false, false, false, false, false);   // X and Y only
   cfg.setAxesMin(AXIS_MIN);
   cfg.setAxesMax(AXIS_MAX);
+  screenBegin();
+  screenBattery(batteryPercent());
+  screenLocal(CARD_WAITING);
   pad.begin(&cfg);
   NimBLEDevice::setPower(9);                 // +9 dBm, the ESP32's maximum
   wifi_mode_t mode;
@@ -177,6 +238,7 @@ void loop() {
     last = Input();
     if (connected) send(last);               // start from a neutral state
     if (connected) tuneConnection(true);
+    screenLocal(connected ? CARD_CONNECTED : CARD_WAITING);   // the clock's card follows
     lastTune = now;
   }
   if (connected && now - lastTune >= 500) {
@@ -185,6 +247,7 @@ void loop() {
   }
 
   Input in = readInput(now);                 // always, so the filters stay current
+  if (in.buttons & ~last.buttons & (1 << 5)) screenWake();   // Volume: the games don't use it
   if (connected) {
     if (in != last) {
       send(in);
@@ -192,7 +255,9 @@ void loop() {
     }
     if (now - lastBattery > 30000) {
       lastBattery = now;
-      pad.setBatteryLevel(batteryPercent());
+      const uint8_t pct = batteryPercent();
+      pad.setBatteryLevel(pct);
+      screenBattery(pct);
     }
   }
   delay(1);                                  // 1 kHz polling

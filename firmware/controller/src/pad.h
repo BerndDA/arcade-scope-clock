@@ -26,3 +26,13 @@ struct pad_state pad_get(void);
 void pad_set_log(bool on);
 /* Forget the stored pad (and its pairing) and search again */
 void pad_forget(void);
+
+/* A card for the pad's screen (firmware/odroid-go-gamepad/src/screen.cpp has
+ * the format): begin, the lines, send. Each line is a tag and its text:
+ *   K header   T title   S subtitle   L label\tvalue   X paragraph   H hint
+ * UTF-8. The card goes out at once if a pad with a screen is connected, or
+ * when one connects; the same card twice is sent once. Main loop only. */
+#define PAD_CARD_MAX 1024
+void pad_card_begin(void);
+void pad_card_line(char tag, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+void pad_card_send(void);

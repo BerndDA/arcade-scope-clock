@@ -57,7 +57,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [src/selfcheck.c](src/selfcheck.c) | Records GP2..GP19 with PIO1 and compares with what was sent |
 | [src/timesync.c](src/timesync.c), [timesync.h](src/timesync.h) | Wi-Fi, NTP and the clock |
 | [src/settings.c](src/settings.c), [settings.h](src/settings.h) | The Wi-Fi network and the time zone in the flash |
-| [src/pad.c](src/pad.c), [pad.h](src/pad.h) | The gamepad: search, pairing, HID over GATT (BTstack) |
+| [src/pad.c](src/pad.c), [pad.h](src/pad.h) | The gamepad: search, pairing, HID over GATT (BTstack), the cards for its screen |
 | [src/btstack_config.h](src/btstack_config.h), [src/clock_gatt.gatt](src/clock_gatt.gatt) | BTstack's settings (LE only) and the clock's own small GATT database |
 | [src/tunes.c](src/tunes.c), [tunes.h](src/tunes.h) | SID TUNES: the tunes in the flash, the C64 emulator's play calls, the Sound scene's input |
 | [src/digi_play.c](src/digi_play.c), [digi_play.h](src/digi_play.h), [src/digi_clip.S](src/digi_clip.S), [digi/clip.raw](digi/clip.raw) | `@digi`: the test clip for sampled sound on the SID, played from the flash |
@@ -205,6 +205,7 @@ The ODROID-GO gamepad ([../odroid-go-gamepad](../odroid-go-gamepad/README.md)) i
 - **Timing:** the Pico asks for a connection interval of 7.5 to 15 ms, latency 0 and a 4 s supervision timeout; the log shows what the link got (`link 7.50 ms, latency 0`) at the connection and after every change. With BTstack's default (10 to 30 ms, latency 4) the pad asks for 30 to 45 ms, its fix meant for macOS ([../odroid-go-gamepad](../odroid-go-gamepad/README.md)).
 - **Again:** the pad's address is stored (BTstack's TLV, only when it changed: every flash write darkens the beam for a moment). After a restart or a lost link the Pico connects to it directly, twice, then searches again. If the pad lost its bond (reflashed), the Pico drops its own and pairs anew.
 - `@forgetpad` drops the bond and searches.
+- **The pad's screen:** when the scene changes, the Pico writes a card to the pad: what the scene is and how to play it. SID TUNES sends one for every tune and song (title, author, released, song, chip), WEB RADIO one for the station and each new title. `pad_card_begin()`, `pad_card_line()`, `pad_card_send()` in [src/pad.c](src/pad.c) build it; the format is in [../odroid-go-gamepad/src/screen.cpp](../odroid-go-gamepad/src/screen.cpp). After the HID service is up, the Pico looks for the pad's card characteristic (`screen found (MTU 255)` in the log; a pad without it gets no cards). The card goes out as writes without response in chunks of the MTU; the same card twice is sent once, and after a reconnect the latest is sent again. Sending only queues it for BTstack, so the scene starts at once; the pad draws in a task of its own.
 - The report is 6 bytes after the report ID: buttons, X and Y (0, 16384 or 32767), and a hat byte. The buttons are A `0x01`, B `0x02`, Select `0x04`, Start `0x08`, Menu `0x10`, Volume `0x20`.
 
 ## LED
