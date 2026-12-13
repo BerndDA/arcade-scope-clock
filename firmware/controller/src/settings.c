@@ -11,7 +11,7 @@
 #include "pico/flash.h"
 
 #define MAGIC   0x53434C4Bu   /* "SCLK" */
-#define VERSION 5
+#define VERSION 6
 /* The sector below BTstack's two (its pairing keys), which sit below the
  * last sector: that one stays free for erratum RP2350-E10 (a UF2 copied onto
  * the drive may write there). */
@@ -33,7 +33,8 @@ static const size_t version_size[] = {
 	offsetof(struct settings, round),   /* 2: + scene, 12 hours, drift */
 	offsetof(struct settings, station), /* 3: + the screen */
 	offsetof(struct settings, sid8580), /* 4: + the radio's station */
-	sizeof(struct settings),            /* 5: + the SID chip */
+	offsetof(struct settings, sid_auto), /* 5: + the SID chip */
+	sizeof(struct settings),            /* 6: + its AUTO */
 };
 _Static_assert(sizeof version_size / sizeof version_size[0] == VERSION + 1, "a size for every version");
 

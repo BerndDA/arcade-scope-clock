@@ -3,6 +3,9 @@
  * the main loop works 25 ms ahead and queues each write with its due time;
  * the bus's alarm sends it at its moment (sid_bus.c). The source's samples
  * are resampled to the write rate by linear interpolation.
+ *
+ * The DAC mode uses the same encoder, with 256 even levels as its "chip":
+ * noise shaping works as on the SID.
  */
 #include "digi_play.h"
 
@@ -11,6 +14,7 @@
 #include <string.h>
 
 #include "pico/stdlib.h"
+#include "settings.h"
 #include "sid_bus.h"
 #include "sound.h"
 #include "viewer.h"
@@ -21,8 +25,9 @@
 #define BEHIND_US 10000   /* further behind (a slow frame): skip ahead */
 #define SRC_MAX   512     /* source samples fetched at a time */
 
-static bool on;
-static struct digi enc;
+static bool on, dac;
+static struct digi enc, venc;   /* venc: the viewer's, in the DAC mode */
+static struct digi_chip dac_chip;
 static digi_source src;
 static void (*stop_cb)(void);
 static uint32_t rate, t0, i;   /* writes since t0 */
@@ -37,10 +42,13 @@ static bool s_end;
 
 bool digi_playing(void) { return on; }
 
+static void bus(uint8_t reg, uint8_t val) { sid_bus_queue(wdue, reg, val); }
+static void view(uint8_t reg, uint8_t val) { viewer_sid(wdue, reg, val, PAL_HZ); }
+
 static void write(uint8_t reg, uint8_t val)
 {
-	sid_bus_queue(wdue, reg, val);
-	viewer_sid(wdue, reg, val, PAL_HZ);
+	bus(reg, val);
+	view(reg, val);
 }
 
 static uint32_t due_of(uint32_t k) { return t0 + (uint32_t)((uint64_t)k * 1000000u / rate); }
@@ -49,7 +57,7 @@ void digi_stop(void)
 {
 	if (!on) return;
 	on = false;
-	sid_bus_flush();   /* due times never go back: the sounds start from an empty queue */
+	sid_bus_flush();   /* due times never go back: the sounds start from an empty queue; out of the DAC mode */
 	viewer_sid_reset();
 	sound_resume();
 	void (*cb)(void) = stop_cb;
@@ -62,7 +70,12 @@ bool digi_opts_parse(struct digi_opts *o, const char *args)
 	char buf[48];
 	int khz = 32, order = -1;
 
-	o->chip = &digi_sim6581;
+	o->chip = settings.sid8580 ? &digi_sim8580 : &digi_sim6581;
+#ifdef SID_BUS_PARALLEL
+	o->dac = true;   /* the SIDKick: its DAC by default, far less noise ("sid" for the SID's digis) */
+#else
+	o->dac = false;
+#endif
 	strncpy(buf, args, sizeof buf - 1);
 	buf[sizeof buf - 1] = 0;
 	for (char *t = strtok(buf, " "); t; t = strtok(NULL, " ")) {
@@ -70,11 +83,20 @@ bool digi_opts_parse(struct digi_opts *o, const char *args)
 		else if (!strcmp(t, "8580")) o->chip = &digi_sim8580;
 		else if (t[0] == 's' && t[1] >= '0' && t[1] <= '2' && !t[2]) order = t[1] - '0';
 		else if (!strcmp(t, "16") || !strcmp(t, "22") || !strcmp(t, "32")) khz = atoi(t);
+#ifdef SID_BUS_PARALLEL
+		else if (!strcmp(t, "dac")) o->dac = true;
+		else if (!strcmp(t, "sid")) o->dac = false;
+#endif
 		else return false;
 	}
 	o->order = order >= 0 ? order : khz == 16 ? 1 : 2;
 	o->rate = khz == 22 ? 22050 : (uint32_t)khz * 1000;
 	return true;
+}
+
+const char *digi_opts_name(const struct digi_opts *o)
+{
+	return o->dac ? "the SIDKick's DAC, 8 bits" : o->chip->name;
 }
 
 void digi_play(digi_source source, const struct digi_opts *o, void (*on_stop)(void))
@@ -84,8 +106,26 @@ void digi_play(digi_source source, const struct digi_opts *o, void (*on_stop)(vo
 	sid_bus_flush();
 	viewer_sid_reset();
 	wdue = time_us_32();
-	digi_setup(o->chip, write);
-	digi_begin(&enc, o->chip, o->order);
+	dac = o->dac;
+	if (dac) {
+		if (!dac_chip.n) {
+			dac_chip.name = "DAC";
+			dac_chip.n = 256;
+			for (int k = 0; k < 256; k++) {
+				dac_chip.d418[k] = (uint8_t)k;
+				dac_chip.level[k] = (float)k / 255.0f;
+			}
+		}
+		bus(SID_BUS_CMD | 0x1F, 0xFC);   /* the DAC mode, mono: $D418 the sample */
+		bus(0x18, 0x80);                 /* the middle */
+		digi_setup(o->chip, view);
+		digi_begin(&enc, &dac_chip, o->order);
+		digi_begin(&venc, o->chip, o->order);
+	} else {
+		sid_bus_model(o->chip == &digi_sim8580);   /* the SIDKick: the chip the levels are for */
+		digi_setup(o->chip, write);
+		digi_begin(&enc, o->chip, o->order);
+	}
 	src = source;
 	stop_cb = on_stop;
 	rate = o->rate;
@@ -143,7 +183,13 @@ void digi_update(void)
 			return;
 		}
 		wdue = due;
-		write(0x18, digi_next(&enc, s0 + (s1 - s0) * phase));
+		float x = s0 + (s1 - s0) * phase;
+		if (dac) {
+			bus(0x18, digi_next(&enc, x));
+			view(0x18, digi_next(&venc, x));
+		} else {
+			write(0x18, digi_next(&enc, x));
+		}
 	}
 }
 
@@ -176,11 +222,15 @@ void digi_command(const char *args)
 		return;
 	}
 	if (!digi_opts_parse(&o, args)) {
+#ifdef SID_BUS_PARALLEL
+		printf("digi: [6581|8580] [16|22|32] [s0|s1|s2] [dac|sid]\n");
+#else
 		printf("digi: [6581|8580] [16|22|32] [s0|s1|s2]\n");
+#endif
 		return;
 	}
 	clip_at = 0;
 	digi_play(clip_read, &o, clip_done);
-	printf("digi: the test clip at %lu Hz, %s, %d levels, noise shaping %d (@digi stops)\n",
-	       (unsigned long)o.rate, o.chip->name, o.chip->n, o.order);
+	printf("digi: the test clip at %lu Hz, %s, noise shaping %d (@digi stops)\n",
+	       (unsigned long)o.rate, digi_opts_name(&o), o.order);
 }

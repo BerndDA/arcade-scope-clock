@@ -86,7 +86,17 @@ static bool change(enum kind k, int dir)
 	case H12: settings.h12 = !settings.h12; return true;
 	case DRIFT: settings.drift = !settings.drift; return true;
 	case SCREEN: settings.round = !settings.round; return true;
-	case SIDCHIP: settings.sid8580 = !settings.sid8580; return true;
+	case SIDCHIP: {
+#ifdef SID_BUS_PARALLEL
+		int m = settings.sid_auto ? 2 : settings.sid8580;   /* 6581, 8580, AUTO */
+		m = (m + dir + 3) % 3;
+#else
+		int m = !settings.sid8580;   /* the chip in the socket: no AUTO */
+#endif
+		settings.sid8580 = m == 1;
+		settings.sid_auto = m == 2;
+		return true;
+	}
 	case HOUR: case MINUTE: case DAY: case MONTH: case YEAR: return change_time(k, dir);
 	default: return false;
 	}
@@ -137,7 +147,7 @@ void menu_draw(struct scope_dl *dl)
 		case H12: snprintf(v, 16, "%s", settings.h12 ? "ON" : "OFF"); break;
 		case DRIFT: snprintf(v, 16, "%s", settings.drift ? "ON" : "OFF"); break;
 		case SCREEN: snprintf(v, 16, "%s", settings.round ? "TUBE" : "SCOPE"); break;
-		case SIDCHIP: snprintf(v, 16, "%s", settings.sid8580 ? "8580" : "6581"); break;
+		case SIDCHIP: snprintf(v, 16, "%s", settings.sid_auto ? "AUTO" : settings.sid8580 ? "8580" : "6581"); break;
 		case WIFI: snprintf(v, 16, "%s", timesync_state()); edit = false; break;
 		default: v[0] = 0; edit = false; break;
 		}

@@ -4,7 +4,7 @@
  * played as digis (digi_play.c). Needs Wi-Fi (@wifi).
  *
  *   @radio            the stations and what plays
- *   @radio 3          station 3 (with digi options after it: @radio 3 16 s1)
+ *   @radio 3          station 3 (with digi options after it: @radio 3 16 s1, @radio 3 sid)
  *   @radio http://...  any MP3 stream
  *   @radio off        stop (so does @digi, or SID TUNES)
  *

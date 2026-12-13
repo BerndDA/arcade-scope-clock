@@ -18,6 +18,7 @@
 #include "pad.h"
 #include "pico/rand.h"
 #include "pico/stdlib.h"
+#include "settings.h"
 #include "sid_bus.h"
 #include "sid_env.h"
 #include "viewer.h"
@@ -164,6 +165,8 @@ static bool start(int i, int song)
 	card(true);   /* sent with the picture, a second in */
 	c64_reset();
 	sid_bus_flush();
+	/* The SIDKick: the menu's chip, or with AUTO the tune's (6581 unless it asks for an 8580) */
+	sid_bus_model(settings.sid_auto ? ((tune.flags >> 4) & 3) == 2 : settings.sid8580);
 	viewer_sid_reset();
 	c64_load(tune.load, file + tune.data_offset, tune.data_len);
 	sid_env_reset(&env);

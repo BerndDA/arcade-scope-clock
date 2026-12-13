@@ -26,6 +26,7 @@ static void write(uint8_t reg, uint8_t val)
 
 void sound_init(void)
 {
+	sid_bus_model(settings.sid8580);   /* the SIDKick: the menu's chip */
 	sd_init(write);
 	write(0x18, 0x0F);   /* volume: the effects don't set it */
 }
@@ -50,7 +51,8 @@ void sound_frame(bool runner, const struct scope_time *t)
 		while (scope_sfx_take() >= 0) {}
 		return;
 	}
-	sd_chip(settings.sid8580);   /* the menu may have changed it */
+	sd_chip(settings.sid8580);   /* the menu may have changed it (AUTO: a 6581 for these) */
+	sid_bus_model(settings.sid8580);
 	for (int e; (e = scope_sfx_take()) >= 0;) sd_sfx(e);   /* the same numbers as enum sd_sfx */
 
 	/* The theme while a game of BEAM RUNNER runs, not in attract mode or after it */

@@ -6,6 +6,10 @@
  *
  * It takes the SID over as SID TUNES does: the clock's sounds wait, and
  * entering SID TUNES stops it.
+ *
+ * On the SIDKick (make sidkick) it plays through the SIDKick's DAC mode
+ * by default ("sid": on its SID as above): each write to $D418 an 8-bit sample, no SID levels. The Mac
+ * viewer, whose SID has no such mode, gets the SID's digis meanwhile.
  */
 #pragma once
 
@@ -23,10 +27,14 @@ struct digi_opts {
 	const struct digi_chip *chip;
 	uint32_t rate;   /* writes per second */
 	int order;       /* noise shaping */
+	bool dac;        /* the SIDKick's DAC mode (make sidkick only) */
 };
-/* The defaults (6581, 32 kHz, second order), or changed by words in args:
- * "6581" "8580" "16" "22" "32" "s0" "s1" "s2". False on any other word. */
+/* The defaults (the menu's SID chip, 32 kHz, second order), or changed by
+ * words in args: "6581" "8580" "16" "22" "32" "s0" "s1" "s2", and with make
+ * sidkick "dac" (its default) or "sid". False on any other word. */
 bool digi_opts_parse(struct digi_opts *o, const char *args);
+/* What plays it, for the console: the chip's levels or the DAC */
+const char *digi_opts_name(const struct digi_opts *o);
 
 /* Play from a source; on_stop (may be NULL) is called when it stops for any
  * reason */

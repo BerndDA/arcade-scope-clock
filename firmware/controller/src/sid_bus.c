@@ -19,6 +19,13 @@
  * the frequencies to that (C64_OUT_CLOCK_HZ). Its RES# doesn't reset the SID:
  * held low for 2500 cycles it reboots the SIDKick, for seconds it changes its
  * timing or restores the factory settings. So it isn't driven.
+ *
+ * Its commands, from its source (frntc/SIDKick-pico, Source/SKpico.c; not
+ * documented elsewhere), all write-only: $FF to $D41F opens the config mode
+ * for 25 ms, $D41E points at a config byte, $D41D writes it, $FE to $D41D
+ * applies them ($FF would also write its flash). $FC to $D41F: DAC mode,
+ * each write to $D418 an unsigned 8-bit sample, held until the next (its
+ * SID emulation is off meanwhile); $FA: back to the SID.
  */
 #include "sid_bus.h"
 
@@ -42,7 +49,8 @@ static uint32_t d_bits[256], a_bits[32], bus_mask;
 
 static void __not_in_flash_func(write_reg)(uint8_t reg, uint8_t val)
 {
-	if (reg > 0x18) return;   /* $D41F = $FF would open the SIDKick's config mode */
+	if (reg > 0x18 && !(reg & SID_BUS_CMD)) return;   /* a tune's $D41F = $FF would open the config mode */
+	reg &= 0x1F;
 	gpio_put_masked(bus_mask, a_bits[reg] | d_bits[val]);
 	busy_wait_at_least_cycles(15);        /* 100 ns setup */
 	gpio_put(PIN_CS, 0);
@@ -93,6 +101,9 @@ static volatile uint32_t q_head, q_tail;   /* head: next to send (the alarm); ta
 static volatile bool armed;                /* the alarm will come: it has writes to send */
 static int alarm = -1;
 static volatile struct sid_bus_stats stats;
+static volatile bool held;        /* the SIDKick applies a new model: nothing goes out until hold_us */
+static volatile uint64_t hold_us;
+#define MODEL_HOLD_US 10000       /* a guess: its source doesn't say how long applying takes */
 
 /* The alarm: send what is due, then wait for the next */
 static void __not_in_flash_func(on_alarm)(uint alarm_num)
@@ -104,6 +115,10 @@ static void __not_in_flash_func(on_alarm)(uint alarm_num)
 			return;
 		}
 		uint32_t now = time_us_32(), due = q[h % QSIZE].due;
+		if (held) {
+			if (time_us_64() >= hold_us) held = false;
+			else if ((int32_t)((uint32_t)hold_us - due) > 0) due = (uint32_t)hold_us;
+		}
 		if ((int32_t)(due - now) > 1) {
 			/* Not yet: wake then. If it passed meanwhile, the call says so: go on */
 			if (!hardware_alarm_set_target(alarm_num, from_us_since_boot(time_us_64() + (due - now)))) return;
@@ -148,6 +163,7 @@ void sid_bus_flush(void)
 	armed = false;
 	q_head = q_tail;
 #ifdef SID_BUS_PARALLEL
+	write_reg(SID_BUS_CMD | 0x1F, 0xFA);                   /* out of the DAC mode, if it was in it */
 	for (uint8_t r = 0; r <= 0x18; r++) write_reg(r, 0);   /* no reset line: all registers 0, silent */
 #else
 	ctl &= ~CTL_RES_N;   /* reset: all registers 0, silent */
@@ -157,6 +173,26 @@ void sid_bus_flush(void)
 	shift_out(ctl);
 #endif
 	restore_interrupts(irq);
+}
+
+void sid_bus_model(bool is8580)
+{
+#ifdef SID_BUS_PARALLEL
+	static int model = -1;   /* unknown at the start: sent the first time */
+
+	if (model == (int)is8580) return;
+	model = is8580;
+	uint32_t irq = save_and_disable_interrupts();   /* the four together, before any queued write */
+	write_reg(SID_BUS_CMD | 0x1F, 0xFF);   /* the config mode */
+	write_reg(SID_BUS_CMD | 0x1E, 0x00);   /* config byte 0: the first SID's type */
+	write_reg(SID_BUS_CMD | 0x1D, is8580 ? 1 : 0);
+	write_reg(SID_BUS_CMD | 0x1D, 0xFE);   /* apply, and out of the config mode */
+	hold_us = time_us_64() + MODEL_HOLD_US;
+	held = true;
+	restore_interrupts(irq);
+#else
+	(void)is8580;
+#endif
 }
 
 void sid_bus_get_stats(struct sid_bus_stats *st, bool reset)

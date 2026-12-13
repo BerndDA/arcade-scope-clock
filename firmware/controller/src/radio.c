@@ -527,7 +527,7 @@ static bool play(int idx, const char *u)
 	if (st == OFF) return true;
 	digi_play(radio_read, &opts, on_digi_stop);
 	printf("radio: %s at %lu Hz, %s, noise shaping %d\n", idx >= 0 ? stations[idx].name : u,
-	       (unsigned long)opts.rate, opts.chip->name, opts.order);
+	       (unsigned long)opts.rate, digi_opts_name(&opts), opts.order);
 	return true;
 }
 

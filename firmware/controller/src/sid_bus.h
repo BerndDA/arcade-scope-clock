@@ -19,8 +19,19 @@ void sid_bus_init(void);
 /* Queue a write for time due_us (time_us_32()); false if the queue is full.
  * Due times must not go backwards. One caller: the main loop. */
 bool sid_bus_queue(uint32_t due_us, uint8_t reg, uint8_t val);
-/* Drop what is queued, reset the SID (silence) */
+/* Drop what is queued, reset the SID (silence). The SIDKick: also out of
+ * its DAC mode. */
 void sid_bus_flush(void);
+
+/* Registers above $18 don't go out, so no tune reaches the SIDKick's
+ * commands. Or'd into reg, this bit sends one ($1F: its DAC mode). */
+#define SID_BUS_CMD 0x80
+
+/* The SIDKick (make sidkick): the chip it emulates, sent at once if it
+ * changed (its config byte 0, applied but not saved in its flash); the
+ * queued writes wait 10 ms for it. Nothing on the SID board: its chip is
+ * the one in the socket. */
+void sid_bus_model(bool is8580);
 
 struct sid_bus_stats {
 	uint32_t writes;     /* sent */

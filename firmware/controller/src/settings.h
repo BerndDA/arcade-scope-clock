@@ -2,7 +2,7 @@
  * Settings in one flash sector (4 KB, below BTstack's), with a checksum: the
  * Wi-Fi network, the time zone, the scene at start, the digital face's 12
  * hours, the burn-in drift, the screen (the round tube or a scope), the
- * web radio's station and the SID chip. Writing pauses the output for
+ * web radio's station and the SID chip (or AUTO). Writing pauses the output for
  * about 50 ms (flash_safe_execute, see beam.c): the flash can't be read
  * while it is written.
  */
@@ -26,7 +26,10 @@ struct settings {
 	/* version 4 */
 	uint8_t station; /* the web radio's, from 0 (radio.c's list) */
 	/* version 5 */
-	bool sid8580;    /* the SID board holds an 8580 (else a 6581): the filter effects' cutoff */
+	bool sid8580;    /* the SID board holds an 8580 (else a 6581): the filter effects' cutoff;
+	                  * the SIDKick (make sidkick) emulates it */
+	/* version 6 */
+	bool sid_auto;   /* the SIDKick: each tune on the chip its header names, the rest on a 6581 */
 };
 
 extern struct settings settings;

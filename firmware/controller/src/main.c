@@ -275,6 +275,12 @@ static bool repeat(struct repeat *r, bool on, uint32_t now)
 	return fire;
 }
 
+#ifdef SID_BUS_PARALLEL
+#define DIGI_DAC " [dac|sid]"   /* the SIDKick's DAC mode (the default) or its SID */
+#else
+#define DIGI_DAC ""
+#endif
+
 static void help(void)
 {
 	printf("\nArcade Scope Clock controller\n"
@@ -292,8 +298,8 @@ static void help(void)
 	       "     @wifi  store a Wi-Fi network (the time comes from NTP, every hour)\n"
 	       "     @sync  connect again now     @tz [POSIX TZ]  show or set the time zone\n"
 	       "     @forgetpad  forget the paired pad and search again\n"
-	       "     @digi [6581|8580] [16|22|32] [s0|s1|s2]  a sampled clip on the SID (again: stop)\n"
-	       "     @radio  web radio on the SID: the stations; @radio N plays one, @radio off\n"
+	       "     @digi [6581|8580] [16|22|32] [s0|s1|s2]" DIGI_DAC "  a sampled clip on the SID (again: stop)\n"
+	       "     @radio  web radio on the SID: the stations; @radio N [options as @digi] plays one, @radio off\n"
 	       "     @sidtest  voices, data bits and volume in turn, to find a bad bus line (again: stop)\n");
 }
 
