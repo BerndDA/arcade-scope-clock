@@ -22,6 +22,7 @@ Single-precision float, because the RP2350 has an FPU for float only (double is 
 | [core_guard.c](core_guard.c) | CORE GUARD: a turret circles the core and shoots the rocks that fall in; eight shield segments |
 | [runner.c](runner.c), [runner_levels.c](runner_levels.c) | BEAM RUNNER, a jump and run; its levels are ASCII maps, easy to edit |
 | [ring_diver.c](ring_diver.c) | RING DIVER, a 3D tunnel flight: every ring one orbit, the gates rings with octant blanking, the 8 lanes the 8 octants |
+| [kiwi.c](kiwi.c), [kiwi_answers.c](kiwi_answers.c) | KIWI DES SCHICKSALS, an oracle: a kiwi traced from an icon (the skin and the core filled with circles 0.012 apart, about the spot; each of the 24 seeds a small filled oval of 5 short lines, where the drawing has it plus a little fixed unevenness). Fire spins the seeds for 1.5 s (silently), then, with a squish (someone stepped on the kiwi), one of [kiwidesschicksals.de](https://kiwidesschicksals.de/kiwi2.php)'s answers stands in the kiwi's place, at random and never the same twice in a row, word-wrapped, as large as fits between the title and -1 (no centre may lie beyond ±1) inside the round edge, the lines evened out; after 30 s the kiwi comes back. The answers are compiled in (997, 51 KB of flash): `make kiwi-answers` fetches them again ([tools/kiwi-answers.js](tools/kiwi-answers.js): base64, the answers between §, characters the font lacks to ASCII). The kiwi takes 263 orbits with the title, the answers 48 to 444 (median 133) |
 | [comic.c](comic.c) | COMICS: xkcd comics from a pack (the format at its top; the controller's `make comics` makes it from the converter below): a title page with the credit, then the pages, the text in the clock's font |
 
 ## Using it
@@ -56,11 +57,13 @@ core_guard_draw(&dl);
 for (int e; (e = scope_sfx_take()) >= 0;) sound_effect(e);         // enum scope_sfx
 ```
 
-The same for `runner_*` and `ring_diver_*`. `*_reset(true)` starts the attract mode, which plays itself until fire. Seed the random numbers once at start (`scope_srand`). `runner_state()` tells when a game is on (the simulator plays BEAM RUNNER's theme then).
+The same for `runner_*`, `ring_diver_*` and `kiwi_*`. `*_reset(true)` starts the attract mode, which plays itself until fire. Seed the random numbers once at start (`scope_srand`). `runner_state()` tells when a game is on (the simulator plays BEAM RUNNER's theme then).
 
 `dl.bright` scales the repeats of the shapes that follow (the Sound scene draws a digi's trace at 0.35 under the waveform). An orbit's `path_len` is for the simulator's renderer; the firmware doesn't need it.
 
 ## Checks
+
+`make kiwi-answers` fetches KIWI DES SCHICKSALS' answers again into kiwi_answers.c (checked in; then rebuild the WebAssembly and the firmware).
 
 `make check` compiles everything with `-Wdouble-promotion -Werror` (a stray double constant would make the Pico compute in software), then runs [simulator/tools/port-check.js](../../../simulator/tools/port-check.js). That compares this code, as the simulator's WebAssembly, with the scenes as they were in JavaScript (taken from git), orbit by orbit, for every glyph, random lines and ellipses, 600 times of day on both faces, the test pattern and 300 SID states. Each game runs 60 times for 40 s, in play and in attract mode, with a scripted player and with fixed and varying frame times, and is compared frame by frame, sound effects included. The JavaScript version gets its random numbers from a second copy of the C generator, so both sides see the same rocks and gates. Rebuild the WebAssembly first (`make` in [simulator/wasm](../../../simulator/wasm/)).
 

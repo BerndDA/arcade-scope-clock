@@ -112,3 +112,9 @@ EXPORT void scene_comic(void) { comic_draw(&dl); }
 EXPORT void rd_reset(int attract) { ring_diver_reset(attract); }
 EXPORT void rd_update(float dt, int left, int right, int fire) { ring_diver_update(dt, input(left, right, fire)); }
 EXPORT void scene_ring_diver(void) { ring_diver_draw(&dl); }
+
+EXPORT void kw_reset(int attract) { kiwi_reset(attract); }
+EXPORT void kw_update(float dt, int left, int right, int fire) { kiwi_update(dt, input(left, right, fire)); }
+EXPORT void scene_kiwi(void) { kiwi_draw(&dl); }
+EXPORT void kw_show(int i) { kiwi_show(i); }
+EXPORT int kw_count(void) { return kiwi_answer_count; }

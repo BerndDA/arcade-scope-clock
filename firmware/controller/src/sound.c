@@ -6,6 +6,7 @@
 
 #include "game.h"
 #include "pico/stdlib.h"
+#include "settings.h"
 #include "sid_bus.h"
 #include "sid_driver.h"
 #include "viewer.h"
@@ -49,6 +50,7 @@ void sound_frame(bool runner, const struct scope_time *t)
 		while (scope_sfx_take() >= 0) {}
 		return;
 	}
+	sd_chip(settings.sid8580);   /* the menu may have changed it */
 	for (int e; (e = scope_sfx_take()) >= 0;) sd_sfx(e);   /* the same numbers as enum sd_sfx */
 
 	/* The theme while a game of BEAM RUNNER runs, not in attract mode or after it */

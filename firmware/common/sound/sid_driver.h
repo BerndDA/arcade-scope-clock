@@ -18,7 +18,7 @@
 enum sd_sfx {
 	SD_SFX_START, SD_SFX_SHOT, SD_SFX_EXPLODE, SD_SFX_BIGBOOM, SD_SFX_SHIELD,
 	SD_SFX_WAVE, SD_SFX_JUMP, SD_SFX_RING, SD_SFX_STOMP, SD_SFX_SPRING,
-	SD_SFX_DIE, SD_SFX_CHECK, SD_SFX_CLEAR,
+	SD_SFX_DIE, SD_SFX_CHECK, SD_SFX_CLEAR, SD_SFX_SQUISH,
 	SD_SFX_COUNT
 };
 
@@ -32,6 +32,9 @@ void sd_init(sd_write_fn write);
 void sd_clear(void);                   /* forget every track, no writes */
 
 /* Start one; returns the voices it uses (bit 0 = voice 1) */
+/* The fitted chip: an effect that uses the filter (squish) sets its cutoff
+ * for that chip's curve, so it sounds alike on both. Default the 6581. */
+void sd_chip(bool is8580);
 int sd_sfx(int e);                     /* SD_SFX_*: -1 for an unknown one */
 int sd_sfx_by_name(const char *name);  /* "shot", ...: the simulator's names; -1 if unknown */
 const char *sd_sfx_name(int e);

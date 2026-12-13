@@ -195,6 +195,7 @@ class Driver {
     if (!this.names) { this.names = []; for (let e = 0; e < this.ex.drv_sfx_count(); e++) this.names.push(this.c64.str(this.ex.drv_sfx_name(e))); }
     return this.names.includes(name);
   }
+  chip(model) { if (this.ex) this.ex.drv_chip(model === 8580 ? 1 : 0); }   // the filter effects' cutoff curve
   sfx(name) { return this.has(name) ? this.ex.drv_sfx(this.names.indexOf(name)) : 0; }   // the voices it uses (bit mask)
   chime(kind, hour) { this.ex.drv_chime(Math.max(0, CHIME_KINDS.indexOf(kind)), hour || 0); }
   demo() { this.ex.drv_demo(); }
@@ -238,6 +239,7 @@ class SidPlayer extends AudioWorkletProcessor {
         case 'load': this.tune = parsePSID(m.data); this.sid.model = this.tune.model; this.startSong(this.tune.start); break;
         case 'song': if (this.tune) this.startSong(Math.max(1, Math.min(this.tune.songs, m.n))); break;
         case 'sfx': if (this.driver.has(m.name)) {
+          this.driver.chip(this.sid.model);
           if (this.mode === 'tune') {
             const voices = this.driver.sfx(m.name); this.lendVoices();
             for (let v = 0; v < 3; v++) if (voices >> v & 1) this.sid.write(v * 7 + 4, 0);   // gate off, so the effect starts with a fresh attack

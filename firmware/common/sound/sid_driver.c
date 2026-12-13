@@ -135,6 +135,26 @@ static float hz2(const char *name, int oct)
 
 /* ---- The sounds ---- */
 
+/* squish: frames, and the band-pass from and to (Hz). The sawtooth's pitch
+ * climbs too. */
+#define SQUISH_LEN 15
+#define SQUISH_HZ0 550.0f
+#define SQUISH_HZ1 4200.0f
+
+static bool chip8580;
+void sd_chip(bool is8580) { chip8580 = is8580; }
+
+/* The filter cutoff register (11 bits) for a frequency on the fitted chip,
+ * by the simulator's curves (js/sid-worklet.js): the 8580 almost straight,
+ * 30 Hz + 5.8 Hz a step; the 6581 220 Hz + 11 kHz (fc / 2047)^1.8, a
+ * typical one (real 6581s vary a lot, up to an octave) */
+static int cutoff(float hz)
+{
+	float fc = chip8580 ? (hz - 30.0f) / 5.8f : 2047.0f * powf(fmaxf(hz - 220.0f, 0.0f) / 11000.0f, 1.0f / 1.8f);
+	int v = round_half_up(fc);
+	return v < 0 ? 0 : v > 2047 ? 2047 : v;
+}
+
 static int sfx_seq(struct seq *s, int e)
 {
 	static const char *const START[] = { "C5", "E5", "G5", "C6", "E6" };
@@ -188,6 +208,29 @@ static int sfx_seq(struct seq *s, int e)
 		pw(s, 0, 2, 0x700);
 		for (int i = 0; i < 7; i++) if (at(s, i * 4, i * 4 + 3)) note(s, i * 4, 2, hz_of(CLEAR[i]), 3, 0x40, 0x08, 0x00);
 		return 4;
+	case SD_SFX_SQUISH:   /* KIWI DES SCHICKSALS' answer: someone stepped on the kiwi */
+		/* After a recording: a rough, wet sound whose resonance sweeps up from
+		 * about 400 Hz to 4 kHz in 0.3 s, slowly at first (sd_chip: the same
+		 * frequencies on either chip). A sawtooth (the
+		 * buzz, climbing 150..450 Hz) and quiet noise (the wet) through the
+		 * band-pass at full resonance, its cutoff rising on the same curve;
+		 * the filter is set back at the end. */
+		w(s, 0, 0x17, 0xF3);   /* resonance 15, voices 1 and 2 through the filter */
+		w(s, 0, 0x18, 0x2F);   /* band-pass, volume 15 */
+		env(s, 0, 0, 0x0A, 0x03); ctrl(s, 0, 0, 0x21);
+		env(s, 0, 1, 0x00, 0x43); ctrl(s, 0, 1, 0x81);
+		for (int i = lo(s, 0, 0); i < hi(s, 0, SQUISH_LEN + 1); i++) {
+			float u = powf((float)i / (float)SQUISH_LEN, 1.8f);   /* slowly, then faster */
+			int fc = cutoff(SQUISH_HZ0 + (SQUISH_HZ1 - SQUISH_HZ0) * u);
+			w(s, i, 0x15, fc & 7);
+			w(s, i, 0x16, fc >> 3);
+			freq(s, i, 0, (150.0f + 300.0f * u) * (1.0f + 0.06f * sinf(2.3f * (float)i)));
+			freq(s, i, 1, 4000.0f);
+		}
+		ctrl(s, SQUISH_LEN, 0, 0x20); ctrl(s, SQUISH_LEN, 1, 0x80);
+		w(s, SQUISH_LEN + 5, 0x17, 0);   /* after the release */
+		w(s, SQUISH_LEN + 5, 0x18, 0x0F);
+		return 3;
 	case SD_SFX_WAVE:
 		pw(s, 0, 2, 0x600);
 		for (int i = 0; i < 4; i++) if (at(s, i * 3, i * 3 + 2)) note(s, i * 3, 2, hz_of(WAVE[i]), 2, 0x40, 0x06, 0x00);
@@ -486,7 +529,7 @@ int sd_sfx(int e)
 }
 
 static const char *const NAMES[SD_SFX_COUNT] = { "start", "shot", "explode", "bigboom", "shield", "wave", "jump",
-						 "ring", "stomp", "spring", "die", "check", "clear" };
+						 "ring", "stomp", "spring", "die", "check", "clear", "squish" };
 
 const char *sd_sfx_name(int e) { return e >= 0 && e < SD_SFX_COUNT ? NAMES[e] : ""; }
 

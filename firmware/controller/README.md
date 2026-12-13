@@ -26,7 +26,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `t` `d` `a` | test pattern, digital clock (the start), analog clock |
 | `m` | the menu; in it the arrow keys (or `w` `s` `a` `d`) choose and change, enter or space picks, `q`, `m` or backspace close it |
 | `r` | burn-in drift off and on (stored) |
-| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS |
+| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS |
 | arrow keys left/right, space or up | play without the pad (each key holds for 150 ms; the terminal's auto-repeat keeps it held) |
 | `k` | self-check of the output, see below |
 | `s` | statistics now (otherwise every minute): shapes and orbits per list, lists and blocks so far, the slowest refill, late refills, the drift |
@@ -40,7 +40,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@radio`, `@radio N [options]`, `@radio http://...`, `@radio off` | web radio on the SID (below): the stations, play one, stop |
 | `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
 | `?` | help |
-| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS) |
+| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
 | Pad **Menu** or **Select** | the menu, see below |
 
@@ -91,11 +91,13 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | --- | --- |
 | DIGITAL CLOCK, ANALOG CLOCK | show it |
 | CORE GUARD, BEAM RUNNER, RING DIVER | play it, at once (Start on the pad shows it in attract mode) |
+| KIWI DES SCHICKSALS | a kiwi; fire (A, B or up) asks it: the seeds spin, then a random answer of kiwidesschicksals.de (compiled in) stands for 30 s |
 | SID TUNES | the tunes, see below |
 | HOUR, MINUTE, DAY, MONTH, YEAR | set the clock by hand (the hour or minute start the seconds at 0); NTP sets it again within the hour if Wi-Fi is up |
 | 12 HOURS | the digital face in 12 hours |
 | DRIFT | burn-in drift |
 | SCREEN | TUBE (the start): the picture is cut round at the tube's edge (`SCOPE_TUBE_R`, 1.3) and sized to the tube (the gain: 1 for the DG7-32; X 0.679, Y 0.697 for the DG7-74A, the default (`TUBE=DG7-32` for the other), [../common/scope](../common/scope/README.md)), and BEAM RUNNER shows as much of its level as fits in the circle; SCOPE: no edge, as drawn, for the oscilloscope |
+| SID CHIP | 6581 (the start) or 8580: the chip on the SID board. Sounds that use the filter (KIWI DES SCHICKSALS' squish) set its cutoff for that chip's curve, so they sound alike on both; saved with the settings |
 | WI-FI | the state, read only (a network is stored over serial: `@wifi`) |
 | TEST PATTERN | show it |
 

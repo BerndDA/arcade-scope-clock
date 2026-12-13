@@ -32,6 +32,8 @@ if (ex._initialize) ex._initialize();
 const str = p => { const m = new Uint8Array(ex.memory.buffer); let s = ''; while (m[p]) s += String.fromCharCode(m[p++]); return s; };
 const NAMES = []; for (let e = 0; e < ex.drv_sfx_count(); e++) NAMES.push(str(ex.drv_sfx_name(e)));
 const missing = Object.keys(OLD.SFX).filter(n => !NAMES.includes(n));
+// Effects added after the port (squish: KIWI DES SCHICKSALS) have nothing to compare with
+const NEW = NAMES.filter(n => !(n in OLD.SFX)), OLD_NAMES = NAMES.filter(n => n in OLD.SFX);
 const KINDS = ['q1', 'q2', 'q3', 'hour'];
 
 // Both drivers side by side; each call returns the writes it made
@@ -83,7 +85,7 @@ function run(what, p, ticks, each) {
 }
 
 // Each sound alone, to its end and a little past it
-for (const n of NAMES) { const p = pair(); compare(`${n} start`, p.sfx(n)); run(n, p, 120); }
+for (const n of OLD_NAMES) { const p = pair(); compare(`${n} start`, p.sfx(n)); run(n, p, 120); }
 for (let k = 0; k < 3; k++) { const p = pair(); compare(`chime ${KINDS[k]} start`, p.chime(k, 0)); run(`chime ${KINDS[k]}`, p, 420); }
 for (let h = 0; h <= 12; h++) { const p = pair(); compare(`chime hour ${h} start`, p.chime(3, h)); run(`chime hour ${h}`, p, 1520); }
 { const p = pair(); compare('demo start', p.demo()); run('demo', p, 3 * 384); }
@@ -96,7 +98,7 @@ for (let r = 0; r < 120; r++) {
   const p = pair();
   run(`mix ${r}`, p, 3000, f => {
     const x = rnd();
-    if (x < .04) compare(`mix ${r} tick ${f} sfx`, p.sfx(NAMES[Math.floor(rnd() * NAMES.length)]));
+    if (x < .04) compare(`mix ${r} tick ${f} sfx`, p.sfx(OLD_NAMES[Math.floor(rnd() * OLD_NAMES.length)]));
     else if (x < .043) compare(`mix ${r} tick ${f} music`, p.music());
     else if (x < .046) compare(`mix ${r} tick ${f} stop`, p.stop());
     else if (x < .0465) compare(`mix ${r} tick ${f} chime`, p.chime(Math.floor(rnd() * 4), Math.floor(rnd() * 13)));
@@ -108,5 +110,6 @@ for (let r = 0; r < 120; r++) {
 console.log(`${stats.cases} cases, ${stats.ticks} ticks, ${stats.writes} writes: ${stats.exact} the same, ` +
   `${stats.near} one step off (float rounding), ${stats.bad} ticks different; ${stats.trackBad} ticks with another number of tracks`);
 if (missing.length) console.log(`effects missing in C: ${missing.join(' ')}`);
+if (NEW.length) console.log(`new in C, not compared: ${NEW.join(' ')}`);
 for (const f of fails) console.log('  ' + f);
 process.exit(stats.bad || stats.trackBad || missing.length ? 1 : 0);

@@ -16,7 +16,7 @@ struct scope_input {
 enum scope_sfx {
 	SCOPE_SFX_START, SCOPE_SFX_SHOT, SCOPE_SFX_EXPLODE, SCOPE_SFX_BIGBOOM, SCOPE_SFX_SHIELD,
 	SCOPE_SFX_WAVE, SCOPE_SFX_JUMP, SCOPE_SFX_RING, SCOPE_SFX_STOMP, SCOPE_SFX_SPRING,
-	SCOPE_SFX_DIE, SCOPE_SFX_CHECK, SCOPE_SFX_CLEAR,
+	SCOPE_SFX_DIE, SCOPE_SFX_CHECK, SCOPE_SFX_CLEAR, SCOPE_SFX_SQUISH,
 	SCOPE_SFX_COUNT
 };
 
@@ -41,6 +41,16 @@ int runner_state(void);   /* RUNNER_*: the theme music plays while a game runs *
 void ring_diver_reset(bool attract);
 void ring_diver_update(float dt, struct scope_input in);
 void ring_diver_draw(struct scope_dl *dl);
+
+/* KIWI DES SCHICKSALS (kiwi.c): a kiwi; fire spins its seeds, then shows
+ * one of kiwidesschicksals.de's answers at random (kiwi_answers.c, compiled
+ * in: make kiwi-answers fetches them again). The attract mode is the
+ * waiting kiwi. */
+void kiwi_reset(bool attract);
+void kiwi_update(float dt, struct scope_input in);
+void kiwi_draw(struct scope_dl *dl);
+void kiwi_show(int i);   /* answer i at once (the simulator's checks) */
+extern const int kiwi_answer_count;
 
 /* COMICS: xkcd comics from a pack (comic.c; made by the controller's make
  * comics): a title page with the credit, then the pages. Left/right: the

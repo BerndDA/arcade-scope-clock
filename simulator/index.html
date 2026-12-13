@@ -85,7 +85,7 @@
     <header id="topbar">
       <h1>Arcade Scope Clock <span class="sub">display simulator</span> <span class="info" tabindex="0" data-tip="Every shape is one orbit of the circle generator's sine/cosine pair, scaled and placed by the DACs and cut into arcs by octant blanking.">ⓘ</span></h1>
       <div class="seg" id="scene">
-        <button data-v="digital">Digital</button><button data-v="analog">Analog</button><button data-v="game">Game</button><button data-v="runner">Jump &amp; run</button><button data-v="diver">3D tunnel</button><button data-v="comics">Comics</button><button data-v="sculpt">Sculpture</button><button data-v="test">Test pattern</button><button data-v="font">Font</button><button data-v="sound">Sound</button>
+        <button data-v="digital">Digital</button><button data-v="analog">Analog</button><button data-v="game">Game</button><button data-v="runner">Jump &amp; run</button><button data-v="diver">3D tunnel</button><button data-v="kiwi">Kiwi</button><button data-v="comics">Comics</button><button data-v="sculpt">Sculpture</button><button data-v="test">Test pattern</button><button data-v="font">Font</button><button data-v="sound">Sound</button>
       </div>
       <p class="hint" id="runnerhelp" hidden><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to run, <kbd>Space</kbd> or <kbd>↑</kbd> to jump (hold for higher). Stomp the sparks, grab the rings, reach the spinning exit. The levels are ASCII maps in the firmware, <code>firmware/common/scope/runner_levels.c</code>, easy to edit (then <code>make</code> in <code>simulator/wasm</code>).</p>
       <div id="fonthelp" hidden>
@@ -119,6 +119,7 @@
         <p class="hint"><kbd>←</kbd><kbd>→</kbd> the comic before or after, <kbd>Space</kbd> the next page. xkcd comics, converted on the Mac: the picture with the speeches in the clock's font, as many a page as fit 625 orbits. Make the pack with <code>make comics</code> in <code>firmware/controller</code> (<code>build/comics.bin</code>; the comics in <code>tools/comics.txt</code>), then load it here or drop it on the page. xkcd by Randall Munroe, CC BY-NC 2.5.</p>
         <label class="filebtn">Load comics.bin…<input type="file" accept=".bin" id="comicfile" hidden></label> <span class="hint" id="comicinfo"></span>
       </div>
+      <p class="hint" id="kiwihelp" hidden><kbd>Space</kbd> asks the kiwi: its seeds spin, then one of the answers of kiwidesschicksals.de stands for 30 s (compiled in: <code>make kiwi-answers</code> in <code>firmware/common/scope</code> fetches them again). The kiwi is traced from an icon: the skin and the core filled with circles, each seed a filled oval of 5 short lines.</p>
       <p class="hint" id="diverhelp" hidden><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to steer around the tunnel wall, <kbd>Space</kbd> to start. Fly through the gaps in the gates and grab the spinning cubes. Every ring is one orbit; a gate is a ring with octant blanking, and the 8 lanes are the 8 octants.</p>
       <p class="hint" id="gamehelp" hidden><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to move the turret, <kbd>Space</kbd> to fire. A gamepad works too. Keep the rocks off the core: each shield segment is one octant of its circle.</p>
     </header>
@@ -194,6 +195,7 @@
 <script src="js/core-guard.js"></script>
 <script src="js/runner.js"></script>
 <script src="js/ring-diver.js"></script>
+<script src="js/kiwi.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/comics.js"></script>
 <script src="js/font-scene.js"></script>

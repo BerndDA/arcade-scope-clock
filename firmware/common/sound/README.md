@@ -1,6 +1,6 @@
 # Sound driver (shared)
 
-The clock's own sounds as SID register writes, 50 ticks a second: the games' sound effects, the Westminster chimes every quarter hour, a short demo loop for the Sound scene and BEAM RUNNER's theme. They play on a real SID (the [SID board](../../../hardware/sid/README.md)); no C64 emulator is needed. One copy for:
+The clock's own sounds as SID register writes, 50 ticks a second: the games' sound effects (`squish`: KIWI DES SCHICKSALS' answer, as if someone stepped on the kiwi, after a recording: a sawtooth and quiet noise through the band-pass at full resonance, the cutoff and the pitch climbing slowly, then faster; it sets the filter back at its end. Its band rises from 550 Hz to 4.2 kHz like the recording's on either chip: `sd_chip()` says which is fitted (the controller's SID CHIP setting, the simulator's 6581/8580 switch), and the cutoff is set for that chip's curve. The 6581's is a typical one; real 6581s differ by up to an octave, and its resonance is softer, so the band stands out less), the Westminster chimes every quarter hour, a short demo loop for the Sound scene and BEAM RUNNER's theme. They play on a real SID (the [SID board](../../../hardware/sid/README.md)); no C64 emulator is needed. One copy for:
 
 - the [ESP32 XY game](../../esp32-xy-game/README.md#sound), with the SID board on six GPIOs;
 - the [simulator](../../../simulator/wasm/README.md), compiled to WebAssembly together with the C64 emulator: its SID model plays the writes;
@@ -59,7 +59,7 @@ The encoder takes the nearest level and feeds the error back (first or second or
 `digi_test.c` plays a 440 Hz tone through each table at 16 and 32 kHz with each noise shaping order, and fails if the second order at 32 kHz doesn't gain at least 9 dB below 4 kHz.
 
 
-`make check` compiles with `-Wdouble-promotion -Werror`, then runs [simulator/tools/port-check-sound.js](../../../simulator/tools/port-check-sound.js): it compares this driver, as the simulator's WebAssembly, with the JavaScript driver it replaced (taken from git), write for write and tick for tick. Each effect and chime (every hour) on its own, the demo and the theme over three loops, and 120 random mixes of 3,000 ticks with effects over music, the music stopped and chimes cutting in. Rebuild the WebAssembly first (`make` in [simulator/wasm](../../../simulator/wasm/)).
+`make check` compiles with `-Wdouble-promotion -Werror`, then runs [simulator/tools/port-check-sound.js](../../../simulator/tools/port-check-sound.js): it compares this driver, as the simulator's WebAssembly, with the JavaScript driver it replaced (taken from git), write for write and tick for tick. Each effect and chime (every hour) on its own (effects added since, `squish` for KIWI DES SCHICKSALS, have nothing to compare with: listed, not compared), the demo and the theme over three loops, and 120 random mixes of 3,000 ticks with effects over music, the music stopped and chimes cutting in. Rebuild the WebAssembly first (`make` in [simulator/wasm](../../../simulator/wasm/)).
 
 The envelope model has the same rates as the simulator's SID emulation (`envStep()` in js/sid-worklet.js), stepped in cycles: against it, 2,075 random ADSR and gate writes over 200,000 steps of 100 cycles gave the same levels at every step (a one-off check, not in `make check`).
 

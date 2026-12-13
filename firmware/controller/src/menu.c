@@ -7,9 +7,10 @@
 #include "timesync.h"
 
 const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "analog clock",
-                                              "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO", "COMICS"};
+                                              "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO", "COMICS",
+                                              "KIWI DES SCHICKSALS"};
 
-enum kind { SCENE, HOUR, MINUTE, DAY, MONTH, YEAR, H12, DRIFT, SCREEN, WIFI };
+enum kind { SCENE, HOUR, MINUTE, DAY, MONTH, YEAR, H12, DRIFT, SCREEN, SIDCHIP, WIFI };
 struct item {
 	const char *label;
 	enum kind kind;
@@ -21,6 +22,7 @@ static const struct item items[] = {
 	{"CORE GUARD", SCENE, SCENE_CORE_GUARD},
 	{"BEAM RUNNER", SCENE, SCENE_RUNNER},
 	{"RING DIVER", SCENE, SCENE_RING_DIVER},
+	{"KIWI DES SCHICKSALS", SCENE, SCENE_KIWI},
 	{"SID TUNES", SCENE, SCENE_TUNES},
 	{"WEB RADIO", SCENE, SCENE_RADIO},
 	{"COMICS", SCENE, SCENE_COMICS},
@@ -32,6 +34,7 @@ static const struct item items[] = {
 	{"12 HOURS", H12, 0},
 	{"DRIFT", DRIFT, 0},
 	{"SCREEN", SCREEN, 0},
+	{"SID CHIP", SIDCHIP, 0},
 	{"WI-FI", WIFI, 0},
 	{"TEST PATTERN", SCENE, SCENE_TEST},
 };
@@ -83,6 +86,7 @@ static bool change(enum kind k, int dir)
 	case H12: settings.h12 = !settings.h12; return true;
 	case DRIFT: settings.drift = !settings.drift; return true;
 	case SCREEN: settings.round = !settings.round; return true;
+	case SIDCHIP: settings.sid8580 = !settings.sid8580; return true;
 	case HOUR: case MINUTE: case DAY: case MONTH: case YEAR: return change_time(k, dir);
 	default: return false;
 	}
@@ -133,6 +137,7 @@ void menu_draw(struct scope_dl *dl)
 		case H12: snprintf(v, 16, "%s", settings.h12 ? "ON" : "OFF"); break;
 		case DRIFT: snprintf(v, 16, "%s", settings.drift ? "ON" : "OFF"); break;
 		case SCREEN: snprintf(v, 16, "%s", settings.round ? "TUBE" : "SCOPE"); break;
+		case SIDCHIP: snprintf(v, 16, "%s", settings.sid8580 ? "8580" : "6581"); break;
 		case WIFI: snprintf(v, 16, "%s", timesync_state()); edit = false; break;
 		default: v[0] = 0; edit = false; break;
 		}

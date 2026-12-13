@@ -80,6 +80,7 @@ static void set_scene(enum scene s, bool attract)
 	else if (s == SCENE_RUNNER) runner_reset(attract);
 	else if (s == SCENE_RING_DIVER) ring_diver_reset(attract);
 	else if (s == SCENE_COMICS) comic_reset();
+	else if (s == SCENE_KIWI) kiwi_reset(attract);
 	printf("scene: %s\n", scene_names[s]);
 	if (s != SCENE_TEST && settings.scene != s) {
 		settings.scene = (uint8_t)s;
@@ -471,6 +472,7 @@ int main(void)
 			else if (scene == SCENE_RUNNER) runner_update(dt, in);
 			else if (scene == SCENE_RING_DIVER) ring_diver_update(dt, in);
 			else if (scene == SCENE_COMICS) comic_update(dt, in);
+			else if (scene == SCENE_KIWI) kiwi_update(dt, in);
 		}
 		/* A tune plays on behind the menu */
 		if (scene == SCENE_TUNES) tunes_update(menu_open ? (struct scope_input){0} : in);
@@ -505,6 +507,7 @@ int main(void)
 		else if (scene == SCENE_RING_DIVER) ring_diver_draw(dl);
 		else if (scene == SCENE_RADIO) radio_draw(dl, dt);
 		else if (scene == SCENE_COMICS) comic_draw(dl);
+		else if (scene == SCENE_KIWI) kiwi_draw(dl);
 		else tunes_draw(dl, dt);
 		last_n = dl->n;
 		last_orbits = scope_dl_orbits(dl);

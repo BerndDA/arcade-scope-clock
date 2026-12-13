@@ -38,6 +38,7 @@ EXPORT const char *strerror_sid(int e) { return sid_strerror(e); }
 extern void drv_write(uint8_t reg, uint8_t val);
 EXPORT void drv_init(void) { sd_init(drv_write); }
 EXPORT void drv_clear(void) { sd_clear(); }
+EXPORT void drv_chip(int is8580) { sd_chip(is8580); }
 EXPORT int drv_sfx(int e) { return sd_sfx(e); }
 EXPORT int drv_sfx_count(void) { return SD_SFX_COUNT; }
 EXPORT const char *drv_sfx_name(int e) { return sd_sfx_name(e); }
