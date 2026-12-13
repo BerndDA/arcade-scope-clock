@@ -466,9 +466,9 @@ if ACR:
     grab("Base (black acrylic, engraved)")
     plate = stl("top_plate", M["acrylic"])
     ix0, ix1, iy0, iy1 = BASE_X0 + WALL, BASE_X1 - WALL, BASE_Y0 + WALL, BASE_Y1 - WALL
-    for x in (ix0 + 6, ix1 - 6):                   # into the stacked corner blocks
-        for y in (iy0 + 6, iy1 - 6):
-            plate_screws.append(cyl((x, y, BASE_H), (x, y, BASE_H + 1.6), 2.8, M["steel"]))
+    for x in (ix0 + 5, ix1 - 5):                   # clear M4 x 6 into the stacked corner blocks (10 mm)
+        for y in (iy0 + 5, iy1 - 5):
+            plate_screws.append(cyl((x, y, BASE_H), (x, y, BASE_H + 2.4), 3.5, M["acrylic"]))
     grab("Top plate (clear acrylic)")
     zs = FLOOR - 2.5                               # T-slot screws (6 x 1 mm head) through the walls
     for x in (V["enc_x"], 0.0, -V["enc_x"]):     # front: under the encoder, the logo and the switch (TS_X_FRONT)

@@ -131,11 +131,15 @@ BASE_X0 = -(CG_EDGE + 2 + WALL);        // left wall: the SID board's sockets re
 CORNER_R = 4;            // printed base only
 PLATE_GAP = 0.3;         // printed base: plate to wall, all round
 LEDGE = 2.5;             // printed base: ledge under the plate, 45 degree underside (no supports)
-GUSSET = 12;             // corner blocks under the plate's corner screws (printed, or stacked acrylic)
+GUSSET = ACRYLIC_BASE ? 10 : 12;   // corner blocks under the plate's corner screws (printed, or stacked acrylic).
+                         // Acrylic: 10 mm, the size of the HV cap's connector cubes (BRK), its M4 hole in the
+                         // same place, so a cube can take a stack's place
 INSERT_D = 4.2;          // M3 heat-set insert, 5.5 mm long
 INSERT_L = 6;
 M3 = 3.4;                // M3 clearance
-M3_TAP = 2.5;            // M3 tap drill (acrylic corner blocks)
+M4_TAP = 3.3;            // M4 tap drill (acrylic corner blocks)
+PLATE_SCREW = ACRYLIC_BASE ? 4.5 : M3;   // the plate's corner screws: M4 x 6 into the blocks or cubes (acrylic),
+                                         // M3 into heat-set inserts (printed)
 BOSS_D = 8;              // printed posts under the boards (with inserts)
 FOOT_D = 12.5;           // printed base: recesses for stick-on rubber feet
 FOOT_IN = 14;            // acrylic base: rubber bumpers (8 mm x 8 mm, M3 stud 8 mm) through M3 holes in the
@@ -233,6 +237,7 @@ CAP_VENT_EDGE = 6;       // from the plate and from the lid to the slot ends
 // The front stays on the tube's neck (it comes off with the tube).
 BRK = 10;                // cube size
 BRK_HOLE = BRK / 2;      // its holes: in the middle of each face
+assert(!ACRYLIC_BASE || GUSSET == BRK, "the plate's corner blocks must stay the cubes' size (interchangeable)");
 BRK_SCREW = 4.5;         // M4 clearance, a little loose so the cubes need no exact placing
 BRK_TRIM = 3;            // the top front cubes clear the neck hole by this much (its edge trim)
 CAP_IN = CAP_W / 2 - CAP_T;                     // inside half width
@@ -505,9 +510,10 @@ module floor_2d() {
 }
 
 // corner blocks: GUSSET squares of black acrylic, stacked 3 high and glued into each inner
-// corner just under the plate; the plate's corner screw goes into a tapped M3 hole
+// corner just under the plate; the plate's corner screw goes into a tapped M4 hole. A clear
+// connector cube (as in the HV cap) fits in a stack's place
 module corner_block_2d() {
-    difference() { square(GUSSET, center = true); circle(d = M3_TAP); }
+    difference() { square(GUSSET, center = true); circle(d = M4_TAP); }
 }
 
 // ================================================================ top plate (clear 3 mm)
@@ -516,7 +522,7 @@ module top_plate_2d() {
         if (ACRYLIC_BASE) rrect(BASE_X0, BASE_Y0, BASE_X1, BASE_Y1, 1.5);
         else rrect(IX0 + PLATE_GAP, IY0 + PLATE_GAP, IX1 - PLATE_GAP, IY1 - PLATE_GAP, 1.5);
         if (ACRYLIC_BASE) wall_tab_slots();
-        for (c = CORNERS) translate(c) circle(d = M3);
+        for (c = CORNERS) translate(c) circle(d = PLATE_SCREW);
         translate(GROMMET) circle(d = GROMMET_D);                // rubber grommet for the socket wires
         speaker_grille_2d();
         for (s = SADDLES) for (x = saddle_tabs(s[1]))            // saddle tabs
