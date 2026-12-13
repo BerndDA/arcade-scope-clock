@@ -2,16 +2,16 @@
 
 The case (acrylic variant) is made of two laser-cut sheets. The files come from `tools/export_case.sh` and live in [export/](export/).
 
-> **Before ordering:** the case is drawn for a DG7-32 tube from its datasheet. The saddles, the HV cap and the top plate's slots depend on it, so measure your tube (face and neck diameter, funnel length), adjust the `TUBE_*` values in [arcade_scope_clock_case.scad](arcade_scope_clock_case.scad) if needed, and re-export first.
+> **Before ordering:** the case is drawn for a DG7-32 tube from its datasheet. The saddles, the HV cap and the top plate's slots and holes depend on it, so measure your tube (face and neck diameter, funnel length), adjust the `TUBE_*` values in [arcade_scope_clock_case.scad](arcade_scope_clock_case.scad) if needed, and re-export first.
 >
-> **For a DG7-74A** order the files in [export/dg7-74a/](export/dg7-74a/) instead (same names). Its black sheet is taller: 349 × 485 mm (check the shop's maximum), the clear one 345 × 357 mm, and the top plate 220 × 355 mm. The other hardware differs a little: a 75 × 4 mm O-ring, a 16 mm grommet, two more T-slot screws and square nuts (14), a silicone boot for the a2 contact, about 40 cm of 3 mm silicone HV wire (at least 3 kV) for its lead and two small cable ties (2.5 mm) as stops either side of the rear saddle. The power switch goes on the front instead of the right wall and both USB-C inputs on the right wall instead of the back; the ribbon from the circle generator to the tube board is about 27 cm long; see [README.md](README.md).
+> **For a DG7-74A** order the files in [export/dg7-74a/](export/dg7-74a/) instead (same names). Its black sheet is taller: 349 × 485 mm (check the shop's maximum), the clear one 347 × 369 mm, and the top plate 220 × 355 mm. The other hardware differs a little: a 75 × 4 mm O-ring, a 16 mm grommet, two more T-slot screws and square nuts (14), a silicone boot for the a2 contact, about 40 cm of 3 mm silicone HV wire (at least 3 kV) for its lead and two small cable ties (2.5 mm) as stops either side of the rear saddle. The power switch goes on the front instead of the right wall and both USB-C inputs on the right wall instead of the back; the ribbon from the circle generator to the tube board is about 27 cm long; see [README.md](README.md).
 
 ## What to order
 
 | Sheet | Material | Size of the layout | Parts | Files |
 | --- | --- | --- | --- | --- |
 | Black base | **Black acrylic (PMMA), glossy, 5 mm** | 349 × 377 mm | Floor, 4 walls (the side walls on end beside the floor), 12 corner blocks, 2 tube saddles: packed tight, since shops charge by the sheet | [laser-black-5mm.svg](export/laser-black-5mm.svg) (cut + engrave in one file), or [laser-black-5mm-cut.dxf](export/laser-black-5mm-cut.dxf) + [laser-black-5mm-engrave.dxf](export/laser-black-5mm-engrave.dxf) |
-| Clear 3 mm | **Clear acrylic, 3 mm** | 346 × 343 mm | Top plate, 5 HV cap panels | [laser-clear-3mm.dxf](export/laser-clear-3mm.dxf) / [.svg](export/laser-clear-3mm.svg) |
+| Clear 3 mm | **Clear acrylic, 3 mm** | 347 × 354 mm | Top plate, 5 HV cap panels | [laser-clear-3mm.dxf](export/laser-clear-3mm.dxf) / [.svg](export/laser-clear-3mm.svg) |
 
 - **Engraving** is only on the black sheet: the logo on the front, SET, POWER, X/Y/Z, USB, SID, 5V and 15V. It's drawn on the walls' outside faces, so it must be engraved with the sheet **as drawn (not mirrored), on the top face**. On black gloss acrylic the engraving comes out frosted grey.
 - **Colours in the SVGs** follow Formulor's rules: blue hairline (RGB 0,0,255, 0.01 mm) = cut; black filled areas = engrave (in the black sheet only). Both SVGs are coloured that way, and the separate `-cut` / `-engrave` SVGs of the black sheet share its page, so they line up. Other shops have their own rules: check them and change the two colour constants in [tools/laser_svg.py](tools/laser_svg.py), or send the separate DXFs and name them "cut" and "engrave".
@@ -44,9 +44,10 @@ The case (acrylic variant) is made of two laser-cut sheets. The files come from 
 | M3 square nuts (DIN 562, 5.5 × 1.8 mm) | 12 | In the floor's T-slots |
 | M3 × 10 screws + M3 nuts | 4 + 4 | SID speaker (Visaton FRWS 4 ND) under the top plate, screwed through its frame's 3.2 mm holes. Black screws look best on the clear plate |
 | M3 × 8 screws + M3 tap | 4 | Top plate into the corner blocks (glue 3 blocks per corner, then tap the M3 hole) |
-| Solvent acrylic cement (e.g. Acrifix 1R 0192) and a needle applicator | 1 | Corner blocks, HV cap (and the saddle tabs, if you want them fixed). Walls and floor need none. Use with good ventilation |
+| Solvent acrylic cement (e.g. Acrifix 1R 0192) and a needle applicator | 1 | Corner blocks (and the saddle tabs, if you want them fixed). Walls and floor need none. Use with good ventilation |
 | Rubber grommet, 12 mm hole | 1 | Socket wires through the top plate |
 | Rubber edge trim (U-profile) | ~12 cm | Neck hole in the HV cap |
+| Connector cubes, clear acrylic, 10 mm, M4 thread in each face, with clear M4 × 6 screws (uxcell, packs of 12 cubes + 36 screws) | 8 cubes, 24 screws | HV cap, in its inside corners, 4 on the plate and 4 under the lid. The screws: 4 per side, 4 in the front, 4 in the back, 4 through the lid (undo these to open it), 4 from below through the top plate. Not longer than 6 mm (they would meet in the cube's middle). Plastic also means nothing conductive or magnetic near the socket |
 | O-ring, 63 × 4 mm, NBR or EPDM ("O-Ring 63 x 4") | 1 (+1 spare) | Over the tube's funnel behind the front saddle, hooked on the two nylon screws. 60–70 mm inner diameter works |
 | M3 × 20 nylon screws, black ("Zylinderkopfschraube M3 x 20 Polyamid schwarz") + 4 M3 nylon nuts + 2 M3 nylon washers | 2 | Posts for the O-ring, through the front saddle's 3.2 mm holes: a nut on the back face, the O-ring, a washer and a nut at the end. Nylon, not steel, so nothing magnetic sits next to the beam |
 | Self-adhesive felt, 2 mm ("Filzband selbstklebend 2 mm") | ~20 cm | Saddle linings, both saddles |

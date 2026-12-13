@@ -14,7 +14,8 @@
 //   part = "laser_black"                     acrylic base: all black parts on one sheet, cut lines
 //   part = "laser_black_engrave"             ... and the labels to engrave, same positions
 //   part = "laser_3mm"                       clear parts: top plate + HV cap
-//   part = "top_plate" | "saddle_front" | "saddle_rear" | "cap_side" | "cap_end" | "cap_front" | "cap_top"
+//   part = "top_plate" | "saddle_front" | "saddle_rear" | "cap_side" | "cap_end" | "cap_front"
+//          | "cap_top"
 //          | "floor" | "wall_front" | "wall_back" | "wall_left" | "wall_right"    single parts (2D)
 //   part = "asm_black" | "asm_engrave" | "asm_plate" | "asm_saddles" | "asm_cap"
 //                                            the assembled acrylic case in 3D (STL), for the Blender
@@ -80,13 +81,14 @@ GROMMET_D = TUBE_A2 > 0 ? 16 : 12;   // the a2 lead goes down through it too
 FRONT_SADDLE_D = T74 ? 20 : 18;  // the DG7-32's rim is only 10 mm: its front saddle holds the funnel, inside
                                  // the base. The DG7-74A's sits on its rim, clear of the a2 contact
 REAR_SADDLE_D = T74 ? 60 : 32;   // rear saddle: on the neck, this far behind the funnel
-// The a2 lead (silicone, 3 mm) runs back along the tube's right side, A2_LEAD_DZ below the axis: through a
-// snug hole in the rear saddle (a small cable tie on the lead on each side: the saddle takes a pull,
-// not the contact's glass seal), then through a hole in the HV cap's right side, A2_CAP_D behind its
-// front, and down the grommet with the socket wires
-A2_LEAD_DZ = -8;
+// The a2 lead (silicone, 3 mm) runs back along the tube's right side in a straight line A2_LEAD_X right
+// of and A2_LEAD_DZ below the axis: through a snug hole in the rear saddle (a small cable tie on the
+// lead on each side: the saddle takes a pull, not the contact's glass seal), then straight on through
+// a hole in the HV cap's fixed lower front panel, and down the grommet with the socket wires. Low
+// enough that the hole clears the neck's notch in that panel, and inside the cap's side panels
+A2_LEAD_X = 22;
+A2_LEAD_DZ = -18;
 A2_LEAD_HOLE = 3.5;
-A2_CAP_D = 14;
 A2_CAP_HOLE = 4;
 
 // ---------------------------------------------------------------- base
@@ -203,7 +205,7 @@ TS_Y = [for (i = [0 : TS_N - 1]) BASE_Y0 + TS_END + i * (BASE_Y1 - BASE_Y0 - 2 *
 // ---------------------------------------------------------------- clear acrylic parts
 SADDLE_T = WALL;         // saddles: black 5 mm acrylic (on the base's sheet), tabs through the top plate
 TAB_L = 12;
-CAP_T = 3;               // HV cap: 3 mm acrylic, glued box, side tabs through the top plate
+CAP_T = 3;               // HV cap: 3 mm acrylic, screwed onto connector cubes (see BRK below)
 CAP_W = 60;
 CAP_Y0 = TUBE_FACE_Y + TUBE_CYL_L + TUBE_FUNNEL_L + TUBE_NECK_L - 18;   // just in front of the tube base
 CAP_Y1 = min(BASE_Y1 - 4 - (ACRYLIC_BASE ? 2 : 0), max(SOCKET_END + 30, GROMMET[1] + 15));   // room for the wires
@@ -215,7 +217,6 @@ function tube_r_at(d) = d <= TUBE_CYL_L ? TUBE_R
     : TUBE_R - (TUBE_R - TUBE_NECK_D / 2) * min(1, (d - TUBE_CYL_L) / TUBE_FUNNEL_L);
 SADDLES = [[TUBE_FACE_Y + FRONT_SADDLE_D, tube_r_at(FRONT_SADDLE_D)],    // [y, radius]: front on the funnel,
            [TUBE_FACE_Y + TUBE_CYL_L + TUBE_FUNNEL_L + REAR_SADDLE_D, TUBE_NECK_D / 2]];   // rear on the neck
-CAP_H = TUBE_Z + max(TUBE_BASE_D, SOCKET_D) / 2 + 8 - BASE_H;           // above the plate
 CAP_NECK_HOLE = TUBE_NECK_D + 6;                                         // with an edge-trim grommet
 // vent slots in the cap: the heater (1.9 W) sits in the neck under the cap. A low row in both sides
 // lets cool air in, a high row in the sides and the back lets the warm air out. None in the lid
@@ -225,7 +226,23 @@ CAP_VENT_W = 2;          // slot width
 CAP_VENT_L = 16;         // slot length, upright
 CAP_VENT_PITCH = 6;
 CAP_VENT_EDGE = 6;       // from the plate and from the lid to the slot ends
-CAP_VENT_END = 10;       // from the side panels' ends (the front and back panels are glued in there)
+// The cap isn't glued: eight clear acrylic connector cubes (10 mm, an M4 thread in the middle of each
+// face; bought) in its inside corners hold its panels, M4 x 6 screws from outside through the panels
+// into them (3 mm into the cube: longer ones would meet in its middle). The four bottom ones are screwed to the top plate from below, the four top ones
+// to the lid from above. The lid comes off with its four screws; the sides and the back with theirs.
+// The front stays on the tube's neck (it comes off with the tube).
+BRK = 10;                // cube size
+BRK_HOLE = BRK / 2;      // its holes: in the middle of each face
+BRK_SCREW = 4.5;         // M4 clearance, a little loose so the cubes need no exact placing
+BRK_TRIM = 3;            // the top front cubes clear the neck hole by this much (its edge trim)
+CAP_IN = CAP_W / 2 - CAP_T;                     // inside half width
+CAP_AXIS = TUBE_Z - BASE_H;                     // the tube axis above the plate
+// height above the plate: 8 mm over the socket, or more, so the top front cubes' inner bottom edge
+// clears the neck hole
+CAP_H = max(TUBE_Z + max(TUBE_BASE_D, SOCKET_D) / 2 + 8 - BASE_H,
+            CAP_T + BRK + CAP_AXIS + sqrt(max(0, pow(BRK_TRIM + CAP_NECK_HOLE / 2, 2) - pow(CAP_IN - BRK, 2))));
+// vent slots keep 2 mm clear of the cubes: from a panel's inside corner to a slot's centre
+CAP_VENT_CLEAR = BRK + 2 + CAP_VENT_W / 2;
 
 IX0 = BASE_X0 + WALL; IX1 = BASE_X1 - WALL; IY0 = BASE_Y0 + WALL; IY1 = BASE_Y1 - WALL;   // inside
 FEET = [for (x = [IX0 + FOOT_IN, IX1 - FOOT_IN], y = [IY0 + FOOT_IN, IY1 - FOOT_IN]) [x, y]];   // acrylic base
@@ -504,8 +521,8 @@ module top_plate_2d() {
         speaker_grille_2d();
         for (s = SADDLES) for (x = saddle_tabs(s[1]))            // saddle tabs
             translate([x, s[0]]) square([TAB_L + 0.3, SADDLE_T + 0.3], center = true);
-        for (sx = [-1, 1], y = cap_tabs())                       // HV cap side tabs
-            translate([sx * (CAP_W / 2 - CAP_T / 2), y]) square([CAP_T + 0.3, 15.3], center = true);
+        for (b = cap_brackets()) if (b[4] < 0)                   // HV cap's bottom brackets, screwed from below
+            translate([b[0] - b[2] * BRK_HOLE, b[1] - b[3] * BRK_HOLE]) circle(d = BRK_SCREW, $fn = 24);
     }
 }
 
@@ -541,13 +558,23 @@ module saddle_2d(r, posts = false, lead = false) {
         }
         translate([0, cz]) circle(r = r + FELT);
         if (posts) for (p = saddle_posts(r)) translate(p) circle(d = POST_D, $fn = 24);
-        if (lead) translate([r + 7, cz + A2_LEAD_DZ]) circle(d = A2_LEAD_HOLE, $fn = 24);   // the a2 lead
+        if (lead) translate([A2_LEAD_X, cz + A2_LEAD_DZ]) circle(d = A2_LEAD_HOLE, $fn = 24);   // the a2 lead
     }
 }
 
-// ================================================================ HV cap (clear 3 mm, glued)
+// ================================================================ HV cap (clear 3 mm, on eight connector cubes)
 function cap_l() = CAP_Y1 - CAP_Y0;
-function cap_tabs() = [CAP_Y0 + cap_l() / 4, CAP_Y0 + 3 * cap_l() / 4];
+// the brackets' corners [x, y, sx, sy, sz]: sx, sy, sz point from the corner out of the bracket into the
+// cap's side and end panels and into the plate (sz = -1, bottom) or the lid (sz = 1, top)
+function cap_brackets() = [for (sz = [-1, 1], sx = [-1, 1], e = [[CAP_Y0 + CAP_T, -1], [CAP_Y1 - CAP_T, 1]])
+    [sx * CAP_IN, e[0], sx, e[1], sz]];
+// screw heights on the walls, above the plate: bottom and top brackets
+CAP_SCREWS_V = [BRK_HOLE, CAP_H - CAP_T - BRK_HOLE];
+// along a side panel (from its front end): the brackets' screws
+function cap_screws_u() = [CAP_T + BRK_HOLE, cap_l() - CAP_T - BRK_HOLE];
+// across the front or back panel (from its left end)
+CAP_SCREWS_X = [BRK_HOLE, 2 * CAP_IN - BRK_HOLE];
+module cap_wall_screws_2d(us) { for (u = us, v = CAP_SCREWS_V) translate([u, v]) circle(d = BRK_SCREW, $fn = 24); }
 
 // a row of upright vent slots, rounded ends, centred between x0 and x1, the slots from y to y + CAP_VENT_L
 module cap_vents_2d(x0, x1, y) {
@@ -558,28 +585,39 @@ module cap_vents_2d(x0, x1, y) {
 }
 CAP_VENT_LOW = CAP_VENT_EDGE;
 CAP_VENT_HIGH = CAP_H - CAP_T - CAP_VENT_EDGE - CAP_VENT_L;
-module cap_side_2d(lead = false) {              // two of them: x = along y, y = up; the right one
-    difference() {                              // with the a2 lead's hole (lead = true)
+module cap_side_2d() {                         // two of them: x = along y (from the front), y = up
+    difference() {
         square([cap_l(), CAP_H - CAP_T]);
-        for (y = [CAP_VENT_LOW, CAP_VENT_HIGH]) cap_vents_2d(CAP_VENT_END, cap_l() - CAP_VENT_END, y);
-        if (lead) translate([A2_CAP_D, TUBE_Z - BASE_H + A2_LEAD_DZ]) circle(d = A2_CAP_HOLE, $fn = 24);
+        for (v = [CAP_VENT_LOW, CAP_VENT_HIGH]) cap_vents_2d(CAP_T + CAP_VENT_CLEAR, cap_l() - CAP_T - CAP_VENT_CLEAR, v);
+        cap_wall_screws_2d(cap_screws_u());
     }
-    for (y = cap_tabs()) translate([y - CAP_Y0 - 7.5, -PLATE_T]) square([15, PLATE_T + 1]);
 }
-module cap_panel_2d() { square([CAP_W - 2 * CAP_T, CAP_H - CAP_T]); }   // front or back, between the sides
 module cap_end_2d() {                                                    // back, with a high row of vents
     difference() {
-        cap_panel_2d();
-        cap_vents_2d(CAP_VENT_END - CAP_T, CAP_W - CAP_T - CAP_VENT_END, CAP_VENT_HIGH);
+        square([2 * CAP_IN, CAP_H - CAP_T]);
+        cap_vents_2d(CAP_VENT_CLEAR, 2 * CAP_IN - CAP_VENT_CLEAR, CAP_VENT_HIGH);
+        cap_wall_screws_2d(CAP_SCREWS_X);
     }
 }
-module cap_front_2d() {                                                  // front, with the neck hole
+// the front, with the neck hole and the a2 lead's hole (DG7-74A)
+module cap_front_2d() {
     difference() {
-        cap_panel_2d();
-        translate([CAP_W / 2 - CAP_T, TUBE_Z - BASE_H]) circle(d = CAP_NECK_HOLE);
+        square([2 * CAP_IN, CAP_H - CAP_T]);
+        translate([CAP_IN, CAP_AXIS]) circle(d = CAP_NECK_HOLE);
+        cap_wall_screws_2d(CAP_SCREWS_X);
+        if (TUBE_A2 > 0) translate([CAP_IN + A2_LEAD_X, CAP_AXIS + A2_LEAD_DZ]) circle(d = A2_CAP_HOLE, $fn = 24);
     }
 }
-module cap_top_2d() { square([CAP_W, cap_l()]); }
+module cap_top_2d() {                          // the lid, screwed into the top brackets
+    difference() {
+        square([CAP_W, cap_l()]);
+        for (b = cap_brackets()) if (b[4] > 0)
+            translate([b[0] - b[2] * BRK_HOLE + CAP_W / 2, b[1] - b[3] * BRK_HOLE - CAP_Y0]) circle(d = BRK_SCREW, $fn = 24);
+    }
+}
+
+// a connector cube (bought, clear acrylic), one corner at the origin, along +x, +y, +z
+module bracket_3d() { cube(BRK); }
 
 // ================================================================ laser sheets
 module kerf(k) { offset(delta = k / 2) children(); }   // the cut line half a kerf outside the part
@@ -587,10 +625,10 @@ module kerf(k) { offset(delta = k / 2) children(); }   // the cut line half a ke
 module laser_3mm() kerf(KERF_3) {
     translate([-BASE_X0, -BASE_Y0]) top_plate_2d();
     translate([OW + 10, 0]) {
-        for (i = [0, 1]) translate([0, i * (CAP_H + 8) + PLATE_T]) cap_side_2d(lead = i == 1 && TUBE_A2 > 0);
+        for (i = [0, 1]) translate([0, i * (CAP_H + 8)]) cap_side_2d();
         translate([0, 2 * (CAP_H + 8)]) cap_front_2d();
-        translate([CAP_W, 2 * (CAP_H + 8)]) cap_end_2d();
-        translate([0, 3 * (CAP_H + 8) - 4]) cap_top_2d();
+        translate([2 * CAP_IN + 8, 2 * (CAP_H + 8)]) cap_end_2d();
+        translate([0, 3 * (CAP_H + 8)]) cap_top_2d();
     }
 }
 // black sheet: floor, the four walls (outside face up, so the labels engrave on the outside),
@@ -689,12 +727,15 @@ module saddles_3d() {
     upright(SADDLES[0][0], SADDLE_T) saddle_2d(SADDLES[0][1], posts = true);
     upright(SADDLES[1][0], SADDLE_T) saddle_2d(SADDLES[1][1], lead = TUBE_A2 > 0);
 }
+// the cap with its eight connector cubes (all clear acrylic)
 module hv_cap_3d() {
-    for (x = [-CAP_W / 2, CAP_W / 2 - CAP_T]) translate([x, CAP_Y0, BASE_H])
-        rotate([90, 0, 90]) linear_extrude(CAP_T) cap_side_2d(lead = x > 0 && TUBE_A2 > 0);
-    translate([-CAP_W / 2 + CAP_T, CAP_Y0 + CAP_T, BASE_H]) rotate([90, 0, 0]) linear_extrude(CAP_T) cap_front_2d();
-    translate([-CAP_W / 2 + CAP_T, CAP_Y1, BASE_H]) rotate([90, 0, 0]) linear_extrude(CAP_T) cap_end_2d();
+    for (x = [-CAP_W / 2, CAP_IN]) translate([x, CAP_Y0, BASE_H])
+        rotate([90, 0, 90]) linear_extrude(CAP_T) cap_side_2d();
+    translate([-CAP_IN, CAP_Y0 + CAP_T, BASE_H]) rotate([90, 0, 0]) linear_extrude(CAP_T) cap_front_2d();
+    translate([-CAP_IN, CAP_Y1, BASE_H]) rotate([90, 0, 0]) linear_extrude(CAP_T) cap_end_2d();
     translate([-CAP_W / 2, CAP_Y0, BASE_H + CAP_H - CAP_T]) linear_extrude(CAP_T) cap_top_2d();
+    for (b = cap_brackets()) translate([b[0], b[1], b[4] < 0 ? BASE_H : BASE_H + CAP_H - CAP_T])
+        mirror([b[2] > 0 ? 1 : 0, 0, 0]) mirror([0, b[3] > 0 ? 1 : 0, 0]) mirror([0, 0, b[4] > 0 ? 1 : 0]) bracket_3d();
 }
 
 ACRYLIC = [0.75, 0.88, 1.0, 0.35];

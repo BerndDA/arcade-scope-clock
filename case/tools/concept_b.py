@@ -837,27 +837,26 @@ if REAL_TB:                               # JST XH housings on the tube board
 
 if A2_D:                                  # DG7-74A: the a2 contact (~+760 V) under a red silicone boot, on the
     ya2 = fy + A2_D                       # right. Its lead (3 mm silicone HV wire) bends back out of the boot
-    boot = Vector(P(ya2, FACE_R))         # and runs along the tube's right side, 8 mm below the axis (the case's
+    boot = Vector(P(ya2, FACE_R))         # and runs along the tube's right side, 18 mm below the axis (the case's
     cyl(boot + Vector((-1, 0, 0)), boot + Vector((5, 0, 0)), 7.0, M["red"], name="a2_boot")   # A2_LEAD_DZ),
     cyl(boot + Vector((5, 0, 0)), boot + Vector((9, 0, 0)), 7.0, M["red"], r2=2.5)            # through the rear
-    LDZ = -8.0                            # saddle (a cable tie each side) and the HV cap's right side
-    rear_y_ = fy + RIM_L + FUNNEL_L + REAR_D
-    cap_hole_y = gy - 18 + 14             # case: CAP_Y0 + A2_CAP_D
+    LDZ, LX = -18.0, 22.0                 # saddle (a cable tie each side) and the HV cap's front panel
+    rear_y_ = fy + RIM_L + FUNNEL_L + REAR_D   # (A2_LEAD_DZ, A2_LEAD_X), in a straight line
+    cap_hole_y = gy - 18 + 1.5            # case: the front panel at CAP_Y0
 
     def tube_r_(y):
         return FACE_R - (FACE_R - NECK_R) * min(1.0, max(0.0, y - fy - RIM_L) / FUNNEL_L)
 
-    def lead_x(y):                        # beside the glass, at least at the saddle's hole (r + 7)
-        return X + max(math.sqrt(max(tube_r_(y) ** 2 - LDZ ** 2, 0.0)) + 4.5, NECK_R + 7)
+    def lead_x(y):                        # beside the glass, at least at the saddle's hole (A2_LEAD_X)
+        return X + max(math.sqrt(max(tube_r_(y) ** 2 - LDZ ** 2, 0.0)) + 4.5, LX)
     tip = boot + Vector((9, 0, 0))
     y1 = ya2 + 24
     p1 = Vector((lead_x(y1), y1, tz_ + LDZ))
     curve_obj("a2_lead_a", [(tip, tip + Vector((6, 2, 0)), p1 + Vector((4, -12, 0)), p1)], 1.4, M["red"], bezier=True)
-    lead = [Vector((lead_x(y), y, tz_ + LDZ)) for y in np.linspace(y1, cap_hole_y - 12, 60)]
-    lead += [Vector((X + 30 - 3, cap_hole_y, tz_ + LDZ))]          # through the cap's side panel (x = +30 - 3)
+    lead = [Vector((lead_x(y), y, tz_ + LDZ)) for y in np.linspace(y1, cap_hole_y + 6, 60)]   # through the front
     curve_obj("a2_lead", [lead], 1.4, M["red"])
     for dy in (-4.5, 4.5):                # cable ties either side of the rear saddle: the saddle takes a pull
-        c = Vector((X + NECK_R + 7, rear_y_ + dy, tz_ + LDZ))
+        c = Vector((X + LX, rear_y_ + dy, tz_ + LDZ))
         ring = [tuple(c + Vector((2.0 * math.cos(t), 0, 2.0 * math.sin(t)))) for t in np.linspace(0, 2 * math.pi, 25)]
         curve_obj("a2_tie", [ring], 0.5, M["black"], closed=True)
         box(c.x - 1.6, c.y - 1.2, c.z + 1.6, c.x + 1.6, c.y + 1.2, c.z + 4.0, M["black"], bevel=0.3)
@@ -1044,8 +1043,21 @@ else:
 cap_y0 = gy - 18
 # as the case's CAP_Y1: just long enough for the socket and its wires, not the whole base
 cap_y1 = min(BASE_Y1 - 4, max(gy + 18 + 20 + 30, GROMMET_XY[1] + 15)) if REAL_TB else BASE_Y1 - 4
-if ACR:                                   # glued 3 mm box, side tabs through the plate; edge trim in the neck hole
+if ACR:                                   # 3 mm box on eight connector cubes, screwed; edge trim in the neck hole
     stl("hv_cap", M["acrylic"])
+    # clear M4 x 6 screws into the eight 10 mm connector cubes (the case's BRK, CAP_H): through the sides,
+    # the front, the back and the lid, 5 mm from each corner edge
+    cap_top = BASE_H + max(tz_ + 21 + 8 - BASE_H,
+                           3 + 10 + tz_ - BASE_H + math.sqrt(max(0.0, (3 + NECK_R + 3) ** 2 - (27 - 10) ** 2)))
+    for z in (BASE_H + 5, cap_top - 3 - 5):
+        for sx in (-1, 1):
+            for y in (cap_y0 + 8, cap_y1 - 8):
+                cyl((X + sx * 30, y, z), (X + sx * 32.4, y, z), 3.5, M["acrylic"], name="cap_screw")
+            for y, d in ((cap_y0, -2.4), (cap_y1, 2.4)):
+                cyl((X + sx * 22, y, z), (X + sx * 22, y + d, z), 3.5, M["acrylic"], name="cap_screw")
+    for sx in (-1, 1):
+        for y in (cap_y0 + 8, cap_y1 - 8):
+            cyl((X + sx * 22, y, cap_top), (X + sx * 22, y, cap_top + 2.4), 3.5, M["acrylic"], name="cap_screw")
     trim = cyl((X, cap_y0 - 0.8, tz_), (X, cap_y0 + 3.8, tz_), 22 + 1.2, M["rubber"], cap=False)
     shell(trim, 2.4)
 else:
