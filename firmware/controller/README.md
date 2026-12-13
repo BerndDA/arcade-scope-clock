@@ -152,6 +152,10 @@ The picture comes from [tools/sidkick_wiring.py](tools/sidkick_wiring.py) (label
 | RES# (5) | open (the SIDKick has a pull-up) |
 | VCC (25), GND (14) | VBUS (40), GND (38): the USB's 5 V; both together take well under a USB port's 500 mA |
 
+**On a breadboard** the Pico's GP names are underneath, out of sight. [docs/pico-top-label.pdf](docs/pico-top-label.pdf) has them seen from the top, with the SIDKick signal on each pin: a card at 1:1 to print at 100 %, cut out and lay on the Pico (USB tab to the USB), and the same at 3× to read. From [tools/pico_top_label.py](tools/pico_top_label.py).
+
+![The Pico 2 W's pins from the top, with the SIDKick signals](docs/pico-top-label.png)
+
 The SIDKick has no level shifters, so its pins are the RP2350's: the Pico's 3.3 V is right, and nothing on the bus may see 5 V. Its USB stays unplugged while it gets 5 V on pin 25 (its README).
 
 **What's different from the board** ([src/sid_bus.c](src/sid_bus.c)): the SIDKick polls the bus once per PHI2 cycle, a little after the rising edge, and reads the data again shortly after. A write puts address and data on the pins, holds CS# low for 1.4 µs (always past one rising edge) and keeps the data 0.3 µs after it; a write may be taken twice, which changes nothing. Its emulation steps once per PHI2 cycle, but it times its audio for the clock set in its config (PAL, 985,248 Hz, by default). So PHI2 runs at 150 MHz ÷ 152 = 986.8 kHz here, and the emulator rescales the frequencies to that (`C64_OUT_CLOCK_HZ`, [../common/c64](../common/c64/README.md)): within 3 cents of the tune's pitch. RES# isn't a reset on the SIDKick: held low for 2,500 cycles it reboots, for seconds it changes its timing or restores its factory settings. So the bus clears the SID by writing 0 to every register, and register numbers above $18 aren't sent ($FF to $D41F opens its config mode).
