@@ -35,27 +35,27 @@ constexpr int AXIS_MIN = 0, AXIS_MAX = 32767, AXIS_MID = 16384;
 // are the controller's too (firmware/controller/src/pad.c).
 static const char *CARD_SERVICE = "5c0c1a00-7d1e-4b8a-9f3e-0d6a5c0c1a00";
 static const char *CARD_CHAR = "5c0c1a01-7d1e-4b8a-9f3e-0d6a5c0c1a00";
-constexpr size_t CARD_MAX = 1024;
-
 class CardWrites : public NimBLECharacteristicCallbacks {
-  char buf[CARD_MAX];
+  uint8_t *buf = (uint8_t *)malloc(SCREEN_CARD_MAX);   // the heap: 21 KB
   size_t len = 0;
   bool open = false;
+  uint32_t startedAt = 0;
 
   // NimBLE's host task (core 0): only collects the chunks; screen.cpp's task draws
   void onWrite(NimBLECharacteristic *c, NimBLEConnInfo &) override {
     const NimBLEAttValue v = c->getValue();
     if (v.size() < 1) return;
     const uint8_t head = v[0];
-    if (head & 0x80) { len = 0; open = true; }
-    if (!open) return;                       // a chunk without its start
+    if (head & 0x80) { len = 0; open = true; startedAt = millis(); }
+    if (!open || !buf) return;               // a chunk without its start
     size_t n = v.size() - 1;
-    if (len + n > CARD_MAX) n = CARD_MAX - len;
+    if (len + n > SCREEN_CARD_MAX) n = SCREEN_CARD_MAX - len;
     memcpy(buf + len, v.data() + 1, n);
     len += n;
     if (head & 0x40) {
       open = false;
       screenCard(buf, len);
+      Serial.printf("card: %u bytes in %lu ms\n", (unsigned)len, (unsigned long)(millis() - startedAt));
     }
   }
 };

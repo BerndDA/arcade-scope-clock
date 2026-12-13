@@ -125,6 +125,8 @@ static void card(bool ok)
 	static const char *const chip[] = {"", "6581", "8580", "6581 or 8580"};
 	static const char *const video[] = {"", "PAL", "NTSC", "PAL or NTSC"};
 
+	if (ok) pad_picture_later(1000);   /* a second in: the spectrum moves */
+	else pad_picture_none();
 	pad_card_begin();
 	pad_card_line('K', "SID TUNES   %d of %d", cur + 1, ntunes);
 	pad_card_line('T', "%s", tune.name[0] ? tune.name : "?");
@@ -159,7 +161,7 @@ static bool start(int i, int song)
 		return false;
 	}
 	cur_song = song ? song : tune.start_song;
-	card(true);   /* first, while the tune is silent: the pad draws it before the music starts */
+	card(true);   /* sent with the picture, a second in */
 	c64_reset();
 	sid_bus_flush();
 	viewer_sid_reset();
@@ -189,6 +191,7 @@ void tunes_enter(void)
 	find_bank();
 	if (!ntunes) {
 		printf("tunes: none in the flash (make tunes)\n");
+		pad_picture_none();
 		pad_card_begin();
 		pad_card_line('K', "SID TUNES");
 		pad_card_line('T', "No tunes in the flash");

@@ -12,12 +12,18 @@
 //   X<text>              a paragraph (wrapped)
 //   H<text>              a hint at the bottom (how to play); several stack upwards
 // The fonts have ASCII only: umlauts become ae, oe, ue, other accented letters their base letter.
+//
+// After the text the card may carry the scene's picture: a 0 byte, the number of shapes (u16), then
+// each shape as int16 cx, cy, rx, ry (picture units times 8192) and u8 mux, mask: what one orbit of
+// the circle generator draws (firmware/common/scope, scope_orbit_shape). With a picture, the left
+// of the screen is the tube (its edge at 1.3 picture units) and the card a column on the right.
 
 #include "screen.h"
 #include <SPI.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_ILI9341.h>
 #include <Fonts/FreeSans9pt7b.h>
+#include <Fonts/FreeSansBold9pt7b.h>
 #include <Fonts/FreeSansBold12pt7b.h>
 
 // ODROID-GO: the display on the VSPI bus, shared with the SD card (CS 22, kept inactive)
@@ -27,7 +33,8 @@ constexpr int PIN_TFT_CS = 5, PIN_TFT_DC = 21, PIN_SD_CS = 22, PIN_BACKLIGHT = 1
 constexpr uint8_t MADCTL = 0xE8;
 constexpr uint32_t SCREEN_ON_MS = 30000, FADE_MS = 600;
 constexpr uint8_t FULL = 200;               // backlight, of 255
-constexpr size_t CARD_MAX = 1024;
+constexpr size_t TEXT_MAX = 1024;          // the card's text, and the picture after it:
+constexpr size_t CARD_MAX = TEXT_MAX + 3 + 10 * 2048;   // as many shapes as the clock's display list
 
 static Adafruit_ILI9341 tft(PIN_TFT_CS, PIN_TFT_DC);
 
@@ -35,8 +42,10 @@ static Adafruit_ILI9341 tft(PIN_TFT_CS, PIN_TFT_DC);
 static constexpr uint16_t BG = 0x0000, GREEN = 0x3FE8, AMBER = 0xFD20, RED = 0xF8A2,
                           GREY = 0x8410, WHITE = 0xFFFF, LINE = 0x2945;
 
-static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
-static char pending[CARD_MAX + 1];          // the newest card, under lock
+// Two buffers on the heap: the newest card (under the mutex) and the one being drawn, swapped
+static SemaphoreHandle_t lock;
+static uint8_t *pending, *drawing;
+static size_t pendingLen;
 static bool havePending;
 static volatile bool wakeRequest;
 static volatile uint8_t battery = 100;
@@ -125,17 +134,66 @@ static void drawBattery(uint8_t pct) {
   tft.fillRect(x + 2, y + 2, (w - 4) * pct / 100, h - 4, c);
 }
 
+// ---------------------------------------------------------------- the picture
+static int16_t s16(const uint8_t *p) { return (int16_t)(p[0] | p[1] << 8); }
+
+// The shapes in a square of size px at x0, y0: the tube's edge at 1.3 picture units, its rim drawn
+static void drawPicture(const uint8_t *p, int n, int x0, int y0, int size) {
+  const float half = size / 2.0f, scale = (half - 2) / 1.3f;
+  const float mx = x0 + half, my = y0 + half;
+  tft.drawCircle(mx, my, half - 1, LINE);
+  tft.startWrite();
+  for (int i = 0; i < n; i++, p += 10) {
+    const float cx = s16(p) / 8192.0f, cy = s16(p + 2) / 8192.0f;
+    const float rx = s16(p + 4) / 8192.0f, ry = s16(p + 6) / 8192.0f;
+    const uint8_t mux = p[8], mask = p[9];
+    auto X = [&](float x) { return (int16_t)lroundf(mx + x * scale); };
+    auto Y = [&](float y) { return (int16_t)lroundf(my - y * scale); };
+    if (mux != 0 && mask == 0xFF) {          // a line: out and back over the whole orbit
+      const float s = mux == 1 ? 1 : mux == 2 ? -1 : 0;
+      tft.writeLine(X(cx - rx), Y(cy - ry * s), X(cx + rx), Y(cy + ry * s), GREEN);
+      continue;
+    }
+    // octant k from phase k * 45 degrees: x = cx - rx cos, y = cy + ry (sin, -cos, cos, 0)
+    const float rmax = fmaxf(rx, ry) * scale;
+    const int steps = constrain((int)(rmax * 0.785f / 3), 1, 12);
+    for (int k = 0; k < 8; k++) {
+      if (!(mask >> k & 1)) continue;
+      int16_t px = 0, py = 0;
+      for (int j = 0; j <= steps; j++) {
+        const float phi = (k + (float)j / steps) * 0.785398f, c = cosf(phi), sn = sinf(phi);
+        const float yy = mux == 0 ? sn : mux == 1 ? -c : mux == 2 ? c : 0;
+        const int16_t qx = X(cx - rx * c), qy = Y(cy + ry * yy);
+        if (j) tft.writeLine(px, py, qx, qy, GREEN);
+        px = qx;
+        py = qy;
+      }
+    }
+  }
+  tft.endWrite();
+}
+
 // ---------------------------------------------------------------- the card
-static void drawCard(const char *card) {
-  const int M = 8, W = 320 - 2 * M;
+static void drawCard(const uint8_t *card, size_t len) {
+  const int M = 8;
+  int W = 320 - 2 * M;
+  // the text up to the 0 byte, then the picture
+  const size_t textLen = strnlen((const char *)card, len);
+  const uint8_t *pic = nullptr;
+  int shapes = 0;
+  if (textLen + 3 <= len) {
+    shapes = card[textLen + 1] | card[textLen + 2] << 8;
+    if (textLen + 3 + 10 * (size_t)shapes <= len) pic = card + textLen + 3;
+    else shapes = 0;
+  }
   // the hints first: they fix where the body has to end
   String lines[24];
   int n = 0;
-  for (const char *p = card; *p && n < 24;) {
-    const char *e = strchr(p, '\n');
-    size_t len = e ? (size_t)(e - p) : strlen(p);
-    toAscii(p, len, lines[n++]);
-    p += len + (e ? 1 : 0);
+  for (const char *p = (const char *)card, *end = p + textLen; p < end && n < 24;) {
+    const char *e = (const char *)memchr(p, '\n', end - p);
+    size_t l = e ? (size_t)(e - p) : (size_t)(end - p);
+    toAscii(p, l, lines[n++]);
+    p += l + (e ? 1 : 0);
   }
   tft.fillScreen(BG);
   tft.setTextWrap(false);
@@ -156,6 +214,53 @@ static void drawCard(const char *card) {
   }
 
   drawBattery(battery);
+  if (pic) {
+    // the tube on the left, as high as the hints leave room for; the card in a column beside it
+    const int size = hints ? bodyEnd - 2 : 240;
+    drawPicture(pic, shapes, 0, (bodyEnd - size) / 2, size);
+    const int x = size + 6;
+    W = 320 - x - 4;
+    int y = 22;
+    tft.setFont(nullptr);
+    for (int i = 0; i < n; i++) {
+      const String &l = lines[i];
+      if (l.length() < 1) continue;
+      const String s = l.substring(1);
+      switch (l[0]) {
+        case 'K':
+          tft.setFont(nullptr);
+          tft.setTextColor(GREY);
+          wrapped(s, x, &y, W, 10, 2, bodyEnd - 8);
+          y += 4;
+          break;
+        case 'T':
+          tft.setFont(&FreeSansBold9pt7b);
+          tft.setTextColor(GREEN);
+          y += 13;                            // a GFX font's cursor is its baseline
+          wrapped(s, x, &y, W, 18, 3, bodyEnd);
+          y += -13 + 4;
+          break;
+        case 'S':
+        case 'X':
+          tft.setFont(nullptr);
+          tft.setTextColor(WHITE);
+          wrapped(s, x, &y, W, 10, l[0] == 'S' ? 3 : 8, bodyEnd - 8);
+          y += 4;
+          break;
+        case 'L': {
+          const int tab = s.indexOf('\t');
+          tft.setFont(nullptr);
+          tft.setTextColor(GREY);
+          wrapped(tab >= 0 ? s.substring(0, tab) : s, x, &y, W, 10, 1, bodyEnd - 8);
+          tft.setTextColor(WHITE);
+          if (tab >= 0) wrapped(s.substring(tab + 1), x, &y, W, 10, 2, bodyEnd - 8);
+          y += 3;
+          break;
+        }
+      }
+    }
+    return;
+  }
   int y = 6;
   for (int i = 0; i < n; i++) {
     if (!lines[i].startsWith("K")) continue;
@@ -202,26 +307,27 @@ static void drawCard(const char *card) {
 
 // ---------------------------------------------------------------- the task
 static void screenTask(void *) {
-  static char card[CARD_MAX + 1];
   uint8_t bright = 0;
   uint32_t litAt = 0;
   bool lit = false;
   for (;;) {
     ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(20));
     bool draw = false;
-    portENTER_CRITICAL(&lock);
+    size_t len = 0;
+    xSemaphoreTake(lock, portMAX_DELAY);
     if (havePending) {
-      memcpy(card, pending, sizeof card);
+      std::swap(pending, drawing);
+      len = pendingLen;
       havePending = false;
       draw = true;
     }
-    portEXIT_CRITICAL(&lock);
-    const uint32_t now = millis();
+    xSemaphoreGive(lock);
     if (draw) {
       const uint32_t t0 = millis();
-      drawCard(card);
-      Serial.printf("screen: card drawn in %lu ms\n", (unsigned long)(millis() - t0));
+      drawCard(drawing, len);
+      Serial.printf("screen: card of %u bytes drawn in %lu ms\n", (unsigned)len, (unsigned long)(millis() - t0));
     }
+    const uint32_t now = millis();
     if (draw || wakeRequest) {
       wakeRequest = false;
       lit = true;
@@ -251,21 +357,26 @@ void screenBegin() {
   uint8_t madctl = MADCTL;
   tft.sendCommand(ILI9341_MADCTL, &madctl, 1);   // ...and the GO panel's own orientation
   tft.fillScreen(BG);
+  lock = xSemaphoreCreateMutex();
+  pending = (uint8_t *)malloc(CARD_MAX + 1);
+  drawing = (uint8_t *)malloc(CARD_MAX + 1);
   // core 1 with the loop, priority 0 (the loop has 1): it draws only while the loop sleeps
   xTaskCreatePinnedToCore(screenTask, "screen", 6144, nullptr, 0, &task, 1);
 }
 
-void screenCard(const char *text, size_t len) {
+void screenCard(const uint8_t *data, size_t len) {
+  if (!lock || !pending) return;
   if (len > CARD_MAX) len = CARD_MAX;
-  portENTER_CRITICAL(&lock);
-  memcpy(pending, text, len);
+  xSemaphoreTake(lock, portMAX_DELAY);
+  memcpy(pending, data, len);
   pending[len] = 0;
+  pendingLen = len;
   havePending = true;
-  portEXIT_CRITICAL(&lock);
+  xSemaphoreGive(lock);
   if (task) xTaskNotifyGive(task);
 }
 
-void screenLocal(const char *text) { screenCard(text, strlen(text)); }
+void screenLocal(const char *text) { screenCard((const uint8_t *)text, strlen(text)); }
 
 void screenWake() {
   wakeRequest = true;

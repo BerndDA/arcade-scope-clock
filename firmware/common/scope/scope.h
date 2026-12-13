@@ -91,6 +91,12 @@ void scope_dl_round(struct scope_dl *dl, float r);
 void scope_dl_gain(struct scope_dl *dl, float gx, float gy);
 /* Total orbits: over SCOPE_ORBITS_PER_FRAME the frame stretches past 20 ms */
 int scope_dl_orbits(const struct scope_dl *dl);
+/* What an orbit draws, back in picture units (gain and drift taken out, to
+ * the DACs' steps): centre and size. The beam in octant k, phase phi from
+ * k * 45 degrees: x = cx - rx cos phi, y = cy + ry times sin phi (SCOPE_MUX_COS),
+ * -cos phi (SIN: a rising line), cos phi (NSIN: falling) or 0 (ZERO). For
+ * a picture elsewhere (the pad's screen). */
+void scope_orbit_shape(const struct scope_dl *dl, const struct scope_orbit *o, float *cx, float *cy, float *rx, float *ry);
 
 void scope_ellipse(struct scope_dl *dl, float cx, float cy, float rx, float ry, uint8_t mask);
 void scope_circle(struct scope_dl *dl, float cx, float cy, float r, uint8_t mask);

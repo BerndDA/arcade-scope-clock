@@ -36,3 +36,14 @@ void pad_forget(void);
 void pad_card_begin(void);
 void pad_card_line(char tag, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 void pad_card_send(void);
+
+/* The scene's picture on the card, a snapshot of one frame: ask for it ms
+ * from now (0: this frame); until it is taken the card waits, so its text
+ * and picture come together. The main loop takes it after drawing:
+ * if (pad_picture_due()) pad_picture_take(dl). A card without a picture
+ * (the clock faces: the time would stand still): pad_picture_none(). */
+struct scope_dl;
+void pad_picture_later(uint32_t ms);
+void pad_picture_none(void);
+bool pad_picture_due(void);
+void pad_picture_take(const struct scope_dl *dl);

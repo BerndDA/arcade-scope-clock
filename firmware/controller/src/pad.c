@@ -21,6 +21,13 @@
  * as fast as BTstack can take them, each with a header byte: 0x80 the first,
  * 0x40 the last. A new card restarts the transfer; after a reconnect the
  * latest card is sent again.
+ *
+ * A card may carry the scene's picture after its text: a 0 byte, the number
+ * of shapes (u16), then each shape as int16 cx, cy, rx, ry (picture units
+ * times 8192) and u8 mux, mask (scope_orbit_shape in common/scope). The
+ * picture is a snapshot of one frame's display list; while one is asked for
+ * (pad_picture_later), the card waits for it, so text and picture arrive
+ * together.
  */
 #include "pad.h"
 
@@ -33,6 +40,7 @@
 #include "ble/gatt-service/hids_host.h"
 #include "clock_gatt.h"
 #include "pico/cyw43_arch.h"
+#include "scope.h"
 
 static const char PAD_NAME[] = "Scope Clock Pad";
 #define TLV_TAG_PAD (((uint32_t)'P' << 24) | ((uint32_t)'A' << 16) | ((uint32_t)'D' << 8) | 'S')
@@ -63,6 +71,13 @@ static const uint8_t CARD_UUID[16] = {0x5c, 0x0c, 0x1a, 0x01, 0x7d, 0x1e, 0x4b, 
 static char card[PAD_CARD_MAX], card_next[PAD_CARD_MAX];   /* card: being sent (BTstack's); card_next: being built (main loop's) */
 static uint16_t card_len, card_pos, card_next_len, card_handle;
 static bool card_dirty, card_waiting, card_found;
+static bool card_held;     /* waiting for its picture */
+static bool card_force;    /* the picture changed: send even the same text */
+#define PIC_BYTES (3 + 10 * SCOPE_DL_MAX)
+static uint8_t pic[PIC_BYTES];   /* the picture part, sent after the text */
+static uint16_t pic_len;
+static bool pic_asked;     /* main loop: a picture at pic_at */
+static uint32_t pic_at;
 static int card_tries;
 static btstack_timer_source_t card_timer;
 static btstack_context_callback_registration_t card_cb;
@@ -181,18 +196,22 @@ static void card_can_write(void *ctx)
 {
 	(void)ctx;
 	card_waiting = false;
-	if (state != READY || !card_handle || !card_dirty) return;
+	if (state != READY || !card_handle || !card_dirty || card_held) return;
+	const uint16_t total = (uint16_t)(card_len + pic_len);
 	uint16_t mtu = ATT_DEFAULT_MTU;
 	gatt_client_get_mtu(con, &mtu);
 	uint8_t chunk[256];
 	uint16_t n = (uint16_t)(mtu - 4);   /* the ATT header (3) and ours (1) */
 	if (n > sizeof chunk - 1) n = sizeof chunk - 1;
-	if (n > card_len - card_pos) n = (uint16_t)(card_len - card_pos);
-	chunk[0] = (uint8_t)((card_pos == 0 ? 0x80 : 0) | (card_pos + n == card_len ? 0x40 : 0));
-	memcpy(chunk + 1, card + card_pos, n);
+	if (n > total - card_pos) n = (uint16_t)(total - card_pos);
+	chunk[0] = (uint8_t)((card_pos == 0 ? 0x80 : 0) | (card_pos + n == total ? 0x40 : 0));
+	for (uint16_t i = 0; i < n; i++) {   /* the text, then the picture */
+		uint16_t at = (uint16_t)(card_pos + i);
+		chunk[1 + i] = at < card_len ? (uint8_t)card[at] : pic[at - card_len];
+	}
 	if (gatt_client_write_value_of_characteristic_without_response(con, card_handle, (uint16_t)(n + 1), chunk) == ERROR_CODE_SUCCESS) {
 		card_pos = (uint16_t)(card_pos + n);
-		if (card_pos >= card_len) {
+		if (card_pos >= total) {
 			card_dirty = false;
 			return;
 		}
@@ -202,7 +221,7 @@ static void card_can_write(void *ctx)
 
 static void card_kick(void)
 {
-	if (state != READY || !card_handle || !card_dirty || card_waiting) return;
+	if (state != READY || !card_handle || !card_dirty || card_held || card_waiting) return;
 	card_waiting = true;   /* first: the callback may come at once */
 	card_cb.callback = card_can_write;
 	if (gatt_client_request_to_write_without_response(&card_cb, con) != ERROR_CODE_SUCCESS) card_waiting = false;
@@ -486,12 +505,74 @@ void pad_card_line(char tag, const char *fmt, ...)
 void pad_card_send(void)
 {
 	/* The same again: nothing. card is written only here, so it can be compared unlocked */
-	if (card_next_len == card_len && !memcmp(card, card_next, card_len)) return;
+	if (!card_force && card_next_len == card_len && !memcmp(card, card_next, card_len)) return;
+	card_force = false;
 	cyw43_thread_enter();
 	memcpy(card, card_next, card_next_len);
 	card_len = card_next_len;
 	card_pos = 0;
 	card_dirty = card_len > 0;
 	card_kick();
+	cyw43_thread_exit();
+}
+
+void pad_picture_later(uint32_t ms)
+{
+	pic_asked = true;
+	pic_at = to_ms_since_boot(get_absolute_time()) + ms;
+	cyw43_thread_enter();
+	card_held = true;
+	cyw43_thread_exit();
+}
+
+void pad_picture_none(void)
+{
+	pic_asked = false;
+	cyw43_thread_enter();
+	card_held = false;
+	if (pic_len) card_force = true;
+	pic_len = 0;
+	cyw43_thread_exit();
+}
+
+bool pad_picture_due(void)
+{
+	return pic_asked && (int32_t)(to_ms_since_boot(get_absolute_time()) - pic_at) >= 0;
+}
+
+static void put16(uint8_t *p, float v)
+{
+	float f = v * 8192.0f;
+	int16_t i = (int16_t)(f > 32767.0f ? 32767.0f : f < -32768.0f ? -32768.0f : f);
+	p[0] = (uint8_t)i;
+	p[1] = (uint8_t)((uint16_t)i >> 8);
+}
+
+void pad_picture_take(const struct scope_dl *dl)
+{
+	pic_asked = false;
+	cyw43_thread_enter();
+	int n = dl->n;
+	pic[0] = 0;
+	pic[1] = (uint8_t)n;
+	pic[2] = (uint8_t)(n >> 8);
+	for (int i = 0; i < n; i++) {
+		const struct scope_orbit *o = &dl->items[i];
+		float cx, cy, rx, ry;
+		scope_orbit_shape(dl, o, &cx, &cy, &rx, &ry);
+		uint8_t *p = pic + 3 + 10 * i;
+		put16(p, cx);
+		put16(p + 2, cy);
+		put16(p + 4, rx);
+		put16(p + 6, ry);
+		p[8] = o->mux;
+		p[9] = o->mask;
+	}
+	pic_len = (uint16_t)(3 + 10 * n);
+	card_held = false;
+	card_pos = 0;
+	card_dirty = card_len > 0;
+	card_kick();
+	note("picture: %d shapes, card %u bytes", n, (unsigned)(card_len + pic_len));   /* under the lock: BTstack notes too */
 	cyw43_thread_exit();
 }

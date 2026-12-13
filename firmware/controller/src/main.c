@@ -67,7 +67,9 @@ static void scene_card(enum scene s, bool attract)
 	                                    "August", "September", "October", "November", "December"};
 	const char *nav = "START: next scene   MENU or SELECT: the menu";
 
-	if (s == SCENE_TUNES || s == SCENE_RADIO) return;
+	if (s == SCENE_TUNES || s == SCENE_RADIO) return;   /* their picture a second in, when it plays */
+	if (s == SCENE_DIGITAL || s == SCENE_ANALOG) pad_picture_none();   /* the time would stand still */
+	else pad_picture_later(0);   /* this frame's */
 	pad_card_begin();
 	switch (s) {
 	case SCENE_TEST:
@@ -580,6 +582,7 @@ int main(void)
 		else if (scene == SCENE_COMICS) comic_draw(dl);
 		else if (scene == SCENE_KIWI) kiwi_draw(dl);
 		else tunes_draw(dl, dt);
+		if (!menu_open && pad_picture_due()) pad_picture_take(dl);   /* the pad's card */
 		last_n = dl->n;
 		last_orbits = scope_dl_orbits(dl);
 		beam_frame_publish(dl);

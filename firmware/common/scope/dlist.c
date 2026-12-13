@@ -62,6 +62,14 @@ static void push(struct scope_dl *dl, uint8_t mux, uint16_t sx, uint16_t sy, flo
 	o->path_len = path_len;
 }
 
+void scope_orbit_shape(const struct scope_dl *dl, const struct scope_orbit *o, float *cx, float *cy, float *rx, float *ry)
+{
+	*rx = (float)o->sx / 65535.0f * SCOPE_SIZE_FULL / gain_x(dl);
+	*ry = (float)o->sy / 65535.0f * SCOPE_SIZE_FULL / gain_y(dl);
+	*cx = ((float)o->px / 4095.0f * 2.0f - 1.0f) / gain_x(dl) - dl->ox;
+	*cy = ((float)o->py / 4095.0f * 2.0f - 1.0f) / gain_y(dl) - dl->oy;
+}
+
 void scope_ellipse(struct scope_dl *dl, float cx, float cy, float rx, float ry, uint8_t mask)
 {
 	/* The round screen: an octant whose middle lies beyond its edge is dropped

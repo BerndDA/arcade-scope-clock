@@ -573,6 +573,7 @@ void radio_enter(void)
 {
 	in_scene = true;
 	paused = false;
+	pad_picture_later(1000);   /* the card with a second of the scene */
 	digi_opts_parse(&opts, "");   /* the defaults */
 }
 
@@ -594,6 +595,7 @@ bool radio_update(struct scope_input in)
 		settings.station = (uint8_t)n;
 		changed = true;
 		paused = false;
+		pad_picture_later(1000);
 		digi_stop();   /* radio_poll starts the new one */
 	}
 	if (in.fire && !prev.fire) {
