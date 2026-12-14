@@ -11,7 +11,7 @@
 #include "pico/flash.h"
 
 #define MAGIC   0x53434C4Bu   /* "SCLK" */
-#define VERSION 7
+#define VERSION 9
 /* The sector below BTstack's two (its pairing keys), which sit below the
  * last sector: that one stays free for erratum RP2350-E10 (a UF2 copied onto
  * the drive may write there). */
@@ -35,7 +35,9 @@ static const size_t version_size[] = {
 	offsetof(struct settings, sid8580), /* 4: + the radio's station */
 	offsetof(struct settings, sid_auto), /* 5: + the SID chip */
 	offsetof(struct settings, sid_auto) + 1, /* 6: + its AUTO */
-	sizeof(struct settings),            /* 7: + the calibration */
+	offsetof(struct settings, cal_phase) + 2, /* 7: + the calibration (and its padding byte, in the checksum) */
+	offsetof(struct settings, cal_size), /* 8: + the settle time */
+	sizeof(struct settings),            /* 9: + the size */
 };
 _Static_assert(sizeof version_size / sizeof version_size[0] == VERSION + 1, "a size for every version");
 
@@ -76,6 +78,7 @@ static bool load_from(const uint8_t *p)
 	if (check != fnv(p + 8, size)) return false;
 	defaults();
 	memcpy(&settings, p + 8, size);
+	if (version < 8) settings.cal_settle = 0;   /* version 7's padding byte */
 	return true;
 }
 

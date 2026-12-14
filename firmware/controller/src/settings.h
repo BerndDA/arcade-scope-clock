@@ -34,6 +34,10 @@ struct settings {
 	/* version 7: the circle generator's calibration (@cal) */
 	int16_t cal_yx;  /* the circles' Y size against X, in 0.1 % (0: as drawn) */
 	int8_t cal_phase; /* the blanking's phase, in 0.5 us steps from the default (step 48) */
+	/* version 8 */
+	int8_t cal_settle; /* dark steps after a change of the DACs or the mux, from the default (4 = 2 us) */
+	/* version 9 */
+	int16_t cal_size;  /* every shape's size against the positions, in 0.1 % (0: as drawn) */
 };
 
 extern struct settings settings;

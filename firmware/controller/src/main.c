@@ -281,7 +281,7 @@ static bool repeat(struct repeat *r, bool on, uint32_t now)
 	return fire;
 }
 
-#ifdef SID_BUS_PARALLEL
+#ifdef SID_KICK
 #define DIGI_DAC " [dac|sid]"   /* the SIDKick's DAC mode (the default) or its SID */
 #else
 #define DIGI_DAC ""
@@ -307,8 +307,8 @@ static void help(void)
 	       "     @digi [6581|8580] [16|22|32] [s0|s1|s2]" DIGI_DAC "  a sampled clip on the SID (again: stop)\n"
 	       "     @radio  web radio on the SID: the stations; @radio N [options as @digi] plays one, @radio off\n"
 	       "     @sidtest  voices, data bits and volume in turn, to find a bad bus line (again: stop)\n"
-	       "     @cal  calibrate the circle generator: arrows up/down the circles' Y/X, left/right the\n"
-	       "           blanking's phase (stored); @cal again: the test pattern; @cal reset\n");
+	       "     @cal  calibrate the circle generator: arrows up/down choose SIZE, Y/X, PHASE or SETTLE,\n"
+	       "           left/right change it (stored); @cal again: the test pattern; @cal reset\n");
 }
 
 static int days_in_month(int m, int y)
@@ -337,8 +337,9 @@ static void cal_enter(void)
 	pad_card_begin();
 	pad_card_line('K', "SETUP");
 	pad_card_line('T', "Calibrate");
-	pad_card_line('X', "Up/down: the circle's Y/X, until it touches the square. Left/right: the arcs from tick to "
-	                   "tick. RV1, RV2 on the board: thin diagonal lines. START leaves.");
+	pad_card_line('X', "Up/down: SIZE, Y/X, PHASE or SETTLE; left/right change it. SIZE: the square's corners meet. "
+	                   "Y/X: the circle touches the square. PHASE: the arcs from tick to tick. SETTLE: the small circles' "
+	                   "gap. RV1, RV2: thin diagonals. START leaves.");
 	pad_card_send();
 	calib_print();
 }
@@ -394,6 +395,8 @@ static void clock_command(const char *s)
 		if (!strcmp(s + 3, " reset")) {
 			settings.cal_yx = 0;
 			settings.cal_phase = 0;
+			settings.cal_settle = 0;
+			settings.cal_size = 0;
 			calib_cfg(&cfg);
 			beam_set_cfg(&cfg);
 			save_later();

@@ -46,6 +46,12 @@ struct stream_cfg {
 	 * 32768; 0 counts as 32768. The cosine filter's amplitude against the
 	 * sine filter's (the circle generator's Y/X), calibrated with @cal */
 	uint16_t cos_x, cos_y;
+	/* SIZE in @cal, the sine's real amplitude against the positions (a line's
+	 * ends meet the positions there): every shape's sizes times size / 65536
+	 * (at most 65536; 0 counts as 65536), the centres' distance from the
+	 * middle times pos / 65536 (0 counts as 65536). One of the two stays 1,
+	 * so no size runs past full scale and the largest shapes keep theirs. */
+	uint32_t size, pos;
 };
 
 /* What one orbit needs */
@@ -68,6 +74,8 @@ struct stream {
 	int item, rep;
 	struct stream_orbit cur;   /* the orbit the next pin words are for */
 	struct stream_orbit shown; /* the one before it, on the outputs */
+	struct stream_orbit last;  /* the last one next_orbit gave */
+	bool moved;                /* a dark orbit for a long jump went before the next one */
 	uint32_t base_w[STREAM_PIN_WORDS];  /* the fixed signals, as pin words */
 	uint32_t frames;           /* lists started, for the statistics */
 };
@@ -83,8 +91,8 @@ void stream_orbit_spi(const struct stream_orbit *o, uint32_t *spi);
  * The circle generator's own transfer, from the display list's codes to the
  * ones it gets: its summers invert the position DAC (X_OUT = -2 (X_POS -
  * 1.25 V), design.py), so the centres go as 4095 - code; the shape path
- * inverts twice (DAC8812 I/V, summer) and stays. Then cfg's cos_x, cos_y on
- * an orbit with mux COS.
+ * inverts twice (DAC8812 I/V, summer) and stays. Then cfg's size and pos on every
+ * orbit, and its cos_x, cos_y on one with mux COS.
  */
 void stream_trim(const struct stream_cfg *cfg, struct stream_orbit *o);
 bool stream_lit(const struct stream_cfg *cfg, uint8_t mask, int step);

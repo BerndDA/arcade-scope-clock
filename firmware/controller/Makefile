@@ -2,6 +2,8 @@
 #   make build    compile: build/scope_clock.uf2 (Pico SDK from env.sh, external drive)
 #                 for the DG7-74A (option C); TUBE=DG7-32 for the DG7-32 (kept until TUBE=DG7-74A)
 #   make flash    compile and load onto the Pico (a running board is rebooted into BOOTSEL)
+#                 SID=BRIDGE: the SID board's bus on J4 to a second Pico with a SIDKick pico
+#                 (firmware/sid-bridge); SID=BOARD goes back. Kept in the build folder, as TUBE=
 #   make sidkick  the same firmware for a bare Pico 2 W with a SIDKick pico wired straight to it
 #                 (build-sidkick/scope_clock.uf2; make flash-sidkick loads it). TUBE= as for build
 #   make tunes    the .sid files in tunes/ to the flash, for SID TUNES (replaces the ones there)
@@ -22,10 +24,12 @@ build-host/stream_test: test/stream_test.c src/stream.c src/stream.h ../common/s
 	@mkdir -p build-host
 	cc $(CFLAGS) -o $@ test/stream_test.c src/stream.c ../common/scope/dlist.c -lm
 
-# TUBE=DG7-32 (or DG7-74A, the default) picks the tube; the build folder keeps it for the next builds
+# TUBE=DG7-32 (or DG7-74A, the default) picks the tube, SID=BRIDGE (or BOARD, the default) the SID's
+# bus; the build folder keeps them for the next builds
 TUBE ?=
+SID ?=
 build:
-	. ./env.sh && { [ -f build/build.ninja ] && [ -z "$(TUBE)" ] || cmake -B build $(if $(TUBE),-DTUBE=$(TUBE)); } && ninja -C build
+	. ./env.sh && { [ -f build/build.ninja ] && [ -z "$(TUBE)$(SID)" ] || cmake -B build $(if $(TUBE),-DTUBE=$(TUBE)) $(if $(SID),-DSID_BUS=$(SID)); } && ninja -C build
 	@$(MAKE) --no-print-directory size BIN=build/scope_clock.bin
 
 flash: build

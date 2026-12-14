@@ -3,6 +3,7 @@
  */
 #include "stream.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 /* On the Pico the refill runs from RAM: from flash it waits on the XIP cache,
@@ -48,6 +49,7 @@ void stream_init(struct stream *s, const struct stream_cfg *cfg, stream_frame_fn
 		for (int k = 0; k < 4; k++) s->base_w[w] |= (uint32_t)base_pins(w * 4 + k) << (8 * k);
 	s->cur = dark;
 	s->shown = dark;
+	s->last = dark;
 }
 
 bool stream_lit(const struct stream_cfg *cfg, uint8_t mask, int step)
@@ -97,9 +99,35 @@ void RAM_FUNC(stream_trim)(const struct stream_cfg *cfg, struct stream_orbit *o)
 {
 	o->px = (uint16_t)(4095 - (o->px & 0xFFF));
 	o->py = (uint16_t)(4095 - (o->py & 0xFFF));
+	if (cfg->size) {
+		o->sx = (uint16_t)((uint32_t)o->sx * cfg->size >> 16);
+		o->sy = (uint16_t)((uint32_t)o->sy * cfg->size >> 16);
+	}
+	if (cfg->pos) {   /* around the middle, 2047.5: in half codes */
+		int32_t dx = 2 * o->px - 4095, dy = 2 * o->py - 4095;
+		o->px = (uint16_t)(((int32_t)((int64_t)dx * cfg->pos >> 16) + 4095 + 1) / 2);
+		o->py = (uint16_t)(((int32_t)((int64_t)dy * cfg->pos >> 16) + 4095 + 1) / 2);
+	}
 	if (o->mux != SCOPE_MUX_COS) return;   /* lines: sine on both axes, nothing to match */
 	if (cfg->cos_x) o->sx = (uint16_t)((uint32_t)o->sx * cfg->cos_x >> 15);
 	if (cfg->cos_y) o->sy = (uint16_t)((uint32_t)o->sy * cfg->cos_y >> 15);
+}
+
+/*
+ * The position DAC (MCP4922) slews at 0.55 V/us: about 450 codes in a step
+ * (0.5 us). A jump longer than the settle time covers would take the start
+ * of the next shape with it (a circle drawn once came out open at the top,
+ * after the jump from the text at the bottom), so the beam gets a dark
+ * orbit at the new place first.
+ */
+#define SLEW_CODES 450
+
+static bool RAM_FUNC(long_jump)(const struct stream *s, const struct stream_orbit *o)
+{
+	int dx = abs((int)o->px - (int)s->last.px), dy = abs((int)o->py - (int)s->last.py);
+	int settle = s->cfg.settle > 0 ? s->cfg.settle : 0;
+
+	return (dx > dy ? dx : dy) > (settle + 1) * SLEW_CODES;
 }
 
 /* The orbit after the current one, from the list */
@@ -111,6 +139,14 @@ static struct stream_orbit RAM_FUNC(next_orbit)(struct stream *s)
 			struct stream_orbit o = {it->sx, it->sy, it->px, it->py, it->mux, it->mask};
 
 			stream_trim(&s->cfg, &o);
+			if (!s->moved && long_jump(s, &o)) {   /* dark, there; the shape on the next */
+				s->moved = true;
+				o.mask = 0;
+				s->last = o;
+				return o;
+			}
+			s->moved = false;
+			s->last = o;
 
 			if (++s->rep >= (it->orbits ? it->orbits : 1)) {
 				s->rep = 0;
@@ -124,6 +160,7 @@ static struct stream_orbit RAM_FUNC(next_orbit)(struct stream *s)
 		s->rep = 0;
 		s->frames++;
 	}
+	s->last = dark;
 	return dark;   /* still nothing to show */
 }
 

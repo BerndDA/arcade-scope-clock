@@ -7,7 +7,11 @@
  * 16 bits at 10 MHz, the latch, then CS# low for 2 us (always a whole PHI2
  * cycle, whose falling edge stores the value).
  *
- * SID_BUS_PARALLEL (make sidkick): no 595s. A SIDKick pico (an RP2040/RP2350
+ * SID_BUS=BRIDGE (SID_KICK, no SID_BUS_PARALLEL): the 595 bus as for the SID
+ * board, to firmware/sid-bridge on a second Pico with the SIDKick; its
+ * commands carry the word's spare bit 15 (write_reg below).
+ *
+ * SID_BUS_PARALLEL (make sidkick, and the bridge itself): no 595s. A SIDKick pico (an RP2040/RP2350
  * SID replacement) is wired straight to a bare Pico 2 W's free pins, the ones
  * the circle generator's output leaves (it keeps GP2-8 and GP16-19):
  *   D0 GP0, D1 GP1, D2-D7 GP9-GP14, A0 GP15, A1 GP22, A2 GP26, A3 GP27,
@@ -81,9 +85,19 @@ static void __not_in_flash_func(shift_out)(uint16_t word)
 	gpio_put(PIN_RCLK, 1);                  /* rising edge: the 595s latch the word */
 }
 
+/* SID_KICK (SID_BUS=BRIDGE): a SIDKick behind firmware/sid-bridge. Its commands carry the
+ * word's spare bit 15 (nothing on the SID board); the bridge passes registers above $18 only
+ * with it, so no tune reaches them */
+#define CTL_CMD (1u << 15)
+
 static void __not_in_flash_func(write_reg)(uint8_t reg, uint8_t val)
 {
+#ifdef SID_KICK
+	if (reg > 0x18 && !(reg & SID_BUS_CMD)) return;
+	shift_out((uint16_t)(ctl | (reg & SID_BUS_CMD ? CTL_CMD : 0) | (reg & 0x1Fu) << 8 | val));
+#else
 	shift_out((uint16_t)(ctl | (reg & 0x1Fu) << 8 | val));
+#endif
 	gpio_put(PIN_CS, 0);
 	busy_wait_at_least_cycles(2 * 150);   /* 2 us at 150 MHz */
 	gpio_put(PIN_CS, 1);
@@ -177,7 +191,7 @@ void sid_bus_flush(void)
 
 void sid_bus_model(bool is8580)
 {
-#ifdef SID_BUS_PARALLEL
+#ifdef SID_KICK
 	static int model = -1;   /* unknown at the start: sent the first time */
 
 	if (model == (int)is8580) return;

@@ -2,7 +2,8 @@
  * Host test of stream.c: square waves, SYNC, LDAC, octant blanking, the DAC
  * words one orbit ahead, repeats, settling after a change, the switch to a
  * new list at the end of the old one, dark orbits without a list, and the
- * Y/X trim of the circles (cos_x, cos_y).
+ * Y/X trim of the circles (cos_x, cos_y), SIZE, and the dark orbit before a
+ * long jump.
  */
 #include <stdio.h>
 #include <string.h>
@@ -28,7 +29,7 @@ static uint16_t spi_sx(const uint32_t *spi) { return (uint16_t)((spi[0] & 0x1FFF
 
 int main(void)
 {
-	const struct stream_cfg cfg = {48, 4, 0, 0};
+	const struct stream_cfg cfg = {48, 4, 0, 0, 0, 0};
 	struct stream s;
 	uint32_t pins[16 * STREAM_PIN_WORDS], spi[16 * STREAM_SPI_WORDS];
 
@@ -107,7 +108,7 @@ int main(void)
 	}
 
 	/* The Y/X trim: only circles and ellipses (mux COS), lines as they are */
-	const struct stream_cfg trim = {48, 4, 32768, 16384};
+	const struct stream_cfg trim = {48, 4, 32768, 16384, 0, 0};
 	stream_init(&s, &trim, frame, NULL);
 	scope_dl_begin(&lists[0], 0, 0);
 	add(&lists[0], 40000, SCOPE_MUX_COS, 0xFF, 1);
@@ -120,9 +121,43 @@ int main(void)
 	CHECK((spi[STREAM_SPI_WORDS + 2] & 0x1FFFFFF) >> 9 == (0x3000 | (4095 - 3136)), "position not inverted: X word %08x",
 	      spi[STREAM_SPI_WORDS + 2]);
 	struct stream_orbit big = {65535, 65535, 0, 0, SCOPE_MUX_COS, 0xFF};
-	const struct stream_cfg full = {48, 4, 32768, 32768};
+	const struct stream_cfg full = {48, 4, 32768, 32768, 65536, 65536};
 	stream_trim(&full, &big);
 	CHECK(big.sx == 65535 && big.sy == 65535, "trim 1.0 changes the size: %u %u", big.sx, big.sy);
+	/* SIZE below 1: every shape smaller, lines too */
+	const struct stream_cfg sz = {48, 4, 0, 0, 65536 - 6554, 0};   /* -10 % */
+	struct stream_orbit ln = {20000, 10000, 1000, 3000, SCOPE_MUX_SIN, 0xFF};
+	stream_trim(&sz, &ln);
+	CHECK(ln.sx == 17999 && ln.sy == 8999, "size -10 %%: %u %u", ln.sx, ln.sy);
+	CHECK(ln.px == 3095 && ln.py == 1095, "size below 1 moved the centres (only inverted): %u %u", ln.px, ln.py);
+	/* Above 1: the centres closer to the middle, the sizes kept (full scale stays) */
+	const struct stream_cfg pz = {48, 4, 0, 0, 0, 32768};   /* half way */
+	struct stream_orbit far = {65535, 65535, 0, 4095, SCOPE_MUX_SIN, 0xFF}, mid = {100, 100, 2047, 2048, SCOPE_MUX_SIN, 0xFF};
+	stream_trim(&pz, &far);
+	stream_trim(&pz, &mid);
+	CHECK(far.sx == 65535 && far.px == 3071 && far.py == 1024, "pos 0.5: %u at %u %u", far.sx, far.px, far.py);
+	CHECK(mid.px == 2048 && mid.py == 2047, "pos 0.5, the middle: %u %u", mid.px, mid.py);
+
+	/* A long jump (the position DAC slews 450 codes a step): a dark orbit at the
+	 * new place first, then the shape whole; a short one as before */
+	stream_init(&s, &cfg, frame, NULL);
+	scope_dl_begin(&lists[0], 0, 0);
+	lists[0].items[lists[0].n++] = (struct scope_orbit){5000, 5000, 2047, 4000, SCOPE_MUX_COS, 0xFF, 1, 0, 0};   /* 1953 from the middle */
+	lists[0].items[lists[0].n++] = (struct scope_orbit){5000, 5000, 2047, 100, SCOPE_MUX_COS, 0xFF, 1, 0, 0};    /* 3900: long */
+	lists[0].items[lists[0].n++] = (struct scope_orbit){5000, 5000, 2047, 300, SCOPE_MUX_COS, 0xFF, 1, 0, 0};
+	want = 0;
+	stream_fill(&s, pins, spi, 5);
+	int lit[5];
+	unsigned py[5];
+	for (int k = 0; k < 5; k++) {
+		lit[k] = 0;
+		for (int i = 0; i < STREAM_STEPS; i++) lit[k] += !!(pin(pins + k * STREAM_PIN_WORDS, i) & PIN_BLANK);
+		py[k] = (spi[k * STREAM_SPI_WORDS + 3] & 0x1FFFFFF) >> 9 & 0xFFF;   /* sent for orbit k + 1 */
+	}
+	/* 0: before the list; 1: item 0 (settled 4); 2: dark at item 1's place; 3: item 1 whole; 4: item 2 (short jump, settled 4) */
+	CHECK(lit[0] == 0 && lit[1] == 60 && lit[2] == 0 && lit[3] == 64 && lit[4] == 60, "long jump: lit %d %d %d %d %d", lit[0],
+	      lit[1], lit[2], lit[3], lit[4]);
+	CHECK(py[0] == 95 && py[1] == 3995 && py[2] == 3995 && py[3] == 3795, "long jump: y %u %u %u %u", py[0], py[1], py[2], py[3]);
 
 	printf("%s\n", fails ? "stream: FAILED" : "stream: all checks passed");
 	return fails != 0;

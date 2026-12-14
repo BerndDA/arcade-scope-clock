@@ -6,7 +6,9 @@
  * space them. Without the board the pins just toggle (the scope shows them).
  *
  * SID_BUS_PARALLEL (make sidkick): a SIDKick pico on a bare Pico 2 W's pins
- * instead, without 595s; see sid_bus.c.
+ * instead, without 595s; see sid_bus.c. SID_KICK (that, or SID_BUS=BRIDGE:
+ * the 595 bus to firmware/sid-bridge on a second Pico with the SIDKick): its
+ * chip switch and DAC mode.
  */
 #pragma once
 
@@ -23,11 +25,11 @@ bool sid_bus_queue(uint32_t due_us, uint8_t reg, uint8_t val);
  * its DAC mode. */
 void sid_bus_flush(void);
 
-/* Registers above $18 don't go out, so no tune reaches the SIDKick's
+/* With a SIDKick, registers above $18 don't reach it, so no tune reaches its
  * commands. Or'd into reg, this bit sends one ($1F: its DAC mode). */
 #define SID_BUS_CMD 0x80
 
-/* The SIDKick (make sidkick): the chip it emulates, sent at once if it
+/* The SIDKick (SID_KICK): the chip it emulates, sent at once if it
  * changed (its config byte 0, applied but not saved in its flash); the
  * queued writes wait 10 ms for it. Nothing on the SID board: its chip is
  * the one in the socket. */

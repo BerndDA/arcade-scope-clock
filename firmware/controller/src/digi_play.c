@@ -71,7 +71,7 @@ bool digi_opts_parse(struct digi_opts *o, const char *args)
 	int khz = 32, order = -1;
 
 	o->chip = settings.sid8580 ? &digi_sim8580 : &digi_sim6581;
-#ifdef SID_BUS_PARALLEL
+#ifdef SID_KICK
 	o->dac = true;   /* the SIDKick: its DAC by default, far less noise ("sid" for the SID's digis) */
 #else
 	o->dac = false;
@@ -83,7 +83,7 @@ bool digi_opts_parse(struct digi_opts *o, const char *args)
 		else if (!strcmp(t, "8580")) o->chip = &digi_sim8580;
 		else if (t[0] == 's' && t[1] >= '0' && t[1] <= '2' && !t[2]) order = t[1] - '0';
 		else if (!strcmp(t, "16") || !strcmp(t, "22") || !strcmp(t, "32")) khz = atoi(t);
-#ifdef SID_BUS_PARALLEL
+#ifdef SID_KICK
 		else if (!strcmp(t, "dac")) o->dac = true;
 		else if (!strcmp(t, "sid")) o->dac = false;
 #endif
@@ -222,7 +222,7 @@ void digi_command(const char *args)
 		return;
 	}
 	if (!digi_opts_parse(&o, args)) {
-#ifdef SID_BUS_PARALLEL
+#ifdef SID_KICK
 		printf("digi: [6581|8580] [16|22|32] [s0|s1|s2] [dac|sid]\n");
 #else
 		printf("digi: [6581|8580] [16|22|32] [s0|s1|s2]\n");

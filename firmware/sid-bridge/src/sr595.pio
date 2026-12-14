@@ -1,0 +1,24 @@
+; The SID board's two 74HC595s as the controller drives them (SPI mode 0, MSB first): one bit
+; from SER at each rising edge of SCK. Without autopush ISR keeps the last 32 bits; the CPU
+; executes a push when RCLK rises (the 595s latch), so the low 16 bits are the latched word.
+; in_base = SER; SCK is an absolute GPIO (SCK_PIN, sid_bridge.c).
+
+.program sr595
+.define PUBLIC SCK_PIN 2
+.wrap_target
+    wait 0 gpio SCK_PIN
+    wait 1 gpio SCK_PIN
+    in pins, 1
+.wrap
+
+% c-sdk {
+static inline void sr595_program_init(PIO pio, uint sm, uint offset, uint ser_pin)
+{
+    pio_sm_config c = sr595_program_get_default_config(offset);
+    sm_config_set_in_pins(&c, ser_pin);
+    sm_config_set_in_shift(&c, false, false, 32);   /* left (MSB first), no autopush */
+    pio_sm_set_consecutive_pindirs(pio, sm, ser_pin, 1, false);
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_set_enabled(pio, sm, true);
+}
+%}

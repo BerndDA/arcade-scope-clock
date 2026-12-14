@@ -86,7 +86,7 @@ It's the same as Oscilloscope Clock II (16 MHz ÷ 512 there; on the Pico, 64 PIO
 
 A shape's brightness depends on how long the beam spends on each millimetre. A large circle is a long path in the same 32 µs, so it would look much dimmer than a small letter. The display list therefore repeats long shapes: `orbits = path length / 0.45` (picture units), 1 to 16 ([dlist.c](../../firmware/common/scope/dlist.c)). The largest circle, 6 units round, is shown 13 times in a row; a letter's stroke once. That's why the budget counts orbits, not shapes.
 
-Only the first orbit of a shape has the 2 µs dark settle time; repeats of the same values don't. A shape shown once loses those 2 µs (22.5° of its orbit, in octant 2 with today's `blank_phase`).
+Only the first orbit of a shape has the 2 µs dark settle time; repeats of the same values don't. A shape shown once loses those 2 µs (22.5° of its orbit, in octant 2 with today's `blank_phase`). The time is calibrated with the controller's `@cal` (SETTLE): as short as the board allows without streaks.
 
 ### Why 50 Hz
 
@@ -106,4 +106,4 @@ The phosphors of the HM 412 and of the DG7 tubes are short-persistence: the pict
 
 ## Bringing it up
 
-Steps 3 and 4 of "Build order and calibration" in [scope-clock-design.md](../../scope-clock-design.md): in XY mode, turn RV1 / RV2 until the tilted ellipse becomes upright, then set the firmware's Y/X amplitude until it's round. With sine on both axes (mux 01) a thin 45° line should appear; any opening is phase error in the filters, the outputs or the scope's XY channels. The controller's `@cal` shows all of this in one picture and sets the Y/X and the blanking's phase with the arrow keys ([firmware/controller](../../firmware/controller/README.md#calibrating-the-circle-generator)); the HM 412's settings: [11-circle-generator-test.svg](../../docs/hm412/11-circle-generator-test.svg). The test points TP1–TP5 carry SIN_A, COS_A, NSIN_A, X_REF and Y_REF.
+Steps 3 and 4 of "Build order and calibration" in [scope-clock-design.md](../../scope-clock-design.md): in XY mode, turn RV1 / RV2 until the tilted ellipse becomes upright, then set the firmware's Y/X amplitude until it's round. With sine on both axes (mux 01) a thin 45° line should appear; any opening is phase error in the filters, the outputs or the scope's XY channels. The controller's `@cal` shows all of this in one picture and sets the size (the square's corners), the Y/X, the blanking's phase and the settle time with the arrow keys ([firmware/controller](../../firmware/controller/README.md#calibrating-the-circle-generator)); the HM 412's settings: [11-circle-generator-test.svg](../../docs/hm412/11-circle-generator-test.svg). The test points TP1–TP5 carry SIN_A, COS_A, NSIN_A, X_REF and Y_REF.

@@ -88,7 +88,7 @@ static bool change(enum kind k, int dir)
 	case DRIFT: settings.drift = !settings.drift; return true;
 	case SCREEN: settings.round = !settings.round; return true;
 	case SIDCHIP: {
-#ifdef SID_BUS_PARALLEL
+#ifdef SID_KICK
 		int m = settings.sid_auto ? 2 : settings.sid8580;   /* 6581, 8580, AUTO */
 		m = (m + dir + 3) % 3;
 #else
