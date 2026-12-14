@@ -2,13 +2,16 @@
 """A connector's pinout as a picture, from the board as built.
 
     $KPY hardware/tools/render_pinout.py hardware/<board> J1 [J2 ...]
+    $KPY hardware/tools/render_pinout.py hardware/<board> J4 --out wiring.png --title "..." --note GP26="SCK to ..." ...
 
 Writes hardware/<board>/<board>-<ref>.svg and .png (needs rsvg-convert): the
 connector seen from the top of the board, each pin with its net. Pins and nets
 come from the .kicad_pcb, so the picture shows what the board has. On a board
 with a Pico, each signal also shows the GPIO it comes from: the Pico pad on the
 same net, or on the net's buffered twin (SIN_SQ_3V3 for SIN_SQ). A connector
-of one or two rows; one lying across the board is drawn upright.
+of one or two rows; one lying across the board is drawn turned 90 degrees
+clockwise (turned, not mirrored). For a wiring: --note NET=text beside a net's
+pins (--note '#10=text': one pin), --out and --title for one connector's picture elsewhere.
 """
 import os
 import subprocess
@@ -60,7 +63,7 @@ def gpio_for(net, gpios):
     return None
 
 
-def render(folder, ref):
+def render(folder, ref, notes=None, out=None, title=None):
     name = os.path.basename(os.path.normpath(folder))
     board = pcbnew.LoadBoard(os.path.join(folder, name + ".kicad_pcb"))
     fp = next((f for f in board.GetFootprints() if f.GetReference() == ref), None)
@@ -72,22 +75,24 @@ def render(folder, ref):
     xs = sorted({round(x, 2) for _, _, x, _ in pads})
     ys = sorted({round(y, 2) for _, _, _, y in pads})
     across = len(xs) > len(ys)   # rows along X: draw it turned upright
-    turned = " (turned upright)" if across else ""
-    if across:
-        xs, ys = ys, xs
-        pads = [(n, net, y, x) for n, net, x, y in pads]
+    turned = " (turned 90° clockwise)" if across else ""
+    if across:   # a turn, not a mirror: (x, y) -> (-y, x) with y down
+        pads = [(n, net, -y, x) for n, net, x, y in pads]
+        xs = sorted({round(x, 2) for _, _, x, _ in pads})
+        ys = sorted({round(y, 2) for _, _, _, y in pads})
     if len(xs) > 2:
         sys.exit(f"{ref}: {len(xs)} rows, only one or two are drawn")
     if fp.IsFlipped():
         turned += ", on the bottom side"
 
-    p, x0, y0 = 36, 330, 110
+    W = 1100 if notes else 760   # notes: room for them beside the labels
+    p, x0, y0 = 36, W // 2 - 50, 110
     H = y0 + (len(ys) - 1) * p + 170
-    s = [f"<svg xmlns='http://www.w3.org/2000/svg' width='760' height='{H}' font-family='Helvetica,Arial,sans-serif'>"
+    title = title or f"{name.replace('-', ' ').title()} {ref}: {fp.GetValue()}"
+    s = [f"<svg xmlns='http://www.w3.org/2000/svg' width='{W}' height='{H}' font-family='Helvetica,Arial,sans-serif'>"
          "<rect width='100%' height='100%' fill='#fff'/>",
-         f"<text x='380' y='38' font-size='24' font-weight='bold' text-anchor='middle'>"
-         f"{esc(name.replace('-', ' ').title())} {ref}: {esc(fp.GetValue())}</text>",
-         f"<text x='380' y='66' font-size='16' text-anchor='middle' fill='#444'>{esc(fp.GetFPID().GetLibItemName().wx_str())}, "
+         f"<text x='{W // 2}' y='38' font-size='24' font-weight='bold' text-anchor='middle'>{esc(title)}</text>",
+         f"<text x='{W // 2}' y='66' font-size='16' text-anchor='middle' fill='#444'>{esc(fp.GetFPID().GetLibItemName().wx_str())}, "
          f"seen from the top{turned}: pin 1 is the square pad</text>"]
     w = (len(xs) - 1) * p
     s.append(f"<rect x='{x0 - 22}' y='{y0 - 22}' width='{w + 44}' height='{(len(ys) - 1) * p + 44}' rx='4' fill='#2b2b2b'/>")
@@ -98,7 +103,10 @@ def render(folder, ref):
         k = kind(net)
         seen.add(k)
         gp = gpio_for(net, gpios) if k == "signal" else None
-        label = (net or "n.c.") + (f"  ({gp})" if gp else "")
+        label = (net or "n.c.") + (f"  ({gp})" if gp and gp != net else "")
+        note = (notes or {}).get("#" + n) or (notes or {}).get(net)   # by pin (#10) or by net
+        if note:
+            label = f"{note}  {label}" if left else f"{label}  {note}"
         col = {"gnd": GREY, "nc": GREY, "supply": RED, "signal": BLUE}[k]
         s.append(f"<rect x='{cx - 10}' y='{cy - 10}' width='20' height='20' fill='{PAD}'/>" if n == "1"
                  else f"<circle cx='{cx}' cy='{cy}' r='10' fill='{PAD}'/>")
@@ -116,12 +124,26 @@ def render(folder, ref):
             s.append(f"<rect x='60' y='{ly - 13}' width='16' height='16' fill='{col}'/><text x='86' y='{ly}' font-size='16'>{text}</text>")
             ly += 28
     s.append("</svg>")
-    svg = os.path.join(folder, f"{name}-{ref}.svg")
+    svg = out[:-4] + ".svg" if out else os.path.join(folder, f"{name}-{ref}.svg")
     with open(svg, "w") as f:
         f.write("".join(s))
     subprocess.run(["rsvg-convert", svg, "-o", svg[:-4] + ".png"], check=True)
     print(svg[:-4] + ".png")
 
 
-for r in sys.argv[2:]:
-    render(sys.argv[1], r)
+refs, notes, out, title, args = [], {}, None, None, sys.argv[2:]
+while args:
+    a = args.pop(0)
+    if a == "--note":
+        net, text = args.pop(0).split("=", 1)
+        notes[net] = text
+    elif a == "--out":
+        out = args.pop(0)
+    elif a == "--title":
+        title = args.pop(0)
+    else:
+        refs.append(a)
+if out and len(refs) != 1:
+    sys.exit("--out: one connector")
+for r in refs:
+    render(sys.argv[1], r, notes, out, title)
