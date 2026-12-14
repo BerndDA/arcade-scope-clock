@@ -28,6 +28,8 @@ The board name is the folder name. `design.py` starts with `from parts import *`
 | Route | `python3 hardware/tools/route.py hardware/<board>` | Freerouting with several strategies, then `stitch.py` (GND vias) and DRC; keeps the best result |
 | Fab | `python3 hardware/tools/export_fab.py hardware/<board>` | Gerbers + drill (zipped), BOM and CPL in `fab/`, and the order list below |
 | Order list | `python3 hardware/tools/order_list.py hardware/<board>` | `fab/<board>-order.md`: the hand-fitted parts and everything off the board (cables, housings, the tube), from `design.py` (`ORDER_NOTES`, `ORDER_EXTRAS`). No KiCad needed |
+| Pinout | `$KPY hardware/tools/render_pinout.py hardware/<board> J1 [J2 ...]` | `<board>-<ref>.svg/.png`: a connector seen from the top, each pin with its net from the `.kicad_pcb`, on a Pico board with its GPIO (needs `rsvg-convert`) |
+| Measuring points | `$KPY hardware/tools/render_probes.py hardware/<board> out.png "Title" "D2.1=VPOS: 14.5 V" ...` | Numbered marks on pads of the board's top view (its own plot, so they sit on the pads as built), with a legend; zooms in on the marks on a large board. For bring-up and fault finding (needs `kicad-cli`, `rsvg-convert`) |
 | Pictures | `hardware/tools/render_png.sh hardware/<board>` | Schematic PNG and 3D top/bottom renders (needs `pdftoppm`) |
 | System model | `hardware/tools/render_system.sh` | All five boards with cables, the SID board's speaker, the DG7-32 and an oscilloscope as `arcade-scope-clock.glb` (Draco-compressed, about 5 MB; `pcb-viewer.html` has the decoder built in); `png <file>` renders a preview still. Needs Blender |
 
@@ -45,9 +47,9 @@ These go in `placement.py`. All are optional, and the defaults suit a 2-layer JL
 
 ## Boards
 
-- [controller/](controller/): Pico 2 W (soldered on its pin headers), two 74HCT541 buffers to 5 V logic, encoder, I2C and GPIO expansion headers, 2×10 IDC to the circle generator. 2 layers, 82 × 62 mm.
+- [controller/](controller/): Pico 2 W (soldered on its pin headers), two 74HCT541 buffers to 5 V logic, encoder, I2C and GPIO expansion headers, 2×10 IDC to the circle generator ([J1's pinout](controller/controller-J1.png)). 2 layers, 82 × 62 mm.
 - [circle-generator/](circle-generator/): the analog board, 4 layers, 140 × 88 mm; how it works and its limits (orbit frequency, orbits per frame, refresh) in its [README](circle-generator/README.md). Round circles depend on it: keep the filter pairs matched, use C0G capacitors, a star ground, and keep analog and digital returns separate. It also carries the spot killer, so the tube board is protected later too.
-- [power/](power/): USB-C 5 V in, TPS65131 for ±14.5 V, LC filters, JST-XH 5 out to the circle generator. 2 layers, 60 × 40 mm.
+- [power/](power/): USB-C 5 V in, TPS65131 for ±14.5 V, LC filters, JST-XH 5 out to the circle generator ([J2's pinout](power/power-J2.png), [J3, the power switch](power/power-J3.png)). 2 layers, 60 × 40 mm.
 - [tube-board/](tube-board/): the DG7-32 CRT driver, a separate high-voltage project (up to ~750 V): own USB-C 15 V PD input, MC34063 HT boost with negative charge pumps, isolated heater and blanking, push-pull deflection amplifiers. It reads the same 2×5 interface as the scope. Routed, with fab files, not built yet (128 × 88 mm).
 - [tube-board-74a/](tube-board-74a/): the same driver for the Telefunken DG7-74A, a copy of the tube board with an a2 supply (post-deflection anode, about +630 V, from two more pump stages and a zener), full-screen deflection gains and the DG7-74A's pinout. Routed, with fab files, not built yet (158 × 88 mm). The DG7-74A case variant takes it.
 - [sid/](sid/): optional sound board with a C64 SID (6581 or 8580) on the controller's J4 expansion header, write-only over two 74HC595s. Own boost converter for 12 V or 9 V, PAM8302 speaker amplifier and line out. +5 V from the power board or its own USB-C, picked with a jumper. ZIF socket for the chip (a plain DIP socket fits too). 2 layers, 80 × 72 mm (fits in the case behind the controller).
