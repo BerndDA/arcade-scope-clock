@@ -95,6 +95,8 @@ void RAM_FUNC(stream_orbit_spi)(const struct stream_orbit *o, uint32_t *spi)
 
 void RAM_FUNC(stream_trim)(const struct stream_cfg *cfg, struct stream_orbit *o)
 {
+	o->px = (uint16_t)(4095 - (o->px & 0xFFF));
+	o->py = (uint16_t)(4095 - (o->py & 0xFFF));
 	if (o->mux != SCOPE_MUX_COS) return;   /* lines: sine on both axes, nothing to match */
 	if (cfg->cos_x) o->sx = (uint16_t)((uint32_t)o->sx * cfg->cos_x >> 15);
 	if (cfg->cos_y) o->sy = (uint16_t)((uint32_t)o->sy * cfg->cos_y >> 15);

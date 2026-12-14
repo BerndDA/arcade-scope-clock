@@ -79,6 +79,12 @@ void stream_fill(struct stream *s, uint32_t *pins, uint32_t *spi, int n);
 /* The pieces, for the self-check and the host test */
 void stream_orbit_pins(const struct stream *s, const struct stream_orbit *o, bool changed, uint32_t *pins);
 void stream_orbit_spi(const struct stream_orbit *o, uint32_t *spi);
-/* cfg's cos_x, cos_y on an orbit with mux COS */
+/*
+ * The circle generator's own transfer, from the display list's codes to the
+ * ones it gets: its summers invert the position DAC (X_OUT = -2 (X_POS -
+ * 1.25 V), design.py), so the centres go as 4095 - code; the shape path
+ * inverts twice (DAC8812 I/V, summer) and stays. Then cfg's cos_x, cos_y on
+ * an orbit with mux COS.
+ */
 void stream_trim(const struct stream_cfg *cfg, struct stream_orbit *o);
 bool stream_lit(const struct stream_cfg *cfg, uint8_t mask, int step);

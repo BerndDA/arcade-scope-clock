@@ -116,6 +116,9 @@ int main(void)
 	stream_fill(&s, pins, spi, 2);
 	CHECK(spi_sx(spi) == 40000 && (spi[1] & 0x1FFFFFF) >> 7 == (2u << 16 | 20000), "trimmed circle: Y word %08x", spi[1]);
 	CHECK((spi[STREAM_SPI_WORDS + 1] & 0x1FFFFFF) >> 7 == (2u << 16 | 40001), "a line trimmed: Y word %08x", spi[STREAM_SPI_WORDS + 1]);
+	/* The centres inverted for the circle generator's summers: the line's px 40000 & 0xFFF = 3136 */
+	CHECK((spi[STREAM_SPI_WORDS + 2] & 0x1FFFFFF) >> 9 == (0x3000 | (4095 - 3136)), "position not inverted: X word %08x",
+	      spi[STREAM_SPI_WORDS + 2]);
 	struct stream_orbit big = {65535, 65535, 0, 0, SCOPE_MUX_COS, 0xFF};
 	const struct stream_cfg full = {48, 4, 32768, 32768};
 	stream_trim(&full, &big);
