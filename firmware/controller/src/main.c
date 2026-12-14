@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "beam.h"
+#include "calib.h"
 #include "comics.h"
 #include "hardware/flash.h"
 #include "hardware/watchdog.h"
@@ -34,12 +35,13 @@
 
 /* Octant 0 (the circle's leftmost point) starts three quarters into the
  * square waves: the 74LVC2G04 and the bandpass filter both invert, so X
- * follows +sin and Y +cos; leftmost is at 270 degrees. To be calibrated on
- * the scope once the circle generator runs. */
-static const struct stream_cfg cfg = {
+ * follows +sin and Y +cos; leftmost is at 270 degrees. The phase and the
+ * circles' Y/X come from the settings (@cal, calib.c). */
+static struct stream_cfg cfg = {
 	.blank_phase = STREAM_STEPS * 3 / 4,
 	.settle = 4,   /* 2 us dark after the DACs or the mux changed */
 };
+static bool cal;   /* @cal: the calibration picture instead of the test pattern */
 
 static enum scene scene = SCENE_DIGITAL;
 
@@ -135,6 +137,7 @@ static void scene_card(enum scene s, bool attract)
  * (not the test pattern). */
 static void set_scene(enum scene s, bool attract)
 {
+	cal = false;
 	if (scene == SCENE_RADIO && s != SCENE_RADIO) radio_leave();
 	if (scene == SCENE_TUNES && s != SCENE_TUNES) {
 		tunes_leave();
@@ -248,6 +251,8 @@ static void close_menu(void)
 	printf("menu closed\n");
 }
 
+static void cal_enter(void);
+
 static void menu_input(enum menu_key k)
 {
 	menu_t = ms_now();
@@ -255,6 +260,7 @@ static void menu_input(enum menu_key k)
 	case MENU_CLOSE: close_menu(); break;
 	case MENU_SCENE: set_scene(menu_scene(), false); close_menu(); break;
 	case MENU_SETTING: save_later(); break;
+	case MENU_CAL: cal_enter(); close_menu(); break;
 	default: break;
 	}
 }
@@ -300,7 +306,9 @@ static void help(void)
 	       "     @forgetpad  forget the paired pad and search again\n"
 	       "     @digi [6581|8580] [16|22|32] [s0|s1|s2]" DIGI_DAC "  a sampled clip on the SID (again: stop)\n"
 	       "     @radio  web radio on the SID: the stations; @radio N [options as @digi] plays one, @radio off\n"
-	       "     @sidtest  voices, data bits and volume in turn, to find a bad bus line (again: stop)\n");
+	       "     @sidtest  voices, data bits and volume in turn, to find a bad bus line (again: stop)\n"
+	       "     @cal  calibrate the circle generator: arrows up/down the circles' Y/X, left/right the\n"
+	       "           blanking's phase (stored); @cal again: the test pattern; @cal reset\n");
 }
 
 static int days_in_month(int m, int y)
@@ -318,6 +326,30 @@ static void copy(char *dst, size_t size, const char *src)
 	if (n >= size) n = size - 1;
 	memcpy(dst, src, n);
 	dst[n] = 0;
+}
+
+/* ---- @cal or CALIBRATE in the menu: the circle generator's calibration (calib.c) */
+static void cal_enter(void)
+{
+	set_scene(SCENE_TEST, true);
+	cal = true;
+	pad_picture_later(0);
+	pad_card_begin();
+	pad_card_line('K', "SETUP");
+	pad_card_line('T', "Calibrate");
+	pad_card_line('X', "Up/down: the circle's Y/X, until it touches the square. Left/right: the arcs from tick to "
+	                   "tick. RV1, RV2 on the board: thin diagonal lines. START leaves.");
+	pad_card_send();
+	calib_print();
+}
+
+/* An arrow ('A' up .. 'D' left), from the console or the pad's d-pad */
+static void cal_arrow(int c)
+{
+	if (!calib_arrow(c)) return;
+	calib_cfg(&cfg);
+	beam_set_cfg(&cfg);
+	save_later();
 }
 
 /* ---- Serial line input after @: a command, or the answer to a question */
@@ -355,6 +387,23 @@ static void clock_command(const char *s)
 			uint8_t was = settings.station;
 			radio_command(s + 5);
 			if (settings.station != was) save_later();
+		}
+		return;
+	}
+	if (!strncmp(s, "cal", 3) && (!s[3] || s[3] == ' ')) {
+		if (!strcmp(s + 3, " reset")) {
+			settings.cal_yx = 0;
+			settings.cal_phase = 0;
+			calib_cfg(&cfg);
+			beam_set_cfg(&cfg);
+			save_later();
+			calib_print();
+		} else if (s[3]) {
+			printf("? @cal, @cal reset\n");
+		} else if (cal) {
+			set_scene(SCENE_TEST, true);   /* off again: the test pattern */
+		} else {
+			cal_enter();
 		}
 		return;
 	}
@@ -435,6 +484,10 @@ static void key(int c)
 	if (esc == 1) { esc = c == '[' ? 2 : 0; return; }
 	if (esc == 2) {
 		esc = 0;
+		if (cal && !menu_open) {
+			cal_arrow(c);
+			return;
+		}
 		if (menu_open) {
 			if (c == 'A') menu_input(MENU_UP);
 			else if (c == 'B') menu_input(MENU_DOWN);
@@ -515,6 +568,7 @@ int main(void)
 	scope_srand(get_rand_32());
 	bool stored = settings_load();
 	clock_set_tz(settings.tz);
+	calib_cfg(&cfg);
 	beam_start(&cfg);   /* first: it claims its PIO state machines and DMA channels */
 	sid_bus_init();
 	sound_init();
@@ -564,6 +618,12 @@ int main(void)
 		} else {
 			if (pressed & (PAD_MENU | PAD_SELECT)) open_menu();
 			else if (pressed & PAD_START) next_scene();
+			if (cal) {   /* the d-pad changes the calibration, held: repeats */
+				if (repeat(&rep_u, pad.up, now)) cal_arrow('A');
+				if (repeat(&rep_d, pad.down, now)) cal_arrow('B');
+				if (repeat(&rep_r, pad.right, now)) cal_arrow('C');
+				if (repeat(&rep_l, pad.left, now)) cal_arrow('D');
+			}
 		}
 		struct scope_input in = {
 			pad.left || held(hold_left),
@@ -607,6 +667,7 @@ int main(void)
 		sound_frame(scene == SCENE_RUNNER, &t);   /* the effects of this frame's update start now */
 		if (wifi) led_poll(t.set, settings.ssid[0] != 0, pad.connected, pressed != 0);
 		if (menu_open) menu_draw(dl);
+		else if (scene == SCENE_TEST && cal) calib_draw(dl);
 		else if (scene == SCENE_TEST) scope_scene_test(dl);
 		else if (scene == SCENE_DIGITAL) scope_scene_digital(dl, &t, settings.h12);
 		else if (scene == SCENE_ANALOG) scope_scene_analog(dl, &t);

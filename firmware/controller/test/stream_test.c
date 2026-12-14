@@ -1,7 +1,8 @@
 /*
  * Host test of stream.c: square waves, SYNC, LDAC, octant blanking, the DAC
  * words one orbit ahead, repeats, settling after a change, the switch to a
- * new list at the end of the old one, and dark orbits without a list.
+ * new list at the end of the old one, dark orbits without a list, and the
+ * Y/X trim of the circles (cos_x, cos_y).
  */
 #include <stdio.h>
 #include <string.h>
@@ -27,7 +28,7 @@ static uint16_t spi_sx(const uint32_t *spi) { return (uint16_t)((spi[0] & 0x1FFF
 
 int main(void)
 {
-	const struct stream_cfg cfg = {48, 4};
+	const struct stream_cfg cfg = {48, 4, 0, 0};
 	struct stream s;
 	uint32_t pins[16 * STREAM_PIN_WORDS], spi[16 * STREAM_SPI_WORDS];
 
@@ -104,6 +105,21 @@ int main(void)
 		for (int i = 0; i < STREAM_STEPS; i++) CHECK(!(pin(pins + k * STREAM_PIN_WORDS, i) & PIN_BLANK), "no list: lit");
 		CHECK(spi_sx(spi + k * STREAM_SPI_WORDS) == 0, "no list: size");
 	}
+
+	/* The Y/X trim: only circles and ellipses (mux COS), lines as they are */
+	const struct stream_cfg trim = {48, 4, 32768, 16384};
+	stream_init(&s, &trim, frame, NULL);
+	scope_dl_begin(&lists[0], 0, 0);
+	add(&lists[0], 40000, SCOPE_MUX_COS, 0xFF, 1);
+	add(&lists[0], 40000, SCOPE_MUX_SIN, 0xFF, 1);
+	want = 0;
+	stream_fill(&s, pins, spi, 2);
+	CHECK(spi_sx(spi) == 40000 && (spi[1] & 0x1FFFFFF) >> 7 == (2u << 16 | 20000), "trimmed circle: Y word %08x", spi[1]);
+	CHECK((spi[STREAM_SPI_WORDS + 1] & 0x1FFFFFF) >> 7 == (2u << 16 | 40001), "a line trimmed: Y word %08x", spi[STREAM_SPI_WORDS + 1]);
+	struct stream_orbit big = {65535, 65535, 0, 0, SCOPE_MUX_COS, 0xFF};
+	const struct stream_cfg full = {48, 4, 32768, 32768};
+	stream_trim(&full, &big);
+	CHECK(big.sx == 65535 && big.sy == 65535, "trim 1.0 changes the size: %u %u", big.sx, big.sy);
 
 	printf("%s\n", fails ? "stream: FAILED" : "stream: all checks passed");
 	return fails != 0;

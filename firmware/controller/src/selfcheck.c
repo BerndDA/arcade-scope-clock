@@ -177,7 +177,9 @@ void selfcheck_run(const struct stream_cfg *cfg)
 		struct word w[8];
 		uint32_t spi[STREAM_SPI_WORDS];
 		int nw = decode_spi(start[k], start[k + 1], w, 8);
-		stream_orbit_spi(&t[(idx[k] + 1) % TESTN], spi);
+		struct stream_orbit next = t[(idx[k] + 1) % TESTN];
+		stream_trim(cfg, &next);   /* the circles' Y/X trim (@cal) */
+		stream_orbit_spi(&next, spi);
 		if (nw != STREAM_SPI_WORDS) {
 			printf("orbit %d: %d SPI words, expected %d\n", k, nw, STREAM_SPI_WORDS);
 			errors++;

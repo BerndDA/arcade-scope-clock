@@ -12,7 +12,7 @@
 #   make viewer   the picture and the sound in Chrome (simulator/pico.html on localhost); Ctrl+C stops
 #   make clip     @digi's test clip: digi/clip.raw (macOS say), then make flash
 #   make check    host test of stream.c, no Pico needed
-#   make preview  the menu as the beam draws it
+#   make preview  the menu and @cal's picture as the beam draws them
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc -I../common/scope
 
 check: build-host/stream_test
@@ -84,15 +84,16 @@ top-tunes:
 	$(MAKE) tunes
 
 # The menu as the beam would draw it: build-host/menu-1..3.png, the third also
-# as docs/menu.png for the README (needs rsvg-convert)
+# as docs/menu.png for the README, and @cal's picture as docs/cal.png (needs rsvg-convert)
 preview: build-host/preview
 	build-host/preview
 	for n in 1 2 3; do rsvg-convert build-host/menu-$$n.svg -o build-host/menu-$$n.png; done
 	cp build-host/menu-3.png docs/menu.png
+	rsvg-convert build-host/cal.svg -o docs/cal.png
 
-build-host/preview: test/preview.c src/menu.c src/menu.h $(wildcard ../common/scope/*.c ../common/scope/*.h)
+build-host/preview: test/preview.c src/menu.c src/menu.h src/calib.c src/calib.h $(wildcard ../common/scope/*.c ../common/scope/*.h)
 	@mkdir -p build-host
-	cc $(CFLAGS) -o $@ test/preview.c src/menu.c $(wildcard ../common/scope/*.c) -lm
+	cc $(CFLAGS) -o $@ test/preview.c src/menu.c src/calib.c $(wildcard ../common/scope/*.c) -lm
 
 clean:
 	rm -rf build-host build build-sidkick

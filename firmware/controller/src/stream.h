@@ -42,6 +42,10 @@ uint32_t stream_spi_word(bool wait, bool size_chip, int nbits, uint32_t data);
 struct stream_cfg {
 	int blank_phase;  /* step at which octant 0 (the circle's leftmost point) starts */
 	int settle;       /* steps kept dark after the DACs or the mux changed */
+	/* The circles' and ellipses' sizes (mux COS) times this / 32768, at most
+	 * 32768; 0 counts as 32768. The cosine filter's amplitude against the
+	 * sine filter's (the circle generator's Y/X), calibrated with @cal */
+	uint16_t cos_x, cos_y;
 };
 
 /* What one orbit needs */
@@ -75,4 +79,6 @@ void stream_fill(struct stream *s, uint32_t *pins, uint32_t *spi, int n);
 /* The pieces, for the self-check and the host test */
 void stream_orbit_pins(const struct stream *s, const struct stream_orbit *o, bool changed, uint32_t *pins);
 void stream_orbit_spi(const struct stream_orbit *o, uint32_t *spi);
+/* cfg's cos_x, cos_y on an orbit with mux COS */
+void stream_trim(const struct stream_cfg *cfg, struct stream_orbit *o);
 bool stream_lit(const struct stream_cfg *cfg, uint8_t mask, int step);

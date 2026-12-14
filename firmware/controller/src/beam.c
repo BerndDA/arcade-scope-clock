@@ -40,6 +40,10 @@ static volatile int shown = -1, waiting = -1;
 
 static volatile struct beam_stats stats;
 
+/* A new configuration from core 0, taken by core 1 before its next refill */
+static struct stream_cfg cfg_next;
+static volatile bool cfg_new;
+
 /* Core 1, at the end of a list: the newest one, or the same again */
 static const struct scope_dl *__not_in_flash_func(next_frame)(void *ctx)
 {
@@ -78,6 +82,10 @@ static void __not_in_flash_func(refill)(int b)
 {
 	uint32_t t0 = time_us_32();
 
+	if (__atomic_load_n(&cfg_new, __ATOMIC_ACQUIRE)) {
+		stream.cfg = cfg_next;
+		__atomic_store_n(&cfg_new, false, __ATOMIC_RELEASE);
+	}
 	stream_fill(&stream, pin_buf[b], spi_buf[b], BEAM_CHUNK);
 	dma_channel_set_read_addr(ch_pin[b], pin_buf[b], false);
 	dma_channel_set_read_addr(ch_spi[b], spi_buf[b], false);
@@ -270,6 +278,14 @@ static void core1_main(void)
 			start_output();
 		}
 	}
+}
+
+void beam_set_cfg(const struct stream_cfg *cfg)
+{
+	/* The one before taken first (a refill every 1 ms; paused for a flash write, 50 ms at most) */
+	for (int i = 0; i < 100 && __atomic_load_n(&cfg_new, __ATOMIC_ACQUIRE); i++) sleep_ms(1);
+	cfg_next = *cfg;
+	__atomic_store_n(&cfg_new, true, __ATOMIC_RELEASE);
 }
 
 void beam_start(const struct stream_cfg *cfg)

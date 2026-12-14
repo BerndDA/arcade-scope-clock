@@ -93,6 +93,13 @@ void RAM_FUNC(stream_orbit_spi)(const struct stream_orbit *o, uint32_t *spi)
 	spi[3] = stream_spi_word(false, false, 16, 1u << 15 | 1u << 13 | 1u << 12 | (o->py & 0xFFF));
 }
 
+void RAM_FUNC(stream_trim)(const struct stream_cfg *cfg, struct stream_orbit *o)
+{
+	if (o->mux != SCOPE_MUX_COS) return;   /* lines: sine on both axes, nothing to match */
+	if (cfg->cos_x) o->sx = (uint16_t)((uint32_t)o->sx * cfg->cos_x >> 15);
+	if (cfg->cos_y) o->sy = (uint16_t)((uint32_t)o->sy * cfg->cos_y >> 15);
+}
+
 /* The orbit after the current one, from the list */
 static struct stream_orbit RAM_FUNC(next_orbit)(struct stream *s)
 {
@@ -100,6 +107,8 @@ static struct stream_orbit RAM_FUNC(next_orbit)(struct stream *s)
 		if (s->dl && s->item < s->dl->n) {
 			const struct scope_orbit *it = &s->dl->items[s->item];
 			struct stream_orbit o = {it->sx, it->sy, it->px, it->py, it->mux, it->mask};
+
+			stream_trim(&s->cfg, &o);
 
 			if (++s->rep >= (it->orbits ? it->orbits : 1)) {
 				s->rep = 0;

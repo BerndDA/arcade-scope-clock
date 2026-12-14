@@ -21,6 +21,9 @@
 /* Start core 1 with the output; cfg: blanking phase and settle steps */
 void beam_start(const struct stream_cfg *cfg);
 
+/* Core 0: new blanking phase or Y/X trim (@cal); core 1 takes it at its next refill */
+void beam_set_cfg(const struct stream_cfg *cfg);
+
 /* Core 0: a list to draw into (not shown and not waiting), then hand it over.
  * The output switches at the end of the list it is showing. */
 struct scope_dl *beam_frame_begin(void);

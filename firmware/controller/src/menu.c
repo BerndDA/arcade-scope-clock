@@ -10,7 +10,7 @@ const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "
                                               "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO", "COMICS",
                                               "KIWI DES SCHICKSALS"};
 
-enum kind { SCENE, HOUR, MINUTE, DAY, MONTH, YEAR, H12, DRIFT, SCREEN, SIDCHIP, WIFI };
+enum kind { SCENE, HOUR, MINUTE, DAY, MONTH, YEAR, H12, DRIFT, SCREEN, SIDCHIP, WIFI, CAL };
 struct item {
 	const char *label;
 	enum kind kind;
@@ -37,6 +37,7 @@ static const struct item items[] = {
 	{"SID CHIP", SIDCHIP, 0},
 	{"WI-FI", WIFI, 0},
 	{"TEST PATTERN", SCENE, SCENE_TEST},
+	{"CALIBRATE", CAL, 0},
 };
 #define N_ITEMS ((int)(sizeof items / sizeof items[0]))
 
@@ -112,6 +113,7 @@ enum menu_action menu_key(enum menu_key k)
 	case MENU_LEFT: case MENU_RIGHT: return change(it->kind, k == MENU_RIGHT ? 1 : -1) ? MENU_SETTING : MENU_NONE;
 	case MENU_OK:
 		if (it->kind == SCENE) { picked = it->scene; return MENU_SCENE; }
+		if (it->kind == CAL) return MENU_CAL;
 		return change(it->kind, 1) ? MENU_SETTING : MENU_NONE;
 	case MENU_BACK: return MENU_CLOSE;
 	}

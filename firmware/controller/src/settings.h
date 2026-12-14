@@ -2,7 +2,8 @@
  * Settings in one flash sector (4 KB, below BTstack's), with a checksum: the
  * Wi-Fi network, the time zone, the scene at start, the digital face's 12
  * hours, the burn-in drift, the screen (the round tube or a scope), the
- * web radio's station and the SID chip (or AUTO). Writing pauses the output for
+ * web radio's station, the SID chip (or AUTO) and the circle generator's
+ * calibration (@cal). Writing pauses the output for
  * about 50 ms (flash_safe_execute, see beam.c): the flash can't be read
  * while it is written.
  */
@@ -30,6 +31,9 @@ struct settings {
 	                  * the SIDKick (make sidkick) emulates it */
 	/* version 6 */
 	bool sid_auto;   /* the SIDKick: each tune on the chip its header names, the rest on a 6581 */
+	/* version 7: the circle generator's calibration (@cal) */
+	int16_t cal_yx;  /* the circles' Y size against X, in 0.1 % (0: as drawn) */
+	int8_t cal_phase; /* the blanking's phase, in 0.5 us steps from the default (step 48) */
 };
 
 extern struct settings settings;

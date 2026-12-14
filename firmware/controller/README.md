@@ -39,6 +39,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@digi [6581\|8580] [16\|22\|32] [s0\|s1\|s2] [dac\|sid]` | a sampled test clip on the SID (below; `dac`/`sid` only with `make sidkick`); again: stop |
 | `@radio`, `@radio N [options]`, `@radio http://...`, `@radio off` | web radio on the SID (below): the stations, play one, stop |
 | `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
+| `@cal`, `@cal reset` | calibrating the circle generator ([below](#calibrating-the-circle-generator)): arrows up/down the circles' Y/X, left/right the blanking's phase; `@cal` again: the test pattern |
 | `?` | help |
 | Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
@@ -67,6 +68,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [src/sid_bus.c](src/sid_bus.c), [sid_bus.h](src/sid_bus.h) | The SID board's bus (PHI2, the 595s on SPI1, CS#, OE#) and the timed queue of writes |
 | [tools/pack_tunes.py](tools/pack_tunes.py) | Packs `tunes/*.sid` into one block for the flash (`make tunes`) |
 | [src/comics.h](src/comics.h), [tools/pack_comics.js](tools/pack_comics.js), [tools/comics.txt](tools/comics.txt) | COMICS: where the pack sits in the flash; converts and packs the comics in the list (`make comics`) |
+| [src/calib.c](src/calib.c), [calib.h](src/calib.h) | `@cal`: the circles' Y/X and the blanking's phase, and their picture |
 | [src/menu.c](src/menu.c), [menu.h](src/menu.h) | The menu's lines and what they do; the scenes (drawn by `scope_menu_draw` in [../common/scope](../common/scope/README.md)) |
 | [src/led.c](src/led.c), [led.h](src/led.h) | The status LED |
 | [src/viewer.c](src/viewer.c), [viewer.h](src/viewer.h) | The Mac viewer: the display list and the SID writes over USB, the packet format |
@@ -78,10 +80,22 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 
 One orbit is 32 µs (31.25 kHz), 64 steps of 0.5 µs.
 
-- **`orbit`** (PIO0, SM0) writes one byte per step to GP2..GP8: SIN_SQ, COS_SQ, SYNC, LDAC, BLANK, MUX_A0, MUX_A1. The cosine square leads the sine square by 90°. SYNC is high for the first 2 µs and LDAC low for the first 1 µs of every orbit; the mux changes together with LDAC. BLANK (high = beam on) follows the shape's octant mask; after the DACs or the mux change, the first `settle` steps stay dark (now 4 = 2 µs). Octant 0 (a circle's leftmost point) starts at `blank_phase` (now step 48): the 74LVC2G04 and the bandpass filter on the circle generator both invert, so X follows +sin and Y +cos. Both values are set in `main.c` and get calibrated on the scope once the circle generator runs; the blanking can move in 0.5 µs (5.6°) steps.
+- **`orbit`** (PIO0, SM0) writes one byte per step to GP2..GP8: SIN_SQ, COS_SQ, SYNC, LDAC, BLANK, MUX_A0, MUX_A1. The cosine square leads the sine square by 90°. SYNC is high for the first 2 µs and LDAC low for the first 1 µs of every orbit; the mux changes together with LDAC. BLANK (high = beam on) follows the shape's octant mask; after the DACs or the mux change, the first `settle` steps stay dark (now 4 = 2 µs). Octant 0 (a circle's leftmost point) starts at `blank_phase` (now step 48): the 74LVC2G04 and the bandpass filter on the circle generator both invert, so X follows +sin and Y +cos. `settle` is set in `main.c`; `blank_phase` is calibrated on the scope with `@cal` (below) and kept in the settings, and can move in 0.5 µs (5.6°) steps.
 - **`dac_spi`** (PIO0, SM1) waits for each LDAC pulse to end, then sends four words in SPI mode 0 at 9.4 MHz: the DAC8812's X and Y sizes (CS_SIZE, 18 bits: `01`/`10` + 16) and the MCP4922's X and Y centres (CS_POS, 16 bits). These are the next orbit's values; its LDAC pulse moves them to the outputs. They are done about 10 µs into the orbit.
 - **DMA:** each state machine has two channels chained into a ring, each over a block of 32 orbits (1 ms). When both are done with a block, core 1 refills it from the display list (66 µs at most, measured with Wi-Fi, the pad and the games running) and points the channels back at it. The refill runs from RAM: from flash it waited on the XIP cache, which Wi-Fi and Bluetooth on core 0 keep filling, and took up to 650 µs. Core 1 does nothing else, so Wi-Fi and Bluetooth on core 0 can't upset the picture. If the data ever stopped, the pins would stay put and SYNC would stop: the circle generator's spot killer darkens the beam.
 - **Display lists:** three, so core 0 always has a free one: one shown, one waiting, one being drawn. At the end of the list it shows, core 1 takes the waiting one, or shows the same again (a short list repeats several times per 20 ms).
+
+## Calibrating the circle generator
+
+`@cal`, or CALIBRATE in the menu, shows a calibration picture instead of the test pattern; the arrow keys of the console or the pad's d-pad (held: repeats) change two values, which take effect at once and are stored in the settings, and the pad's card says which does what. Start on the pad, `@cal` again or any other scene leaves it; `@cal reset` sets both back to the start. The Pico may have USB and the power board at the same time (D1 on the controller keeps them apart), so the console works at the scope too. The HM 412's settings: [11-circle-generator-test.svg](../../docs/hm412/11-circle-generator-test.svg).
+
+![@cal's picture](docs/cal.png)
+
+- **The circles' Y/X** (up/down, 0.1 % a step, ±20 %): the circle should touch all four sides of the square. The square is made of lines, sine on both axes, so it doesn't depend on the cosine filter; the circle's Y is the cosine filter's output, which a trimmed filter leaves a little off in amplitude. Too tall: down. Only circles and ellipses (mux COS) get the factor, in [stream.c](src/stream.c) (`cos_x`, `cos_y`). Above 1 the X sizes shrink instead, so no size runs past full scale. The scope's own X and Y gains change the square and the circle alike.
+- **The phases of the filters** (RV1, RV2 on the board, no key): the cross of lines at ±45° (sine on X, sine and −sine on Y) is thin when the sine and cosine filters, the inverter and the scope's channels are in phase. Turn RV1 and RV2 until the circle stands upright and both lines are thin. A line opening into a flat ellipse is phase error; then set the Y/X again.
+- **The blanking's phase** (left/right, a 0.5 µs step, 5.6°): the two arcs on the outer circle, octants 0 and 4, should run from tick to tick (the left one from 9 o'clock up to half past 10, the right one from 3 o'clock down to half past 4). Right moves them clockwise. The start is step 48.
+
+The self-check (`k`) knows both values. `make preview` draws the picture (docs/cal.png).
 
 ## Menu
 
@@ -100,8 +114,9 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | SID CHIP | 6581 (the start) or 8580: the chip on the SID board. Sounds that use the filter (KIWI DES SCHICKSALS' squish) set its cutoff for that chip's curve, so they sound alike on both, and `@digi` and the radio take its level table. With `make sidkick` the SIDKick emulates that chip, and there is a third value, AUTO: each tune in SID TUNES plays on the chip its header asks for (an 8580, or else a 6581), everything else on a 6581 ([below](#without-the-sid-board-a-sidkick-pico)). Saved with the settings |
 | WI-FI | the state, read only (a network is stored over serial: `@wifi`) |
 | TEST PATTERN | show it |
+| CALIBRATE | the circle generator's calibration picture, as `@cal` ([below](#calibrating-the-circle-generator)); the pad's d-pad changes the values, Start leaves |
 
-The shown scene (not the test pattern), 12 hours, the drift, the screen and the web radio's station are stored in the settings (version 4; older ones are read and kept): when the menu closes, or 5 s after the last Start or key, so stepping through the scenes doesn't write the flash each time (every write darkens the beam for about 50 ms). After a restart the clock shows the same scene again. The encoder will drive the same menu: turning for up and down, pressing for OK.
+The shown scene (not the test pattern), 12 hours, the drift, the screen, the web radio's station, the SID chip and the circle generator's calibration (`@cal`) are stored in the settings (version 7; older ones are read and kept): when the menu closes, or 5 s after the last Start or key, so stepping through the scenes doesn't write the flash each time (every write darkens the beam for about 50 ms). After a restart the clock shows the same scene again. The encoder will drive the same menu: turning for up and down, pressing for OK.
 
 ![The menu](docs/menu.png)
 
