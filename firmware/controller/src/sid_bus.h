@@ -7,8 +7,9 @@
  *
  * SID_BUS_PARALLEL (make sidkick): a SIDKick pico on a bare Pico 2 W's pins
  * instead, without 595s; see sid_bus.c. SID_KICK (that, or SID_BUS=BRIDGE:
- * the 595 bus to firmware/sid-bridge on a second Pico with the SIDKick): its
- * chip switch and DAC mode.
+ * the 595 bus to firmware/sid-bridge on a second Pico with the SIDKick, or
+ * SID_BUS=SIDKICK: the SIDKick in the SID board's socket): its chip switch
+ * and DAC mode.
  */
 #pragma once
 

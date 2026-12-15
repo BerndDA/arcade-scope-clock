@@ -62,6 +62,14 @@ U1 is a **zero insertion force (ZIF) socket**: lift the lever, drop the chip in,
 - **Height in the case:** with the lever up, a ZIF stands about 30 mm above the board, and the top plate is about 37 mm above it. Change chips with the top plate off.
 - KiCad has no 3D model for it, so the 3D renders show only its pads and outline.
 
+## A SIDKick pico in the socket
+
+- **Jumpers:** JP4 for the 5 V input used (2–3 for this board's USB-C), JP1 on 2–3 (9 V), JP2 and JP3 open. The variant with a line out (2350DAC) has a TL072 amplifier, which probably makes the sound on pin 27 from pin 28's 9 V or 12 V (its published files show the parts but not the connections; not tried with JP1 open). With these jumpers both the board's output and the SIDKick's own line-out pins work (2026-12-16).
+- **Position:** the end with the LED and the line-out pins towards pin 1. Its left row has only pins 5 to 14: holes 1 to 4 stay empty, its GND goes into hole 14.
+- **Its own USB** stays unplugged while it's in the socket.
+- **Without a ribbon:** eight wires from the controller's J4 to J1, same number to same number: 1 (+3V3), 2 (GND), 7, 8, 9, 11, 12, 13.
+- **Firmware:** `make flash SID=SIDKICK` in [firmware/controller](../../firmware/controller/README.md#a-sidkick-pico-in-the-sid-boards-socket), not the default, which is for a real SID.
+
 ## How the Pico drives it
 
 The SID's inputs are TTL level (the datasheet's VIH is 2.0 V), so the Pico's 3.3 V logic drives it directly. R/W is tied low, so the SID never drives its data bus and no 5 V can reach the Pico.
@@ -106,7 +114,8 @@ Until OE# goes low, the 595 outputs float. The pull-downs then keep the SID in r
 2. Set the jumpers for the chip you have:
    - **6581:** JP1 on 1–2 (12 V); JP2 and JP3 open.
    - **8580:** JP1 on 2–3 (9 V); JP2 and JP3 fitted. **12 V destroys an 8580.**
-   - **Replacement chips:** follow their manual. Most run on either supply.
+   - **SIDKick pico:** [below](#a-sidkick-pico-in-the-socket).
+   - **Other replacement chips:** follow their manual. Most run on either supply.
 3. Lift the ZIF lever, drop the chip in with pin 1 towards the lever end (the silkscreen's pin-1 mark), and lower the lever.
 4. Turn RV1 to the middle, then set the volume in firmware with the SID's 4-bit master volume (register $18).
 

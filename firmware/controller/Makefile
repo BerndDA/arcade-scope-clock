@@ -2,8 +2,9 @@
 #   make build    compile: build/scope_clock.uf2 (Pico SDK from env.sh, external drive)
 #                 for the DG7-74A (option C); TUBE=DG7-32 for the DG7-32 (kept until TUBE=DG7-74A)
 #   make flash    compile and load onto the Pico (a running board is rebooted into BOOTSEL)
-#                 SID=BRIDGE: the SID board's bus on J4 to a second Pico with a SIDKick pico
-#                 (firmware/sid-bridge); SID=BOARD goes back. Kept in the build folder, as TUBE=
+#                 SID=SIDKICK: a SIDKick pico in the SID board's socket (SID=BOARD, the default, is for
+#                 a real SID there); SID=BRIDGE: the SID board's bus on J4 to a second Pico with a SIDKick pico
+#                 (firmware/sid-bridge). Kept in the build folder, as TUBE=
 #   make sidkick  the same firmware for a bare Pico 2 W with a SIDKick pico wired straight to it
 #                 (build-sidkick/scope_clock.uf2; make flash-sidkick loads it). TUBE= as for build
 #   make tunes    the .sid files in tunes/ to the flash, for SID TUNES (replaces the ones there)
@@ -33,7 +34,7 @@ build-host/vfill_test: test/vfill_test.c src/vfill.c src/vfill.h src/stream.c sr
 	@mkdir -p build-host
 	cc $(CFLAGS) -o $@ test/vfill_test.c src/vfill.c src/stream.c -lm
 
-# TUBE=DG7-32 (or DG7-74A, the default) picks the tube, SID=BRIDGE (or BOARD, the default) the SID's
+# TUBE=DG7-32 (or DG7-74A, the default) picks the tube, SID=SIDKICK or BRIDGE (or BOARD, the default) the SID's
 # bus; the build folder keeps them for the next builds
 TUBE ?=
 SID ?=

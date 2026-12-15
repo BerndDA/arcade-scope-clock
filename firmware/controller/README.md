@@ -5,6 +5,7 @@ The clock's firmware: plain Pico SDK, C. So far it drives the circle generator's
 ```sh
 make build                          # build/scope_clock.uf2 (sources env.sh: Pico SDK 2.3.1 from the external drive, ../README.md); prints flash and RAM in use
 make flash                          # build and load; a running board is rebooted into BOOTSEL itself
+make flash SID=SIDKICK              # a SIDKick pico in the SID board's socket (below); SID=BOARD, the default, is for a real SID there. Kept in the build folder
 make flash SID=BRIDGE               # the SID bus on J4 to a second Pico with a SIDKick pico (../sid-bridge) instead of the SID board; SID=BOARD goes back
 make flash TUBE=DG7-32              # for the DG7-32 instead of the DG7-74A (hardware/tube-board-74a, the default); the build folder keeps it, TUBE=DG7-74A goes back
 make tunes                          # the .sid files in tunes/ to the flash, for SID TUNES
@@ -38,7 +39,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@tz [TZ]` | show or set the time zone, a POSIX TZ string; Germany (`CET-1CEST,M3.5.0,M10.5.0/3`) by default |
 | `b` | show the pad's reports (again: hide them) |
 | `@forgetpad` | forget the paired pad and search again |
-| `@digi [6581\|8580] [16\|22\|32\|44] [s0\|s1\|s2] [dac\|sid]` | a sampled test clip on the SID (below; `dac`/`sid` only with a SIDKick: `SID=BRIDGE` or `make sidkick`); again: stop |
+| `@digi [6581\|8580] [16\|22\|32\|44] [s0\|s1\|s2] [dac\|sid]` | a sampled test clip on the SID (below; `dac`/`sid` only with a SIDKick: `SID=SIDKICK`, `SID=BRIDGE` or `make sidkick`); again: stop |
 | `@radio`, `@radio N [options]`, `@radio http://...`, `@radio off` | web radio on the SID (below): the stations, play one, stop |
 | `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
 | `@cal`, `@cal reset` | calibrating the circle generator ([below](#calibrating-the-circle-generator)): arrows up/down choose SIZE, Y/X, PHASE or SETTLE, left/right change it; `@cal` again: the test pattern |
@@ -119,7 +120,7 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | 12 HOURS | the digital face in 12 hours |
 | DRIFT | burn-in drift |
 | SCREEN | TUBE (the start): the picture is cut round at the tube's edge (`SCOPE_TUBE_R`, 1.3) and sized to the tube (the gain: 1 for the DG7-32; X 0.679, Y 0.697 for the DG7-74A, the default (`TUBE=DG7-32` for the other), [../common/scope](../common/scope/README.md)), and BEAM RUNNER shows as much of its level as fits in the circle; SCOPE: no edge, as drawn, for the oscilloscope |
-| SID CHIP | 6581 (the start) or 8580: the chip on the SID board. Sounds that use the filter (KIWI DES SCHICKSALS' squish) set its cutoff for that chip's curve, so they sound alike on both, and `@digi` and the radio take its level table. With a SIDKick (`SID=BRIDGE` or `make sidkick`) the SIDKick emulates that chip, and there is a third value, AUTO: each tune in SID TUNES plays on the chip its header asks for (an 8580, or else a 6581), everything else on a 6581 ([below](#without-the-sid-board-a-sidkick-pico)). Saved with the settings |
+| SID CHIP | 6581 (the start) or 8580: the chip on the SID board. Sounds that use the filter (KIWI DES SCHICKSALS' squish) set its cutoff for that chip's curve, so they sound alike on both, and `@digi` and the radio take its level table. With a SIDKick (`SID=SIDKICK`, `SID=BRIDGE` or `make sidkick`) the SIDKick emulates that chip, and there is a third value, AUTO: each tune in SID TUNES plays on the chip its header asks for (an 8580, or else a 6581), everything else on a 6581 ([below](#without-the-sid-board-a-sidkick-pico)). Saved with the settings |
 | WI-FI | the state, read only (a network is stored over serial: `@wifi`) |
 | TEST PATTERN | show it |
 | CALIBRATE | the circle generator's calibration picture, as `@cal` ([below](#calibrating-the-circle-generator)); the pad's d-pad chooses and changes the values, Start leaves |
@@ -156,6 +157,19 @@ xkcd comics on the tube ([../common/scope/comic.c](../common/scope/comic.c)): fo
 **Comics:** list them in [tools/comics.txt](tools/comics.txt), one a line, the number and options for the converter if a comic needs any, and run `make comics`. [tools/pack_comics.js](tools/pack_comics.js) converts each on this Mac with [simulator/tools/comic.js](../../simulator/tools/comic.js) (`--trace --pages --font`: autotrace's centre lines, the text apart from the picture with macOS's text recognition, see [../common/scope](../common/scope/README.md)), prints the pages and their orbits, packs them in the format comic.c describes (lines and ellipses as 16-bit coordinates, the text as strings: about 1 to 4 KB a comic) and picotool writes it at 1.75 MB, the 256 KB below the tunes ([src/comics.h](src/comics.h)). `make flash` and `make tunes` leave it alone. The conversions stay in `build/comics/xkcd-N/` with their preview pictures (`pages.png`); delete one to convert it again. A strip of several panels, each with its own border (2219), comes panel by panel: each without its border, as large as the round screen allows, with its own speeches on its own pages; the title page comes once, before the first panel. (The whole strip at once would get too small to read; `--panels whole` in the list keeps it whole anyway.) The pack is now `CMX2` (panels); comic.c still reads a `CMX1` pack already in the flash. The text recognition can misread a word (2347's "A PROJECT" comes out "A PROTECT").
 
 Since the comics sit at 1.75 MB, the firmware must end below it: `make build` checks (now 1.19 MB). The simulator plays the same pack: its Comics scene, `build/comics.bin` loaded or dropped on the page.
+
+## A SIDKick pico in the SID board's socket
+
+`make flash SID=SIDKICK`. Jumpers and how it goes in: [the SID board's README](../../hardware/sid/README.md#a-sidkick-pico-in-the-socket). It has the SIDKick's features described in the next section (SID CHIP with AUTO, `@digi ... dac|sid`, the DAC mode for the radio). Different from a real SID on the board ([src/sid_bus.c](src/sid_bus.c)):
+
+- **PHI2** runs at 986.8 kHz, as the SIDKick paces its audio for a PAL C64, and the tunes' frequencies are scaled to it.
+- **No reset:** RES# stays high. The SIDKick doesn't clear its registers on a short reset, and a long one reboots it or changes its settings, so silence is 0 in every register. It counts a reset in PHI2 cycles: RES# is low on the board while the Pico boots, but PHI2 stands still then.
+- **CS#** is low for exactly one PHI2 high half, as in a C64, so each write is taken once. A config byte taken twice would also set the one after it.
+- **Started late:** if the SIDKick gets its 5 V after the clock, it misses the volume and the chip sent at the start. Going into SID TUNES and out again sends both.
+
+- **Its LED steadily white:** RES# has been low for 8 s or more with PHI2 running, so the board's 595s don't drive it: a loose wire of J1's pins 1 (+3V3), 9 (OE#), 11, 12 or 13. Unplug the SID board's 5 V before fixing it: when RES# goes high after that long, the SIDKick restores its factory settings.
+
+`@sidtest` sounds right on the hardware (2026-12-16), over eight single wires.
 
 ## Without the SID board: a SIDKick pico
 

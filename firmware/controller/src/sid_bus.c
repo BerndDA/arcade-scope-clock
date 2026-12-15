@@ -11,6 +11,12 @@
  * board, to firmware/sid-bridge on a second Pico with the SIDKick; its
  * commands carry the word's spare bit 15 (write_reg below).
  *
+ * SID_BUS=SIDKICK (SID_KICK, SID_KICK_SOCKET): the SIDKick in the SID board's
+ * socket. The board's 595s, but the SIDKick's PHI2, a write for exactly one of
+ * its cycles, and silence by writing 0s: its RES# stays high (below). It counts
+ * RES# in PHI2 cycles, so the low level while the Pico boots, without PHI2,
+ * does nothing.
+ *
  * SID_BUS_PARALLEL (make sidkick, and the bridge itself): no 595s. A SIDKick pico (an RP2040/RP2350
  * SID replacement) is wired straight to a bare Pico 2 W's free pins, the ones
  * the circle generator's output leaves (it keeps GP2-8 and GP16-19):
@@ -41,11 +47,12 @@
 #include "hardware/timer.h"
 #include "pico/stdlib.h"
 
+#define PHI2_WRAP 151   /* the SIDKick: 152 clocks a cycle, 986842 Hz */
+
 #ifdef SID_BUS_PARALLEL
 
 #define PIN_PHI2 20
 #define PIN_CS   21
-#define PHI2_WRAP 151   /* 152 clocks a cycle: 986842 Hz */
 
 static const uint8_t PIN_D[8] = {0, 1, 9, 10, 11, 12, 13, 14};
 static const uint8_t PIN_A[5] = {15, 22, 26, 27, 28};
@@ -90,6 +97,24 @@ static void __not_in_flash_func(shift_out)(uint16_t word)
  * with it, so no tune reaches them */
 #define CTL_CMD (1u << 15)
 
+#ifdef SID_KICK_SOCKET
+/* CS# low from within PHI2's low half to the next low half, as in a C64: the SIDKick, which looks
+ * once per cycle after the rising edge, takes the write exactly once. Twice would matter for a
+ * config byte: its address counts up with each */
+static void __not_in_flash_func(strobe)(void)
+{
+	io_ro_32 *ctr = &pwm_hw->slice[pwm_gpio_to_slice_num(PIN_PHI2)].ctr;   /* high below half, then low */
+	const uint32_t half = (PHI2_WRAP + 1) / 2;
+	uint32_t c;
+
+	do c = *ctr; while (c < half || c > PHI2_WRAP - 20);   /* low, and 130 ns or more to go */
+	gpio_put(PIN_CS, 0);
+	while (*ctr >= half) {}
+	while (*ctr < half) {}
+	gpio_put(PIN_CS, 1);   /* the 595s hold the data until the next word */
+}
+#endif
+
 static void __not_in_flash_func(write_reg)(uint8_t reg, uint8_t val)
 {
 #ifdef SID_KICK
@@ -98,9 +123,13 @@ static void __not_in_flash_func(write_reg)(uint8_t reg, uint8_t val)
 #else
 	shift_out((uint16_t)(ctl | (reg & 0x1Fu) << 8 | val));
 #endif
+#ifdef SID_KICK_SOCKET
+	strobe();
+#else
 	gpio_put(PIN_CS, 0);
 	busy_wait_at_least_cycles(2 * 150);   /* 2 us at 150 MHz */
 	gpio_put(PIN_CS, 1);
+#endif
 }
 
 #endif
@@ -118,6 +147,9 @@ static volatile struct sid_bus_stats stats;
 static volatile bool held;        /* the SIDKick applies a new model: nothing goes out until hold_us */
 static volatile uint64_t hold_us;
 #define MODEL_HOLD_US 10000       /* a guess: its source doesn't say how long applying takes */
+#ifdef SID_KICK
+static int model = -1;            /* the chip it was told to emulate; unknown: sent the next time */
+#endif
 
 /* The alarm: send what is due, then wait for the next */
 static void __not_in_flash_func(on_alarm)(uint alarm_num)
@@ -176,9 +208,12 @@ void sid_bus_flush(void)
 	hardware_alarm_cancel((uint)alarm);
 	armed = false;
 	q_head = q_tail;
-#ifdef SID_BUS_PARALLEL
+#if defined SID_BUS_PARALLEL || defined SID_KICK_SOCKET
 	write_reg(SID_BUS_CMD | 0x1F, 0xFA);                   /* out of the DAC mode, if it was in it */
 	for (uint8_t r = 0; r <= 0x18; r++) write_reg(r, 0);   /* no reset line: all registers 0, silent */
+#ifdef SID_KICK_SOCKET
+	model = -1;          /* the board has its own supply: the SIDKick may have started anew meanwhile */
+#endif
 #else
 	ctl &= ~CTL_RES_N;   /* reset: all registers 0, silent */
 	shift_out(ctl);
@@ -192,8 +227,6 @@ void sid_bus_flush(void)
 void sid_bus_model(bool is8580)
 {
 #ifdef SID_KICK
-	static int model = -1;   /* unknown at the start: sent the first time */
-
 	if (model == (int)is8580) return;
 	model = is8580;
 	uint32_t irq = save_and_disable_interrupts();   /* the four together, before any queued write */
@@ -259,13 +292,26 @@ void sid_bus_init(void)
 	gpio_set_function(PIN_SCK, GPIO_FUNC_SPI);
 	gpio_set_function(PIN_SER, GPIO_FUNC_SPI);
 
-	/* 1. PHI2: 1 MHz, half high (150 MHz / 150) */
+#ifdef SID_KICK_SOCKET
+	const uint16_t wrap = PHI2_WRAP;
+	/* RES# high before PHI2 runs: the SIDKick never sees a reset */
+	ctl = CTL_RES_N;
+	shift_out(ctl);
+	gpio_put(PIN_OE, 0);
+#else
+	const uint16_t wrap = 149;
+#endif
+	/* 1. PHI2: 1 MHz (the SIDKick: 986842 Hz), half high (150 MHz / 150) */
 	uint slice = pwm_gpio_to_slice_num(PIN_PHI2);
 	gpio_set_function(PIN_PHI2, GPIO_FUNC_PWM);
 	pwm_set_clkdiv_int_frac(slice, (uint8_t)(clock_get_hz(clk_sys) / 150000000u), 0);
-	pwm_set_wrap(slice, 149);
-	pwm_set_gpio_level(PIN_PHI2, 75);
+	pwm_set_wrap(slice, wrap);
+	pwm_set_gpio_level(PIN_PHI2, (wrap + 1) / 2);
 	pwm_set_enabled(slice, true);
+#ifdef SID_KICK_SOCKET
+	busy_wait_us(20);
+	for (uint8_t r = 0; r <= 0x18; r++) write_reg(r, 0);   /* silent, whatever it held */
+#else
 	/* 2. RES# low, amplifier off, then let the 595s drive */
 	ctl = 0;
 	shift_out(ctl);
@@ -274,6 +320,7 @@ void sid_bus_init(void)
 	busy_wait_us(20);
 	ctl = CTL_RES_N;
 	shift_out(ctl);
+#endif
 	/* 4. The amplifier 10 ms later, against the pop */
 	sleep_ms(10);
 	ctl |= CTL_AMP_EN;
