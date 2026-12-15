@@ -138,11 +138,30 @@ The whole picture wanders slowly, so the tube doesn't burn the digits in: by up 
 
 The three games from [../common/scope](../common/scope/README.md) run as scenes: each starts in attract mode (it plays itself) until fire. The main loop updates the game at a steady 50 Hz (dt 0.02 s) and draws it; their lists are small (13 to 142 orbits per frame, 625 fit in 20 ms). The sound effects they queue are dropped until the SID board is there.
 
+## GIANA SISTERS
+
+The C64 game itself, without VICE or the Mac: the shared C64 emulator ([../common/c64](../common/c64/README.md), `C64_GAME`) runs the original program, [scopegame.c](../../vice/vice/src/video/scopegame.c) from the VICE submodule turns its screen into lines and circles ([how it is drawn](../../simulator/tools/orbit-game/README.md)), and its sound goes to the SID board.
+
+**The game:** it isn't in the repo. With your own disk image:
+
+```
+(cd ../sid-bridge && make vice)      # once: VICE takes the state
+make giana D64="GIANA SISTERS.D64"   # D64= only the first time
+```
+
+VICE starts the game, goes to stage 1, and the state of its C64 (registers and 64 KB of RAM) is written to the flash at 1.625 MB ([src/giana.h](src/giana.h)), so the firmware must end below that (`make build` checks). `make flash`, `make tunes` and `make comics` leave it alone. Without it the scene says "NO GAME: MAKE GIANA", and Start on the pad skips it.
+
+**To play:** left and right run, A or up jumps, B fires. Like the other games it plays itself until A or B, silently. The menu pauses it. After a minute without a button it plays itself again. A high score gets the name CLOCK, as there is no keyboard; high scores last until the game starts anew. The status line isn't drawn; the score comes at GAME OVER.
+
+**How:** the main loop runs one C64 frame (19,656 cycles) per pass ([src/giana.c](src/giana.c)). Each row of characters and each sprite is taken at the raster line where the VIC-II reads it. SID writes go out 25 ms later at their own times, as in SID TUNES. `s` on the console shows the time a frame takes.
+
+**Measured** (2026-12-16, with Wi-Fi and the pad on): a frame takes 8 to 9 ms of the 20, 6 of them the C64. In one minute 14 of 3,000 frames took longer than 17 ms, at most 25: an enemy sprite seen for the first time is traced then, later its strokes are kept. No SID write was lost, no output block late. RAM in use: 98.8 %, the tightest part.
+
 ## SID TUNES
 
 Plays `.sid` files with the shared C64 emulator ([../common/c64](../common/c64/README.md)) on the SID board's bus and shows the clock's Sound scene with them: per voice the waveform, note and envelope, the filter, and a digi's samples. Left/right (pad or arrow keys) pick the tune, fire the next song in it. The tunes come in a random order, new each time the scene starts (left goes back to the one before); the log shows the place in that order, "tune 5/99". The picture needs no SID board: it comes from the register writes and an envelope model ([../common/sound/sid_env.c](../common/sound/sid_env.c)).
 
-**Tunes:** put `.sid` files in `tunes/` here (it stays out of git: HVSC tunes belong to their composers) and run `make tunes`. [tools/pack_tunes.py](tools/pack_tunes.py) packs them, in name order, into one block that picotool writes at 2 MB in the flash; the firmware reads them there in place. Up to 2,080,768 bytes (to the settings' sector), so the firmware must stay below 2 MB (now 1.2 MB, with the `@digi` clip). `make tunes` replaces the tunes there; `make flash` leaves them alone. With none, the scene says "NO TUNES: MAKE TUNES".
+**Tunes:** put `.sid` files in `tunes/` here (it stays out of git: HVSC tunes belong to their composers) and run `make tunes`. [tools/pack_tunes.py](tools/pack_tunes.py) packs them, in name order, into one block that picotool writes at 2 MB in the flash; the firmware reads them there in place. Up to 2,080,768 bytes (to the settings' sector), and the firmware ends below GIANA SISTERS at 1.625 MB (now 1.29 MB, with the `@digi` clip). `make tunes` replaces the tunes there; `make flash` leaves them alone. With none, the scene says "NO TUNES: MAKE TUNES".
 
 **Random tunes:** `make random-tunes` ([tools/random_tunes.py](tools/random_tunes.py)) picks 20 tunes at random from the High Voltage SID Collection, downloads them from a mirror ([hafnium.prg.dtu.dk](https://hafnium.prg.dtu.dk/HVSC/C64Music/); `HVSC_MIRROR=...` for another) into `tunes/random/` (replacing the last ones), keeps only those the simulator's copy of the C64 emulator plays ([sid-check.js](../../simulator/tools/sid-check.js): not silent, not stuck; a warning such as "loads below $07E8" doesn't count), and runs `make tunes`: they join the ones in `tunes/` itself. `N=40` for more, `FROM=GAMES`, `DEMOS` or `ALL` instead of `MUSICIANS`. HVSC has no API: the list of every tune (`DOCUMENTS/Songlengths.md5`, 52,327 tunes, kept in `tunes/` after the first run) gives the paths. Each run brings a new set.
 
@@ -157,7 +176,7 @@ xkcd comics on the tube ([../common/scope/comic.c](../common/scope/comic.c)): fo
 
 **Comics:** list them in [tools/comics.txt](tools/comics.txt), one a line, the number and options for the converter if a comic needs any, and run `make comics`. [tools/pack_comics.js](tools/pack_comics.js) converts each on this Mac with [simulator/tools/comic.js](../../simulator/tools/comic.js) (`--trace --pages --font`: autotrace's centre lines, the text apart from the picture with macOS's text recognition, see [../common/scope](../common/scope/README.md)), prints the pages and their orbits, packs them in the format comic.c describes (lines and ellipses as 16-bit coordinates, the text as strings: about 1 to 4 KB a comic) and picotool writes it at 1.75 MB, the 256 KB below the tunes ([src/comics.h](src/comics.h)). `make flash` and `make tunes` leave it alone. The conversions stay in `build/comics/xkcd-N/` with their preview pictures (`pages.png`); delete one to convert it again. A strip of several panels, each with its own border (2219), comes panel by panel: each without its border, as large as the round screen allows, with its own speeches on its own pages; the title page comes once, before the first panel. (The whole strip at once would get too small to read; `--panels whole` in the list keeps it whole anyway.) The pack is now `CMX2` (panels); comic.c still reads a `CMX1` pack already in the flash. The text recognition can misread a word (2347's "A PROJECT" comes out "A PROTECT").
 
-Since the comics sit at 1.75 MB, the firmware must end below it: `make build` checks (now 1.19 MB). The simulator plays the same pack: its Comics scene, `build/comics.bin` loaded or dropped on the page.
+The firmware ends below the comics and [GIANA SISTERS](#giana-sisters): `make build` checks. The simulator plays the same pack: its Comics scene, `build/comics.bin` loaded or dropped on the page.
 
 ## A SIDKick pico in the SID board's socket
 

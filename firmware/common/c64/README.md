@@ -30,12 +30,14 @@ set_source_files_properties(${C64_DIR}/c64.c PROPERTIES COMPILE_OPTIONS "-O2")
 
 Load a tune with `c64_reset()`, then `c64_load(load, data, len)` (in pieces if need be; the pointer `c64_reset()` returns works too, but not with `C64_PAGED`), then `c64_start()`. `c64_sid_regs()` gives the SID registers as the tune wrote them, before any rescaling, for a picture.
 
-Three compile switches, all off by default (the SID board):
+Four compile switches, all off by default (the SID board):
 
 - `C64_RAW_SID` passes the SID writes on unchanged. Without it, the frequency registers are rescaled for a SID clocked at 1.000 MHz.
 - `C64_SID_IN` sends reads of the SID to an outside SID model (`sid_in()`). The SID board is write-only, so without it the paddles read $FF and envelope 3 reads 0. Oscillator 3 always comes from the emulator, and so do the write-only registers: they read the last byte written to the SID, as on a real C64, where it lingers on the bus for about 7400 cycles. Players use that for read-modify-write: Fred Gray's Hysteria starts its notes with `STA $D404` and `INC $D404`.
 
 - `C64_PAGED` keeps the RAM in 256-byte pages from the platform (`c64_set_pager(alloc, release)`), for a board without 64 KB to spare. A page is taken when a tune first writes something other than 0 to it; one never written reads 0, as the flat RAM after a reset. `c64_reset()` gives them all back. If the platform has no page left, the write is lost and `c64_pages_short()` says so. In the HVSC sample a tune needs 19 pages (4.75 KB) at the median, 46 for 90 % of them, 178 for 99 %.
+
+- `C64_GAME` runs a whole game, not only its music, from the state of a C64 that has loaded it: `c64_game_start()`, then `c64_game_frame(joystick)` 50 times a second. It adds the VIC-II's registers, the cycles the VIC-II takes from the CPU for characters and sprites, colour RAM (Giana notes there which blocks are used up), sprites touching each other (`$D01E`), a joystick in port 2 and a typed key (GETIN, `c64_key()`). No picture: `c64_on_line()` calls back at each raster line, to look at memory and registers as the VIC-II would. The controller's [GIANA SISTERS](../../controller/README.md#giana-sisters) uses it. Tunes play as before.
 
 The simulator builds with `C64_RAW_SID` and `C64_SID_IN`, the ESP32 with `C64_PAGED`.
 

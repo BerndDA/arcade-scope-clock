@@ -11,8 +11,17 @@ file(GLOB SCOPE_SRC CONFIGURE_DEPENDS ${COMMON}/scope/*.c)   # a new file there 
 # The C64 emulator: c64.c only (it includes cpu6502.c), always -O2: the hot path
 set_source_files_properties(${COMMON}/c64/c64.c PROPERTIES COMPILE_OPTIONS "-O2")
 
+# GIANA SISTERS' picture: VICE's own file, from the submodule
+set(VICE_SRC ${CMAKE_CURRENT_LIST_DIR}/../../vice/vice/src)
+if(NOT EXISTS ${VICE_SRC}/video/scopegame.c)
+    message(FATAL_ERROR "vice/ is empty: git submodule update --init vice")
+endif()
+set_source_files_properties(${VICE_SRC}/video/scopegame.c PROPERTIES COMPILE_OPTIONS "-O2")
+set_source_files_properties(src/giana.c ${VICE_SRC}/video/scopegame.c PROPERTIES INCLUDE_DIRECTORIES ${VICE_SRC})
+
 add_executable(scope_clock
     src/main.c src/beam.c src/calib.c src/stream.c src/selfcheck.c src/settings.c src/timesync.c src/pad.c src/led.c src/menu.c src/tunes.c src/sid_bus.c src/viewer.c src/vfill.c src/video.c src/sound.c src/sidtest.c
+    src/giana.c ${VICE_SRC}/video/scopegame.c
     src/digi_play.c src/digi_clip.S src/radio.c src/vice.c ${COMMON}/vice/vice_link.c
     ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c ${COMMON}/sound/sid_driver.c ${COMMON}/sound/digi.c ${COMMON}/sound/digi_levels.c
     ${SCOPE_SRC})
@@ -39,6 +48,8 @@ pico_enable_stdio_usb(scope_clock 1)
 target_compile_definitions(scope_clock PRIVATE CFG_TUD_CDC_TX_BUFSIZE=16384 CFG_TUD_CDC_EP_BUFSIZE=4096
     USBD_PRODUCT="Arcade Scope Clock"   # VICE finds the port by this name
     CFG_TUD_CDC_RX_BUFSIZE=4096)   # the receive side arms a transfer only with room for a whole one
+# GIANA SISTERS: the C64 emulator with the VIC-II's part of a game
+target_compile_definitions(scope_clock PRIVATE C64_GAME)
 # The tube (DG7-74A, option C, unless make build TUBE=DG7-32; kept in the build folder until changed): its screen's edge and gain
 set(TUBE "DG7-74A" CACHE STRING "The tube: DG7-74A or DG7-32")
 set_property(CACHE TUBE PROPERTY STRINGS DG7-32 DG7-74A)

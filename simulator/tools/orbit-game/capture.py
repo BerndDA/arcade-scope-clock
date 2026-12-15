@@ -4,7 +4,7 @@
 Writes to build/orbit-game (game data, not in the repo): g.mem (the C64's memory: the sprites), cap.json
 (the scenes for the stills), film.json and film.raw (every frame of the run: what shapes.js draws from,
 and the original picture). Needs the VICE of firmware/sid-bridge (make vice). Takes a few minutes."""
-import json, shutil, sys
+import json, sys
 from vmon import *
 
 # The Great Giana Sisters: screen at $C800, sprites at $C000 + 64 n, the level's fine scroll in $0404;
@@ -21,19 +21,8 @@ class Giana(Vice):
     def frame(s,j=0): s.joy(j); s.go(); s.wait()
     def scr(s): return s.mem(0xc800,0xcbff)
     def vic(s): return s.mem(0xd000,0xd02e,bank=3)
-os.makedirs(DIR,exist_ok=True); shutil.copy(sys.argv[1],DIR+'game.d64')   # (VICE may write to it)
-
-# To a new game with three lives and the whole time: the intro and the title on fire, until the status line says so
-# (start.vsf keeps it for the next time)
-if os.path.exists(SNAP): v=Giana('-controlport2device','37')
-else:
-    v=Giana('-controlport2device','37','-autostart',DIR+'game.d64'); t=time.time()
-    while True:
-        c=v.mem(0xc828,0xc84f)
-        if c[21:23]==b'03' and c[29:31]==b'01' and c[35:37]>b'96': v.joy(); v.save(SNAP); break
-        if time.time()-t>110: v.quit(); sys.exit('stage 1 did not start')
-        v.joy(0 if c[29:31]==b'01' else FIRE if int(time.time()*4)%2 else 0); v.go(); time.sleep(.03)
-    print('stage 1 after %d s'%(time.time()-t))
+if not os.path.exists(SNAP): stage1(sys.argv[1],SNAP).quit()   # (kept for the next time)
+v=Giana('-controlport2device','37')
 
 def sprites(v):
     s=v.scr(); r=v.vic()

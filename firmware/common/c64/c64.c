@@ -147,6 +147,20 @@ static uint32_t raster_next;
 static uint32_t next_event;
 static bool irq_line, nmi_level, nmi_pending;
 
+#ifdef C64_GAME
+static bool game;
+static uint8_t vic_reg[0x30];
+static uint8_t cia1_pra, cia1_ddra, cia2_pra;
+static uint8_t joy;             /* pressed: 1 */
+static uint8_t colour_ram[0x400]; /* $D800 */
+static void (*on_line)(int line);
+static uint32_t beam_next;      /* the beam's next stop: a line's start, or its 12th cycle */
+static int beam_line;
+static bool beam_mid;
+static uint8_t spr_on, spr_row[8];  /* being drawn, and which of its rows (doubled height: half rows) */
+static uint8_t spr_hit;         /* $D01E */
+#endif
+
 static uint8_t sid_regs[32];
 
 /*
@@ -398,6 +412,11 @@ static void update_next_event(void)
 {
 	uint32_t n = raster_next;
 
+#ifdef C64_GAME
+	if (game) {
+		n = earlier(n, beam_next);
+	}
+#endif
 	for (int i = 0; i < 2; i++) {
 		if (cia1.t[i].running && !cia1.t[i].chained) {
 			n = earlier(n, cia1.t[i].next);
@@ -504,8 +523,134 @@ static void raster_schedule(void)
 	raster_next = CLK + delta;
 }
 
+#ifdef C64_GAME
+/* A sprite's row as 48 dots, the leftmost in bit 47: 1 where it isn't transparent */
+static uint64_t sprite_row(int i, int *width)
+{
+	uint32_t bank = (uint32_t)(~cia2_pra & 3) << 14;
+	uint32_t screen = bank | (uint32_t)(vic_reg[0x18] & 0xf0) << 6;
+	uint32_t row = vic_reg[0x17] >> i & 1 ? spr_row[i] / 2 : spr_row[i];
+	uint16_t a = (uint16_t)((bank | (uint32_t)ram_rd((uint16_t)(screen + 0x3f8 + i)) << 6) + row * 3);
+	uint32_t d = (uint32_t)ram_rd(a) << 16 | (uint32_t)ram_rd(a + 1) << 8 | ram_rd(a + 2);
+
+	if (vic_reg[0x1c] >> i & 1) { /* multicolour: pairs */
+		d = (d | d >> 1) & 0x555555;
+		d |= d << 1;
+	}
+	*width = 24;
+	if (vic_reg[0x1d] >> i & 1) { /* double width */
+		uint64_t w = 0;
+
+		for (int b = 0; b < 24; b++) {
+			if (d >> b & 1) {
+				w |= (uint64_t)3 << (2 * b);
+			}
+		}
+		*width = 48;
+		return w;
+	}
+	return (uint64_t)d << 24;
+}
+
+/* The beam draws a line: which sprites touch */
+static void sprites_touch(void)
+{
+	uint64_t dots[8];
+	int x[8], w[8];
+	uint8_t have = 0, hit = 0;
+
+	for (int i = 0; i < 8; i++) {
+		x[i] = vic_reg[2 * i] | (vic_reg[0x10] >> i & 1) << 8;
+	}
+	for (int i = 0; i < 7; i++) {
+		for (int j = i + 1; j < 8; j++) {
+			int d = x[j] - x[i];
+
+			if (!(spr_on >> i & spr_on >> j & 1) || d >= 48 || d <= -48) {
+				continue;
+			}
+			if (!(have >> i & 1)) {
+				dots[i] = sprite_row(i, &w[i]);
+				have |= (uint8_t)(1 << i);
+			}
+			if (!(have >> j & 1)) {
+				dots[j] = sprite_row(j, &w[j]);
+				have |= (uint8_t)(1 << j);
+			}
+			if (d >= 0 ? dots[i] & dots[j] >> d : dots[j] & dots[i] >> -d) {
+				hit |= (uint8_t)(1 << i | 1 << j);
+			}
+		}
+	}
+	if (hit && !spr_hit) {
+		vic_flags |= 0x04;
+	}
+	spr_hit |= hit;
+}
+
+static int bits(uint8_t v)
+{
+	int n = 0;
+
+	for (; v; v &= v - 1) {
+		n++;
+	}
+	return n;
+}
+
+/*
+ * The beam: at each line's start the picture and the sprites, at its 12th cycle the characters. The VIC-II
+ * stops the CPU to read them: 40 cycles in a line where a row of characters begins, 2 per sprite, and 3 to
+ * stop it each time. Which instruction that hits isn't exact, but the sum has to be: the game looks at the
+ * playfield while its main loop moves it (with 1 to 3 cycles less she fell, or not, where VICE had it otherwise).
+ */
+static void beam(void)
+{
+	if (beam_mid) {
+		uint8_t d011 = vic_reg[0x11];
+		int n = bits(spr_on & 7);
+
+		if (beam_line >= 0x30 && beam_line <= 0xf7 && (d011 & 0x10) && (beam_line & 7) == (d011 & 7)) {
+			CLK += 43;
+		}
+		CLK += n ? 2 * n + 3 : 0;
+		beam_next += cycles_per_line - 12;
+		beam_line = beam_line + 1 == (int)lines ? 0 : beam_line + 1;
+		beam_mid = false;
+		return;
+	}
+	beam_next += 12;
+	beam_mid = true;
+	if (on_line) {
+		on_line(beam_line);
+	}
+	if (spr_on & (spr_on - 1)) {
+		sprites_touch();
+	}
+	for (int i = 0; i < 8; i++) {
+		uint8_t bit = (uint8_t)(1 << i);
+
+		if (spr_on & bit) {
+			if (++spr_row[i] >= (vic_reg[0x17] & bit ? 42 : 21)) {
+				spr_on &= (uint8_t)~bit;
+			}
+		}
+		if (!(spr_on & bit) && (vic_reg[0x15] & bit) && vic_reg[2 * i + 1] == (beam_line & 0xff)) {
+			spr_on |= bit; /* from the next line on */
+			spr_row[i] = 0;
+		}
+	}
+	CLK += spr_on >> 3 ? 2u * (uint32_t)bits(spr_on >> 3) + 3 : 0;
+}
+#endif
+
 static void process_events(void)
 {
+#ifdef C64_GAME
+	while (game && due(beam_next)) {
+		beam();
+	}
+#endif
 	cia_events(&cia1);
 	cia_events(&cia2);
 	while (due(raster_next)) {
@@ -545,6 +690,11 @@ static uint8_t cia_read(struct cia *c, uint8_t r)
 {
 	uint8_t v;
 
+#ifdef C64_GAME
+	if (game && r == 0x00) {
+		return c == &cia1 ? (uint8_t)((cia1_pra | ~cia1_ddra) & ~joy) : cia2_pra | 0xc0;
+	}
+#endif
 	switch (r) {
 	case 0x00: case 0x01: return 0xff; /* no keys, no joystick */
 	case 0x04: return timer_value(&c->t[0]) & 0xff;
@@ -573,6 +723,16 @@ static void cia_write(struct cia *c, uint8_t r, uint8_t v)
 
 	C64_TRACE_CIA(c, r, v);
 	switch (r) {
+#ifdef C64_GAME
+	case 0x00:
+		*(c == &cia1 ? &cia1_pra : &cia2_pra) = v;
+		return;
+	case 0x02:
+		if (c == &cia1) {
+			cia1_ddra = v;
+		}
+		return;
+#endif
 	case 0x04: case 0x06:
 		t = &c->t[(r - 4) / 2];
 		t->latch = (t->latch & 0xff00) | v;
@@ -634,7 +794,22 @@ static uint8_t io_read(uint16_t a)
 		case 0x12: return line & 0xff;
 		case 0x19: return vic_flags | 0x70 | ((vic_flags & vic_mask) ? 0x80 : 0);
 		case 0x1a: return vic_mask | 0xf0;
+#ifdef C64_GAME
+		case 0x1e: { /* reading clears it */
+			uint8_t v = spr_hit;
+
+			spr_hit = 0;
+			return v;
+		}
+		case 0x1f: return 0;
+		case 0x16: return vic_reg[0x16] | 0xc0;
+		case 0x18: return vic_reg[0x18] | 0x01;
+		default:
+			a &= 0x3f;
+			return a < 0x20 ? vic_reg[a] : a < 0x2f ? vic_reg[a] | 0xf0 : 0xff;
+#else
 		default: return 0;
+#endif
 		}
 	}
 	case 0xd400: case 0xd500: case 0xd600: case 0xd700: /* SID */
@@ -656,6 +831,10 @@ static uint8_t io_read(uint16_t a)
 		return cia_read(&cia1, a & 0x0f);
 	case 0xdd00:
 		return cia_read(&cia2, a & 0x0f);
+#ifdef C64_GAME
+	case 0xd800: case 0xd900: case 0xda00: case 0xdb00:
+		return game ? colour_ram[a & 0x3ff] : 0; /* (the upper half isn't connected in a C64) */
+#endif
 	default:
 		return 0;
 	}
@@ -665,6 +844,11 @@ static void io_write(uint16_t a, uint8_t v)
 {
 	switch (a & 0xff00) {
 	case 0xd000: case 0xd100: case 0xd200: case 0xd300:
+#ifdef C64_GAME
+		if ((a & 0x3f) < 0x2f) {
+			vic_reg[a & 0x3f] = v;
+		}
+#endif
 		switch (a & 0x3f) {
 		case 0x11: vic_d011 = v; raster_schedule(); update_next_event(); break;
 		case 0x12: vic_d012 = v; raster_schedule(); update_next_event(); break;
@@ -686,6 +870,11 @@ static void io_write(uint16_t a, uint8_t v)
 	case 0xdd00:
 		cia_write(&cia2, a & 0x0f, v);
 		break;
+#ifdef C64_GAME
+	case 0xd800: case 0xd900: case 0xda00: case 0xdb00:
+		colour_ram[a & 0x3ff] = v & 0x0f;
+		break;
+#endif
 	default:
 		break; /* colour RAM, expansion: ignored */
 	}
@@ -697,6 +886,10 @@ static uint8_t rom_read(uint16_t a)
 	case 0xea: return rom_ea[a & 0xff];
 	case 0xfe: return rom_fe[a & 0xff];
 	case 0xff: return rom_ff[a & 0xff];
+#ifdef C64_GAME
+	case 0xe1: /* BASIC's way to GETIN */
+		return game && a >= 0xe124 && a <= 0xe126 ? (uint8_t)(0xff004cu >> 8 * (a - 0xe124)) : 0x60;
+#endif
 	default: return 0x60;
 	}
 }
@@ -856,6 +1049,11 @@ static bool call(uint16_t addr, uint8_t a, uint32_t budget)
 #define C64_PROFILE_SKIP(cycles)
 #endif
 
+/* Hook for a host-side debugging build: every instruction */
+#ifndef C64_TRACE_PC
+#define C64_TRACE_PC(pc)
+#endif
+
 /* Jump ahead to the next event, but not past end */
 static void fast_forward(uint32_t end)
 {
@@ -926,6 +1124,7 @@ static void run_realtime(uint32_t len)
 
 		uint16_t pc = cpu.pc;
 
+		C64_TRACE_PC(pc);
 		step(&cpu);
 		if (due(next_event)) {
 			process_events();
@@ -943,6 +1142,9 @@ uint8_t *c64_reset(void)
 	static const uint8_t vectors[] = {0x31, 0xea, 0x66, 0xfe, 0x47, 0xfe};
 
 	ram_clear();
+#ifdef C64_GAME
+	game = false;
+#endif
 	/* Memory as the KERNAL leaves it after boot; the tune may load over it */
 	ram_wr(0, 0x2f);
 	ram_wr(1, 0x37);
@@ -1062,6 +1264,132 @@ int c64_play(void)
 	}
 	return ok ? 0 : -1;
 }
+
+#ifdef C64_GAME
+static void cia_state(struct cia *c, const struct c64_cia_state *st)
+{
+	memset(c, 0, sizeof(*c));
+	c->mask = st->mask & 0x1f;
+	for (int i = 0; i < 2; i++) {
+		struct cia_timer *t = &c->t[i];
+
+		t->latch = st->latch[i];
+		t->value = st->timer[i];
+		t->oneshot = st->cr[i] & 0x08;
+		t->chained = i == 1 && (st->cr[i] & 0x40);
+		c->cr[i] = st->cr[i] & ~0x10;
+		if (st->cr[i] & 1) {
+			timer_start(t);
+		}
+	}
+}
+
+bool c64_game_start(const struct c64_state *st)
+{
+	static const struct sid_tune pal = {.rsid = true, .songs = 1};
+
+	if (memcmp(st->magic, "C64GAME2", 8) != 0) {
+		return false;
+	}
+	/* GETIN, of one key: LDX $C6, BEQ, LDX #0, STX $C6, LDA $0277, RTS; TXA, RTS */
+	static const uint8_t getin[] = {0xa6, 0xc6, 0xf0, 0x08, 0xa2, 0x00, 0x86, 0xc6, 0xad, 0x77, 0x02, 0x60, 0x8a, 0x60};
+	static const uint8_t jmp_getin[] = {0x4c, 0x00, 0xff};
+	static const uint16_t kept[] = {0x0001, 0x01fe, 0x01ff, 0x02a6}; /* c64_start() writes there */
+	uint8_t was[4];
+
+	for (int i = 0; i < 4; i++) {
+		was[i] = ram_rd(kept[i]);
+	}
+	c64_start(&pal, 1); /* the ROM, PAL, the SID; real time */
+	for (int i = 0; i < 4; i++) {
+		ram_wr(kept[i], was[i]);
+	}
+	rom_put(0xff00, getin, sizeof(getin));
+	rom_put(0xffe4, jmp_getin, sizeof(jmp_getin));
+	cpu.pc = st->pc;
+	cpu.a = st->a;
+	cpu.x = st->x;
+	cpu.y = st->y;
+	cpu.sp = st->sp;
+	cpu.p = st->p | FLAG_U;
+	CLK = st->line * cycles_per_line + st->cycle;
+	out_base = osc3_clk = CLK;
+	sid_bus_at = CLK - SID_BUS_TTL;
+
+	memcpy(vic_reg, st->vic, sizeof(vic_reg));
+	for (int i = 0; i < 0x400; i++) {
+		colour_ram[i] = st->colour[i] & 0x0f;
+	}
+	vic_d011 = vic_reg[0x11];
+	vic_d012 = vic_reg[0x12];
+	vic_mask = vic_reg[0x1a] & 0x0f;
+	vic_flags = st->vic_flags & 0x0f;
+	cia_state(&cia1, &st->cia[0]);
+	cia_state(&cia2, &st->cia[1]);
+	cia1_pra = st->cia[0].pra;
+	cia1_ddra = st->cia[0].ddra;
+	cia2_pra = st->cia[1].pra;
+
+	for (int i = 0; i <= 0x18; i++) {
+		sid_write((uint8_t)i, st->sid[i]);
+	}
+
+	joy = 0;
+	spr_on = spr_hit = 0;
+	beam_line = st->line + 1; /* (what is being drawn just now is missed) */
+	beam_mid = false;
+	beam_next = (uint32_t)beam_line * cycles_per_line;
+	game = true;
+	raster_schedule();
+	update_lines();
+	update_next_event();
+	return true;
+}
+
+bool c64_game_frame(uint8_t joystick)
+{
+	joy = joystick & 0x1f;
+	run_realtime(period);
+	out_base += period;
+	if (CLK >= 0x40000000u) { /* after 18 minutes: the beam's place is CLK's remainder, so it must not wrap */
+		uint32_t back = CLK / frame_cycles * frame_cycles;
+
+		CLK -= back;
+		out_base -= back;
+		raster_next -= back;
+		beam_next -= back;
+		osc3_clk -= back;
+		sid_bus_at -= back;
+		for (int i = 0; i < 2; i++) {
+			cia1.t[i].next -= back;
+			cia2.t[i].next -= back;
+		}
+		update_next_event();
+	}
+	return !cpu.jammed;
+}
+
+void c64_key(uint8_t petscii)
+{
+	ram_wr(0x0277, petscii);
+	ram_wr(0x00c6, 1);
+}
+
+void c64_on_line(void (*fn)(int line))
+{
+	on_line = fn;
+}
+
+uint8_t c64_vic(int reg)
+{
+	return vic_reg[reg & 0x3f];
+}
+
+uint8_t c64_vic_bank(void)
+{
+	return cia2_pra & 3;
+}
+#endif
 
 uint16_t c64_pc(void)
 {

@@ -11,6 +11,8 @@
 #   make random-tunes  N random tunes from HVSC into tunes/random/, then make tunes (N=20, FROM=MUSICIANS)
 #   make top-tunes     the 100 classics in tools/top_tunes.txt into tunes/top/, then make tunes
 #   make comics   the xkcd comics in tools/comics.txt, converted, to the flash, for COMICS (replaces them)
+#   make giana D64=game.d64   The Great Giana Sisters from your own disk image to the flash (starts VICE once: make
+#                 vice in ../sid-bridge first), for GIANA SISTERS. D64= only the first time
 #   make monitor  the Pico's serial console here; Ctrl+C stops (PORT=/dev/cu.usbmodem... to pick one)
 #   make viewer   the picture and the sound in Chrome (simulator/pico.html on localhost); Ctrl+C stops
 #   make clip     @digi's test clip: digi/clip.raw (macOS say), then make flash
@@ -50,9 +52,9 @@ sidkick:
 	. ./env.sh && { [ -f build-sidkick/build.ninja ] && [ -z "$(TUBE)" ] || cmake -B build-sidkick -DSID_BUS=PARALLEL $(if $(TUBE),-DTUBE=$(TUBE)); } && ninja -C build-sidkick
 	@$(MAKE) --no-print-directory size BIN=build-sidkick/scope_clock.bin
 
-# The firmware ends below the comics at 1.75 MB (COMICS_OFFSET in src/comics.h)
+# The firmware ends below GIANA SISTERS at 1.625 MB (GIANA_OFFSET in src/giana.h)
 size:
-	@n=$$(stat -f %z $(BIN)); if [ $$n -gt 1835008 ]; then echo "$(BIN): $$n bytes, over the 1835008 below the comics"; exit 1; fi; echo "$(BIN): $$n bytes of 1835008"
+	@n=$$(stat -f %z $(BIN)); if [ $$n -gt 1703936 ]; then echo "$(BIN): $$n bytes, over the 1703936 below GIANA SISTERS"; exit 1; fi; echo "$(BIN): $$n bytes of 1703936"
 
 flash-sidkick: sidkick
 	. ./env.sh && picotool load -x build-sidkick/scope_clock.uf2 -f
@@ -81,6 +83,13 @@ tunes:
 	@mkdir -p build
 	python3 tools/pack_tunes.py tunes build/tunes.bin 0x1FC000
 	. ./env.sh && picotool load build/tunes.bin -t bin -o 0x10200000 -f
+
+# GIANA SISTERS: the state of a C64 that has loaded the game, taken from VICE, at 1.625 MB (GIANA_OFFSET in src/giana.h)
+GIANA = ../../build/orbit-game/giana.c64
+D64 ?=
+giana:
+	@[ -f $(GIANA) ] || python3 ../../simulator/tools/orbit-game/reference.py 0 1 "$(D64)"
+	. ./env.sh && picotool load $(GIANA) -t bin -o 0x101A0000 -f
 
 # Comics: converted on this Mac (simulator/tools/comic.js, macOS's text recognition, autotrace if
 # there), packed into 256 KB at 1.75 MB (COMICS_OFFSET in src/comics.h, below the tunes)

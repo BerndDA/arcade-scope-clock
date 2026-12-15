@@ -72,6 +72,40 @@ uint32_t c64_period_cycles(void);
 uint32_t c64_clock_hz(void);
 /* Where the CPU is: after a failed init or play, where it got stuck. */
 uint16_t c64_pc(void);
+#ifdef C64_GAME
+/*
+ * C64_GAME: a whole game, from the state of a machine that has loaded it (simulator/tools/orbit-game/
+ * reference.py takes one from VICE). On top of what the music needs: the VIC-II's registers, the cycles it
+ * takes from the CPU (characters, sprites), sprites touching each other ($D01E), a joystick in port 2.
+ * No picture: c64_on_line() tells the caller when the beam starts a line, to look at the memory and the
+ * registers as the VIC-II would. Not there: sprites touching the background ($D01F), the disk
+ * and the KERNAL's routines (each returns at once) but GETIN.
+ */
+struct c64_cia_state {
+	uint16_t timer[2], latch[2];
+	uint8_t pra, ddra, mask, cr[2], pad[3];
+};
+struct c64_state {            /* little endian; the 64 KB of RAM follow it in the file */
+	char magic[8];            /* "C64GAME2" */
+	uint16_t pc, line;        /* line, cycle: where the beam is */
+	uint8_t a, x, y, sp, p, cycle, vic_flags, pad;
+	uint8_t vic[0x30];
+	struct c64_cia_state cia[2];
+	uint8_t sid[0x20];
+	uint8_t colour[0x400];    /* $D800: games keep notes there (a block that is used up) */
+};
+enum { C64_UP = 1, C64_DOWN = 2, C64_LEFT = 4, C64_RIGHT = 8, C64_FIRE = 16 };
+
+/* After c64_reset() and loading the RAM (with $00 and $01 as the CPU sees them): true if it is a state */
+bool c64_game_start(const struct c64_state *st);
+/* One frame's time with the joystick so; false if the CPU has stopped */
+bool c64_game_frame(uint8_t joystick);
+void c64_on_line(void (*fn)(int line));
+void c64_key(uint8_t petscii); /* typed: what GETIN gets next */
+uint8_t c64_vic(int reg);     /* as the program wrote it, no side effects */
+uint8_t c64_vic_bank(void);   /* $DD00, bits 0 and 1 */
+#endif
+
 /* Human-readable play mode, for the log. */
 const char *c64_mode_name(void);
 /* The SID registers as the tune last wrote them (before any rescaling), for a picture */

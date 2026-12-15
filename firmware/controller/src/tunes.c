@@ -10,6 +10,8 @@
  */
 #include "tunes.h"
 
+#include "giana.h"
+
 #include <stdio.h>
 #include <string.h>
 
@@ -75,6 +77,7 @@ static void find_bank(void)
 /* A SID write: to the bus at its time, and to the picture's models */
 void sid_out(uint8_t reg, uint8_t val, uint32_t cycle)
 {
+	if (giana_sid(reg, val, cycle)) return;
 	uint32_t due = (uint32_t)(period_start + (uint64_t)cycle * 1000000u / clock_hz);
 	sid_bus_queue(due, reg, val);
 	viewer_sid(due, reg, val, clock_hz);
