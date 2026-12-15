@@ -254,7 +254,7 @@ void giana_draw(struct scope_dl *dl)
 		scope_dl_gain(dl, SCOPE_SIZE_FULL / SCOPE_TUBE_R, SCOPE_SIZE_FULL / SCOPE_TUBE_R);
 	}
 	const float was = dl->bright;
-	dl->bright = 3.0f;
+	dl->bright = nshapes > 250 ? 1.5f : 3.0f;   /* (fields of crystals: a little dimmer, but 50 Hz) */
 	for (int i = 0; i < nshapes; i++) {
 		const float *v = shapes[i].v;
 
