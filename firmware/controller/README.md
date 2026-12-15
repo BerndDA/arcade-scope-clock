@@ -27,7 +27,8 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `t` `d` `a` | test pattern, digital clock (the start), analog clock |
 | `m` | the menu; in it the arrow keys (or `w` `s` `a` `d`) choose and change, enter or space picks, `q`, `m` or backspace close it |
 | `r` | burn-in drift off and on (stored) |
-| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS |
+| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO |
+| `v` | VIDEO: TV or a video from the Mac over Wi-Fi ([below](#video)) |
 | arrow keys left/right, space or up | play without the pad (each key holds for 150 ms; the terminal's auto-repeat keeps it held) |
 | `k` | self-check of the output, see below |
 | `s` | statistics now (otherwise every minute): shapes and orbits per list, lists and blocks so far, the slowest refill, late refills, the drift |
@@ -42,7 +43,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
 | `@cal`, `@cal reset` | calibrating the circle generator ([below](#calibrating-the-circle-generator)): arrows up/down choose SIZE, Y/X, PHASE or SETTLE, left/right change it; `@cal` again: the test pattern |
 | `?` | help |
-| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS) |
+| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
 | Pad **Menu** or **Select** | the menu, see below |
 
@@ -64,6 +65,8 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [src/tunes.c](src/tunes.c), [tunes.h](src/tunes.h) | SID TUNES: the tunes in the flash, the C64 emulator's play calls, the Sound scene's input |
 | [src/digi_play.c](src/digi_play.c), [digi_play.h](src/digi_play.h), [src/digi_clip.S](src/digi_clip.S), [digi/clip.raw](digi/clip.raw) | `@digi`: the test clip for sampled sound on the SID, played from the flash |
 | [src/radio.c](src/radio.c), [radio.h](src/radio.h) | `@radio`: an MP3 stream over HTTP, decoded and played as digis |
+| [src/video.c](src/video.c), [video.h](src/video.h) | VIDEO: the frames over Wi-Fi (the packet format), their buffer, start and end |
+| [src/vfill.c](src/vfill.c), [vfill.h](src/vfill.h) | A video frame as the streams for the PIO: rings or lines at 16 MHz |
 | [third_party/minimp3](third_party/minimp3/README.md) | The MP3 decoder (public domain), one change: its scratch is static |
 | [src/sound.c](src/sound.c), [sound.h](src/sound.h) | The clock's own sounds with the shared driver ([../common/sound](../common/sound/README.md)): effects, BEAM RUNNER's theme, chimes |
 | [src/sid_bus.c](src/sid_bus.c), [sid_bus.h](src/sid_bus.h) | The SID board's bus (PHI2, the 595s on SPI1, CS#, OE#) and the timed queue of writes |
@@ -74,7 +77,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [src/led.c](src/led.c), [led.h](src/led.h) | The status LED |
 | [src/viewer.c](src/viewer.c), [viewer.h](src/viewer.h) | The Mac viewer: the display list and the SID writes over USB, the packet format |
 | [src/lwipopts.h](src/lwipopts.h) | lwIP: DHCP, DNS, SNTP every hour |
-| [test/stream_test.c](test/stream_test.c) | Host test (`make check`) |
+| [test/stream_test.c](test/stream_test.c), [test/vfill_test.c](test/vfill_test.c) | Host tests (`make check`) |
 | [test/preview.c](test/preview.c) | The menu's picture on the Mac (`make preview`) |
 
 ## How the output works
@@ -207,6 +210,22 @@ The first step towards web radio: the SID plays sampled sound, one write to `$D4
 - **DAC:** only on the SIDKick (`make sidkick`): its 8-bit DAC mode instead of the SID ([above](#without-the-sid-board-a-sidkick-pico)), the default there, for `@digi`, `@radio` and the WEB RADIO scene: it sounds far better. `sid` plays on its SID instead, to compare (`@radio 3 sid`).
 
 `make clip` makes the clip again ([tools/make_clip.py](tools/make_clip.py): macOS `say`, the chords and the sweep, at 16 kHz, 16-bit); `make flash` takes it into the firmware.
+
+## VIDEO
+
+Live TV (ARD, ZDF) or any video from the Mac, as filled rings or lines, 50 pictures a second with greys. The Mac decodes and dithers it ([../scope-video/tools/play.js](../scope-video/tools/play.js), Node and ffmpeg), shows it in a window with the sound, and sends the same pictures over Wi-Fi; the scope follows the window's clock. How the picture is made: [../scope-video](../scope-video/README.md), where it was tried out.
+
+```
+make ard                             # or make zdf; then VIDEO in the menu (or before)
+make ard ARGS="--lines --wide"       # lines instead of rings: the whole 16:9 picture
+make play V=clip.mp4                 # a file; the options: the examples in ../scope-video/Makefile
+```
+
+- **The scene** shows "waiting for the Mac" and the clock's address until frames come. The player finds the clock with a broadcast and waits until VIDEO is open. When the Mac stops (or after 8 s without data) the clock goes back to the scene before. VIDEO isn't kept for the next start.
+- **The gamepad is off while it plays** (`pad_sleep`): it shares the radio. It connects again by itself when the video ends or the menu opens (`m` on the console). The status LED stays as it is, and the signal strength isn't asked for: a command to the radio chip waited up to half a second among so many packets, and the picture with it.
+- **Data:** 6.7 Mbit/s, 600 UDP packets a second, each with its own 22 rings; a lost packet leaves those as they were for one frame. 150 ms of buffer. Anyone in the network can send a picture while the scene is open. With the statistics (`s`) comes the last second's count.
+- **Output:** core 1 changes over from the display list to [src/vfill.c](src/vfill.c): 512 steps of 62.5 ns per orbit instead of 64. `@cal`'s values hold here too; the rest of the phase, finer than PHASE's 5.6°, is the player's `--phase`.
+- **Memory:** ten frames of 16 KB, borrowed while it plays: six in the display lists (beam.c), four in the C64's RAM (SID TUNES). So the main loop draws no list then (`video_playing()`), and leaving the scene gives the memory back first.
 
 ## Web radio (@radio)
 

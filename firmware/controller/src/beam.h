@@ -4,6 +4,8 @@
  */
 #pragma once
 
+#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "scope.h"
@@ -33,6 +35,16 @@ void beam_frame_publish(struct scope_dl *dl);
  * interrupts off, so the flash can be written; then start it again */
 void beam_pause(void);
 void beam_resume(void);
+
+/* Core 0: video instead of the lists (vfill.h). From the start on until the stop the lists'
+ * memory belongs to the caller (its size in *size), and beam_frame_begin() may not be called.
+ * Both wait until core 1 has changed over (a few ms, the beam dark) */
+struct vframe;
+void *beam_video_start(size_t *size);
+void beam_video_stop(void);
+/* The frame for the next sweep; it stays as it is until busy says the output is done with it */
+void beam_video_show(const struct vframe *f);
+bool beam_video_busy(const struct vframe *f);
 
 struct beam_stats {
 	uint32_t chunks;    /* blocks refilled */

@@ -7,6 +7,10 @@
  * holds BEAM_CHUNK orbits. When both streams are done with a block, core 1
  * refills it from the display list and points its channels back at its
  * start, 1 ms before they run again. Core 1 does nothing else.
+ *
+ * With video (vfill.c) the same, with eight times the steps: the orbit
+ * program at 16 MHz (the divider 9 3/8 comes out even over an orbit: 4800
+ * cycles), blocks of VIDEO_CHUNK orbits, 0.5 ms.
  */
 #include "beam.h"
 
@@ -21,6 +25,7 @@
 #include "pico/flash.h"
 #include "pico/multicore.h"
 #include "pico/time.h"
+#include "vfill.h"
 
 #define ORBIT_SM 0
 #define SPI_SM   1
@@ -29,7 +34,10 @@ static PIO const pio = pio0;
 static struct stream_cfg config;
 static struct stream stream;
 
-static uint32_t pin_buf[2][BEAM_CHUNK * STREAM_PIN_WORDS];
+#define VIDEO_CHUNK 16
+
+static uint32_t pin_buf[2][VIDEO_CHUNK * VF_PIN_WORDS];   /* with lists only the first quarter */
+_Static_assert(VIDEO_CHUNK * VF_PIN_WORDS >= BEAM_CHUNK * STREAM_PIN_WORDS, "room for both");
 static uint32_t spi_buf[2][BEAM_CHUNK * STREAM_SPI_WORDS];
 static int ch_pin[2], ch_spi[2];
 static volatile uint8_t done[2];          /* bit 0 pins, bit 1 spi */
@@ -39,6 +47,11 @@ static struct scope_dl lists[3];
 static volatile int shown = -1, waiting = -1;
 
 static volatile struct beam_stats stats;
+
+/* Video: wanted by core 0, what core 1 does now; the frame shown and the next one */
+static struct vfill vf;
+static volatile bool video_want, video_on;
+static const struct vframe *volatile vshown, *volatile vnext;
 
 /* A new configuration from core 0, taken by core 1 before its next refill */
 static struct stream_cfg cfg_next;
@@ -78,6 +91,24 @@ void beam_get_stats(struct beam_stats *st, int reset)
 	if (reset) stats.fill_us = 0;
 }
 
+/* Core 1, at the start of a sweep */
+static const struct vframe *__not_in_flash_func(next_vframe)(void *ctx)
+{
+	(void)ctx;
+	const struct vframe *f = __atomic_exchange_n(&vnext, NULL, __ATOMIC_ACQ_REL);
+
+	if (f) __atomic_store_n(&vshown, f, __ATOMIC_RELEASE);
+	stats.frames++;
+	return vshown;
+}
+
+/* A block of the stream that is on */
+static void __not_in_flash_func(fill)(int b)
+{
+	if (video_on) vfill(&vf, &stream.cfg, pin_buf[b], spi_buf[b], VIDEO_CHUNK);
+	else stream_fill(&stream, pin_buf[b], spi_buf[b], BEAM_CHUNK);
+}
+
 static void __not_in_flash_func(refill)(int b)
 {
 	uint32_t t0 = time_us_32();
@@ -86,7 +117,7 @@ static void __not_in_flash_func(refill)(int b)
 		stream.cfg = cfg_next;
 		__atomic_store_n(&cfg_new, false, __ATOMIC_RELEASE);
 	}
-	stream_fill(&stream, pin_buf[b], spi_buf[b], BEAM_CHUNK);
+	fill(b);
 	dma_channel_set_read_addr(ch_pin[b], pin_buf[b], false);
 	dma_channel_set_read_addr(ch_spi[b], spi_buf[b], false);
 	/* Started again already (the other block ran out before this refill)? */
@@ -136,14 +167,16 @@ static volatile bool pause_req, paused, running;
 static void start_output(void)
 {
 	done[0] = done[1] = 0;
-	stream_fill(&stream, pin_buf[0], spi_buf[0], BEAM_CHUNK);
-	stream_fill(&stream, pin_buf[1], spi_buf[1], BEAM_CHUNK);
-	setup_channels(ch_pin, pin_buf[0], pin_buf[1], BEAM_CHUNK * STREAM_PIN_WORDS, ORBIT_SM);
-	setup_channels(ch_spi, spi_buf[0], spi_buf[1], BEAM_CHUNK * STREAM_SPI_WORDS, SPI_SM);
+	fill(0);
+	fill(1);
+	setup_channels(ch_pin, pin_buf[0], pin_buf[1], video_on ? VIDEO_CHUNK * VF_PIN_WORDS : BEAM_CHUNK * STREAM_PIN_WORDS, ORBIT_SM);
+	setup_channels(ch_spi, spi_buf[0], spi_buf[1], (video_on ? VIDEO_CHUNK : BEAM_CHUNK) * STREAM_SPI_WORDS, SPI_SM);
+	pio_sm_set_clkdiv(pio, ORBIT_SM, (float)clock_get_hz(clk_sys) / (video_on ? 16e6f : 2e6f));   /* a step: 62.5 ns or 0.5 us */
 	pio_sm_clear_fifos(pio, ORBIT_SM);
 	pio_sm_clear_fifos(pio, SPI_SM);
 	pio_sm_restart(pio, ORBIT_SM);
 	pio_sm_restart(pio, SPI_SM);
+	pio_clkdiv_restart_sm_mask(pio, 1u << ORBIT_SM | 1u << SPI_SM);
 	pio_sm_exec(pio, ORBIT_SM, pio_encode_jmp(off_orbit));
 	pio_sm_exec(pio, SPI_SM, pio_encode_jmp(off_spi));
 	pio_enable_sm_mask_in_sync(pio, 1u << ORBIT_SM | 1u << SPI_SM);
@@ -277,6 +310,16 @@ static void core1_main(void)
 			park();
 			start_output();
 		}
+		if (video_want != video_on) {   /* both start dark, without a frame or a list */
+			struct stream_cfg c = stream.cfg;
+			stop_output();
+			shown = waiting = -1;
+			vshown = vnext = NULL;
+			stream_init(&stream, &c, next_frame, NULL);
+			vfill_init(&vf, next_vframe, NULL);
+			__atomic_store_n(&video_on, video_want, __ATOMIC_RELEASE);
+			start_output();
+		}
 	}
 }
 
@@ -287,6 +330,26 @@ void beam_set_cfg(const struct stream_cfg *cfg)
 	cfg_next = *cfg;
 	__atomic_store_n(&cfg_new, true, __ATOMIC_RELEASE);
 }
+
+static void video_switch(bool on)
+{
+	video_want = on;
+	__sev();
+	while (__atomic_load_n(&video_on, __ATOMIC_ACQUIRE) != on) tight_loop_contents();
+}
+
+void *beam_video_start(size_t *size)
+{
+	video_switch(true);
+	*size = sizeof lists;
+	return lists;
+}
+
+void beam_video_stop(void) { video_switch(false); }
+
+void beam_video_show(const struct vframe *f) { __atomic_store_n(&vnext, f, __ATOMIC_RELEASE); }
+
+bool beam_video_busy(const struct vframe *f) { return vnext == f || vshown == f; }
 
 void beam_start(const struct stream_cfg *cfg)
 {

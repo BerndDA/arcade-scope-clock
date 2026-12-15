@@ -3,7 +3,7 @@
  * generator (core 1), the time over Wi-Fi (NTP), the gamepad over BLE, the
  * test pattern, the clock faces, the three games, SID TUNES, the menu, a self-check
  * of the output, the status LED, the clock's sounds (effects, BEAM RUNNER's
- * theme, chimes) for the SID board, commands over USB serial, the Mac viewer
+ * theme, chimes) for the SID board, video from the Mac over Wi-Fi, commands over USB serial, the Mac viewer
  * (picture and sound to simulator/pico.html).
  */
 #include <math.h>
@@ -28,6 +28,7 @@
 #include "sound.h"
 #include "timesync.h"
 #include "tunes.h"
+#include "video.h"
 #include "viewer.h"
 #include "digi_play.h"
 #include "sidtest.h"
@@ -44,6 +45,7 @@ static struct stream_cfg cfg = {
 static bool cal;   /* @cal: the calibration picture instead of the test pattern */
 
 static enum scene scene = SCENE_DIGITAL;
+static enum scene before_video = SCENE_DIGITAL;   /* back there when the stream ends */
 
 static uint32_t ms_now(void) { return to_ms_since_boot(get_absolute_time()); }
 
@@ -124,6 +126,11 @@ static void scene_card(enum scene s, bool attract)
 		pad_card_line('X', "Ask the kiwi a question, then press A: it spins its seeds and answers.");
 		pad_card_line('H', "A: ask the kiwi");
 		break;
+	case SCENE_VIDEO:
+		pad_card_line('K', "VIDEO");
+		pad_card_line('T', "TV from the Mac");
+		pad_card_line('X', "make ard or make zdf on the Mac starts it. While it plays the pad is off; it comes back when the video ends.");
+		break;
 	default:
 		break;
 	}
@@ -134,10 +141,12 @@ static void scene_card(enum scene s, bool attract)
 
 /* A new scene; a game starts in attract mode (it plays itself until fire),
  * or at once when picked in the menu. The scene comes back after a restart
- * (not the test pattern). */
+ * (not the test pattern or VIDEO). */
 static void set_scene(enum scene s, bool attract)
 {
 	cal = false;
+	if (scene == SCENE_VIDEO) video_leave();   /* first: it gives back the memory of the lists and SID TUNES */
+	else if (s == SCENE_VIDEO) before_video = scene;
 	if (scene == SCENE_RADIO && s != SCENE_RADIO) radio_leave();
 	if (scene == SCENE_TUNES && s != SCENE_TUNES) {
 		tunes_leave();
@@ -156,9 +165,10 @@ static void set_scene(enum scene s, bool attract)
 	else if (s == SCENE_RING_DIVER) ring_diver_reset(attract);
 	else if (s == SCENE_COMICS) comic_reset();
 	else if (s == SCENE_KIWI) kiwi_reset(attract);
+	else if (s == SCENE_VIDEO) video_enter();
 	printf("scene: %s\n", scene_names[s]);
 	scene_card(s, attract);
-	if (s != SCENE_TEST && settings.scene != s) {
+	if (s != SCENE_TEST && s != SCENE_VIDEO && settings.scene != s) {
 		settings.scene = (uint8_t)s;
 		save_later();
 	}
@@ -295,6 +305,7 @@ static void help(void)
 	       "  s  statistics     b  show the pad's reports     ?  this help\n"
 	       "  m  menu on the scope: arrows choose and change, enter picks, q or m closes\n"
 	       "  r  burn-in drift on/off\n"
+	       "  v  VIDEO: a picture from the Mac over Wi-Fi (make ard)\n"
 	       "  g  next game      arrows left/right, space: play (up arrow: fire)\n"
 	       "     SID TUNES: left/right the tune, fire the next song (make tunes loads them)\n"
 	       "     COMICS: left/right the comic, fire the next page (make comics loads them)\n"
@@ -541,13 +552,17 @@ static void key(int c)
 	case 'd': set_scene(SCENE_DIGITAL, true); break;
 	case 'a': set_scene(SCENE_ANALOG, true); break;
 	case 'g': next_game(); break;
+	case 'v': set_scene(SCENE_VIDEO, true); break;
 	case 'r':
 		settings.drift = !settings.drift;
 		printf("drift %s\n", settings.drift ? "on" : "off");
 		save_later();
 		break;
 	case ' ': hold_fire = ms_now() + KEY_HOLD_MS; break;
-	case 'k': selfcheck_run(&cfg); break;
+	case 'k':
+		if (video_playing()) printf("selfcheck: not while a video plays\n");
+		else selfcheck_run(&cfg);
+		break;
 	case 's': stat_now = true; break;
 	case 'b': {
 		static bool on;
@@ -585,6 +600,7 @@ int main(void)
 		if (settings.ssid[0]) timesync_connect();
 		else printf("no Wi-Fi network stored: @wifi\n");
 		pad_init();
+		video_init();
 	}
 	set_scene(settings.scene > SCENE_TEST && settings.scene < SCENE_COUNT ? (enum scene)settings.scene : SCENE_DIGITAL, true);
 	/* A hung core 0 (Wi-Fi, BTstack, the flash) would leave the last picture
@@ -648,6 +664,7 @@ int main(void)
 		/* A tune plays on behind the menu */
 		if (scene == SCENE_TUNES) tunes_update(menu_open ? (struct scope_input){0} : in);
 		if (scene == SCENE_RADIO && radio_update(menu_open ? (struct scope_input){0} : in)) save_later();
+		if (scene == SCENE_VIDEO && video_update(!menu_open)) set_scene(before_video, true);
 		radio_poll();
 		digi_update();
 		sidtest_update();
@@ -656,44 +673,47 @@ int main(void)
 			save_pending = false;
 		}
 
-		struct scope_dl *dl = beam_frame_begin();
 		struct scope_time t;
-		float ox = 0, oy = 0;
-		if (settings.drift && (scene != SCENE_TEST || menu_open)) drift(&ox, &oy);
-		scope_dl_begin(dl, ox, oy);
-		scope_dl_round(dl, settings.round ? SCOPE_TUBE_R : 0.0f);   /* the tube cuts the picture round */
-		if (settings.round) scope_dl_gain(dl, SCOPE_TUBE_GAIN_X, SCOPE_TUBE_GAIN_Y);   /* and sizes it (the DG7-74A) */
-		else scope_dl_gain(dl, 1.0f, 1.0f);   /* a scope: as drawn */
-		last_ox = ox;
-		last_oy = oy;
 		clock_now(&t);
 		sound_frame(scene == SCENE_RUNNER, &t);   /* the effects of this frame's update start now */
-		if (wifi) led_poll(t.set, settings.ssid[0] != 0, pad.connected, pressed != 0);
-		if (menu_open) menu_draw(dl);
-		else if (scene == SCENE_TEST && cal) calib_draw(dl);
-		else if (scene == SCENE_TEST) scope_scene_test(dl);
-		else if (scene == SCENE_DIGITAL) scope_scene_digital(dl, &t, settings.h12);
-		else if (scene == SCENE_ANALOG) scope_scene_analog(dl, &t);
-		else if (scene == SCENE_CORE_GUARD) core_guard_draw(dl);
-		else if (scene == SCENE_RUNNER) runner_draw(dl);
-		else if (scene == SCENE_RING_DIVER) ring_diver_draw(dl);
-		else if (scene == SCENE_RADIO) radio_draw(dl, dt);
-		else if (scene == SCENE_COMICS) comic_draw(dl);
-		else if (scene == SCENE_KIWI) kiwi_draw(dl);
-		else tunes_draw(dl, dt);
-		if (!menu_open && pad_picture_due()) pad_picture_take(dl);   /* the pad's card */
-		if (pad.connected && scene != SCENE_TEST) ble_mark(dl);   /* after the snapshot: not on the card */
-		last_n = dl->n;
-		last_orbits = scope_dl_orbits(dl);
-		beam_frame_publish(dl);
-		viewer_frame(dl, ((scene == SCENE_TUNES || scene == SCENE_RADIO) && !menu_open ? VIEWER_TUNES : 0) |
-		                 VIEWER_SCREEN | (settings.round ? VIEWER_ROUND : 0) |
+		if (wifi && !video_playing()) led_poll(t.set, settings.ssid[0] != 0, pad.connected, pressed != 0);
+		if (!video_playing()) {   /* a video draws itself, and has the lists' memory */
+			struct scope_dl *dl = beam_frame_begin();
+			float ox = 0, oy = 0;
+			if (settings.drift && (scene != SCENE_TEST || menu_open)) drift(&ox, &oy);
+			scope_dl_begin(dl, ox, oy);
+			scope_dl_round(dl, settings.round ? SCOPE_TUBE_R : 0.0f);   /* the tube cuts the picture round */
+			if (settings.round) scope_dl_gain(dl, SCOPE_TUBE_GAIN_X, SCOPE_TUBE_GAIN_Y);   /* and sizes it (the DG7-74A) */
+			else scope_dl_gain(dl, 1.0f, 1.0f);   /* a scope: as drawn */
+			last_ox = ox;
+			last_oy = oy;
+			if (menu_open) menu_draw(dl);
+			else if (scene == SCENE_TEST && cal) calib_draw(dl);
+			else if (scene == SCENE_TEST) scope_scene_test(dl);
+			else if (scene == SCENE_DIGITAL) scope_scene_digital(dl, &t, settings.h12);
+			else if (scene == SCENE_ANALOG) scope_scene_analog(dl, &t);
+			else if (scene == SCENE_CORE_GUARD) core_guard_draw(dl);
+			else if (scene == SCENE_RUNNER) runner_draw(dl);
+			else if (scene == SCENE_RING_DIVER) ring_diver_draw(dl);
+			else if (scene == SCENE_RADIO) radio_draw(dl, dt);
+			else if (scene == SCENE_COMICS) comic_draw(dl);
+			else if (scene == SCENE_KIWI) kiwi_draw(dl);
+			else if (scene == SCENE_VIDEO) video_draw(dl);
+			else tunes_draw(dl, dt);
+			if (!menu_open && pad_picture_due()) pad_picture_take(dl);   /* the pad's card */
+			if (pad.connected && scene != SCENE_TEST) ble_mark(dl);   /* after the snapshot: not on the card */
+			last_n = dl->n;
+			last_orbits = scope_dl_orbits(dl);
+			beam_frame_publish(dl);
+			viewer_frame(dl, ((scene == SCENE_TUNES || scene == SCENE_RADIO) && !menu_open ? VIEWER_TUNES : 0) |
+			                 VIEWER_SCREEN | (settings.round ? VIEWER_ROUND : 0) |
 #ifdef SCOPE_TUBE_DG7_74A
-		                 VIEWER_DG7_74A
+			                 VIEWER_DG7_74A
 #else
-		                 0
+			                 0
 #endif
-		);
+			);
+		}
 
 		if (stat_now || now - stat_t >= 60000) {
 			struct beam_stats st;
@@ -708,6 +728,7 @@ int main(void)
 				       tunes_load(), (unsigned long)sb.writes, (unsigned long)sb.late_max, (unsigned long)sb.queued_max,
 				       (unsigned long)sb.dropped);
 			}
+			if (video_playing()) printf("video: %s\n", video_stats());
 			if (viewer_on()) {
 				uint32_t sk, lost;
 				viewer_stats(&sk, &lost);
@@ -720,6 +741,10 @@ int main(void)
 
 		watchdog_update();
 		next = delayed_by_ms(next, 20);
+		while (video_playing() && !time_reached(next)) {   /* its frames come at their own times */
+			video_show();
+			sleep_us(500);
+		}
 		sleep_until(next);
 	}
 }

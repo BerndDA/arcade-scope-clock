@@ -24,6 +24,8 @@ void pad_init(void);
 void pad_poll(void);
 struct pad_state pad_get(void);
 void pad_set_log(bool on);
+/* Off and on again (VIDEO needs the whole radio): disconnect and search no more; then connect anew */
+void pad_sleep(bool on);
 /* Forget the stored pad (and its pairing) and search again */
 void pad_forget(void);
 

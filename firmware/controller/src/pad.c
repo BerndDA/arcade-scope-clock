@@ -45,7 +45,7 @@
 static const char PAD_NAME[] = "Scope Clock Pad";
 #define TLV_TAG_PAD (((uint32_t)'P' << 24) | ((uint32_t)'A' << 16) | ((uint32_t)'D' << 8) | 'S')
 
-static enum { W4_WORKING, SCANNING, W4_CONNECTED, W4_ENCRYPTED, W4_HID, READY, W4_RETRY } state = W4_WORKING;
+static enum { W4_WORKING, SCANNING, W4_CONNECTED, W4_ENCRYPTED, W4_HID, READY, W4_RETRY, ASLEEP } state = W4_WORKING;
 
 typedef struct {
 	bd_addr_t addr;
@@ -62,6 +62,7 @@ static btstack_packet_callback_registration_t hci_cb, sm_cb;
 static const btstack_tlv_t *tlv;
 static void *tlv_ctx;
 static int connect_tries;
+static bool ready, asleep;   /* BTstack is up; pad_sleep() */
 
 static volatile struct pad_state cur;
 
@@ -328,7 +329,11 @@ static void hci_event(uint8_t packet_type, uint16_t channel, uint8_t *packet, ui
 
 	switch (hci_event_packet_get_type(packet)) {
 	case BTSTACK_EVENT_STATE:
-		if (btstack_event_state_get_state(packet) == HCI_STATE_WORKING && state == W4_WORKING) start();
+		if (btstack_event_state_get_state(packet) == HCI_STATE_WORKING && state == W4_WORKING) {
+			ready = true;
+			if (asleep) state = ASLEEP;
+			else start();
+		}
 		break;
 	case GAP_EVENT_ADVERTISING_REPORT:
 		if (state != SCANNING || !adv_has_name(packet)) break;
@@ -348,6 +353,11 @@ static void hci_event(uint8_t packet_type, uint16_t channel, uint8_t *packet, ui
 		break;
 	case HCI_EVENT_META_GAP:
 		if (hci_event_gap_meta_get_subevent_code(packet) != GAP_SUBEVENT_LE_CONNECTION_COMPLETE) break;
+		if (state == ASLEEP && gap_subevent_le_connection_complete_get_status(packet) == ERROR_CODE_SUCCESS) {   /* just before the cancel */
+			con = gap_subevent_le_connection_complete_get_connection_handle(packet);
+			gap_disconnect(con);
+			break;
+		}
 		if (state != W4_CONNECTED) break;
 		btstack_run_loop_remove_timer(&timer);
 		if (gap_subevent_le_connection_complete_get_status(packet) != ERROR_CODE_SUCCESS) {
@@ -372,7 +382,7 @@ static void hci_event(uint8_t packet_type, uint16_t channel, uint8_t *packet, ui
 		btstack_run_loop_remove_timer(&card_timer);
 		struct pad_state s = {0};
 		cur = s;
-		if (state == SCANNING || state == W4_WORKING) break;
+		if (state == SCANNING || state == W4_WORKING || state == ASLEEP) break;
 		note("disconnected (reason 0x%02x)", reason);
 		state = W4_RETRY;
 		set_timer(500);
@@ -463,6 +473,30 @@ struct pad_state pad_get(void)
 void pad_set_log(bool on)
 {
 	log_reports = on;
+}
+
+void pad_sleep(bool on)
+{
+	cyw43_thread_enter();
+	if (on != asleep) {
+		asleep = on;
+		if (!ready) {
+			/* not up yet: the state event looks at asleep */
+		} else if (on) {
+			btstack_run_loop_remove_timer(&timer);
+			if (state == SCANNING) gap_stop_scan();
+			if (state == W4_CONNECTED) gap_connect_cancel();
+			state = ASLEEP;
+			if (con != HCI_CON_HANDLE_INVALID) gap_disconnect(con);
+			struct pad_state s = {0};
+			cur = s;
+		} else {   /* half a second: an old connection may still be closing */
+			connect_tries = 0;
+			state = W4_RETRY;
+			set_timer(500);
+		}
+	}
+	cyw43_thread_exit();
 }
 
 void pad_forget(void)

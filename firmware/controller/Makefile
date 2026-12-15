@@ -13,16 +13,25 @@
 #   make monitor  the Pico's serial console here; Ctrl+C stops (PORT=/dev/cu.usbmodem... to pick one)
 #   make viewer   the picture and the sound in Chrome (simulator/pico.html on localhost); Ctrl+C stops
 #   make clip     @digi's test clip: digi/clip.raw (macOS say), then make flash
-#   make check    host test of stream.c, no Pico needed
+#   make ard      Das Erste live for the VIDEO scene, over Wi-Fi, with a window and sound on the Mac;
+#   make zdf      ZDF. Choose VIDEO in the menu first or after. ARGS=--lines, "--lines --wide", ...:
+#                 the examples in ../scope-video/Makefile
+#   make play V=clip.mp4    a video file, the same
+#   make check    host test of stream.c and vfill.c, no Pico needed
 #   make preview  the menu and @cal's picture as the beam draws them
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc -I../common/scope
 
-check: build-host/stream_test
+check: build-host/stream_test build-host/vfill_test
 	build-host/stream_test
+	build-host/vfill_test
 
 build-host/stream_test: test/stream_test.c src/stream.c src/stream.h ../common/scope/dlist.c
 	@mkdir -p build-host
 	cc $(CFLAGS) -o $@ test/stream_test.c src/stream.c ../common/scope/dlist.c -lm
+
+build-host/vfill_test: test/vfill_test.c src/vfill.c src/vfill.h src/stream.c src/stream.h
+	@mkdir -p build-host
+	cc $(CFLAGS) -o $@ test/vfill_test.c src/vfill.c src/stream.c -lm
 
 # TUBE=DG7-32 (or DG7-74A, the default) picks the tube, SID=BRIDGE (or BOARD, the default) the SID's
 # bus; the build folder keeps them for the next builds
@@ -46,6 +55,14 @@ size:
 
 flash-sidkick: sidkick
 	. ./env.sh && picotool load -x build-sidkick/scope_clock.uf2 -f
+
+ARGS ?=
+ard zdf:
+	node ../scope-video/tools/play.js $@ --mac --wifi $(ARGS)
+
+V ?= test
+play:
+	node ../scope-video/tools/play.js $(V) --mac --wifi $(ARGS)
 
 PORT ?=
 monitor:
@@ -102,4 +119,4 @@ build-host/preview: test/preview.c src/menu.c src/menu.h src/calib.c src/calib.h
 clean:
 	rm -rf build-host build build-sidkick
 
-.PHONY: check build flash sidkick flash-sidkick size comics clip tunes random-tunes top-tunes monitor viewer preview clean
+.PHONY: ard zdf play check build flash sidkick flash-sidkick size comics clip tunes random-tunes top-tunes monitor viewer preview clean

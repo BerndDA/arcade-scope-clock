@@ -2,6 +2,8 @@
 
 A separate Pico 2 W firmware for the controller board that plays real video on the circle generator as filled rings. It replaces the clock while it is flashed; `make flash` in [../controller](../controller/README.md) brings the clock back.
 
+**The clock can do this itself now:** its VIDEO scene takes the same stream over Wi-Fi ([../controller](../controller/README.md#video), `make ard` there). This firmware stays for trying things out, and for video over USB.
+
 Each frame is up to 256 concentric rings round the middle. Each ring is one orbit of 32 µs, cut into 512 steps of 62.5 ns (256 of 125 ns with `--steps 256`). The BLANK line (Z) switches each step on or off. The step output runs at 16 MHz (the system clock is 160 MHz). The rings sweep out and back, so each ring is drawn twice per sweep. 256 rings take 16.4 ms out and back, 61 sweeps a second; with `--rings 128` it's 122, with less flicker and less detail. The inner rings light fewer of their steps, so the picture is equally bright everywhere. Grey comes from error diffusion along and across the rings, with the dots in new places in every frame (50 a second), so the eye averages them.
 
 - `make build`, `make flash`: the firmware. It starts with a test picture. At start it reads the clock's calibration (`@cal`: PHASE and Y/X) from the settings in flash, so calibrate with the clock firmware first; without PHASE the picture is rotated (5.6° a step).

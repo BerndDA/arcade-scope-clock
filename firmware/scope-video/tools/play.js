@@ -25,7 +25,8 @@
 //   --loop        play the video over and over
 //   --mac         the video on the Mac too, with sound, in a window (ffplay); the scope follows its
 //                 clock. q in the window or closing it stops both
-//   --wifi        over Wi-Fi (UDP) instead of USB; the Pico uses the network in the clock's settings.
+//   --wifi        over Wi-Fi (UDP) instead of USB: to the clock's VIDEO scene (firmware/controller), or
+//                 to the scope-video firmware, which uses the network in the clock's settings.
 //                 It's found by a broadcast; --ip A: its address, if that fails
 //   --port P      the Pico's port (default: the first /dev/cu.usbmodem*)
 //   --preview F   no Pico: the frame at --at seconds (default 1) as the phosphor would show it, to
@@ -75,12 +76,18 @@ rd.on('error', () => {});
 
 // ---------------------------------------------------------------- Wi-Fi (src/wifi.h)
 const UDP_PORT = 5004, UDP_AHEAD = 0.15;  // seconds: the Pico's buffer, WIFI_DELAY_MS
-let sock = null, pico = null, frameNo = 0;
+let sock = null, pico = null, frameNo = 0, tries = 0, told = false;
 if (WIFI) {
   port = opt('--ip', 'Wi-Fi');
   sock = require('dgram').createSocket('udp4');
   sock.on('message', (m, from) => {
     const t = m.toString();
+    if (t.startsWith('SVU-')) {   // the clock, with another scene open
+      tries = 0;
+      if (!pico && !told) console.log(`play: the clock is at ${from.address}: choose VIDEO in its menu`);
+      told = true;
+      return;
+    }
     if (!t.startsWith('SVU!')) { if (from.address === pico) console.log(`scope-video ${t}`); return; }
     if (!pico) console.log(`play: the Pico is at ${from.address}`);
     pico = pico || from.address;
@@ -89,10 +96,9 @@ if (WIFI) {
   const bcast = opt('--ip', null) ? [opt('--ip', null)] : Object.values(require('os').networkInterfaces()).flat()
     .filter(i => i.family === 'IPv4' && !i.internal)
     .map(i => { const m = i.netmask.split('.'); return i.address.split('.').map((b, k) => (+b | ~m[k]) & 255).join('.'); });
-  let tries = 0;
   const ask = () => {
     if (pico) return;
-    if (++tries > 20) { console.error('play: no answer over Wi-Fi. Is the scope-video firmware on (make flash)? Its USB status line says its address (--ip)'); stop(); }
+    if (++tries === 20) console.log('play: no answer yet, still asking. Is the clock on, and in the same network? Its VIDEO scene shows its address (--ip)');
     for (const a of bcast) sock.send('SVU?', UDP_PORT, a, () => {});
     setTimeout(ask, 500);
   };
@@ -100,7 +106,7 @@ if (WIFI) {
 }
 // A frame (the USB packet: header and rings) in UDP packets of whole rings
 function sendUdp(data, ahead) {
-  if (!pico) return;
+  if (!pico || stopping) return;
   const rb = STEPS / 8, per = Math.floor((1472 - 36) / rb), h = Buffer.alloc(36);
   h.write('SVU1', 0, 'latin1');
   h.writeUInt32LE(frameNo++, 4);
@@ -145,7 +151,7 @@ if (MAC) {
     const t = parseFloat(m[1]) - TS0;
     if (t !== clock) { clock = t; clockAt = Date.now(); }
   });
-  mac.on('exit', () => { console.log('play: window closed'); ff.kill(); process.exit(0); });
+  mac.on('exit', () => { console.log('play: window closed'); stop(); });
   mac.on('error', e => { console.error(`ffplay: ${e.message}`); ff.kill(); process.exit(1); });
   setInterval(() => {
     const age = (Date.now() - clockAt) / 1000;
@@ -232,8 +238,18 @@ ff.stdout.on('data', chunk => {
     buf = buf.subarray(FRAME);
   }
 });
-ff.on('exit', code => { console.log(`play: ffmpeg ended (${code}), ${sent} frames`); if (!MAC) setTimeout(() => process.exit(0), 300); });
-function stop() { ff.kill(); if (mac) mac.kill(); process.exit(0); }
+ff.on('exit', code => { console.log(`play: ffmpeg ended (${code}), ${sent} frames`); if (!MAC) setTimeout(stop, 300); });
+let stopping = false;
+function stop() {
+  if (stopping) return;
+  stopping = true;
+  ff.kill();
+  if (mac) mac.kill();
+  if (!pico) process.exit(0);
+  // The end of the stream, so the clock goes on at once; three times, as any packet may get lost
+  for (let i = 0; i < 3; i++) setTimeout(() => sock.send('SVU.', UDP_PORT, pico, () => {}), 30 * i);
+  setTimeout(() => process.exit(0), 120);
+}
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, stop);
 // The arrow keys: the phase, 0.2 degrees a press
 if (!PREVIEW && process.stdin.isTTY) {
