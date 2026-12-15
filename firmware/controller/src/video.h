@@ -4,10 +4,12 @@
  * of whole rings (or lines), each with the frame's header, little endian:
  *   "SVU1", u32 frame number, u32 when to show it (ms, the sender's clock),
  *   u16 rings, u16 steps, u16 first ring, u16 rings in this packet,
- *   u16 0: rings, 1: lines, u16 0, f32 x 3 (vfill.h: a, b, c), then the rings' bits.
- * The frames wait in a buffer and are shown VIDEO_DELAY_MS after the time the fastest packets
- * take, so packets that come late don't disturb the picture. A packet that never comes leaves
- * its rings as they were in the frame before.
+ *   u16 0: rings, 1: lines, u16 delay in ms (0: VIDEO_DELAY_MS), f32 x 3 (vfill.h: a, b, c),
+ *   then the rings' bits.
+ * The frames wait in a buffer and are shown that delay after the time the fastest packets take,
+ * so packets that come late don't disturb the picture. VICE (../../vice, its resource ScopeVideo)
+ * sends a short one, for games. A packet that never comes leaves its rings as they were in the
+ * frame before.
  * "SVU?" is answered with "SVU!" when the scene is open, else "SVU-" (the Mac finds the clock
  * with a broadcast). "SVU." ends the stream. While frames come, a line of text with the
  * statistics goes back once a second.
@@ -24,7 +26,7 @@
 #include "scope.h"
 
 #define VIDEO_UDP_PORT 5004
-#define VIDEO_DELAY_MS 150   /* play.js sends this much ahead */
+#define VIDEO_DELAY_MS 150   /* the sender sends its delay ahead: play.js this one */
 
 /* After timesync_init() */
 void video_init(void);

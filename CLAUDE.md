@@ -16,10 +16,10 @@ A clock drawn on an oscilloscope (XY mode) or a DG7-32 CRT by an analog circle g
 | `firmware/common/sound/` | The clock's sound driver (effects, chimes, BEAM RUNNER's theme as SID writes) and an envelope model for the Sound scene, shared by the simulator's WASM, the ESP32 XY game and the controller | `make check` there |
 | `firmware/common/midi/` | MIDI files arranged for the SID's three voices, BLE-MIDI packets; used by the SID bridge | `make check`, `make wav` there |
 | `firmware/common/scope/` | Picture code (display list, font, clock faces, Sound scene, the games), shared by the controller, the simulator's WASM and the ESP32 XY game | `make check` there |
-| `firmware/scope-video/` | experiment: a separate Pico firmware that plays video as filled rings (Z blanked in 62.5 ns steps), fed over USB or Wi-Fi by `tools/play.js`, which also feeds the controller's VIDEO scene; `simulator/video.html` shows it on the Mac | [README](firmware/scope-video/README.md) |
+| `firmware/scope-video/` | experiment: a separate Pico firmware that plays video as filled rings (Z blanked in 62.5 ns steps), fed over USB or Wi-Fi by `tools/play.js`, which also feeds the controller's VIDEO scene (VICE does that itself); `simulator/video.html` shows it on the Mac | [README](firmware/scope-video/README.md) |
 | `firmware/esp32-xy-game/`, `firmware/esp32-z-test/`, `firmware/odroid-go-gamepad/` | ESP32, PlatformIO + Arduino | each README |
 | `simulator/` | browser display simulator, games, SID player (WASM); `pico.html`: the controller's picture and sound over USB | plain scripts in `js/`, no build step; `node simulator/tools/sid-check.js`; `make viewer` in the controller |
-| `vice/` | submodule: our fork of the C64 emulator VICE, branch `sid-bridge` (its SID engine for the SID bridge) | built by `make vice` in `firmware/sid-bridge` from a copy; don't run its autogen/configure in the submodule |
+| `vice/` | submodule: our fork of the C64 emulator VICE, branch `sid-bridge` (its SID engine for the SID bridge, and its picture to the clock's VIDEO scene) | built by `make vice` in `firmware/sid-bridge` from a copy; don't run its autogen/configure in the submodule |
 | `docs/hm412/` | Hameg HM 412 front panel and setup pictures | [docs/hm412/README.md](docs/hm412/README.md) |
 
 ## Rules

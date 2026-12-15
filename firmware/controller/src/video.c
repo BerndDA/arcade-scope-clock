@@ -46,6 +46,7 @@ static bool first;             /* the next packet starts the clock comparison */
 static uint32_t heard_ms;      /* the last packet */
 static uint32_t shown_no;      /* frames up to this one are over */
 static bool any_shown;
+static int32_t delay;          /* ms, the sender's */
 static int32_t offset;         /* our clock minus the sender's show time, for the fastest packets */
 static uint32_t creep_ms, stat_ms;
 static struct { uint32_t packets, bytes, shown, whole, lost, late, skipped, full; int32_t slack; } st;
@@ -114,12 +115,13 @@ static void frame_packet(const struct pbuf *p, const ip_addr_t *addr, u16_t port
 	bool same = ip_addr_cmp(addr, &peer) && port == peer_port;
 	if (!same && now - heard_ms < AGAIN_MS) return;   /* one sender at a time */
 
-	int32_t off = (int32_t)(now - show);
-	if (first || !same || now - heard_ms >= AGAIN_MS) {
+	int32_t off = (int32_t)(now - show), d = h[5] && h[5] < VIDEO_DELAY_MS ? h[5] : VIDEO_DELAY_MS;
+	if (first || !same || d != delay || now - heard_ms >= AGAIN_MS) {
 		for (int i = 0; i < nslots; i++)
 			if (slots[i].use == FILLING) slots[i].use = FREE;
 		first = any_shown = false;
 		offset = off;
+		delay = d;
 		creep_ms = now;
 		ip_addr_copy(peer, *addr);
 		peer_port = port;
@@ -132,7 +134,7 @@ static void frame_packet(const struct pbuf *p, const ip_addr_t *addr, u16_t port
 		st.late++;
 		return;
 	}
-	int32_t slack = offset + VIDEO_DELAY_MS - off;
+	int32_t slack = offset + delay - off;
 	if (slack < st.slack) st.slack = slack;
 
 	struct slot *s = slot_for(no);
@@ -291,7 +293,7 @@ void video_show(void)
 	struct slot *s = NULL;
 	for (int i = 0; i < nslots; i++) {
 		struct slot *t = &slots[i];
-		if (t->use != FILLING || !t->f.n || (int32_t)(now - (t->show + (uint32_t)offset + VIDEO_DELAY_MS)) < 0) continue;
+		if (t->use != FILLING || !t->f.n || (int32_t)(now - (t->show + (uint32_t)(offset + delay))) < 0) continue;
 		struct slot *older = !s ? NULL : (int32_t)(t->no - s->no) < 0 ? t : s;
 		if (older) {
 			older->use = FREE;

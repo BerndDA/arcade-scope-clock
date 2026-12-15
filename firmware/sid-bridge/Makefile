@@ -6,6 +6,8 @@
 #   make check    host test of the VICE link (src/vice_link.c)
 #   make vice     VICE from the submodule (../../vice) with its SID bridge engine, in build-vice/
 #   make vice-run ARGS="game.d64"   and start it, with the bridge as its SID
+#   make vice-scope ARGS="game.d64"   the same with its picture on the clock (scene VIDEO) and the sound here;
+#                 with the bridge too: make vice-run ARGS="-scopevideo game.d64"
 #   make midi FILE="song.mid"       play a MIDI file on the bridge over Bluetooth (macOS)
 ENV = . ../controller/env.sh
 SER ?=
@@ -58,5 +60,7 @@ vice:
 ARGS ?=
 vice-run:
 	build-vice/src/x64sc -directory $(CURDIR)/build-vice/data -sidengine 9 $(ARGS)
+vice-scope:
+	build-vice/src/x64sc -directory $(CURDIR)/build-vice/data -scopevideo $(ARGS)
 
-.PHONY: build flash monitor clean check fake midi vice vice-run
+.PHONY: build flash monitor clean check fake midi vice vice-run vice-scope

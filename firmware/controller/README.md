@@ -223,9 +223,28 @@ make play V=clip.mp4                 # a file; the options: the examples in ../s
 
 - **The scene** shows "waiting for the Mac" and the clock's address until frames come. The player finds the clock with a broadcast and waits until VIDEO is open. When the Mac stops (or after 8 s without data) the clock goes back to the scene before. VIDEO isn't kept for the next start.
 - **The gamepad is off while it plays** (`pad_sleep`): it shares the radio. It connects again by itself when the video ends or the menu opens (`m` on the console). The status LED stays as it is, and the signal strength isn't asked for: a command to the radio chip waited up to half a second among so many packets, and the picture with it.
-- **Data:** 6.7 Mbit/s, 600 UDP packets a second, each with its own 22 rings; a lost packet leaves those as they were for one frame. 150 ms of buffer. Anyone in the network can send a picture while the scene is open. With the statistics (`s`) comes the last second's count.
+- **Data:** 6.7 Mbit/s, 600 UDP packets a second, each with its own 22 rings; a lost packet leaves those as they were for one frame. 150 ms of buffer, or less if the sender asks for it in the header (VICE). Anyone in the network can send a picture while the scene is open. With the statistics (`s`) comes the last second's count.
 - **Output:** core 1 changes over from the display list to [src/vfill.c](src/vfill.c): 512 steps of 62.5 ns per orbit instead of 64. `@cal`'s values hold here too; the rest of the phase, finer than PHASE's 5.6°, is the player's `--phase`.
 - **Memory:** ten frames of 16 KB, borrowed while it plays: six in the display lists (beam.c), four in the C64's RAM (SID TUNES). So the main loop draws no list then (`video_playing()`), and leaving the scene gives the memory back first.
+
+### VICE
+
+The C64 emulator VICE (our fork, [../../vice](../../vice)) sends its picture to the scene itself, without ffmpeg or the player: `src/video/scopevideo.c` there takes each finished picture from the emulation, dithers it as [ringvideo.js](../../simulator/js/ringvideo.js) does, and sends it from a thread of its own, so a slow network never holds the emulation up.
+
+```
+cd ../sid-bridge && make vice        # once; what it needs: ../sid-bridge/README.md
+make vice-scope ARGS=game.d64        # x64sc; then VIDEO in the clock's menu (or before)
+make vice-run ARGS="-scopevideo game.d64"   # with the SID bridge as its SID too
+```
+
+In VICE (F10, or fn+F10): Video settings, Oscilloscope clock. It switches the output on and off and has lines or rings, the contrast, the delay, gamma, phase and the clock's address. F10's menu is on the scope as well. VICE's own options start with `-scopevideo`.
+
+- **Lines** (the default): one orbit per line of the C64's screen, 216 with a narrow border, to the right and back over the same line. 512 steps per orbit are about two C64 pixels each in the middle of the screen and finer towards the sides. **Rings** show the whole picture inside the circle, smaller.
+- **Contrast:** light blue on blue drowns in the dithering, so the darkest colour on the screen becomes dark and the brightest full, following slowly. Off: the colours' own brightness.
+- **Delay:** 40 ms instead of 150, to play by; the same as the SID bridge's. The clock compares the two machines' times anew when it changes.
+- **Paused or in its menu** VICE repeats the last picture 25 times a second, so the clock stays in the scene. With another scene open VICE sends no pictures, only a question every second. When VICE ends, the clock goes back to the scene before.
+
+Measured (2026-12-16, 80 s each): 5.7 Mbit/s, 50 pictures a second; at 40 ms 99.6 % arrived whole, at 20 ms 98.4 %. With `-verbose` the clock's statistics are in VICE's log.
 
 ## Web radio (@radio)
 

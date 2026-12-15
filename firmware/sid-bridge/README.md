@@ -14,6 +14,7 @@ make monitor               # its log every 5 s (PORT=/dev/cu.usbmodem... with mo
 make check                 # host test of the VICE link
 make vice                  # build VICE from the submodule, in build-vice/
 make vice-run ARGS=game.d64   # and start it with the bridge as its SID
+make vice-scope ARGS=game.d64 # its picture on the clock, over Wi-Fi (../controller/README.md#vice)
 make midi FILE=song.mid    # play a MIDI file over Bluetooth (macOS)
 make fake                  # a pseudo-terminal in place of the bridge, to try VICE without hardware
 ```
@@ -52,7 +53,7 @@ The log (every 5 s): words seen, resets, events lost (the queue between the core
 
 ## VICE
 
-[../../vice](../../vice) is our fork of VICE as a submodule, with a SID engine "SID bridge" on its branch `sid-bridge`.
+[../../vice](../../vice) is our fork of VICE as a submodule, with a SID engine "SID bridge" on its branch `sid-bridge`. It can also send its picture to the clock: [../controller](../controller/README.md#vice); both together: `make vice-run ARGS=-scopevideo`.
 
 ```sh
 git submodule update --init vice
