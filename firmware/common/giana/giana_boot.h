@@ -1,6 +1,6 @@
 /*
- * GIANA SISTERS from a disk image: our own C64 emulator (C64_GAME_BOOT) loads the game, runs it past its
- * opening screens to stage 1 and takes the state for giana_game_start(). On the Mac (make giana in
+ * GIANA SISTERS from a disk image: our own C64 emulator (C64_GAME_BOOT) loads the game, takes the state at its
+ * title for giana_game_start(), and runs on to stage 1, to see that it does. On the Mac (make giana in
  * firmware/controller) and in the simulator; the clock gets the state.
  */
 #pragma once

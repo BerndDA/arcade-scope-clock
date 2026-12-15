@@ -14,7 +14,7 @@ A clock drawn on an oscilloscope (XY mode) or a DG7-32 CRT by an analog circle g
 | `firmware/sid-player/` | nRF52840 SID test player (Zephyr, NCS v3.4.2) | `. firmware/sid-player/env.sh` |
 | `firmware/common/c64/` | C64 emulator (6502, PSID/RSID), shared by the SID player, the controller, the simulator's WASM and the ESP32 XY game (RAM in pages, `C64_PAGED`) | `make test` there |
 | `firmware/common/sound/` | The clock's sound driver (effects, chimes, BEAM RUNNER's theme as SID writes) and an envelope model for the Sound scene, shared by the simulator's WASM, the ESP32 XY game and the controller | `make check` there |
-| `firmware/common/giana/` | GIANA SISTERS: from a D64 to stage 1 on our C64 emulator (no VICE), a frame of the game, its demo player and picture; shared by the controller and the simulator's WASM (`js/giana-wasm.js`). Game data never in the repo | `make check D64=...` there |
+| `firmware/common/giana/` | GIANA SISTERS: from a D64 to its title on our C64 emulator (no VICE), a frame of the game, its demo player and picture; shared by the controller and the simulator's WASM (`js/giana-wasm.js`). Game data never in the repo | `make check D64=...` there |
 | `firmware/common/midi/` | MIDI files arranged for the SID's three voices, BLE-MIDI packets; used by the SID bridge | `make check`, `make wav` there |
 | `firmware/common/vice/` | VICE's SID writes over USB, played at their time; used by the controller (`src/vice.c`) and the SID bridge | `make check` there |
 | `firmware/common/scope/` | Picture code (display list, font, clock faces, Sound scene, the games), shared by the controller, the simulator's WASM and the ESP32 XY game | `make check` there |

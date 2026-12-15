@@ -102,7 +102,7 @@ function onScene() {
   if (S.scene === 'diver') diver.reset(true);
   if (S.scene === 'kiwi') kiwi.reset(true);
   if (S.scene === 'comics') comics.reset();
-  giana.reset(true);
+  giana.reset(S.scene !== 'giana');
   document.getElementById('gamehelp').hidden = S.scene !== 'game';
   document.getElementById('runnerhelp').hidden = S.scene !== 'runner';
   document.getElementById('fonthelp').hidden = S.scene !== 'font';

@@ -27,12 +27,13 @@ const giana = {
     }
     this.loaded = r === 0;
     this.say(this.loaded ? `${file.name} loaded` : `${file.name} ${GIANA_WHY[r]}`);
-    this.reset(true);
+    this.reset(false);
   },
-  reset(demo) {
+  // The title: with its music, until a key starts the game; demo: silent, then it plays itself. go: straight to stage 1
+  reset(demo, go = false) {
     this.demo = demo; this.acc = this.idle = 0;
     if (demo) this.hush();
-    if (this.loaded) this.loaded = !!this.W.start();
+    if (this.loaded) this.loaded = !!this.W.start(+go);
   },
   // The SID back from the game
   hush() { if (this.streams) { this.streams = false; sidCmd({ cmd: 'stop' }); } },
@@ -44,8 +45,8 @@ const giana = {
   },
   frame(i) {
     const W = this.W, any = i.left || i.right || i.down || i.jump || i.act;
-    if (this.demo && (i.jump || i.act)) this.reset(false);
-    else if (this.demo && W.waits()) this.reset(true);   // its game is over
+    if (this.demo && (i.jump || i.act)) this.reset(false, true);
+    else if (this.demo && W.demo_over()) this.reset(true);
     this.idle = any ? 0 : this.idle + 1;
     if (!this.demo && this.idle > 3000) this.reset(true);   // a minute without a key, as on the clock
     const ok = this.demo ? W.demo(Math.random() * 2 ** 32 >>> 0) : W.play(+i.left, +i.right, +i.down, +i.jump, +i.act);

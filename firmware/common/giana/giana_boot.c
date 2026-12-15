@@ -5,7 +5,6 @@
 #include <string.h>
 
 #define BOOT_FRAMES 4000      /* 80 s of the C64's time; the one version tried needs 26 */
-#define SETTLE_FRAMES 55      /* the stage's clock counts up first */
 #define STILL_FRAMES 20       /* in a loop of so many bytes: the space bar, and again 3 s later */
 #define STILL_AGAIN 150
 #define STILL_BYTES 24
@@ -53,10 +52,19 @@ static uint32_t read_file(const uint8_t *d64, size_t len, int track, int sec, ui
 
 /* Fire, again and again (it starts the game at the title), and the space bar whenever the CPU stays in a
    small loop (the cracker's screen waits for it; unpackers don't look), until the status line shows three
-   lives and stage 1 */
-static bool to_stage1(const uint8_t *mem)
+   lives and stage 1. On the way there the state at the title is taken, when it has just come and fire isn't
+   pressed; without a title that is known, the one at stage 1 */
+static void take(const uint8_t *mem, uint8_t *state)
 {
-	int still = 0, space = 0, settle = 0;
+	c64_game_save((struct c64_state *)state);
+	memcpy(state + sizeof(struct c64_state), mem, 65536);
+}
+
+static bool to_stage1(const uint8_t *mem, uint8_t *state)
+{
+	int still = 0, space = 0;
+	bool titled = false;
+	bool fire = false;
 	uint16_t lo = 0, hi = 0;
 
 	for (int f = 0; f < BOOT_FRAMES; f++) {
@@ -64,19 +72,21 @@ static bool to_stage1(const uint8_t *mem)
 		const uint16_t pc = c64_pc();
 
 		if (stage) {
-			if (++settle > SETTLE_FRAMES) {
-				return true;
-			}
-		} else {
-			settle = 0;
+			if (!titled) take(mem, state);
+			return true;
+		}
+		if (!titled && memcmp(mem + 0xc802, "\x10\x12\x05\x13\x13", 5) == 0 && !fire && !space) {   /* PRESS 1 FOR ONE */
+			take(mem, state);
+			titled = true;
 		}
 		if (pc < lo) lo = pc;
 		if (pc > hi) hi = pc;
 		still = hi - lo < STILL_BYTES ? still + 1 : 0;
 		if (!still) lo = hi = pc;
-		space = stage ? 0 : space ? space - 1 : still % STILL_AGAIN == STILL_FRAMES ? 15 : 0;
+		space = space ? space - 1 : still % STILL_AGAIN == STILL_FRAMES ? 15 : 0;
 		c64_space(space > 0);
-		if (!c64_game_frame(!stage && !space && (f / 12 & 1) ? C64_FIRE : 0)) return false;
+		fire = !space && (f / 12 & 1);
+		if (!c64_game_frame(fire ? C64_FIRE : 0)) return false;
 	}
 	return false;
 }
@@ -101,9 +111,7 @@ enum giana_boot_result giana_boot(const uint8_t *d64, size_t len, uint8_t *state
 
 			if (!c64_game_boot(state, n)) continue;
 			r = GIANA_NO_STAGE;
-			if (!to_stage1(mem)) continue;
-			c64_game_save((struct c64_state *)state);
-			memcpy(state + sizeof(struct c64_state), mem, 65536);
+			if (!to_stage1(mem, state)) continue;
 			return GIANA_OK;
 		}
 		track = d64[at];

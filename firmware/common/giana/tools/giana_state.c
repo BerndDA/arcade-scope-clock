@@ -30,6 +30,6 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	if (!(f = fopen(argv[2], "wb")) || fwrite(state, sizeof state, 1, f) != 1 || fclose(f)) { perror(argv[2]); return 1; }
-	printf("%s: stage 1, %zu bytes\n", argv[2], sizeof state);
+	printf("%s: the game at its title, %zu bytes\n", argv[2], sizeof state);
 	return 0;
 }

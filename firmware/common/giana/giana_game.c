@@ -1,18 +1,23 @@
 /* See giana_game.h */
 #include "giana_game.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "scopegame.h"
 
-#define READY_FRAMES 150     /* a stage takes 1.5 to 2 s to appear; longer: the title */
+#define READY_FRAMES 150     /* a stage takes 1.5 to 2 s to appear; longer: it waits for something */
+#define TITLE_FRAMES 690     /* the title has rolled by once */
+#define DEMO_FRAMES 3000     /* of the stages, in the demo */
 
 static uint8_t *mem;         /* the C64's RAM */
 static scopegame_state_t st; /* 16 KB: what the picture is made from, taken as the beam passes */
 static scopegame_shape_t shapes[SCOPEGAME_MAX];
-static int nshapes = -1;     /* -1: not in a stage */
-static int away;             /* frames since the last stage */
+static int nshapes = -1;     /* -1: nothing it can draw: not in a stage, nor the title */
+static int away;             /* frames since the last stage or title */
+static int titled, played;   /* frames of the title and of stages since the start */
+static bool go;              /* fire was pressed at the title: again until the stage comes */
 static uint32_t frame;
 static char score[8];
 
@@ -52,19 +57,21 @@ static void line(int l)
 	if (l == 251) nshapes = scopegame_shapes(&st, shapes, SCOPEGAME_MAX);
 }
 
-bool giana_game_start(const struct c64_state *state)
+bool giana_game_start(const struct c64_state *state, bool straight_on)
 {
 	mem = c64_reset();
 	memcpy(mem, state + 1, 65536);
 	c64_on_line(line);
 	nshapes = -1;
-	away = 0;
+	away = titled = played = 0;
+	go = straight_on;
 	snprintf(score, sizeof score, "000000");
 	return c64_game_start(state);
 }
 
 bool giana_game_stage(void) { return mem[0xc800 + 61] == '0'; }
-bool giana_game_waits(void) { return away > READY_FRAMES; }
+bool giana_game_title(void) { return nshapes >= 0 && !giana_game_stage(); }
+bool giana_game_demo_over(void) { return away > READY_FRAMES || played > DEMO_FRAMES; }
 int giana_game_shapes(void) { return nshapes; }
 
 bool giana_game_frame(uint8_t joystick)
@@ -73,7 +80,9 @@ bool giana_game_frame(uint8_t joystick)
 
 	frame++;
 	away = nshapes < 0 ? away + 1 : 0;
-	if (nshapes >= 0) for (int i = 0; i < 6; i++) {
+	if (giana_game_title()) titled++;
+	if (nshapes >= 0 && giana_game_stage()) played++;
+	if (nshapes >= 0 && giana_game_stage()) for (int i = 0; i < 6; i++) {
 		const uint8_t c = mem[0xc800 + 42 + i];
 
 		if (c >= '0' && c <= '9') score[i] = (char)c;
@@ -86,11 +95,13 @@ bool giana_game_play(bool left, bool right, bool down, bool jump, bool fire)
 	uint8_t j = (uint8_t)(left * C64_LEFT | right * C64_RIGHT | down * C64_DOWN);
 
 	if (giana_game_stage()) {
+		go = false;
 		j |= (uint8_t)(jump * C64_UP | fire * C64_FIRE);
 	} else {
-		if (jump || fire) j = C64_FIRE;
+		go |= (jump || fire) && giana_game_title();
+		if (go ? frame / 12 & 1 : jump || fire) j = C64_FIRE;
 		/* A high score asks for a name at the keyboard: it gets one */
-		if (frame % 10 == 0) c64_key((uint8_t)"CLOCK\r"[frame / 10 % 6]);
+		if (nshapes < 0 && frame % 10 == 0) c64_key((uint8_t)"CLOCK\r"[frame / 10 % 6]);
 	}
 	return giana_game_frame(j);
 }
@@ -123,7 +134,31 @@ static uint8_t player(uint32_t random)
 	return (uint8_t)((whim == 0 ? C64_LEFT : whim == 1 ? 0 : C64_RIGHT) | (hold > 4 ? C64_UP : 0));
 }
 
-bool giana_game_demo(uint32_t random) { return giana_game_frame(giana_game_stage() ? player(random) : 0); }
+bool giana_game_demo(uint32_t random)
+{
+	return giana_game_frame(giana_game_stage() ? player(random) : titled > TITLE_FRAMES && (frame / 12 & 1) ? C64_FIRE : 0);
+}
+
+/* A stroke along one axis, p to q, cut at +-most: false: nothing is left. The other axis follows */
+static bool cut(float *p, float *q, float *op, float *oq, float most)
+{
+	for (int end = 0; end < 2; end++) {
+		for (float m = -most; m <= most; m += 2.0f * most) {
+			const bool out = m > 0.0f ? *p > m : *p < m;
+
+			if (out && (m > 0.0f ? *q > m - 0.02f : *q < 0.02f + m)) return false;   /* (nor a dot) */
+			if (out) {
+				*op += (*oq - *op) * (m - *p) / (*q - *p);
+				*p = m;
+			}
+		}
+		float *t = p;
+
+		p = q; q = t;
+		t = op; op = oq; oq = t;
+	}
+	return true;
+}
 
 void giana_game_draw(struct scope_dl *dl, bool demo, const char *press)
 {
@@ -149,8 +184,17 @@ void giana_game_draw(struct scope_dl *dl, bool demo, const char *press)
 	}
 	const float was = dl->bright;
 	const float bright = nshapes > 250 ? 1.5f : 3.0f;   /* (fields of crystals: a little dimmer, but 50 Hz) */
+	/* A centre can't lie beyond +-1 at the outputs. With the DG7-32's gain that is inside the round screen: what is
+	   further out would pile up there, so the picture ends before */
+	const float mx = SCOPE_SIZE_FULL / (dl->gain_x > 0.0f ? dl->gain_x : 1.0f) - fabsf(dl->ox);
+	const float my = SCOPE_SIZE_FULL / (dl->gain_y > 0.0f ? dl->gain_y : 1.0f) - fabsf(dl->oy);
+
 	for (int i = 0; i < nshapes; i++) {
-		const float *v = shapes[i].v;
+		float v[4];
+
+		memcpy(v, shapes[i].v, sizeof v);
+		if (shapes[i].kind == SCOPEGAME_LINE ? !cut(&v[0], &v[2], &v[1], &v[3], mx) || !cut(&v[1], &v[3], &v[0], &v[2], my)
+		                                     : fabsf(v[0]) > mx || fabsf(v[1]) > my) continue;
 
 		/* The background: a third of the light. A line's path counts twice, out and back, an ellipse's once */
 		dl->bright = shapes[i].part != SCOPEGAME_BACK ? bright : shapes[i].kind == SCOPEGAME_LINE ? 1.0f : 2.0f;
@@ -158,5 +202,12 @@ void giana_game_draw(struct scope_dl *dl, bool demo, const char *press)
 		else if (v[2] > 0.0f && v[3] > 0.0f) scope_ellipse(dl, v[0], v[1], v[2], v[3], shapes[i].mask);
 	}
 	dl->bright = was;
-	if (demo) scope_text(dl, press, 0.0f, 0.95f, 0.07f);
+	if (giana_game_title()) {    /* the title: what its two lines of text say */
+		static const char *const by[] = {"WRITTEN BY ARMIN GESSERT", "ARTWORK M TRENZ", "SOUND C HUELSBECK"};
+
+		scope_text(dl, press, 0.0f, 0.9f, 0.1f);
+		scope_text(dl, by[frame / 150 % 3], 0.0f, -0.98f, 0.07f);
+	} else if (demo) {
+		scope_text(dl, press, 0.0f, 0.95f, 0.07f);
+	}
 }

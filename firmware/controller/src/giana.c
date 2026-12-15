@@ -36,8 +36,8 @@ static void hush(void)
 	viewer_sid_reset();
 }
 
-/* From the start of stage 1, with three lives. The demo leaves the SID to the clock's own sounds */
-static void begin(bool as_demo)
+/* From the title, go: straight on to stage 1. The demo leaves the SID to the clock's own sounds */
+static void begin(bool as_demo, bool go)
 {
 	if (as_demo && !demo) {
 		hush();
@@ -50,7 +50,7 @@ static void begin(bool as_demo)
 	demo = as_demo;
 	quiet = false;
 	start_us = time_us_64() + LEAD_US;
-	stopped = !giana_game_start(state());
+	stopped = !giana_game_start(state(), go);
 	idle = 0;
 }
 
@@ -63,7 +63,7 @@ void giana_enter(bool attract)
 	entered = true;
 	demo = true;   /* (the clock has the SID so far) */
 	memset(&took, 0, sizeof took);
-	begin(attract);
+	begin(attract, false);
 }
 
 void giana_leave(void)
@@ -104,15 +104,15 @@ void giana_update(bool paused, struct scope_input in, struct pad_state pad)
 	const bool b = pad.buttons & PAD_B, jump = in.fire && (!b || pad.up || (pad.buttons & PAD_A));
 
 	if (demo && in.fire) {
-		begin(false);
+		begin(false, true);
 		return;
 	}
 	if (demo) {
-		if (giana_game_waits()) begin(true);   /* its game is over */
+		if (giana_game_demo_over()) begin(true, false);
 	} else {
 		idle = in.left || in.right || in.fire || pad.down ? 0 : idle + 1;
 		if (idle > IDLE_FRAMES) {
-			begin(true);
+			begin(true, false);
 			return;
 		}
 	}
@@ -122,7 +122,7 @@ void giana_update(bool paused, struct scope_input in, struct pad_state pad)
 	if (start_us < now + 2000 || start_us > now + 2 * LEAD_US) start_us = now + LEAD_US;   /* after a delay */
 	if (!(demo ? giana_game_demo(get_rand_32()) : giana_game_play(in.left, in.right, pad.down, jump, in.fire && b))) {
 		printf("giana: the C64 stopped at $%04x; from the start\n", c64_pc());
-		begin(demo);
+		begin(demo, false);
 		return;
 	}
 	const uint32_t us = (uint32_t)(time_us_64() - now);

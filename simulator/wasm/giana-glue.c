@@ -31,11 +31,11 @@ EXPORT int dl_item_size(void) { return sizeof(struct scope_orbit); }
 EXPORT uint8_t *disk_buf(void) { return disk; }
 EXPORT int disk_max(void) { return sizeof disk; }
 EXPORT int boot(int len) { return giana_boot(disk, (size_t)len, state); }   // enum giana_boot_result
-EXPORT int start(void) { sid_n = 0; return giana_game_start((const struct c64_state *)state); }   // stage 1, three lives
+EXPORT int start(int go) { sid_n = 0; return giana_game_start((const struct c64_state *)state, go); }   // the title; go: straight on to stage 1
 // A frame (20 ms); 0: the C64 has stopped
 EXPORT int play(int left, int right, int down, int jump, int fire) { sid_n = 0; return giana_game_play(left, right, down, jump, fire); }
 EXPORT int demo(uint32_t random) { sid_n = 0; return giana_game_demo(random); }
-EXPORT int waits(void) { return giana_game_waits(); }
+EXPORT int demo_over(void) { return giana_game_demo_over(); }
 EXPORT void scene(int as_demo) { giana_game_draw(&dl, as_demo, "PRESS SPACE"); }
 EXPORT int sid_count(void) { return sid_n; }
 EXPORT const void *sid_writes(void) { return sid; }                 // uint32 pairs: cycle in the frame, register << 8 | value

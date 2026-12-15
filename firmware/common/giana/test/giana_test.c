@@ -54,7 +54,7 @@ int main(int argc, char **argv)
 	image(loop, sizeof loop);
 	d64[358 * 256] = 18; d64[358 * 256 + 1] = 1; d64[358 * 256 + 3] = 77;
 	expect("a directory that bites its tail", giana_boot(d64, 174848, state), GIANA_NO_PROGRAM);
-	expect("not a state", giana_game_start((const struct c64_state *)state), false);
+	expect("not a state", giana_game_start((const struct c64_state *)state, false), false);
 
 	FILE *f = argc > 1 && argv[1][0] ? fopen(argv[1], "rb") : NULL;
 	if (!f) { printf("no disk image (D64=): the game itself not tried\n"); return 0; }
@@ -62,19 +62,37 @@ int main(int argc, char **argv)
 	fclose(f);
 	expect("the game: to stage 1", giana_boot(d64, len, state), GIANA_OK);
 
-	int stage = 0, orbits = 0, most = 0;
-	expect("its state", giana_game_start((const struct c64_state *)state), true);
+	int stage = 0, title = 0, orbits = 0, most = 0, first = 0;
+	expect("its state", giana_game_start((const struct c64_state *)state, false), true);
 	writes = 0;
 	for (int i = 0; i < 3000; i++) {
 		if (!giana_game_demo((uint32_t)rand())) expect("it runs on", 0, 1);
-		stage += giana_game_shapes() >= 0;
+		title += giana_game_title();
+		stage += giana_game_shapes() >= 0 && !giana_game_title();
+		if (stage == 1 && !first) first = i;
 		scope_dl_begin(&dl, 0.0f, 0.0f);
 		giana_game_draw(&dl, true, "PRESS A");
 		orbits = 0;
 		for (int k = 0; k < dl.n; k++) orbits += dl.items[k].orbits;
 		if (orbits > most) most = orbits;
 	}
-	printf("a minute of the demo: %d of 3000 frames in a stage, at most %d orbits, %d SID writes\n", stage, most, writes);
-	expect("it plays", stage > 2000 && writes > 10000 && dl.dropped == 0, 1);
+	printf("a minute of the demo: %d frames of the title, from %d on %d in a stage, at most %d orbits, %d SID writes\n", title, first, stage, most, writes);
+	expect("it plays", title > 600 && stage > 1800 && writes > 10000 && dl.dropped == 0, 1);
+
+	/* The player: a short press at the title starts it, and go does without one */
+	for (int go = 0; go < 2; go++) {
+		int t = 0;
+
+		giana_game_start((const struct c64_state *)state, go);
+		while (t < 600 && !(giana_game_stage() && giana_game_shapes() >= 0)) {
+			giana_game_play(false, false, false, !go && t >= 100 && t < 103, false);
+			t++;
+		}
+		printf("%s: stage 1 after %d frames\n", go ? "straight on" : "a press at frame 100", t);
+		expect("it starts", t < 600, 1);
+	}
+	giana_game_start((const struct c64_state *)state, false);
+	for (int i = 0; i < 1000; i++) giana_game_play(false, false, false, false, false);
+	expect("untouched, the title stays", giana_game_title(), true);
 	return 0;
 }
