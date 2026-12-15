@@ -3,9 +3,9 @@
 #   make flash    build and load; a running bridge is rebooted into BOOTSEL itself.
 #                 With the controller on USB too: SER=<the bridge's serial> (picotool info -a)
 #   make monitor  its log (PORT=/dev/cu.usbmodem... if more than one Pico is connected)
-#   make check    host test of the VICE link (src/vice_link.c)
+#   make check    host test of the VICE link (../common/vice)
 #   make vice     VICE from the submodule (../../vice) with its SID bridge engine, in build-vice/
-#   make vice-run ARGS="game.d64"   and start it, with the bridge as its SID
+#   make vice-run ARGS="game.d64"   and start it, with the bridge, or the clock on USB with its SID board, as its SID
 #   make vice-scope ARGS="game.d64"   the same with its picture on the clock (scene VIDEO); the SID on
 #                 the bridge if it is plugged in, otherwise the sound here
 #   make vice-game ARGS="giana.d64"   games it knows as shapes, like a vector arcade game (title screens as pictures)
@@ -27,9 +27,7 @@ clean:
 	rm -rf build
 
 check:
-	mkdir -p build-host
-	cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g -Isrc test/vice_link_test.c src/vice_link.c -o build-host/vice_link_test
-	build-host/vice_link_test
+	$(MAKE) -C ../common/vice check
 
 FILE ?=
 midi: build-host/midi_play
@@ -44,7 +42,7 @@ build-host/midi_play: tools/midi_play.m tools/midi_play.plist $(MIDI)/smf.c $(MI
 # A pseudo-terminal in place of the bridge, to try VICE without hardware (test/fake_bridge.c)
 fake:
 	mkdir -p build-host
-	cc -std=c11 -Wall -Wextra -g -Isrc test/fake_bridge.c src/vice_link.c -o build-host/fake_bridge
+	cc -std=c11 -Wall -Wextra -g -I../common/vice test/fake_bridge.c ../common/vice/vice_link.c -o build-host/fake_bridge
 	build-host/fake_bridge build-host/writes.txt
 
 # From a copy of the submodule: autogen.sh and configure leave files all over the source tree.

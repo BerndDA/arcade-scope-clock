@@ -13,7 +13,7 @@ make flash SER=<serial>    # with the controller on USB too: the bridge's serial
 make monitor               # its log every 5 s (PORT=/dev/cu.usbmodem... with more than one Pico)
 make check                 # host test of the VICE link
 make vice                  # build VICE from the submodule, in build-vice/
-make vice-run ARGS=game.d64   # and start it with the bridge as its SID
+make vice-run ARGS=game.d64   # and start it with the bridge, or the clock's SID board, as its SID
 make vice-scope ARGS=game.d64 # its picture on the clock, over Wi-Fi (../controller/README.md#vice); the SID too if the bridge is plugged in
 make vice-game ARGS=giana.d64 # the same, a game it knows as shapes (../controller/README.md#games-as-shapes)
 make midi FILE=song.mid    # play a MIDI file over Bluetooth (macOS)
@@ -64,12 +64,13 @@ make vice-run                                        # x64sc
 build-vice/src/vsid -directory $PWD/build-vice/data -sidengine 9 tune.sid
 ```
 
-VICE's menu is inside its window: F10 opens it (fn+F10 if the Mac's F keys are set to volume etc.), arrows and Return move in it. There: Machine settings, Model settings, SID settings, SID Model (in vsid: SID settings, SID Model), "6581 (SID bridge)" or "8580 (SID bridge)"; the SIDKick emulates the chip chosen. The port and the latency have no menu entry. Options: `-sidengine 9`, `-sidbridgedev <port>`, `-sidbridgelatency <ms>` (15 to 200, 40 by default). VICE finds the port by its USB product name, "SID bridge", and never opens another; it can be plugged in while VICE runs. Close `make monitor` and any browser page on the port first: only one program can have it.
+VICE's menu is inside its window: F10 opens it (fn+F10 if the Mac's F keys are set to volume etc.), arrows and Return move in it. There: Machine settings, Model settings, SID settings, SID Model (in vsid: SID settings, SID Model), "6581 (SID bridge)" or "8580 (SID bridge)"; the SIDKick emulates the chip chosen. The port and the latency have no menu entry. Options: `-sidengine 9`, `-sidbridgedev <port>`, `-sidbridgelatency <ms>` (15 to 200, 40 by default). VICE finds the port by its USB product name, "SID bridge", or the clock's, and never opens another; it can be plugged in while VICE runs. Close `make monitor` and any browser page on the port first: only one program can have it.
 
-**How it works:** VICE sends each register write with the CPU cycles since the one before, and the time every ms. The bridge plays a write 40 ms later at exactly its distance to the others, as VICE emulates in bursts. It corrects the drift between the two clocks by at most 1 µs per record. The protocol is in [src/vice_link.h](src/vice_link.h); VICE's side is `src/sid/sidbridge.c` and `src/arch/shared/hwsiddrv/sidbridge-unix-drv.c`.
+**How it works:** VICE sends each register write with the CPU cycles since the one before, and the time every ms. The bridge plays a write 40 ms later at exactly its distance to the others, as VICE emulates in bursts. It corrects the drift between the two clocks by at most 1 µs per record. The protocol is in [../common/vice/vice_link.h](../common/vice/vice_link.h); VICE's side is `src/sid/sidbridge.c` and `src/arch/shared/hwsiddrv/sidbridge-unix-drv.c`.
 
 - **Pitch:** the frequencies are scaled from VICE's clock (PAL or NTSC) to the SIDKick's PHI2, as for the controller's tunes.
 - **Reading:** the SIDKick's bus is write-only. $D41B and $D41C come from a reSID that runs along in VICE with its output off; snapshots hold its state. A snapshot also brings back the SID engine it was saved with: after loading one made without the bridge, choose the bridge again in the menu.
+- **The clock instead of the bridge:** the controller's firmware takes the same stream and plays it on its SID board ([../controller](../controller/README.md#vices-sound-on-the-sid-board)); VICE looks for the bridge first, then for the clock ("Arcade Scope Clock").
 - **More than one SID:** the first plays on the bridge, the others in VICE as usual (40 ms earlier).
 - **Silence:** in VICE's monitor or paused, the bridge turns the volume down after 0.5 s. In warp mode nothing is sent. When VICE ends or the plug is pulled, the SID is cleared; the controller's chip model, if it sent one, comes back.
 - **Log:** the bridge's lines appear in VICE's log, and only when a write came late (a short stop of VICE does that) or was lost.

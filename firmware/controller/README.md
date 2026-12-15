@@ -66,6 +66,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [src/tunes.c](src/tunes.c), [tunes.h](src/tunes.h) | SID TUNES: the tunes in the flash, the C64 emulator's play calls, the Sound scene's input |
 | [src/digi_play.c](src/digi_play.c), [digi_play.h](src/digi_play.h), [src/digi_clip.S](src/digi_clip.S), [digi/clip.raw](digi/clip.raw) | `@digi`: the test clip for sampled sound on the SID, played from the flash |
 | [src/radio.c](src/radio.c), [radio.h](src/radio.h) | `@radio`: an MP3 stream over HTTP, decoded and played as digis |
+| [src/vice.c](src/vice.c), [vice.h](src/vice.h) | VICE's SID over USB: taking the port's input and the SID, and giving them back |
 | [src/video.c](src/video.c), [video.h](src/video.h) | VIDEO: the frames over Wi-Fi (the packet format), their buffer, start and end |
 | [src/vfill.c](src/vfill.c), [vfill.h](src/vfill.h) | A video frame as the streams for the PIO: rings or lines at 16 MHz |
 | [third_party/minimp3](third_party/minimp3/README.md) | The MP3 decoder (public domain), one change: its scratch is static |
@@ -171,6 +172,23 @@ Since the comics sit at 1.75 MB, the firmware must end below it: `make build` ch
 
 `@sidtest` sounds right on the hardware (2026-12-16), over eight single wires.
 
+## VICE's sound on the SID board
+
+The C64 emulator VICE (our fork, [../../vice](../../vice)) plays on the clock's SID board, over the clock's USB. Only the sound: the clock keeps its own picture.
+
+```
+cd ../sid-bridge && make vice        # once, and after a change in ../../vice; what it needs: ../sid-bridge/README.md
+make vice-run ARGS=game.d64          # x64sc with the clock as its SID
+```
+
+VICE finds the clock by its USB name, "Arcade Scope Clock" (a SID bridge first, if one is plugged in), and can be started before the clock. Close `make monitor` and the viewer's page: only one program can have the port. The chip, the options and how it works: [../sid-bridge](../sid-bridge/README.md#vice); the receiving end is the same code ([../common/vice](../common/vice/vice_link.h)), here behind [src/vice.c](src/vice.c).
+
+- **While VICE runs** it has the SID: no chimes, no game sounds. SID TUNES, WEB RADIO and VIDEO are skipped (they need the SID, or the C64 emulator's RAM, where VICE's writes wait). From one of them the clock changes to the digital face, and back when VICE ends.
+- **With `-scopevideo`** (`make vice-scope`, `make vice-game`) the picture goes to VIDEO, so the sound comes from the Mac: one or the other.
+- **The console's lines** go to VICE's log meanwhile (`-verbose`), with the link's statistics every minute. Settings changed meanwhile are stored when VICE ends, as writing the flash would hold the notes up.
+
+Measured (2026-12-16, SIDKick on the SID board): a tune with samples, 208,319 writes without one late or lost, each played within 0.1 ms of its time. Opening COMICS stops the main loop for about 40 ms, which can make one note late.
+
 ## Without the SID board: a SIDKick pico
 
 Two ways. **Through the controller** ([../sid-bridge](../sid-bridge/README.md)): the controller keeps driving J4 as for the SID board, and a second Pico 2 W with the SIDKick on its pins takes that bus and plays it. The controller is built with `make flash SID=BRIDGE`, which adds the SIDKick's commands (SID CHIP with AUTO, `@digi ... dac|sid`, the DAC mode for the radio; marked with the bus word's spare bit 15) and its pitch. **Standalone**, below: the SIDKick on a bare Pico 2 W running this firmware itself, without the circle generator.
@@ -250,7 +268,7 @@ cd ../sid-bridge && make vice        # once; what it needs: ../sid-bridge/README
 make vice-scope ARGS=game.d64        # x64sc; then VIDEO in the clock's menu (or before)
 ```
 
-The sound comes from the SID bridge if it is plugged into the Mac when VICE starts (the clock may be on USB too), otherwise from the Mac.
+The sound comes from the SID bridge if it is plugged into the Mac when VICE starts (the clock may be on USB too), otherwise from the Mac. The clock's own SID board can't play it at the same time ([above](#vices-sound-on-the-sid-board)).
 
 In VICE (F10, or fn+F10): Video settings, Oscilloscope clock. It switches the output on and off and has lines or rings, the contrast, the delay, gamma, phase and the clock's address. F10's menu is on the scope as well. VICE's own options start with `-scopevideo`.
 

@@ -19,7 +19,9 @@
  * takes up the difference between the two clocks. Only if a record comes too
  * late, or far too early, do they jump.
  *
- * Plain C without the Pico SDK: test/vice_link_test.c runs it on the host.
+ * Used by the clock (firmware/controller, src/vice.c) and the SID bridge
+ * (firmware/sid-bridge). Plain C without the Pico SDK: vice_link_test.c runs
+ * it on the host.
  */
 #pragma once
 
@@ -39,7 +41,7 @@ enum {
 	VL_END           /* silence, the session is over */
 };
 
-/* What the bridge does for it. Times are in us, as `now`. */
+/* What the firmware does for it. Times are in us, as `now`. */
 struct vl_ops {
 	void (*write)(uint32_t due, uint8_t reg, uint8_t val);  /* due times never go backwards by more than 1 us */
 	void (*reset)(void);                                    /* drop what is queued, all registers 0 */
@@ -47,7 +49,15 @@ struct vl_ops {
 	void (*say)(const char *text);                          /* a line for VICE's log */
 };
 
-void vl_init(const struct vl_ops *ops, uint32_t out_clock_hz);   /* out_clock_hz: the SID's PHI2 here */
+/* The writes wait in memory of the caller's: n of them, a power of two. 8192 are 186 ms of 44.1 kHz
+ * digis, 64 KB */
+struct vl_write {
+	uint32_t due;
+	uint8_t reg, val;
+};
+/* out_clock_hz: the SID's PHI2 here. lead_us: a write is handed out this long before it is due; more
+ * than vl_poll() is ever late, less than half the latency */
+void vl_init(const struct vl_ops *ops, uint32_t out_clock_hz, uint32_t lead_us, struct vl_write *queue, uint32_t n);
 /* How many bytes vl_rx() takes now: less than it could get is fine, USB holds VICE back */
 int vl_room(void);
 void vl_rx(const uint8_t *buf, int n, uint32_t now);

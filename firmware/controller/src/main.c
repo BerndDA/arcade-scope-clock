@@ -28,6 +28,7 @@
 #include "sound.h"
 #include "timesync.h"
 #include "tunes.h"
+#include "vice.h"
 #include "video.h"
 #include "viewer.h"
 #include "digi_play.h"
@@ -139,11 +140,18 @@ static void scene_card(enum scene s, bool attract)
 	pad_card_send();
 }
 
+/* Scenes that need the SID for themselves or the C64's RAM: not while VICE plays (vice.h) */
+static bool needs_sid(enum scene s) { return s == SCENE_TUNES || s == SCENE_RADIO || s == SCENE_VIDEO; }
+
 /* A new scene; a game starts in attract mode (it plays itself until fire),
  * or at once when picked in the menu. The scene comes back after a restart
  * (not the test pattern or VIDEO). */
 static void set_scene(enum scene s, bool attract)
 {
+	if (vice_active() && needs_sid(s)) {
+		printf("%s: not while VICE has the SID\n", scene_names[s]);
+		return;
+	}
 	cal = false;
 	if (scene == SCENE_VIDEO) video_leave();   /* first: it gives back the memory of the lists and SID TUNES */
 	else if (s == SCENE_VIDEO) before_video = scene;
@@ -177,7 +185,34 @@ static void set_scene(enum scene s, bool attract)
 /* Start on the pad: the clock faces and the games in turn (the test pattern only by key) */
 static void next_scene(void)
 {
-	set_scene(scene == SCENE_TEST || scene + 1 == SCENE_COUNT ? SCENE_DIGITAL : (enum scene)(scene + 1), true);
+	enum scene s = scene;
+
+	do s = s == SCENE_TEST || s + 1 == SCENE_COUNT ? SCENE_DIGITAL : (enum scene)(s + 1);
+	while (vice_active() && needs_sid(s));
+	set_scene(s, true);
+}
+
+/* VICE takes the SID, and gives it back: the scene with it, if it had to go */
+static enum scene before_vice = SCENE_COUNT;   /* SCENE_COUNT: it could stay */
+
+static void vice_takes(void)
+{
+	before_vice = SCENE_COUNT;
+	if (needs_sid(scene)) {
+		before_vice = scene;
+		set_scene(SCENE_DIGITAL, true);
+	}
+	sidtest_stop();
+	digi_stop();   /* @digi, @radio in another scene */
+	sound_pause();
+	printf("VICE has the SID\n");
+}
+
+static void vice_gives(void)
+{
+	sound_resume();
+	printf("VICE is gone\n");
+	if (before_vice != SCENE_COUNT && scene == SCENE_DIGITAL) set_scene(before_vice, true);
 }
 
 /* The next game; from the clock the first */
@@ -254,7 +289,7 @@ static void close_menu(void)
 {
 	menu_open = false;
 	wait_release = true;   /* the button that closed it shouldn't fire or start the game */
-	if (save_pending) {
+	if (save_pending && !vice_active()) {   /* the flash would hold VICE's notes up: saved after it */
 		settings_save();
 		save_pending = false;
 	}
@@ -635,6 +670,7 @@ int main(void)
 		pad_init();
 		video_init();
 	}
+	vice_init(vice_takes, vice_gives);
 	set_scene(settings.scene > SCENE_TEST && settings.scene < SCENE_COUNT ? (enum scene)settings.scene : SCENE_DIGITAL, true);
 	/* A hung core 0 (Wi-Fi, BTstack, the flash) would leave the last picture
 	 * standing: a wrong time, and no burn-in drift. The main loop feeds the
@@ -646,7 +682,9 @@ int main(void)
 	absolute_time_t next = get_absolute_time();
 	for (;;) {
 		int c;
-		while ((c = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) key(c);
+		while (!vice_active() && (c = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT)
+			if (!vice_byte(c)) key(c);
+		vice_poll();
 		timesync_poll();
 		pad_poll();
 
@@ -701,7 +739,7 @@ int main(void)
 		radio_poll();
 		digi_update();
 		sidtest_update();
-		if (save_pending && !menu_open && (int32_t)(now - save_at) >= 0) {
+		if (save_pending && !menu_open && !vice_active() && (int32_t)(now - save_at) >= 0) {
 			settings_save();
 			save_pending = false;
 		}
@@ -744,6 +782,7 @@ int main(void)
 				       (unsigned long)sb.dropped);
 			}
 			if (video_playing()) printf("video: %s\n", video_stats());
+			if (vice_active()) printf("SID: %s\n", vice_stats());
 			if (viewer_on()) {
 				uint32_t sk, lost;
 				viewer_stats(&sk, &lost);
@@ -762,6 +801,10 @@ int main(void)
 				video_shapes_draw(dl);
 				list_end(dl);
 			}
+			sleep_us(500);
+		}
+		while (vice_active() && !time_reached(next)) {   /* VICE's writes come all the time */
+			vice_poll();
 			sleep_us(500);
 		}
 		sleep_until(next);

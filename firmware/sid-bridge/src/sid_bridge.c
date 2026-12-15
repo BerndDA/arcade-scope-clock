@@ -237,7 +237,8 @@ static void vice_log(void)
 int main(void)
 {
 	stdio_init_all();
-	vl_init(&vice_ops, SID_CLOCK_HZ);
+	static struct vl_write queue[8192];
+	vl_init(&vice_ops, SID_CLOCK_HZ, 5000, queue, 8192);
 	ms_init(midi_write, SID_CLOCK_HZ);
 	sid_bus_init();   /* PHI2 and the SIDKick's pins; all its registers 0 */
 

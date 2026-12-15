@@ -47,7 +47,8 @@ static void hello(uint32_t hz)
 
 static void begin(uint32_t start)
 {
-	vl_init(&ops, OUT_HZ);
+	static struct vl_write queue[8192];
+	vl_init(&ops, OUT_HZ, 5000, queue, 8192);
 	n_ev = resets = models = 0;
 	now = start;
 }

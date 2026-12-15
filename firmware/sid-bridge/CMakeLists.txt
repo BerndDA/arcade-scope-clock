@@ -9,10 +9,10 @@ pico_sdk_init()
 set(COMMON ${CMAKE_CURRENT_LIST_DIR}/../common)
 set(CONTROLLER ${CMAKE_CURRENT_LIST_DIR}/../controller)
 # The controller's sid_bus.c with its SIDKick wiring (SID_BUS_PARALLEL), so both drive it alike
-add_executable(sid_bridge src/sid_bridge.c src/vice_link.c src/midi_bt.c
+add_executable(sid_bridge src/sid_bridge.c src/midi_bt.c ${COMMON}/vice/vice_link.c
     ${COMMON}/midi/midi_sid.c ${COMMON}/midi/midi_ble.c ${CONTROLLER}/src/sid_bus.c)
 pico_generate_pio_header(sid_bridge ${CMAKE_CURRENT_LIST_DIR}/src/sr595.pio)
-target_include_directories(sid_bridge PRIVATE src ${CONTROLLER}/src ${COMMON}/midi)
+target_include_directories(sid_bridge PRIVATE src ${CONTROLLER}/src ${COMMON}/midi ${COMMON}/vice)
 pico_btstack_make_gatt_header(sid_bridge PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src/midi_gatt.gatt)
 target_compile_definitions(sid_bridge PRIVATE SID_BUS_PARALLEL SID_KICK
     USBD_PRODUCT="SID bridge"                # VICE finds the port by this name

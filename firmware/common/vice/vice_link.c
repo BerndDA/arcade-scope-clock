@@ -4,7 +4,6 @@
 #include <stddef.h>
 
 #define NREG     0x19
-#define LEAD_US  5000     /* handed out this long before it is due (sid_bus.c's queue: 2048 writes) */
 #define EARLY_US 200000   /* more than the latency and this ahead: jump back */
 #define IDLE_US  500000   /* no record for so long (VICE paused, in its monitor): volume 0 until one comes */
 #define WINDOW_US 1000000 /* the margin is judged over this time */
@@ -12,11 +11,9 @@
 #define LATENCY_MIN 15000 /* the SIDKick needs 10 ms for a new chip model */
 #define LATENCY_MAX 200000
 
-#define QSIZE 8192        /* a power of two; 44.1 kHz digis: 186 ms */
-static struct {
-	uint32_t due;
-	uint8_t reg, val;
-} q[QSIZE];
+static struct vl_write *q;
+static uint32_t qsize;
+static int32_t lead;
 static uint32_t q_head, q_tail;
 
 static const struct vl_ops *ops;
@@ -47,8 +44,11 @@ static void stats_clear(void)
 	stats = (struct vl_stats){.margin_min = INT32_MAX, .margin_max = INT32_MIN};
 }
 
-void vl_init(const struct vl_ops *o, uint32_t out_clock_hz)
+void vl_init(const struct vl_ops *o, uint32_t out_clock_hz, uint32_t lead_us, struct vl_write *queue, uint32_t n)
 {
+	q = queue;
+	qsize = n;
+	lead = (int32_t)lead_us;
 	ops = o;
 	out_hz = out_clock_hz;
 	active = false;
@@ -84,7 +84,7 @@ static void new_window(uint32_t now)
 static void jump(int32_t us, uint32_t now)
 {
 	due += (uint32_t)us;
-	for (uint32_t i = q_head; i != q_tail; i++) q[i % QSIZE].due += (uint32_t)us;
+	for (uint32_t i = q_head; i != q_tail; i++) q[i % qsize].due += (uint32_t)us;
 	slew = 0;
 	new_window(now);
 }
@@ -135,10 +135,10 @@ static void advance(uint32_t dt, uint32_t now)
 
 static void put(uint8_t reg, uint8_t val)
 {
-	if (q_tail - q_head >= QSIZE) return;   /* vl_room() keeps it from happening */
-	q[q_tail % QSIZE].due = due;
-	q[q_tail % QSIZE].reg = reg;
-	q[q_tail % QSIZE].val = val;
+	if (q_tail - q_head >= qsize) return;   /* vl_room() keeps it from happening */
+	q[q_tail % qsize].due = due;
+	q[q_tail % qsize].reg = reg;
+	q[q_tail % qsize].val = val;
 	q_tail++;
 }
 
@@ -173,11 +173,11 @@ static void record(uint32_t now)
 	switch (op) {
 	case VL_HELLO:
 		if (arg != VL_PROTOCOL) {
-			ops->say("SID bridge: this VICE speaks another protocol, update the bridge or VICE");
+			ops->say("SID: this VICE speaks another protocol, update it or this firmware");
 			end();
 			break;
 		}
-		ops->say("SID bridge: hello VICE");
+		ops->say("SID: hello VICE");
 		break;
 	case VL_WAIT:
 		advance(arg, now);
@@ -206,7 +206,7 @@ static void record(uint32_t now)
 /* A write makes up to two queue entries (a frequency's carry) */
 int vl_room(void)
 {
-	uint32_t n = QSIZE - (q_tail - q_head);
+	uint32_t n = qsize - (q_tail - q_head);
 	return n < 4 ? 0 : (int)((n - 2) / 2 * 4);
 }
 
@@ -248,8 +248,8 @@ void vl_rx(const uint8_t *buf, int n, uint32_t now)
 void vl_poll(uint32_t now)
 {
 	if (!active) return;
-	while (q_head != q_tail && (int32_t)(q[q_head % QSIZE].due - now) < LEAD_US) {
-		ops->write(q[q_head % QSIZE].due, q[q_head % QSIZE].reg, q[q_head % QSIZE].val);
+	while (q_head != q_tail && (int32_t)(q[q_head % qsize].due - now) < lead) {
+		ops->write(q[q_head % qsize].due, q[q_head % qsize].reg, q[q_head % qsize].val);
 		q_head++;
 	}
 	if (!muted && q_head == q_tail && now - last_rx > IDLE_US) {

@@ -70,7 +70,8 @@ int main(int argc, char **argv)
 	fcntl(fd, F_SETFL, O_NONBLOCK);
 	signal(SIGINT, on_signal);
 	signal(SIGTERM, on_signal);
-	vl_init(&ops, 986842u);
+	static struct vl_write queue[8192];
+	vl_init(&ops, 986842u, 5000, queue, 8192);
 	uint32_t last = now_us();
 	while (!stop) {
 		int room = vl_room();
