@@ -382,7 +382,6 @@ void video_shapes_draw(struct scope_dl *dl)
 		scope_dl_round(dl, SCOPE_TUBE_R);
 		scope_dl_gain(dl, SCOPE_SIZE_FULL / SCOPE_TUBE_R, SCOPE_SIZE_FULL / SCOPE_TUBE_R);
 	}
-	dl->bright = last->bright;
 	for (int i = 0; i < last->f.n; i++) {
 		const uint8_t *b = last->bits + i * S_BYTES;
 		int16_t v[4];
@@ -390,7 +389,8 @@ void video_shapes_draw(struct scope_dl *dl)
 
 		memcpy(v, b + 2, sizeof v);
 		for (int k = 0; k < 4; k++) f[k] = v[k] / 8192.0f;
-		if (b[0] == 0) scope_line(dl, f[0], f[1], f[2], f[3]);
+		dl->bright = !(b[0] & 0x80) ? last->bright : b[0] == 0x80 ? 1.0f : 2.0f;   /* the background: dim, as in giana.c */
+		if (!(b[0] & 0x7f)) scope_line(dl, f[0], f[1], f[2], f[3]);
 		else if (f[2] > 0.0f && f[3] > 0.0f) scope_ellipse(dl, f[0], f[1], f[2], f[3], b[1]);
 	}
 }

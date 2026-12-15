@@ -50,6 +50,7 @@ static void line(int l)
 		st.bank = c64_vic_bank();
 		memcpy(st.mem, mem + 0xc000, sizeof st.mem);
 	}
+	if (l == 0x33 + 8 * SCOPEGAME_SKY) st.sky = c64_vic(0x16);
 	if (l == 0x33 + 8 * SCOPEGAME_ROW) {
 		st.vic[0x11] = d011;
 		st.vic[0x16] = c64_vic(0x16);
@@ -254,10 +255,12 @@ void giana_draw(struct scope_dl *dl)
 		scope_dl_gain(dl, SCOPE_SIZE_FULL / SCOPE_TUBE_R, SCOPE_SIZE_FULL / SCOPE_TUBE_R);
 	}
 	const float was = dl->bright;
-	dl->bright = nshapes > 250 ? 1.5f : 3.0f;   /* (fields of crystals: a little dimmer, but 50 Hz) */
+	const float bright = nshapes > 250 ? 1.5f : 3.0f;   /* (fields of crystals: a little dimmer, but 50 Hz) */
 	for (int i = 0; i < nshapes; i++) {
 		const float *v = shapes[i].v;
 
+		/* The background: a third of the light. A line's path counts twice, out and back, an ellipse's once */
+		dl->bright = shapes[i].part != SCOPEGAME_BACK ? bright : shapes[i].kind == SCOPEGAME_LINE ? 1.0f : 2.0f;
 		if (shapes[i].kind == SCOPEGAME_LINE) scope_line(dl, v[0], v[1], v[2], v[3]);
 		else if (v[2] > 0.0f && v[3] > 0.0f) scope_ellipse(dl, v[0], v[1], v[2], v[3], shapes[i].mask);
 	}

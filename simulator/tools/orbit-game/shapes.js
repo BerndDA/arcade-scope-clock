@@ -15,11 +15,11 @@ const mem = fs.readFileSync(path.join(DIR, 'g.mem')), cap = JSON.parse(fs.readFi
 const VICE = path.join(ROOT, 'vice', 'vice', 'src'), HOST = path.join(DIR, 'shapes_host');
 execFileSync('cc', ['-std=c99', '-O2', '-Wall', '-Wextra', '-I' + VICE, path.join(__dirname, 'shapes_host.c'), path.join(VICE, 'video', 'scopegame.c'), '-o', HOST]);
 function pack(st) {   // struct scopegame_state: the VIC-II's registers, $DD00, $C000 - $FFFF
-  const b = Buffer.alloc(0x30 + 0x4000), scr = 0x30 + 0x800;
+  const b = Buffer.alloc(0x30 + 0x4000 + 1), scr = 0x30 + 0x800;
   mem.copy(b, 0x30, 0xC000, 0x10000);
   if (st.punk) mem.copy(b, 0x30 + 0xC00, 0xA080, 0xAA80);   // after the first item: what the game swaps in at $14A3
   Buffer.from(st.screen).copy(b, scr);
-  b[0x18] = 0x20; b[0x16] = st.xs;
+  b[0x18] = 0x20; b[0x16] = st.xs;   // (the sky's own scroll isn't in the recording)
   for (const q of st.sprites) { b[0x15] |= 1 << q.n; b[2 * q.n] = q.x & 255; b[0x10] |= (q.x >> 8) << q.n; b[2 * q.n + 1] = q.y; b[0x1c] |= q.mc << q.n; b[0x27 + q.n] = q.col; b[scr + 0x3f8 + q.n] = q.ptr; }
   return b;
 }
@@ -40,9 +40,9 @@ const W = new WebAssembly.Instance(new WebAssembly.Module(Buffer.from(ctx.SCOPE_
 const SCOPE = process.argv.includes('--scope');
 const GX = SCOPE ? .74 : W.tube_gain(1, 0), GY = SCOPE ? .74 : W.tube_gain(1, 1);
 const TUBE = 1.3, SETTLE = 4, SLEW = 450, BRIGHT = 3;
-function orbits(shapes, round = TUBE) {   // counts: Giana, enemies, playfield
+function orbits(shapes, round = TUBE) {   // counts: Giana, enemies, playfield, background (dim)
   W.dl_begin(0, 0, 1); W.dl_round(round); W.dl_gain(GX, GY);
-  const part = [], counts = [0, 0, 0];
+  const part = [], counts = [0, 0, 0, 0];
   const read = () => {
     const n = W.dl_count(), sz = W.dl_item_size(), v = new DataView(W.memory.buffer, W.dl_items(), n * sz), it = [];
     for (let i = 0; i < n; i++) { const o = i * sz; it.push({ mux: v.getUint8(o + 8), mask: v.getUint8(o + 9), rep: v.getUint8(o + 10), len: v.getFloat32(o + 12, true), ax: v.getUint16(o, true) / 65535 * .96 / GX, ay: v.getUint16(o + 2, true) / 65535 * .96 / GY, px: v.getUint16(o + 4, true), py: v.getUint16(o + 6, true) }); }
@@ -52,7 +52,7 @@ function orbits(shapes, round = TUBE) {   // counts: Giana, enemies, playfield
     if (s.t === 'e') W.dl_ellipse(...s.v, s.mask); else W.dl_line(...s.v);
     while (part.length < W.dl_count()) part.push(s.part);
   }
-  const items = read(); items.forEach((i, n) => { i.rep = Math.max(1, Math.min(16, Math.round(i.len / .45 * BRIGHT))); counts[part[n]] += i.rep; });   // scope_dl.bright
+  const items = read(); items.forEach((i, n) => { i.rep = Math.max(1, Math.min(16, Math.round(i.len / .45 * (part[n] !== 3 ? BRIGHT : i.mux ? 1 : 2)))); counts[part[n]] += i.rep; });   // scope_dl.bright
   let dark = 0, last = items[items.length - 1];
   for (const i of items) { if (last && Math.max(Math.abs(i.px - last.px), Math.abs(i.py - last.py)) > (SETTLE + 1) * SLEW) dark++; last = i; }   // stream.c, long_jump
   return { items, counts, dark, lit: items.reduce((s, i) => s + i.rep, 0) };
@@ -104,7 +104,7 @@ if (cmd === 'poses') {
   shapes(list.map(n => cap.stills[n])).forEach((s, i) => {
     const r = orbits(s), tot = r.lit + r.dark;
     png(phosphor(r, 900), 900, 900, path.join(DIR, `still-${list[i]}.png`));
-    console.log(`${list[i]}: ${tot} orbits (Giana ${r.counts[0]}, enemies ${r.counts[1]}, playfield ${r.counts[2]}, blank moves ${r.dark}), ${r.items.length} shapes, ${tot <= 625 ? '50 Hz with ' + (625 - tot) + ' to spare' : (31250 / tot).toFixed(1) + ' Hz'}`);
+    console.log(`${list[i]}: ${tot} orbits (Giana ${r.counts[0]}, enemies ${r.counts[1]}, playfield ${r.counts[2]}, background ${r.counts[3]}, blank moves ${r.dark}), ${r.items.length} shapes, ${tot <= 625 ? '50 Hz with ' + (625 - tot) + ' to spare' : (31250 / tot).toFixed(1) + ' Hz'}`);
   });
 }
 else if (cmd === 'film') {   // the recorded run beside the original: film.mp4

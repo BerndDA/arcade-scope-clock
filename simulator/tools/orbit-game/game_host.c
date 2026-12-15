@@ -59,6 +59,7 @@ static void line(int l)
 		memcpy(beam_st.mem, mem + 0xc000, 0x4000);
 	}
 	if (l < 20 || l > 251) return;
+	if (l == 0x33 + 8 * SCOPEGAME_SKY) beam_st.sky = vic_reg[0x16];
 	if (l == 0x33 + 8 * SCOPEGAME_ROW) {
 		beam_st.vic[0x11] = vic_reg[0x11];
 		beam_st.vic[0x16] = vic_reg[0x16];

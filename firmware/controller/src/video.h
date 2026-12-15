@@ -13,7 +13,7 @@
  * Or shapes instead of a picture (VICE, a game drawn as lines: its ScopeVideoMode 2), in the same
  * way: "SVS1", u32 frame number, u32 when to show it, u16 shapes, u16 first shape, u16 shapes in
  * this packet, u16 delay in ms, u16 beam time per length (scope_dl's bright, 1/16), then 10 bytes a
- * shape: u8 0 a line, 1 an ellipse, u8 the ellipse's octants, i16 x 4 in 1/8192 picture units (a
+ * shape: u8 0 a line, 1 an ellipse (+ 0x80: dim, the background), u8 the ellipse's octants, i16 x 4 in 1/8192 picture units (a
  * line's ends x1 y1 x2 y2; an ellipse's centre and half axes). A frame with a shape missing is
  * left out. The sender may change between the two at any time.
  * "SVU?" is answered with "SVU!" when the scene is open, else "SVU-" (the Mac finds the clock
