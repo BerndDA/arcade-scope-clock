@@ -234,8 +234,9 @@ The C64 emulator VICE (our fork, [../../vice](../../vice)) sends its picture to 
 ```
 cd ../sid-bridge && make vice        # once; what it needs: ../sid-bridge/README.md
 make vice-scope ARGS=game.d64        # x64sc; then VIDEO in the clock's menu (or before)
-make vice-run ARGS="-scopevideo game.d64"   # with the SID bridge as its SID too
 ```
+
+The sound comes from the SID bridge if it is plugged into the Mac when VICE starts (the clock may be on USB too), otherwise from the Mac.
 
 In VICE (F10, or fn+F10): Video settings, Oscilloscope clock. It switches the output on and off and has lines or rings, the contrast, the delay, gamma, phase and the clock's address. F10's menu is on the scope as well. VICE's own options start with `-scopevideo`.
 
@@ -245,6 +246,22 @@ In VICE (F10, or fn+F10): Video settings, Oscilloscope clock. It switches the ou
 - **Paused or in its menu** VICE repeats the last picture 25 times a second, so the clock stays in the scene. With another scene open VICE sends no pictures, only a question every second. When VICE ends, the clock goes back to the scene before.
 
 Measured (2026-12-16, 80 s each): 5.7 Mbit/s, 50 pictures a second; at 40 ms 99.6 % arrived whole, at 20 ms 98.4 %. With `-verbose` the clock's statistics are in VICE's log.
+
+#### Games as shapes
+
+A game VICE knows can come as strokes and ellipses instead of a dithered picture, like a vector arcade game: The Great Giana Sisters so far ([how it is drawn](../../simulator/tools/orbit-game/README.md)).
+
+```
+make vice-game ARGS=giana.d64        # in ../sid-bridge; then VIDEO in the clock's menu (or before)
+```
+
+The same in VICE's menu: Oscilloscope clock, "Shapes". Play with VICE's joystick keys on the Mac; the sound comes from the SID bridge or the Mac, as above. Title screens, the pause between two lives, VICE's menu and all other games come as lines, as before; the clock changes over by itself.
+
+- **In VICE:** `src/video/scopegame.c` makes the shapes from the screen's characters and the sprites, each read at the raster line where the C64's video chip reads it. The clock only draws them, so another game needs rules there and no new firmware.
+- **On the clock:** a second kind of packet ([video.h](src/video.h)), one or two a frame. The main loop draws them into an ordinary display list, with the tube's edge, the drift and `@cal` as everywhere. On a scope (SCREEN SCOPE) the round picture is made to fit its ±1.
+- **The gamepad sleeps** here too. Awake, its search for the pad held the frames up by as much as a second.
+
+Measured (2026-12-16, one minute of stage 1 with four lives lost): 49 to 50 frames a second, every frame of shapes whole, 10 to 32 KB/s instead of 700; at 40 ms of delay mostly 10 to 37 ms to spare, once 19 ms late.
 
 ## Web radio (@radio)
 

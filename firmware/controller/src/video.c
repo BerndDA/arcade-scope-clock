@@ -18,6 +18,9 @@
 #include "vfill.h"
 
 #define HEAD      36
+#define S_HEAD    22     /* shapes: the header, a shape, shapes per frame */
+#define S_BYTES   10
+#define S_MAX     512
 #define SLOTS_MAX 10
 #define QUIET_MS  8000   /* no packets that long: the stream has ended (Wi-Fi may drop out for a few seconds) */
 #define AGAIN_MS  1000   /* after such a pause in the packets the clocks are compared anew */
@@ -26,18 +29,21 @@ enum use { FREE, FILLING, SHOWN };   /* SHOWN: handed to the output, free again 
 struct slot {
 	enum use use;
 	uint32_t no, show;
-	int got;                              /* orbits here so far */
-	uint32_t have[VF_ORBIT_MAX / 32];
+	int got;                              /* orbits (or shapes) here so far */
+	uint32_t have[S_MAX / 32];
+	float bright;                         /* shapes */
 	struct vframe f;
 	uint8_t *bits;
 };
 static struct slot slots[SLOTS_MAX];
 static int nslots;
 static struct slot *last;      /* the last one shown: lost rings come from it */
+_Static_assert(VF_ORBIT_MAX <= S_MAX, "have[]");
 
 static struct udp_pcb *pcb;
 static bool open, playing;     /* the scene is there and visible; the memory is ours */
-static volatile bool wanted;   /* frames come, but it doesn't play yet */
+static bool shapes, want_shapes;   /* what plays, or should: shapes instead of a picture */
+static volatile bool wanted;   /* frames come, but it doesn't play yet (or the other kind) */
 static volatile bool bye;
 
 static ip_addr_t peer;
@@ -91,31 +97,42 @@ static struct slot *slot_for(uint32_t no)
 	return claim(oldest);
 }
 
-static void frame_packet(const struct pbuf *p, const ip_addr_t *addr, u16_t port)
+static void frame_packet(const struct pbuf *p, const ip_addr_t *addr, u16_t port, bool s_kind)
 {
 	uint32_t no, show, now = now_ms();
 	uint16_t h[6];
 	uint8_t head[HEAD];
 
-	if (pbuf_copy_partial(p, head, HEAD, 0) != HEAD) return;
+	u16_t hb = s_kind ? S_HEAD : HEAD;
+
+	if (pbuf_copy_partial(p, head, hb, 0) != hb) return;
 	memcpy(&no, head + 4, 4);
 	memcpy(&show, head + 8, 4);
 	memcpy(h, head + 12, sizeof h);
-	int n = h[0], steps = h[1], from = h[2], count = h[3];
-	if (n < 1 || n > VF_ORBIT_MAX || (steps != VF_STEPS && steps != VF_STEPS / 2)) return;
-	int rb = steps / 8;
-	if (count < 1 || from + count > n || p->tot_len != HEAD + count * rb) return;
+	int n, steps = 0, from, count, rb, wait;
+	if (s_kind) {
+		n = h[0], from = h[1], count = h[2], wait = h[3];
+		rb = S_BYTES;
+		if (n < 1 || n > S_MAX) return;
+	} else {
+		n = h[0], steps = h[1], from = h[2], count = h[3], wait = h[5];
+		rb = steps / 8;
+		if (n < 1 || n > VF_ORBIT_MAX || (steps != VF_STEPS && steps != VF_STEPS / 2)) return;
+	}
+	if (count < 1 || from + count > n || p->tot_len != hb + count * rb) return;
 
-	if (!playing) {   /* the main loop starts it; this frame is lost */
+	if (!playing || (s_kind != shapes && ip_addr_cmp(addr, &peer))) {   /* the main loop starts it; this frame is lost */
+		want_shapes = s_kind;
 		ip_addr_copy(peer, *addr);
 		peer_port = port;
 		wanted = true;
 		return;
 	}
+	if (s_kind != shapes) return;
 	bool same = ip_addr_cmp(addr, &peer) && port == peer_port;
 	if (!same && now - heard_ms < AGAIN_MS) return;   /* one sender at a time */
 
-	int32_t off = (int32_t)(now - show), d = h[5] && h[5] < VIDEO_DELAY_MS ? h[5] : VIDEO_DELAY_MS;
+	int32_t off = (int32_t)(now - show), d = wait && wait < VIDEO_DELAY_MS ? wait : VIDEO_DELAY_MS;
 	if (first || !same || d != delay || now - heard_ms >= AGAIN_MS) {
 		for (int i = 0; i < nslots; i++)
 			if (slots[i].use == FILLING) slots[i].use = FREE;
@@ -144,10 +161,14 @@ static void frame_packet(const struct pbuf *p, const ip_addr_t *addr, u16_t port
 		s->show = show;
 		s->f.n = n;
 		s->f.steps = steps;
-		s->f.lines = h[4] == 1;
-		memcpy(&s->f.a, head + 24, 4);
-		memcpy(&s->f.b, head + 28, 4);
-		memcpy(&s->f.c, head + 32, 4);
+		if (s_kind) {
+			s->bright = h[4] / 16.0f;
+		} else {
+			s->f.lines = h[4] == 1;
+			memcpy(&s->f.a, head + 24, 4);
+			memcpy(&s->f.b, head + 28, 4);
+			memcpy(&s->f.c, head + 32, 4);
+		}
 	} else if (s->f.n != n || s->f.steps != steps) {
 		return;
 	}
@@ -156,7 +177,7 @@ static void frame_packet(const struct pbuf *p, const ip_addr_t *addr, u16_t port
 		s->have[i / 32] |= 1u << (i % 32);
 		s->got++;
 	}
-	pbuf_copy_partial(p, s->bits + from * rb, (u16_t)(count * rb), HEAD);
+	pbuf_copy_partial(p, s->bits + from * rb, (u16_t)(count * rb), hb);
 }
 
 static void on_udp(void *arg, struct udp_pcb *u, struct pbuf *p, const ip_addr_t *addr, u16_t port)
@@ -167,7 +188,9 @@ static void on_udp(void *arg, struct udp_pcb *u, struct pbuf *p, const ip_addr_t
 
 	pbuf_copy_partial(p, m, 4, 0);
 	if (!memcmp(m, "SVU1", 4)) {
-		if (open) frame_packet(p, addr, port);
+		if (open) frame_packet(p, addr, port, false);
+	} else if (!memcmp(m, "SVS1", 4)) {
+		if (open) frame_packet(p, addr, port, true);
 	} else if (!memcmp(m, "SVU?", 4)) {
 		reply(addr, port, open ? "SVU! scope clock" : "SVU- scope clock");
 	} else if (!memcmp(m, "SVU.", 4) && playing && ip_addr_cmp(addr, &peer) && port == peer_port) {
@@ -187,7 +210,9 @@ void video_init(void)
 /* The memory: as many frames as fit into what the others lend */
 static void lend(uint8_t *mem, size_t size)
 {
-	for (; size >= VF_BYTES && nslots < SLOTS_MAX; mem += VF_BYTES, size -= VF_BYTES) {
+	size_t each = shapes ? S_MAX * S_BYTES : VF_BYTES;
+
+	for (; size >= each && nslots < SLOTS_MAX; mem += each, size -= each) {
 		struct slot *s = &slots[nslots++];
 		memset(s, 0, sizeof *s);
 		s->bits = mem;
@@ -199,13 +224,16 @@ static void start(void)
 {
 	pad_sleep(true);
 	cyw43_arch_lwip_begin();
+	shapes = want_shapes;
 	cyw43_wifi_pm(&cyw43_state, CYW43_NONE_PM);   /* power saving holds packets back */
 	cyw43_arch_lwip_end();
 
-	size_t size;
-	uint8_t *mem = beam_video_start(&size);   /* from here on nobody draws a list */
 	nslots = 0;
-	lend(mem, size);
+	if (!shapes) {
+		size_t size;
+		uint8_t *mem = beam_video_start(&size);   /* from here on nobody draws a list */
+		lend(mem, size);
+	}
 	lend(c64_reset(), 0x10000);   /* SID TUNES resets it again before it loads a tune */
 
 	cyw43_arch_lwip_begin();
@@ -218,17 +246,19 @@ static void start(void)
 	stats[0] = 0;
 	playing = true;
 	cyw43_arch_lwip_end();
-	printf("video: from %s, %d frames of memory; the pad sleeps\n", ip4addr_ntoa(ip_2_ip4(&peer)), nslots);
+	printf("video: %s from %s, %d frames of memory; the pad sleeps\n", shapes ? "shapes" : "pictures", ip4addr_ntoa(ip_2_ip4(&peer)), nslots);
 }
 
-static void stop(void)
+/* again: start() follows, the pad sleeps on (its search takes the radio for seconds) */
+static void stop(bool again)
 {
 	if (!playing) return;
 	cyw43_arch_lwip_begin();
 	playing = wanted = false;   /* no packet writes into the memory any more */
 	cyw43_wifi_pm(&cyw43_state, CYW43_DEFAULT_PM);
 	cyw43_arch_lwip_end();
-	beam_video_stop();
+	if (!shapes) beam_video_stop();
+	if (again) return;
 	pad_sleep(false);
 	printf("video: stopped\n");
 }
@@ -242,7 +272,7 @@ void video_enter(void)
 void video_leave(void)
 {
 	open = false;
-	stop();
+	stop(false);
 }
 
 bool video_playing(void) { return playing; }
@@ -251,17 +281,22 @@ bool video_update(bool visible)
 {
 	open = visible;
 	if (!visible) {
-		stop();
+		stop(false);
 		return false;
 	}
 	if (!playing) {
 		if (wanted) start();
 		return false;
 	}
+	if (wanted) {   /* the other kind */
+		stop(true);
+		start();
+		return false;
+	}
 	uint32_t now = now_ms();
 	if (bye || now - heard_ms > QUIET_MS) {
 		printf("video: %s\n", bye ? "the Mac ended it" : "no more data");
-		stop();
+		stop(false);
 		return true;
 	}
 	if (now - creep_ms >= 1000) {   /* the two clocks drift apart: follow slowly */
@@ -272,9 +307,9 @@ bool video_update(bool visible)
 		/* Nothing asked of the radio chip here (the signal strength), and the LED on it stays as it
 		 * is (main.c): a command may wait half a second among so many packets, and they with it */
 		cyw43_arch_lwip_begin();
-		snprintf(stats, sizeof stats, "wifi: %lu packets, %lu KB/s, %lu frames shown, %lu whole, %lu rings lost, %lu packets late, %lu frames skipped, %lu pushed out, spare %ld ms",
+		snprintf(stats, sizeof stats, "wifi: %lu packets, %lu KB/s, %lu frames shown, %lu whole, %lu %s lost, %lu packets late, %lu frames skipped, %lu pushed out, spare %ld ms",
 		         (unsigned long)st.packets, (unsigned long)(st.bytes / (now - stat_ms)), (unsigned long)st.shown, (unsigned long)st.whole,
-		         (unsigned long)st.lost, (unsigned long)st.late, (unsigned long)st.skipped, (unsigned long)st.full, st.packets ? (long)st.slack : 0L);
+		         (unsigned long)st.lost, shapes ? "shapes" : "rings", (unsigned long)st.late, (unsigned long)st.skipped, (unsigned long)st.full, st.packets ? (long)st.slack : 0L);
 		reply(&peer, peer_port, stats);
 		memset(&st, 0, sizeof st);
 		st.slack = INT32_MAX;
@@ -285,9 +320,10 @@ bool video_update(bool visible)
 }
 
 /* The newest frame whose time has come */
-void video_show(void)
+bool video_show(void)
 {
-	if (!playing) return;
+	if (!playing) return false;
+	bool draw = false;
 	cyw43_arch_lwip_begin();
 	uint32_t now = now_ms();
 	struct slot *s = NULL;
@@ -301,7 +337,20 @@ void video_show(void)
 		}
 		if (older != t) s = t;
 	}
-	if (s) {
+	if (s && shapes) {
+		shown_no = s->no;
+		any_shown = true;
+		if (s->got < s->f.n) {
+			st.lost += (uint32_t)(s->f.n - s->got);
+			s->use = FREE;
+		} else {
+			st.whole++;
+			st.shown++;
+			s->use = SHOWN;
+			last = s;
+			draw = true;
+		}
+	} else if (s) {
 		int rb = s->f.steps / 8;
 		if (s->got < s->f.n) {
 			bool fits = last && last->f.n == s->f.n && last->f.steps == s->f.steps && last->f.lines == s->f.lines;
@@ -322,6 +371,28 @@ void video_show(void)
 		any_shown = true;
 	}
 	cyw43_arch_lwip_end();
+	return draw;
+}
+
+/* The last one shown stays as it is until the next video_show() (slot_for leaves it alone) */
+void video_shapes_draw(struct scope_dl *dl)
+{
+	if (!playing || !shapes || !last) return;
+	if (!(dl->round_r > 0.0f)) {   /* a scope: the round picture made to fit its +-1 */
+		scope_dl_round(dl, SCOPE_TUBE_R);
+		scope_dl_gain(dl, SCOPE_SIZE_FULL / SCOPE_TUBE_R, SCOPE_SIZE_FULL / SCOPE_TUBE_R);
+	}
+	dl->bright = last->bright;
+	for (int i = 0; i < last->f.n; i++) {
+		const uint8_t *b = last->bits + i * S_BYTES;
+		int16_t v[4];
+		float f[4];
+
+		memcpy(v, b + 2, sizeof v);
+		for (int k = 0; k < 4; k++) f[k] = v[k] / 8192.0f;
+		if (b[0] == 0) scope_line(dl, f[0], f[1], f[2], f[3]);
+		else if (f[2] > 0.0f && f[3] > 0.0f) scope_ellipse(dl, f[0], f[1], f[2], f[3], b[1]);
+	}
 }
 
 void video_draw(struct scope_dl *dl)

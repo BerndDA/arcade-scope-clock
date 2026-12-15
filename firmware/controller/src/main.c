@@ -576,11 +576,44 @@ static void key(int c)
 	}
 }
 
+/* A list to draw into: the drift, and the tube's edge and size */
+static int last_n, last_orbits;   /* for the statistics */
+static float last_ox, last_oy;
+
+static struct scope_dl *list_begin(void)
+{
+	struct scope_dl *dl = beam_frame_begin();
+	float ox = 0, oy = 0;
+
+	if (settings.drift && (scene != SCENE_TEST || menu_open)) drift(&ox, &oy);
+	scope_dl_begin(dl, ox, oy);
+	scope_dl_round(dl, settings.round ? SCOPE_TUBE_R : 0.0f);   /* the tube cuts the picture round */
+	if (settings.round) scope_dl_gain(dl, SCOPE_TUBE_GAIN_X, SCOPE_TUBE_GAIN_Y);   /* and sizes it (the DG7-74A) */
+	else scope_dl_gain(dl, 1.0f, 1.0f);   /* a scope: as drawn */
+	last_ox = ox;
+	last_oy = oy;
+	return dl;
+}
+
+/* To the output and the viewer */
+static void list_end(struct scope_dl *dl)
+{
+	last_n = dl->n;
+	last_orbits = scope_dl_orbits(dl);
+	beam_frame_publish(dl);
+	viewer_frame(dl, ((scene == SCENE_TUNES || scene == SCENE_RADIO) && !menu_open ? VIEWER_TUNES : 0) |
+	                 VIEWER_SCREEN | (settings.round ? VIEWER_ROUND : 0) |
+#ifdef SCOPE_TUBE_DG7_74A
+	                 VIEWER_DG7_74A
+#else
+	                 0
+#endif
+	);
+}
+
 int main(void)
 {
 	uint32_t stat_t = 0;
-	int last_n = 0, last_orbits = 0;
-	float last_ox = 0, last_oy = 0;
 
 	stdio_init_all();
 	scope_srand(get_rand_32());
@@ -678,15 +711,7 @@ int main(void)
 		sound_frame(scene == SCENE_RUNNER, &t);   /* the effects of this frame's update start now */
 		if (wifi && !video_playing()) led_poll(t.set, settings.ssid[0] != 0, pad.connected, pressed != 0);
 		if (!video_playing()) {   /* a video draws itself, and has the lists' memory */
-			struct scope_dl *dl = beam_frame_begin();
-			float ox = 0, oy = 0;
-			if (settings.drift && (scene != SCENE_TEST || menu_open)) drift(&ox, &oy);
-			scope_dl_begin(dl, ox, oy);
-			scope_dl_round(dl, settings.round ? SCOPE_TUBE_R : 0.0f);   /* the tube cuts the picture round */
-			if (settings.round) scope_dl_gain(dl, SCOPE_TUBE_GAIN_X, SCOPE_TUBE_GAIN_Y);   /* and sizes it (the DG7-74A) */
-			else scope_dl_gain(dl, 1.0f, 1.0f);   /* a scope: as drawn */
-			last_ox = ox;
-			last_oy = oy;
+			struct scope_dl *dl = list_begin();
 			if (menu_open) menu_draw(dl);
 			else if (scene == SCENE_TEST && cal) calib_draw(dl);
 			else if (scene == SCENE_TEST) scope_scene_test(dl);
@@ -702,17 +727,7 @@ int main(void)
 			else tunes_draw(dl, dt);
 			if (!menu_open && pad_picture_due()) pad_picture_take(dl);   /* the pad's card */
 			if (pad.connected && scene != SCENE_TEST) ble_mark(dl);   /* after the snapshot: not on the card */
-			last_n = dl->n;
-			last_orbits = scope_dl_orbits(dl);
-			beam_frame_publish(dl);
-			viewer_frame(dl, ((scene == SCENE_TUNES || scene == SCENE_RADIO) && !menu_open ? VIEWER_TUNES : 0) |
-			                 VIEWER_SCREEN | (settings.round ? VIEWER_ROUND : 0) |
-#ifdef SCOPE_TUBE_DG7_74A
-			                 VIEWER_DG7_74A
-#else
-			                 0
-#endif
-			);
+			list_end(dl);
 		}
 
 		if (stat_now || now - stat_t >= 60000) {
@@ -742,7 +757,11 @@ int main(void)
 		watchdog_update();
 		next = delayed_by_ms(next, 20);
 		while (video_playing() && !time_reached(next)) {   /* its frames come at their own times */
-			video_show();
+			if (video_show()) {   /* shapes: an ordinary list */
+				struct scope_dl *dl = list_begin();
+				video_shapes_draw(dl);
+				list_end(dl);
+			}
 			sleep_us(500);
 		}
 		sleep_until(next);

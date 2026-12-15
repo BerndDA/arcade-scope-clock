@@ -10,6 +10,12 @@
  * so packets that come late don't disturb the picture. VICE (../../vice, its resource ScopeVideo)
  * sends a short one, for games. A packet that never comes leaves its rings as they were in the
  * frame before.
+ * Or shapes instead of a picture (VICE, a game drawn as lines: its ScopeVideoMode 2), in the same
+ * way: "SVS1", u32 frame number, u32 when to show it, u16 shapes, u16 first shape, u16 shapes in
+ * this packet, u16 delay in ms, u16 beam time per length (scope_dl's bright, 1/16), then 10 bytes a
+ * shape: u8 0 a line, 1 an ellipse, u8 the ellipse's octants, i16 x 4 in 1/8192 picture units (a
+ * line's ends x1 y1 x2 y2; an ellipse's centre and half axes). A frame with a shape missing is
+ * left out. The sender may change between the two at any time.
  * "SVU?" is answered with "SVU!" when the scene is open, else "SVU-" (the Mac finds the clock
  * with a broadcast). "SVU." ends the stream. While frames come, a line of text with the
  * statistics goes back once a second.
@@ -17,6 +23,8 @@
  * While it plays, the buffer lives in memory others don't need then: the display lists
  * (beam.c) and the C64's RAM (SID TUNES). So nothing may draw a list: ask video_playing().
  * The gamepad is off too: it shares the radio.
+ * Shapes are drawn into a list by the main loop when video_show() says so, and only use the C64's
+ * RAM. The gamepad sleeps then too: its search for the pad would delay the frames by a second.
  */
 #pragma once
 
@@ -37,8 +45,10 @@ void video_leave(void);
 /* Main loop, every 20 ms in the scene: starts and stops the video. visible: false while the
  * menu is open. True once when a stream has ended (the scene goes back to the one before) */
 bool video_update(bool visible);
-/* Often while it plays: hands the next frame to the output when its time has come */
-void video_show(void);
+/* Often while it plays: hands the next frame to the output when its time has come. True: shapes,
+ * to be drawn now with video_shapes_draw() and published */
+bool video_show(void);
+void video_shapes_draw(struct scope_dl *dl);
 bool video_playing(void);
 /* The scene without a stream: what to do */
 void video_draw(struct scope_dl *dl);

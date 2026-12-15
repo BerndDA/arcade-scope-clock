@@ -19,8 +19,8 @@ A clock drawn on an oscilloscope (XY mode) or a DG7-32 CRT by an analog circle g
 | `firmware/scope-video/` | experiment: a separate Pico firmware that plays video as filled rings (Z blanked in 62.5 ns steps), fed over USB or Wi-Fi by `tools/play.js`, which also feeds the controller's VIDEO scene (VICE does that itself); `simulator/video.html` shows it on the Mac | [README](firmware/scope-video/README.md) |
 | `firmware/esp32-xy-game/`, `firmware/esp32-z-test/`, `firmware/odroid-go-gamepad/` | ESP32, PlatformIO + Arduino | each README |
 | `simulator/` | browser display simulator, games, SID player (WASM); `pico.html`: the controller's picture and sound over USB | plain scripts in `js/`, no build step; `node simulator/tools/sid-check.js`; `make viewer` in the controller |
-| `simulator/tools/orbit-game/` | experiment, offline: an original C64 game (Giana Sisters) played in VICE and drawn as lines and circles for the clock | [README](simulator/tools/orbit-game/README.md); game data and pictures stay in `build/orbit-game` |
-| `vice/` | submodule: our fork of the C64 emulator VICE, branch `sid-bridge` (its SID engine for the SID bridge, and its picture to the clock's VIDEO scene) | built by `make vice` in `firmware/sid-bridge` from a copy; don't run its autogen/configure in the submodule |
+| `simulator/tools/orbit-game/` | an original C64 game (Giana Sisters) played in VICE, drawn as lines and circles on the clock (`make vice-game` in `firmware/sid-bridge`); here its shapes offline: stills, film. The rules are in VICE's `src/video/scopegame.c` | [README](simulator/tools/orbit-game/README.md); game data and pictures stay in `build/orbit-game` |
+| `vice/` | submodule: our fork of the C64 emulator VICE, branch `sid-bridge` (its SID engine for the SID bridge, and its picture or a game's shapes to the clock's VIDEO scene) | built by `make vice` in `firmware/sid-bridge` from a copy; don't run its autogen/configure in the submodule |
 | `docs/hm412/` | Hameg HM 412 front panel and setup pictures | [docs/hm412/README.md](docs/hm412/README.md) |
 
 ## Rules

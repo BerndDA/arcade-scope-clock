@@ -25,3 +25,6 @@ docs/datasheets/
 
 # Logo concepts (local only)
 case/logo/
+
+# C64 disk images (games, not ours to publish)
+*.d64

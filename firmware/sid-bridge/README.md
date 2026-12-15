@@ -14,7 +14,8 @@ make monitor               # its log every 5 s (PORT=/dev/cu.usbmodem... with mo
 make check                 # host test of the VICE link
 make vice                  # build VICE from the submodule, in build-vice/
 make vice-run ARGS=game.d64   # and start it with the bridge as its SID
-make vice-scope ARGS=game.d64 # its picture on the clock, over Wi-Fi (../controller/README.md#vice)
+make vice-scope ARGS=game.d64 # its picture on the clock, over Wi-Fi (../controller/README.md#vice); the SID too if the bridge is plugged in
+make vice-game ARGS=giana.d64 # the same, a game it knows as shapes (../controller/README.md#games-as-shapes)
 make midi FILE=song.mid    # play a MIDI file over Bluetooth (macOS)
 make fake                  # a pseudo-terminal in place of the bridge, to try VICE without hardware
 ```
@@ -53,7 +54,7 @@ The log (every 5 s): words seen, resets, events lost (the queue between the core
 
 ## VICE
 
-[../../vice](../../vice) is our fork of VICE as a submodule, with a SID engine "SID bridge" on its branch `sid-bridge`. It can also send its picture to the clock: [../controller](../controller/README.md#vice); both together: `make vice-run ARGS=-scopevideo`.
+[../../vice](../../vice) is our fork of VICE as a submodule, with a SID engine "SID bridge" on its branch `sid-bridge`. It can also send its picture to the clock: [../controller](../controller/README.md#vice); `make vice-scope` and `make vice-game` do both when the bridge is plugged in at the start, and play on the Mac when it isn't.
 
 ```sh
 git submodule update --init vice
@@ -68,7 +69,7 @@ VICE's menu is inside its window: F10 opens it (fn+F10 if the Mac's F keys are s
 **How it works:** VICE sends each register write with the CPU cycles since the one before, and the time every ms. The bridge plays a write 40 ms later at exactly its distance to the others, as VICE emulates in bursts. It corrects the drift between the two clocks by at most 1 µs per record. The protocol is in [src/vice_link.h](src/vice_link.h); VICE's side is `src/sid/sidbridge.c` and `src/arch/shared/hwsiddrv/sidbridge-unix-drv.c`.
 
 - **Pitch:** the frequencies are scaled from VICE's clock (PAL or NTSC) to the SIDKick's PHI2, as for the controller's tunes.
-- **Reading:** the SIDKick's bus is write-only. $D41B and $D41C come from a reSID that runs along in VICE with its output off; snapshots hold its state.
+- **Reading:** the SIDKick's bus is write-only. $D41B and $D41C come from a reSID that runs along in VICE with its output off; snapshots hold its state. A snapshot also brings back the SID engine it was saved with: after loading one made without the bridge, choose the bridge again in the menu.
 - **More than one SID:** the first plays on the bridge, the others in VICE as usual (40 ms earlier).
 - **Silence:** in VICE's monitor or paused, the bridge turns the volume down after 0.5 s. In warp mode nothing is sent. When VICE ends or the plug is pulled, the SID is cleared; the controller's chip model, if it sent one, comes back.
 - **Log:** the bridge's lines appear in VICE's log, and only when a write came late (a short stop of VICE does that) or was lost.
