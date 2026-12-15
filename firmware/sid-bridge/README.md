@@ -4,6 +4,8 @@ Until the SID board is there, a second Pico 2 W stands in for it: it takes the c
 
 It is also an external SID for the C64 emulator VICE, over its USB ([below](#vice)). That needs no controller, and no change of firmware: while VICE has the SID, what comes from J4 isn't played.
 
+And it plays MIDI over Bluetooth ([below](#midi-over-bluetooth)). One has the SID at a time: VICE first, then MIDI while it plays (and 3 s after), then J4.
+
 ```sh
 make build                 # build/sid_bridge.uf2 (the controller's env.sh: Pico SDK from the external drive)
 make flash                 # build and load; a running bridge is rebooted into BOOTSEL itself
@@ -12,6 +14,7 @@ make monitor               # its log every 5 s (PORT=/dev/cu.usbmodem... with mo
 make check                 # host test of the VICE link
 make vice                  # build VICE from the submodule, in build-vice/
 make vice-run ARGS=game.d64   # and start it with the bridge as its SID
+make midi FILE=song.mid    # play a MIDI file over Bluetooth (macOS)
 make fake                  # a pseudo-terminal in place of the bridge, to try VICE without hardware
 ```
 
@@ -59,7 +62,7 @@ make vice-run                                        # x64sc
 build-vice/src/vsid -directory $PWD/build-vice/data -sidengine 9 tune.sid
 ```
 
-In the menu: SID settings, SID Model, "6581 (SID bridge)" or "8580 (SID bridge)"; the SIDKick emulates the chip chosen. Options: `-sidengine 9`, `-sidbridgedev <port>`, `-sidbridgelatency <ms>` (15 to 200, 40 by default). VICE finds the port by its USB product name, "SID bridge", and never opens another; it can be plugged in while VICE runs. Close `make monitor` and any browser page on the port first: only one program can have it.
+VICE's menu is inside its window: F10 opens it (fn+F10 if the Mac's F keys are set to volume etc.), arrows and Return move in it. There: Machine settings, Model settings, SID settings, SID Model (in vsid: SID settings, SID Model), "6581 (SID bridge)" or "8580 (SID bridge)"; the SIDKick emulates the chip chosen. The port and the latency have no menu entry. Options: `-sidengine 9`, `-sidbridgedev <port>`, `-sidbridgelatency <ms>` (15 to 200, 40 by default). VICE finds the port by its USB product name, "SID bridge", and never opens another; it can be plugged in while VICE runs. Close `make monitor` and any browser page on the port first: only one program can have it.
 
 **How it works:** VICE sends each register write with the CPU cycles since the one before, and the time every ms. The bridge plays a write 40 ms later at exactly its distance to the others, as VICE emulates in bursts. It corrects the drift between the two clocks by at most 1 µs per record. The protocol is in [src/vice_link.h](src/vice_link.h); VICE's side is `src/sid/sidbridge.c` and `src/arch/shared/hwsiddrv/sidbridge-unix-drv.c`.
 
@@ -70,3 +73,17 @@ In the menu: SID settings, SID Model, "6581 (SID bridge)" or "8580 (SID bridge)"
 - **Log:** the bridge's lines appear in VICE's log, and only when a write came late (a short stop of VICE does that) or was lost.
 
 Measured (2026-12-16, on the Mac, through a USB hub): 100,000 writes/s arrive without loss; sample players need up to about 44,000. In `make fake`, the 9,983 writes of a tune outside the frequency registers (those are rescaled) are the same as in VICE's own register dump, in the same order.
+
+## MIDI over Bluetooth
+
+The bridge is a Bluetooth LE MIDI instrument named "SID bridge". It arranges what it gets for the SID's three voices: melody, harmony as arpeggios, bass with drums ([../common/midi](../common/midi/README.md)).
+
+- **From the Mac, the short way:** `make midi FILE=song.mid`, or several files with `build-host/midi_play *.mid`. It finds the bridge itself. The terminal needs the permission for Bluetooth once.
+- **From a music program on the Mac:** Audio MIDI Setup, Window, Show MIDI Studio, the Bluetooth button, Connect. Then "SID bridge" is a MIDI output.
+- **From an iPhone or iPad:** a MIDI file player that can connect to Bluetooth MIDI. Not in the system's Bluetooth settings: MIDI instruments don't show up there.
+
+One sender at a time; it can be found again once that one is gone. There is no pairing, so anybody near can play on it. Notes are heard about 70 ms after they are sent: fine for files, late for playing live.
+
+[src/midi_bt.c](src/midi_bt.c) is the radio's side (BTstack, in the background on core 0), [tools/midi_play.m](tools/midi_play.m) the Mac's player. The log has a line for MIDI: messages, how many were lost, and how many came after their time (a few do while a connection is set up).
+
+Measured (2026-12-16): two test songs from the Mac, every message arrived, none late while playing; VICE at 100,000 writes/s still without loss with the radio on.

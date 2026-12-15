@@ -6,6 +6,7 @@
 #   make check    host test of the VICE link (src/vice_link.c)
 #   make vice     VICE from the submodule (../../vice) with its SID bridge engine, in build-vice/
 #   make vice-run ARGS="game.d64"   and start it, with the bridge as its SID
+#   make midi FILE="song.mid"       play a MIDI file on the bridge over Bluetooth (macOS)
 ENV = . ../controller/env.sh
 SER ?=
 
@@ -26,6 +27,16 @@ check:
 	mkdir -p build-host
 	cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g -Isrc test/vice_link_test.c src/vice_link.c -o build-host/vice_link_test
 	build-host/vice_link_test
+
+FILE ?=
+midi: build-host/midi_play
+	build-host/midi_play "$(FILE)"
+
+MIDI = ../common/midi
+build-host/midi_play: tools/midi_play.m tools/midi_play.plist $(MIDI)/smf.c $(MIDI)/smf.h
+	mkdir -p build-host
+	clang -fobjc-arc -O2 -Wall -I$(MIDI) tools/midi_play.m $(MIDI)/smf.c -framework Foundation -framework CoreBluetooth \
+		-Wl,-sectcreate,__TEXT,__info_plist,tools/midi_play.plist -o $@
 
 # A pseudo-terminal in place of the bridge, to try VICE without hardware (test/fake_bridge.c)
 fake:
@@ -48,4 +59,4 @@ ARGS ?=
 vice-run:
 	build-vice/src/x64sc -directory $(CURDIR)/build-vice/data -sidengine 9 $(ARGS)
 
-.PHONY: build flash monitor clean check fake vice vice-run
+.PHONY: build flash monitor clean check fake midi vice vice-run

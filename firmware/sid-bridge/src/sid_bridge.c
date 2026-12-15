@@ -23,13 +23,19 @@
  * DAC mode) carry bit 15, and it plays the tunes for the SIDKick's PHI2.
  *
  * Over USB, the same port as the log, the C64 emulator VICE can take the SID
- * (vice_link.h). While it does, what comes from J4 isn't played.
+ * (vice_link.h). Over Bluetooth it is a MIDI instrument (midi_bt.h, the
+ * arranger in ../common/midi). One has the SID at a time: VICE first, then
+ * MIDI while it plays, then J4; what comes from the others isn't played.
  */
 #include <stdio.h>
 
 #include "hardware/gpio.h"
 #include "hardware/pio.h"
 #include "hardware/sync.h"
+#include "midi_ble.h"
+#include "midi_bt.h"
+#include "midi_sid.h"
+#include "pico/flash.h"
 #include "pico/multicore.h"
 #include "pico/stdio/driver.h"
 #include "pico/stdio_usb.h"
@@ -79,6 +85,8 @@ static void __not_in_flash_func(watch)(void)
 	const uint32_t rclk = 1u << PIN_RCLK, cs = 1u << PIN_CS;
 	uint32_t prev = gpio_get_all(), latched = 0;
 	bool res = false;   /* RES# low seen: the reset is queued once */
+
+	flash_safe_execute_core_init();   /* BTstack may write its flash page once, and core 1 has to stop for it */
 
 	for (;;) {
 		uint32_t g = gpio_get_all();
@@ -169,6 +177,50 @@ static bool vice(void)
 	return is;
 }
 
+/* ---------------------------------------------------------------- MIDI */
+
+#define MIDI_REST_US 3000000   /* silent for so long: J4 gets the SID back */
+
+static bool midi_active;
+
+static void midi_write(uint8_t reg, uint8_t val)
+{
+	if (midi_active) sid_bus_queue(time_us_32(), reg, val);
+}
+
+/* What came over Bluetooth, and the arranger's tick; true while it has the SID. The messages are
+ * followed all the time, so the instruments are right when it gets it back; a note takes it. */
+static bool midi(bool has_vice)
+{
+	static bool was_connected;
+	static uint32_t next, heard;
+	uint32_t now = time_us_32();
+	uint8_t st, d1, d2;
+
+	while (midi_bt_next(now, &st, &d1, &d2)) ms_midi(st, d1, d2);
+	bool connected = midi_bt_connected();
+	if (was_connected && !connected) ms_stop();
+	was_connected = connected;
+
+	if (has_vice) midi_active = false;
+	else if (!midi_active && !ms_idle()) {
+		sid_bus_flush();   /* also out of the controller's DAC mode */
+		midi_active = true;
+		ms_resume();
+	}
+	if ((int32_t)(now - next) > 50000) next = now;   /* held up: don't catch up in a rush */
+	while ((int32_t)(now - next) >= 0) {
+		ms_tick();
+		next += MS_TICK_US;
+	}
+	if (!ms_idle()) heard = now;
+	if (midi_active && now - heard > MIDI_REST_US) {
+		sid_bus_flush();
+		midi_active = false;
+	}
+	return midi_active;
+}
+
 /* To VICE's log, and only when there is something to say */
 static void vice_log(void)
 {
@@ -186,6 +238,7 @@ int main(void)
 {
 	stdio_init_all();
 	vl_init(&vice_ops, SID_CLOCK_HZ);
+	ms_init(midi_write, SID_CLOCK_HZ);
 	sid_bus_init();   /* PHI2 and the SIDKick's pins; all its registers 0 */
 
 	for (uint b = 0; b < 32; b++)   /* the free pins as inputs, for the edge counts */
@@ -205,15 +258,18 @@ int main(void)
 	sr595_program_init(pio, sm, (uint)pio_add_program(pio, &sr595_program), PIN_SER);
 	multicore_launch_core1(watch);
 
+	bool radio = midi_bt_init();   /* now that core 1 takes care of the bus */
+
 	uint32_t last = 0, sent = 0;
 	for (;;) {
 		bool has_vice = vice();
+		bool has_midi = midi(has_vice);
 		while (ev_head != ev_tail) {
 			uint32_t e = ev[ev_head % QSIZE];
 			__dmb();
 			ev_head++;
 			if (e != RESET) watch_model(e);
-			if (has_vice) continue;
+			if (has_vice || has_midi) continue;
 			if (e == RESET) {
 				sid_bus_flush();   /* every register 0, out of the DAC mode */
 				continue;
@@ -239,7 +295,12 @@ int main(void)
 			printf("  edges:");
 			for (int b = 0; b < 32; b++)
 				if (FREE_PINS >> b & 1) printf(" GP%d %lu", b, (unsigned long)edges[b]);
-			printf("\n");
+			uint32_t messages, full;
+			midi_bt_stats(&messages, &full);
+			printf("\n  MIDI: %s, %lu messages, %lu lost, %lu late (%lu us at the most)%s\n",
+			       !radio ? "no radio" : midi_bt_connected() ? "connected" : "waiting (Bluetooth)",
+			       (unsigned long)messages, (unsigned long)full, (unsigned long)mb_late,
+			       (unsigned long)mb_late_max, has_midi ? ", playing" : "");
 			last = now;
 		}
 	}
