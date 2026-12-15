@@ -437,13 +437,16 @@ static bool decode_frame(void)
 			dec_frames++;
 			hz = (uint32_t)info.hz;
 			kbps = info.bitrate_kbps;
-			/* Mono, then a compressor: loud and even, as the few levels want it */
+			/* Mono, then a compressor: loud and even, as the SID's few levels want it. The
+			 * SIDKick's 8-bit DAC needs no more than 2x: more pumps and lifts the stream's
+			 * own noise in quiet parts */
+			const float lo = opts.dac ? 0.45f : 0.05f;
 			for (int k = 0; k < n; k++) {
 				float x = info.channels == 2 ? ((float)pcm[2 * k] + (float)pcm[2 * k + 1]) * (0.5f / 32768.0f)
 				                             : (float)pcm[k] * (1.0f / 32768.0f);
 				float a = x < 0.0f ? -x : x;
 				env = a > env ? a : env * 0.99997f;   /* falls by half in about 0.5 s at 44.1 kHz */
-				if (env < 0.05f) env = 0.05f;
+				if (env < lo) env = lo;
 				float y = x * (0.9f / env);
 				mono[k] = y > 1.0f ? 1.0f : y < -1.0f ? -1.0f : y;
 			}
@@ -494,10 +497,16 @@ static void on_digi_stop(void)
 	printf("radio: off\n");
 }
 
+#ifdef SID_KICK
+#define DAC_OPT " [dac|sid]"
+#else
+#define DAC_OPT ""
+#endif
+
 static void list(void)
 {
 	for (int k = 0; k < NSTATIONS; k++) printf("  %d  %s%s\n", k + 1, stations[k].name, k == station ? "   (playing)" : "");
-	printf("@radio N [16|22|32] [s0|s1|s2] [6581|8580], @radio http://..., @radio off\n");
+	printf("@radio N [16|22|32|44] [s0|s1|s2] [6581|8580]" DAC_OPT ", @radio http://..., @radio off\n");
 	if (st != OFF) printf("radio: %s, %s\n", st_name[st], url);
 }
 

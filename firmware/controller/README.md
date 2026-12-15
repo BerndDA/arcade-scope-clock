@@ -37,7 +37,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@tz [TZ]` | show or set the time zone, a POSIX TZ string; Germany (`CET-1CEST,M3.5.0,M10.5.0/3`) by default |
 | `b` | show the pad's reports (again: hide them) |
 | `@forgetpad` | forget the paired pad and search again |
-| `@digi [6581\|8580] [16\|22\|32] [s0\|s1\|s2] [dac\|sid]` | a sampled test clip on the SID (below; `dac`/`sid` only with a SIDKick: `SID=BRIDGE` or `make sidkick`); again: stop |
+| `@digi [6581\|8580] [16\|22\|32\|44] [s0\|s1\|s2] [dac\|sid]` | a sampled test clip on the SID (below; `dac`/`sid` only with a SIDKick: `SID=BRIDGE` or `make sidkick`); again: stop |
 | `@radio`, `@radio N [options]`, `@radio http://...`, `@radio off` | web radio on the SID (below): the stations, play one, stop |
 | `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
 | `@cal`, `@cal reset` | calibrating the circle generator ([below](#calibrating-the-circle-generator)): arrows up/down choose SIZE, Y/X, PHASE or SETTLE, left/right change it; `@cal` again: the test pattern |
@@ -185,7 +185,7 @@ The SIDKick has no level shifters, so its pins are the RP2350's: the Pico's 3.3 
 **Its commands:** the SIDKick has no documentation of its bus commands; they are in its source, [Source/SKpico.c](https://github.com/frntc/SIDKick-pico/blob/main/Source/SKpico.c) (it says v0.22; the tags `SKpico_v0.30` and `SKpico_v0.31b` hold the same file, so the source of those releases isn't published, and the commands are the same in all of them). All are writes, so R/W stays on GND. The firmware sends two kinds, marked `SID_BUS_CMD` so that a tune can't:
 
 - **The chip** ([src/sid_bus.c](src/sid_bus.c) `sid_bus_model`): $FF to $D41F opens the config mode, $00 to $D41E points at config byte 0 (the first SID's type), $00 (6581) or $01 (8580) to $D41D, then $FE to $D41D applies it. Not $FF: that would also write the SIDKick's flash, so its own saved setting stays and the clock sets its chip at every start. Sent when the chip changes (the menu, a tune with AUTO, `@digi 8580`); the queued writes wait 10 ms after it (a guess: the source doesn't say how long applying takes).
-- **The DAC mode** (`@digi` and the radio by default; `sid` for the SID's digis): $FC to $D41F, then each write to $D418 is an unsigned 8-bit sample, held until the next; the SIDKick's SID emulation is off meanwhile. $FA to $D41F ends it; every flush of the bus sends that. The same encoder as the SID's digis, with 256 even levels as its table, so the noise shaping (`s0`–`s2`) works as there. 8 bits instead of a 4-bit volume: about 24 dB less noise, no level table to get right. The viewer, whose SID has no DAC mode, gets the SID's digis meanwhile.
+- **The DAC mode** (`@digi` and the radio by default; `sid` for the SID's digis): $FC to $D41F, then each write to $D418 is an unsigned 8-bit sample, held until the next; the SIDKick's SID emulation is off meanwhile. $FA to $D41F ends it; every flush of the bus sends that. The same encoder as the SID's digis, with 256 even levels as its table, so the noise shaping (`s0`–`s2`) works as there. 8 bits instead of a 4-bit volume: about 24 dB less noise, no level table to get right. Its defaults, by ear on the radio: 44.1 kHz and no noise shaping (`44 s0`); the differences to 32 kHz and to `s1`/`s2` were hard to hear. The viewer, whose SID has no DAC mode, gets the SID's digis meanwhile (a second encoder, which runs only while a viewer is connected).
 
 **Testing the wiring:** `@sidtest` ([src/sidtest.c](src/sidtest.c), 14 s, not in SID TUNES or WEB RADIO) names each step on the console as it plays:
 
@@ -201,9 +201,9 @@ Nothing at all: power, PHI2, CS#, R/W, or D0 (the gate bit in every note). Only 
 
 The first step towards web radio: the SID plays sampled sound, one write to `$D418` per sample ([../common/sound/digi.c](../common/sound/README.md#sampled-sound-digis)). `@digi` plays a 15 s test clip from the flash: speech, plucked chords, a sine sweep from 100 Hz to 7.5 kHz. `@digi` again stops it; so does entering SID TUNES, which has the SID. The clock's sounds wait meanwhile.
 
-- **Rate:** 32 kHz by default, 16 or 22 (22.05) kHz to compare. The clip is 16 kHz, interpolated up. At 32 kHz the second-order noise shaping has room above speech: about 12 dB less noise below 4 kHz than at 16 kHz (the host check in `common/sound`). Each write is an interrupt of about 6 us on core 0: some 20 % of it at 32 kHz.
+- **Rate:** 32 kHz by default (44.1 kHz in the SIDKick's DAC mode), 16, 22 (22.05), 32 or 44 (44.1) kHz to compare; 44 is the radio's MP3 rate, so the radio needs no resampling there (no aliasing, none of the linear interpolation's treble loss), at about 30 % of core 0 for the writes. The clip is 16 kHz, interpolated up. At 32 kHz the second-order noise shaping has room above speech: about 12 dB less noise below 4 kHz than at 16 kHz (the host check in `common/sound`). Each write is an interrupt of about 6 us on core 0: some 20 % of it at 32 kHz.
 - **Table:** `6581` or `8580`, the level tables measured on the simulator's SID model; by default the menu's SID CHIP. Pick the one the viewer's chip menu shows: they are right for the viewer, not for a real chip yet (each gets its own, measured once the SID board is there).
-- **Noise shaping:** `s0` none, `s1` first order, `s2` second (default; `s1` at 16 kHz).
+- **Noise shaping:** `s0` none, `s1` first order, `s2` second (default on the SID; `s1` at 16 kHz; on the SIDKick's DAC `s0`).
 - **DAC:** only on the SIDKick (`make sidkick`): its 8-bit DAC mode instead of the SID ([above](#without-the-sid-board-a-sidkick-pico)), the default there, for `@digi`, `@radio` and the WEB RADIO scene: it sounds far better. `sid` plays on its SID instead, to compare (`@radio 3 sid`).
 
 `make clip` makes the clip again ([tools/make_clip.py](tools/make_clip.py): macOS `say`, the chords and the sweep, at 16 kHz, 16-bit); `make flash` takes it into the firmware.
@@ -216,7 +216,7 @@ The first step towards web radio: the SID plays sampled sound, one write to `$D4
 
 - **Network:** lwIP's raw TCP in the CYW43 driver's background context, HTTP/1.0, redirects followed (the stations' short addresses send on to their stream servers, with a session key: keep the short ones). After a lost connection it connects again in 3 s.
 - **Buffer:** 64 KB, 4 s at 128 kbit/s: the C64 emulator's RAM, idle while the radio plays. TCP data is acknowledged only while the ring has room for a whole window more, so the station sends no faster than the ring empties. Playback starts at 1 s of stream; when it runs dry the SID is silent until 1 s is back.
-- **Sound:** [minimp3](third_party/minimp3/README.md) decodes a frame at a time in the main loop, mixed to mono, through a compressor (instant attack, about 0.5 s release: loud and even, as the few levels want it), resampled to the write rate (linear), then the digi encoder as for `@digi`.
+- **Sound:** [minimp3](third_party/minimp3/README.md) decodes a frame at a time in the main loop, mixed to mono, through a compressor (instant attack, about 0.5 s release: loud and even, as the SID's few levels want it, up to 18 times; on the SIDKick's 8-bit DAC at most 2 times, as more pumps and lifts the stream's own noise), resampled to the write rate (linear), then the digi encoder as for `@digi`.
 - **Song:** the stream's ICY metadata (`icy-metaint`): taken out before the ring, `StreamTitle` as the title (Latin-1 made UTF-8), and a `radio: now ...` line in the log when it changes.
 - **Status:** every 10 s a line: the state, the bitrate, the buffer, how much of core 0 the decoding takes, underruns.
 

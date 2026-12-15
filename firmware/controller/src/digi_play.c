@@ -68,7 +68,7 @@ void digi_stop(void)
 bool digi_opts_parse(struct digi_opts *o, const char *args)
 {
 	char buf[48];
-	int khz = 32, order = -1;
+	int khz = -1, order = -1;
 
 	o->chip = settings.sid8580 ? &digi_sim8580 : &digi_sim6581;
 #ifdef SID_KICK
@@ -82,15 +82,18 @@ bool digi_opts_parse(struct digi_opts *o, const char *args)
 		if (!strcmp(t, "6581")) o->chip = &digi_sim6581;
 		else if (!strcmp(t, "8580")) o->chip = &digi_sim8580;
 		else if (t[0] == 's' && t[1] >= '0' && t[1] <= '2' && !t[2]) order = t[1] - '0';
-		else if (!strcmp(t, "16") || !strcmp(t, "22") || !strcmp(t, "32")) khz = atoi(t);
+		else if (!strcmp(t, "16") || !strcmp(t, "22") || !strcmp(t, "32") || !strcmp(t, "44")) khz = atoi(t);
 #ifdef SID_KICK
 		else if (!strcmp(t, "dac")) o->dac = true;
 		else if (!strcmp(t, "sid")) o->dac = false;
 #endif
 		else return false;
 	}
-	o->order = order >= 0 ? order : khz == 16 ? 1 : 2;
-	o->rate = khz == 22 ? 22050 : (uint32_t)khz * 1000;
+	/* The defaults, by ear: the SID's 16 levels at 32 kHz with second-order noise shaping;
+	 * the SIDKick's 8-bit DAC at 44.1 kHz (the MP3's rate) without, as its noise is low already */
+	if (khz < 0) khz = o->dac ? 44 : 32;
+	o->order = order >= 0 ? order : o->dac ? 0 : khz == 16 ? 1 : 2;
+	o->rate = khz == 22 ? 22050 : khz == 44 ? 44100 : (uint32_t)khz * 1000;   /* 44: the MP3's own rate, no resampling */
 	return true;
 }
 
@@ -186,7 +189,7 @@ void digi_update(void)
 		float x = s0 + (s1 - s0) * phase;
 		if (dac) {
 			bus(0x18, digi_next(&enc, x));
-			view(0x18, digi_next(&venc, x));
+			if (viewer_on()) view(0x18, digi_next(&venc, x));   /* the viewer's SID: no DAC mode */
 		} else {
 			write(0x18, digi_next(&enc, x));
 		}
@@ -223,9 +226,9 @@ void digi_command(const char *args)
 	}
 	if (!digi_opts_parse(&o, args)) {
 #ifdef SID_KICK
-		printf("digi: [6581|8580] [16|22|32] [s0|s1|s2] [dac|sid]\n");
+		printf("digi: [6581|8580] [16|22|32|44] [s0|s1|s2] [dac|sid]\n");
 #else
-		printf("digi: [6581|8580] [16|22|32] [s0|s1|s2]\n");
+		printf("digi: [6581|8580] [16|22|32|44] [s0|s1|s2]\n");
 #endif
 		return;
 	}
