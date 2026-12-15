@@ -1,6 +1,6 @@
 /*
  * Video output, see vbeam.h. Built like the controller's beam.c: "orbit"
- * (SM0) puts out a byte per step on GP2..GP8, here at 8 MHz; "dac_spi" (SM1)
+ * (SM0) puts out a byte per step on GP2..GP8, here at 16 MHz; "dac_spi" (SM1)
  * sends the DAC words after each LDAC pulse. Two DMA channels per state
  * machine, chained into a ring over two blocks of VB_CHUNK orbits; core 1
  * refills a block when both streams are done with it.
@@ -37,7 +37,7 @@ enum { PIN_SIN = 1 << 0, PIN_COS = 1 << 1, PIN_SYNC = 1 << 2, PIN_LDAC = 1 << 3,
 #define VB_CHUNK   32                  /* orbits per DMA block: 1 ms */
 #define PIN_WORDS  (VB_STEPS / 4)      /* a byte per step */
 #define SPI_WORDS  4
-#define BLANK_PHASE (VB_STEPS * 3 / 4) /* octant 0 starts three quarters in (the controller's 48 of 64) */
+#define BLANK_PHASE (VB_STEPS * 3 / 4) /* octant 0 starts three quarters in (the controller's 48 of 64), + the calibration */
 #define SIZE_FULL  0.96f               /* SCOPE_SIZE_FULL */
 
 static PIO const pio = pio0;
@@ -46,6 +46,8 @@ static uint32_t spi_buf[2][VB_CHUNK * SPI_WORDS];
 static int ch_pin[2], ch_spi[2];
 static volatile uint8_t done[2];
 static uint32_t base_w[PIN_WORDS];
+static int phase_w = BLANK_PHASE / 4;  /* in words of four steps: 0.25 us */
+static float cal_x = 1.0f, cal_y = 1.0f;
 
 /* BLANK (bit 4 of each byte) for a nibble of four steps */
 static const uint32_t spread[16] = {
@@ -122,8 +124,8 @@ static void __not_in_flash_func(slot_spi)(const struct slot *s, uint32_t *spi)
 	uint16_t sx = 0, sy = 0;
 	if (s->f) {
 		float r = s->f->r * ((float)s->ring + 0.5f) / (float)s->f->rings;
-		sx = size_code(r * s->f->gx);
-		sy = size_code(r * s->f->gy);
+		sx = size_code(r * s->f->gx * cal_x);
+		sy = size_code(r * s->f->gy * cal_y);
 	}
 	spi[0] = spi_word(true, true, 18, 1u << 16 | sx);    /* DAC8812 A: X */
 	spi[1] = spi_word(false, true, 18, 2u << 16 | sy);   /* DAC8812 B: Y */
@@ -138,10 +140,19 @@ static void __not_in_flash_func(slot_pins)(const struct slot *s, uint32_t *pins)
 		memcpy(pins, base_w, sizeof base_w);
 		return;
 	}
-	const uint8_t *b = s->f->bits[s->ring];
-	/* Step k of the ring is lit at output step k + BLANK_PHASE: word w holds steps 4w .. 4w + 3 */
+	if (s->f->steps == VB_STEPS / 2) {   /* each step twice: a word is two of the ring's bits */
+		const uint8_t *h = s->f->bits + s->ring * (VB_RING_BYTES / 2);
+		static const uint8_t twice[4] = {0, 3, 12, 15};
+		for (int w = 0; w < PIN_WORDS; w++) {
+			int n = (w - phase_w) & (PIN_WORDS - 1);
+			pins[w] = base_w[w] | spread[twice[h[n >> 2] >> ((n & 3) * 2) & 3]];
+		}
+		return;
+	}
+	const uint8_t *b = s->f->bits + s->ring * VB_RING_BYTES;
+	/* Step k of the ring is lit at output step k + 4 phase_w: word w holds steps 4w .. 4w + 3 */
 	for (int w = 0; w < PIN_WORDS; w++) {
-		int n = (w - BLANK_PHASE / 4) & (PIN_WORDS - 1);   /* the ring's nibble */
+		int n = (w - phase_w) & (PIN_WORDS - 1);   /* the ring's nibble */
 		pins[w] = base_w[w] | spread[b[n >> 1] >> ((n & 1) * 4) & 15];
 	}
 }
@@ -207,7 +218,7 @@ static void core1_main(void)
 {
 	float sys = (float)clock_get_hz(clk_sys);
 
-	/* The fixed signals of a step, as the controller's at four times the rate: the square
+	/* The fixed signals of a step, as the controller's at eight times the rate: the square
 	 * waves 90 degrees apart (cosine leads), SYNC for the first 2 us, LDAC low for the first 1 us */
 	for (int s = 0; s < VB_STEPS; s++) {
 		uint8_t p = 0;
@@ -234,7 +245,7 @@ static void core1_main(void)
 	pio_sm_claim(pio, SPI_SM);
 	uint off_orbit = pio_add_program(pio, &orbit_program);
 	uint off_spi = pio_add_program(pio, &dac_spi_program);
-	orbit_program_init(pio, ORBIT_SM, off_orbit, PIN_ORBIT_BASE, sys / 8e6f);        /* 8 MHz: 125 ns per step */
+	orbit_program_init(pio, ORBIT_SM, off_orbit, PIN_ORBIT_BASE, sys / 16e6f);       /* 16 MHz: 62.5 ns per step */
 	dac_spi_program_init(pio, SPI_SM, off_spi, PIN_CS_POS, PIN_SCK, PIN_MOSI, 8.0f);  /* 160 MHz / 8: SCK 10 MHz */
 
 	for (int b = 0; b < 2; b++) {
@@ -256,8 +267,12 @@ static void core1_main(void)
 	for (;;) __wfe();   /* the DMA interrupt refills */
 }
 
-void vbeam_start(void)
+void vbeam_start(int phase, float yx)
 {
+	phase_w = (BLANK_PHASE / 4 + 2 * phase) & (PIN_WORDS - 1);
+	/* The larger axis stays at full size, as the controller's calib_cfg */
+	cal_x = yx > 1.0f ? 1.0f / yx : 1.0f;
+	cal_y = yx < 1.0f ? yx : 1.0f;
 	multicore_launch_core1(core1_main);
 	while (!running) tight_loop_contents();
 }

@@ -5,14 +5,16 @@
  * make flash in ../controller brings the clock back.
  *
  * A frame over USB (CDC, little endian):
- *   "SCV1", u16 rings (1..256), u16 0, f32 r, f32 gx, f32 gy, then rings x 32
- *   bytes (vbeam.h: bit k of a ring = step k from octant 0's start).
+ *   "SCV1", u16 rings (1..256), u16 steps (512, or 256: 0 too), f32 r, f32 gx,
+ *   f32 gy, then rings x steps / 8 bytes (vbeam.h: bit k of a ring = step k from octant 0's start).
  * Until the first one arrives: a test frame, a polar checkerboard.
  */
 #include <stdio.h>
 #include <string.h>
 
+#include "../../controller/src/settings.h"
 #include "hardware/clocks.h"
+#include "hardware/flash.h"
 #include "pico/stdlib.h"
 #include "tusb.h"
 #include "vbeam.h"
@@ -24,13 +26,37 @@ static void test_frame(void)
 	struct vframe *f = vbeam_frame_begin();
 
 	f->rings = 128;
+	f->steps = VB_STEPS;
 	f->r = 0.9f;
 	f->gx = f->gy = 1.0f;
 	memset(f->bits, 0, sizeof f->bits);
 	for (int i = 0; i < f->rings; i++)
 		for (int k = 0; k < VB_STEPS; k++)
-			if (((i / 16) + (k / 16)) & 1) f->bits[i][k / 8] |= (uint8_t)(1u << (k % 8));
+			if (((i / 16) + (k / (VB_STEPS / 16))) & 1) f->bits[i * VB_RING_BYTES + k / 8] |= (uint8_t)(1u << (k % 8));
 	vbeam_frame_publish(f);
+}
+
+/* The clock's calibration of the circle generator (@cal), from its settings in flash: read only.
+ * Layout as ../controller/src/settings.c: magic, version, struct settings, FNV-1a checksum. */
+#define CLOCK_SETTINGS (XIP_BASE + PICO_FLASH_SIZE_BYTES - 4 * FLASH_SECTOR_SIZE)
+#define CLOCK_MAGIC    0x53434C4Bu
+#define CLOCK_VERSION  9
+
+static bool clock_cal(int *phase, float *yx)
+{
+	const uint8_t *p = (const uint8_t *)CLOCK_SETTINGS;
+	struct settings s;
+	uint32_t magic, version, check, h = 2166136261u;
+
+	memcpy(&magic, p, 4);
+	memcpy(&version, p + 4, 4);
+	memcpy(&s, p + 8, sizeof s);
+	memcpy(&check, p + ((8 + sizeof s + 3) & ~3u), 4);
+	for (size_t i = 0; i < sizeof s; i++) h = (h ^ p[8 + i]) * 16777619u;
+	if (magic != CLOCK_MAGIC || version != CLOCK_VERSION || check != h) return false;
+	*phase = s.cal_phase;
+	*yx = 1.0f + (float)s.cal_yx / 1000.0f;
+	return true;
 }
 
 static float f32(const uint8_t *p)
@@ -42,9 +68,12 @@ static float f32(const uint8_t *p)
 
 int main(void)
 {
-	set_sys_clock_khz(160000, true);   /* 8 MHz steps: an even divider */
+	set_sys_clock_khz(160000, true);   /* 16 MHz steps: an even divider */
 	stdio_init_all();
-	vbeam_start();
+	int phase = 0;
+	float yx = 1.0f;
+	bool cal = clock_cal(&phase, &yx);
+	vbeam_start(phase, yx);
 	test_frame();
 
 	static uint8_t head[HEAD];
@@ -53,6 +82,7 @@ int main(void)
 	uint32_t need = 0, got = 0, frames = 0, bad = 0;
 	uint32_t stat_t = to_ms_since_boot(get_absolute_time());
 
+	bool cal_told = false;
 	for (;;) {
 		uint8_t buf[512];
 		uint32_t n = tud_cdc_connected() && tud_cdc_available() ? tud_cdc_read(buf, sizeof buf) : 0;
@@ -65,24 +95,26 @@ int main(void)
 					continue;
 				}
 				if (hn == HEAD) {
-					int rings = head[4] | head[5] << 8;
-					if (rings < 1 || rings > VB_MAX_RINGS) {
+					int rings = head[4] | head[5] << 8, steps = head[6] | head[7] << 8;
+					if (!steps) steps = VB_STEPS / 2;
+					if (rings < 1 || rings > VB_MAX_RINGS || (steps != VB_STEPS && steps != VB_STEPS / 2)) {
 						bad++;
 						hn = 0;
 						continue;
 					}
 					f = vbeam_frame_begin();
 					f->rings = rings;
+					f->steps = steps;
 					f->r = f32(head + 8);
 					f->gx = f32(head + 12);
 					f->gy = f32(head + 16);
-					need = (uint32_t)rings * VB_RING_BYTES;
+					need = (uint32_t)(rings * steps / 8);
 					got = 0;
 				}
 				continue;
 			}
 			uint32_t take = n - i < need - got ? n - i : need - got;
-			memcpy((uint8_t *)f->bits + got, buf + i, take);
+			memcpy(f->bits + got, buf + i, take);
 			got += take;
 			i += take;
 			if (got == need) {
@@ -100,6 +132,11 @@ int main(void)
 				printf("scope-video: %lu frames in, %lu shown, %lu sweeps, %lu bad headers; slowest refill %lu us, %lu late\n",
 				       (unsigned long)frames, (unsigned long)st.frames, (unsigned long)st.sweeps, (unsigned long)bad,
 				       (unsigned long)st.fill_us, (unsigned long)st.late);
+			if (tud_cdc_connected() && !cal_told) {
+				printf("scope-video: calibration %s: phase %+d (0.5 us), Y/X %+.1f %%\n",
+				       cal ? "from the clock's settings" : "not found, defaults", phase, (double)(yx - 1.0f) * 100.0);
+				cal_told = true;
+			}
 			stat_t = now;
 		}
 		if (!n) tight_loop_contents();

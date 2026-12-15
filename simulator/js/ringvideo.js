@@ -11,14 +11,23 @@
 // Brightness: a ring of radius r is lit as long as the outer one but is shorter, so it would glow
 // brighter by R / r; each ring's light is scaled by r / R before dithering (the inner rings light
 // fewer of their steps). Dithering: error diffusion along the ring (on into the next one: the beam
-// goes round) and outwards to the next ring at the same angle.
+// goes round) and outwards to the next ring at the same angle. The error starts at random values (zeros leave a dark hole
+// in the middle) and the threshold gets some noise, both new in every frame: the dots change places,
+// and the eye averages several frames into a smoother grey.
 (function (root) {
   'use strict';
 
-  // o: rings, steps (256), px (the picture's side), gamma (1.6), bw, invert
+  // o: rings, steps (256), px (the picture's side), gamma (1.6), bw, invert,
+  // noise (0.5: the threshold's, peak to peak; 0: none)
   function makeEncoder(o) {
     const RINGS = o.rings, STEPS = o.steps || 256, PX = o.px;
     const GAMMA = o.gamma === undefined ? 1.6 : o.gamma;
+    const NOISE = o.bw ? 0 : o.noise === undefined ? 0.5 : o.noise;
+    let seed = 1;
+    const rnd = () => {   // -0.5 .. 0.5, xorshift32
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+      return (seed >>> 0) / 4294967296 - 0.5;
+    };
     const samp = new Float32Array(RINGS * STEPS * 2);
     for (let i = 0; i < RINGS; i++) {
       const r = (i + 0.5) / RINGS;
@@ -40,7 +49,7 @@
     // img: PX x PX grey bytes; returns bits (the same array each time)
     function encode(img) {
       bits.fill(0);
-      errOut.fill(0);
+      for (let k = 0; k < STEPS; k++) errOut[k] = rnd();
       let run = 0;
       const rb = STEPS / 8;
       for (let i = 0; i < RINGS; i++) {
@@ -52,7 +61,7 @@
           const g = (img[y0 * PX + x0] * (1 - fx) + img[y0 * PX + x1] * fx) * (1 - fy) +
                     (img[y1 * PX + x0] * (1 - fx) + img[y1 * PX + x1] * fx) * fy;
           const v = lut[g | 0] * light + 0.6 * run + 0.4 * errOut[k];
-          const on = v >= 0.5;
+          const on = v >= 0.5 + NOISE * rnd();
           if (on) bits[i * rb + (k >> 3)] |= 1 << (k & 7);
           run = v - (on ? 1 : 0);
           errOut[k] = run;

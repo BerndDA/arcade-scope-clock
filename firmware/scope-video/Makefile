@@ -1,8 +1,24 @@
 # Scope video: a separate firmware for the controller that shows video from the Mac as filled rings.
 #   make build        compile: build/scope_video.uf2 (Pico SDK from ../controller/env.sh)
 #   make flash        compile and load (make flash in ../controller brings the clock back)
-#   make play V=clip.mp4    play a video (anything ffmpeg reads; V=life: Conway's game of life,
-#                     V=test: ffmpeg's test card); ARGS="--rings 160 --bw ..." see tools/play.js
+#   make ard          Das Erste live, on the scope and in a window on the Mac with sound
+#   make zdf          ZDF live, the same
+#   make play V=clip.mp4    a video on the scope only (anything ffmpeg reads, or a stream's URL);
+#                     V=life: Conway's game of life, V=test: ffmpeg's test card
+#
+# ARGS= adds options, to ard, zdf and play (all of them: tools/play.js):
+#   make play V=clip.mp4 ARGS=--mac             on the Mac too, with sound
+#   make play V=clip.mp4 ARGS="--mac --loop"    over and over
+#   make ard ARGS="--rings 192"       less flicker, less detail (default 256; 128: the least flicker)
+#   make ard ARGS="--steps 256"       coarser steps along the rings, for a slow Z input (default 512)
+#   make ard ARGS="--gamma 1.2"       dark greys brighter; 2.0: darker, more contrast (default 1.6)
+#   make ard ARGS="--fps 25"          25 pictures a second (default 50)
+#   make ard ARGS=--bw                black and white, no greys
+#   make ard ARGS=--invert            dark and light swapped
+#   make ard ARGS=--tube              the DG7-74A tube instead of a scope
+#   make ard ARGS="--r 0.8"           a smaller picture (default 0.95, the tube 1.25)
+#   make ard ARGS="--port /dev/cu.usbmodem312301"    the Pico's port, if the first one isn't it
+#   make ard ARGS="--rings 192 --gamma 1.2"          several together
 ENV = . ../controller/env.sh
 
 build:
@@ -16,7 +32,10 @@ ARGS ?=
 play:
 	node tools/play.js $(V) $(ARGS)
 
+ard zdf:
+	node tools/play.js $@ --mac $(ARGS)
+
 clean:
 	rm -rf build
 
-.PHONY: build flash play clean
+.PHONY: build flash play ard zdf clean
