@@ -47,7 +47,7 @@ static int ch_pin[2], ch_spi[2];
 static volatile uint8_t done[2];
 static uint32_t base_w[PIN_WORDS];
 static int phase_w = BLANK_PHASE / 4;  /* in words of four steps: 0.25 us */
-static float cal_x = 1.0f, cal_y = 1.0f;
+static float cal_x = 1.0f, cal_y = 1.0f, cal_pos = 1.0f;
 
 /* BLANK (bit 4 of each byte) for a nibble of four steps */
 static const uint32_t spread[16] = {
@@ -122,16 +122,23 @@ static uint32_t spi_word(bool wait, bool size_chip, int nbits, uint32_t data)
 static void __not_in_flash_func(slot_spi)(const struct slot *s, uint32_t *spi)
 {
 	uint16_t sx = 0, sy = 0;
-	if (s->f) {
+	uint16_t py = 2048;
+	if (s->f && s->f->lines) {
+		sx = size_code(s->f->w * cal_x);
+		sy = size_code(s->f->e * cal_y);
+		float y = s->f->h * (1.0f - (2.0f * (float)s->ring + 1.0f) / (float)s->f->rings) * cal_pos;
+		float v = 2047.5f * (1.0f - y) + 0.5f;   /* the summers invert the positions */
+		py = (uint16_t)(v < 0.0f ? 0.0f : v > 4095.0f ? 4095.0f : v);
+	} else if (s->f) {
 		float r = s->f->r * ((float)s->ring + 0.5f) / (float)s->f->rings;
 		sx = size_code(r * s->f->gx * cal_x);
 		sy = size_code(r * s->f->gy * cal_y);
 	}
 	spi[0] = spi_word(true, true, 18, 1u << 16 | sx);    /* DAC8812 A: X */
 	spi[1] = spi_word(false, true, 18, 2u << 16 | sy);   /* DAC8812 B: Y */
-	/* MCP4922: the centre, 2048 on both */
+	/* MCP4922: the centre, 2048; Y moves with lines */
 	spi[2] = spi_word(false, false, 16, 0u << 15 | 1u << 13 | 1u << 12 | 2048);
-	spi[3] = spi_word(false, false, 16, 1u << 15 | 1u << 13 | 1u << 12 | 2048);
+	spi[3] = spi_word(false, false, 16, 1u << 15 | 1u << 13 | 1u << 12 | py);
 }
 
 static void __not_in_flash_func(slot_pins)(const struct slot *s, uint32_t *pins)
@@ -267,12 +274,18 @@ static void core1_main(void)
 	for (;;) __wfe();   /* the DMA interrupt refills */
 }
 
-void vbeam_start(int phase, float yx)
+void vbeam_start(int phase, float yx, float size)
 {
 	phase_w = (BLANK_PHASE / 4 + 2 * phase) & (PIN_WORDS - 1);
 	/* The larger axis stays at full size, as the controller's calib_cfg */
 	cal_x = yx > 1.0f ? 1.0f / yx : 1.0f;
 	cal_y = yx < 1.0f ? yx : 1.0f;
+	if (size < 1.0f) {
+		cal_x *= size;
+		cal_y *= size;
+	} else {
+		cal_pos = 1.0f / size;
+	}
 	multicore_launch_core1(core1_main);
 	while (!running) tight_loop_contents();
 }

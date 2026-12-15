@@ -3,9 +3,16 @@
 // (512 steps each) and dithered to lit and dark steps, then sent to the Pico (scope-video firmware)
 // over USB. Node and ffmpeg only.
 //
-//   node tools/play.js <video | ard | zdf | life | test> [options]
+//   node tools/play.js <video | ard | zdf | life | test | grid> [options]
 //     video: a file or a stream's URL; ard, zdf: their live streams
-//     life: Conway's game of life, test: ffmpeg's test card (both from ffmpeg's generators)
+//     life: Conway's game of life, test: ffmpeg's test card, grid: lines, to set --phase
+//   --lines       the beam runs to and fro in lines, from top to bottom, instead of rings: a square
+//                 picture. Each of --rings' orbits gives two lines
+//   --wide        with --lines: the whole 16:9 picture
+//   --phase D     the beam ahead of its steps by D degrees of the orbit (default -3.4: the
+//                 owner's board and HM 412, with the clock's PHASE at 53). Wrong, lines show
+//                 a double image (rings: a turned picture). The left and right arrow keys change it
+//                 while it plays
 //   --rings N     rings per frame (default 256, the most): more is finer, and a field takes
 //                 N x 32 us (128: 4 ms, 256: 8 ms), so it flickers more
 //   --steps N     steps per ring: 512 (62.5 ns each, default) or 256
@@ -31,11 +38,14 @@ const { spawn, spawnSync } = require('child_process');
 const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : def; };
 const flag = name => args.includes(name);
-const src = args.find((a, i) => !a.startsWith('--') && !(i > 0 && ['--rings', '--steps', '--r', '--gamma', '--fps', '--port', '--preview', '--at'].includes(args[i - 1])));
+const src = args.find((a, i) => !a.startsWith('--') && !(i > 0 && ['--rings', '--steps', '--r', '--gamma', '--fps', '--port', '--phase', '--preview', '--at'].includes(args[i - 1])));
 const PREVIEW = opt('--preview', null), AT = parseFloat(opt('--at', '1'));
-if (!src) { console.error('usage: play.js <video | ard | zdf | life | test> [--rings N] [--r R] [--tube] [--bw] [--gamma G] [--invert] [--fps F] [--loop] [--mac] [--port P]'); process.exit(1); }
+if (!src) { console.error('usage: play.js <video | ard | zdf | life | test | grid> [--lines [--wide]] [--phase D] [--rings N] [--r R] [--tube] [--bw] [--gamma G] [--invert] [--fps F] [--loop] [--mac] [--port P]'); process.exit(1); }
 
-const STEPS = opt('--steps', '512') === '256' ? 256 : 512, PX = 512;
+const STEPS = opt('--steps', '512') === '256' ? 256 : 512;
+const LINES = flag('--lines'), WIDE = LINES && flag('--wide');
+const PY = 512, PX = WIDE ? 910 : PY;
+let phase = parseFloat(opt('--phase', '-3.4'));
 const RINGS = Math.max(1, Math.min(256, parseInt(opt('--rings', '256'), 10)));
 const TUBE = flag('--tube');
 const R = parseFloat(opt('--r', TUBE ? '1.25' : '0.95'));
@@ -62,12 +72,14 @@ rd.on('error', () => {});
 
 // ---------------------------------------------------------------- the video
 const input = src === 'life' ? ['-f', 'lavfi', '-i', `life=s=96x96:mold=10:r=25:ratio=0.1:death_color=black:life_color=white`]
-  : src === 'test' ? ['-f', 'lavfi', '-i', `testsrc2=s=${PX}x${PX}:r=${FPS}`]
+  : src === 'test' ? ['-f', 'lavfi', '-i', `testsrc2=s=${PX}x${PY}:r=${FPS}`]
+  : src === 'grid' ? ['-f', 'lavfi', '-i', `color=black:s=${PX}x${PY}:r=${FPS},format=gray,drawgrid=x=-4:y=-4:w=${(PX - 8) / 8 | 0}:h=${(PY - 8) / 8 | 0}:t=8:c=white`]
   : [...(flag('--loop') ? ['-stream_loop', '-1'] : []), '-i', LIVE[src] || src];
+const CROP = WIDE ? `crop='min(iw,ih*16/9)':'min(ih,iw*9/16)'` : `crop='min(iw,ih)':'min(iw,ih)'`;
 const TS0 = 10;
 const ff = spawn('ffmpeg', ['-loglevel', 'error', ...(PREVIEW ? [] : ['-re']), ...(MAC ? ['-readrate_initial_burst', '8'] : []), ...input, ...(PREVIEW ? ['-ss', String(AT), '-frames:v', '1'] : []),
-  '-vf', `fps=${FPS}${MAC ? ':start_time=0' : ''},crop='min(iw,ih)':'min(iw,ih)',scale=${PX}:${PX}:flags=area,format=gray`, '-f', 'rawvideo', '-',
-  ...(MAC ? [...(LIVE[src] || !['life', 'test'].includes(src) ? ['-c', 'copy'] : ['-c:v', 'mpeg2video', '-q:v', '3']), '-sn', '-dn', '-output_ts_offset', String(TS0), '-muxdelay', '0', '-muxpreload', '0', '-f', 'mpegts', 'pipe:3'] : [])],
+  '-vf', `fps=${FPS}${MAC ? ':start_time=0' : ''},${CROP},scale=${PX}:${PY}:flags=area,format=gray`, '-f', 'rawvideo', '-',
+  ...(MAC ? [...(LIVE[src] || !['life', 'test', 'grid'].includes(src) ? ['-c', 'copy'] : ['-c:v', 'mpeg2video', '-q:v', '3']), '-sn', '-dn', '-output_ts_offset', String(TS0), '-muxdelay', '0', '-muxpreload', '0', '-f', 'mpegts', 'pipe:3'] : [])],
   { stdio: ['ignore', 'pipe', 'inherit', ...(MAC ? ['pipe'] : [])] });
 
 // --mac: the same download goes to ffplay. Its status line gives the time it is showing; the
@@ -91,19 +103,27 @@ if (MAC) {
     if (!(age < 0.5)) return;   // not started, or paused
     let p = null;
     while (queue.length && queue[0].t <= clock + age) { if (p) skipped++; p = queue.shift(); }
-    if (p) { late = clock + age - p.t; send(p.data); }
+    if (p) { late = clock + age - p.t; send(encode(p.img)); }
   }, 5);
 }
 
-const enc = require('../../../simulator/js/ringvideo.js').makeEncoder({ rings: RINGS, steps: STEPS, px: PX, gamma: GAMMA, bw: BW, invert: INVERT });
-const FRAME = PX * PX, HEAD = 20;
+const { makeEncoder, LINE_E } = require('../../../simulator/js/ringvideo.js');
+const enc = makeEncoder({ rings: RINGS, steps: STEPS, px: PX, py: PY, lines: LINES, phase, gamma: GAMMA, bw: BW, invert: INVERT });
+const FRAME = PX * PY, HEAD = 20;
 const pkt = Buffer.alloc(HEAD + RINGS * STEPS / 8);
-pkt.write('SCV1', 0, 'latin1');
+pkt.write(LINES ? 'SCL1' : 'SCV1', 0, 'latin1');
 pkt.writeUInt16LE(RINGS, 4);
 pkt.writeUInt16LE(STEPS, 6);
-pkt.writeFloatLE(R, 8);
-pkt.writeFloatLE(GX, 12);
-pkt.writeFloatLE(GY, 16);
+if (LINES) {   // half width, half height, an ellipse's half height
+  const h = (WIDE ? R * 9 / 16 : R) * GY;
+  pkt.writeFloatLE(R * GX, 8);
+  pkt.writeFloatLE(h, 12);
+  pkt.writeFloatLE(2 * LINE_E / RINGS * h, 16);
+} else {
+  pkt.writeFloatLE(R, 8);
+  pkt.writeFloatLE(GX, 12);
+  pkt.writeFloatLE(GY, 16);
+}
 function encode(img) {
   pkt.set(enc.encode(img), HEAD);
   return pkt;
@@ -113,7 +133,15 @@ function encode(img) {
 // about two rings for the spot and the eye. Beside it the source frame.
 function preview(img, file) {
   const W = 512, out = new Float32Array(W * W), B = Math.max(2, Math.round(W / RINGS));
-  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+  if (LINES) {   // where each lit step runs, in eight pieces
+    const a = W * W / RINGS / STEPS / 8;
+    for (let i = 0; i < RINGS; i++) for (let j = 0; j < STEPS * 8; j++) {
+      const k = j >> 3, phi = (j + 0.5) / STEPS / 8 * 2 * Math.PI;
+      if (!(pkt[HEAD + i * STEPS / 8 + (k >> 3)] >> (k & 7) & 1)) continue;
+      const x = (1 - Math.cos(phi)) / 2 * W, y = (i + 0.5 - LINE_E * Math.sin(phi)) / RINGS * W;
+      out[Math.max(0, Math.min(W - 1, y | 0)) * W + Math.min(W - 1, x | 0)] += a * Math.PI / 2;
+    }
+  } else for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
     const u = (x + 0.5) / W * 2 - 1, v = 1 - (y + 0.5) / W * 2, rho = Math.hypot(u, v);
     if (rho >= 1) continue;
     const i = Math.min(RINGS - 1, Math.floor(rho * RINGS));
@@ -130,7 +158,7 @@ function preview(img, file) {
       if (yy >= 0 && xx >= 0 && yy < W && xx < W) { s += out[yy * W + xx]; n++; }
     }
     pgm[y * 2 * W + x] = Math.min(255, Math.round(Math.pow(s / n, 1 / GAMMA) * 255));
-    const sx = Math.floor(x / W * PX), sy = Math.floor(y / W * PX);
+    const sx = Math.floor(x / W * PX), sy = Math.floor(y / W * PY);
     pgm[y * 2 * W + W + x] = img[sy * PX + sx];
   }
   fs.writeFileSync(file, Buffer.concat([Buffer.from(`P5 ${2 * W} ${W} 255\n`), pgm]));
@@ -149,10 +177,24 @@ ff.stdout.on('data', chunk => {
   while (buf.length >= FRAME) {
     const img = buf.subarray(0, FRAME);
     if (PREVIEW) { encode(img); preview(img, PREVIEW); process.exit(0); }
-    if (MAC) queue.push({ t: got++ / FPS, data: Buffer.from(encode(img)) }); else send(encode(img));
+    if (MAC) queue.push({ t: got++ / FPS, img: Buffer.from(img) }); else send(encode(img));
     buf = buf.subarray(FRAME);
   }
 });
 ff.on('exit', code => { console.log(`play: ffmpeg ended (${code}), ${sent} frames`); if (!MAC) setTimeout(() => process.exit(0), 300); });
-for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { ff.kill(); if (mac) mac.kill(); process.exit(0); });
-if (!PREVIEW) console.log(`play: ${src} to ${port}, ${RINGS} rings x ${STEPS} steps, r ${R}${TUBE ? ' (tube)' : ''}, ${BW ? 'black and white' : 'dithered'}; Ctrl+C stops`);
+const stop = () => { ff.kill(); if (mac) mac.kill(); process.exit(0); };
+for (const s of ['SIGINT', 'SIGTERM']) process.on(s, stop);
+// The arrow keys: the phase, 0.2 degrees a press
+if (!PREVIEW && process.stdin.isTTY) {
+  process.stdin.setRawMode(true);
+  process.stdin.on('data', d => {
+    for (const c of d.toString().match(/\x1b\[[A-D]|[\s\S]/g)) {
+      if (c === '\x03' || c === 'q') { process.stdin.setRawMode(false); stop(); }
+      if (c !== '\x1b[C' && c !== '\x1b[D') continue;
+      phase = Math.round((phase + (c === '\x1b[C' ? 0.2 : -0.2)) * 10) / 10;
+      enc.setPhase(phase);
+      console.log(`play: --phase ${phase}`);
+    }
+  });
+}
+if (!PREVIEW) console.log(`play: ${src} to ${port}, ${LINES ? `${2 * RINGS} lines` : `${RINGS} rings`} x ${LINES ? STEPS / 2 : STEPS} steps, r ${R}${TUBE ? ' (tube)' : ''}, ${BW ? 'black and white' : 'dithered'}; ${process.stdin.isTTY ? 'left/right: --phase, ' : ''}Ctrl+C stops`);

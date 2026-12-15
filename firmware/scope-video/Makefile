@@ -4,11 +4,16 @@
 #   make ard          Das Erste live, on the scope and in a window on the Mac with sound
 #   make zdf          ZDF live, the same
 #   make play V=clip.mp4    a video on the scope only (anything ffmpeg reads, or a stream's URL);
-#                     V=life: Conway's game of life, V=test: ffmpeg's test card
+#                     V=life: Conway's game of life, V=test: ffmpeg's test card,
+#                     V=grid: a grid, to set --phase
 #
 # ARGS= adds options, to ard, zdf and play (all of them: tools/play.js):
 #   make play V=clip.mp4 ARGS=--mac             on the Mac too, with sound
 #   make play V=clip.mp4 ARGS="--mac --loop"    over and over
+#   make ard ARGS=--lines             lines to and fro instead of rings: a square picture
+#   make ard ARGS="--lines --wide"    the whole 16:9 picture
+#   make play V=grid ARGS=--lines     a double image? left/right arrow keys until it's gone, then use
+#   make ard ARGS="--lines --phase -3.0"             the value it printed (default -3.4, set on the scope)
 #   make ard ARGS="--rings 192"       less flicker, less detail (default 256; 128: the least flicker)
 #   make ard ARGS="--steps 256"       coarser steps along the rings, for a slow Z input (default 512)
 #   make ard ARGS="--gamma 1.2"       dark greys brighter; 2.0: darker, more contrast (default 1.6)

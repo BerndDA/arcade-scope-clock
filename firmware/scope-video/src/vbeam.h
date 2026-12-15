@@ -20,12 +20,15 @@ struct vframe {
 	int steps;              /* per ring: VB_STEPS or half of it */
 	float r;                /* the outer ring's edge, picture units (±1 = ±2.5 V) */
 	float gx, gy;           /* picture units to the outputs: 1 on a scope, the tube's gains */
+	bool lines;             /* instead of rings: flat ellipses, the first at the top */
+	float w, h, e;          /* lines: the picture's half width and half height, an ellipse's half height */
 	uint8_t bits[VB_MAX_RINGS * VB_RING_BYTES];
 };
 
 /* phase: the blanking later by this many 0.5 us steps (5.6 degrees, the picture clockwise);
- * yx: the circles' height against their width. Both as the controller's @cal */
-void vbeam_start(int phase, float yx);
+ * yx: the circles' height against their width;
+ * size: the shapes against the positions. All as the controller's @cal */
+void vbeam_start(int phase, float yx, float size);
 /* Triple buffer as the controller's beam: fill the frame _begin gives, then _publish it.
  * It is shown from the start of the next sweep. */
 struct vframe *vbeam_frame_begin(void);

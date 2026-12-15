@@ -7,6 +7,7 @@
  * A frame over USB (CDC, little endian):
  *   "SCV1", u16 rings (1..256), u16 steps (512, or 256: 0 too), f32 r, f32 gx,
  *   f32 gy, then rings x steps / 8 bytes (vbeam.h: bit k of a ring = step k from octant 0's start).
+ *   "SCL1": lines instead of rings, the floats are w, h, e (vbeam.h).
  * Until the first one arrives: a test frame, a polar checkerboard.
  */
 #include <stdio.h>
@@ -25,6 +26,7 @@ static void test_frame(void)
 {
 	struct vframe *f = vbeam_frame_begin();
 
+	f->lines = false;
 	f->rings = 128;
 	f->steps = VB_STEPS;
 	f->r = 0.9f;
@@ -42,7 +44,7 @@ static void test_frame(void)
 #define CLOCK_MAGIC    0x53434C4Bu
 #define CLOCK_VERSION  9
 
-static bool clock_cal(int *phase, float *yx)
+static bool clock_cal(int *phase, float *yx, float *size)
 {
 	const uint8_t *p = (const uint8_t *)CLOCK_SETTINGS;
 	struct settings s;
@@ -56,6 +58,7 @@ static bool clock_cal(int *phase, float *yx)
 	if (magic != CLOCK_MAGIC || version != CLOCK_VERSION || check != h) return false;
 	*phase = s.cal_phase;
 	*yx = 1.0f + (float)s.cal_yx / 1000.0f;
+	*size = 1.0f + (float)s.cal_size / 1000.0f;
 	return true;
 }
 
@@ -71,9 +74,9 @@ int main(void)
 	set_sys_clock_khz(160000, true);   /* 16 MHz steps: an even divider */
 	stdio_init_all();
 	int phase = 0;
-	float yx = 1.0f;
-	bool cal = clock_cal(&phase, &yx);
-	vbeam_start(phase, yx);
+	float yx = 1.0f, size = 1.0f;
+	bool cal = clock_cal(&phase, &yx, &size);
+	vbeam_start(phase, yx, size);
 	test_frame();
 
 	static uint8_t head[HEAD];
@@ -89,7 +92,7 @@ int main(void)
 		for (uint32_t i = 0; i < n;) {
 			if (hn < HEAD) {   /* the header; "SCV1" first, so a lost byte finds its way back */
 				head[hn++] = buf[i++];
-				if (hn <= 4 && head[hn - 1] != "SCV1"[hn - 1]) {
+				if (hn <= 4 && head[hn - 1] != "SCV1"[hn - 1] && !(hn == 3 && head[2] == 'L')) {
 					hn = head[hn - 1] == 'S';
 					if (hn) head[0] = 'S';
 					continue;
@@ -108,6 +111,10 @@ int main(void)
 					f->r = f32(head + 8);
 					f->gx = f32(head + 12);
 					f->gy = f32(head + 16);
+					f->lines = head[2] == 'L';
+					f->w = f->r;
+					f->h = f->gx;
+					f->e = f->gy;
 					need = (uint32_t)(rings * steps / 8);
 					got = 0;
 				}
@@ -133,8 +140,8 @@ int main(void)
 				       (unsigned long)frames, (unsigned long)st.frames, (unsigned long)st.sweeps, (unsigned long)bad,
 				       (unsigned long)st.fill_us, (unsigned long)st.late);
 			if (tud_cdc_connected() && !cal_told) {
-				printf("scope-video: calibration %s: phase %+d (0.5 us), Y/X %+.1f %%\n",
-				       cal ? "from the clock's settings" : "not found, defaults", phase, (double)(yx - 1.0f) * 100.0);
+				printf("scope-video: calibration %s: phase %+d (0.5 us), Y/X %+.1f %%, size %+.1f %%\n",
+				       cal ? "from the clock's settings" : "not found, defaults", phase, (double)(yx - 1.0f) * 100.0, (double)(size - 1.0f) * 100.0);
 				cal_told = true;
 			}
 			stat_t = now;
