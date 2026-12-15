@@ -55,13 +55,14 @@ const fontChars = () => Array.from({ length: SW.font_count() }, (_, i) => String
 // on its scratch list and copies the new orbits into items, so several lists can be built at once.
 class DisplayList {
   constructor(ox = 0, oy = 0) { this.items = []; this.ox = ox; this.oy = oy; }
-  run(f, bright = 1) {
-    SW.dl_begin(this.ox, this.oy, bright);
+  // W: the module f draws with, if it isn't the picture code's (giana.js)
+  run(f, bright = 1, W = SW) {
+    W.dl_begin(this.ox, this.oy, bright);
     const T = typeof S !== 'undefined' && typeof TUBES !== 'undefined' ? TUBES[S.display] : null;
-    SW.dl_round(T ? SW.tube_r() : 0);   // a tube cuts the picture round
-    SW.dl_gain(T ? SW.tube_gain(T.gain, 0) : 1, T ? SW.tube_gain(T.gain, 1) : 1);   // and sizes it for its screen
+    W.dl_round(T ? SW.tube_r() : 0);   // a tube cuts the picture round
+    W.dl_gain(T ? SW.tube_gain(T.gain, 0) : 1, T ? SW.tube_gain(T.gain, 1) : 1);   // and sizes it for its screen
     f();
-    const n = SW.dl_count(), size = SW.dl_item_size(), v = new DataView(SW.memory.buffer, SW.dl_items(), n * size);
+    const n = W.dl_count(), size = W.dl_item_size(), v = new DataView(W.memory.buffer, W.dl_items(), n * size);
     for (let i = 0; i < n; i++) {
       const o = i * size, sx = v.getUint16(o, true), sy = v.getUint16(o + 2, true), px = v.getUint16(o + 4, true), py = v.getUint16(o + 6, true);
       this.items.push({ mux: v.getUint8(o + 8), sx, sy, px, py, mask: v.getUint8(o + 9), orbits: v.getUint8(o + 10),

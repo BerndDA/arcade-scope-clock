@@ -4,9 +4,11 @@
 C64 = ../../firmware/common/c64
 SCOPE = ../../firmware/common/scope
 SOUND = ../../firmware/common/sound
+GIANA = ../../firmware/common/giana
+VICE = ../../vice/vice/src
 EMCC = emcc -O2 --no-entry -sSTANDALONE_WASM -sALLOW_MEMORY_GROWTH=0 -sFILESYSTEM=0
 
-all: ../js/c64-wasm.js ../js/scope-wasm.js
+all: ../js/c64-wasm.js ../js/scope-wasm.js ../js/giana-wasm.js
 
 ../js/c64-wasm.js: c64-glue.c $(C64)/c64.c $(C64)/c64.h $(C64)/cpu6502.c $(C64)/cpu6502.h $(SOUND)/sid_driver.c $(SOUND)/sid_driver.h pack.cjs
 	$(EMCC) -DC64_RAW_SID -DC64_SID_IN -I$(C64) -I$(SOUND) c64-glue.c $(C64)/c64.c $(SOUND)/sid_driver.c -o c64.wasm \
@@ -20,7 +22,15 @@ all: ../js/c64-wasm.js ../js/scope-wasm.js
 	node pack.cjs scope.wasm $@ SCOPE_WASM "the firmware's picture code (firmware/common/scope)"
 	rm -f scope.wasm
 
+# Needs the VICE submodule, for the game's picture (git submodule update --init vice)
+GIANA_SRC = $(GIANA)/giana_boot.c $(GIANA)/giana_game.c $(VICE)/video/scopegame.c $(C64)/c64.c $(SCOPE)/dlist.c
+../js/giana-wasm.js: giana-glue.c $(GIANA_SRC) $(wildcard $(GIANA)/*.h) $(VICE)/scopegame.h $(C64)/c64.h $(C64)/cpu6502.c $(C64)/cpu6502.h $(SCOPE)/scope.h pack.cjs
+	$(EMCC) -DC64_RAW_SID -DC64_GAME -DC64_GAME_BOOT -I$(GIANA) -I$(VICE) -I$(C64) -I$(SCOPE) giana-glue.c $(GIANA_SRC) -o giana.wasm \
+		-sINITIAL_MEMORY=655360 -sSTACK_SIZE=65536
+	node pack.cjs giana.wasm $@ GIANA_WASM "GIANA SISTERS without the game: the C64 emulator, its start from a disk image, its picture (firmware/common/giana, VICE's video/scopegame.c, GPL 2 or later)"
+	rm -f giana.wasm
+
 clean:
-	rm -f *.wasm ../js/c64-wasm.js ../js/scope-wasm.js
+	rm -f *.wasm ../js/c64-wasm.js ../js/scope-wasm.js ../js/giana-wasm.js
 
 .PHONY: all clean

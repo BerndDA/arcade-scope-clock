@@ -1,6 +1,6 @@
 # Sprite-to-orbit
 
-An original C64 game, played by VICE, drawn like a vector arcade game: only the shapes that matter, as lines and circles for the circle generator. The Great Giana Sisters so far. To play it on the clock alone, without VICE: GIANA SISTERS in its menu ([how](../../../firmware/controller/README.md#giana-sisters)). From VICE: `make vice-game ARGS=game.d64` in [../../../firmware/sid-bridge](../../../firmware/sid-bridge), VIDEO in the clock's menu ([how](../../../firmware/controller/README.md#games-as-shapes)).
+An original C64 game, played by VICE, drawn like a vector arcade game: only the shapes that matter, as lines and circles for the circle generator. The Great Giana Sisters so far. To play it on the clock alone, without VICE: GIANA SISTERS in its menu ([how](../../../firmware/controller/README.md#giana-sisters)); in the browser: Giana Sisters in the [simulator](../../index.html), with your own disk image. From VICE: `make vice-game ARGS=game.d64` in [../../../firmware/sid-bridge](../../../firmware/sid-bridge), VIDEO in the clock's menu ([how](../../../firmware/controller/README.md#games-as-shapes)).
 
 The shapes are made in VICE ([scopegame.c](../../../vice/vice/src/video/scopegame.c) in the submodule). The tools here run that same file offline on a recording, for stills and a film: for work on the drawing without the clock.
 
@@ -14,10 +14,10 @@ node shapes.js poses [66 c0 ...]                 # poses.png: the figures, large
 
 The disk image is yours to bring. What the capture takes from it (memory, screens) and the pictures stay in `build/orbit-game`, out of the repo.
 
-**Without VICE:** the clock runs the game on our own C64 emulator. Two tools for that:
+**Without VICE:** the clock and the simulator run the game on our own C64 emulator, which also starts it from the disk ([../../../firmware/common/giana](../../../firmware/common/giana/README.md); `make giana` writes giana.c64). Two tools that compare it with VICE:
 
 ```
-python3 reference.py [frames [stage [GAME.D64]]]   # giana.c64: the C64's state at a stage's start; ref.bin: a run in VICE, frame by frame
+python3 reference.py [frames [stage [GAME.D64]]]   # VICE's giana.c64: the C64's state at a stage's start; ref.bin: a run in VICE, frame by frame
 cc -O2 -DC64_GAME -I../../../firmware/common/c64 -I../../../vice/vice/src game_host.c ../../../vice/vice/src/video/scopegame.c -o ../../../build/orbit-game/game_host
 cd ../../../build/orbit-game
 ./game_host compare giana.c64 ref.bin              # the same run on our emulator: what differs from VICE

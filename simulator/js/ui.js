@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const S = {
   scene: 'digital', display: 'tube', speed: 1, drift: true, h12: false,
-  phos: 'green', bright: 1, focus: 1.3, bloom: .7, persist: .025,
+  phos: 'green', bright: .54, focus: .6, bloom: .18, persist: .006295,
   quad: 0, dxy: 0, h3db: -44, blank: 0, leak: 0,
   chip: '6581', vol: .7, chimeQ: true, gameSnd: true, music: true, sound: false,
   soundLegend: false, sculObj: 'globe', sculDetail: 4, sculMer: true, sculHide: false,
@@ -45,6 +45,7 @@ document.getElementById('fonthelp').hidden = S.scene !== 'font';
 document.getElementById('diverhelp').hidden = S.scene !== 'diver';
 document.getElementById('kiwihelp').hidden = S.scene !== 'kiwi';
 document.getElementById('comichelp').hidden = S.scene !== 'comics';
+document.getElementById('gianahelp').hidden = S.scene !== 'giana';
 document.getElementById('sculhelp').hidden = S.scene !== 'sculpt';
 document.getElementById('soundhelp').hidden = S.scene !== 'sound';
 const SLIDERS = {
@@ -101,12 +102,14 @@ function onScene() {
   if (S.scene === 'diver') diver.reset(true);
   if (S.scene === 'kiwi') kiwi.reset(true);
   if (S.scene === 'comics') comics.reset();
+  giana.reset(true);
   document.getElementById('gamehelp').hidden = S.scene !== 'game';
   document.getElementById('runnerhelp').hidden = S.scene !== 'runner';
   document.getElementById('fonthelp').hidden = S.scene !== 'font';
   document.getElementById('diverhelp').hidden = S.scene !== 'diver';
   document.getElementById('kiwihelp').hidden = S.scene !== 'kiwi';
   document.getElementById('comichelp').hidden = S.scene !== 'comics';
+  document.getElementById('gianahelp').hidden = S.scene !== 'giana';
   document.getElementById('sculhelp').hidden = S.scene !== 'sculpt';
   document.getElementById('soundhelp').hidden = S.scene !== 'sound';
   liveReset();

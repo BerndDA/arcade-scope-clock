@@ -159,6 +159,9 @@ static int beam_line;
 static bool beam_mid;
 static uint8_t spr_on, spr_row[8];  /* being drawn, and which of its rows (doubled height: half rows) */
 static uint8_t spr_hit;         /* $D01E */
+#ifdef C64_GAME_BOOT
+static bool space;              /* the space bar is down */
+#endif
 #endif
 
 static uint8_t sid_regs[32];
@@ -695,6 +698,11 @@ static uint8_t cia_read(struct cia *c, uint8_t r)
 		return c == &cia1 ? (uint8_t)((cia1_pra | ~cia1_ddra) & ~joy) : cia2_pra | 0xc0;
 	}
 #endif
+#ifdef C64_GAME_BOOT
+	if (game && space && r == 0x01 && c == &cia1 && ((cia1_ddra & ~cia1_pra) & 0x80)) {
+		return 0xef; /* the space bar's row, as its column is asked */
+	}
+#endif
 	switch (r) {
 	case 0x00: case 0x01: return 0xff; /* no keys, no joystick */
 	case 0x04: return timer_value(&c->t[0]) & 0xff;
@@ -1096,6 +1104,48 @@ static bool loop_stuck(uint16_t from)
 	return stuck;
 }
 
+#ifdef C64_GAME_BOOT
+/* RUN: the SYS in the BASIC program's first line; false if there is none */
+static bool basic_run(void)
+{
+	uint16_t a = 0x0805, to = 0;
+
+	while (ram_rd(a) != 0x9e) { /* SYS */
+		if (++a == 0x0840) {
+			return false;
+		}
+	}
+	for (a++; ram_rd(a) == ' '; a++) {
+	}
+	for (; ram_rd(a) >= '0' && ram_rd(a) <= '9' && a < 0x0850; a++) {
+		to = (uint16_t)(to * 10 + ram_rd(a) - '0');
+	}
+	cpu.pc = to;
+	cpu.sp = 0xf6;
+	return to != 0;
+}
+
+/*
+ * There is no BASIC ROM. An unpacker ends with one of BASIC's ways to start the program it has unpacked
+ * (CLR, RUN, the next statement): do that. Anything else there (printing a line) returns at once.
+ */
+static bool basic_rom(void)
+{
+	uint16_t pc = cpu.pc;
+
+	if (pc < 0xa000 || pc >= 0xc000 || (ram_rd(1) & 3) != 3) {
+		return false;
+	}
+	if ((pc == 0xa660 || pc == 0xa871 || pc == 0xa7ae) && basic_run()) {
+		return true;
+	}
+	cpu.pc = (uint16_t)((ram_rd(0x100 + (uint8_t)(cpu.sp + 1)) | ram_rd(0x100 + (uint8_t)(cpu.sp + 2)) << 8) + 1);
+	cpu.sp += 2;
+	CLK += 6;
+	return true;
+}
+#endif
+
 static void run_realtime(uint32_t len)
 {
 	uint32_t end = out_base + len;
@@ -1121,6 +1171,15 @@ static void run_realtime(uint32_t len)
 			fast_forward(end);
 			continue;
 		}
+
+#ifdef C64_GAME_BOOT
+		if (basic_rom()) {
+			if (due(next_event)) {
+				process_events();
+			}
+			continue;
+		}
+#endif
 
 		uint16_t pc = cpu.pc;
 
@@ -1389,6 +1448,89 @@ uint8_t c64_vic_bank(void)
 {
 	return cia2_pra & 3;
 }
+
+#ifdef C64_GAME_BOOT
+bool c64_game_boot(const uint8_t *prg, uint32_t len)
+{
+	static const struct { uint16_t at; uint16_t to; } words[] = {
+		{0x002b, 0x0801}, {0x0037, 0xa000}, {0x0314, 0xea31}, {0x0316, 0xfe66}, {0x0318, 0xfe47},
+	};
+	struct c64_state st;
+	uint32_t load = len < 2 ? 0 : prg[0] | (uint32_t)prg[1] << 8;
+
+	if (load != 0x0801 || load + len - 2 > 0xd000) {
+		return false;
+	}
+	c64_reset();
+	for (int i = 0; i < 1000; i++) {
+		ram_wr((uint16_t)(0x0400 + i), ' ');
+	}
+	ram_wr(0x0000, 0x2f);
+	ram_wr(0x0001, 0x37);
+	ram_wr(0x0288, 0x04);
+	for (unsigned i = 0; i < sizeof(words) / sizeof(words[0]); i++) {
+		ram_wr(words[i].at, words[i].to & 0xff);
+		ram_wr(words[i].at + 1, words[i].to >> 8);
+	}
+	c64_load((uint16_t)load, prg + 2, len - 2);
+	ram_wr(0x002d, (uint8_t)(load + len - 2));
+	ram_wr(0x002e, (uint8_t)((load + len - 2) >> 8));
+
+	memset(&st, 0, sizeof(st));
+	memcpy(st.magic, "C64GAME2", 8);
+	st.p = FLAG_Z;
+	st.vic[0x11] = 0x1b;
+	st.vic[0x16] = 0xc8;
+	st.vic[0x18] = 0x15;
+	st.vic[0x20] = 14;
+	st.vic[0x21] = 6;
+	memset(st.colour, 14, sizeof(st.colour));
+	st.cia[0] = (struct c64_cia_state){.timer = {0x4025}, .latch = {0x4025}, .pra = 0x7f, .ddra = 0xff, .mask = 1, .cr = {1}};
+	st.cia[1] = (struct c64_cia_state){.pra = 0x97, .ddra = 0x3f};
+	space = false;
+	return c64_game_start(&st) && basic_run();
+}
+
+void c64_space(bool down)
+{
+	space = down;
+}
+
+static void cia_save(const struct cia *c, struct c64_cia_state *st)
+{
+	st->mask = c->mask;
+	for (int i = 0; i < 2; i++) {
+		st->timer[i] = timer_value(&c->t[i]);
+		st->latch[i] = c->t[i].latch;
+		st->cr[i] = (uint8_t)((c->cr[i] & ~1) | (c->t[i].running ? 1 : 0));
+	}
+}
+
+void c64_game_save(struct c64_state *st)
+{
+	uint32_t at = CLK % frame_cycles;
+
+	memset(st, 0, sizeof(*st));
+	memcpy(st->magic, "C64GAME2", 8);
+	st->pc = cpu.pc;
+	st->a = cpu.a;
+	st->x = cpu.x;
+	st->y = cpu.y;
+	st->sp = cpu.sp;
+	st->p = cpu.p;
+	st->line = (uint16_t)(at / cycles_per_line);
+	st->cycle = (uint8_t)(at % cycles_per_line);
+	st->vic_flags = vic_flags;
+	memcpy(st->vic, vic_reg, sizeof(st->vic));
+	cia_save(&cia1, &st->cia[0]);
+	cia_save(&cia2, &st->cia[1]);
+	st->cia[0].pra = cia1_pra;
+	st->cia[0].ddra = cia1_ddra;
+	st->cia[1].pra = cia2_pra;
+	memcpy(st->sid, sid_regs, sizeof(st->sid));
+	memcpy(st->colour, colour_ram, sizeof(st->colour));
+}
+#endif
 #endif
 
 uint16_t c64_pc(void)

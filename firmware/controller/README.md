@@ -140,20 +140,19 @@ The three games from [../common/scope](../common/scope/README.md) run as scenes:
 
 ## GIANA SISTERS
 
-The C64 game itself, without VICE or the Mac: the shared C64 emulator ([../common/c64](../common/c64/README.md), `C64_GAME`) runs the original program, [scopegame.c](../../vice/vice/src/video/scopegame.c) from the VICE submodule turns its screen into lines and circles ([how it is drawn](../../simulator/tools/orbit-game/README.md)), and its sound goes to the SID board.
+The C64 game itself, without VICE or the Mac: the shared C64 emulator ([../common/c64](../common/c64/README.md), `C64_GAME`) runs the original program, [scopegame.c](../../vice/vice/src/video/scopegame.c) from the VICE submodule turns its screen into lines and circles ([how it is drawn](../../simulator/tools/orbit-game/README.md)), and its sound goes to the SID board. The simulator has it too, with the same code ([../common/giana](../common/giana/README.md)).
 
 **The game:** it isn't in the repo. With your own disk image:
 
 ```
-(cd ../sid-bridge && make vice)      # once: VICE takes the state
 make giana D64="GIANA SISTERS.D64"   # D64= only the first time
 ```
 
-VICE starts the game, goes to stage 1, and the state of its C64 (registers and 64 KB of RAM) is written to the flash at 1.625 MB ([src/giana.h](src/giana.h)), so the firmware must end below that (`make build` checks). `make flash`, `make tunes` and `make comics` leave it alone. Without it the scene says "NO GAME: MAKE GIANA", and Start on the pad skips it.
+Our own emulator loads the game on the Mac, without VICE, and runs it to stage 1 in a fraction of a second ([how](../common/giana/README.md#from-the-disk-to-stage-1)); the state of that C64 (registers and 64 KB of RAM, `build/orbit-game/giana.c64`) is written to the flash at 1.625 MB ([src/giana.h](src/giana.h)), so the firmware must end below that (`make build` checks). `make flash`, `make tunes` and `make comics` leave it alone. Without it the scene says "NO GAME: MAKE GIANA", and Start on the pad skips it.
 
 **To play:** left and right run, A or up jumps, B fires. Like the other games it plays itself until A or B, silently. The menu pauses it. After a minute without a button it plays itself again. A high score gets the name CLOCK, as there is no keyboard; high scores last until the game starts anew. The status line isn't drawn; the score comes at GAME OVER.
 
-**How:** the main loop runs one C64 frame (19,656 cycles) per pass ([src/giana.c](src/giana.c)). Each row of characters and each sprite is taken at the raster line where the VIC-II reads it. SID writes go out 25 ms later at their own times, as in SID TUNES. `s` on the console shows the time a frame takes.
+**How:** the main loop runs one C64 frame (19,656 cycles) per pass ([src/giana.c](src/giana.c), [../common/giana/giana_game.c](../common/giana/giana_game.c)). Each row of characters and each sprite is taken at the raster line where the VIC-II reads it. SID writes go out 25 ms later at their own times, as in SID TUNES. `s` on the console shows the time a frame takes.
 
 **Measured** (2026-12-16, with Wi-Fi and the pad on): a frame takes 8 to 9 ms of the 20, 6 of them the C64. In one minute 14 of 3,000 frames took longer than 17 ms, at most 25: an enemy sprite seen for the first time is traced then, later its strokes are kept. No SID write was lost, no output block late. RAM in use: 98.8 %, the tightest part.
 

@@ -64,7 +64,8 @@ function onAudioMsg(m) {
     document.getElementById('subtune').hidden = !(m.mode === 'tune' && m.songs > 1);
     sidInfo.textContent = m.mode === 'tune'
       ? `${m.name} · ${m.author}${m.released ? ' · ' + m.released : ''} · song ${m.song} of ${m.songs} · play rate ${m.hz.toFixed(1)} Hz${m.rsid ? ' · RSID, best effort' : ''}`
-      : m.mode === 'driver' ? 'Clock sound driver: register writes at 50 Hz, as the firmware would do them.' : 'Stopped.';
+      : m.mode === 'driver' ? 'Clock sound driver: register writes at 50 Hz, as the firmware would do them.'
+      : m.mode === 'stream' ? 'GIANA SISTERS: the game\'s own SID writes.' : 'Stopped.';
   }
 }
 sndOn.onclick = async () => {
@@ -88,7 +89,7 @@ document.querySelectorAll('[data-snd]').forEach(b => b.onclick = async () => {
   S.sound = true;
   if (!await ensureAudio()) return;
   const k = b.dataset.snd;
-  if (k === 'demo') { sidCmd({ cmd: 'demo' }); setScene('sound'); }
+  if (k === 'demo') { setScene('sound'); sidCmd({ cmd: 'demo' }); }
   else if (k === 'stop') sidCmd({ cmd: 'stop' });
   else sidCmd({ cmd: 'chime', kind: k, hour: hour12(new Date()) });
 });
@@ -97,15 +98,15 @@ async function loadSid(file) {
   S.sound = true;
   if (!await ensureAudio()) return;
   const buf = await file.arrayBuffer();
+  setScene('sound');   // first: GIANA SISTERS stops its sound then
   sidCmd({ cmd: 'load', data: buf }, [buf]);
-  setScene('sound');
 }
 document.getElementById('sidfile').onchange = e => { loadSid(e.target.files[0]); e.target.value = ''; };
 addEventListener('dragover', e => e.preventDefault());
-addEventListener('drop', e => {   // a .sid file, or a comics.bin (make comics) for COMICS
+addEventListener('drop', e => {   // a .sid file, a comics.bin (make comics) for COMICS, a .d64 for GIANA SISTERS
   e.preventDefault();
   const f = e.dataTransfer.files[0];
-  if (f && /\.bin$/i.test(f.name)) loadComics(f); else loadSid(f);
+  if (f && /\.bin$/i.test(f.name)) loadComics(f); else if (f && /\.d64$/i.test(f.name)) giana.load(f); else loadSid(f);
 });
 document.getElementById('songPrev').onclick = () => audio.info && sidCmd({ cmd: 'song', n: audio.info.song - 1 });
 document.getElementById('songNext').onclick = () => audio.info && sidCmd({ cmd: 'song', n: audio.info.song + 1 });
@@ -119,7 +120,7 @@ function audioFrame() {
   if (S.vol !== audio.sentVol) { sidCmd({ cmd: 'volume', v: S.vol }); audio.sentVol = S.vol; }
   if (S.chip !== audio.sentChip) { sidCmd({ cmd: 'model', model: +S.chip }); audio.sentChip = S.chip; }
   const d = new Date(), m = d.getMinutes();
-  if (S.chimeQ && audio.on && m % 15 === 0 && d.getSeconds() === 0 && !(audio.info && audio.info.mode === 'tune')) {
+  if (S.chimeQ && audio.on && !giana.playing && m % 15 === 0 && d.getSeconds() === 0 && !(audio.info && audio.info.mode === 'tune')) {
     const key = d.getHours() * 60 + m;
     if (key !== lastChime) { lastChime = key; sidCmd({ cmd: 'chime', kind: m === 0 ? 'hour' : m === 15 ? 'q1' : m === 30 ? 'q2' : 'q3', hour: hour12(d) }); }
   }

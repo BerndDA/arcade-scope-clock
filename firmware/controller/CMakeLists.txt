@@ -17,11 +17,11 @@ if(NOT EXISTS ${VICE_SRC}/video/scopegame.c)
     message(FATAL_ERROR "vice/ is empty: git submodule update --init vice")
 endif()
 set_source_files_properties(${VICE_SRC}/video/scopegame.c PROPERTIES COMPILE_OPTIONS "-O2")
-set_source_files_properties(src/giana.c ${VICE_SRC}/video/scopegame.c PROPERTIES INCLUDE_DIRECTORIES ${VICE_SRC})
+set_source_files_properties(${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scopegame.c PROPERTIES INCLUDE_DIRECTORIES ${VICE_SRC})
 
 add_executable(scope_clock
     src/main.c src/beam.c src/calib.c src/stream.c src/selfcheck.c src/settings.c src/timesync.c src/pad.c src/led.c src/menu.c src/tunes.c src/sid_bus.c src/viewer.c src/vfill.c src/video.c src/sound.c src/sidtest.c
-    src/giana.c ${VICE_SRC}/video/scopegame.c
+    src/giana.c ${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scopegame.c
     src/digi_play.c src/digi_clip.S src/radio.c src/vice.c ${COMMON}/vice/vice_link.c
     ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c ${COMMON}/sound/sid_driver.c ${COMMON}/sound/digi.c ${COMMON}/sound/digi_levels.c
     ${SCOPE_SRC})
@@ -29,7 +29,7 @@ add_executable(scope_clock
 set(DIGI_CLIP ${CMAKE_CURRENT_LIST_DIR}/digi/clip.raw)
 set_source_files_properties(src/digi_clip.S PROPERTIES COMPILE_DEFINITIONS "DIGI_CLIP=\"${DIGI_CLIP}\"" OBJECT_DEPENDS ${DIGI_CLIP})
 pico_generate_pio_header(scope_clock ${CMAKE_CURRENT_LIST_DIR}/src/beam.pio)
-target_include_directories(scope_clock PRIVATE src ${COMMON}/scope ${COMMON}/c64 ${COMMON}/sound ${COMMON}/vice third_party/minimp3)
+target_include_directories(scope_clock PRIVATE src ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/sound ${COMMON}/vice third_party/minimp3)
 # minimp3 is compiled inside radio.c; its own code isn't written for -Wextra
 set_source_files_properties(src/radio.c PROPERTIES COMPILE_OPTIONS "-O2")
 # The shared picture code is float only (the RP2350's FPU has no double)

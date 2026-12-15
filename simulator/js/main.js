@@ -2,7 +2,7 @@
 'use strict';
 
 addEventListener('keydown', e => {
-  if ((S.scene === 'game' || S.scene === 'runner' || S.scene === 'diver' || S.scene === 'kiwi' || S.scene === 'comics') && ['ArrowLeft', 'ArrowRight', 'ArrowUp', ' ', 'a', 'd', 'w'].includes(e.key)) e.preventDefault();
+  if ((S.scene === 'game' || S.scene === 'runner' || S.scene === 'diver' || S.scene === 'kiwi' || S.scene === 'comics' || S.scene === 'giana') && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'a', 'd', 'w'].includes(e.key)) e.preventDefault();
   if (e.target.tagName !== 'SELECT') keys.add(e.key.toLowerCase());
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -10,12 +10,15 @@ addEventListener('blur', () => keys.clear());
 function readInput() {
   let left = keys.has('arrowleft') || keys.has('a'), right = keys.has('arrowright') || keys.has('d');
   let fire = keys.has(' ') || keys.has('arrowup') || keys.has('w') || keys.has('enter');
+  let jump = fire, act = keys.has('x') || keys.has('f'), down = keys.has('arrowdown') || keys.has('s');   // GIANA SISTERS
   for (const gp of (navigator.getGamepads ? navigator.getGamepads() : [])) {
     if (!gp) continue;
     const ax = gp.axes[0] || 0, b = i => gp.buttons[i] && gp.buttons[i].pressed;
     left ||= ax < -.4 || b(14); right ||= ax > .4 || b(15); fire ||= b(0) || b(1) || b(7);
+    const ay = gp.axes[1] || 0;
+    jump ||= b(0) || b(12) || ay < -.5; act ||= b(1) || b(2) || b(7); down ||= b(13) || ay > .5;
   }
-  return { left, right, fire };
+  return { left, right, fire, jump, act, down };
 }
 
 // ---------------------------------------------------------------------------
@@ -37,6 +40,7 @@ function buildFrame(dt) {
   else if (S.scene === 'diver') { diver.update(Math.min(dt, .05), readInput()); diver.draw(dl); }
   else if (S.scene === 'kiwi') { kiwi.update(Math.min(dt, .05), readInput()); kiwi.draw(dl); }
   else if (S.scene === 'comics') { comics.update(Math.min(dt, .05), readInput()); comics.draw(dl); }
+  else if (S.scene === 'giana') { giana.update(Math.min(dt, .05), readInput()); giana.draw(dl); }
   else if (S.scene === 'runner') { runner.update(Math.min(dt, .05), readInput()); runner.draw(dl); }
   else { game.update(Math.min(dt, .05), readInput()); game.draw(dl); }
   if (game.events.length) {

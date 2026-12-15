@@ -11,8 +11,8 @@
 #   make random-tunes  N random tunes from HVSC into tunes/random/, then make tunes (N=20, FROM=MUSICIANS)
 #   make top-tunes     the 100 classics in tools/top_tunes.txt into tunes/top/, then make tunes
 #   make comics   the xkcd comics in tools/comics.txt, converted, to the flash, for COMICS (replaces them)
-#   make giana D64=game.d64   The Great Giana Sisters from your own disk image to the flash (starts VICE once: make
-#                 vice in ../sid-bridge first), for GIANA SISTERS. D64= only the first time
+#   make giana D64=game.d64   The Great Giana Sisters from your own disk image to the flash, for
+#                 GIANA SISTERS. D64= only the first time, or for another image
 #   make monitor  the Pico's serial console here; Ctrl+C stops (PORT=/dev/cu.usbmodem... to pick one)
 #   make viewer   the picture and the sound in Chrome (simulator/pico.html on localhost); Ctrl+C stops
 #   make clip     @digi's test clip: digi/clip.raw (macOS say), then make flash
@@ -84,11 +84,15 @@ tunes:
 	python3 tools/pack_tunes.py tunes build/tunes.bin 0x1FC000
 	. ./env.sh && picotool load build/tunes.bin -t bin -o 0x10200000 -f
 
-# GIANA SISTERS: the state of a C64 that has loaded the game, taken from VICE, at 1.625 MB (GIANA_OFFSET in src/giana.h)
+# GIANA SISTERS: the state of a C64 that has loaded the game and reached stage 1, taken from our own emulator
+# (../common/giana), at 1.625 MB (GIANA_OFFSET in src/giana.h)
 GIANA = ../../build/orbit-game/giana.c64
 D64 ?=
-giana:
-	@[ -f $(GIANA) ] || python3 ../../simulator/tools/orbit-game/reference.py 0 1 "$(D64)"
+giana-state:
+	@[ -n "$(D64)" ] || [ -f $(GIANA) ] || { echo 'the first time it needs your disk image: make giana D64="GIANA SISTERS.D64"'; exit 1; }
+	@[ -z "$(D64)" ] || { $(MAKE) --no-print-directory -C ../common/giana && mkdir -p $(dir $(GIANA)) && ../common/giana/build-host/giana_state "$(D64)" $(GIANA); }
+
+giana: giana-state
 	. ./env.sh && picotool load $(GIANA) -t bin -o 0x101A0000 -f
 
 # Comics: converted on this Mac (simulator/tools/comic.js, macOS's text recognition, autotrace if
@@ -129,4 +133,4 @@ build-host/preview: test/preview.c src/menu.c src/menu.h src/calib.c src/calib.h
 clean:
 	rm -rf build-host build build-sidkick
 
-.PHONY: ard zdf play check build flash sidkick flash-sidkick size comics clip tunes random-tunes top-tunes monitor viewer preview clean
+.PHONY: ard zdf play check build flash sidkick flash-sidkick size comics giana giana-state clip tunes random-tunes top-tunes monitor viewer preview clean

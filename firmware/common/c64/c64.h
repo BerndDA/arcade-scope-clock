@@ -104,6 +104,18 @@ void c64_on_line(void (*fn)(int line));
 void c64_key(uint8_t petscii); /* typed: what GETIN gets next */
 uint8_t c64_vic(int reg);     /* as the program wrote it, no side effects */
 uint8_t c64_vic_bank(void);   /* $DD00, bits 0 and 1 */
+
+#ifdef C64_GAME_BOOT
+/*
+ * C64_GAME_BOOT: start a program as LOAD and RUN would, without any ROM: prg is the file with its load
+ * address ($0801) and a SYS in its BASIC line. Unpackers that end in BASIC's RUN work, loading more from
+ * the disk doesn't. Then c64_game_frame() as ever. false: not such a program.
+ */
+bool c64_game_boot(const uint8_t *prg, uint32_t len);
+void c64_space(bool down);                /* the space bar */
+/* The machine now, between two frames, for c64_game_start(); its RAM is c64_reset()'s */
+void c64_game_save(struct c64_state *st);
+#endif
 #endif
 
 /* Human-readable play mode, for the log. */
