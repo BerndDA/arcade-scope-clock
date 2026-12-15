@@ -46,6 +46,9 @@
 static volatile uint32_t ev[QSIZE];
 static volatile uint32_t ev_head, ev_tail;   /* head: core 0 reads; tail: core 1 writes */
 static volatile uint32_t lost, words, resets;
+static volatile uint32_t rclks, css, last_word;
+#define FREE_PINS 0x000F01FCu   /* GP2-8, GP16-19: the ones the SIDKick's bus leaves */
+static volatile uint32_t edges[32];   /* per free pin, for the log: which wire arrives where */   /* the raw edges and the last latched word, for the log */
 
 static PIO const pio = pio0;
 static uint sm;
@@ -75,6 +78,8 @@ static void __not_in_flash_func(watch)(void)
 			pio_sm_exec(pio, sm, pio_encode_push(false, false));
 			while (pio_sm_is_rx_fifo_empty(pio, sm)) tight_loop_contents();
 			latched = pio_sm_get(pio, sm) & 0xFFFF;
+			last_word = latched;
+			rclks++;
 			if (!(latched & W_RES_N)) {
 				if (!res) {
 					put(RESET);
@@ -85,6 +90,13 @@ static void __not_in_flash_func(watch)(void)
 				res = false;
 			}
 		}
+		uint32_t x = (g ^ prev) & FREE_PINS;
+		while (x) {
+			int b = __builtin_ctz(x);
+			edges[b]++;
+			x &= x - 1;
+		}
+		if (!(g & cs) && (prev & cs)) css++;
 		if (!(g & cs) && (prev & cs) && (latched & W_RES_N)) {   /* a write */
 			put(latched);
 			words++;
@@ -98,6 +110,11 @@ int main(void)
 	stdio_init_all();
 	sid_bus_init();   /* PHI2 and the SIDKick's pins; all its registers 0 */
 
+	for (uint b = 0; b < 32; b++)   /* the free pins as inputs, for the edge counts */
+		if (FREE_PINS >> b & 1) {
+			gpio_init(b);
+			gpio_pull_down(b);
+		}
 	gpio_init(PIN_SCK);
 	gpio_init(PIN_SER);
 	gpio_init(PIN_RCLK);
@@ -129,9 +146,14 @@ int main(void)
 		if (now - last >= 5000) {
 			struct sid_bus_stats st;
 			sid_bus_get_stats(&st, true);
-			printf("sid-bridge: %lu words, %lu resets, %lu lost (queue full); SIDKick: %lu writes, %lu dropped\n",
+			printf("sid-bridge: %lu words, %lu resets, %lu lost (queue full); SIDKick: %lu writes, %lu dropped;"
+			       " bus: %lu RCLK, %lu CS#, last %04lx\n",
 			       (unsigned long)words, (unsigned long)resets, (unsigned long)lost, (unsigned long)st.writes,
-			       (unsigned long)st.dropped);
+			       (unsigned long)st.dropped, (unsigned long)rclks, (unsigned long)css, (unsigned long)last_word);
+			printf("  edges:");
+			for (int b = 0; b < 32; b++)
+				if (FREE_PINS >> b & 1) printf(" GP%d %lu", b, (unsigned long)edges[b]);
+			printf("\n");
 			last = now;
 		}
 	}
