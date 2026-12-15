@@ -25,6 +25,8 @@
 //   --loop        play the video over and over
 //   --mac         the video on the Mac too, with sound, in a window (ffplay); the scope follows its
 //                 clock. q in the window or closing it stops both
+//   --wifi        over Wi-Fi (UDP) instead of USB; the Pico uses the network in the clock's settings.
+//                 It's found by a broadcast; --ip A: its address, if that fails
 //   --port P      the Pico's port (default: the first /dev/cu.usbmodem*)
 //   --preview F   no Pico: the frame at --at seconds (default 1) as the phosphor would show it, to
 //                 F (.pgm), and the source frame beside it
@@ -38,9 +40,9 @@ const { spawn, spawnSync } = require('child_process');
 const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : def; };
 const flag = name => args.includes(name);
-const src = args.find((a, i) => !a.startsWith('--') && !(i > 0 && ['--rings', '--steps', '--r', '--gamma', '--fps', '--port', '--phase', '--preview', '--at'].includes(args[i - 1])));
+const src = args.find((a, i) => !a.startsWith('--') && !(i > 0 && ['--rings', '--steps', '--r', '--gamma', '--fps', '--port', '--phase', '--ip', '--preview', '--at'].includes(args[i - 1])));
 const PREVIEW = opt('--preview', null), AT = parseFloat(opt('--at', '1'));
-if (!src) { console.error('usage: play.js <video | ard | zdf | life | test | grid> [--lines [--wide]] [--phase D] [--rings N] [--r R] [--tube] [--bw] [--gamma G] [--invert] [--fps F] [--loop] [--mac] [--port P]'); process.exit(1); }
+if (!src) { console.error('usage: play.js <video | ard | zdf | life | test | grid> [--lines [--wide]] [--phase D] [--rings N] [--r R] [--tube] [--bw] [--gamma G] [--invert] [--fps F] [--loop] [--mac] [--wifi [--ip A]] [--port P]'); process.exit(1); }
 
 const STEPS = opt('--steps', '512') === '256' ? 256 : 512;
 const LINES = flag('--lines'), WIDE = LINES && flag('--wide');
@@ -59,7 +61,8 @@ const LIVE = {
 
 // ---------------------------------------------------------------- the port
 let fd = -1, port = null;
-if (!PREVIEW) {
+const WIFI = flag('--wifi') && !PREVIEW;
+if (!PREVIEW && !WIFI) {
 port = opt('--port', null) || fs.readdirSync('/dev').filter(n => n.startsWith('cu.usbmodem')).sort().map(n => '/dev/' + n)[0];
 if (!port) { console.error('no /dev/cu.usbmodem*: is the Pico connected (make flash)?'); process.exit(1); }
 fd = fs.openSync(port, fs.constants.O_RDWR | fs.constants.O_NOCTTY);
@@ -68,6 +71,52 @@ spawnSync('stty', ['-f', port, 'raw', '-echo']);   // while it's open: no newlin
 const rd = fs.createReadStream(null, { fd, autoClose: false });
 rd.on('data', d => process.stdout.write(d.toString().replace(/\r/g, '')));
 rd.on('error', () => {});
+}
+
+// ---------------------------------------------------------------- Wi-Fi (src/wifi.h)
+const UDP_PORT = 5004, UDP_AHEAD = 0.15;  // seconds: the Pico's buffer, WIFI_DELAY_MS
+let sock = null, pico = null, frameNo = 0;
+if (WIFI) {
+  port = opt('--ip', 'Wi-Fi');
+  sock = require('dgram').createSocket('udp4');
+  sock.on('message', (m, from) => {
+    const t = m.toString();
+    if (!t.startsWith('SVU!')) { if (from.address === pico) console.log(`scope-video ${t}`); return; }
+    if (!pico) console.log(`play: the Pico is at ${from.address}`);
+    pico = pico || from.address;
+  });
+  sock.on('error', e => console.error(`udp: ${e.message}`));
+  const bcast = opt('--ip', null) ? [opt('--ip', null)] : Object.values(require('os').networkInterfaces()).flat()
+    .filter(i => i.family === 'IPv4' && !i.internal)
+    .map(i => { const m = i.netmask.split('.'); return i.address.split('.').map((b, k) => (+b | ~m[k]) & 255).join('.'); });
+  let tries = 0;
+  const ask = () => {
+    if (pico) return;
+    if (++tries > 20) { console.error('play: no answer over Wi-Fi. Is the scope-video firmware on (make flash)? Its USB status line says its address (--ip)'); stop(); }
+    for (const a of bcast) sock.send('SVU?', UDP_PORT, a, () => {});
+    setTimeout(ask, 500);
+  };
+  sock.bind(0, () => { sock.setBroadcast(true); ask(); });
+}
+// A frame (the USB packet: header and rings) in UDP packets of whole rings
+function sendUdp(data, ahead) {
+  if (!pico) return;
+  const rb = STEPS / 8, per = Math.floor((1472 - 36) / rb), h = Buffer.alloc(36);
+  h.write('SVU1', 0, 'latin1');
+  h.writeUInt32LE(frameNo++, 4);
+  h.writeUInt32LE((Date.now() + Math.round(ahead * 1000)) % 4294967296, 8);
+  h.writeUInt16LE(RINGS, 12);
+  h.writeUInt16LE(STEPS, 14);
+  h.writeUInt16LE(LINES ? 1 : 0, 20);
+  data.copy(h, 24, 8, 20);
+  for (let i = 0; i < RINGS; i += per) {
+    const n = Math.min(per, RINGS - i), p = Buffer.allocUnsafe(36 + n * rb);
+    h.writeUInt16LE(i, 16);
+    h.writeUInt16LE(n, 18);
+    h.copy(p);
+    data.copy(p, 36, HEAD + i * rb, HEAD + (i + n) * rb);
+    sock.send(p, UDP_PORT, pico, () => {});
+  }
 }
 
 // ---------------------------------------------------------------- the video
@@ -102,8 +151,9 @@ if (MAC) {
     const age = (Date.now() - clockAt) / 1000;
     if (!(age < 0.5)) return;   // not started, or paused
     let p = null;
-    while (queue.length && queue[0].t <= clock + age) { if (p) skipped++; p = queue.shift(); }
-    if (p) { late = clock + age - p.t; send(encode(p.img)); }
+    const at = clock + age + (WIFI ? UDP_AHEAD : 0);   // the frame to send now
+    while (queue.length && queue[0].t <= at) { if (p) skipped++; p = queue.shift(); }
+    if (p) { late = at - p.t; send(encode(p.img)); }
   }, 5);
 }
 
@@ -168,7 +218,8 @@ function preview(img, file) {
 let buf = Buffer.alloc(0), sent = 0, got = 0, skipped = 0, late = 0, t0 = 0;
 function send(data) {
   if (!t0) t0 = Date.now();
-  fs.writeSync(fd, data);
+  if (WIFI) sendUdp(data, UDP_AHEAD - late);
+  else fs.writeSync(fd, data);
   if (++sent % (FPS * 5) === 0) console.log(`play: ${sent} frames, ${(sent / ((Date.now() - t0) / 1000)).toFixed(1)} fps`
     + (MAC ? `, ${Math.round(late * 1000)} ms behind the window, ${skipped} skipped, ${(queue.length / FPS).toFixed(1)} s buffered` : ''));
 }
@@ -182,7 +233,7 @@ ff.stdout.on('data', chunk => {
   }
 });
 ff.on('exit', code => { console.log(`play: ffmpeg ended (${code}), ${sent} frames`); if (!MAC) setTimeout(() => process.exit(0), 300); });
-const stop = () => { ff.kill(); if (mac) mac.kill(); process.exit(0); };
+function stop() { ff.kill(); if (mac) mac.kill(); process.exit(0); }
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, stop);
 // The arrow keys: the phase, 0.2 degrees a press
 if (!PREVIEW && process.stdin.isTTY) {

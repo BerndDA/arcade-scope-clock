@@ -1,7 +1,7 @@
 /*
  * Scope video: a separate firmware for the clock's controller (Pico 2 W) that
  * shows video from the Mac as filled rings (tools/play.js). Core 1 draws
- * (vbeam.c), core 0 takes the frames from USB. No Wi-Fi, Bluetooth or SID.
+ * (vbeam.c), core 0 takes the frames from USB or Wi-Fi (wifi.c). No Bluetooth or SID.
  * make flash in ../controller brings the clock back.
  *
  * A frame over USB (CDC, little endian):
@@ -19,6 +19,7 @@
 #include "pico/stdlib.h"
 #include "tusb.h"
 #include "vbeam.h"
+#include "wifi.h"
 
 #define HEAD 20
 
@@ -38,16 +39,17 @@ static void test_frame(void)
 	vbeam_frame_publish(f);
 }
 
-/* The clock's calibration of the circle generator (@cal), from its settings in flash: read only.
+/* The clock's settings in flash, read only: the calibration of the circle generator (@cal), the Wi-Fi.
  * Layout as ../controller/src/settings.c: magic, version, struct settings, FNV-1a checksum. */
 #define CLOCK_SETTINGS (XIP_BASE + PICO_FLASH_SIZE_BYTES - 4 * FLASH_SECTOR_SIZE)
 #define CLOCK_MAGIC    0x53434C4Bu
 #define CLOCK_VERSION  9
 
-static bool clock_cal(int *phase, float *yx, float *size)
+static struct settings s;
+
+static bool clock_settings(void)
 {
 	const uint8_t *p = (const uint8_t *)CLOCK_SETTINGS;
-	struct settings s;
 	uint32_t magic, version, check, h = 2166136261u;
 
 	memcpy(&magic, p, 4);
@@ -55,10 +57,12 @@ static bool clock_cal(int *phase, float *yx, float *size)
 	memcpy(&s, p + 8, sizeof s);
 	memcpy(&check, p + ((8 + sizeof s + 3) & ~3u), 4);
 	for (size_t i = 0; i < sizeof s; i++) h = (h ^ p[8 + i]) * 16777619u;
-	if (magic != CLOCK_MAGIC || version != CLOCK_VERSION || check != h) return false;
-	*phase = s.cal_phase;
-	*yx = 1.0f + (float)s.cal_yx / 1000.0f;
-	*size = 1.0f + (float)s.cal_size / 1000.0f;
+	if (magic != CLOCK_MAGIC || version != CLOCK_VERSION || check != h) {
+		memset(&s, 0, sizeof s);
+		return false;
+	}
+	s.ssid[sizeof s.ssid - 1] = 0;
+	s.pass[sizeof s.pass - 1] = 0;
 	return true;
 }
 
@@ -73,11 +77,12 @@ int main(void)
 {
 	set_sys_clock_khz(160000, true);   /* 16 MHz steps: an even divider */
 	stdio_init_all();
-	int phase = 0;
-	float yx = 1.0f, size = 1.0f;
-	bool cal = clock_cal(&phase, &yx, &size);
+	bool cal = clock_settings();
+	int phase = s.cal_phase;
+	float yx = 1.0f + (float)s.cal_yx / 1000.0f, size = 1.0f + (float)s.cal_size / 1000.0f;
 	vbeam_start(phase, yx, size);
 	test_frame();
+	wifi_start(s.ssid, s.pass);
 
 	static uint8_t head[HEAD];
 	int hn = 0;                  /* header bytes so far; HEAD: the rings are coming */
@@ -87,6 +92,7 @@ int main(void)
 
 	bool cal_told = false;
 	for (;;) {
+		wifi_poll();
 		uint8_t buf[512];
 		uint32_t n = tud_cdc_connected() && tud_cdc_available() ? tud_cdc_read(buf, sizeof buf) : 0;
 		for (uint32_t i = 0; i < n;) {
@@ -136,9 +142,9 @@ int main(void)
 			struct vbeam_stats st;
 			vbeam_get_stats(&st, true);
 			if (tud_cdc_connected())
-				printf("scope-video: %lu frames in, %lu shown, %lu sweeps, %lu bad headers; slowest refill %lu us, %lu late\n",
+				printf("scope-video: %lu frames in, %lu shown, %lu sweeps, %lu bad headers; slowest refill %lu us, %lu late; Wi-Fi %s\n",
 				       (unsigned long)frames, (unsigned long)st.frames, (unsigned long)st.sweeps, (unsigned long)bad,
-				       (unsigned long)st.fill_us, (unsigned long)st.late);
+				       (unsigned long)st.fill_us, (unsigned long)st.late, wifi_state());
 			if (tud_cdc_connected() && !cal_told) {
 				printf("scope-video: calibration %s: phase %+d (0.5 us), Y/X %+.1f %%, size %+.1f %%\n",
 				       cal ? "from the clock's settings" : "not found, defaults", phase, (double)(yx - 1.0f) * 100.0, (double)(size - 1.0f) * 100.0);

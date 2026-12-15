@@ -10,6 +10,8 @@
 # ARGS= adds options, to ard, zdf and play (all of them: tools/play.js):
 #   make play V=clip.mp4 ARGS=--mac             on the Mac too, with sound
 #   make play V=clip.mp4 ARGS="--mac --loop"    over and over
+#   make ard ARGS=--wifi              over Wi-Fi instead of USB (with --lines too: ARGS="--wifi --lines")
+#   make ard ARGS="--wifi --ip 192.168.178.140"      the Pico's address, if it isn't found
 #   make ard ARGS=--lines             lines to and fro instead of rings: a square picture
 #   make ard ARGS="--lines --wide"    the whole 16:9 picture
 #   make play V=grid ARGS=--lines     a double image? left/right arrow keys until it's gone, then use

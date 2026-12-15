@@ -6,12 +6,13 @@ project(scope_video C CXX ASM)
 set(CMAKE_C_STANDARD 11)
 pico_sdk_init()
 
-add_executable(scope_video src/main.c src/vbeam.c)
+add_executable(scope_video src/main.c src/vbeam.c src/wifi.c)
 # The controller's PIO programs: "orbit" (here at 8 MHz) and "dac_spi"
 pico_generate_pio_header(scope_video ${CMAKE_CURRENT_LIST_DIR}/../controller/src/beam.pio)
 target_include_directories(scope_video PRIVATE src)
 target_compile_options(scope_video PRIVATE -Wall -Wextra -Wdouble-promotion)
-target_link_libraries(scope_video pico_stdlib pico_multicore hardware_pio hardware_dma)
+target_link_libraries(scope_video pico_stdlib pico_multicore hardware_pio hardware_dma
+    pico_cyw43_arch_lwip_poll)
 target_link_options(scope_video PRIVATE -Wl,--print-memory-usage)
 pico_enable_stdio_usb(scope_video 1)
 pico_enable_stdio_uart(scope_video 0)
