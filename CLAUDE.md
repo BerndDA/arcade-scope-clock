@@ -10,7 +10,7 @@ A clock drawn on an oscilloscope (XY mode) or a DG7-32 CRT by an analog circle g
 | `hardware/tools/` | shared generators (schematic, PCB, routing, fab, renders, system GLB) | run from the repo root; `pcbnew` needs KiCad's Python (`KPY`) |
 | `case/` | OpenSCAD case (`arcade_scope_clock_case.scad`), Blender renders, laser exports | [case/README.md](case/README.md), [case/ORDERING.md](case/ORDERING.md) |
 | `firmware/controller/` | Pico 2 W clock firmware (plain Pico SDK, C): output to the circle generator, NTP time, the gamepad over BLE, the games, SID TUNES, the menu, status LED | `make build`, `make flash` (they source `env.sh`), `make tunes`; `make check` (host test); [README](firmware/controller/README.md) |
-| `firmware/sid-bridge/` | second Pico 2 W in place of the SID board: the controller's J4 bus (595 SCK/SER/RCLK/CS#) to a SIDKick pico; controller `make flash SID=BRIDGE` | `make flash` there; [README](firmware/sid-bridge/README.md) |
+| `firmware/sid-bridge/` | second Pico 2 W in place of the SID board: the controller's J4 bus (595 SCK/SER/RCLK/CS#) to a SIDKick pico; controller `make flash SID=BRIDGE`; also an external SID for VICE over USB | `make flash`, `make check`, `make vice` there; [README](firmware/sid-bridge/README.md) |
 | `firmware/sid-player/` | nRF52840 SID test player (Zephyr, NCS v3.4.2) | `. firmware/sid-player/env.sh` |
 | `firmware/common/c64/` | C64 emulator (6502, PSID/RSID), shared by the SID player, the controller, the simulator's WASM and the ESP32 XY game (RAM in pages, `C64_PAGED`) | `make test` there |
 | `firmware/common/sound/` | The clock's sound driver (effects, chimes, BEAM RUNNER's theme as SID writes) and an envelope model for the Sound scene, shared by the simulator's WASM, the ESP32 XY game and the controller | `make check` there |
@@ -18,6 +18,7 @@ A clock drawn on an oscilloscope (XY mode) or a DG7-32 CRT by an analog circle g
 | `firmware/scope-video/` | experiment: a separate Pico firmware that plays video as filled rings (Z blanked in 125 ns steps), fed over USB by `tools/play.js`; `simulator/video.html` shows it on the Mac | [README](firmware/scope-video/README.md) |
 | `firmware/esp32-xy-game/`, `firmware/esp32-z-test/`, `firmware/odroid-go-gamepad/` | ESP32, PlatformIO + Arduino | each README |
 | `simulator/` | browser display simulator, games, SID player (WASM); `pico.html`: the controller's picture and sound over USB | plain scripts in `js/`, no build step; `node simulator/tools/sid-check.js`; `make viewer` in the controller |
+| `vice/` | submodule: our fork of the C64 emulator VICE, branch `sid-bridge` (its SID engine for the SID bridge) | built by `make vice` in `firmware/sid-bridge` from a copy; don't run its autogen/configure in the submodule |
 | `docs/hm412/` | Hameg HM 412 front panel and setup pictures | [docs/hm412/README.md](docs/hm412/README.md) |
 
 ## Rules

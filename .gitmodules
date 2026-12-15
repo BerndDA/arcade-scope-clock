@@ -1,0 +1,6 @@
+[submodule "vice"]
+	path = vice
+	url = https://github.com/BerndDA/svn-mirror.git
+	branch = sid-bridge
+	shallow = true
+	ignore = untracked

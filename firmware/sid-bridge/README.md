@@ -2,11 +2,17 @@
 
 Until the SID board is there, a second Pico 2 W stands in for it: it takes the controller's SID bus from J4, the same signals the SID board's two 74HC595s get, and plays each write on a SIDKick pico wired to its own pins. The controller stays as it is; only its firmware is built with `SID=BRIDGE`. When the SID board comes, the controller goes back to `make flash SID=BOARD` and the ribbon goes to the board.
 
+It is also an external SID for the C64 emulator VICE, over its USB ([below](#vice)). That needs no controller, and no change of firmware: while VICE has the SID, what comes from J4 isn't played.
+
 ```sh
 make build                 # build/sid_bridge.uf2 (the controller's env.sh: Pico SDK from the external drive)
 make flash                 # build and load; a running bridge is rebooted into BOOTSEL itself
 make flash SER=<serial>    # with the controller on USB too: the bridge's serial (picotool info -a)
 make monitor               # its log every 5 s (PORT=/dev/cu.usbmodem... with more than one Pico)
+make check                 # host test of the VICE link
+make vice                  # build VICE from the submodule, in build-vice/
+make vice-run ARGS=game.d64   # and start it with the bridge as its SID
+make fake                  # a pseudo-terminal in place of the bridge, to try VICE without hardware
 ```
 
 And the controller (in `firmware/controller`): `make flash SID=BRIDGE`. The build folder keeps it; `SID=BOARD` goes back.
@@ -40,3 +46,27 @@ Five wires, all 3.3 V (J4 comes straight from the controller's Pico). J4's PHI2 
 - **The controller's `SID=BRIDGE`** (`SID_KICK` without `SID_BUS_PARALLEL`): the SIDKick's commands (the chip for SID CHIP, AUTO, the DAC mode for @digi and the radio) go out with bit 15, and the bridge passes registers above $18 only with it, so no tune reaches them. The tunes' frequencies are scaled for the SIDKick's PHI2 (986,842 Hz), as in `make sidkick`.
 
 The log (every 5 s): words seen, resets, events lost (the queue between the cores full: never expected), and the SIDKick's writes; then the raw bus (RCLK and CS# edges, the last word latched) and the edges on every free pin (GP2-8, GP16-19). Those find a loose wire: in the first test only SCK and RCLK arrived, every word read 0000 (as a reset) and no write went out. A tune makes a few hundred words a second, each with bits 14 and 13 set (`61xx`: amplifier on, out of reset).
+
+## VICE
+
+[../../vice](../../vice) is our fork of VICE as a submodule, with a SID engine "SID bridge" on its branch `sid-bridge`.
+
+```sh
+git submodule update --init vice
+brew install autoconf automake pkgconf xa dos2unix sdl2 sdl2_image libusb
+cd firmware/sid-bridge && make vice
+make vice-run                                        # x64sc
+build-vice/src/vsid -directory $PWD/build-vice/data -sidengine 9 tune.sid
+```
+
+In the menu: SID settings, SID Model, "6581 (SID bridge)" or "8580 (SID bridge)"; the SIDKick emulates the chip chosen. Options: `-sidengine 9`, `-sidbridgedev <port>`, `-sidbridgelatency <ms>` (15 to 200, 40 by default). VICE finds the port by its USB product name, "SID bridge", and never opens another; it can be plugged in while VICE runs. Close `make monitor` and any browser page on the port first: only one program can have it.
+
+**How it works:** VICE sends each register write with the CPU cycles since the one before, and the time every ms. The bridge plays a write 40 ms later at exactly its distance to the others, as VICE emulates in bursts. It corrects the drift between the two clocks by at most 1 µs per record. The protocol is in [src/vice_link.h](src/vice_link.h); VICE's side is `src/sid/sidbridge.c` and `src/arch/shared/hwsiddrv/sidbridge-unix-drv.c`.
+
+- **Pitch:** the frequencies are scaled from VICE's clock (PAL or NTSC) to the SIDKick's PHI2, as for the controller's tunes.
+- **Reading:** the SIDKick's bus is write-only. $D41B and $D41C come from a reSID that runs along in VICE with its output off; snapshots hold its state.
+- **More than one SID:** the first plays on the bridge, the others in VICE as usual (40 ms earlier).
+- **Silence:** in VICE's monitor or paused, the bridge turns the volume down after 0.5 s. In warp mode nothing is sent. When VICE ends or the plug is pulled, the SID is cleared; the controller's chip model, if it sent one, comes back.
+- **Log:** the bridge's lines appear in VICE's log, and only when a write came late (a short stop of VICE does that) or was lost.
+
+Measured (2026-12-16, on the Mac, through a USB hub): 100,000 writes/s arrive without loss; sample players need up to about 44,000. In `make fake`, the 9,983 writes of a tune outside the frequency registers (those are rescaled) are the same as in VICE's own register dump, in the same order.

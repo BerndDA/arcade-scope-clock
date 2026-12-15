@@ -3,6 +3,9 @@
 #   make flash    build and load; a running bridge is rebooted into BOOTSEL itself.
 #                 With the controller on USB too: SER=<the bridge's serial> (picotool info -a)
 #   make monitor  its log (PORT=/dev/cu.usbmodem... if more than one Pico is connected)
+#   make check    host test of the VICE link (src/vice_link.c)
+#   make vice     VICE from the submodule (../../vice) with its SID bridge engine, in build-vice/
+#   make vice-run ARGS="game.d64"   and start it, with the bridge as its SID
 ENV = . ../controller/env.sh
 SER ?=
 
@@ -19,4 +22,30 @@ monitor:
 clean:
 	rm -rf build
 
-.PHONY: build flash monitor clean
+check:
+	mkdir -p build-host
+	cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g -Isrc test/vice_link_test.c src/vice_link.c -o build-host/vice_link_test
+	build-host/vice_link_test
+
+# A pseudo-terminal in place of the bridge, to try VICE without hardware (test/fake_bridge.c)
+fake:
+	mkdir -p build-host
+	cc -std=c11 -Wall -Wextra -g -Isrc test/fake_bridge.c src/vice_link.c -o build-host/fake_bridge
+	build-host/fake_bridge build-host/writes.txt
+
+# From a copy of the submodule: autogen.sh and configure leave files all over the source tree.
+# Needs from Homebrew: autoconf automake pkgconf xa dos2unix sdl2 sdl2_image libusb
+VICE_UI ?= --enable-sdl2ui
+vice:
+	@[ -f ../../vice/vice/configure.ac ] || { echo "VICE is missing: git submodule update --init vice"; exit 1; }
+	mkdir -p build-vice
+	rsync -a ../../vice/vice/ build-vice/
+	cd build-vice && { [ configure -nt configure.ac ] || ./autogen.sh; }
+	cd build-vice && { [ config.status -nt configure ] || ./configure $(VICE_UI) --disable-pdf-docs --disable-html-docs; }
+	$(MAKE) -C build-vice -j8
+
+ARGS ?=
+vice-run:
+	build-vice/src/x64sc -directory $(CURDIR)/build-vice/data -sidengine 9 $(ARGS)
+
+.PHONY: build flash monitor clean check fake vice vice-run

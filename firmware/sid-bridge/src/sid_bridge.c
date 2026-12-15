@@ -21,6 +21,9 @@
  * The controller times the writes; the bridge adds a few microseconds.
  * The controller is built with SID_BUS=BRIDGE: its SIDKick commands (chip,
  * DAC mode) carry bit 15, and it plays the tunes for the SIDKick's PHI2.
+ *
+ * Over USB, the same port as the log, the C64 emulator VICE can take the SID
+ * (vice_link.h). While it does, what comes from J4 isn't played.
  */
 #include <stdio.h>
 
@@ -28,14 +31,19 @@
 #include "hardware/pio.h"
 #include "hardware/sync.h"
 #include "pico/multicore.h"
+#include "pico/stdio/driver.h"
+#include "pico/stdio_usb.h"
 #include "pico/stdlib.h"
 #include "sid_bus.h"
 #include "sr595.pio.h"
+#include "vice_link.h"
 
 #define PIN_SCK  sr595_SCK_PIN   /* 2, in sr595.pio */
 #define PIN_SER  3
 #define PIN_RCLK 4
 #define PIN_CS   5
+
+#define SID_CLOCK_HZ 986842u   /* the SIDKick's PHI2 (sid_bus.c: 150 MHz / 152) */
 
 #define W_CMD   (1u << 15)
 #define W_RES_N (1u << 13)
@@ -105,9 +113,79 @@ static void __not_in_flash_func(watch)(void)
 	}
 }
 
+/* ---------------------------------------------------------------- VICE */
+
+/* The chip the controller last set over J4, for after VICE; -1: none yet */
+static int j4_model = -1;
+
+/* As the controller sends it (sid_bus.c, sid_bus_model(), which would skip one it believes set) */
+static void set_model(bool is8580)
+{
+	uint32_t now = time_us_32();
+	sid_bus_queue(now, SID_BUS_CMD | 0x1F, 0xFF);
+	sid_bus_queue(now, SID_BUS_CMD | 0x1E, 0x00);
+	sid_bus_queue(now, SID_BUS_CMD | 0x1D, is8580 ? 1 : 0);
+	sid_bus_queue(now, SID_BUS_CMD | 0x1D, 0xFE);
+}
+
+static void watch_model(uint32_t word)
+{
+	static uint8_t ptr = 0xFF;
+	uint8_t reg = (word >> 8) & 0x1F, val = (uint8_t)word;
+	if (!(word & W_CMD)) return;
+	if (reg == 0x1E) ptr = val;
+	if (reg == 0x1D && ptr == 0 && val < 2) j4_model = val;
+}
+
+static void vice_write(uint32_t due, uint8_t reg, uint8_t val)
+{
+	sid_bus_queue(due, reg, val);
+}
+
+static void vice_say(const char *text)
+{
+	printf("%s\n", text);
+}
+
+static const struct vl_ops vice_ops = {vice_write, sid_bus_flush, set_model, vice_say};
+
+/* What VICE sent, and what is due; true while it has the SID */
+static bool vice(void)
+{
+	static bool was;
+	char buf[256];
+
+	if (!stdio_usb_connected()) vl_disconnect();
+	int n = vl_room();
+	if (n > 0) {
+		n = stdio_usb.in_chars(buf, n < (int)sizeof(buf) ? n : (int)sizeof(buf));
+		if (n > 0) vl_rx((const uint8_t *)buf, n, time_us_32());
+	}
+	vl_poll(time_us_32());
+
+	bool is = vl_active();
+	if (was && !is && j4_model >= 0) set_model(j4_model);
+	was = is;
+	return is;
+}
+
+/* To VICE's log, and only when there is something to say */
+static void vice_log(void)
+{
+	struct vl_stats st;
+	struct sid_bus_stats bus;
+	vl_get_stats(&st, true);
+	sid_bus_get_stats(&bus, true);
+	if (st.late || st.early || bus.dropped)
+		printf("SID bridge: %lu writes, %lu late, %lu early, %lu dropped, margin %ld to %ld us\n",
+		       (unsigned long)st.writes, (unsigned long)st.late, (unsigned long)st.early,
+		       (unsigned long)bus.dropped, (long)st.margin_min, (long)st.margin_max);
+}
+
 int main(void)
 {
 	stdio_init_all();
+	vl_init(&vice_ops, SID_CLOCK_HZ);
 	sid_bus_init();   /* PHI2 and the SIDKick's pins; all its registers 0 */
 
 	for (uint b = 0; b < 32; b++)   /* the free pins as inputs, for the edge counts */
@@ -129,10 +207,13 @@ int main(void)
 
 	uint32_t last = 0, sent = 0;
 	for (;;) {
+		bool has_vice = vice();
 		while (ev_head != ev_tail) {
 			uint32_t e = ev[ev_head % QSIZE];
 			__dmb();
 			ev_head++;
+			if (e != RESET) watch_model(e);
+			if (has_vice) continue;
 			if (e == RESET) {
 				sid_bus_flush();   /* every register 0, out of the DAC mode */
 				continue;
@@ -143,7 +224,12 @@ int main(void)
 			sent++;
 		}
 		uint32_t now = to_ms_since_boot(get_absolute_time());
-		if (now - last >= 5000) {
+		if (has_vice) {
+			if (now - last >= 5000) {
+				vice_log();
+				last = now;
+			}
+		} else if (now - last >= 5000) {
 			struct sid_bus_stats st;
 			sid_bus_get_stats(&st, true);
 			printf("sid-bridge: %lu words, %lu resets, %lu lost (queue full); SIDKick: %lu writes, %lu dropped;"
