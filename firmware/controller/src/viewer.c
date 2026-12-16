@@ -30,7 +30,8 @@
 
 static bool on;
 static uint8_t pay[PAY_MAX];                /* a packet's payload */
-static uint8_t enc[3 + 2 * (2 + PAY_MAX + 1)]; /* the packet as sent: escaped, at most twice as long */
+static uint8_t out[512];                    /* the escaped packet on its way out, a piece at a time */
+static uint32_t nout;
 
 static struct { uint32_t due; uint8_t reg, val; } sid[SID_MAX];
 static int nsid;
@@ -72,38 +73,54 @@ bool viewer_key(int c)
 static void put16(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
 static void put32(uint8_t *p, uint32_t v) { put16(p, v); put16(p + 2, v >> 16); }
 
+static void flush_out(void)
+{
+	if (nout) stdio_put_string((const char *)out, (int)nout, false, false);
+	nout = 0;
+}
+
+static void raw(uint8_t b)
+{
+	if (nout == sizeof out) flush_out();
+	out[nout++] = b;
+}
+
 /* One byte of the packet's body: 0xFD..0xFF as 0xFD and 0..2 */
-static uint8_t *esc(uint8_t *o, uint8_t b)
+static void esc(uint8_t b)
 {
 	if (b >= 0xFD) {
-		*o++ = 0xFD;
-		*o++ = (uint8_t)(b - 0xFD);
+		raw(0xFD);
+		raw((uint8_t)(b - 0xFD));
 	} else {
-		*o++ = b;
+		raw(b);
 	}
-	return o;
 }
+
+static uint32_t esc_len(uint8_t b) { return b >= 0xFD ? 2 : 1; }
 
 /* Send the payload in pay[0..len) as a packet, if it fits into the USB
  * transmit buffer whole (one bigger than the whole buffer waits for it to be
  * empty); false if not */
 static bool send(char type, uint32_t len)
 {
-	uint8_t sum = 0, *o = enc;
+	uint8_t sum = 0, lo = (uint8_t)len, hi = (uint8_t)(len >> 8);
+	uint32_t n = 3 + esc_len(lo) + esc_len(hi), room = tud_cdc_write_available();
 
-	*o++ = 0xFE;
-	*o++ = 'V';
-	*o++ = (uint8_t)type;
-	o = esc(o, (uint8_t)len);
-	o = esc(o, (uint8_t)(len >> 8));
-	for (uint32_t i = 0; i < len; i++) {
+	for (uint32_t i = 0; i < len; i++) {   /* its size first */
 		sum += pay[i];
-		o = esc(o, pay[i]);
+		n += esc_len(pay[i]);
 	}
-	o = esc(o, sum);
-	uint32_t n = (uint32_t)(o - enc), room = tud_cdc_write_available();
+	n += esc_len(sum);
 	if (room < n && room < CFG_TUD_CDC_TX_BUFSIZE) return false;
-	stdio_put_string((const char *)enc, (int)n, false, false);
+
+	raw(0xFE);
+	raw('V');
+	raw((uint8_t)type);
+	esc(lo);
+	esc(hi);
+	for (uint32_t i = 0; i < len; i++) esc(pay[i]);
+	esc(sum);
+	flush_out();
 	return true;
 }
 

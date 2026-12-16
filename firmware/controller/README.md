@@ -359,7 +359,7 @@ The ODROID-GO gamepad ([../odroid-go-gamepad](../odroid-go-gamepad/README.md)) i
 - `@forgetpad` drops the bond and searches.
 - **The mark on the screen:** while the pad is connected, a small Bluetooth rune travels round the picture's edge, one lap an hour (against burn-in), from just left of 12 o'clock after a start: on the tube at 1.17 of its 1.3 edge, on a scope along the square at 0.93. Not in the test pattern, not on the pad's card.
 - **The pad's screen:** when the scene changes, the Pico writes a card to the pad: what the scene is and how to play it. SID TUNES sends one for every tune and song (title, author, released, song, chip), WEB RADIO one for the station and each new title. `pad_card_begin()`, `pad_card_line()`, `pad_card_send()` in [src/pad.c](src/pad.c) build it; the format is in [../odroid-go-gamepad/src/screen.cpp](../odroid-go-gamepad/src/screen.cpp). After the HID service is up, the Pico looks for the pad's card characteristic (`screen found (MTU 255)` in the log; a pad without it gets no cards). The card goes out as writes without response in chunks of the MTU; the same card twice is sent once, and after a reconnect the latest is sent again. Sending only queues it for BTstack, so the scene starts at once; the pad draws in a task of its own.
-- **The picture on the card:** a snapshot of one frame's display list, the shapes back in picture units (`scope_orbit_shape`), 10 bytes each. The games, COMICS, KIWI and the test pattern take their first frame; SID TUNES and WEB RADIO a frame a second in, when the spectrum moves (the card waits for it, so text and picture arrive together); the clock faces have none (the time would stand still on the pad). `pad_picture_later()`, `pad_picture_none()`, and in the main loop `pad_picture_take()` after the frame is drawn, not while the menu is open.
+- **The picture on the card:** a snapshot of one frame's display list, the shapes back in picture units (`scope_orbit_shape`), 10 bytes each, at most 1,024 (a frame at 50 Hz has at most 625). The games, COMICS, KIWI and the test pattern take their first frame; SID TUNES and WEB RADIO a frame a second in, when the spectrum moves (the card waits for it, so text and picture arrive together); the clock faces have none (the time would stand still on the pad). `pad_picture_later()`, `pad_picture_none()`, and in the main loop `pad_picture_take()` after the frame is drawn, not while the menu is open.
 - The report is 6 bytes after the report ID: buttons, X and Y (0, 16384 or 32767), and a hat byte. The buttons are A `0x01`, B `0x02`, Select `0x04`, Start `0x08`, Menu `0x10`, Volume `0x20`.
 
 ## LED
@@ -411,6 +411,8 @@ The Pico's own pins carry the orbit signals at 3.3 V, so the scope shows them wi
 - each step's seven pins against what `stream.c` builds for that shape (square waves, SYNC, LDAC, blanking with settling, mux),
 - the four SPI words after each LDAC pulse: chip, bit count and value, which must be the next shape's,
 - that the shapes come in order.
+
+The expected orbits come from `stream.c` too, with the dark orbit it puts before a long beam jump: the list's last shape is far from its first, so a recording can catch one (until December 2026 the check took that for an error now and then).
 
 It needs nothing connected: the pins are read back inside the RP2350. Result on the first board: `orbit 32000 ns, SPI done 9946 ns after the orbit starts`, `all as sent`.
 

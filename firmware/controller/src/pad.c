@@ -74,7 +74,8 @@ static uint16_t card_len, card_pos, card_next_len, card_handle;
 static bool card_dirty, card_waiting, card_found;
 static bool card_held;     /* waiting for its picture */
 static bool card_force;    /* the picture changed: send even the same text */
-#define PIC_BYTES (3 + 10 * SCOPE_DL_MAX)
+#define PIC_SHAPES 1024    /* a frame within its 625 orbits has fewer; the rest is left out */
+#define PIC_BYTES (3 + 10 * PIC_SHAPES)
 static uint8_t pic[PIC_BYTES];   /* the picture part, sent after the text */
 static uint16_t pic_len;
 static bool pic_asked;     /* main loop: a picture at pic_at */
@@ -586,7 +587,7 @@ void pad_picture_take(const struct scope_dl *dl)
 {
 	pic_asked = false;
 	cyw43_thread_enter();
-	int n = dl->n;
+	int n = dl->n < PIC_SHAPES ? dl->n : PIC_SHAPES;
 	pic[0] = 0;
 	pic[1] = (uint8_t)n;
 	pic[2] = (uint8_t)(n >> 8);
