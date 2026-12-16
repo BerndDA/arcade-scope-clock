@@ -48,6 +48,7 @@ static bool cal;   /* @cal: the calibration picture instead of the test pattern 
 
 static enum scene scene = SCENE_DIGITAL;
 static enum scene before_video = SCENE_DIGITAL;   /* back there when the stream ends */
+static enum scene before_trailer = SCENE_DIGITAL; /* and there when the trailer is over */
 
 static uint32_t ms_now(void) { return to_ms_since_boot(get_absolute_time()); }
 
@@ -74,7 +75,7 @@ static void scene_card(enum scene s, bool attract)
 	const char *nav = "START: next scene   MENU or SELECT: the menu";
 
 	if (s == SCENE_TUNES || s == SCENE_RADIO) return;   /* their picture a second in, when it plays */
-	if (s == SCENE_DIGITAL || s == SCENE_ANALOG) pad_picture_none();   /* the time would stand still */
+	if (s == SCENE_DIGITAL || s == SCENE_ANALOG || s == SCENE_TRAILER) pad_picture_none();   /* the time would stand still */
 	else pad_picture_later(0);   /* this frame's */
 	pad_card_begin();
 	switch (s) {
@@ -134,6 +135,12 @@ static void scene_card(enum scene s, bool attract)
 		pad_card_line('X', giana_there() ? "The C64 game, on the clock's own C64. Giana runs, jumps and headbutts the blocks." : "No game in the flash: make giana.");
 		pad_card_line('H', "LEFT / RIGHT: run   A or UP: jump   B: fire");
 		break;
+	case SCENE_TRAILER:
+		pad_card_line('K', "CINEMA");
+		pad_card_line('T', "TRAILER");
+		pad_card_line('X', "ORBY SURROUND 1.0: one orbit, three voices, all around you. 39 seconds; turn the volume up.");
+		pad_card_line('H', "A: from the start");
+		break;
 	case SCENE_VIDEO:
 		pad_card_line('K', "VIDEO");
 		pad_card_line('T', "TV from the Mac");
@@ -148,11 +155,11 @@ static void scene_card(enum scene s, bool attract)
 }
 
 /* Scenes that need the SID for themselves or the C64's RAM: not while VICE plays (vice.h) */
-static bool needs_sid(enum scene s) { return s == SCENE_TUNES || s == SCENE_RADIO || s == SCENE_VIDEO || s == SCENE_GIANA; }
+static bool needs_sid(enum scene s) { return s == SCENE_TRAILER || s == SCENE_TUNES || s == SCENE_RADIO || s == SCENE_VIDEO || s == SCENE_GIANA; }
 
 /* A new scene; a game starts in attract mode (it plays itself until fire),
  * or at once when picked in the menu. The scene comes back after a restart
- * (not the test pattern or VIDEO). */
+ * (not the test pattern, VIDEO or the trailer). */
 static void set_scene(enum scene s, bool attract)
 {
 	if (vice_active() && needs_sid(s)) {
@@ -164,11 +171,13 @@ static void set_scene(enum scene s, bool attract)
 	else if (s == SCENE_VIDEO) before_video = scene;
 	if (scene == SCENE_RADIO && s != SCENE_RADIO) radio_leave();
 	if (scene == SCENE_GIANA) giana_leave();
+	if (scene == SCENE_TRAILER) sound_stop();
+	else if (s == SCENE_TRAILER) before_trailer = scene == SCENE_TEST || scene == SCENE_VIDEO ? SCENE_DIGITAL : scene;
 	if (scene == SCENE_TUNES && s != SCENE_TUNES) {
 		tunes_leave();
 		sound_resume();
 	}
-	if ((s == SCENE_TUNES || s == SCENE_RADIO || s == SCENE_GIANA) && s != scene) sidtest_stop();   /* they take the SID */
+	if ((s == SCENE_TUNES || s == SCENE_RADIO || s == SCENE_GIANA || s == SCENE_TRAILER) && s != scene) sidtest_stop();   /* they take the SID */
 	if (s == SCENE_TUNES && scene != SCENE_TUNES) {
 		digi_stop();   /* SID TUNES takes the SID */
 		sound_pause();
@@ -179,6 +188,10 @@ static void set_scene(enum scene s, bool attract)
 		digi_stop();   /* also @radio: it has the C64's RAM */
 		giana_enter(attract);
 	}
+	if (s == SCENE_TRAILER) {
+		digi_stop();   /* @digi, @radio in another scene */
+		trailer_reset();
+	}
 	scene = s;
 	if (s == SCENE_CORE_GUARD) core_guard_reset(attract);
 	else if (s == SCENE_RUNNER) runner_reset(attract);
@@ -188,7 +201,7 @@ static void set_scene(enum scene s, bool attract)
 	else if (s == SCENE_VIDEO) video_enter();
 	printf("scene: %s\n", scene_names[s]);
 	scene_card(s, attract);
-	if (s != SCENE_TEST && s != SCENE_VIDEO && settings.scene != s) {
+	if (s != SCENE_TEST && s != SCENE_VIDEO && s != SCENE_TRAILER && settings.scene != s) {
 		settings.scene = (uint8_t)s;
 		save_later();
 	}
@@ -430,19 +443,19 @@ static void clock_command(const char *s)
 	if (!strcmp(s, "wifi")) { ask(LINE_SSID, "Wi-Fi network (SSID; empty forgets it): "); return; }
 	if (!strcmp(s, "forgetpad")) { pad_forget(); return; }
 	if (!strcmp(s, "sidtest")) {
-		if (scene == SCENE_TUNES || scene == SCENE_RADIO || scene == SCENE_GIANA) printf("sidtest: not in SID TUNES, WEB RADIO or GIANA SISTERS (they have the SID)\n");
+		if (scene == SCENE_TUNES || scene == SCENE_RADIO || scene == SCENE_GIANA || scene == SCENE_TRAILER) printf("sidtest: not in SID TUNES, WEB RADIO, GIANA SISTERS or TRAILER (they have the SID)\n");
 		else sidtest_command();
 		return;
 	}
 	if (!strncmp(s, "digi", 4) && (!s[4] || s[4] == ' ')) {
 		sidtest_stop();
-		if (scene == SCENE_TUNES || scene == SCENE_GIANA) printf("digi: not in SID TUNES or GIANA SISTERS (they have the SID)\n");
+		if (scene == SCENE_TUNES || scene == SCENE_GIANA || scene == SCENE_TRAILER) printf("digi: not in SID TUNES, GIANA SISTERS or TRAILER (they have the SID)\n");
 		else digi_command(s[4] ? s + 5 : "");
 		return;
 	}
 	if (!strncmp(s, "radio", 5) && (!s[5] || s[5] == ' ')) {
 		sidtest_stop();
-		if (scene == SCENE_TUNES || scene == SCENE_GIANA) printf("radio: not in SID TUNES or GIANA SISTERS (they have the SID)\n");
+		if (scene == SCENE_TUNES || scene == SCENE_GIANA || scene == SCENE_TRAILER) printf("radio: not in SID TUNES, GIANA SISTERS or TRAILER (they have the SID)\n");
 		else {
 			uint8_t was = settings.station;
 			radio_command(s + 5);
@@ -749,6 +762,10 @@ int main(void)
 		/* A tune plays on behind the menu */
 		if (scene == SCENE_TUNES) tunes_update(menu_open ? (struct scope_input){0} : in);
 		if (scene == SCENE_RADIO && radio_update(menu_open ? (struct scope_input){0} : in)) save_later();
+		if (scene == SCENE_TRAILER) {   /* runs on behind the menu, with its sound */
+			trailer_update(dt, menu_open ? (struct scope_input){0} : in);
+			if (trailer_done() && !menu_open) set_scene(before_trailer, true);   /* and now the main feature */
+		}
 		if (scene == SCENE_VIDEO && video_update(!menu_open)) set_scene(before_video, true);
 		radio_poll();
 		digi_update();
@@ -760,7 +777,7 @@ int main(void)
 
 		struct scope_time t;
 		clock_now(&t);
-		sound_frame(scene == SCENE_RUNNER, &t);   /* the effects of this frame's update start now */
+		sound_frame(scene == SCENE_RUNNER, scene == SCENE_TRAILER && trailer_playing(), &t);   /* the effects of this frame's update start now */
 		if (wifi && !video_playing()) led_poll(t.set, settings.ssid[0] != 0, pad.connected, pressed != 0);
 		if (!video_playing()) {   /* a video draws itself, and has the lists' memory */
 			struct scope_dl *dl = list_begin();
@@ -777,6 +794,7 @@ int main(void)
 			else if (scene == SCENE_KIWI) kiwi_draw(dl);
 			else if (scene == SCENE_VIDEO) video_draw(dl);
 			else if (scene == SCENE_GIANA) giana_draw(dl);
+			else if (scene == SCENE_TRAILER) trailer_draw(dl);
 			else tunes_draw(dl, dt);
 			if (!menu_open && pad_picture_due()) pad_picture_take(dl);   /* the pad's card */
 			if (pad.connected && scene != SCENE_TEST) ble_mark(dl);   /* after the snapshot: not on the card */

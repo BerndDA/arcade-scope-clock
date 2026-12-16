@@ -17,6 +17,9 @@ void sound_init(void);   /* after sid_bus_init() */
 void sound_pause(void);
 void sound_resume(void);
 
+/* Cut the sounds off (the trailer's, when its scene is left) */
+void sound_stop(void);
+
 /* Once a frame (50 Hz), after the game's update: its effects, the theme in
- * BEAM RUNNER, the chimes, then the driver's tick */
-void sound_frame(bool runner, const struct scope_time *t);
+ * BEAM RUNNER, the chimes (not over the trailer), then the driver's tick */
+void sound_frame(bool runner, bool trailer, const struct scope_time *t);

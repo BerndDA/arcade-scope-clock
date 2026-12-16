@@ -2,7 +2,7 @@
 'use strict';
 
 addEventListener('keydown', e => {
-  if ((S.scene === 'game' || S.scene === 'runner' || S.scene === 'diver' || S.scene === 'kiwi' || S.scene === 'comics' || S.scene === 'giana') && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'a', 'd', 'w'].includes(e.key)) e.preventDefault();
+  if ((S.scene === 'game' || S.scene === 'runner' || S.scene === 'diver' || S.scene === 'kiwi' || S.scene === 'comics' || S.scene === 'giana' || S.scene === 'trailer') && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'a', 'd', 'w'].includes(e.key)) e.preventDefault();
   if (e.target.tagName !== 'SELECT') keys.add(e.key.toLowerCase());
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -40,6 +40,7 @@ function buildFrame(dt) {
   else if (S.scene === 'diver') { diver.update(Math.min(dt, .05), readInput()); diver.draw(dl); }
   else if (S.scene === 'kiwi') { kiwi.update(Math.min(dt, .05), readInput()); kiwi.draw(dl); }
   else if (S.scene === 'comics') { comics.update(Math.min(dt, .05), readInput()); comics.draw(dl); }
+  else if (S.scene === 'trailer') { trailer.update(Math.min(dt, .1), readInput()); trailer.draw(dl); }
   else if (S.scene === 'giana') { giana.update(Math.min(dt, .05), readInput()); giana.draw(dl); }
   else if (S.scene === 'runner') { runner.update(Math.min(dt, .05), readInput()); runner.draw(dl); }
   else { game.update(Math.min(dt, .05), readInput()); game.draw(dl); }
@@ -151,5 +152,6 @@ scopeReady.then(() => {   // the display list is the firmware's code, as WebAsse
   diver.reset(true);
   kiwi.reset(true);
   comics.reset();
+  trailer.reset();
   requestAnimationFrame(frame);
 });

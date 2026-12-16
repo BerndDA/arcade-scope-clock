@@ -46,6 +46,7 @@ document.getElementById('diverhelp').hidden = S.scene !== 'diver';
 document.getElementById('kiwihelp').hidden = S.scene !== 'kiwi';
 document.getElementById('comichelp').hidden = S.scene !== 'comics';
 document.getElementById('gianahelp').hidden = S.scene !== 'giana';
+document.getElementById('trailerhelp').hidden = S.scene !== 'trailer';
 document.getElementById('sculhelp').hidden = S.scene !== 'sculpt';
 document.getElementById('soundhelp').hidden = S.scene !== 'sound';
 const SLIDERS = {
@@ -103,6 +104,7 @@ function onScene() {
   if (S.scene === 'kiwi') kiwi.reset(true);
   if (S.scene === 'comics') comics.reset();
   giana.reset(S.scene !== 'giana');
+  trailer.reset();
   document.getElementById('gamehelp').hidden = S.scene !== 'game';
   document.getElementById('runnerhelp').hidden = S.scene !== 'runner';
   document.getElementById('fonthelp').hidden = S.scene !== 'font';
@@ -110,6 +112,7 @@ function onScene() {
   document.getElementById('kiwihelp').hidden = S.scene !== 'kiwi';
   document.getElementById('comichelp').hidden = S.scene !== 'comics';
   document.getElementById('gianahelp').hidden = S.scene !== 'giana';
+  document.getElementById('trailerhelp').hidden = S.scene !== 'trailer';
   document.getElementById('sculhelp').hidden = S.scene !== 'sculpt';
   document.getElementById('soundhelp').hidden = S.scene !== 'sound';
   liveReset();

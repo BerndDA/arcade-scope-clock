@@ -8,7 +8,7 @@
 
 const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "analog clock",
                                               "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO", "COMICS",
-                                              "KIWI DES SCHICKSALS", "VIDEO", "GIANA SISTERS"};
+                                              "KIWI DES SCHICKSALS", "VIDEO", "GIANA SISTERS", "TRAILER"};
 
 enum kind { SCENE, HOUR, MINUTE, DAY, MONTH, YEAR, H12, DRIFT, SCREEN, SIDCHIP, WIFI, CAL };
 struct item {
@@ -28,6 +28,7 @@ static const struct item items[] = {
 	{"WEB RADIO", SCENE, SCENE_RADIO},
 	{"VIDEO", SCENE, SCENE_VIDEO},
 	{"COMICS", SCENE, SCENE_COMICS},
+	{"TRAILER", SCENE, SCENE_TRAILER},
 	{"HOUR", HOUR, 0},
 	{"MINUTE", MINUTE, 0},
 	{"DAY", DAY, 0},

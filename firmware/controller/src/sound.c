@@ -45,7 +45,13 @@ void sound_resume(void)
 	write(0x18, 0x0F);
 }
 
-void sound_frame(bool runner, const struct scope_time *t)
+void sound_stop(void)
+{
+	while (scope_sfx_take() >= 0) {}
+	if (!paused) sd_stop();
+}
+
+void sound_frame(bool runner, bool trailer, const struct scope_time *t)
 {
 	if (paused) {
 		while (scope_sfx_take() >= 0) {}
@@ -64,11 +70,15 @@ void sound_frame(bool runner, const struct scope_time *t)
 		else sd_stop_music();
 	}
 
-	/* The quarters, and the full hour with its strokes */
+	/* The quarters, and the full hour with its strokes (the trailer swallows one: it has all three voices) */
 	if (t->set && t->min % 15 == 0 && t->sec == 0) {
 		int key = t->hour * 60 + t->min;
 		if (key != last_chime) {
 			last_chime = key;
+			if (trailer) {
+				sd_tick();
+				return;
+			}
 			int kind = t->min == 0 ? SD_CHIME_HOUR : t->min == 15 ? SD_CHIME_Q1 : t->min == 30 ? SD_CHIME_Q2 : SD_CHIME_Q3;
 			sd_chime(kind, t->hour % 12 ? t->hour % 12 : 12);
 		}

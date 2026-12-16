@@ -118,3 +118,7 @@ EXPORT void kw_update(float dt, int left, int right, int fire) { kiwi_update(dt,
 EXPORT void scene_kiwi(void) { kiwi_draw(&dl); }
 EXPORT void kw_show(int i) { kiwi_show(i); }
 EXPORT int kw_count(void) { return kiwi_answer_count; }
+
+EXPORT void tr_reset(void) { trailer_reset(); }
+EXPORT void tr_update(float dt, int left, int right, int fire) { trailer_update(dt, input(left, right, fire)); }
+EXPORT void scene_trailer(void) { trailer_draw(&dl); }

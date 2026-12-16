@@ -120,7 +120,7 @@ function audioFrame() {
   if (S.vol !== audio.sentVol) { sidCmd({ cmd: 'volume', v: S.vol }); audio.sentVol = S.vol; }
   if (S.chip !== audio.sentChip) { sidCmd({ cmd: 'model', model: +S.chip }); audio.sentChip = S.chip; }
   const d = new Date(), m = d.getMinutes();
-  if (S.chimeQ && audio.on && !giana.playing && m % 15 === 0 && d.getSeconds() === 0 && !(audio.info && audio.info.mode === 'tune')) {
+  if (S.chimeQ && audio.on && !giana.playing && S.scene !== 'trailer' && m % 15 === 0 && d.getSeconds() === 0 && !(audio.info && audio.info.mode === 'tune')) {
     const key = d.getHours() * 60 + m;
     if (key !== lastChime) { lastChime = key; sidCmd({ cmd: 'chime', kind: m === 0 ? 'hour' : m === 15 ? 'q1' : m === 30 ? 'q2' : 'q3', hour: hour12(d) }); }
   }

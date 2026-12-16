@@ -28,7 +28,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `t` `d` `a` | test pattern, digital clock (the start), analog clock |
 | `m` | the menu; in it the arrow keys (or `w` `s` `a` `d`) choose and change, enter or space picks, `q`, `m` or backspace close it |
 | `r` | burn-in drift off and on (stored) |
-| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO |
+| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS, TRAILER |
 | `v` | VIDEO: TV or a video from the Mac over Wi-Fi ([below](#video)) |
 | arrow keys left/right, space or up | play without the pad (each key holds for 150 ms; the terminal's auto-repeat keeps it held) |
 | `k` | self-check of the output, see below |
@@ -44,7 +44,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
 | `@cal`, `@cal reset` | calibrating the circle generator ([below](#calibrating-the-circle-generator)): arrows up/down choose SIZE, Y/X, PHASE or SETTLE, left/right change it; `@cal` again: the test pattern |
 | `?` | help |
-| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO) |
+| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS if it is loaded, TRAILER) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
 | Pad **Menu** or **Select** | the menu, see below |
 
@@ -117,6 +117,7 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | CORE GUARD, BEAM RUNNER, RING DIVER | play it, at once (Start on the pad shows it in attract mode) |
 | KIWI DES SCHICKSALS | a kiwi; fire (A, B or up) asks it: the seeds spin, then a random answer of kiwidesschicksals.de (compiled in) stands for 30 s |
 | SID TUNES | the tunes, see below |
+| TRAILER | ORBY SURROUND 1.0, a cinema's sound trailer for one SID and one loudspeaker, 39 s ([../common/scope/trailer.c](../common/scope/trailer.c)): film leader, one orbit, three voices, a swarm, a huge chord, and Giana. Fire plays it from the start. 12 s after its end the scene before it comes back. It runs on behind the menu, and the quarter chimes wait for the next quarter. Not while VICE has the SID |
 | HOUR, MINUTE, DAY, MONTH, YEAR | set the clock by hand (the hour or minute start the seconds at 0); NTP sets it again within the hour if Wi-Fi is up |
 | 12 HOURS | the digital face in 12 hours |
 | DRIFT | burn-in drift |
@@ -126,7 +127,7 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | TEST PATTERN | show it |
 | CALIBRATE | the circle generator's calibration picture, as `@cal` ([below](#calibrating-the-circle-generator)); the pad's d-pad chooses and changes the values, Start leaves |
 
-The shown scene (not the test pattern), 12 hours, the drift, the screen, the web radio's station, the SID chip and the circle generator's calibration (`@cal`) are stored in the settings (version 9; older ones are read and kept): when the menu closes, or 5 s after the last Start or key, so stepping through the scenes doesn't write the flash each time (every write darkens the beam for about 50 ms). After a restart the clock shows the same scene again. The encoder will drive the same menu: turning for up and down, pressing for OK.
+The shown scene (not the test pattern, VIDEO or TRAILER), 12 hours, the drift, the screen, the web radio's station, the SID chip and the circle generator's calibration (`@cal`) are stored in the settings (version 9; older ones are read and kept): when the menu closes, or 5 s after the last Start or key, so stepping through the scenes doesn't write the flash each time (every write darkens the beam for about 50 ms). After a restart the clock shows the same scene again. The encoder will drive the same menu: turning for up and down, pressing for OK.
 
 ![The menu](docs/menu.png)
 

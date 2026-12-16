@@ -17,6 +17,8 @@ Plain C, single-precision float, no platform code: the writes go to a callback.
 | [digi_test.c](digi_test.c) | Its host check (`make check`) |
 | [sid_env.h](sid_env.h), [sid_env.c](sid_env.c) | A model of the SID's envelope generators from the register writes alone, for the Sound scene: the SID board can't be read |
 
+
+`trailer` is the sound of the [TRAILER](../scope/trailer.c), one effect of 39 s with all three voices, the filter and the volume; `sd_stop()` cuts it off when its scene is left early. The swarm is eight parts on three voices: each voice changes between two or three of them from frame to frame, every part glides by itself, first wandering, then onto its note of a G7sus4 while the filter opens. When the missing orb is in its place it resolves to C major. The times of its cues are in [trailer_cues.h](trailer_cues.h), shared with the picture.
 ## Using it
 
 ```c

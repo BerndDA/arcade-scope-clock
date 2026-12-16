@@ -16,7 +16,7 @@ struct scope_input {
 enum scope_sfx {
 	SCOPE_SFX_START, SCOPE_SFX_SHOT, SCOPE_SFX_EXPLODE, SCOPE_SFX_BIGBOOM, SCOPE_SFX_SHIELD,
 	SCOPE_SFX_WAVE, SCOPE_SFX_JUMP, SCOPE_SFX_RING, SCOPE_SFX_STOMP, SCOPE_SFX_SPRING,
-	SCOPE_SFX_DIE, SCOPE_SFX_CHECK, SCOPE_SFX_CLEAR, SCOPE_SFX_SQUISH,
+	SCOPE_SFX_DIE, SCOPE_SFX_CHECK, SCOPE_SFX_CLEAR, SCOPE_SFX_SQUISH, SCOPE_SFX_TRAILER,
 	SCOPE_SFX_COUNT
 };
 
@@ -60,3 +60,13 @@ int comic_count(void);
 void comic_reset(void);
 void comic_update(float dt, struct scope_input in);
 void comic_draw(struct scope_dl *dl);
+
+/* TRAILER (trailer.c): a cinema's sound trailer, 39 s, with Giana. Not a
+ * game: it plays at once and then shows its last picture; fire plays it
+ * again. Its sound is one long effect (SCOPE_SFX_TRAILER), started with it:
+ * stop that when the scene is left (sd_stop). */
+void trailer_reset(void);
+void trailer_update(float dt, struct scope_input in);
+void trailer_draw(struct scope_dl *dl);
+bool trailer_playing(void);   /* its sound too */
+bool trailer_done(void);      /* it ended a while ago: time to go back */

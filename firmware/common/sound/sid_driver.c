@@ -9,6 +9,7 @@
  * the same code finds a track's last frame.
  */
 #include "sid_driver.h"
+#include "trailer_cues.h"
 
 #include <math.h>
 #include <string.h>
@@ -155,6 +156,8 @@ static int cutoff(float hz)
 	return v < 0 ? 0 : v > 2047 ? 2047 : v;
 }
 
+static void trailer_seq(struct seq *s);
+
 static int sfx_seq(struct seq *s, int e)
 {
 	static const char *const START[] = { "C5", "E5", "G5", "C6", "E6" };
@@ -231,6 +234,9 @@ static int sfx_seq(struct seq *s, int e)
 		w(s, SQUISH_LEN + 5, 0x17, 0);   /* after the release */
 		w(s, SQUISH_LEN + 5, 0x18, 0x0F);
 		return 3;
+	case SD_SFX_TRAILER:
+		trailer_seq(s);
+		return 7;
 	case SD_SFX_WAVE:
 		pw(s, 0, 2, 0x600);
 		for (int i = 0; i < 4; i++) if (at(s, i * 3, i * 3 + 2)) note(s, i * 3, 2, hz_of(WAVE[i]), 2, 0x40, 0x06, 0x00);
@@ -433,6 +439,282 @@ static void theme_seq(struct seq *s)
 	}
 }
 
+/* ---- The trailer (../scope/trailer.c has the picture, trailer_cues.h the times) ----
+ *
+ * A cinema's sound trailer for one SID. The swarm is eight parts on three
+ * voices: each voice changes between two or three parts from frame to frame,
+ * as an arpeggio does, and every part glides by itself, first wandering,
+ * then onto its note of a chord. The first chord waits for its resolution
+ * (G7sus4: an orb is missing), the second is C major. */
+static float smooth(float x)
+{
+	x = x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x;
+	return x * x * (3.0f - 2.0f * x);
+}
+
+static void filter(struct seq *s, int f, float hz)
+{
+	int fc = cutoff(hz);
+	w(s, f, 0x15, fc & 7);
+	w(s, f, 0x16, fc >> 3);
+}
+
+/* The parts in MIDI notes: two for voice 1, three each for voices 2 and 3 */
+static const uint8_t PARTS[2][8] = { { 31, 43, 50, 55, 60, 67, 72, 77 }, { 36, 48, 52, 55, 60, 67, 72, 76 } };
+static int part_of(int f, int v) { return v ? 3 * v - 1 + f % 3 : (f >> 1) % 2; }
+static float midi_hz(float n) { return 440.0f * powf(2.0f, (n - 69.0f) / 12.0f); }
+
+/* The chord's voices at frame f, all shifted by semitones */
+static void chord(struct seq *s, int f, int which, float shift)
+{
+	for (int v = 0; v < 3; v++) {
+		freq(s, f, v, midi_hz((float)PARTS[which][part_of(f, v)] + shift));
+	}
+}
+
+/* The boom a chord starts with: the bass falls onto its note, noise on voice 3 */
+static void boom(struct seq *s, int f, int which)
+{
+	if (!at(s, f - 2, f + 16)) {
+		return;
+	}
+	for (int v = 0; v < 3; v++) {
+		ctrl(s, f - 2, v, 0x00);   /* fresh attacks */
+	}
+	w(s, f, 0x17, 0x43);   /* the noise past the filter */
+	w(s, f, 0x18, 0x1F);
+	pw(s, f, 0, 0x700);
+	env(s, f, 0, 0x0B, 0xFA);
+	env(s, f, 1, 0x1B, 0xCA);
+	env(s, f, 2, 0x09, 0x00);
+	ctrl(s, f, 0, 0x41);
+	ctrl(s, f, 1, 0x21);
+	ctrl(s, f, 2, 0x81);
+	sweep(s, f, 0, 12, 260.0f, midi_hz(PARTS[which][0]));
+	sweep(s, f, 2, 13, 1600.0f, 150.0f);
+	ctrl(s, f + 14, 2, 0x20);
+	env(s, f + 15, 2, 0x4B, 0xAA);
+	ctrl(s, f + 15, 2, 0x21);
+	w(s, f + 15, 0x17, 0x47);
+}
+
+static void trailer_seq(struct seq *s)
+{
+	w(s, 0, 0x17, 0);
+	w(s, 0, 0x18, 0x0F);
+
+	/* The projector's rattle, the leader's beeps */
+	for (int i = 0; i < TC_FALL - 20; i += 5) {
+		if (at(s, i, i + 1)) {
+			freq(s, i, 1, i % 10 ? 2600.0f : 1700.0f);
+			env(s, i, 1, 0x00, 0x00);
+			ctrl(s, i, 1, 0x81);
+			ctrl(s, i + 1, 1, 0x80);
+		}
+	}
+	pw(s, 0, 2, 0x800);
+	for (int k = 0; k < 3; k++) {
+		note(s, TC_LEADER + k * TC_COUNT, 2, k == 2 ? 2000.0f : 1000.0f, 4, 0x40, 0x00, 0xA0);
+	}
+
+	/* The orb whistles down and bounces; every bounce is higher and shorter */
+	static const int16_t B[5] = { TC_B1, TC_B2, TC_B3, TC_B4, TC_B5 };
+	env(s, TC_FALL, 0, 0x40, 0xA0);
+	ctrl(s, TC_FALL, 0, 0x11);
+	sweep(s, TC_FALL, 0, TC_B1 - TC_FALL - 1, 2200.0f, 420.0f);
+	ctrl(s, TC_B1 - 1, 0, 0x10);
+	pw(s, TC_B1, 2, 0x500);
+	for (int k = 0; k < 5; k++) {
+		int len = 16 - 2 * k;
+		if (!at(s, B[k], B[k] + len)) {
+			continue;
+		}
+		env(s, B[k], 2, 0x09, 0x00);
+		ctrl(s, B[k], 2, 0x41);
+		for (int i = lo(s, B[k], 0); i < hi(s, B[k], len); i++) {   /* boing */
+			float x = (float)i;
+			freq(s, B[k] + i, 2, (130.0f + 40.0f * (float)k) * (1.0f + 0.07f * x) * (1.0f + 0.12f * sinf(x * 1.9f)));
+		}
+		ctrl(s, B[k] + len, 2, 0x40);
+	}
+	/* Hello */
+	note(s, TC_HELLO, 0, hz_of("E5"), 5, 0x10, 0x18, 0x84);
+	note(s, TC_HELLO + 8, 0, hz_of("C6"), 9, 0x10, 0x18, 0x86);
+
+	/* Three voices, a pop and a held note each: C, E, G */
+	static const int16_t V[3] = { TC_V1, TC_V2, TC_V3 };
+	static const char *const SUNG[3] = { "C4", "E4", "G4" };
+	for (int v = 0; v < 3; v++) {
+		int f0 = V[v];
+		if (!at(s, f0, TC_SWARM - 6)) {
+			continue;
+		}
+		float h = hz_of(SUNG[v]);
+		pw(s, f0, v, 0x500);
+		env(s, f0, v, 0x1A, 0x88);
+		ctrl(s, f0, v, 0x41);
+		for (int i = lo(s, f0, 0); i < hi(s, f0, TC_SWARM - 8 - f0); i++) {
+			float x = (float)i;
+			freq(s, f0 + i, v, i < 3 ? h * (2.5f - 0.5f * x) : h * (1.0f + 0.008f * sinf(x * 0.75f + (float)v)));
+		}
+		ctrl(s, TC_SWARM - 8, v, 0x40);
+	}
+
+	/* The swarm */
+	const int N = TC_LAND - TC_SWARM;
+	if (at(s, TC_SWARM, TC_LAND)) {
+		w(s, TC_SWARM, 0x17, 0x87);
+		pw(s, TC_SWARM, 0, 0x800);
+		for (int v = 0; v < 3; v++) {
+			env(s, TC_SWARM, v, 0xA0, 0xF6);
+			ctrl(s, TC_SWARM, v, v ? 0x21 : 0x41);
+		}
+	}
+	for (int i = lo(s, TC_SWARM, 0); i < hi(s, TC_SWARM, N - 2); i++) {
+		float u = (float)i / (float)N, x = (float)i * 0.02f;
+		float k = smooth((u - 0.5f) / 0.46f);   /* from the wandering to the chord */
+		int f = TC_SWARM + i;
+		for (int v = 0; v < 3; v++) {
+			int p = part_of(f, v);
+			float q = (float)p;
+			float wander = 50.0f + 1.2f * q + 5.0f * sinf(x * (0.9f + 0.13f * q) + 1.7f * q) +
+				       3.0f * sinf(x * (2.3f - 0.17f * q) + 2.9f * q);
+			freq(s, f, v, midi_hz(wander + ((float)PARTS[0][p] - wander) * k));
+		}
+		filter(s, f, 260.0f * powf(26.0f, u * u));
+		w(s, f, 0x18, 0x10 | (6 + (int)(9.5f * u)));
+		pw(s, f, 0, 0x800 + (int)(0x500 * sinf(x * 1.6f)));
+	}
+
+	/* The chord that waits; then it runs down like a record player */
+	boom(s, TC_LAND, 0);
+	for (int i = lo(s, TC_LAND, 0); i < hi(s, TC_LAND, TC_DOWN - TC_LAND + TC_DOWN_LEN); i++) {
+		int f = TC_LAND + i;
+		float d = (float)(f - TC_DOWN) / (float)TC_DOWN_LEN;
+		d = d < 0.0f ? 0.0f : d;
+		if (i >= 16) {
+			chord(s, f, 0, -30.0f * d * d);
+		} else if (i >= 1) {
+			freq(s, f, 1, midi_hz(PARTS[0][part_of(f, 1)]));
+		}
+		filter(s, f, 6500.0f * powf(0.35f, (float)i / 130.0f) * (1.0f - 0.8f * d));
+	}
+	for (int v = 0; v < 3; v++) {
+		env(s, TC_DOWN + TC_DOWN_LEN, v, 0x00, 0xF2);
+		ctrl(s, TC_DOWN + TC_DOWN_LEN, v, v ? 0x20 : 0x40);
+	}
+	w(s, TC_DOWN + TC_DOWN_LEN + 6, 0x17, 0);
+	w(s, TC_DOWN + TC_DOWN_LEN + 6, 0x18, 0x0F);
+
+	/* Crickets: two chirps of three pulses each time */
+	static const int16_t C[2] = { TC_CRICKET1, TC_CRICKET2 };
+	for (int k = 0; k < 2; k++) {
+		for (int j = 0; j < 6; j++) {
+			int f = C[k] + j * 3 + (j > 2 ? 9 : 0);
+			if (at(s, f, f + 2)) {
+				note(s, f, 0, 3900.0f + 120.0f * (float)(j & 1), 2, 0x10, 0x00, 0x70);
+			}
+		}
+	}
+	/* A cough in the audience: noise and a low buzz through the band-pass, twice */
+	if (at(s, TC_COUGH, TC_COUGH + 24)) {
+		w(s, TC_COUGH, 0x17, 0x83);
+		w(s, TC_COUGH, 0x18, 0x2F);
+		for (int k = 0; k < 2; k++) {
+			int f = TC_COUGH + k * 11;
+			env(s, f, 0, 0x06, 0x00);
+			env(s, f, 1, 0x07, 0x00);
+			ctrl(s, f, 0, 0x21);
+			ctrl(s, f, 1, 0x81);
+			freq(s, f, 1, 2200.0f);
+			sweep(s, f, 0, 6, 190.0f, 110.0f);
+			filter(s, f, k ? 700.0f : 900.0f);
+			ctrl(s, f + 6, 0, 0x20);
+			ctrl(s, f + 6, 1, 0x80);
+		}
+		w(s, TC_COUGH + 24, 0x17, 0);
+		w(s, TC_COUGH + 24, 0x18, 0x0F);
+	}
+
+	/* Giana: the jump in, a note and a step on every letter, the kick; the
+	 * orb whistles up and down and drops into its place with a bell */
+	pw(s, TC_ENTER, 2, 0x400);
+	env(s, TC_ENTER, 2, 0x08, 0x40);
+	ctrl(s, TC_ENTER, 2, 0x41);
+	sweep(s, TC_ENTER, 2, 12, 280.0f, 900.0f);
+	ctrl(s, TC_ENTER + 13, 2, 0x40);
+	static const char *const HOP[4] = { "C5", "D5", "E5", "G5" };
+	for (int k = 0; k < 4; k++) {
+		int f = TC_HOP + k * TC_HOP_LEN;
+		if (at(s, f, f + 12)) {
+			note(s, f, 2, hz_of(HOP[k]), 4, 0x40, 0x09, 0x00);
+			note(s, f + 4, 2, hz_of(HOP[k]) * 2.0f, 5, 0x40, 0x08, 0x00);
+			note(s, f, 1, 900.0f, 2, 0x80, 0x03, 0x00);
+		}
+	}
+	env(s, TC_KICK, 1, 0x07, 0x00);
+	ctrl(s, TC_KICK, 1, 0x81);
+	sweep(s, TC_KICK, 1, 6, 1400.0f, 200.0f);
+	ctrl(s, TC_KICK + 6, 1, 0x80);
+	env(s, TC_KICK, 0, 0x10, 0xA2);
+	ctrl(s, TC_KICK, 0, 0x11);
+	sweep(s, TC_KICK, 0, 12, 500.0f, 1900.0f);
+	sweep(s, TC_KICK + 13, 0, TC_IN - TC_KICK - 15, 1900.0f, 380.0f);
+	ctrl(s, TC_IN - 1, 0, 0x10);
+	if (at(s, TC_IN, TC_IN + 4)) {
+		bell(s, TC_IN, hz_of("C6"));
+	}
+
+	/* Now it is complete: C major, a fanfare on voice 3, then all its parts */
+	boom(s, TC_CHORD, 1);
+	static const struct mel FAN[] = { { 16, "G4", 7 }, { 24, "C5", 7 }, { 32, "E5", 7 }, { 40, "G5", 15 }, { 56, "E5", 7 }, { 64, "C6", 30 } };
+	for (int i = lo(s, TC_CHORD, 0); i < hi(s, TC_CHORD, TC_FADE + 50 - TC_CHORD); i++) {
+		int f = TC_CHORD + i;
+		float x = (float)i;
+		if (i >= 13) {
+			freq(s, f, 0, midi_hz(PARTS[1][part_of(f, 0)]));
+		}
+		freq(s, f, 1, midi_hz(PARTS[1][part_of(f, 1)]));
+		if (i >= 98) {
+			freq(s, f, 2, midi_hz(PARTS[1][part_of(f, 2)]));
+		}
+		filter(s, f, 3800.0f + 2600.0f * sinf(x * 0.06f));
+		pw(s, f, 0, 0x800 + (int)(0x480 * sinf(x * 0.09f)));
+	}
+	for (int k = 0; k < (int)(sizeof FAN / sizeof FAN[0]); k++) {
+		int f = TC_CHORD + FAN[k].st;
+		if (!at(s, f, f + FAN[k].len)) {
+			continue;
+		}
+		float h = hz_of(FAN[k].n);
+		env(s, f, 2, 0x09, 0xA7);
+		ctrl(s, f, 2, 0x21);
+		for (int i = lo(s, f, 0); i < hi(s, f, FAN[k].len); i++) {
+			freq(s, f + i, 2, h * (1.0f + (i > 9 ? 0.007f * sinf((float)i * 0.8f) : 0.0f)));
+		}
+		if (k + 1 < (int)(sizeof FAN / sizeof FAN[0])) {
+			ctrl(s, f + FAN[k].len, 2, 0x20);
+		}
+	}
+	for (int v = 0; v < 3; v++) {   /* it fades in the hall */
+		env(s, TC_FADE, v, 0x0B, 0xCA);
+		ctrl(s, TC_FADE, v, v ? 0x20 : 0x40);
+	}
+	w(s, TC_FADE + 50, 0x17, 0);
+	w(s, TC_FADE + 50, 0x18, 0x0F);
+
+	/* IF YOU TURN AROUND: ba-dum, tss */
+	env(s, TC_BA, 0, 0x07, 0x00);
+	ctrl(s, TC_BA, 0, 0x11);
+	sweep(s, TC_BA, 0, 7, 420.0f, 170.0f);
+	ctrl(s, TC_BA + 7, 0, 0x10);
+	env(s, TC_DUM, 0, 0x08, 0x00);
+	ctrl(s, TC_DUM, 0, 0x11);
+	sweep(s, TC_DUM, 0, 9, 260.0f, 80.0f);
+	ctrl(s, TC_DUM + 10, 0, 0x10);
+	note(s, TC_TSS, 1, 3900.0f, 12, 0x80, 0x0A, 0x09);
+}
+
 static void run(struct seq *s, const struct track *t)
 {
 	if (t->id < TR_CHIME) {
@@ -524,12 +806,13 @@ int sd_sfx(int e)
 	}
 	struct seq s = { -1, false, 0 };
 	struct track t = { (uint8_t)(TR_SFX + e), 0, 0, 0, false, false, 0, 0, 0 };
+	t.global = e == SD_SFX_TRAILER;   /* it has the filter and the volume */
 	t.voices = (uint8_t)sfx_seq(&s, e);   /* frame -1: nothing written, just the voices */
 	return start(t);
 }
 
 static const char *const NAMES[SD_SFX_COUNT] = { "start", "shot", "explode", "bigboom", "shield", "wave", "jump",
-						 "ring", "stomp", "spring", "die", "check", "clear", "squish" };
+						 "ring", "stomp", "spring", "die", "check", "clear", "squish", "trailer" };
 
 const char *sd_sfx_name(int e) { return e >= 0 && e < SD_SFX_COUNT ? NAMES[e] : ""; }
 
@@ -573,6 +856,17 @@ void sd_stop_music(void)
 			i++;
 		}
 	}
+	cur_music = false;
+	for (int v = 0; v < 3; v++) {
+		put((uint8_t)(v * 7 + 4), 0);
+	}
+	put(0x17, 0);
+	put(0x18, 0x0F);
+}
+
+void sd_stop(void)
+{
+	ntracks = 0;
 	cur_music = false;
 	for (int v = 0; v < 3; v++) {
 		put((uint8_t)(v * 7 + 4), 0);

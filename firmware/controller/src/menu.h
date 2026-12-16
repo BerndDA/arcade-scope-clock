@@ -11,7 +11,7 @@
 
 /* Stored in the settings by number: new ones go last */
 enum scene { SCENE_TEST, SCENE_DIGITAL, SCENE_ANALOG, SCENE_CORE_GUARD, SCENE_RUNNER, SCENE_RING_DIVER, SCENE_TUNES,
-             SCENE_RADIO, SCENE_COMICS, SCENE_KIWI, SCENE_VIDEO, SCENE_GIANA, SCENE_COUNT };   /* new ones at the end: settings.scene keeps the number */
+             SCENE_RADIO, SCENE_COMICS, SCENE_KIWI, SCENE_VIDEO, SCENE_GIANA, SCENE_TRAILER, SCENE_COUNT };   /* new ones at the end: settings.scene keeps the number */
 extern const char *const scene_names[SCENE_COUNT];
 
 enum menu_key { MENU_UP, MENU_DOWN, MENU_LEFT, MENU_RIGHT, MENU_OK, MENU_BACK };
