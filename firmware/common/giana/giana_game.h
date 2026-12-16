@@ -22,6 +22,8 @@ bool giana_game_stage(void);
 bool giana_game_title(void);
 /* The demo is over: a minute of it, or all its lives. Then giana_game_start() */
 bool giana_game_demo_over(void);
+/* Nobody plays: a minute without a button, or the title's song has played twice. Then the demo */
+bool giana_game_idle(void);
 /* left, right, down; jump and fire in a stage, either starts a game. A high score gets the name CLOCK */
 bool giana_game_play(bool left, bool right, bool down, bool jump, bool fire);
 /* The demo: the title once, then the game with its own player, to the right. A frame of it; random: any 32 bits */

@@ -6,7 +6,7 @@
 const GIANA_WHY = [, 'is not a D64 disk image.', 'has no program on it that RUN could start.',
   'did not get to stage 1: another game, or a version that loads more from the disk while it runs.'];
 const giana = {
-  W: null, loaded: false, demo: true, acc: 0, idle: 0, due: 0, streams: false,
+  W: null, loaded: false, demo: true, acc: 0, due: 0, streams: false,
   ready: (() => {
     const bin = atob(GIANA_WASM), bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -31,7 +31,7 @@ const giana = {
   },
   // The title: with its music, until a key starts the game; demo: silent, then it plays itself. go: straight to stage 1
   reset(demo, go = false) {
-    this.demo = demo; this.acc = this.idle = 0;
+    this.demo = demo; this.acc = 0;
     if (demo) this.hush();
     if (this.loaded) this.loaded = !!this.W.start(+go);
   },
@@ -44,11 +44,10 @@ const giana = {
     for (; this.acc >= .02 && this.loaded; this.acc -= .02) this.frame(input);
   },
   frame(i) {
-    const W = this.W, any = i.left || i.right || i.down || i.jump || i.act;
+    const W = this.W;
     if (this.demo && (i.jump || i.act)) this.reset(false, true);
     else if (this.demo && W.demo_over()) this.reset(true);
-    this.idle = any ? 0 : this.idle + 1;
-    if (!this.demo && this.idle > 3000) this.reset(true);   // a minute without a key, as on the clock
+    if (!this.demo && W.idle()) this.reset(true);   // a minute without a key, or the title's song twice
     const ok = this.demo ? W.demo(Math.random() * 2 ** 32 >>> 0) : W.play(+i.left, +i.right, +i.down, +i.jump, +i.act);
     if (!ok) { this.reset(this.demo); return; }
     if (!this.demo) this.sound();

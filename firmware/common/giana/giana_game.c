@@ -10,6 +10,8 @@
 #define READY_FRAMES 150     /* a stage takes 1.5 to 2 s to appear; longer: it waits for something */
 #define TITLE_FRAMES 690     /* the title has rolled by once */
 #define DEMO_FRAMES 3000     /* of the stages, in the demo */
+#define IDLE_FRAMES 3000     /* a minute without a button */
+#define SONG_FRAMES 3648     /* the title's song, 72.8 s, then it starts over; it begins as the title appears */
 
 static uint8_t *mem;         /* the C64's RAM */
 static scopegame_state_t st; /* 16 KB: what the picture is made from, taken as the beam passes */
@@ -17,6 +19,7 @@ static scopegame_shape_t shapes[SCOPEGAME_MAX];
 static int nshapes = -1;     /* -1: nothing it can draw: not in a stage, nor the title */
 static int away;             /* frames since the last stage or title */
 static int titled, played;   /* frames of the title and of stages since the start */
+static int still;            /* frames without a button; at the title: since it appeared */
 static bool go;              /* fire was pressed at the title: again until the stage comes */
 static uint32_t frame;
 static char score[8];
@@ -63,7 +66,7 @@ bool giana_game_start(const struct c64_state *state, bool straight_on)
 	memcpy(mem, state + 1, 65536);
 	c64_on_line(line);
 	nshapes = -1;
-	away = titled = played = 0;
+	away = titled = played = still = 0;
 	go = straight_on;
 	snprintf(score, sizeof score, "000000");
 	return c64_game_start(state);
@@ -72,15 +75,18 @@ bool giana_game_start(const struct c64_state *state, bool straight_on)
 bool giana_game_stage(void) { return mem[0xc800 + 61] == '0'; }
 bool giana_game_title(void) { return nshapes >= 0 && !giana_game_stage(); }
 bool giana_game_demo_over(void) { return away > READY_FRAMES || played > DEMO_FRAMES; }
+bool giana_game_idle(void) { return still >= (giana_game_title() ? 2 * SONG_FRAMES - 2 : IDLE_FRAMES); }
 int giana_game_shapes(void) { return nshapes; }
 
 bool giana_game_frame(uint8_t joystick)
 {
 	const bool runs = c64_game_frame(joystick);
+	const int gone = away;
 
 	frame++;
 	away = nshapes < 0 ? away + 1 : 0;
 	if (giana_game_title()) titled++;
+	still = giana_game_title() && gone > 10 ? 0 : still + 1;
 	if (nshapes >= 0 && giana_game_stage()) played++;
 	if (nshapes >= 0 && giana_game_stage()) for (int i = 0; i < 6; i++) {
 		const uint8_t c = mem[0xc800 + 42 + i];
@@ -94,6 +100,7 @@ bool giana_game_play(bool left, bool right, bool down, bool jump, bool fire)
 {
 	uint8_t j = (uint8_t)(left * C64_LEFT | right * C64_RIGHT | down * C64_DOWN);
 
+	if (!giana_game_title() && (left || right || down || jump || fire)) still = 0;
 	if (giana_game_stage()) {
 		go = false;
 		j |= (uint8_t)(jump * C64_UP | fire * C64_FIRE);

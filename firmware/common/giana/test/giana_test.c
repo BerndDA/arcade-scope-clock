@@ -94,5 +94,16 @@ int main(int argc, char **argv)
 	giana_game_start((const struct c64_state *)state, false);
 	for (int i = 0; i < 1000; i++) giana_game_play(false, false, false, false, false);
 	expect("untouched, the title stays", giana_game_title(), true);
+	int t = 1000;
+	while (t < 10000 && !giana_game_idle()) {
+		giana_game_play(false, false, false, false, false);
+		t++;
+	}
+	printf("the title's song twice: %d frames\n", t);
+	expect("then nobody plays", giana_game_title() && t > 7296 && t < 7396, true);
+	giana_game_start((const struct c64_state *)state, true);
+	for (t = 0; t < 10000 && !giana_game_idle(); t++) giana_game_play(false, t == 400, false, false, false);
+	printf("a button in stage 1 at frame 400: nobody plays at %d\n", t);
+	expect("a minute later", t > 3390 && t < 3410, true);
 	return 0;
 }

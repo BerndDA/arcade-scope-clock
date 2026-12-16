@@ -36,6 +36,7 @@ EXPORT int start(int go) { sid_n = 0; return giana_game_start((const struct c64_
 EXPORT int play(int left, int right, int down, int jump, int fire) { sid_n = 0; return giana_game_play(left, right, down, jump, fire); }
 EXPORT int demo(uint32_t random) { sid_n = 0; return giana_game_demo(random); }
 EXPORT int demo_over(void) { return giana_game_demo_over(); }
+EXPORT int idle(void) { return giana_game_idle(); }
 EXPORT void scene(int as_demo) { giana_game_draw(&dl, as_demo, "PRESS SPACE"); }
 EXPORT int sid_count(void) { return sid_n; }
 EXPORT const void *sid_writes(void) { return sid; }                 // uint32 pairs: cycle in the frame, register << 8 | value

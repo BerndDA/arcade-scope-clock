@@ -18,11 +18,9 @@
 #define FRAME_US 20000       /* the main loop's; the C64's is 19,950, so the game runs 0.25 % slower */
 #define FRAME_CYCLES 19656
 #define PAL_HZ 985248
-#define IDLE_FRAMES 3000     /* a minute without a button: it plays itself again */
 
 static bool entered, stopped, demo, quiet;
 static uint64_t start_us;    /* when this frame's SID writes begin */
-static uint32_t idle;
 
 static struct { uint32_t n, sum, max, shapes_max, over; } took;
 
@@ -51,7 +49,6 @@ static void begin(bool as_demo, bool go)
 	quiet = false;
 	start_us = time_us_64() + LEAD_US;
 	stopped = !giana_game_start(state(), go);
-	idle = 0;
 }
 
 void giana_enter(bool attract)
@@ -109,12 +106,9 @@ void giana_update(bool paused, struct scope_input in, struct pad_state pad)
 	}
 	if (demo) {
 		if (giana_game_demo_over()) begin(true, false);
-	} else {
-		idle = in.left || in.right || in.fire || pad.down ? 0 : idle + 1;
-		if (idle > IDLE_FRAMES) {
-			begin(true, false);
-			return;
-		}
+	} else if (giana_game_idle()) {
+		begin(true, false);
+		return;
 	}
 
 	const uint64_t now = time_us_64();
