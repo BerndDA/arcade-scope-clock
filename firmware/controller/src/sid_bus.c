@@ -31,9 +31,14 @@
  * for 25 ms, $D41E points at a config byte, $D41D writes it, $FE to $D41D
  * applies them ($FF would also write its flash). $FC to $D41F: DAC mode,
  * each write to $D418 an unsigned 8-bit sample, held until the next (its
- * SID emulation is off meanwhile); $FA: back to the SID.
+ * SID emulation is off meanwhile). $FA: back to the SID, but it then emulates
+ * all the cycles since $FC in one go, so after some minutes of radio it
+ * hangs for minutes. So out of the DAC mode with $F9 instead (v0.22 on,
+ * only in the mono DAC mode): it restarts, see restart() below.
  */
 #include "sid_bus.h"
+
+#include <string.h>
 
 #include "hardware/clocks.h"
 #include "hardware/gpio.h"
@@ -137,12 +142,81 @@ static volatile bool held;        /* the SIDKick applies a new model: nothing go
 static volatile uint64_t hold_us;
 #define MODEL_HOLD_US 10000       /* a guess: its source doesn't say how long applying takes */
 #ifdef SID_KICK
-static int model = -1;            /* the chip it was told to emulate; unknown: sent the next time */
+static volatile int model = -1;   /* the chip it was told to emulate; unknown: sent the next time */
+
+/* Its restart, the way out of the DAC mode. Nothing can be read back, so it gets RESTART_US. What is
+ * written meanwhile isn't queued: `image` keeps each register's last value, and the alarm sends that
+ * when it is up again, after the chip. A tune or an effect goes on as if it had played all along */
+#define RESTART_US 500000         /* a guess, on the safe side: it unpacks its tables at each start */
+static volatile enum { UP, RESTARTING, CHIP_SENT } kick;
+static volatile uint64_t kick_us; /* when the next step is due */
+static volatile bool in_dac;      /* it got $FC */
+static volatile bool image_dac;   /* the DAC mode is wanted again */
+static uint8_t image[0x19];
+
+static void __not_in_flash_func(send_model)(void)
+{
+	write_reg(SID_BUS_CMD | 0x1F, 0xFF);   /* the config mode */
+	write_reg(SID_BUS_CMD | 0x1E, 0x00);   /* config byte 0: the first SID's type */
+	write_reg(SID_BUS_CMD | 0x1D, model == 1 ? 1 : 0);
+	write_reg(SID_BUS_CMD | 0x1D, 0xFE);   /* apply, and out of the config mode */
+}
+
+/* With interrupts off, the queue empty */
+static void restart(void)
+{
+#ifndef SID_BUS_PARALLEL
+	ctl &= (uint16_t)~CTL_AMP_EN;          /* the speaker off, against the pop */
+#endif
+	write_reg(SID_BUS_CMD | 0x1F, 0xF9);
+	in_dac = image_dac = false;
+	memset(image, 0, sizeof image);
+	model = -1;                            /* it starts with the chip in its flash */
+	held = false;
+	kick = RESTARTING;
+	kick_us = time_us_64() + RESTART_US;
+	armed = true;
+	hardware_alarm_set_target((uint)alarm, from_us_since_boot(kick_us));
+}
+
+/* The alarm: the next step, if it is due. False: not up yet, the alarm is set */
+static bool __not_in_flash_func(kick_up)(uint alarm_num)
+{
+	while (kick != UP) {
+		if (time_us_64() < kick_us) {
+			if (!hardware_alarm_set_target(alarm_num, from_us_since_boot(kick_us))) return false;
+			continue;
+		}
+		if (kick == RESTARTING) {
+			write_reg(SID_BUS_CMD | 0x1F, 0xFA);   /* only for one older than v0.22, which didn't restart */
+			if (model >= 0) send_model();
+			kick = CHIP_SENT;
+			kick_us = time_us_64() + MODEL_HOLD_US;
+			continue;
+		}
+#ifndef SID_BUS_PARALLEL
+		ctl |= CTL_AMP_EN;   /* goes out with the next write */
+#endif
+		if (image_dac) {
+			write_reg(SID_BUS_CMD | 0x1F, 0xFC);
+			write_reg(0x18, image[0x18]);   /* a sample */
+			in_dac = true;
+		} else {
+			for (uint8_t r = 0; r <= 0x18; r++) if (r % 7 != 4 || r > 0x12) write_reg(r, image[r]);
+			for (uint8_t r = 4; r <= 0x12; r += 7) write_reg(r, image[r]);   /* the gates after their envelopes */
+		}
+		kick = UP;
+	}
+	return true;
+}
 #endif
 
 /* The alarm: send what is due, then wait for the next */
 static void __not_in_flash_func(on_alarm)(uint alarm_num)
 {
+#ifdef SID_KICK
+	if (!kick_up(alarm_num)) return;
+#endif
 	for (;;) {
 		uint32_t h = q_head;
 		if (h == q_tail) {   /* empty: sid_bus_queue() sets the alarm again */
@@ -160,6 +234,9 @@ static void __not_in_flash_func(on_alarm)(uint alarm_num)
 			continue;
 		}
 		write_reg(q[h % QSIZE].reg, q[h % QSIZE].val);
+#ifdef SID_KICK
+		if (q[h % QSIZE].reg == (SID_BUS_CMD | 0x1F) && q[h % QSIZE].val == 0xFC) in_dac = true;
+#endif
 		uint32_t late = now - due;
 		if ((int32_t)late > 0 && late > stats.late_max) stats.late_max = late;
 		stats.writes++;
@@ -171,6 +248,14 @@ static void __not_in_flash_func(on_alarm)(uint alarm_num)
 bool sid_bus_queue(uint32_t due_us, uint8_t reg, uint8_t val)
 {
 	uint32_t irq = save_and_disable_interrupts();
+#ifdef SID_KICK
+	if (kick != UP) {
+		if (reg <= 0x18) image[reg] = val;
+		else if (reg == (SID_BUS_CMD | 0x1F) && val == 0xFC) image_dac = true;
+		restore_interrupts(irq);
+		return true;
+	}
+#endif
 	uint32_t t = q_tail, n = t - q_head;
 	bool ok = n < QSIZE;
 
@@ -194,11 +279,23 @@ bool sid_bus_queue(uint32_t due_us, uint8_t reg, uint8_t val)
 void sid_bus_flush(void)
 {
 	uint32_t irq = save_and_disable_interrupts();
+#ifdef SID_KICK
+	if (kick != UP) {   /* still restarting: it comes up silent */
+		memset(image, 0, sizeof image);
+		image_dac = false;
+		restore_interrupts(irq);
+		return;
+	}
+#endif
 	hardware_alarm_cancel((uint)alarm);
 	armed = false;
 	q_head = q_tail;
 #ifdef SID_KICK
-	write_reg(SID_BUS_CMD | 0x1F, 0xFA);                   /* out of the DAC mode, if it was in it */
+	if (in_dac) {
+		restart();
+		restore_interrupts(irq);
+		return;
+	}
 	for (uint8_t r = 0; r <= 0x18; r++) write_reg(r, 0);   /* no reset line: all registers 0, silent */
 #ifdef SID_KICK_SOCKET
 	model = -1;          /* the board has its own supply: the SIDKick may have started anew meanwhile */
@@ -217,14 +314,15 @@ void sid_bus_model(bool is8580)
 {
 #ifdef SID_KICK
 	if (model == (int)is8580) return;
-	model = is8580;
 	uint32_t irq = save_and_disable_interrupts();   /* the four together, before any queued write */
-	write_reg(SID_BUS_CMD | 0x1F, 0xFF);   /* the config mode */
-	write_reg(SID_BUS_CMD | 0x1E, 0x00);   /* config byte 0: the first SID's type */
-	write_reg(SID_BUS_CMD | 0x1D, is8580 ? 1 : 0);
-	write_reg(SID_BUS_CMD | 0x1D, 0xFE);   /* apply, and out of the config mode */
-	hold_us = time_us_64() + MODEL_HOLD_US;
-	held = true;
+	model = is8580;
+	if (kick != UP) {
+		kick = RESTARTING;   /* sent when it is up, or once more if the other chip just was */
+	} else {
+		send_model();
+		hold_us = time_us_64() + MODEL_HOLD_US;
+		held = true;
+	}
 	restore_interrupts(irq);
 #else
 	(void)is8580;
@@ -310,12 +408,21 @@ void sid_bus_init(void)
 	ctl = CTL_RES_N;
 	shift_out(ctl);
 #endif
-	/* 4. The amplifier 10 ms later, against the pop */
+#ifndef SID_KICK
+	/* 4. The amplifier 10 ms later, against the pop. With the SIDKick: after its restart */
 	sleep_ms(10);
 	ctl |= CTL_AMP_EN;
 	shift_out(ctl);
 #endif
+#endif
 
 	alarm = hardware_alarm_claim_unused(true);
 	hardware_alarm_set_callback((uint)alarm, on_alarm);
+#ifdef SID_KICK
+	/* It has its own supply: it may still be in the DAC mode from before the clock's restart, or
+	 * starting right now. In the SID mode it ignores the command */
+	uint32_t irq = save_and_disable_interrupts();
+	restart();
+	restore_interrupts(irq);
+#endif
 }

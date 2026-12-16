@@ -21,7 +21,8 @@ void sid_bus_init(void);
  * Due times must not go backwards. One caller: the main loop. */
 bool sid_bus_queue(uint32_t due_us, uint8_t reg, uint8_t val);
 /* Drop what is queued, reset the SID (silence). The SIDKick: also out of
- * its DAC mode. */
+ * its DAC mode, by a restart: for half a second what is queued only sets the
+ * registers it starts with. */
 void sid_bus_flush(void);
 
 /* With a SIDKick, registers above $18 don't reach it, so no tune reaches its
