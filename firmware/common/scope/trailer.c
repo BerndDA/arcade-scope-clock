@@ -1,6 +1,9 @@
 /*
  * TRAILER: what a cinema plays to show off its sound, for one SID and one
- * loudspeaker. See game.h. The film leader and the rating card; an orb
+ * loudspeaker. See game.h. First its splash, ORBY ATMOS 2Z: two dimensions
+ * and Z, the blanking. In the dark a point of light falls, ripples spread,
+ * it circles around us; the title unfolds from it, turned in space, and
+ * swings in; then it swells in brightness alone. The film leader and the rating card; an orb
  * bounces in and becomes three voices, then a swarm that glides into a huge
  * chord and the logo. But one orb was flung out of the hall: the 0 of
  * "SURROUND 1.0" is missing, the chord runs down, the audience (a ring of
@@ -135,12 +138,150 @@ static void draw_orb(struct scope_dl *dl, const struct orb *o)
 	}
 }
 
+/* ---- The splash: ORBY ATMOS 2Z ---- */
+
+#define SPLASH_S 0.2f         /* half the cap height; the rows from edge to edge */
+#define SPLASH_W 0.54f        /* the outer letters' middles */
+#define SPLASH_ORBITS 560     /* its list is always that long, the rest dark; with the dark orbits before jumps a frame */
+
+struct pose { float cy, sy, cr, sr, size, x, y; };
+
+static void pose_map(const void *ctx, float *x, float *y)
+{
+	const struct pose *p = ctx;
+	float u = *x * p->cr - *y * p->sr, v = *x * p->sr + *y * p->cr;   /* tilted, turned about the upright axis, seen from 2.2 away */
+	float k = p->size / (1.0f + u * p->sy * p->size / 2.2f);
+
+	*x = p->x + u * p->cy * k;
+	*y = p->y + v * k;
+}
+
+/* n letters, the outer ones' middles at -w and w, on the baseline y; s: half
+ * the cap height; bright: how often each stroke is drawn */
+static void splash_row(struct scope_dl *dl, const char *t, int n, float w, float y, float s, float bright, const struct pose *p)
+{
+	int passes = bright > 6.0f ? 2 : 1;   /* a shape repeats 16 times at most */
+
+	dl->bright = bright / (float)passes;
+	for (int i = 0; i < n * passes; i++) {
+		float x = w * (2.0f * (float)(i / passes) / (float)(n - 1) - 1.0f) - s / 2.0f;
+		scope_glyph_map(dl, (uint8_t)t[i / passes], x, y, s, p ? pose_map : NULL, p);
+	}
+	dl->bright = 1.0f;
+}
+
+/* One pulse: from base up to peak at the cue, then down again by a half */
+static float pulse(int from, int cue, float base, float peak)
+{
+	float a = since(cue);
+
+	return a < 0.0f ? mix(base, peak, smooth(since(from) / (float)(cue - from))) : peak * (0.5f + 0.5f * exp2f(-a / 9.0f));
+}
+
+#define FAR_X (-0.45f)        /* where the title starts */
+#define FAR_Y (-0.3f)
+#define WATER_Y (-0.4f)
+#define TAIL 22               /* pieces of the orb's tail, a frame each */
+
+/* The orb at frame f: falling onto the water, around us on a flat circle
+ * that rises, then off to where the title starts */
+static void light_at(float f, float *x, float *y, float *size)
+{
+	float a = f - (float)TC_DROP;
+
+	if (a < 0.0f) {
+		float q = clampf(f / (float)TC_DROP, 0.0f, 1.0f);
+		*x = 0.0f;
+		*y = mix(0.8f, WATER_Y, q * q);
+		*size = 0.022f;
+		return;
+	}
+	float w = tc_orb_angle(a), R = 0.72f * smooth(a / 34.0f), k = smooth((a - (float)(TC_SWING - TC_DROP - 22)) / 22.0f);
+	float p = 1.0f / (1.0f + 0.5f * R * sinf(w));   /* nearer: larger */
+
+	*x = mix(R * cosf(w) * p, FAR_X, k);
+	*y = mix(mix(WATER_Y, 0.05f, smooth(a / 70.0f)) + 0.36f * R * sinf(w) * p, FAR_Y, k);
+	*size = mix(0.022f + 0.03f * smooth(a / 34.0f) * p, 0.02f, k);
+}
+
+static void light(struct scope_dl *dl)
+{
+	float x, y, s, a = since(TC_DROP);
+
+	/* Ripples, seen from a little above: ellipses, what the generator does best */
+	for (int k = 0; k < 4; k++) {
+		float r = 0.013f * (a - 9.0f * (float)k);
+		if (r > 0.02f && r < 0.85f) {
+			dl->bright = 2.2f * (1.0f - r / 0.85f) / (1.0f + 0.5f * (float)k);
+			scope_ellipse(dl, 0.0f, WATER_Y, r, 0.34f * r, 0xFF);
+		}
+	}
+	light_at(now, &x, &y, &s);
+	dl->bright = 10.0f * smooth(now / 25.0f);
+	scope_circle(dl, x, y, s, 0xFF);
+	scope_circle(dl, x, y, 0.45f * s, 0xFF);
+	for (int i = 0; i < TAIL; i++) {   /* the tail: where it just was, fading */
+		float x1, y1, f = now - (float)(i + 1);
+		int n = dl->n;
+
+		if (f < 0.0f) {
+			break;
+		}
+		light_at(f, &x1, &y1, &s);
+		dl->bright = 8.0f * (1.0f - (float)i / TAIL) * smooth(now / 25.0f);
+		if (hypotf(x - x1, y - y1) > 0.004f) {
+			scope_line(dl, x, y, x1, y1);
+			if (dl->n > n && i > TAIL / 2) {
+				dl->items[n].mask = i > 3 * TAIL / 4 ? 0x05 : 0x0F;
+			}
+		}
+		x = x1;
+		y = y1;
+	}
+	dl->bright = 1.0f;
+}
+
+static void title(struct scope_dl *dl)
+{
+	struct pose p, *turned = NULL;
+
+	if (now < TC_STILL) {
+		/* away: 1 far and turned, 0 at the lock with some speed left: it runs past it and swings back */
+		const float len = (float)(TC_LOCK - TC_SWING), still = (float)(TC_STILL - TC_LOCK), w = PI / 11.0f;
+		float a = since(TC_LOCK), away = cosf(0.5f * PI * since(TC_SWING) / len);
+
+		if (a > 0.0f) {
+			away = -0.5f * PI / len / w * sinf(a * w) * expf(-a / 7.0f) * (1.0f - smooth((a - 0.6f * still) / (0.4f * still)));
+		}
+		p = (struct pose){ cosf(1.25f * away), sinf(1.25f * away), cosf(0.35f * away), sinf(0.35f * away),
+				   (1.0f - 0.82f * away) * smooth((since(TC_SWING) + 2.0f) / 12.0f), FAR_X * fmaxf(away, 0.0f), FAR_Y * fmaxf(away, 0.0f) };
+		turned = &p;
+	}
+	float bright = pulse(TC_STILL, TC_PEAK, 1.6f, 9.0f);
+	splash_row(dl, "ORBY", 4, SPLASH_W, 0.32f, SPLASH_S, bright, turned);
+	splash_row(dl, "ATMOS", 5, SPLASH_W, -0.2f, SPLASH_S, bright, turned);
+	if (now >= TC_2Z) {
+		float a = since(TC_2Z), size = 1.0f - 0.6f * expf(-a / 3.0f) * cosf(a * 0.4f), s = SPLASH_S * size;
+		splash_row(dl, "2Z", 2, 0.15f * size, -0.52f - s, s, pulse(TC_2Z, TC_2Z_PEAK, 2.0f, 14.0f), NULL);
+	}
+}
+
+static void splash(struct scope_dl *dl)
+{
+	if (now < TC_SWING) {
+		light(dl);
+	} else {
+		title(dl);
+	}
+	scope_dl_fill(dl, SPLASH_ORBITS);
+}
+
 /* ---- Acts ---- */
 
 static void leader(struct scope_dl *dl)
 {
-	int k = (int)(now / TC_COUNT);
-	float u = fmodf(now, TC_COUNT) / TC_COUNT, a = u * SCOPE_TAU;
+	int k = (int)(since(TC_LEADER) / TC_COUNT);
+	float u = fmodf(since(TC_LEADER), TC_COUNT) / TC_COUNT, a = u * SCOPE_TAU;
 	char s[2] = { (char)('3' - k), 0 };
 
 	scope_circle(dl, 0.0f, 0.0f, 0.82f, 0xFF);
@@ -679,7 +820,9 @@ static void hall(struct scope_dl *dl)
 
 static void draw(struct scope_dl *dl)
 {
-	if (now < TC_CARD) {
+	if (now < TC_LEADER) {
+		splash(dl);
+	} else if (now < TC_CARD) {
 		leader(dl);
 	} else if (now < TC_FALL - 8) {
 		card(dl);

@@ -117,7 +117,7 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | CORE GUARD, BEAM RUNNER, RING DIVER | play it, at once (Start on the pad shows it in attract mode) |
 | KIWI DES SCHICKSALS | a kiwi; fire (A, B or up) asks it: the seeds spin, then a random answer of kiwidesschicksals.de (compiled in) stands for 30 s |
 | SID TUNES | the tunes, see below |
-| TRAILER | ORBY SURROUND 1.0, a cinema's sound trailer for one SID and one loudspeaker, 39 s ([../common/scope/trailer.c](../common/scope/trailer.c)): film leader, one orbit, three voices, a swarm, a huge chord, and Giana. Fire plays it from the start. 12 s after its end the scene before it comes back. It runs on behind the menu, and the quarter chimes wait for the next quarter. Not while VICE has the SID |
+| TRAILER | ORBY SURROUND 1.0, a cinema's sound trailer for one SID and one loudspeaker, 44 s ([../common/scope/trailer.c](../common/scope/trailer.c)): the splash ORBY ATMOS 2Z, film leader, one orbit, three voices, a swarm, a huge chord, and Giana. Fire plays it from the start. 12 s after its end the scene before it comes back. It runs on behind the menu, and the quarter chimes wait for the next quarter. Not while VICE has the SID |
 | HOUR, MINUTE, DAY, MONTH, YEAR | set the clock by hand (the hour or minute start the seconds at 0); NTP sets it again within the hour if Wi-Fi is up |
 | 12 HOURS | the digital face in 12 hours |
 | DRIFT | burn-in drift |

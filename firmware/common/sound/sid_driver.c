@@ -498,21 +498,101 @@ static void boom(struct seq *s, int f, int which)
 	w(s, f + 15, 0x17, 0x47);
 }
 
+/* The splash, ORBY ATMOS 2Z: a low drone in the dark; a drop, then the orb
+ * circles around us as a rush of noise, the filter opening when it is near.
+ * While the title swings in, the drone's triangle slides up to C and its saw
+ * opens; C-G-D when it is face-on; then 2Z's two pings, G and C, the second
+ * on its brightest frame. No drums. */
+static void splash_seq(struct seq *s)
+{
+	if (!at(s, TC_SPLASH, TC_LEADER)) {
+		return;
+	}
+	w(s, TC_SPLASH, 0x17, 0x62);   /* the saw through the low-pass, with some resonance */
+	w(s, TC_SPLASH, 0x18, 0x1F);
+	env(s, TC_SPLASH, 0, 0xB0, 0xF2);
+	env(s, TC_SPLASH, 1, 0xC0, 0xF2);
+	ctrl(s, TC_SPLASH, 0, 0x11);
+	ctrl(s, TC_SPLASH, 1, 0x21);
+	for (int i = lo(s, TC_SPLASH, 0); i < hi(s, TC_SPLASH, TC_LOCK - 1 - TC_SPLASH); i++) {
+		int f = TC_SPLASH + i;
+		float u = (float)(f - TC_SWING) / (float)(TC_LOCK - 2 - TC_SWING), n = 33.0f + 15.0f * smooth(u);   /* A1 to C3 */
+		float hz = 170.0f + 90.0f * (float)f / (float)TC_SWING;
+
+		if (f >= TC_SWING) {
+			hz = 260.0f * powf(21.0f, u * u);
+		} else if (f >= TC_DROP + 12) {
+			float a = (float)(f - TC_DROP), near = 0.5f - 0.5f * sinf(tc_orb_angle(a));
+			hz += 1900.0f * near * near * a / (float)(TC_SWING - TC_DROP);
+			freq(s, f, 2, 1500.0f + 900.0f * near);
+		}
+		freq(s, f, 0, midi_hz(n));
+		freq(s, f, 1, midi_hz(n + 12.06f));   /* an octave up: in unison they would cancel */
+		filter(s, f, hz);
+		w(s, f, 0x18, 0x10 | (10 + (int)(5.0f * smooth(u))));
+	}
+
+	/* The drop: a short chirp upwards; then the rush */
+	env(s, TC_DROP, 2, 0x08, 0x00);
+	ctrl(s, TC_DROP, 2, 0x11);
+	sweep(s, TC_DROP, 2, 5, 700.0f, 1900.0f);
+	ctrl(s, TC_DROP + 9, 2, 0x10);
+	w(s, TC_DROP + 12, 0x17, 0x66);
+	env(s, TC_DROP + 12, 2, 0xB0, 0xC8);
+	ctrl(s, TC_DROP + 12, 2, 0x81);
+	ctrl(s, TC_SWING - 8, 2, 0x80);
+
+	/* Face-on: C4, G4, D5 */
+	static const uint8_t CGD[3] = { 60, 67, 74 };
+	for (int v = 0; v < 3; v++) {
+		ctrl(s, TC_LOCK - 2, v, v == 0 ? 0x10 : v == 1 ? 0x20 : 0x00);   /* fresh attacks */
+		env(s, TC_LOCK - 1, v, 0x00, 0x00);
+		pw(s, TC_LOCK, v, 0x600);
+		freq(s, TC_LOCK, v, midi_hz((float)CGD[v]));
+		env(s, TC_LOCK, v, 0x0A, 0x8A);
+		ctrl(s, TC_LOCK, v, v == 1 ? 0x41 : 0x21);
+		ctrl(s, TC_LOCK + 14, v, v == 1 ? 0x40 : 0x20);
+	}
+	w(s, TC_LOCK, 0x17, 0x27);
+	w(s, TC_LOCK, 0x18, 0x1F);
+	for (int i = lo(s, TC_LOCK, 0); i < hi(s, TC_LOCK, TC_LEADER - TC_LOCK - 2); i++) {
+		filter(s, TC_LOCK + i, 9000.0f * powf(0.1f, (float)i / 50.0f));
+	}
+
+	/* 2Z: G6 on voice 2, C7 on voice 3, past the filter; both ring until the cut */
+	static const uint8_t PING[2] = { 91, 96 };
+	for (int k = 0; k < 2; k++) {
+		int f = k ? TC_2Z_PEAK : TC_2Z, v = 1 + k;
+		env(s, f - 2, v, 0x00, 0x00);
+		ctrl(s, f - 2, v, 0x40);
+		pw(s, f, v, 0x400);
+		freq(s, f, v, midi_hz((float)PING[k]));
+		env(s, f, v, k ? 0x0A : 0x09, k ? 0x30 : 0x00);
+		ctrl(s, f, v, 0x41);
+		w(s, f, 0x17, k ? 0x21 : 0x25);
+	}
+	for (int v = 0; v < 3; v++) {   /* a clean cut */
+		env(s, TC_LEADER - 2, v, 0x00, 0x00);
+		ctrl(s, TC_LEADER - 2, v, v ? 0x40 : 0x20);
+	}
+}
+
 static void trailer_seq(struct seq *s)
 {
-	w(s, 0, 0x17, 0);
-	w(s, 0, 0x18, 0x0F);
+	splash_seq(s);
+	w(s, TC_LEADER, 0x17, 0);
+	w(s, TC_LEADER, 0x18, 0x0F);
 
 	/* The projector's rattle, the leader's beeps */
-	for (int i = 0; i < TC_FALL - 20; i += 5) {
+	for (int i = TC_LEADER; i < TC_FALL - 20; i += 5) {
 		if (at(s, i, i + 1)) {
-			freq(s, i, 1, i % 10 ? 2600.0f : 1700.0f);
+			freq(s, i, 1, (i - TC_LEADER) % 10 ? 2600.0f : 1700.0f);
 			env(s, i, 1, 0x00, 0x00);
 			ctrl(s, i, 1, 0x81);
 			ctrl(s, i + 1, 1, 0x80);
 		}
 	}
-	pw(s, 0, 2, 0x800);
+	pw(s, TC_LEADER, 2, 0x800);
 	for (int k = 0; k < 3; k++) {
 		note(s, TC_LEADER + k * TC_COUNT, 2, k == 2 ? 2000.0f : 1000.0f, 4, 0x40, 0x00, 0xA0);
 	}

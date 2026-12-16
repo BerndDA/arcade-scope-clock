@@ -61,7 +61,7 @@ void comic_reset(void);
 void comic_update(float dt, struct scope_input in);
 void comic_draw(struct scope_dl *dl);
 
-/* TRAILER (trailer.c): a cinema's sound trailer, 39 s, with Giana. Not a
+/* TRAILER (trailer.c): a cinema's sound trailer, 44 s, with Giana. Not a
  * game: it plays at once and then shows its last picture; fire plays it
  * again. Its sound is one long effect (SCOPE_SFX_TRAILER), started with it:
  * stop that when the scene is left (sd_stop). */

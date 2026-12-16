@@ -138,7 +138,7 @@ static void scene_card(enum scene s, bool attract)
 	case SCENE_TRAILER:
 		pad_card_line('K', "CINEMA");
 		pad_card_line('T', "TRAILER");
-		pad_card_line('X', "ORBY SURROUND 1.0: one orbit, three voices, all around you. 39 seconds; turn the volume up.");
+		pad_card_line('X', "ORBY SURROUND 1.0: one orbit, three voices, all around you. 44 seconds; turn the volume up.");
 		pad_card_line('H', "A: from the start");
 		break;
 	case SCENE_VIDEO:

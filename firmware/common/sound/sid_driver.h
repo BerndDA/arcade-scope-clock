@@ -19,7 +19,7 @@ enum sd_sfx {
 	SD_SFX_START, SD_SFX_SHOT, SD_SFX_EXPLODE, SD_SFX_BIGBOOM, SD_SFX_SHIELD,
 	SD_SFX_WAVE, SD_SFX_JUMP, SD_SFX_RING, SD_SFX_STOMP, SD_SFX_SPRING,
 	SD_SFX_DIE, SD_SFX_CHECK, SD_SFX_CLEAR, SD_SFX_SQUISH,
-	SD_SFX_TRAILER,   /* 39 s, all three voices and the filter: ends with sd_stop() if it is left early */
+	SD_SFX_TRAILER,   /* 44 s, all three voices and the filter: ends with sd_stop() if it is left early */
 	SD_SFX_COUNT
 };
 

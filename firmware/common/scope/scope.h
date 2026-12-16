@@ -112,6 +112,17 @@ float scope_text_width(const char *s, float h);
 void scope_text_clean(char *out, size_t size, const char *s, int max);
 /* One glyph with its cell's origin (baseline, left) at x0, y0; s = half the cap height */
 void scope_glyph(struct scope_dl *dl, uint32_t cp, float x0, float y0, float s);
+/* The same through a projection (a letter turned in space): map moves a point
+ * x, y of the flat picture to the screen. Lines stay lines; arcs, which the
+ * hardware can't tilt, become chords. Arcs are as bright as lines here (in
+ * scope_glyph half as bright: a line is drawn out and back). map NULL: flat,
+ * with real arcs. */
+typedef void (*scope_map_fn)(const void *ctx, float *x, float *y);
+void scope_glyph_map(struct scope_dl *dl, uint32_t cp, float x0, float y0, float s, scope_map_fn map, const void *ctx);
+/* Dark orbits until the list is orbits long. A short list is shown again at
+ * once, so a stroke's brightness is its share of the list: repeating all of
+ * them more often changes nothing unless the length is fixed. */
+void scope_dl_fill(struct scope_dl *dl, int orbits);
 
 /* The font: unit cell 1 wide (see scope_font_width), 2 high, baseline 0,
  * x-height 1.2, descenders to -0.7. Lowercase without a glyph falls back to

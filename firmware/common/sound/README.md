@@ -18,7 +18,7 @@ Plain C, single-precision float, no platform code: the writes go to a callback.
 | [sid_env.h](sid_env.h), [sid_env.c](sid_env.c) | A model of the SID's envelope generators from the register writes alone, for the Sound scene: the SID board can't be read |
 
 
-`trailer` is the sound of the [TRAILER](../scope/trailer.c), one effect of 39 s with all three voices, the filter and the volume; `sd_stop()` cuts it off when its scene is left early. The swarm is eight parts on three voices: each voice changes between two or three of them from frame to frame, every part glides by itself, first wandering, then onto its note of a G7sus4 while the filter opens. When the missing orb is in its place it resolves to C major. The times of its cues are in [trailer_cues.h](trailer_cues.h), shared with the picture.
+`trailer` is the sound of the [TRAILER](../scope/trailer.c), one effect of 44 s with all three voices, the filter and the volume; `sd_stop()` cuts it off when its scene is left early. It opens with the splash's ident: a low drone, a drop, a rush of noise that circles with the orb (the filter opens when it is near, `tc_orb_angle` in the cues); then the drone's triangle slides up to C while its saw opens, C-G-D when the title is face-on, then G and C as two high pings for 2Z, the second on its brightest frame. The swarm is eight parts on three voices: each voice changes between two or three of them from frame to frame, every part glides by itself, first wandering, then onto its note of a G7sus4 while the filter opens. When the missing orb is in its place it resolves to C major. The times of its cues are in [trailer_cues.h](trailer_cues.h), shared with the picture.
 ## Using it
 
 ```c

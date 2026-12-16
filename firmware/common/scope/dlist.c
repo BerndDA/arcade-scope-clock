@@ -42,6 +42,13 @@ int scope_dl_orbits(const struct scope_dl *dl)
 	return n;
 }
 
+void scope_dl_fill(struct scope_dl *dl, int orbits)
+{
+	for (int left = orbits - scope_dl_orbits(dl); left > 0 && dl->n < SCOPE_DL_MAX; left -= 16) {
+		dl->items[dl->n++] = (struct scope_orbit){ .px = 2048, .py = 2048, .mux = SCOPE_MUX_ZERO, .orbits = (uint8_t)(left < 16 ? left : 16) };
+	}
+}
+
 static void push(struct scope_dl *dl, uint8_t mux, uint16_t sx, uint16_t sy, float cx, float cy,
 		 uint8_t mask, float path_len)
 {
@@ -447,6 +454,47 @@ void scope_glyph(struct scope_dl *dl, uint32_t cp, float x0, float y0, float s)
 {
 	if (!draw_exact(dl, cp, x0, y0, s)) {
 		draw_exact(dl, to_upper(cp), x0, y0, s);
+	}
+}
+
+static void mapped_line(struct scope_dl *dl, float x1, float y1, float x2, float y2, scope_map_fn map, const void *ctx)
+{
+	int n = dl->n;
+
+	if (map) {
+		map(ctx, &x1, &y1);
+		map(ctx, &x2, &y2);
+	}
+	scope_line(dl, x1, y1, x2, y2);
+	/* Too short for a whole orbit: lit on the way out only, so it isn't brighter than the rest */
+	if (dl->n > n && dl->items[n].path_len * dl->bright < 0.75f * SCOPE_LREF) {
+		dl->items[n].mask = 0x0F;
+	}
+}
+
+void scope_glyph_map(struct scope_dl *dl, uint32_t cp, float x0, float y0, float s, scope_map_fn map, const void *ctx)
+{
+	const struct glyph *g = find_plain(cp);
+
+	for (int i = 0; g && i < g->n; i++) {
+		const struct glyph_op *op = &g->ops[i];
+		if (op->t == 'L') {
+			mapped_line(dl, x0 + op->a * s, y0 + op->b * s, x0 + op->c * s, y0 + op->d * s, map, ctx);
+			continue;
+		}
+		if (!map) {
+			for (int k = 0; k < 2; k++) {
+				scope_ellipse(dl, x0 + op->a * s, y0 + op->b * s, op->c * s, op->d * s, op->mask);
+			}
+			continue;
+		}
+		for (int k = 0; k < 16; k++) {   /* two chords an octant */
+			if (op->mask >> (k / 2) & 1) {
+				float p = (float)k * SCOPE_TAU / 16.0f, q = p + SCOPE_TAU / 16.0f;
+				mapped_line(dl, x0 + (op->a - op->c * cosf(p)) * s, y0 + (op->b + op->d * sinf(p)) * s,
+					    x0 + (op->a - op->c * cosf(q)) * s, y0 + (op->b + op->d * sinf(q)) * s, map, ctx);
+			}
+		}
 	}
 }
 
