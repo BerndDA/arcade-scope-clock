@@ -23,12 +23,19 @@ add_executable(scope_clock
     src/main.c src/beam.c src/calib.c src/stream.c src/selfcheck.c src/settings.c src/timesync.c src/pad.c src/led.c src/menu.c src/tunes.c src/sid_bus.c src/viewer.c src/vfill.c src/video.c src/sound.c src/sidtest.c
     src/giana.c ${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scopegame.c
     src/bubble.c ${COMMON}/bubble/bubble_game.c
-    src/digi_play.c src/digi_clip.S src/radio.c src/vice.c ${COMMON}/vice/vice_link.c
+    src/digi_play.c src/radio.c src/vice.c ${COMMON}/vice/vice_link.c
     ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c ${COMMON}/sound/sid_driver.c ${COMMON}/sound/digi.c ${COMMON}/sound/digi_levels.c
     ${SCOPE_SRC})
-# @digi's test clip, in the flash as it is (tools/make_clip.py makes it)
-set(DIGI_CLIP ${CMAKE_CURRENT_LIST_DIR}/digi/clip.raw)
-set_source_files_properties(src/digi_clip.S PROPERTIES COMPILE_DEFINITIONS "DIGI_CLIP=\"${DIGI_CLIP}\"" OBJECT_DEPENDS ${DIGI_CLIP})
+# @digi's test clip, in the flash as it is (tools/make_clip.py makes it): 474 KB, so only with
+# make build CLIP=1 (kept in the build folder; CLIP=0 goes back)
+option(CLIP "@digi's test clip in the firmware" OFF)
+if(CLIP)
+    set(DIGI_CLIP ${CMAKE_CURRENT_LIST_DIR}/digi/clip.raw)
+    target_sources(scope_clock PRIVATE src/digi_clip.S)
+    set_source_files_properties(src/digi_clip.S PROPERTIES COMPILE_DEFINITIONS "DIGI_CLIP=\"${DIGI_CLIP}\"" OBJECT_DEPENDS ${DIGI_CLIP})
+    target_compile_definitions(scope_clock PRIVATE WITH_CLIP)
+endif()
+message(STATUS "@digi's clip: ${CLIP}")
 pico_generate_pio_header(scope_clock ${CMAKE_CURRENT_LIST_DIR}/src/beam.pio)
 target_include_directories(scope_clock PRIVATE src ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/bubble ${COMMON}/sound ${COMMON}/vice third_party/minimp3)
 # minimp3 is compiled inside radio.c; its own code isn't written for -Wextra

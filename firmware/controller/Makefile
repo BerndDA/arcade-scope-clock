@@ -15,7 +15,8 @@
 #   make bubble D64=game.d64  Bubble Bobble, level 1, the same way, for BUBBLE BOBBLE
 #   make monitor  the Pico's serial console here; Ctrl+C stops (PORT=/dev/cu.usbmodem... to pick one)
 #   make viewer   the picture and the sound in Chrome (simulator/pico.html on localhost); Ctrl+C stops
-#   make clip     @digi's test clip: digi/clip.raw (macOS say), then make flash
+#   make flash CLIP=1   with @digi's test clip (474 KB of flash; kept in the build folder, CLIP=0 goes back)
+#   make clip     that clip again: digi/clip.raw (macOS say), then make flash CLIP=1
 #   make ard      Das Erste live for the VIDEO scene, over Wi-Fi, with a window and sound on the Mac;
 #   make zdf      ZDF. Choose VIDEO in the menu first or after. ARGS= adds options
 #                 (all of them: tools/play.js), also several together:
@@ -45,11 +46,12 @@ build-host/vfill_test: test/vfill_test.c src/vfill.c src/vfill.h src/stream.c sr
 	cc $(CFLAGS) -o $@ test/vfill_test.c src/vfill.c src/stream.c -lm
 
 # TUBE=DG7-32 (or DG7-74A, the default) picks the tube, SID=SIDKICK (or BOARD, the default) the SID's
-# bus; the build folder keeps them for the next builds
+# bus, CLIP=1 (or 0, the default) adds @digi's test clip; the build folder keeps them for the next builds
 TUBE ?=
 SID ?=
+CLIP ?=
 build:
-	. ./env.sh && { [ -f build/build.ninja ] && [ -z "$(TUBE)$(SID)" ] || cmake -B build $(if $(TUBE),-DTUBE=$(TUBE)) $(if $(SID),-DSID_BUS=$(SID)); } && ninja -C build
+	. ./env.sh && { [ -f build/build.ninja ] && [ -z "$(TUBE)$(SID)$(CLIP)" ] || cmake -B build $(if $(TUBE),-DTUBE=$(TUBE)) $(if $(SID),-DSID_BUS=$(SID)) $(if $(CLIP),-DCLIP=$(CLIP)); } && ninja -C build
 	@$(MAKE) --no-print-directory size BIN=build/scope_clock.bin
 
 flash: build
@@ -57,7 +59,7 @@ flash: build
 
 # A bare Pico 2 W with a SIDKick pico on its pins, no 595s (src/sid_bus.c): its own build folder
 sidkick:
-	. ./env.sh && { [ -f build-sidkick/build.ninja ] && [ -z "$(TUBE)" ] || cmake -B build-sidkick -DSID_BUS=PARALLEL $(if $(TUBE),-DTUBE=$(TUBE)); } && ninja -C build-sidkick
+	. ./env.sh && { [ -f build-sidkick/build.ninja ] && [ -z "$(TUBE)$(CLIP)" ] || cmake -B build-sidkick -DSID_BUS=PARALLEL $(if $(TUBE),-DTUBE=$(TUBE)) $(if $(CLIP),-DCLIP=$(CLIP)); } && ninja -C build-sidkick
 	@$(MAKE) --no-print-directory size BIN=build-sidkick/scope_clock.bin
 
 # The firmware ends below BUBBLE BOBBLE, the lowest of what is loaded apart (BUBBLE_OFFSET in src/bubble.h)

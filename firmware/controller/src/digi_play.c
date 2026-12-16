@@ -196,8 +196,9 @@ void digi_update(void)
 	}
 }
 
-/* ---- @digi: the test clip */
+/* ---- @digi: the test clip, if it is in the build (make flash CLIP=1) */
 
+#ifdef WITH_CLIP
 #define CLIP_HZ 16000
 extern const int16_t digi_clip[];
 extern const uint8_t digi_clip_end[];
@@ -215,15 +216,20 @@ static int clip_read(float *buf, int max, uint32_t *hz)
 }
 
 static void clip_done(void) { printf("digi: stopped\n"); }
+#endif
 
 void digi_command(const char *args)
 {
-	struct digi_opts o;
-
 	if (on) {
 		digi_stop();
 		return;
 	}
+#ifndef WITH_CLIP
+	(void)args;
+	printf("digi: the test clip isn't in this build (make flash CLIP=1)\n");
+#else
+	struct digi_opts o;
+
 	if (!digi_opts_parse(&o, args)) {
 #ifdef SID_KICK
 		printf("digi: [6581|8580] [16|22|32|44] [s0|s1|s2] [dac|sid]\n");
@@ -236,4 +242,5 @@ void digi_command(const char *args)
 	digi_play(clip_read, &o, clip_done);
 	printf("digi: the test clip at %lu Hz, %s, noise shaping %d (@digi stops)\n",
 	       (unsigned long)o.rate, digi_opts_name(&o), o.order);
+#endif
 }

@@ -389,8 +389,10 @@ static void help(void)
 	       "     @wifi  store a Wi-Fi network (the time comes from NTP, every hour)\n"
 	       "     @sync  connect again now     @tz [POSIX TZ]  show or set the time zone\n"
 	       "     @forgetpad  forget the paired pad and search again\n"
+#ifdef WITH_CLIP
 	       "     @digi [6581|8580] [16|22|32|44] [s0|s1|s2]" DIGI_DAC "  a sampled clip on the SID (again: stop)\n"
-	       "     @radio  web radio on the SID: the stations; @radio N [options as @digi] plays one, @radio off\n"
+#endif
+	       "     @radio  web radio on the SID: the stations and options; @radio N [options] plays one, @radio off\n"
 	       "     @sidtest  voices, data bits and volume in turn, to find a bad bus line (again: stop)\n"
 	       "     @cal  calibrate the circle generator: arrows up/down choose SIZE, Y/X, PHASE or SETTLE,\n"
 	       "           left/right change it (stored); @cal again: the test pattern; @cal reset\n");

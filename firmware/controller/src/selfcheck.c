@@ -25,7 +25,9 @@
 /* Sample bits: GP(2 + i) */
 enum { B_LDAC = 3, B_CS_POS = 14, B_CS_SIZE = 15, B_SCK = 16, B_MOSI = 17 };
 
-static uint32_t samples[NSAMPLES];
+/* The recording: in a picture list that is neither shown nor waiting, while the check runs */
+static uint32_t *samples;
+_Static_assert(NSAMPLES * sizeof *samples <= sizeof ((struct scope_dl *)0)->items, "room in a list");
 
 static void test_orbit(int i, struct stream_orbit *o)
 {
@@ -117,6 +119,7 @@ void selfcheck_run(const struct stream_cfg *cfg)
 	dl->n = TESTN;
 	beam_frame_publish(dl);
 	sleep_ms(100);   /* the list before ends, the test list runs */
+	samples = (uint32_t *)(void *)beam_frame_begin()->items;   /* ours until the next frame is drawn */
 
 	stream_init(&ref, cfg, NULL, NULL);
 	if (!capture()) {

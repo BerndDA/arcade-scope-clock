@@ -6,6 +6,7 @@ The clock's firmware: plain Pico SDK, C. So far it drives the circle generator's
 make build                          # build/scope_clock.uf2 (sources env.sh: Pico SDK 2.3.1 from the external drive, ../README.md); prints flash and RAM in use
 make flash                          # build and load; a running board is rebooted into BOOTSEL itself
 make flash SID=SIDKICK              # a SIDKick pico in the SID board's socket (below); SID=BOARD, the default, is for a real SID there. Kept in the build folder
+make flash CLIP=1                   # with @digi's test clip (below), 474 KB of flash; the build folder keeps it, CLIP=0 goes back
 make flash TUBE=DG7-32              # for the DG7-32 instead of the DG7-74A (hardware/tube-board-74a, the default); the build folder keeps it, TUBE=DG7-74A goes back
 make tunes                          # the .sid files in tunes/ to the flash, for SID TUNES
 make random-tunes                   # 20 random tunes from HVSC (N=40 FROM=GAMES ...), then make tunes
@@ -38,7 +39,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@tz [TZ]` | show or set the time zone, a POSIX TZ string; Germany (`CET-1CEST,M3.5.0,M10.5.0/3`) by default |
 | `b` | show the pad's reports (again: hide them) |
 | `@forgetpad` | forget the paired pad and search again |
-| `@digi [6581\|8580] [16\|22\|32\|44] [s0\|s1\|s2] [dac\|sid]` | a sampled test clip on the SID (below; `dac`/`sid` only with a SIDKick: `SID=SIDKICK` or `make sidkick`); again: stop |
+| `@digi [6581\|8580] [16\|22\|32\|44] [s0\|s1\|s2] [dac\|sid]` | a sampled test clip on the SID (below; only in a build with `CLIP=1`; `dac`/`sid` only with a SIDKick: `SID=SIDKICK` or `make sidkick`); again: stop |
 | `@radio`, `@radio N [options]`, `@radio http://...`, `@radio off` | web radio on the SID (below): the stations, play one, stop |
 | `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
 | `@cal`, `@cal reset` | calibrating the circle generator ([below](#calibrating-the-circle-generator)): arrows up/down choose SIZE, Y/X, PHASE or SETTLE, left/right change it; `@cal` again: the test pattern |
@@ -57,13 +58,13 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [src/beam.c](src/beam.c), [beam.h](src/beam.h) | Core 1: the PIO state machines, their DMA, the refills; the three display lists shared with core 0 |
 | [src/beam.pio](src/beam.pio) | The PIO programs: `orbit`, `dac_spi`, and `capture` for the self-check |
 | [src/stream.c](src/stream.c), [stream.h](src/stream.h) | Display list to the two streams (platform-free, tested on the host) |
-| [src/selfcheck.c](src/selfcheck.c) | Records GP2..GP19 with PIO1 and compares with what was sent |
+| [src/selfcheck.c](src/selfcheck.c) | Records GP2..GP19 with PIO1 (into a picture list that is free meanwhile) and compares with what was sent |
 | [src/timesync.c](src/timesync.c), [timesync.h](src/timesync.h) | Wi-Fi, NTP and the clock |
 | [src/settings.c](src/settings.c), [settings.h](src/settings.h) | The Wi-Fi network and the time zone in the flash |
 | [src/pad.c](src/pad.c), [pad.h](src/pad.h) | The gamepad: search, pairing, HID over GATT (BTstack), the cards for its screen |
 | [src/btstack_config.h](src/btstack_config.h), [src/clock_gatt.gatt](src/clock_gatt.gatt) | BTstack's settings (LE only) and the clock's own small GATT database |
 | [src/tunes.c](src/tunes.c), [tunes.h](src/tunes.h) | SID TUNES: the tunes in the flash, the C64 emulator's play calls, the Sound scene's input |
-| [src/digi_play.c](src/digi_play.c), [digi_play.h](src/digi_play.h), [src/digi_clip.S](src/digi_clip.S), [digi/clip.raw](digi/clip.raw) | `@digi`: the test clip for sampled sound on the SID, played from the flash |
+| [src/digi_play.c](src/digi_play.c), [digi_play.h](src/digi_play.h), [src/digi_clip.S](src/digi_clip.S), [digi/clip.raw](digi/clip.raw) | Sampled sound on the SID, for the radio and `@digi`: the test clip, played from the flash (`CLIP=1`) |
 | [src/radio.c](src/radio.c), [radio.h](src/radio.h) | `@radio`: an MP3 stream over HTTP, decoded and played as digis |
 | [src/vice.c](src/vice.c), [vice.h](src/vice.h) | VICE's SID over USB: taking the port's input and the SID, and giving them back |
 | [src/video.c](src/video.c), [video.h](src/video.h) | VIDEO: the frames over Wi-Fi (the packet format), their buffer, start and end |
@@ -164,7 +165,7 @@ Level 1 of the C64 game, the same way: the original program on the shared C64 em
 make bubble D64=Bubble_Bobble.d64   # your own disk image; D64= only the first time
 ```
 
-That writes the state of a C64 at the start of level 1 (`build/orbit-game/bubble.c64`) to the flash at `0x18F000`, the 68 KB below GIANA SISTERS ([src/bubble.h](src/bubble.h)), so the firmware must end below that (`make build` checks; now 1.35 of 1.63 MB). Without it the scene says "NO GAME: MAKE BUBBLE", and Start on the pad skips it.
+That writes the state of a C64 at the start of level 1 (`build/orbit-game/bubble.c64`) to the flash at `0x18F000`, the 68 KB below GIANA SISTERS ([src/bubble.h](src/bubble.h)), so the firmware must end below that (`make build` checks; now 0.87 of 1.63 MB, 1.35 with `CLIP=1`). Without it the scene says "NO GAME: MAKE BUBBLE", and Start on the pad skips it.
 
 **To play:** left and right run, A or up jumps, B blows a bubble (the serial console's space does both). Catch a Jelly in a bubble, then burst it with a touch; three make the level. Then, or after the last life, the score shows and level 1 starts again. The menu pauses it. Left alone for a minute it plays itself, silently, until A or B. `s` on the console shows the time a frame takes: on the clock 5.7 ms on average while playing with sound (SIDKick), 11.5 ms at most, of the 20 ms there are; none of 1,348 frames over 17 ms, the SID writes at most 18 µs late and none dropped, about 210 orbits a picture, 0 late blocks.
 
@@ -172,7 +173,7 @@ That writes the state of a C64 at the start of level 1 (`build/orbit-game/bubble
 
 Plays `.sid` files with the shared C64 emulator ([../common/c64](../common/c64/README.md)) on the SID board's bus and shows the clock's Sound scene with them: per voice the waveform, note and envelope, the filter, and a digi's samples. Left/right (pad or arrow keys) pick the tune, fire the next song in it. The tunes come in a random order, new each time the scene starts (left goes back to the one before); the log shows the place in that order, "tune 5/99". The picture needs no SID board: it comes from the register writes and an envelope model ([../common/sound/sid_env.c](../common/sound/sid_env.c)).
 
-**Tunes:** put `.sid` files in `tunes/` here (it stays out of git: HVSC tunes belong to their composers) and run `make tunes`. [tools/pack_tunes.py](tools/pack_tunes.py) packs them, in name order, into one block that picotool writes at 2 MB in the flash; the firmware reads them there in place. Up to 2,080,768 bytes (to the settings' sector), and the firmware ends below BUBBLE BOBBLE at 1.56 MiB (now 1.29 MiB, with the `@digi` clip). `make tunes` replaces the tunes there; `make flash` leaves them alone. With none, the scene says "NO TUNES: MAKE TUNES".
+**Tunes:** put `.sid` files in `tunes/` here (it stays out of git: HVSC tunes belong to their composers) and run `make tunes`. [tools/pack_tunes.py](tools/pack_tunes.py) packs them, in name order, into one block that picotool writes at 2 MB in the flash; the firmware reads them there in place. Up to 2,080,768 bytes (to the settings' sector), and the firmware ends below BUBBLE BOBBLE at 1.56 MiB (now 0.83 MiB, 1.29 with the `@digi` clip). `make tunes` replaces the tunes there; `make flash` leaves them alone. With none, the scene says "NO TUNES: MAKE TUNES".
 
 **Random tunes:** `make random-tunes` ([tools/random_tunes.py](tools/random_tunes.py)) picks 20 tunes at random from the High Voltage SID Collection, downloads them from a mirror ([hafnium.prg.dtu.dk](https://hafnium.prg.dtu.dk/HVSC/C64Music/); `HVSC_MIRROR=...` for another) into `tunes/random/` (replacing the last ones), keeps only those the simulator's copy of the C64 emulator plays ([sid-check.js](../../simulator/tools/sid-check.js): not silent, not stuck; a warning such as "loads below $07E8" doesn't count), and runs `make tunes`: they join the ones in `tunes/` itself. `N=40` for more, `FROM=GAMES`, `DEMOS` or `ALL` instead of `MUSICIANS`. HVSC has no API: the list of every tune (`DOCUMENTS/Songlengths.md5`, 52,327 tunes, kept in `tunes/` after the first run) gives the paths. Each run brings a new set.
 
@@ -264,14 +265,14 @@ Nothing at all: power, PHI2, CS#, R/W, or D0 (the gate bit in every note). Only 
 
 ## Sampled sound (@digi)
 
-The first step towards web radio: the SID plays sampled sound, one write to `$D418` per sample ([../common/sound/digi.c](../common/sound/README.md#sampled-sound-digis)). `@digi` plays a 15 s test clip from the flash: speech, plucked chords, a sine sweep from 100 Hz to 7.5 kHz. `@digi` again stops it; so does entering SID TUNES, which has the SID. The clock's sounds wait meanwhile.
+The first step towards web radio: the SID plays sampled sound, one write to `$D418` per sample ([../common/sound/digi.c](../common/sound/README.md#sampled-sound-digis)). `@digi` plays a 15 s test clip from the flash, if the firmware was built with it (`make flash CLIP=1`; it takes 474 KB): speech, plucked chords, a sine sweep from 100 Hz to 7.5 kHz. `@digi` again stops it; so does entering SID TUNES, which has the SID. The clock's sounds wait meanwhile.
 
 - **Rate:** 32 kHz by default (44.1 kHz in the SIDKick's DAC mode), 16, 22 (22.05), 32 or 44 (44.1) kHz to compare; 44 is the radio's MP3 rate, so the radio needs no resampling there (no aliasing, none of the linear interpolation's treble loss), at about 30 % of core 0 for the writes. The clip is 16 kHz, interpolated up. At 32 kHz the second-order noise shaping has room above speech: about 12 dB less noise below 4 kHz than at 16 kHz (the host check in `common/sound`). Each write is an interrupt of about 6 us on core 0: some 20 % of it at 32 kHz.
 - **Table:** `6581` or `8580`, the level tables measured on the simulator's SID model; by default the menu's SID CHIP. Pick the one the viewer's chip menu shows: they are right for the viewer, not for a real chip yet (each gets its own, measured once the SID board is there).
 - **Noise shaping:** `s0` none, `s1` first order, `s2` second (default on the SID; `s1` at 16 kHz; on the SIDKick's DAC `s0`).
 - **DAC:** only on the SIDKick (`make sidkick`): its 8-bit DAC mode instead of the SID ([above](#without-the-sid-board-a-sidkick-pico)), the default there, for `@digi`, `@radio` and the WEB RADIO scene: it sounds far better. `sid` plays on its SID instead, to compare (`@radio 3 sid`).
 
-`make clip` makes the clip again ([tools/make_clip.py](tools/make_clip.py): macOS `say`, the chords and the sweep, at 16 kHz, 16-bit); `make flash` takes it into the firmware.
+`make clip` makes the clip again ([tools/make_clip.py](tools/make_clip.py): macOS `say`, the chords and the sweep, at 16 kHz, 16-bit); `make flash CLIP=1` takes it into the firmware.
 
 ## VIDEO
 
