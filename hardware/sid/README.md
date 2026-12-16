@@ -40,7 +40,7 @@ Every connector and jumper on the board. "Controller J4" is the pin at the other
 | | 2, 3 | GP0, GP1 | Buttons, or the Pico's debug UART (UART0 TX, RX) |
 | | 4, 5 | GP9, GP13 | Buttons |
 | | 6 | GND | |
-| **J2** +5 V in, JST XH 2-pin | 1 | +5 V | Wire to the underside of the power board's J2 pin 1 (used with JP4 on 1–2) |
+| **J2** +5 V in, JST XH 2-pin | 1 | +5 V | Wire to the underside of the power board's J2 pin 1, or to its J3 pin 2 (used with JP4 on 1–2) |
 | | 2 | GND | Wire to the power board's J2 pin 2 |
 | **J6** +5 V in, USB-C | VBUS, GND | +5 V | Any 5 V USB port (used with JP4 on 2–3); 5.1 kΩ on CC1/CC2, 1.1 A polyfuse, TVS |
 | **J3** line out, 3.5 mm jack | tip, ring | LINE | The SID's audio, mono on both channels, AC-coupled |
@@ -50,6 +50,12 @@ Every connector and jumper on the board. "Controller J4" is the pin at the other
 | **JP1** VDD, 1×3 | 1–2 / 2–3 | VDD | 1–2: 12 V (6581). 2–3: 9 V (8580). Open: no VDD |
 | **JP2**, **JP3** 8580 filter, 1×2 | 1–2 | CAP1, CAP2 | Fitted: 22 nF more on the filter caps, for an 8580. Open for a 6581 |
 | **TP1**, **TP2**, **TP3** test pads | | PHI2, VDD, AUDIO | Clock, SID supply and audio, for a scope or meter |
+
+As pictures, seen from the top of the board, drawn from the board file with [render_pinout.py](../tools/render_pinout.py): [J1](sid-J1.png), [J2](sid-J2.png), [J4](sid-J4.png), [J5](sid-J5.png), [JP1](sid-JP1.png), [JP4](sid-JP4.png) and the [SID's socket](sid-U1.png).
+
+![J1, the ribbon from the controller](sid-J1.png)
+
+![J2, +5 V from the power board](sid-J2.png)
 
 ## The socket
 
@@ -97,7 +103,7 @@ Until OE# goes low, the 595 outputs float. The pull-downs then keep the SID in r
 
 - **Ribbon:** a 16-way IDC ribbon from the controller's J4 to J1. The controller's J4 is a plain pin header with no key, so line up the socket's pin 1 marker with pin 1 on the board.
 - **+5 V, one of two inputs, chosen with JP4.** Never fit JP4 so that both are joined: that would tie the USB charger's 5 V to the power board's. There's no diode to combine them, because its 0.3–0.4 V drop would put the 6581 below its 4.75 V minimum.
-  - **JP4 on 1–2, J2:** solder two wires to the underside of the **power board's J2**: pin 1 (+5 V) and pin 2 (GND), the end nearest the board edge. They go to a 2-pin JST XH plug on this board's J2.
+  - **JP4 on 1–2, J2:** solder two wires to the underside of the **power board's J2**: pin 1 (+5 V) and pin 2 (GND), the end nearest the board edge. They go to a 2-pin JST XH plug on this board's J2. The +5 V can also come from the **power board's J3 pin 2** (the round pad, the same net behind the power switch); never from J3 pin 1, which is live with the switch off. J3's switch or jumper stays in place.
   - **JP4 on 2–3, J6 (USB-C):** any 5 V USB port, such as a spare port on the charger. This board then has its own 1.1 A polyfuse and takes nothing from the power board's fuse. GND still joins the controller through the ribbon, as it must for the logic.
   - Don't take the power from the controller or the Pico. That current would flow through the circle generator, whose DACs run from the same +5 V behind only a ferrite, and back through its star ground. Tried on 2026-12-17 with a SIDKick on the circle generator's J2 (+5 V, GND): every shape came out about a quarter too small while the positions stayed right, so `@cal`'s square stood wide open, beyond what SIZE can correct. Without the SID board it closed again.
   - The Pico's VBUS only has power when its own USB is plugged in. VSYS sits behind the controller's D1 at about 4.7 V, which is below the 6581's 4.75 V minimum.

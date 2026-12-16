@@ -32,7 +32,7 @@ def esc(s):
 
 
 def kind(net):
-    if not net:
+    if not net or net.startswith("unconnected-"):
         return "nc"
     if net == "GND" or net.startswith("GND"):
         return "gnd"
@@ -85,6 +85,9 @@ def render(folder, ref, notes=None, out=None, title=None):
     if fp.IsFlipped():
         turned += ", on the bottom side"
 
+    package = fp.GetFPID().GetLibItemName().wx_str()
+    if len(package) > 45:   # a socket's name with all its sizes: too long for the line
+        package = package.split("_W")[0]
     W = 1100 if notes else 760   # notes: room for them beside the labels
     p, x0, y0 = 36, W // 2 - 50, 110
     H = y0 + (len(ys) - 1) * p + 170
@@ -92,7 +95,7 @@ def render(folder, ref, notes=None, out=None, title=None):
     s = [f"<svg xmlns='http://www.w3.org/2000/svg' width='{W}' height='{H}' font-family='Helvetica,Arial,sans-serif'>"
          "<rect width='100%' height='100%' fill='#fff'/>",
          f"<text x='{W // 2}' y='38' font-size='24' font-weight='bold' text-anchor='middle'>{esc(title)}</text>",
-         f"<text x='{W // 2}' y='66' font-size='16' text-anchor='middle' fill='#444'>{esc(fp.GetFPID().GetLibItemName().wx_str())}, "
+         f"<text x='{W // 2}' y='66' font-size='16' text-anchor='middle' fill='#444'>{esc(package)}, "
          f"seen from the top{turned}: pin 1 is the square pad</text>"]
     w = (len(xs) - 1) * p
     s.append(f"<rect x='{x0 - 22}' y='{y0 - 22}' width='{w + 44}' height='{(len(ys) - 1) * p + 44}' rx='4' fill='#2b2b2b'/>")
@@ -103,7 +106,7 @@ def render(folder, ref, notes=None, out=None, title=None):
         k = kind(net)
         seen.add(k)
         gp = gpio_for(net, gpios) if k == "signal" else None
-        label = (net or "n.c.") + (f"  ({gp})" if gp and gp != net else "")
+        label = ("n.c." if k == "nc" else net) + (f"  ({gp})" if gp and gp != net else "")
         note = (notes or {}).get("#" + n) or (notes or {}).get(net)   # by pin (#10) or by net
         if note:
             label = f"{note}  {label}" if left else f"{label}  {note}"
