@@ -289,6 +289,8 @@ static void ble_mark(struct scope_dl *dl)
 		scope_ble_mark(dl, 1.17f * cosf(a), 1.17f * sinf(a), 0.1f);
 		return;
 	}
+	scope_dl_gain(dl, 1.0f, 1.0f);   /* GIANA SISTERS and BUBBLE BOBBLE have their own, and a round edge */
+	scope_dl_round(dl, 0.0f);
 	/* The square: 4 sides, anticlockwise from the top, a little left of its middle */
 	const float e = 0.93f;
 	float p = fmodf(u * 4.0f + 0.66f, 4.0f), t = p - floorf(p);

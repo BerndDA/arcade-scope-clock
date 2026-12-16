@@ -4,7 +4,7 @@ The C64 game The Great Giana Sisters on the shared C64 emulator ([../c64](../c64
 
 | File | What |
 | --- | --- |
-| [giana_game.c](giana_game.c) | A frame of the game (`giana_game_play()`, or `giana_game_demo()` with its own player), reading the screen as the beam passes, and the picture: a stage or the title. On the DG7-32, whose gain is 1, the picture ends at ±0.96: centres further out would pile up there |
+| [giana_game.c](giana_game.c) | A frame of the game (`giana_game_play()`, or `giana_game_demo()` with its own player), reading the screen as the beam passes, and the picture: a stage or the title. On the DG7-32, whose gain is 1, the picture ends at ±0.96: centres further out would pile up there. On a scope (no round edge) it is cut to a square instead, `scopegame_square()`, and sized to fill ±0.96: as large as before, but as wide at the ground as in the middle |
 | [giana_boot.c](giana_boot.c) | From a D64 to the title, on the Mac and in the browser (`C64_GAME_BOOT`); not in the clock's firmware |
 | [tools/giana_state.c](tools/giana_state.c) | The same as a program: `giana_state GAME.D64 giana.c64`, for `make giana` in the controller |
 | [test/giana_test.c](test/giana_test.c) | `make check`: broken images are refused; with `D64=GAME.D64` the game starts and plays a minute, with the sanitizers on |

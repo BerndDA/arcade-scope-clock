@@ -185,8 +185,10 @@ void giana_game_draw(struct scope_dl *dl, bool demo, const char *press)
 		}
 		return;
 	}
-	if (!(dl->round_r > 0.0f)) {   /* a scope: the round picture made to fit its +-1 */
-		scope_dl_round(dl, SCOPE_TUBE_R);
+	const bool scope = !(dl->round_r > 0.0f);
+
+	scopegame_square(scope);   /* from the next frame on */
+	if (scope) {   /* as large as on the tube, in a square that fits the scope's +-1 */
 		scope_dl_gain(dl, SCOPE_SIZE_FULL / SCOPE_TUBE_R, SCOPE_SIZE_FULL / SCOPE_TUBE_R);
 	}
 	const float was = dl->bright;
