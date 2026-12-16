@@ -167,7 +167,7 @@ make bubble D64=Bubble_Bobble.d64   # your own disk image; D64= only the first t
 
 That writes the state of a C64 at the start of level 1 (`build/orbit-game/bubble.c64`) to the flash at `0x18F000`, the 68 KB below GIANA SISTERS ([src/bubble.h](src/bubble.h)), so the firmware must end below that (`make build` checks; now 1.35 of 1.63 MB). Without it the scene says "NO GAME: MAKE BUBBLE", and Start on the pad skips it.
 
-**To play:** left and right run, A or up jumps, B blows a bubble (the serial console's space does both). Catch a Jelly in a bubble, then burst it with a touch; three make the level. Then, or after the last life, the score shows and level 1 starts again. The menu pauses it. Left alone for a minute it plays itself, silently, until A or B. `s` on the console shows the time a frame takes: not measured on the clock yet.
+**To play:** left and right run, A or up jumps, B blows a bubble (the serial console's space does both). Catch a Jelly in a bubble, then burst it with a touch; three make the level. Then, or after the last life, the score shows and level 1 starts again. The menu pauses it. Left alone for a minute it plays itself, silently, until A or B. `s` on the console shows the time a frame takes: on the clock 5.7 ms on average while playing with sound (SIDKick), 11.5 ms at most, of the 20 ms there are; none of 1,348 frames over 17 ms, the SID writes at most 18 µs late and none dropped, about 210 orbits a picture, 0 late blocks.
 
 ## SID TUNES
 
