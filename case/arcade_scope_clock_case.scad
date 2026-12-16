@@ -116,6 +116,12 @@ SID_USB_C = T74 ? D74_SID_USB_C : D32_SID_USB_C;
 // instead, mirroring the encoder, labelled POWER like the encoder's SET
 SW_FRONT = T74;
 SW_X = -ENC_X;
+// places for two more switches like it: a SW_HOLE hole in the middle of these vent slots in the back wall
+// (their x, every second slot; []: none). DG7-74A: in the left rear corner (seen from the front), beside the tube
+// board and under the speaker's rim. Elsewhere the tube board lies 3 mm behind the wall, its parts at the
+// cathode's -760 V at the back edge. Empty, they are vents like the others
+SW_BACK_X = T74 ? [-84, -68] : [];
+SW_BODY = 13;            // a switch's body, width and height (the usual 2-pole miniature toggle)
 FLOOR = WALL;
 FLOOR_LIFT = ACRYLIC_BASE ? 3 : 0;      // acrylic base: floor underside above the walls' bottom edges
 FLOOR_TOP = FLOOR_LIFT + FLOOR;         // floor top above the base's underside
@@ -341,10 +347,17 @@ function left_holes() = [[-PICO_USB[0], BOARD_Z + PICO_USB[1], "slot", PICO_USB_
 function left_labels() = [["USB", -PICO_USB[0], BOARD_Z + PICO_USB[1] + PICO_USB_CUT[1] / 2 + 5, 4.5],
                           ["SID", (SID_SLOT_U[0] + SID_SLOT_U[1]) / 2, BOARD_Z + SID_SLOT_V + SID_SLOT_R + 5, 4.5]];
 // back: both USB-C inputs (power board 5 V, tube board 15 V; DG7-74A: none), vent slots across the whole wall except
-// around them; the outer ones stay clear of the corner blocks behind the wall's top corners
+// around them; the outer ones stay clear of the corner blocks behind the wall's top corners. The switch
+// holes (SW_BACK_X) are at the slots' mid-height: a switch's body passes under the speaker there
+VENT = [2.5, 20];
+VENT_Z = FLOOR_TOP + 12 + VENT[1] / 2;
+assert(len([for (x = SW_BACK_X, b = BOARDS) if (b[4] > BASE_Y1 - WALL - 20 && x + SW_BODY / 2 > b[1] && x - SW_BODY / 2 < b[3]) 1]) == 0,
+       "SW_BACK_X: a switch sits over a board");
+assert(len([for (a = SW_BACK_X, b = SW_BACK_X) if (a < b && b - a < SW_BODY + 1) 1]) == 0, "SW_BACK_X: switches too close");
 function back_holes() = concat([for (u = USB_BACK) [-u[1], BOARD_Z + u[2], "slot", USB_C_CUT]],
                                [for (x = [-84 : 8 : 84]) if (len([for (u = USB_BACK) if (abs(x - u[1]) <= 12) 1]) == 0)
-                                    [-x, FLOOR_TOP + 12 + 10, "slot", [2.5, 20]]]);
+                                    [-x, VENT_Z, "slot", VENT]],
+                               [for (x = SW_BACK_X) [-x, VENT_Z, "round", SW_HOLE]]);
 function back_labels() = [for (u = USB_BACK) [u[0], -u[1], BOARD_Z + u[2] + USB_C_CUT[1] / 2 + 5, 4.5]];
 
 module wall_holes_2d(holes) {
