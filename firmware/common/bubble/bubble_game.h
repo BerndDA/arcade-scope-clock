@@ -1,7 +1,7 @@
 /*
  * BUBBLE BOBBLE, level 1: the C64 game on the shared C64 emulator (../c64, C64_GAME), played on from the state
  * bubble_boot() took. Its picture is the clock's own: where the game has its platforms, figures and bubbles there
- * are strokes, wedges, diamonds and circles. What the controller and the simulator share. No game data here.
+ * are planks, Fizz, the Jellies and circles, all our own. What the controller and the simulator share. No game data here.
  */
 #pragma once
 

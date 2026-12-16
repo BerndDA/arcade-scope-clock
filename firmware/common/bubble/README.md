@@ -20,16 +20,16 @@ When `$10` (the level) becomes 1, or no player is left, a card shows the score f
 
 ## The picture
 
-None of the game's graphics are drawn or traced: simple shapes of our own stand where the game has something.
+None of the game's graphics are drawn or traced: characters of our own stand where the game has its figures, and move as those do (where they are, which way they look, when they blow).
 
 | In the game | Here | From |
 | --- | --- | --- |
-| Platforms, walls | a bright stroke on top, a dim one below | the level's characters without anything moving, `$8B00` |
-| The player | a wedge that points where it looks; tumbling when hit, blinking while safe | `$B2`, `$BA`, `$C2` |
-| Monsters | diamonds; tumbling when knocked out, then a cross to collect | `$B4` to `$B9`, the same tables |
-| Bubbles | circles, small while being blown; with a monster inside a diamond turns in it; four sparks when they burst | 18 of them: `$CA`, `$AA0C`, `$AA1E` |
+| Platforms, walls | planks: a bright stroke on top, the rest dim | the level's characters without anything moving, `$8B00` |
+| The player | Fizz, a tiny dragon: a long neck, one horn swept back, a bat's wing, an arrow at the tail's end. The legs step as far as it goes, the mouth opens while it blows, the wing beats in the air. Hit, it curls up and tumbles; it blinks while safe | `$B2`, `$BA`, `$C2`; the pose `$8520`: 0 to 3 right, 4 to 7 left, 8 to `$0B` blowing |
+| Monsters | Jellies: a bell, one eye that looks where they go, three waving tentacles. Knocked out they fall upside down and leave a gem | `$B4` to `$B9`, the same tables |
+| Bubbles | circles that wobble, with a glint, small while being blown; a caught Jelly wriggles inside; the skin flies apart when they burst | 18 of them: `$CA`, `$AA0C`, `$AA1E` |
 | Score, lives | the clock's font | `$0400` (two digits a byte), `$045A` |
 
-The whole level fits the round screen, at 0.0085 picture units per pixel. In the demo 151 to 156 orbits on average, at most 207 of the 625 that 50 Hz allows.
+The whole level fits the round screen, at 0.0085 picture units per pixel. In the demo 186 to 192 orbits on average, at most 247 of the 625 that 50 Hz allows.
 
 Not drawn: the second player (the game runs for one), and letters or special bubbles beyond their circle.

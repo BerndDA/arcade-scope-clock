@@ -139,7 +139,7 @@ static void scene_card(enum scene s, bool attract)
 	case SCENE_BUBBLE:
 		pad_card_line('K', "GAME");
 		pad_card_line('T', "BUBBLE BOBBLE");
-		pad_card_line('X', bubble_there() ? "Level 1 of the C64 game. Blow bubbles around the diamonds, then burst them." : "No game in the flash: make bubble.");
+		pad_card_line('X', bubble_there() ? "Level 1 of the C64 game. You are Fizz, a tiny dragon: catch the Jellies in bubbles, then burst them." : "No game in the flash: make bubble.");
 		pad_card_line('H', "LEFT / RIGHT: run   A or UP: jump   B: blow a bubble");
 		break;
 	case SCENE_TRAILER:
