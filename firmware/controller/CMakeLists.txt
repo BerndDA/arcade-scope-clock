@@ -60,20 +60,17 @@ elseif(NOT TUBE STREQUAL "DG7-32")
     message(FATAL_ERROR "TUBE must be DG7-32 or DG7-74A, not ${TUBE}")
 endif()
 message(STATUS "Tube: ${TUBE}")
-# The SID's bus (kept in the build folder): BOARD, the SID board's 595s on J4; BRIDGE, the same
-# bus on J4 to a second Pico with a SIDKick pico (firmware/sid-bridge: the SIDKick's chip switch
-# and DAC mode, PHI2 near PAL); SIDKICK, a SIDKick pico in the SID board's socket; PARALLEL (make sidkick), a SIDKick pico wired straight to a bare
-# Pico 2 W (src/sid_bus.c). SID_KICK: the SIDKick's own features
-set(SID_BUS "BOARD" CACHE STRING "The SID's bus: BOARD, SIDKICK, BRIDGE or PARALLEL")
-set_property(CACHE SID_BUS PROPERTY STRINGS BOARD SIDKICK BRIDGE PARALLEL)
+# The SID's bus (kept in the build folder): BOARD, the SID board's 595s on J4; SIDKICK, the same
+# with a SIDKick pico in the board's socket; PARALLEL (make sidkick), a SIDKick pico wired straight
+# to a bare Pico 2 W (src/sid_bus.c). SID_KICK: the SIDKick's own features
+set(SID_BUS "BOARD" CACHE STRING "The SID's bus: BOARD, SIDKICK or PARALLEL")
+set_property(CACHE SID_BUS PROPERTY STRINGS BOARD SIDKICK PARALLEL)
 if(SID_BUS STREQUAL "PARALLEL")
     target_compile_definitions(scope_clock PRIVATE SID_BUS_PARALLEL SID_KICK C64_OUT_CLOCK_HZ=986842u)
 elseif(SID_BUS STREQUAL "SIDKICK")
     target_compile_definitions(scope_clock PRIVATE SID_KICK SID_KICK_SOCKET C64_OUT_CLOCK_HZ=986842u)
-elseif(SID_BUS STREQUAL "BRIDGE")
-    target_compile_definitions(scope_clock PRIVATE SID_KICK C64_OUT_CLOCK_HZ=986842u)
 elseif(NOT SID_BUS STREQUAL "BOARD")
-    message(FATAL_ERROR "SID_BUS must be BOARD, SIDKICK, BRIDGE or PARALLEL, not ${SID_BUS}")
+    message(FATAL_ERROR "SID_BUS must be BOARD, SIDKICK or PARALLEL, not ${SID_BUS}")
 endif()
 message(STATUS "SID bus: ${SID_BUS}")
 pico_enable_stdio_uart(scope_clock 0)

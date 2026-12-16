@@ -1,7 +1,7 @@
 """VICE's binary monitor: run a C64 program frame by frame, read its memory and picture."""
 import atexit, os, socket, struct, subprocess, sys, time
 ROOT=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..','..'))
-VICE=ROOT+'/firmware/sid-bridge/build-vice'   # make vice there
+VICE=ROOT+'/firmware/vice/build-vice'   # make vice there
 UP,DOWN,LEFT,RIGHT,FIRE=1,2,4,8,16
 class Vice:
     def __init__(s, *args, port=6510, log='/dev/null'):

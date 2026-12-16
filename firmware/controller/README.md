@@ -6,7 +6,6 @@ The clock's firmware: plain Pico SDK, C. So far it drives the circle generator's
 make build                          # build/scope_clock.uf2 (sources env.sh: Pico SDK 2.3.1 from the external drive, ../README.md); prints flash and RAM in use
 make flash                          # build and load; a running board is rebooted into BOOTSEL itself
 make flash SID=SIDKICK              # a SIDKick pico in the SID board's socket (below); SID=BOARD, the default, is for a real SID there. Kept in the build folder
-make flash SID=BRIDGE               # the SID bus on J4 to a second Pico with a SIDKick pico (../sid-bridge) instead of the SID board; SID=BOARD goes back
 make flash TUBE=DG7-32              # for the DG7-32 instead of the DG7-74A (hardware/tube-board-74a, the default); the build folder keeps it, TUBE=DG7-74A goes back
 make tunes                          # the .sid files in tunes/ to the flash, for SID TUNES
 make random-tunes                   # 20 random tunes from HVSC (N=40 FROM=GAMES ...), then make tunes
@@ -39,7 +38,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@tz [TZ]` | show or set the time zone, a POSIX TZ string; Germany (`CET-1CEST,M3.5.0,M10.5.0/3`) by default |
 | `b` | show the pad's reports (again: hide them) |
 | `@forgetpad` | forget the paired pad and search again |
-| `@digi [6581\|8580] [16\|22\|32\|44] [s0\|s1\|s2] [dac\|sid]` | a sampled test clip on the SID (below; `dac`/`sid` only with a SIDKick: `SID=SIDKICK`, `SID=BRIDGE` or `make sidkick`); again: stop |
+| `@digi [6581\|8580] [16\|22\|32\|44] [s0\|s1\|s2] [dac\|sid]` | a sampled test clip on the SID (below; `dac`/`sid` only with a SIDKick: `SID=SIDKICK` or `make sidkick`); again: stop |
 | `@radio`, `@radio N [options]`, `@radio http://...`, `@radio off` | web radio on the SID (below): the stations, play one, stop |
 | `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
 | `@cal`, `@cal reset` | calibrating the circle generator ([below](#calibrating-the-circle-generator)): arrows up/down choose SIZE, Y/X, PHASE or SETTLE, left/right change it; `@cal` again: the test pattern |
@@ -122,7 +121,7 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | 12 HOURS | the digital face in 12 hours |
 | DRIFT | burn-in drift |
 | SCREEN | TUBE (the start): the picture is cut round at the tube's edge (`SCOPE_TUBE_R`, 1.3) and sized to the tube (the gain: 1 for the DG7-32; X 0.679, Y 0.697 for the DG7-74A, the default (`TUBE=DG7-32` for the other), [../common/scope](../common/scope/README.md)), and BEAM RUNNER shows as much of its level as fits in the circle; SCOPE: no edge, as drawn, for the oscilloscope |
-| SID CHIP | 6581 (the start) or 8580: the chip on the SID board. Sounds that use the filter (KIWI DES SCHICKSALS' squish) set its cutoff for that chip's curve, so they sound alike on both, and `@digi` and the radio take its level table. With a SIDKick (`SID=SIDKICK`, `SID=BRIDGE` or `make sidkick`) the SIDKick emulates that chip, and there is a third value, AUTO: each tune in SID TUNES plays on the chip its header asks for (an 8580, or else a 6581), everything else on a 6581 ([below](#without-the-sid-board-a-sidkick-pico)). Saved with the settings |
+| SID CHIP | 6581 (the start) or 8580: the chip on the SID board. Sounds that use the filter (KIWI DES SCHICKSALS' squish) set its cutoff for that chip's curve, so they sound alike on both, and `@digi` and the radio take its level table. With a SIDKick (`SID=SIDKICK` or `make sidkick`) the SIDKick emulates that chip, and there is a third value, AUTO: each tune in SID TUNES plays on the chip its header asks for (an 8580, or else a 6581), everything else on a 6581 ([below](#without-the-sid-board-a-sidkick-pico)). Saved with the settings |
 | WI-FI | the state, read only (a network is stored over serial: `@wifi`) |
 | TEST PATTERN | show it |
 | CALIBRATE | the circle generator's calibration picture, as `@cal` ([below](#calibrating-the-circle-generator)); the pad's d-pad chooses and changes the values, Start leaves |
@@ -208,11 +207,11 @@ The firmware ends below the comics, [GIANA SISTERS](#giana-sisters) and [BUBBLE 
 The C64 emulator VICE (our fork, [../../vice](../../vice)) plays on the clock's SID board, over the clock's USB. Only the sound: the clock keeps its own picture.
 
 ```
-cd ../sid-bridge && make vice        # once, and after a change in ../../vice; what it needs: ../sid-bridge/README.md
+cd ../vice && make vice              # once, and after a change in ../../vice; what it needs: ../vice/README.md
 make vice-run ARGS=game.d64          # x64sc with the clock as its SID
 ```
 
-VICE finds the clock by its USB name, "Arcade Scope Clock" (a SID bridge first, if one is plugged in), and can be started before the clock. Close `make monitor` and the viewer's page: only one program can have the port. The chip, the options and how it works: [../sid-bridge](../sid-bridge/README.md#vice); the receiving end is the same code ([../common/vice](../common/vice/vice_link.h)), here behind [src/vice.c](src/vice.c).
+VICE finds the clock by its USB name, "Arcade Scope Clock", and can be started before the clock. Close `make monitor` and the viewer's page: only one program can have the port. The chip, the options and how it works: [../vice](../vice/README.md#the-sid); the receiving end is the same code ([../common/vice](../common/vice/vice_link.h)), here behind [src/vice.c](src/vice.c).
 
 - **While VICE runs** it has the SID: no chimes, no game sounds. SID TUNES, WEB RADIO and VIDEO are skipped (they need the SID, or the C64 emulator's RAM, where VICE's writes wait). From one of them the clock changes to the digital face, and back when VICE ends.
 - **With `-scopevideo`** (`make vice-scope`, `make vice-game`) the picture goes to VIDEO, so the sound comes from the Mac: one or the other.
@@ -222,9 +221,7 @@ Measured (2026-12-16, SIDKick on the SID board): a tune with samples, 208,319 wr
 
 ## Without the SID board: a SIDKick pico
 
-Two ways. **Through the controller** ([../sid-bridge](../sid-bridge/README.md)): the controller keeps driving J4 as for the SID board, and a second Pico 2 W with the SIDKick on its pins takes that bus and plays it. The controller is built with `make flash SID=BRIDGE`, which adds the SIDKick's commands (SID CHIP with AUTO, `@digi ... dac|sid`, the DAC mode for the radio; marked with the bus word's spare bit 15) and its pitch. **Standalone**, below: the SIDKick on a bare Pico 2 W running this firmware itself, without the circle generator.
-
-Until the SID board is there, a **SIDKick pico** (an RP2040/RP2350 SID replacement, made to plug into a C64's SID socket) plays everything the board would: the clock's sounds, SID TUNES, @digi and the web radio. The controller's J4 has too few pins for it without the 595s, so it goes on a **bare Pico 2 W** with this firmware, built with `SID_BUS=PARALLEL` (`make sidkick`, `make flash-sidkick`; its own build folder, so `make build` stays for the controller). The circle generator's pins (GP2–8, GP16–19) are left alone; the picture is in the viewer.
+Without the circle generator and the SID board, a **SIDKick pico** (an RP2040/RP2350 SID replacement, made to plug into a C64's SID socket) plays everything the board would: the clock's sounds, SID TUNES, @digi and the web radio. The controller's J4 has too few pins for it without the 595s, so it goes on a **bare Pico 2 W** with this firmware, built with `SID_BUS=PARALLEL` (`make sidkick`, `make flash-sidkick`; its own build folder, so `make build` stays for the controller). The circle generator's pins (GP2–8, GP16–19) are left alone; the picture is in the viewer.
 
 ![The SIDKick's pins and where each goes](docs/sidkick-wiring.png)
 
@@ -297,17 +294,17 @@ make play V=clip.mp4                 # a file; the options: the top of the Makef
 The C64 emulator VICE (our fork, [../../vice](../../vice)) sends its picture to the scene itself, without ffmpeg or the player: `src/video/scopevideo.c` there takes each finished picture from the emulation, dithers it as [ringvideo.js](../../simulator/js/ringvideo.js) does, and sends it from a thread of its own, so a slow network never holds the emulation up.
 
 ```
-cd ../sid-bridge && make vice        # once; what it needs: ../sid-bridge/README.md
+cd ../vice && make vice              # once; what it needs: ../vice/README.md
 make vice-scope ARGS=game.d64        # x64sc; then VIDEO in the clock's menu (or before)
 ```
 
-The sound comes from the SID bridge if it is plugged into the Mac when VICE starts (the clock may be on USB too), otherwise from the Mac. The clock's own SID board can't play it at the same time ([above](#vices-sound-on-the-sid-board)).
+The sound comes from the Mac. The clock's SID board can't play it at the same time ([above](#vices-sound-on-the-sid-board)).
 
 In VICE (F10, or fn+F10): Video settings, Oscilloscope clock. It switches the output on and off and has lines or rings, the contrast, the delay, gamma, phase and the clock's address. F10's menu is on the scope as well. VICE's own options start with `-scopevideo`.
 
 - **Lines** (the default): one orbit per line of the C64's screen, 216 with a narrow border, to the right and back over the same line. 512 steps per orbit are about two C64 pixels each in the middle of the screen and finer towards the sides. **Rings** show the whole picture inside the circle, smaller.
 - **Contrast:** light blue on blue drowns in the dithering, so the darkest colour on the screen becomes dark and the brightest full, following slowly. Off: the colours' own brightness.
-- **Delay:** 40 ms instead of 150, to play by; the same as the SID bridge's. The clock compares the two machines' times anew when it changes.
+- **Delay:** 40 ms instead of 150, to play by; the same as for the SID. The clock compares the two machines' times anew when it changes.
 - **Paused or in its menu** VICE repeats the last picture 25 times a second, so the clock stays in the scene. With another scene open VICE sends no pictures, only a question every second. When VICE ends, the clock goes back to the scene before.
 
 Measured (2026-12-16, 80 s each): 5.7 Mbit/s, 50 pictures a second; at 40 ms 99.6 % arrived whole, at 20 ms 98.4 %. With `-verbose` the clock's statistics are in VICE's log.
@@ -317,10 +314,10 @@ Measured (2026-12-16, 80 s each): 5.7 Mbit/s, 50 pictures a second; at 40 ms 99.
 A game VICE knows can come as strokes and ellipses instead of a dithered picture, like a vector arcade game: The Great Giana Sisters so far ([how it is drawn](../../simulator/tools/orbit-game/README.md)).
 
 ```
-make vice-game ARGS=giana.d64        # in ../sid-bridge; then VIDEO in the clock's menu (or before)
+make vice-game ARGS=giana.d64        # in ../vice; then VIDEO in the clock's menu (or before)
 ```
 
-The same in VICE's menu: Oscilloscope clock, "Shapes". Play with VICE's joystick keys on the Mac; the sound comes from the SID bridge or the Mac, as above. Title screens, the pause between two lives, VICE's menu and all other games come as lines, as before; the clock changes over by itself.
+The same in VICE's menu: Oscilloscope clock, "Shapes". Play with VICE's joystick keys on the Mac; the sound comes from the Mac, as above. Title screens, the pause between two lives, VICE's menu and all other games come as lines, as before; the clock changes over by itself.
 
 - **In VICE:** `src/video/scopegame.c` makes the shapes from the screen's characters and the sprites, each read at the raster line where the C64's video chip reads it. The clock only draws them, so another game needs rules there and no new firmware.
 - **On the clock:** a second kind of packet ([video.h](src/video.h)), one or two a frame. The main loop draws them into an ordinary display list, with the tube's edge, the drift and `@cal` as everywhere. On a scope (SCREEN SCOPE) the round picture is made to fit its ±1.

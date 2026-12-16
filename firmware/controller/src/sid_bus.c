@@ -7,17 +7,13 @@
  * 16 bits at 10 MHz, the latch, then CS# low for 2 us (always a whole PHI2
  * cycle, whose falling edge stores the value).
  *
- * SID_BUS=BRIDGE (SID_KICK, no SID_BUS_PARALLEL): the 595 bus as for the SID
- * board, to firmware/sid-bridge on a second Pico with the SIDKick; its
- * commands carry the word's spare bit 15 (write_reg below).
- *
  * SID_BUS=SIDKICK (SID_KICK, SID_KICK_SOCKET): the SIDKick in the SID board's
  * socket. The board's 595s, but the SIDKick's PHI2, a write for exactly one of
  * its cycles, and silence by writing 0s: its RES# stays high (below). It counts
  * RES# in PHI2 cycles, so the low level while the Pico boots, without PHI2,
  * does nothing.
  *
- * SID_BUS_PARALLEL (make sidkick, and the bridge itself): no 595s. A SIDKick pico (an RP2040/RP2350
+ * SID_BUS_PARALLEL (make sidkick): no 595s. A SIDKick pico (an RP2040/RP2350
  * SID replacement) is wired straight to a bare Pico 2 W's free pins, the ones
  * the circle generator's output leaves (it keeps GP2-8 and GP16-19):
  *   D0 GP0, D1 GP1, D2-D7 GP9-GP14, A0 GP15, A1 GP22, A2 GP26, A3 GP27,
@@ -92,11 +88,6 @@ static void __not_in_flash_func(shift_out)(uint16_t word)
 	gpio_put(PIN_RCLK, 1);                  /* rising edge: the 595s latch the word */
 }
 
-/* SID_KICK (SID_BUS=BRIDGE): a SIDKick behind firmware/sid-bridge. Its commands carry the
- * word's spare bit 15 (nothing on the SID board); the bridge passes registers above $18 only
- * with it, so no tune reaches them */
-#define CTL_CMD (1u << 15)
-
 #ifdef SID_KICK_SOCKET
 /* CS# low from within PHI2's low half to the next low half, as in a C64: the SIDKick, which looks
  * once per cycle after the rising edge, takes the write exactly once. Twice would matter for a
@@ -118,11 +109,9 @@ static void __not_in_flash_func(strobe)(void)
 static void __not_in_flash_func(write_reg)(uint8_t reg, uint8_t val)
 {
 #ifdef SID_KICK
-	if (reg > 0x18 && !(reg & SID_BUS_CMD)) return;
-	shift_out((uint16_t)(ctl | (reg & SID_BUS_CMD ? CTL_CMD : 0) | (reg & 0x1Fu) << 8 | val));
-#else
-	shift_out((uint16_t)(ctl | (reg & 0x1Fu) << 8 | val));
+	if (reg > 0x18 && !(reg & SID_BUS_CMD)) return;   /* no tune reaches the SIDKick's commands */
 #endif
+	shift_out((uint16_t)(ctl | (reg & 0x1Fu) << 8 | val));
 #ifdef SID_KICK_SOCKET
 	strobe();
 #else
@@ -208,7 +197,7 @@ void sid_bus_flush(void)
 	hardware_alarm_cancel((uint)alarm);
 	armed = false;
 	q_head = q_tail;
-#if defined SID_BUS_PARALLEL || defined SID_KICK_SOCKET
+#ifdef SID_KICK
 	write_reg(SID_BUS_CMD | 0x1F, 0xFA);                   /* out of the DAC mode, if it was in it */
 	for (uint8_t r = 0; r <= 0x18; r++) write_reg(r, 0);   /* no reset line: all registers 0, silent */
 #ifdef SID_KICK_SOCKET

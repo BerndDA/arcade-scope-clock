@@ -1,7 +1,7 @@
 /*
  * VICE's SID: the C64 emulator on the Mac plays on the clock's SID board, over
  * the USB port of the console (../common/vice: the link; VICE's side is its
- * "SID bridge" engine). The picture isn't part of it: the clock goes on with
+ * engine "SID bridge"). The picture isn't part of it: the clock goes on with
  * its own.
  *
  * While a session runs the port's input is VICE's, and what the console

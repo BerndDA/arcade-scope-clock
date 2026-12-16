@@ -1,8 +1,9 @@
 /*
- * A bridge without hardware, to test VICE (make fake): a pseudo-terminal with the bridge's own
- * vice_link.c behind it. It prints the port's name; what the SID would get goes to a file, a
- * line per write: time in us since the first, register, value (hex).
- *   build-host/fake_bridge writes.txt     then: x64sc -sidengine 9 -sidbridgedev <port>
+ * The clock's end of VICE's SID link without the clock, to test VICE (make fake): a
+ * pseudo-terminal with the clock's own vice_link.c behind it. It prints the port's name; what
+ * the SID would get goes to a file, a line per write: time in us since the first, register,
+ * value (hex).
+ *   build-host/fake_clock writes.txt     then: x64sc -sidengine 9 -sidbridgedev <port>
  */
 #define _DARWIN_C_SOURCE
 #define _GNU_SOURCE
@@ -53,7 +54,7 @@ int main(int argc, char **argv)
 	struct termios t;
 
 	if (argc != 2 || !(log_file = fopen(argv[1], "w"))) {
-		fprintf(stderr, "usage: fake_bridge <file>\n");
+		fprintf(stderr, "usage: fake_clock <file>\n");
 		return 1;
 	}
 	fd = posix_openpt(O_RDWR | O_NOCTTY);

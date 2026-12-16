@@ -1,11 +1,11 @@
 # Sprite-to-orbit
 
-An original C64 game, played by VICE, drawn like a vector arcade game: only the shapes that matter, as lines and circles for the circle generator. The Great Giana Sisters so far. To play it on the clock alone, without VICE: GIANA SISTERS in its menu ([how](../../../firmware/controller/README.md#giana-sisters)); in the browser: Giana Sisters in the [simulator](../../index.html), with your own disk image. From VICE: `make vice-game ARGS=game.d64` in [../../../firmware/sid-bridge](../../../firmware/sid-bridge), VIDEO in the clock's menu ([how](../../../firmware/controller/README.md#games-as-shapes)).
+An original C64 game, played by VICE, drawn like a vector arcade game: only the shapes that matter, as lines and circles for the circle generator. The Great Giana Sisters so far. To play it on the clock alone, without VICE: GIANA SISTERS in its menu ([how](../../../firmware/controller/README.md#giana-sisters)); in the browser: Giana Sisters in the [simulator](../../index.html), with your own disk image. From VICE: `make vice-game ARGS=game.d64` in [../../../firmware/vice](../../../firmware/vice), VIDEO in the clock's menu ([how](../../../firmware/controller/README.md#games-as-shapes)).
 
 The shapes are made in VICE ([scopegame.c](../../../vice/vice/src/video/scopegame.c) in the submodule). The tools here run that same file offline on a recording, for stills and a film: for work on the drawing without the clock.
 
 ```
-(cd ../../../firmware/sid-bridge && make vice)   # once
+(cd ../../../firmware/vice && make vice)         # once
 python3 capture.py "GIANA SISTERS.D64"           # plays in VICE (its window opens), records: a few minutes
 node shapes.js stills                            # build/orbit-game/still-{gap,jump,hit,owl}.png and the orbit counts
 node shapes.js film                              # film.mp4: the run beside the original

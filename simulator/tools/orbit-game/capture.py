@@ -3,7 +3,7 @@
   capture.py "GIANA SISTERS.D64"
 Writes to build/orbit-game (game data, not in the repo): g.mem (the C64's memory: the sprites), cap.json
 (the scenes for the stills), film.json and film.raw (every frame of the run: what shapes.js draws from,
-and the original picture). Needs the VICE of firmware/sid-bridge (make vice). Takes a few minutes."""
+and the original picture). Needs the VICE of firmware/vice (make vice). Takes a few minutes."""
 import json, sys
 from vmon import *
 
