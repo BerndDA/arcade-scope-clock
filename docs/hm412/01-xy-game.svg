@@ -1,6 +1,6 @@
 <svg xmlns='http://www.w3.org/2000/svg' viewBox='40 270 1560 2734' width='1170' font-family='Helvetica, Arial, sans-serif'>
 <rect x='40' y='270' width='1560' height='2734' fill='#fff'/>
-<text x='70' y='330' font-size='46' text-anchor='start' font-weight='bold'>ESP32 XY game (firmware/esp32-xy-game)</text><text x='70' y='372' font-size='28' text-anchor='start'>XY mode, 1:1 probes. The picture shows the test pattern (key t in the serial monitor).</text>
+<text x='70' y='330' font-size='46' text-anchor='start' font-weight='bold'>ESP32 XY game</text><text x='70' y='372' font-size='28' text-anchor='start'>XY mode, 1:1 probes. The picture shows the test pattern (key t in the serial monitor).</text>
 <rect x='70' y='395' width='1500' height='1695' rx='30' stroke='#000' stroke-width='4' fill='#fff'/>
 <text x='632' y='462' font-size='42' text-anchor='middle' font-weight='bold' letter-spacing='2'>OSCILLOSCOPE HM 412</text>
 <text x='1348' y='500' font-size='44' text-anchor='middle' font-weight='bold' letter-spacing='8'>HAMEG</text>

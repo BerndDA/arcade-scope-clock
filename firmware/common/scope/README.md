@@ -3,8 +3,7 @@
 What the clock draws, in plain C: the display list that turns lines, ellipses and text into orbits with their DAC codes, the vector font, and the scenes. One copy for:
 
 - the [controller](../../controller/) (Pico 2 W): core 0 draws the clock faces and the games, core 1 sends the orbits to the circle generator;
-- the [simulator](../../../simulator/wasm/README.md), compiled to WebAssembly: what it shows is what this code produces;
-- the [ESP32 XY game](../../esp32-xy-game/README.md), which turns the orbits into rows of DAC points.
+- the [simulator](../../../simulator/wasm/README.md), compiled to WebAssembly: what it shows is what this code produces.
 
 Each game also plays itself (attract mode) until fire is pressed.
 
@@ -17,7 +16,7 @@ Single-precision float, because the RP2350 has an FPU for float only (double is 
 | [clock.c](clock.c) | The digital and the analog face, the test pattern |
 | [sound.c](sound.c) | The Sound scene: the SID's voices, waveform and spectrum, drawn from the registers the firmware wrote and an envelope model |
 | [radio.c](radio.c) | The web radio's scene: station, song (artist and title in two lines), waveform and spectrum of the samples just played, the station's number or what the radio does (a bar while it buffers) |
-| [menu.c](menu.c) | A menu page: title, a scrolling list of lines with values, the cursor (the look of the ESP32 XY game's menu); the lines and what they do are the firmware's |
+| [menu.c](menu.c) | A menu page: title, a scrolling list of lines with values, the cursor; the lines and what they do are the firmware's |
 | [game.h](game.h), [sfx.c](sfx.c) | What the games share: the input (left, right, fire) and the queue of sound effects for the SID driver |
 | [core_guard.c](core_guard.c) | CORE GUARD: a turret circles the core and shoots the rocks that fall in; eight shield segments |
 | [runner.c](runner.c), [runner_levels.c](runner_levels.c) | BEAM RUNNER, a jump and run; its levels are ASCII maps, easy to edit |
@@ -79,7 +78,7 @@ Where float and double fall on different sides of an exact value, the port keeps
 
 In attract mode the games are silent, except for BEAM RUNNER's die and level-clear sounds and RING DIVER's crash (the state has already changed when the sound is queued). That came from the JavaScript and is wanted: keep it.
 
-BEAM RUNNER keeps a level in fixed arrays (160 edges, 64 rings, 16 enemies, 24 spikes, 8 springs and checkpoints; the JavaScript grew its arrays). The two levels need at most 47 edges and 20 rings. A bigger level loses what doesn't fit: raise the limits at the top of [runner.c](runner.c), keeping in mind the ESP32's RAM.
+BEAM RUNNER keeps a level in fixed arrays (160 edges, 64 rings, 16 enemies, 24 spikes, 8 springs and checkpoints; the JavaScript grew its arrays). The two levels need at most 47 edges and 20 rings. A bigger level loses what doesn't fit: raise the limits at the top of [runner.c](runner.c).
 
 ## The port from the simulator
 
@@ -93,6 +92,5 @@ The simulator's scenes started out in JavaScript. They move here one by one; the
 | CORE GUARD | done |
 | BEAM RUNNER | done |
 | RING DIVER (3D tunnel) | done |
-| ESP32 XY game: use this code instead of its C++ copies (src/clock.cpp, the games, src/font.h), turning orbits into DAC points | done ([src/orbits.cpp](../../esp32-xy-game/src/orbits.cpp)); RING DIVER is new there |
 
 The simulator's font and sculpture scenes stay in JavaScript (they are tools for the simulator, not clock features) but draw through this display list and font.

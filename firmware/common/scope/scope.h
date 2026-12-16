@@ -1,7 +1,6 @@
 /*
- * The picture side of the clock, shared by the controller, the ESP32 XY game
- * and the simulator (as WebAssembly): the display list, the vector font and
- * the scenes. Portable C, single-precision float (the RP2350's FPU), no
+ * The picture side of the clock, shared by the controller and the simulator
+ * (as WebAssembly): the display list, the vector font and the scenes. Portable C, single-precision float (the RP2350's FPU), no
  * platform code.
  *
  * Hardware model (scope-clock-design.md): one orbit = 8 PIO states at
@@ -39,8 +38,8 @@ struct scope_orbit {
 	float path_len;       /* beam path per orbit (screen units) */
 };
 
-/* Shapes per frame. A build may set it lower (the ESP32 XY game: 256), the
- * same for every file of the build. */
+/* Shapes per frame. A build may set it lower, the same for every file
+ * of the build. */
 #ifndef SCOPE_DL_MAX
 #define SCOPE_DL_MAX 2048
 #endif

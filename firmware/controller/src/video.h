@@ -1,6 +1,5 @@
 /*
- * VIDEO: a picture from the Mac over Wi-Fi (firmware/scope-video/tools/play.js; make ard there
- * or here), drawn as filled rings or lines (vfill.h). UDP, port 5004. A frame comes as packets
+ * VIDEO: a picture from the Mac over Wi-Fi (tools/play.js; make ard), drawn as filled rings or lines (vfill.h). UDP, port 5004. A frame comes as packets
  * of whole rings (or lines), each with the frame's header, little endian:
  *   "SVU1", u32 frame number, u32 when to show it (ms, the sender's clock),
  *   u16 rings, u16 steps, u16 first ring, u16 rings in this packet,

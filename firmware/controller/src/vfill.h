@@ -1,8 +1,7 @@
 /*
  * A video frame as the two streams the PIO state machines read, as stream.h for the display
  * list, but at eight times the step rate: 512 steps of 62.5 ns per orbit, each lit or dark.
- * Portable C, no Pico SDK: the host test builds it too. From firmware/scope-video, where it was
- * tried out.
+ * Portable C, no Pico SDK: the host test builds it too.
  *
  * A frame is up to 256 orbits. Rings: round the middle, the innermost first, ring i at
  * r (i + 0.5) / n. Lines: flat ellipses, the first at the top; the beam runs to the right and

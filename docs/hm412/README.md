@@ -5,14 +5,14 @@ The front panel of the HM 412, redrawn from the manual's "Frontbild" as SVG. For
 | Picture | For |
 | --- | --- |
 | [00-panel.svg](00-panel.svg) | the bare panel |
-| [01-xy-game.svg](01-xy-game.svg) | [ESP32 XY game](../../firmware/esp32-xy-game/README.md) in XY mode |
+| [01-xy-game.svg](01-xy-game.svg) | XY mode with an ESP32 (the former ESP32 XY game) |
 | [06-probe-compensation.svg](06-probe-compensation.svg) | compensating a 10:1 probe on the calibrator |
-| [07-z-test.svg](07-z-test.svg) | [Z input test](../../firmware/esp32-z-test/README.md): grey levels on Z, Y-t mode with external trigger |
+| [07-z-test.svg](07-z-test.svg) | the former Z input test on an ESP32: grey levels on Z, Y-t mode with external trigger ([results](#z-input-what-the-test-showed)) |
 | [08-controller-squares.svg](08-controller-squares.svg) | [controller](../../firmware/controller/README.md#on-the-scope-before-the-circle-generator): the orbit's square waves on the Pico's pins, Y-t |
 | [09-controller-rc-circle.svg](09-controller-rc-circle.svg) | controller: a circle from the square waves through two RC low-passes, XY mode |
 | [10-controller-sid-writes.svg](10-controller-sid-writes.svg) | controller: SID TUNES' writes on CS#, spread at their own time (no SID board needed) |
 | [11-circle-generator-test.svg](11-circle-generator-test.svg) | [circle generator](../../hardware/circle-generator/README.md#bringing-it-up): the first picture, the controller's test pattern in XY mode, with Z |
-| [02-sid-check1-phi2.svg](02-sid-check1-phi2.svg) to [05-sid-check4-clocks.svg](05-sid-check4-clocks.svg) | [SID player scope check](../../firmware/sid-player/SCOPE-CHECK.md) |
+| [02-sid-check1-phi2.svg](02-sid-check1-phi2.svg) to [05-sid-check4-clocks.svg](05-sid-check4-clocks.svg) | the SID bus, checked with the former SID player on an nRF52840 DK: PHI2, a write, OE#, the clocks |
 
 ## The panel in short
 
@@ -21,7 +21,16 @@ The front panel of the HM 412, redrawn from the manual's "Frontbild" as SVG. For
 - **Calibrated:** the centre knobs of AMPL. I/II at **C**, VARIABLE at **Cal.**. The screen is 10 × 8 cm; the scales are per cm.
 - **Magnifier:** pull X-POS. for ×5. The fastest time base is 0.5 µs/cm, 0.1 µs/cm with ×5.
 - **Push buttons:** read as "out/in": `Mono/Dual` out is mono, in is dual; `Alt/Chop` out alternates; `AC/DC` (trigger coupling) out is AC; `+/−` out triggers on the rising edge. This follows the labels, not the manual's text; if a button does the opposite, fix the setup file.
-- **Z input** (intensity modulation): on the back. **Low is dark**; tested with the ESP32 game's Z blanking.
+- **Z input** (intensity modulation): on the back. **Low is dark**; tested with a 3.3 V pin.
+
+## Z input: what the test showed
+
+Measured in December 2026 with an ESP32 (the firmware is gone from the repo: `git show 13e93a0:firmware/esp32-z-test/README.md`):
+
+- **Drive:** on/off from a normal 3.3 V pin works. The ESP32's DAC is too weak for the Z input (nothing changes on screen); grey levels would need a buffer, not tried.
+- **Speed:** with X-MAGN. ×5, on/off stripes show down to 0.25–0.375 µs. Without it only 0.75 µs and slower: at 20 µs/cm a shorter stripe is narrower than the spot (about 0.4 mm).
+- **What that allows in Y-t mode:** about 250 × 150 on/off pixels at 50 Hz (lines of 100 µs, 32 µs between them).
+- **Trigger:** TRIG. EXT. works with LEVEL off AT, at about 2 o'clock. At AT the lines wander.
 
 ## Making a new picture
 

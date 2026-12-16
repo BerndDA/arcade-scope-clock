@@ -1,17 +1,19 @@
 # Firmware
 
-The clock itself runs on a Raspberry Pi Pico 2 W (RP2350, Pico SDK, C). The other folders are helpers for bring-up and play: an ESP32 game, an ESP32 gamepad and an nRF52840 SID player.
+The clock itself runs on a Raspberry Pi Pico 2 W (RP2350, Pico SDK, C). Beside it: a Bluetooth gamepad, a bridge to a SIDKick pico and the code they share with the simulator.
 
-- [controller/](controller/README.md): the clock firmware (plain Pico SDK). **Started:** the output to the circle generator runs (PIO and DMA, refilled on core 1 from the display list of [common/scope/](common/scope/README.md)) with the test pattern, the clock faces, the three games, SID TUNES (the shared C64 emulator in [common/c64/](common/c64/README.md), drawn by the Sound scene, its writes timed on the SID board's bus) and a menu, a self-check reads the pins back, the time comes over Wi-Fi (NTP, every hour), the ODROID-GO gamepad connects over BLE (BTstack's HID host) and the LED shows the state; the picture drifts slowly against burn-in; without the circle generator and the SID board, `make viewer` shows the picture and plays the sound on the Mac (the simulator's `pico.html` over USB). It plays the clock's own sounds from [common/sound/](common/sound/README.md) too (effects, BEAM RUNNER's theme, chimes). Still to come: the encoder, and the SID board on J4 (see [../hardware/sid/](../hardware/sid/README.md)) to hear the tunes and the sounds without the Mac.
-- [scope-video/](scope-video/README.md): an experiment, a separate firmware for the controller board that plays video as filled rings (each ring one orbit, Z switched in 125 ns steps), the frames sent over USB from the Mac; [../simulator/video.html](../simulator/video.html) shows it without the circle generator.
-- [esp32-xy-game/](esp32-xy-game/README.md): CORE GUARD, BEAM RUNNER, RING DIVER and the clock faces ([common/scope](common/scope/README.md)) on any oscilloscope in XY mode, drawn by an ESP32's two DACs, with sound on the SID board ([common/sound](common/sound/README.md)). A stand-in for the clock while its hardware isn't built.
+- [controller/](controller/README.md): the clock firmware (plain Pico SDK): the output to the circle generator, time over Wi-Fi, the gamepad, the games, SID tunes, web radio, video and the menu. `make viewer` shows its picture and plays its sound on the Mac.
+- [sid-bridge/](sid-bridge/README.md): a second Pico 2 W between the controller's SID bus and a SIDKick pico; also builds our VICE (`make vice`).
 - [odroid-go-gamepad/](odroid-go-gamepad/README.md): turns an ODROID-GO handheld into a Bluetooth LE gamepad for the games (ESP32, PlatformIO, Arduino). It also works with macOS, so it can play the simulator too.
-- [sid-player/](sid-player/README.md): test firmware for the SID board on an nRF52840 (DK or nice!nano, Zephyr): plays `.sid` files copied to it over USB.
 - [common/](common/): code shared between the firmwares and the simulator, which runs it as WebAssembly:
-  - [common/c64/](common/c64/README.md): the C64 emulator that plays `.sid` files, in the SID player and the ESP32 XY game now and in the controller later.
-  - [common/sound/](common/sound/README.md): the clock's sound driver: game effects, chimes and BEAM RUNNER's theme as SID writes, in the ESP32 XY game and the simulator now and in the controller later.
-  - [common/scope/](common/scope/README.md): the picture: display list (orbits and their DAC codes), font, clock faces, test pattern, Sound scene and the three games.
-- [spike/](spike/): bring-up experiments for the controller, one folder each, kept as reference (none yet). They will follow the build order in the design doc: square waves, SYNC and blanking first, then DAC stepping.
+  - [common/c64/](common/c64/README.md): the C64 emulator that plays `.sid` files and runs the two C64 games.
+  - [common/sound/](common/sound/README.md): the clock's sound driver: game effects, chimes and BEAM RUNNER's theme as SID writes.
+  - [common/scope/](common/scope/README.md): the picture: display list (orbits and their DAC codes), font, clock faces, test pattern, Sound scene and the games.
+  - [common/giana/](common/giana/README.md), [common/bubble/](common/bubble/README.md): GIANA SISTERS and BUBBLE BOBBLE from your own disk images.
+  - [common/midi/](common/midi/README.md): MIDI files arranged for the SID's three voices, for the SID bridge.
+  - [common/vice/](common/vice/): VICE's SID writes over USB, for the controller and the SID bridge.
+
+Removed in December 2026, still in git (`git show 13e93a0:firmware/<folder>/README.md`): `esp32-xy-game` (an ESP32 as a stand-in for the clock), `esp32-z-test` (how fast the HM 412's Z input is; the results are in [../docs/hm412](../docs/hm412/README.md#z-input-what-the-test-showed)), `sid-player` (nRF52840 test player for the SID board) and `scope-video` (the video experiment, now the clock's VIDEO scene).
 
 ## Toolchain
 

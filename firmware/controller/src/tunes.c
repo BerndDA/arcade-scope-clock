@@ -1,6 +1,6 @@
 /*
- * SID TUNES, see tunes.h. After the ESP32 XY game's player (src/tunes.cpp
- * there), with the whole 64 KB of C64 RAM (no C64_PAGED: the Pico has room).
+ * SID TUNES, see tunes.h. With the whole 64 KB of C64 RAM (no C64_PAGED: the
+ * Pico has room).
  *
  * The main loop runs the emulator 25 ms ahead of time (a frame and a bit),
  * and every write goes to the SID board's bus with its due time: the

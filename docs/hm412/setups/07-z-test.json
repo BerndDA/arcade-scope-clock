@@ -1,5 +1,5 @@
 {
- "title": "Z input test: grey levels and speed (firmware/esp32-z-test)",
+ "title": "Z input test: grey levels and speed",
  "subtitle": "Y-t mode, external trigger. Z input on the back: centre pin to GPIO27 (on/off, key d) or a buffer on GPIO25 (grey). Plain cables for Z and trigger.",
  "state": {
   "horExt": false,

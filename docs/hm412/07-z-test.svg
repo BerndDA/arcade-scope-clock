@@ -1,6 +1,6 @@
 <svg xmlns='http://www.w3.org/2000/svg' viewBox='40 270 1560 2900' width='1170' font-family='Helvetica, Arial, sans-serif'>
 <rect x='40' y='270' width='1560' height='2900' fill='#fff'/>
-<text x='70' y='330' font-size='46' text-anchor='start' font-weight='bold'>Z input test: grey levels and speed (firmware/esp32-z-test)</text><text x='70' y='372' font-size='28' text-anchor='start'>Y-t mode, external trigger. Z input on the back: centre pin to GPIO27 (on/off, key d) or a buffer on GPIO25 (grey). Plain cables for Z and trigger.</text>
+<text x='70' y='330' font-size='46' text-anchor='start' font-weight='bold'>Z input test: grey levels and speed</text><text x='70' y='372' font-size='28' text-anchor='start'>Y-t mode, external trigger. Z input on the back: centre pin to GPIO27 (on/off, key d) or a buffer on GPIO25 (grey). Plain cables for Z and trigger.</text>
 <rect x='70' y='395' width='1500' height='1695' rx='30' stroke='#000' stroke-width='4' fill='#fff'/>
 <text x='632' y='462' font-size='42' text-anchor='middle' font-weight='bold' letter-spacing='2'>OSCILLOSCOPE HM 412</text>
 <text x='1348' y='500' font-size='44' text-anchor='middle' font-weight='bold' letter-spacing='8'>HAMEG</text>

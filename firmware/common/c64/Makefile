@@ -2,7 +2,7 @@
 #   make test       CPU functional test and the HVSC sample
 #   make test-cpu   only the CPU functional test
 #   make test-rsid  only the RSID tunes of the sample (quick)
-#   make test-paged the sample flat and with C64_PAGED (the ESP32's RAM in pages):
+#   make test-paged the sample flat and with C64_PAGED (RAM in pages):
 #                   every tune must write the same; then the pages per tune
 #   make clean
 

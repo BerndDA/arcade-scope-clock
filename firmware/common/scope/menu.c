@@ -1,6 +1,5 @@
 /*
- * A menu page, see scope.h: the look of the ESP32 XY game's menu. What the
- * lines mean and do is the firmware's.
+ * A menu page, see scope.h. What the lines mean and do is the firmware's.
  */
 #include "scope.h"
 

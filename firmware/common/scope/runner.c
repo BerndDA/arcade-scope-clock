@@ -20,7 +20,7 @@
 #define LEVEL_Y0 -0.92f
 
 /* Per level. The two levels need at most 47 edges, 20 rings and 5 enemies;
- * the state stays small for the ESP32 XY game (about 5 KB). A bigger level
+ * the state stays small (about 5 KB). A bigger level
  * loses what doesn't fit. */
 #define MAX_RINGS 64
 #define MAX_ENEMIES 16

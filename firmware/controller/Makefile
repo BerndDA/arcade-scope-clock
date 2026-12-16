@@ -18,9 +18,17 @@
 #   make viewer   the picture and the sound in Chrome (simulator/pico.html on localhost); Ctrl+C stops
 #   make clip     @digi's test clip: digi/clip.raw (macOS say), then make flash
 #   make ard      Das Erste live for the VIDEO scene, over Wi-Fi, with a window and sound on the Mac;
-#   make zdf      ZDF. Choose VIDEO in the menu first or after. ARGS=--lines, "--lines --wide", ...:
-#                 the examples in ../scope-video/Makefile
-#   make play V=clip.mp4    a video file, the same
+#   make zdf      ZDF. Choose VIDEO in the menu first or after. ARGS= adds options
+#                 (all of them: tools/play.js), also several together:
+#                   ARGS=--lines             lines to and fro instead of rings: a square picture
+#                   ARGS="--lines --wide"    the whole 16:9 picture
+#                   ARGS="--rings 192"       less flicker, less detail (default 256)
+#                   ARGS="--gamma 1.2"       dark greys brighter; 2.0: darker (default 1.6)
+#                   ARGS=--tube              the DG7-74A tube instead of a scope
+#                   ARGS="--ip 192.168.178.140"    the clock's address, if it isn't found
+#   make play V=clip.mp4    a video file, the same; V=life: Conway's game of life, V=test: a test card,
+#                 V=grid ARGS=--lines: a double image? left/right arrow keys until it's gone, then
+#                 ARGS="--lines --phase -3.0" with the value it printed (default -3.4)
 #   make check    host test of stream.c and vfill.c, no Pico needed
 #   make preview  the menu and @cal's picture as the beam draws them
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc -I../common/scope
@@ -62,11 +70,11 @@ flash-sidkick: sidkick
 
 ARGS ?=
 ard zdf:
-	node ../scope-video/tools/play.js $@ --mac --wifi $(ARGS)
+	node tools/play.js $@ --mac $(ARGS)
 
 V ?= test
 play:
-	node ../scope-video/tools/play.js $(V) --mac --wifi $(ARGS)
+	node tools/play.js $(V) --mac $(ARGS)
 
 PORT ?=
 monitor:

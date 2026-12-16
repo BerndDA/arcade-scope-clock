@@ -1,6 +1,6 @@
 {
  "title": "SID player check 1: PHI2 is 1 MHz",
- "subtitle": "nRF52840 DK, 10:1 probe. firmware/sid-player/SCOPE-CHECK.md",
+ "subtitle": "nRF52840 DK, 10:1 probe.",
  "state": {
   "coupling1": "DC",
   "ampl1": "0,1 V",

@@ -2,10 +2,8 @@
 
 Just enough of a C64 to play `.sid` files: a 6502 and the parts of the machine that SID tunes use. Plain C with no platform code, so the same files build into:
 
-- the [SID player](../../sid-player/README.md) (nRF52840, Zephyr): the firmware that tests the SID board;
 - the [controller](../../controller/README.md#sid-tunes) (Pico 2 W): SID TUNES, with the flat 64 KB RAM;
-- the [simulator](../../../simulator/wasm/README.md), compiled to WebAssembly;
-- the [ESP32 XY game](../../esp32-xy-game/README.md#sid-tunes), with its RAM in pages (`C64_PAGED`).
+- the [simulator](../../../simulator/wasm/README.md), compiled to WebAssembly.
 
 Code that depends on a platform stays in the firmware that uses it: loading files, timing the SID writes and the bus to the SID board.
 
@@ -16,7 +14,6 @@ Code that depends on a platform stays in the firmware that uses it: loading file
 | [cpu6502.c](cpu6502.c) | NMOS 6502 with the stable undocumented opcodes, one flat switch; c64.c compiles it in, so memory accesses inline |
 | [d64.c](d64.c), [d64.h](d64.h) | The programs on a D64 disk image, for the games' start ([../giana](../giana/README.md), [../bubble](../bubble/README.md)); compiled only there |
 | [test/](test/) | Host tests, see below |
-| [library.json](library.json) | For PlatformIO (the ESP32): builds only c64.c, with `-O2` and jump tables back on (the ESP32 framework turns them off, and the opcode switch became a tree of compares: a quarter slower) |
 
 ## Using it
 
@@ -42,7 +39,7 @@ Five compile switches, all off by default (the SID board):
 
 - `C64_GAME_BOOT`, with `C64_GAME`, starts a program from its file, without any ROM: `c64_game_boot()` sets the machine up as after a reset and does what RUN would (the SYS in the BASIC line). Where an unpacker ends in BASIC's RUN, it does that again; other BASIC and KERNAL routines return at once, so a program that loads more from the disk doesn't work. `c64_space()` is the space bar, `c64_keys()` that and RUN/STOP, 1 and 2, `c64_game_save()` takes the state for `c64_game_start()`. The Mac and the simulator use it to get a game to its first stage; the clock doesn't need it.
 
-The simulator builds with `C64_RAW_SID` and `C64_SID_IN`, the ESP32 with `C64_PAGED`.
+The simulator builds with `C64_RAW_SID` and `C64_SID_IN`. Nothing builds with `C64_PAGED` now (the ESP32 XY game did).
 
 ## How it works
 
@@ -52,7 +49,7 @@ The simulator builds with `C64_RAW_SID` and `C64_SID_IN`, the ESP32 with `C64_PA
   - *Real time*, for RSID tunes and PSID tunes with play address 0: the C64 runs without pause, init as its main program. Interrupts come from the CIA timers and the raster compare, NMIs from CIA 2, as on the real machine, so main loops, multi-speed raster tricks and NMI sample players work.
 - **Cycle stamps:** every SID write comes with its C64 cycle, so the caller can space the writes as a real C64 would (some sounds rely on it).
 - **Idle loops are skipped.** A loop that comes back to the same address with the same registers, without changing memory or touching I/O (`JMP *`, or polling a flag that an interrupt sets), can only end by an interrupt. The emulation jumps straight to the next timer or raster event. That turns most real-time tunes from a full-speed C64 into a few percent of the CPU.
-- **Cost:** about 31 CPU clocks per C64 cycle on the nRF52840 (Cortex-M4F at 64 MHz). See the SID player's README for the load of typical tunes.
+- **Cost:** about 31 CPU clocks per C64 cycle on the nRF52840 (Cortex-M4F at 64 MHz).
 - **What plays:** PSID tunes, nearly all of HVSC, and most RSID tunes. Not supported:
   - Tunes that read envelope 3 back from the SID board, which is write-only. Oscillator 3 ($D41B) works: the emulator runs its own copy of voice 3's oscillator, cycle by cycle, so players that use it as a timer or random source (speech in Jonah Barrington's Squash, for example) get the right values.
   - Players timed to the exact cycle, that read the CIA timers at a precise bus cycle or jump into the timer registers. The emulator executes whole instructions, not bus cycles.
@@ -62,7 +59,7 @@ After a change here, rebuild the simulator's copy (`make` in [simulator/wasm](..
 
 ## Tests on the Mac
 
-`make test` builds and runs both with the Mac's own compiler (`make test` in the SID player's folder does the same):
+`make test` builds and runs both with the Mac's own compiler:
 
 - `make test-cpu`: Klaus Dormann's 6502 functional test (downloaded on first run), all opcodes and decimal mode.
 - `make test-sid`: 10 s of every 40th tune of a local HVSC copy (`HVSC=~/Downloads/C64Music` by default), on all cores, in about a second. It prints how many passed and lists the failures. A tune passes if it plays notes with some volume, or writes samples to the volume register. A tune still running after 20 s is reported as a hang. `build-host/sid_test -v file.sid` dumps a tune's first SID writes.

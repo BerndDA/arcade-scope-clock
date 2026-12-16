@@ -1,10 +1,10 @@
-// Ring video: a picture as filled rings for the scope-video firmware (firmware/scope-video), shared by
-// its player (tools/play.js, Node) and video.html (the same in the browser, drawn as the phosphor
+// Ring video: a picture as filled rings for the clock's VIDEO scene, shared by
+// its player (firmware/controller/tools/play.js, Node) and video.html (the same in the browser, drawn as the phosphor
 // would show it).
 //
 // A frame is `rings` concentric rings around the middle of a square picture, ring i at
-// (i + 0.5) / rings of the half width, each cut into `steps` steps (256 in the firmware: 125 ns
-// each). Step k runs from phase k / steps of a turn, the beam at (-r cos phi, r sin phi): step 0
+// (i + 0.5) / rings of the half width, each cut into `steps` steps (512 on the clock: 62.5 ns
+// each, or 256). Step k runs from phase k / steps of a turn, the beam at (-r cos phi, r sin phi): step 0
 // starts at the leftmost point and the beam runs clockwise over the top. Bit k of ring i is byte
 // i * steps / 8 + k / 8, bit k % 8.
 //

@@ -2,7 +2,6 @@
 
 The clock's own sounds as SID register writes, 50 ticks a second: the games' sound effects (`squish`: KIWI DES SCHICKSALS' answer, as if someone stepped on the kiwi, after a recording: a sawtooth and quiet noise through the band-pass at full resonance, the cutoff and the pitch climbing slowly, then faster; it sets the filter back at its end. Its band rises from 550 Hz to 4.2 kHz like the recording's on either chip: `sd_chip()` says which is fitted (the controller's SID CHIP setting, the simulator's 6581/8580 switch), and the cutoff is set for that chip's curve. The 6581's is a typical one; real 6581s differ by up to an octave, and its resonance is softer, so the band stands out less), the Westminster chimes every quarter hour, a short demo loop for the Sound scene and BEAM RUNNER's theme. They play on a real SID (the [SID board](../../../hardware/sid/README.md)); no C64 emulator is needed. One copy for:
 
-- the [ESP32 XY game](../../esp32-xy-game/README.md#sound), with the SID board on six GPIOs;
 - the [simulator](../../../simulator/wasm/README.md), compiled to WebAssembly together with the C64 emulator: its SID model plays the writes;
 - the [controller](../../controller/): its envelope model (`sid_env.c`) for SID TUNES, and the sounds (`src/sound.c` there), heard on the Mac through its viewer until the SID board is there.
 
@@ -31,7 +30,7 @@ sd_music();  sd_stop_music();      // BEAM RUNNER's theme, looping
 sd_tick();                         // every 20 ms, from a timer: the music keeps its tempo
 ```
 
-The calls aren't thread-safe: start sounds and tick from one task, or behind a lock (the ESP32 uses a mutex). Set the SID's volume once at start (`$18` = `$0F`); the chimes and the music set their own.
+The calls aren't thread-safe: start sounds and tick from one task, or behind a lock. Set the SID's volume once at start (`$18` = `$0F`); the chimes and the music set their own.
 
 **Music under effects:** an effect borrows its voices, and the music's writes to them are skipped until the effect ends; the music's next note takes the voice back. A chime or the demo loop (`global`) stops whatever uses its voices. With a `.sid` tune playing, the simulator lends voices to effects the same way (`sd_voices()` says which).
 

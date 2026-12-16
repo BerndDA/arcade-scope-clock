@@ -1,5 +1,5 @@
 {
- "title": "ESP32 XY game (firmware/esp32-xy-game)",
+ "title": "ESP32 XY game",
  "subtitle": "XY mode, 1:1 probes. The picture shows the test pattern (key t in the serial monitor).",
  "state": {
   "horExt": true,
