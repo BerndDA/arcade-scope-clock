@@ -2,7 +2,7 @@
 'use strict';
 
 addEventListener('keydown', e => {
-  if ((S.scene === 'game' || S.scene === 'runner' || S.scene === 'diver' || S.scene === 'kiwi' || S.scene === 'comics' || S.scene === 'giana' || S.scene === 'trailer') && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'a', 'd', 'w'].includes(e.key)) e.preventDefault();
+  if ((S.scene === 'game' || S.scene === 'runner' || S.scene === 'diver' || S.scene === 'kiwi' || S.scene === 'comics' || S.scene === 'giana' || S.scene === 'bubble' || S.scene === 'trailer') && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'a', 'd', 'w'].includes(e.key)) e.preventDefault();
   if (e.target.tagName !== 'SELECT') keys.add(e.key.toLowerCase());
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -10,7 +10,7 @@ addEventListener('blur', () => keys.clear());
 function readInput() {
   let left = keys.has('arrowleft') || keys.has('a'), right = keys.has('arrowright') || keys.has('d');
   let fire = keys.has(' ') || keys.has('arrowup') || keys.has('w') || keys.has('enter');
-  let jump = fire, act = keys.has('x') || keys.has('f'), down = keys.has('arrowdown') || keys.has('s');   // GIANA SISTERS
+  let jump = fire, act = keys.has('x') || keys.has('f'), down = keys.has('arrowdown') || keys.has('s');   // GIANA SISTERS, BUBBLE BOBBLE
   for (const gp of (navigator.getGamepads ? navigator.getGamepads() : [])) {
     if (!gp) continue;
     const ax = gp.axes[0] || 0, b = i => gp.buttons[i] && gp.buttons[i].pressed;
@@ -42,6 +42,7 @@ function buildFrame(dt) {
   else if (S.scene === 'comics') { comics.update(Math.min(dt, .05), readInput()); comics.draw(dl); }
   else if (S.scene === 'trailer') { trailer.update(Math.min(dt, .1), readInput()); trailer.draw(dl); }
   else if (S.scene === 'giana') { giana.update(Math.min(dt, .05), readInput()); giana.draw(dl); }
+  else if (S.scene === 'bubble') { bubble.update(Math.min(dt, .05), readInput()); bubble.draw(dl); }
   else if (S.scene === 'runner') { runner.update(Math.min(dt, .05), readInput()); runner.draw(dl); }
   else { game.update(Math.min(dt, .05), readInput()); game.draw(dl); }
   if (game.events.length) {

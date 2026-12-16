@@ -13,6 +13,7 @@
 #   make comics   the xkcd comics in tools/comics.txt, converted, to the flash, for COMICS (replaces them)
 #   make giana D64=game.d64   The Great Giana Sisters from your own disk image to the flash, for
 #                 GIANA SISTERS. D64= only the first time, or for another image
+#   make bubble D64=game.d64  Bubble Bobble, level 1, the same way, for BUBBLE BOBBLE
 #   make monitor  the Pico's serial console here; Ctrl+C stops (PORT=/dev/cu.usbmodem... to pick one)
 #   make viewer   the picture and the sound in Chrome (simulator/pico.html on localhost); Ctrl+C stops
 #   make clip     @digi's test clip: digi/clip.raw (macOS say), then make flash
@@ -52,9 +53,9 @@ sidkick:
 	. ./env.sh && { [ -f build-sidkick/build.ninja ] && [ -z "$(TUBE)" ] || cmake -B build-sidkick -DSID_BUS=PARALLEL $(if $(TUBE),-DTUBE=$(TUBE)); } && ninja -C build-sidkick
 	@$(MAKE) --no-print-directory size BIN=build-sidkick/scope_clock.bin
 
-# The firmware ends below GIANA SISTERS at 1.625 MB (GIANA_OFFSET in src/giana.h)
+# The firmware ends below BUBBLE BOBBLE, the lowest of what is loaded apart (BUBBLE_OFFSET in src/bubble.h)
 size:
-	@n=$$(stat -f %z $(BIN)); if [ $$n -gt 1703936 ]; then echo "$(BIN): $$n bytes, over the 1703936 below GIANA SISTERS"; exit 1; fi; echo "$(BIN): $$n bytes of 1703936"
+	@n=$$(stat -f %z $(BIN)); if [ $$n -gt 1634304 ]; then echo "$(BIN): $$n bytes, over the 1634304 below BUBBLE BOBBLE"; exit 1; fi; echo "$(BIN): $$n bytes of 1634304"
 
 flash-sidkick: sidkick
 	. ./env.sh && picotool load -x build-sidkick/scope_clock.uf2 -f
@@ -95,6 +96,15 @@ giana-state:
 giana: giana-state
 	. ./env.sh && picotool load $(GIANA) -t bin -o 0x101A0000 -f
 
+# BUBBLE BOBBLE: the same for level 1 (../common/bubble), in the 68 KB below (BUBBLE_OFFSET in src/bubble.h)
+BUBBLE = ../../build/orbit-game/bubble.c64
+bubble-state:
+	@[ -n "$(D64)" ] || [ -f $(BUBBLE) ] || { echo 'the first time it needs your disk image: make bubble D64=Bubble_Bobble.d64'; exit 1; }
+	@[ -z "$(D64)" ] || { $(MAKE) --no-print-directory -C ../common/bubble && mkdir -p $(dir $(BUBBLE)) && ../common/bubble/build-host/bubble_state "$(D64)" $(BUBBLE); }
+
+bubble: bubble-state
+	. ./env.sh && picotool load $(BUBBLE) -t bin -o 0x1018F000 -f
+
 # Comics: converted on this Mac (simulator/tools/comic.js, macOS's text recognition, autotrace if
 # there), packed into 256 KB at 1.75 MB (COMICS_OFFSET in src/comics.h, below the tunes)
 comics:
@@ -133,4 +143,4 @@ build-host/preview: test/preview.c src/menu.c src/menu.h src/calib.c src/calib.h
 clean:
 	rm -rf build-host build build-sidkick
 
-.PHONY: ard zdf play check build flash sidkick flash-sidkick size comics giana giana-state clip tunes random-tunes top-tunes monitor viewer preview clean
+.PHONY: ard zdf play check build flash sidkick flash-sidkick size comics giana giana-state bubble bubble-state clip tunes random-tunes top-tunes monitor viewer preview clean

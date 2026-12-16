@@ -14,6 +14,7 @@ Code that depends on a platform stays in the firmware that uses it: loading file
 | [c64.h](c64.h) | The interface: load a tune, run it, the SID-write callback |
 | [c64.c](c64.c) | Just enough C64: 64 KB RAM, `$01` banking, a stub KERNAL (IRQ and NMI entry and exit), the VIC's raster counter and raster interrupt, both CIAs' timers A and B, PSID/RSID loading |
 | [cpu6502.c](cpu6502.c) | NMOS 6502 with the stable undocumented opcodes, one flat switch; c64.c compiles it in, so memory accesses inline |
+| [d64.c](d64.c), [d64.h](d64.h) | The programs on a D64 disk image, for the games' start ([../giana](../giana/README.md), [../bubble](../bubble/README.md)); compiled only there |
 | [test/](test/) | Host tests, see below |
 | [library.json](library.json) | For PlatformIO (the ESP32): builds only c64.c, with `-O2` and jump tables back on (the ESP32 framework turns them off, and the opcode switch became a tree of compares: a quarter slower) |
 
@@ -39,7 +40,7 @@ Five compile switches, all off by default (the SID board):
 
 - `C64_GAME` runs a whole game, not only its music, from the state of a C64 that has loaded it: `c64_game_start()`, then `c64_game_frame(joystick)` 50 times a second. It adds the VIC-II's registers, the cycles the VIC-II takes from the CPU for characters and sprites, colour RAM (Giana notes there which blocks are used up), sprites touching each other (`$D01E`), a joystick in port 2 and a typed key (GETIN, `c64_key()`). No picture: `c64_on_line()` calls back at each raster line, to look at memory and registers as the VIC-II would. The controller's [GIANA SISTERS](../../controller/README.md#giana-sisters) uses it, through [../giana](../giana/README.md). Tunes play as before.
 
-- `C64_GAME_BOOT`, with `C64_GAME`, starts a program from its file, without any ROM: `c64_game_boot()` sets the machine up as after a reset and does what RUN would (the SYS in the BASIC line). Where an unpacker ends in BASIC's RUN, it does that again; other BASIC and KERNAL routines return at once, so a program that loads more from the disk doesn't work. `c64_space()` is the space bar, `c64_game_save()` takes the state for `c64_game_start()`. The Mac and the simulator use it to get a game to its first stage; the clock doesn't need it.
+- `C64_GAME_BOOT`, with `C64_GAME`, starts a program from its file, without any ROM: `c64_game_boot()` sets the machine up as after a reset and does what RUN would (the SYS in the BASIC line). Where an unpacker ends in BASIC's RUN, it does that again; other BASIC and KERNAL routines return at once, so a program that loads more from the disk doesn't work. `c64_space()` is the space bar, `c64_keys()` that and RUN/STOP, 1 and 2, `c64_game_save()` takes the state for `c64_game_start()`. The Mac and the simulator use it to get a game to its first stage; the clock doesn't need it.
 
 The simulator builds with `C64_RAW_SID` and `C64_SID_IN`, the ESP32 with `C64_PAGED`.
 

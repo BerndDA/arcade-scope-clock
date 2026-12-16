@@ -113,6 +113,9 @@ uint8_t c64_vic_bank(void);   /* $DD00, bits 0 and 1 */
  */
 bool c64_game_boot(const uint8_t *prg, uint32_t len);
 void c64_space(bool down);                /* the space bar */
+/* The same, for more keys of its column: those down now */
+enum { C64_KEY_1 = 0x01, C64_KEY_2 = 0x08, C64_KEY_SPACE = 0x10, C64_KEY_RUN_STOP = 0x80 };
+void c64_keys(uint8_t down);
 /* The machine now, between two frames, for c64_game_start(); its RAM is c64_reset()'s */
 void c64_game_save(struct c64_state *st);
 #endif

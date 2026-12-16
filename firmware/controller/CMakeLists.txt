@@ -22,6 +22,7 @@ set_source_files_properties(${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scope
 add_executable(scope_clock
     src/main.c src/beam.c src/calib.c src/stream.c src/selfcheck.c src/settings.c src/timesync.c src/pad.c src/led.c src/menu.c src/tunes.c src/sid_bus.c src/viewer.c src/vfill.c src/video.c src/sound.c src/sidtest.c
     src/giana.c ${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scopegame.c
+    src/bubble.c ${COMMON}/bubble/bubble_game.c
     src/digi_play.c src/digi_clip.S src/radio.c src/vice.c ${COMMON}/vice/vice_link.c
     ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c ${COMMON}/sound/sid_driver.c ${COMMON}/sound/digi.c ${COMMON}/sound/digi_levels.c
     ${SCOPE_SRC})
@@ -29,7 +30,7 @@ add_executable(scope_clock
 set(DIGI_CLIP ${CMAKE_CURRENT_LIST_DIR}/digi/clip.raw)
 set_source_files_properties(src/digi_clip.S PROPERTIES COMPILE_DEFINITIONS "DIGI_CLIP=\"${DIGI_CLIP}\"" OBJECT_DEPENDS ${DIGI_CLIP})
 pico_generate_pio_header(scope_clock ${CMAKE_CURRENT_LIST_DIR}/src/beam.pio)
-target_include_directories(scope_clock PRIVATE src ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/sound ${COMMON}/vice third_party/minimp3)
+target_include_directories(scope_clock PRIVATE src ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/bubble ${COMMON}/sound ${COMMON}/vice third_party/minimp3)
 # minimp3 is compiled inside radio.c; its own code isn't written for -Wextra
 set_source_files_properties(src/radio.c PROPERTIES COMPILE_OPTIONS "-O2")
 # The shared picture code is float only (the RP2350's FPU has no double)
@@ -48,7 +49,7 @@ pico_enable_stdio_usb(scope_clock 1)
 target_compile_definitions(scope_clock PRIVATE CFG_TUD_CDC_TX_BUFSIZE=16384 CFG_TUD_CDC_EP_BUFSIZE=4096
     USBD_PRODUCT="Arcade Scope Clock"   # VICE finds the port by this name
     CFG_TUD_CDC_RX_BUFSIZE=4096)   # the receive side arms a transfer only with room for a whole one
-# GIANA SISTERS: the C64 emulator with the VIC-II's part of a game
+# GIANA SISTERS, BUBBLE BOBBLE: the C64 emulator with the VIC-II's part of a game
 target_compile_definitions(scope_clock PRIVATE C64_GAME)
 # The tube (DG7-74A, option C, unless make build TUBE=DG7-32; kept in the build folder until changed): its screen's edge and gain
 set(TUBE "DG7-74A" CACHE STRING "The tube: DG7-74A or DG7-32")

@@ -160,7 +160,7 @@ static bool beam_mid;
 static uint8_t spr_on, spr_row[8];  /* being drawn, and which of its rows (doubled height: half rows) */
 static uint8_t spr_hit;         /* $D01E */
 #ifdef C64_GAME_BOOT
-static bool space;              /* the space bar is down */
+static uint8_t keys;            /* which of the keyboard's column 7 are down */
 #endif
 #endif
 
@@ -699,8 +699,8 @@ static uint8_t cia_read(struct cia *c, uint8_t r)
 	}
 #endif
 #ifdef C64_GAME_BOOT
-	if (game && space && r == 0x01 && c == &cia1 && ((cia1_ddra & ~cia1_pra) & 0x80)) {
-		return 0xef; /* the space bar's row, as its column is asked */
+	if (game && keys && r == 0x01 && c == &cia1 && ((cia1_ddra & ~cia1_pra) & 0x80)) {
+		return (uint8_t)~keys; /* their rows, as their column is asked */
 	}
 #endif
 	switch (r) {
@@ -1487,13 +1487,18 @@ bool c64_game_boot(const uint8_t *prg, uint32_t len)
 	memset(st.colour, 14, sizeof(st.colour));
 	st.cia[0] = (struct c64_cia_state){.timer = {0x4025}, .latch = {0x4025}, .pra = 0x7f, .ddra = 0xff, .mask = 1, .cr = {1}};
 	st.cia[1] = (struct c64_cia_state){.pra = 0x97, .ddra = 0x3f};
-	space = false;
+	keys = 0;
 	return c64_game_start(&st) && basic_run();
 }
 
 void c64_space(bool down)
 {
-	space = down;
+	keys = down ? C64_KEY_SPACE : 0;
+}
+
+void c64_keys(uint8_t down)
+{
+	keys = down;
 }
 
 static void cia_save(const struct cia *c, struct c64_cia_state *st)

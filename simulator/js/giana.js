@@ -3,8 +3,7 @@
 // read here in the page and goes nowhere. Its sound: the game's SID writes, timed, to the SID worklet.
 'use strict';
 
-const GIANA_WHY = [, 'is not a D64 disk image.', 'has no program on it that RUN could start.',
-  'did not get to stage 1: another game, or a version that loads more from the disk while it runs.'];
+const GIANA_WHY = [, 'is not a D64 disk image.', 'has no program on it that RUN could start.'];
 const giana = {
   W: null, loaded: false, demo: true, acc: 0, due: 0, streams: false,
   ready: (() => {
@@ -12,10 +11,11 @@ const giana = {
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return WebAssembly.instantiate(bytes, {}).then(r => { giana.W = r.instance.exports; });
   })(),
+  scene: 'giana', why: 'did not get to stage 1: another game, or a version that loads more from the disk while it runs.',
   say(text) { document.getElementById('gianainfo').textContent = text; },
   async load(file) {
     if (!file) return;
-    setScene('giana');
+    setScene(this.scene);
     const data = new Uint8Array(await file.arrayBuffer());
     await this.ready;
     const W = this.W;
@@ -26,7 +26,7 @@ const giana = {
       r = W.boot(data.length);   // a fraction of a second: 25 s of the C64's time
     }
     this.loaded = r === 0;
-    this.say(this.loaded ? `${file.name} loaded` : `${file.name} ${GIANA_WHY[r]}`);
+    this.say(this.loaded ? `${file.name} loaded` : `${file.name} ${GIANA_WHY[r] || this.why}`);
     this.reset(false);
   },
   // The title: with its music, until a key starts the game; demo: silent, then it plays itself. go: straight to stage 1
@@ -37,7 +37,7 @@ const giana = {
   },
   // The SID back from the game
   hush() { if (this.streams) { this.streams = false; sidCmd({ cmd: 'stop' }); } },
-  get playing() { return S.scene === 'giana' && this.loaded && !this.demo; },
+  get playing() { return S.scene === this.scene && this.loaded && !this.demo; },
   update(dt, input) {
     if (!this.loaded) return;
     this.acc = Math.min(this.acc + dt, .06);
@@ -48,10 +48,11 @@ const giana = {
     if (this.demo && (i.jump || i.act)) this.reset(false, true);
     else if (this.demo && W.demo_over()) this.reset(true);
     if (!this.demo && W.idle()) this.reset(true);   // a minute without a key, or the title's song twice
-    const ok = this.demo ? W.demo(Math.random() * 2 ** 32 >>> 0) : W.play(+i.left, +i.right, +i.down, +i.jump, +i.act);
+    const ok = this.demo ? W.demo(Math.random() * 2 ** 32 >>> 0) : this.step(i);
     if (!ok) { this.reset(this.demo); return; }
     if (!this.demo) this.sound();
   },
+  step(i) { return this.W.play(+i.left, +i.right, +i.down, +i.jump, +i.act); },
   // The frame's SID writes with their times in microseconds, as pico.html gets them from the clock
   sound() {
     const W = this.W;

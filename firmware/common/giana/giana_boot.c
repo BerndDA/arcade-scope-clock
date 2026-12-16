@@ -4,49 +4,12 @@
 #include <stdbool.h>
 #include <string.h>
 
+#include "d64.h"
+
 #define BOOT_FRAMES 4000      /* 80 s of the C64's time; the one version tried needs 26 */
 #define STILL_FRAMES 20       /* in a loop of so many bytes: the space bar, and again 3 s later */
 #define STILL_AGAIN 150
 #define STILL_BYTES 24
-
-/* ---------------------------------------------------------------- the disk */
-
-/* Where a sector is in the image; -1: not on the disk */
-static long sector(size_t len, int track, int sec)
-{
-	long n = 0;
-
-	if (track < 1 || track > 40) return -1;
-	for (int t = 1; t <= track; t++) {
-		const int there = t < 18 ? 21 : t < 25 ? 19 : t < 31 ? 18 : 17;
-
-		if (t == track && sec >= there) return -1;
-		n += t == track ? sec : there;
-	}
-	return (size_t)(n + 1) * 256 <= len ? n * 256 : -1;
-}
-
-/* A file's chain of sectors, as one piece; 0: broken, or too long for a C64 */
-static uint32_t read_file(const uint8_t *d64, size_t len, int track, int sec, uint8_t *out, uint32_t max)
-{
-	uint32_t n = 0;
-
-	while (track) {
-		const long at = sector(len, track, sec);
-
-		if (at < 0) return 0;
-		const uint8_t *b = d64 + at;
-		const uint32_t have = b[0] ? 254 : b[1] > 1 ? (uint32_t)b[1] - 1 : 0;
-
-		if (n + have > max) return 0;   /* (a chain that bites its tail ends here too) */
-		memcpy(out + n, b + 2, have);
-		n += have;
-		track = b[0];
-		sec = b[1];
-		if (!have) break;
-	}
-	return n;
-}
 
 /* ---------------------------------------------------------------- to stage 1 */
 
@@ -94,28 +57,17 @@ static bool to_stage1(const uint8_t *mem, uint8_t *state)
 enum giana_boot_result giana_boot(const uint8_t *d64, size_t len, uint8_t *state)
 {
 	enum giana_boot_result r = GIANA_NO_PROGRAM;
-	int track = 18, sec = 1;
+	struct d64_dir dir;
+	uint32_t n;
 
-	if (len < 174848 || len > 206114 || d64[sector(len, 18, 0) + 2] != 'A') return GIANA_NO_IMAGE;
+	if (!d64_open(&dir, d64, len)) return GIANA_NO_IMAGE;
 	c64_on_line(NULL);
-	for (int dir = 0; track && dir < 19; dir++) {   /* the directory's sectors, 8 files each */
-		const long at = sector(len, track, sec);
+	while (d64_next(&dir, state, (uint32_t)GIANA_STATE_SIZE, &n)) {   /* (room enough) */
+		const uint8_t *mem = c64_reset();
 
-		if (at < 0) break;
-		for (int i = 0; i < 8; i++) {
-			const uint8_t *e = d64 + at + 32 * i;
-
-			if ((e[2] & 0x87) != 0x82) continue;   /* a program, closed */
-			const uint32_t n = read_file(d64, len, e[3], e[4], state, (uint32_t)GIANA_STATE_SIZE);   /* (room enough) */
-			const uint8_t *mem = c64_reset();
-
-			if (!c64_game_boot(state, n)) continue;
-			r = GIANA_NO_STAGE;
-			if (!to_stage1(mem, state)) continue;
-			return GIANA_OK;
-		}
-		track = d64[at];
-		sec = d64[at + 1];
+		if (!c64_game_boot(state, n)) continue;
+		r = GIANA_NO_STAGE;
+		if (to_stage1(mem, state)) return GIANA_OK;
 	}
 	return r;
 }

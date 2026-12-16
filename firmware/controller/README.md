@@ -28,7 +28,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `t` `d` `a` | test pattern, digital clock (the start), analog clock |
 | `m` | the menu; in it the arrow keys (or `w` `s` `a` `d`) choose and change, enter or space picks, `q`, `m` or backspace close it |
 | `r` | burn-in drift off and on (stored) |
-| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS, TRAILER |
+| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS, TRAILER, BUBBLE BOBBLE |
 | `v` | VIDEO: TV or a video from the Mac over Wi-Fi ([below](#video)) |
 | arrow keys left/right, space or up | play without the pad (each key holds for 150 ms; the terminal's auto-repeat keeps it held) |
 | `k` | self-check of the output, see below |
@@ -44,7 +44,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
 | `@cal`, `@cal reset` | calibrating the circle generator ([below](#calibrating-the-circle-generator)): arrows up/down choose SIZE, Y/X, PHASE or SETTLE, left/right change it; `@cal` again: the test pattern |
 | `?` | help |
-| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS if it is loaded, TRAILER) |
+| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS if it is loaded, TRAILER, BUBBLE BOBBLE if it is loaded) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
 | Pad **Menu** or **Select** | the menu, see below |
 
@@ -149,7 +149,7 @@ The C64 game itself, without VICE or the Mac: the shared C64 emulator ([../commo
 make giana D64="GIANA SISTERS.D64"   # D64= only the first time
 ```
 
-Our own emulator loads the game on the Mac, without VICE, and runs it to its title (and on to stage 1, to see that it plays) in a fraction of a second ([how](../common/giana/README.md#from-the-disk-to-the-title)); the state of that C64 (registers and 64 KB of RAM, `build/orbit-game/giana.c64`) is written to the flash at 1.625 MB ([src/giana.h](src/giana.h)), so the firmware must end below that (`make build` checks). `make flash`, `make tunes` and `make comics` leave it alone. Without it the scene says "NO GAME: MAKE GIANA", and Start on the pad skips it.
+Our own emulator loads the game on the Mac, without VICE, and runs it to its title (and on to stage 1, to see that it plays) in a fraction of a second ([how](../common/giana/README.md#from-the-disk-to-the-title)); the state of that C64 (registers and 64 KB of RAM, `build/orbit-game/giana.c64`) is written to the flash at 1.625 MB ([src/giana.h](src/giana.h)), below it comes [BUBBLE BOBBLE](#bubble-bobble). `make flash`, `make tunes` and `make comics` leave it alone. Without it the scene says "NO GAME: MAKE GIANA", and Start on the pad skips it.
 
 **To play:** chosen in the menu it shows the title, THE GREAT GIANA SISTERS rolling by, with its music; A or B starts the game. Left and right run, A or up jumps, B fires. The menu pauses it. Left alone it plays itself, silently, after a minute without a button, or at the title when its song has played twice (2:26): the title once, a minute of the game, the title again; A or B then goes straight to stage 1. When the clock comes to it by itself, it starts that way. (Game data from before the title was drawn starts at stage 1: run `make giana D64=...` again.) A high score gets the name CLOCK, as there is no keyboard; high scores last until the game starts anew. The status line isn't drawn; the score comes at GAME OVER.
 
@@ -157,11 +157,23 @@ Our own emulator loads the game on the Mac, without VICE, and runs it to its tit
 
 **Measured** (2026-12-16, with Wi-Fi and the pad on): a frame takes 8 to 9 ms of the 20, 6 of them the C64. In one minute 14 of 3,000 frames took longer than 17 ms, at most 25: an enemy sprite seen for the first time is traced then, later its strokes are kept. No SID write was lost, no output block late. RAM in use: 98.8 %, the tightest part.
 
+## BUBBLE BOBBLE
+
+Level 1 of the C64 game, the same way: the original program on the shared C64 emulator, its sound on the SID board. The picture is the clock's own ([../common/bubble](../common/bubble/README.md#the-picture)): you are the wedge, the diamonds are the monsters. The simulator has it too.
+
+```
+make bubble D64=Bubble_Bobble.d64   # your own disk image; D64= only the first time
+```
+
+That writes the state of a C64 at the start of level 1 (`build/orbit-game/bubble.c64`) to the flash at `0x18F000`, the 68 KB below GIANA SISTERS ([src/bubble.h](src/bubble.h)), so the firmware must end below that (`make build` checks; now 1.35 of 1.63 MB). Without it the scene says "NO GAME: MAKE BUBBLE", and Start on the pad skips it.
+
+**To play:** left and right run, A or up jumps, B blows a bubble (the serial console's space does both). Catch a diamond in a bubble, then burst it with a touch; three make the level. Then, or after the last life, the score shows and level 1 starts again. The menu pauses it. Left alone for a minute it plays itself, silently, until A or B. `s` on the console shows the time a frame takes: not measured on the clock yet.
+
 ## SID TUNES
 
 Plays `.sid` files with the shared C64 emulator ([../common/c64](../common/c64/README.md)) on the SID board's bus and shows the clock's Sound scene with them: per voice the waveform, note and envelope, the filter, and a digi's samples. Left/right (pad or arrow keys) pick the tune, fire the next song in it. The tunes come in a random order, new each time the scene starts (left goes back to the one before); the log shows the place in that order, "tune 5/99". The picture needs no SID board: it comes from the register writes and an envelope model ([../common/sound/sid_env.c](../common/sound/sid_env.c)).
 
-**Tunes:** put `.sid` files in `tunes/` here (it stays out of git: HVSC tunes belong to their composers) and run `make tunes`. [tools/pack_tunes.py](tools/pack_tunes.py) packs them, in name order, into one block that picotool writes at 2 MB in the flash; the firmware reads them there in place. Up to 2,080,768 bytes (to the settings' sector), and the firmware ends below GIANA SISTERS at 1.625 MB (now 1.29 MB, with the `@digi` clip). `make tunes` replaces the tunes there; `make flash` leaves them alone. With none, the scene says "NO TUNES: MAKE TUNES".
+**Tunes:** put `.sid` files in `tunes/` here (it stays out of git: HVSC tunes belong to their composers) and run `make tunes`. [tools/pack_tunes.py](tools/pack_tunes.py) packs them, in name order, into one block that picotool writes at 2 MB in the flash; the firmware reads them there in place. Up to 2,080,768 bytes (to the settings' sector), and the firmware ends below BUBBLE BOBBLE at 1.56 MiB (now 1.29 MiB, with the `@digi` clip). `make tunes` replaces the tunes there; `make flash` leaves them alone. With none, the scene says "NO TUNES: MAKE TUNES".
 
 **Random tunes:** `make random-tunes` ([tools/random_tunes.py](tools/random_tunes.py)) picks 20 tunes at random from the High Voltage SID Collection, downloads them from a mirror ([hafnium.prg.dtu.dk](https://hafnium.prg.dtu.dk/HVSC/C64Music/); `HVSC_MIRROR=...` for another) into `tunes/random/` (replacing the last ones), keeps only those the simulator's copy of the C64 emulator plays ([sid-check.js](../../simulator/tools/sid-check.js): not silent, not stuck; a warning such as "loads below $07E8" doesn't count), and runs `make tunes`: they join the ones in `tunes/` itself. `N=40` for more, `FROM=GAMES`, `DEMOS` or `ALL` instead of `MUSICIANS`. HVSC has no API: the list of every tune (`DOCUMENTS/Songlengths.md5`, 52,327 tunes, kept in `tunes/` after the first run) gives the paths. Each run brings a new set.
 
@@ -176,7 +188,7 @@ xkcd comics on the tube ([../common/scope/comic.c](../common/scope/comic.c)): fo
 
 **Comics:** list them in [tools/comics.txt](tools/comics.txt), one a line, the number and options for the converter if a comic needs any, and run `make comics`. [tools/pack_comics.js](tools/pack_comics.js) converts each on this Mac with [simulator/tools/comic.js](../../simulator/tools/comic.js) (`--trace --pages --font`: autotrace's centre lines, the text apart from the picture with macOS's text recognition, see [../common/scope](../common/scope/README.md)), prints the pages and their orbits, packs them in the format comic.c describes (lines and ellipses as 16-bit coordinates, the text as strings: about 1 to 4 KB a comic) and picotool writes it at 1.75 MB, the 256 KB below the tunes ([src/comics.h](src/comics.h)). `make flash` and `make tunes` leave it alone. The conversions stay in `build/comics/xkcd-N/` with their preview pictures (`pages.png`); delete one to convert it again. A strip of several panels, each with its own border (2219), comes panel by panel: each without its border, as large as the round screen allows, with its own speeches on its own pages; the title page comes once, before the first panel. (The whole strip at once would get too small to read; `--panels whole` in the list keeps it whole anyway.) The pack is now `CMX2` (panels); comic.c still reads a `CMX1` pack already in the flash. The text recognition can misread a word (2347's "A PROJECT" comes out "A PROTECT").
 
-The firmware ends below the comics and [GIANA SISTERS](#giana-sisters): `make build` checks. The simulator plays the same pack: its Comics scene, `build/comics.bin` loaded or dropped on the page.
+The firmware ends below the comics, [GIANA SISTERS](#giana-sisters) and [BUBBLE BOBBLE](#bubble-bobble): `make build` checks. The simulator plays the same pack: its Comics scene, `build/comics.bin` loaded or dropped on the page.
 
 ## A SIDKick pico in the SID board's socket
 
