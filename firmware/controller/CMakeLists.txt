@@ -20,7 +20,7 @@ set_source_files_properties(${VICE_SRC}/video/scopegame.c PROPERTIES COMPILE_OPT
 set_source_files_properties(${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scopegame.c PROPERTIES INCLUDE_DIRECTORIES ${VICE_SRC})
 
 add_executable(scope_clock
-    src/main.c src/beam.c src/calib.c src/stream.c src/selfcheck.c src/settings.c src/timesync.c src/pad.c src/led.c src/menu.c src/tunes.c src/sid_bus.c src/viewer.c src/vfill.c src/video.c src/sound.c src/sidtest.c
+    src/main.c src/beam.c src/calib.c src/letters.c src/stream.c src/selfcheck.c src/settings.c src/timesync.c src/pad.c src/led.c src/menu.c src/tunes.c src/sid_bus.c src/viewer.c src/vfill.c src/video.c src/sound.c src/sidtest.c
     src/giana.c ${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scopegame.c
     src/bubble.c ${COMMON}/bubble/bubble_game.c
     src/digi_play.c src/radio.c src/vice.c ${COMMON}/vice/vice_link.c

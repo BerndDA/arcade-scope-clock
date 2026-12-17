@@ -134,6 +134,11 @@ static bool RAM_FUNC(long_jump)(const struct stream *s, const struct stream_orbi
 static struct stream_orbit RAM_FUNC(next_orbit)(struct stream *s)
 {
 	for (int tries = 0; tries < 2; tries++) {
+		/* A shape lit on one pass in every: left out on the others, staggered
+		 * by its place in the list, so they don't all go dark on the same pass */
+		while (s->dl && s->item < s->dl->n && s->rep == 0 && s->dl->items[s->item].every > 1 &&
+		       (s->frames + (uint32_t)s->item) % s->dl->items[s->item].every != 0)
+			s->item++;
 		if (s->dl && s->item < s->dl->n) {
 			const struct scope_orbit *it = &s->dl->items[s->item];
 			struct stream_orbit o = {it->sx, it->sy, it->px, it->py, it->mux, it->mask};

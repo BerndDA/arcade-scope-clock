@@ -12,6 +12,7 @@
 
 #include "beam.h"
 #include "calib.h"
+#include "letters.h"
 #include "comics.h"
 #include "hardware/flash.h"
 #include "hardware/watchdog.h"
@@ -46,6 +47,7 @@ static struct stream_cfg cfg = {
 	.settle = 4,   /* 2 us dark after the DACs or the mux changed */
 };
 static bool cal;   /* @cal: the calibration picture instead of the test pattern */
+static bool letters;   /* @letters: the letters' brightness test instead */
 
 static enum scene scene = SCENE_DIGITAL;
 static enum scene before_video = SCENE_DIGITAL;   /* back there when the stream ends */
@@ -174,6 +176,7 @@ static void set_scene(enum scene s, bool attract)
 		return;
 	}
 	cal = false;
+	letters = false;
 	if (scene == SCENE_VIDEO) video_leave();   /* first: it gives back the memory of the lists and SID TUNES */
 	else if (s == SCENE_VIDEO) before_video = scene;
 	if (scene == SCENE_RADIO && s != SCENE_RADIO) radio_leave();
@@ -397,7 +400,9 @@ static void help(void)
 	       "     @radio  web radio on the SID: the stations and options; @radio N [options] plays one, @radio off\n"
 	       "     @sidtest  voices, data bits and volume in turn, to find a bad bus line (again: stop)\n"
 	       "     @cal  calibrate the circle generator: arrows up/down choose SIZE, Y/X, PHASE or SETTLE,\n"
-	       "           left/right change it (stored); @cal again: the test pattern; @cal reset\n");
+	       "           left/right change it (stored); @cal again: the test pattern; @cal reset\n"
+	       "     @letters  the letters' brightness: left/right THIN (short strokes on fewer passes), up/down the\n"
+	       "           list's length (slower passes: flicker); @letters again: the test pattern\n");
 }
 
 static int days_in_month(int m, int y)
@@ -440,6 +445,21 @@ static void cal_arrow(int c)
 	calib_cfg(&cfg);
 	beam_set_cfg(&cfg);
 	save_later();
+}
+
+/* ---- @letters: the letters' brightness, short strokes on fewer passes (letters.c) */
+static void letters_enter(void)
+{
+	set_scene(SCENE_TEST, true);
+	letters = true;
+	pad_picture_later(0);
+	pad_card_begin();
+	pad_card_line('K', "SETUP");
+	pad_card_line('T', "Letters");
+	pad_card_line('X', "Left: as before. Right: short strokes on fewer passes of the list. Left/right: THIN off, 2, 3, 4, 6, 8. "
+	                   "Up/down: the list padded with dark orbits, so the passes come slower (flicker). START leaves.");
+	pad_card_send();
+	letters_print();
 }
 
 /* ---- Serial line input after @: a command, or the answer to a question */
@@ -497,6 +517,11 @@ static void clock_command(const char *s)
 		} else {
 			cal_enter();
 		}
+		return;
+	}
+	if (!strcmp(s, "letters")) {
+		if (letters) set_scene(SCENE_TEST, true);   /* off again: the test pattern */
+		else letters_enter();
 		return;
 	}
 	if (!strcmp(s, "sync")) {
@@ -578,6 +603,10 @@ static void key(int c)
 		esc = 0;
 		if (cal && !menu_open) {
 			cal_arrow(c);
+			return;
+		}
+		if (letters && !menu_open) {
+			letters_arrow(c);
 			return;
 		}
 		if (menu_open) {
@@ -676,6 +705,7 @@ static struct scope_dl *list_begin(void)
 /* To the output and the viewer */
 static void list_end(struct scope_dl *dl)
 {
+	if (!(scene == SCENE_TEST && letters && !menu_open)) scope_dl_thin_limit(dl, SCOPE_THIN_MAX_ORBITS);   /* @letters: unlimited, to see the flicker */
 	last_n = dl->n;
 	last_orbits = scope_dl_orbits(dl);
 	beam_frame_publish(dl);
@@ -757,6 +787,12 @@ int main(void)
 				if (repeat(&rep_r, pad.right, now)) cal_arrow('C');
 				if (repeat(&rep_l, pad.left, now)) cal_arrow('D');
 			}
+			if (letters) {   /* the d-pad: thin and the list's length */
+				if (repeat(&rep_u, pad.up, now)) letters_arrow('A');
+				if (repeat(&rep_d, pad.down, now)) letters_arrow('B');
+				if (repeat(&rep_r, pad.right, now)) letters_arrow('C');
+				if (repeat(&rep_l, pad.left, now)) letters_arrow('D');
+			}
 		}
 		struct scope_input in = {
 			pad.left || held(hold_left),
@@ -801,6 +837,7 @@ int main(void)
 			struct scope_dl *dl = list_begin();
 			if (menu_open) menu_draw(dl);
 			else if (scene == SCENE_TEST && cal) calib_draw(dl);
+			else if (scene == SCENE_TEST && letters) letters_draw(dl);
 			else if (scene == SCENE_TEST) scope_scene_test(dl);
 			else if (scene == SCENE_DIGITAL) scope_scene_digital(dl, &t, settings.h12);
 			else if (scene == SCENE_ANALOG) scope_scene_analog(dl, &t);

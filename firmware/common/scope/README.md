@@ -59,7 +59,7 @@ for (int e; (e = scope_sfx_take()) >= 0;) sound_effect(e);         // enum scope
 
 The same for `runner_*`, `ring_diver_*` and `kiwi_*`. `*_reset(true)` starts the attract mode, which plays itself until fire. Seed the random numbers once at start (`scope_srand`). `runner_state()` tells when a game is on (the simulator plays BEAM RUNNER's theme then).
 
-`dl.bright` scales the repeats of the shapes that follow (the Sound scene draws a digi's trace at 0.35 under the waveform). An orbit's `path_len` is for the simulator's renderer; the firmware doesn't need it.
+`dl.bright` scales the repeats of the shapes that follow (the Sound scene draws a digi's trace at 0.35 under the waveform). An orbit's `path_len` is for the simulator's renderer; the firmware doesn't need it. `dl.thin` and `dl.text_thin` (text, `SCOPE_TEXT_THIN` 4 by default) give a shape that wants less than one orbit `every`: the controller lights it on one pass of the list in that many, so short strokes aren't brighter than long ones; `scope_dl_thin_limit` turns it off in lists over 312 orbits, where it would flicker ([controller README](../../controller/README.md#the-letters-brightness)). The simulator ignores `every`, and `port-check.js` doesn't compare it.
 
 ## Checks
 

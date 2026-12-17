@@ -43,6 +43,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@radio`, `@radio N [options]`, `@radio http://...`, `@radio off` | web radio on the SID (below): the stations, play one, stop |
 | `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
 | `@cal`, `@cal reset` | calibrating the circle generator ([below](#calibrating-the-circle-generator)): arrows up/down choose SIZE, Y/X, PHASE or SETTLE, left/right change it; `@cal` again: the test pattern |
+| `@letters` | the letters' brightness test page ([below](#the-letters-brightness)): left/right THIN, up/down the list's length; again: the test pattern |
 | `?` | help |
 | Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS if it is loaded, TRAILER, BUBBLE BOBBLE if it is loaded) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
@@ -75,6 +76,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [tools/pack_tunes.py](tools/pack_tunes.py) | Packs `tunes/*.sid` into one block for the flash (`make tunes`) |
 | [src/comics.h](src/comics.h), [tools/pack_comics.js](tools/pack_comics.js), [tools/comics.txt](tools/comics.txt) | COMICS: where the pack sits in the flash; converts and packs the comics in the list (`make comics`) |
 | [src/calib.c](src/calib.c), [calib.h](src/calib.h) | `@cal`: size, the circles' Y/X, the blanking's phase and the settle time, and their picture |
+| [src/letters.c](src/letters.c), [letters.h](src/letters.h) | `@letters`: the same text with and without THIN, at four sizes, the list padded on request |
 | [src/menu.c](src/menu.c), [menu.h](src/menu.h) | The menu's lines and what they do; the scenes (drawn by `scope_menu_draw` in [../common/scope](../common/scope/README.md)) |
 | [src/led.c](src/led.c), [led.h](src/led.h) | The status LED |
 | [src/viewer.c](src/viewer.c), [viewer.h](src/viewer.h) | The Mac viewer: the display list and the SID writes over USB, the packet format |
@@ -106,6 +108,14 @@ One orbit is 32 µs (31.25 kHz), 64 steps of 0.5 µs.
 - **The settle time** (SETTLE, a 0.5 µs step, 0 to 4 µs; the start 2 µs): after each change of the DACs or the mux the beam stays dark that long, while they and the summers settle; otherwise it would draw a streak to the next shape. A shape drawn only once (a small circle, a letter's stroke) loses that piece of its orbit: with `blank_phase` 48 a gap clockwise from 12 o'clock, 22.5° at 2 µs. The row of small circles at the top shows it: as short as it gets without a streak between them. Longer shapes repeat and close the gap themselves. A long jump needs more: the position DAC (MCP4922) slews at only 0.55 V/µs, about 450 codes a step, so a jump across the screen takes some 4 µs. When a jump is longer than the settle time covers, the stream puts a dark orbit (32 µs) at the new place first and draws the shape whole after it ([stream.c](src/stream.c), `long_jump`). Before that, the first small circle (after the jump from the text at the bottom) and BEAM RUNNER's circle came out open at the top.
 
 The self-check (`k`) knows all four values. SIZE since version 9 of the settings. `make preview` draws the picture (docs/cal.png).
+
+## The letters' brightness
+
+Every orbit takes 32 µs, and a shape gets at least one. Long shapes are repeated to get the same beam time per unit of length (`SCOPE_LREF`), but a stroke shorter than one orbit's worth (about 0.22 picture units for a line, which runs out and back) still gets a whole orbit: the short strokes of small text, dots and colons come out brighter than long strokes, by up to 4–5 times.
+
+With `scope_dl.thin` above 1 ([scope.h](../common/scope/scope.h)), such a shape is shown on only one pass of the list in `every` (1/wanted orbits, at most `thin`); the stream ([stream.c](src/stream.c), `next_orbit`) leaves it out on the other passes, staggered by its place in the list so they don't all go dark on the same pass. Then it flickers at the list's pass rate divided by `every`: fine for a short list repeated a few hundred times a second, visible when the list is close to a whole frame (625 orbits, 50 Hz). On for text since 2026-12-18 (`SCOPE_TEXT_THIN` 4, `text_thin` in the list), in lists of at most 312 orbits (`SCOPE_THIN_MAX_ORBITS`, 100 Hz passes): judged on the HM 412 with `@letters`, it looked good up to there; in longer lists `scope_dl_thin_limit` (at the end of each list, main.c) shows every shape on every pass again. The clock faces and the games draw 40–100 orbits per pass, so their text has it everywhere; GIANA SISTERS, BUBBLE BOBBLE or VIDEO with long lists don't. Other short shapes (shots, sparks) stay as they were. The simulator and the viewer show every shape on every pass.
+
+`@letters` is the test page for it (there the list isn't limited, so the flicker shows). The left column is drawn without THIN, the right one with it; left/right on the arrow keys or the d-pad choose THIN (off, 2, 3, 4, 6, 8), up/down pad the list with dark orbits to 200, 312, 416 or 625, so the passes come slower. The line at the bottom gives a pass's length on average and its rate. Start on the pad, `@letters` again or any other scene leaves it.
 
 ## Menu
 

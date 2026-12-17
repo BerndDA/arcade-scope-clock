@@ -159,6 +159,61 @@ int main(void)
 	      lit[1], lit[2], lit[3], lit[4]);
 	CHECK(py[0] == 95 && py[1] == 3995 && py[2] == 3995 && py[3] == 3795, "long jump: y %u %u %u %u", py[0], py[1], py[2], py[3]);
 
+	/* Every: a shape lit on one pass of the list in every is left out on the
+	 * others (staggered by its place); the rest on every pass */
+	stream_init(&s, &cfg, frame, NULL);
+	scope_dl_begin(&lists[0], 0, 0);
+	add(&lists[0], 1000, SCOPE_MUX_COS, 0xFF, 1);
+	add(&lists[0], 1001, SCOPE_MUX_COS, 0xFF, 1);
+	lists[0].items[1].every = 2;
+	add(&lists[0], 1002, SCOPE_MUX_COS, 0xFF, 2);
+	lists[0].items[2].every = 3;
+	want = 0;
+	enum { EV_ORBITS = 64 };
+	static uint32_t ev_pins[EV_ORBITS * STREAM_PIN_WORDS], ev_spi[EV_ORBITS * STREAM_SPI_WORDS];
+	stream_fill(&s, ev_pins, ev_spi, EV_ORBITS);
+	int seen[3] = {0};
+	for (int k = 0; k < EV_ORBITS - 1; k++) {   /* orbit k sends the words of orbit k + 1 */
+		int i = spi_sx(ev_spi + k * STREAM_SPI_WORDS) - 1000;
+		if (i >= 0 && i < 3) seen[i]++;
+	}
+	/* Passes: item 0 always (1 orbit), item 1 on every 2nd (1), item 2 on every 3rd (2 orbits) */
+	CHECK(seen[0] > 0 && seen[1] * 2 > seen[0] * 1 - 3 && seen[1] * 2 < seen[0] + 3 && seen[2] * 3 > seen[0] * 2 - 4 &&
+	              seen[2] * 3 < seen[0] * 2 + 4,
+	      "every: orbits %d %d %d", seen[0], seen[1], seen[2]);
+	/* Everything left out on a pass: dark orbits, no hang */
+	scope_dl_begin(&lists[0], 0, 0);
+	add(&lists[0], 1000, SCOPE_MUX_COS, 0xFF, 1);
+	lists[0].items[0].every = 200;
+	stream_init(&s, &cfg, frame, NULL);
+	stream_fill(&s, pins, spi, 4);
+
+	/* dlist: thin sets every for shapes under one orbit, none without it */
+	scope_dl_begin(&lists[1], 0, 0);
+	scope_line(&lists[1], 0, 0, 0.05f, 0);   /* path 0.1: 0.22 of an orbit */
+	lists[1].thin = 3;
+	scope_line(&lists[1], 0, 0, 0.05f, 0);
+	scope_line(&lists[1], 0, 0, 0.09f, 0);   /* 0.4: every 2nd */
+	scope_line(&lists[1], 0, 0, 0.5f, 0);    /* 2.2 orbits */
+	CHECK(lists[1].items[0].every == 1 && lists[1].items[1].every == 3 && lists[1].items[2].every == 2 &&
+	              lists[1].items[3].every == 1 && lists[1].items[3].orbits == 2,
+	      "thin: every %u %u %u %u", lists[1].items[0].every, lists[1].items[1].every, lists[1].items[2].every,
+	      lists[1].items[3].every);
+	scope_dl_begin(&lists[1], 0, 0);
+	CHECK(lists[1].thin == 0 && lists[1].text_thin == SCOPE_TEXT_THIN, "scope_dl_begin: thin %d, text_thin %d", lists[1].thin,
+	      lists[1].text_thin);
+	/* Text: its short strokes on fewer passes, by default; thin back as it was after it */
+	scope_text(&lists[1], "I.", 0, 0, 0.06f);
+	int short_ones = 0;
+	for (int i = 0; i < lists[1].n; i++) short_ones += lists[1].items[i].every > 1;
+	CHECK(short_ones == lists[1].n && lists[1].thin == 0, "small text: %d of %d shapes with every, thin %d", short_ones,
+	      lists[1].n, lists[1].thin);
+	scope_dl_thin_limit(&lists[1], SCOPE_THIN_MAX_ORBITS);
+	CHECK(lists[1].items[0].every > 1, "a short list lost every");
+	scope_dl_fill(&lists[1], SCOPE_THIN_MAX_ORBITS + 1);
+	scope_dl_thin_limit(&lists[1], SCOPE_THIN_MAX_ORBITS);
+	CHECK(lists[1].items[0].every == 1, "a long list kept every");
+
 	printf("%s\n", fails ? "stream: FAILED" : "stream: all checks passed");
 	return fails != 0;
 }

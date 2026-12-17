@@ -24,6 +24,11 @@
 #define SCOPE_SIZE_FULL        0.96f   /* ±6 V filter output × 0.4 summer gain / 2.5 V */
 #define SCOPE_LREF             0.45f   /* path length per orbit that sets the brightness target */
 #define SCOPE_TAU              6.28318531f
+/* Text's short strokes on one pass in up to 4, in lists of at most 312
+ * orbits (100 Hz passes): judged on the HM 412 with @letters, 2026-12-18.
+ * Longer lists flicker with it, scope_dl_thin_limit turns it off there. */
+#define SCOPE_TEXT_THIN        4
+#define SCOPE_THIN_MAX_ORBITS  312
 
 enum { SCOPE_MUX_COS, SCOPE_MUX_SIN, SCOPE_MUX_NSIN, SCOPE_MUX_ZERO };
 
@@ -34,7 +39,7 @@ struct scope_orbit {
 	uint8_t mux;          /* SCOPE_MUX_*: what Y gets */
 	uint8_t mask;         /* lit octants */
 	uint8_t orbits;       /* repeats, 1..16: the same beam time per unit length */
-	uint8_t pad;
+	uint8_t every;        /* lit on one pass of the list in every (0 or 1: each pass); see scope_dl.thin */
 	float path_len;       /* beam path per orbit (screen units) */
 };
 
@@ -71,6 +76,12 @@ struct scope_orbit {
 struct scope_dl {
 	float ox, oy;         /* added to every centre (burn-in drift) */
 	float bright;         /* scales the repeats of the shapes that follow; 1 normally */
+	int thin;             /* > 1: a shape that wants less than one orbit (a short stroke) is shown
+	                       * on one pass of the list in up to thin (every), so it isn't brighter
+	                       * than the long ones; the pass rate drops for it by as much. 0 or 1:
+	                       * every pass. Set to 0 by scope_dl_begin. */
+	int text_thin;        /* the same for text (scope_text, scope_glyph, scope_glyph_map): the larger
+	                       * of the two counts there. Set to SCOPE_TEXT_THIN by scope_dl_begin. */
 	float round_r;        /* > 0: a round screen of this radius around 0, 0 (the tube): lines are
 	                       * cut at it, octants of ellipses beyond it dropped. 0: no edge (a scope).
 	                       * Kept by scope_dl_begin. */
@@ -80,7 +91,8 @@ struct scope_dl {
 	struct scope_orbit items[SCOPE_DL_MAX];
 };
 
-/* Empty the list; ox, oy shift the whole picture. Sets bright to 1. */
+/* Empty the list; ox, oy shift the whole picture. Sets bright to 1, thin to 0,
+ * text_thin to SCOPE_TEXT_THIN. */
 void scope_dl_begin(struct scope_dl *dl, float ox, float oy);
 /* The round screen's radius (SCOPE_TUBE_R), or 0 for none */
 void scope_dl_round(struct scope_dl *dl, float r);
@@ -88,6 +100,9 @@ void scope_dl_round(struct scope_dl *dl, float r);
  * Centres (the drift too) and sizes are scaled; the round edge and the
  * brightness (path_len) stay in picture units. */
 void scope_dl_gain(struct scope_dl *dl, float gx, float gy);
+/* A list over max_orbits (SCOPE_THIN_MAX_ORBITS) shows every shape on every
+ * pass: its passes are too slow to leave some out (thin) without flicker */
+void scope_dl_thin_limit(struct scope_dl *dl, int max_orbits);
 /* Total orbits: over SCOPE_ORBITS_PER_FRAME the frame stretches past 20 ms */
 int scope_dl_orbits(const struct scope_dl *dl);
 /* What an orbit draws, back in picture units (gain and drift taken out, to

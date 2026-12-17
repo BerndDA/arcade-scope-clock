@@ -18,6 +18,8 @@ void scope_dl_begin(struct scope_dl *dl, float ox, float oy)
 	dl->ox = ox;
 	dl->oy = oy;
 	dl->bright = 1.0f;
+	dl->thin = 0;
+	dl->text_thin = SCOPE_TEXT_THIN;
 	dl->n = 0;
 	dl->dropped = 0;
 }
@@ -32,6 +34,16 @@ void scope_dl_gain(struct scope_dl *dl, float gx, float gy)
 
 static float gain_x(const struct scope_dl *dl) { return dl->gain_x > 0.0f ? dl->gain_x : 1.0f; }
 static float gain_y(const struct scope_dl *dl) { return dl->gain_y > 0.0f ? dl->gain_y : 1.0f; }
+
+void scope_dl_thin_limit(struct scope_dl *dl, int max_orbits)
+{
+	if (scope_dl_orbits(dl) <= max_orbits) {
+		return;
+	}
+	for (int i = 0; i < dl->n; i++) {
+		dl->items[i].every = 1;
+	}
+}
 
 int scope_dl_orbits(const struct scope_dl *dl)
 {
@@ -49,6 +61,16 @@ void scope_dl_fill(struct scope_dl *dl, int orbits)
 	}
 }
 
+/* On one pass in how many a shape that wants this many orbits is lit (dl->thin) */
+static uint8_t every_for(const struct scope_dl *dl, float want)
+{
+	if (dl->thin <= 1 || want >= 1.0f) {
+		return 1;
+	}
+	float e = want > 0.0f ? 1.0f / want : (float)dl->thin;
+	return (uint8_t)clampf((float)round_half_up(e), 1.0f, (float)(dl->thin < 255 ? dl->thin : 255));
+}
+
 static void push(struct scope_dl *dl, uint8_t mux, uint16_t sx, uint16_t sy, float cx, float cy,
 		 uint8_t mask, float path_len)
 {
@@ -64,8 +86,9 @@ static void push(struct scope_dl *dl, uint8_t mux, uint16_t sx, uint16_t sy, flo
 	o->mux = mux;
 	o->mask = mask;
 	/* Repeat long shapes so every shape gets about the same beam time per unit length */
-	o->orbits = (uint8_t)clampf((float)round_half_up(path_len / SCOPE_LREF * dl->bright), 1.0f, 16.0f);
-	o->pad = 0;
+	float want = path_len / SCOPE_LREF * dl->bright;
+	o->orbits = (uint8_t)clampf((float)round_half_up(want), 1.0f, 16.0f);
+	o->every = every_for(dl, want);   /* less than one orbit: on one pass in every */
 	o->path_len = path_len;
 }
 
@@ -450,11 +473,25 @@ static bool draw_exact(struct scope_dl *dl, uint32_t cp, float gx, float gy, flo
 	return true;
 }
 
+/* Text's short strokes on fewer passes (text_thin); returns thin to put back */
+static int text_thin_on(struct scope_dl *dl)
+{
+	int was = dl->thin;
+
+	if (dl->text_thin > dl->thin) {
+		dl->thin = dl->text_thin;
+	}
+	return was;
+}
+
 void scope_glyph(struct scope_dl *dl, uint32_t cp, float x0, float y0, float s)
 {
+	int was = text_thin_on(dl);
+
 	if (!draw_exact(dl, cp, x0, y0, s)) {
 		draw_exact(dl, to_upper(cp), x0, y0, s);
 	}
+	dl->thin = was;
 }
 
 static void mapped_line(struct scope_dl *dl, float x1, float y1, float x2, float y2, scope_map_fn map, const void *ctx)
@@ -466,15 +503,18 @@ static void mapped_line(struct scope_dl *dl, float x1, float y1, float x2, float
 		map(ctx, &x2, &y2);
 	}
 	scope_line(dl, x1, y1, x2, y2);
-	/* Too short for a whole orbit: lit on the way out only, so it isn't brighter than the rest */
+	/* Too short for a whole orbit: lit on the way out only, so it isn't brighter than the rest;
+	 * that halves it, so every from twice the orbits it wants */
 	if (dl->n > n && dl->items[n].path_len * dl->bright < 0.75f * SCOPE_LREF) {
 		dl->items[n].mask = 0x0F;
+		dl->items[n].every = every_for(dl, 2.0f * dl->items[n].path_len / SCOPE_LREF * dl->bright);
 	}
 }
 
 void scope_glyph_map(struct scope_dl *dl, uint32_t cp, float x0, float y0, float s, scope_map_fn map, const void *ctx)
 {
 	const struct glyph *g = find_plain(cp);
+	int was = text_thin_on(dl);
 
 	for (int i = 0; g && i < g->n; i++) {
 		const struct glyph_op *op = &g->ops[i];
@@ -496,6 +536,7 @@ void scope_glyph_map(struct scope_dl *dl, uint32_t cp, float x0, float y0, float
 			}
 		}
 	}
+	dl->thin = was;
 }
 
 uint32_t scope_utf8_next(const char **sp)
