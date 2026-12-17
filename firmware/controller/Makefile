@@ -28,7 +28,7 @@
 #                   ARGS="--ip 192.168.178.140"    the clock's address, if it isn't found
 #   make play V=clip.mp4    a video file, the same; V=life: Conway's game of life, V=test: a test card,
 #                 V=grid ARGS=--lines: a double image? left/right arrow keys until it's gone, then
-#                 ARGS="--lines --phase -3.0" with the value it printed (default -3.4)
+#                 ARGS="--lines --phase -1.0" with the value it printed (default -1.2)
 #   make check    host test of stream.c and vfill.c, no Pico needed
 #   make preview  the menu and @cal's picture as the beam draws them
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc -I../common/scope

@@ -9,7 +9,7 @@
 //   --lines       the beam runs to and fro in lines, from top to bottom, instead of rings: a square
 //                 picture. Each of --rings' orbits gives two lines
 //   --wide        with --lines: the whole 16:9 picture
-//   --phase D     the beam ahead of its steps by D degrees of the orbit (default -3.4: the
+//   --phase D     the beam ahead of its steps by D degrees of the orbit (default -1.2: the
 //                 owner's board and HM 412, with the clock's PHASE at 53). Wrong, lines show
 //                 a double image (rings: a turned picture). The left and right arrow keys change it
 //                 while it plays
@@ -45,7 +45,7 @@ if (!src) { console.error('usage: play.js <video | ard | zdf | life | test | gri
 const STEPS = opt('--steps', '512') === '256' ? 256 : 512;
 const LINES = flag('--lines'), WIDE = LINES && flag('--wide');
 const PY = 512, PX = WIDE ? 910 : PY;
-let phase = parseFloat(opt('--phase', '-3.4'));
+let phase = parseFloat(opt('--phase', '-1.2'));
 const RINGS = Math.max(1, Math.min(256, parseInt(opt('--rings', '256'), 10)));
 const TUBE = flag('--tube');
 const R = parseFloat(opt('--r', TUBE ? '1.25' : '0.95'));
