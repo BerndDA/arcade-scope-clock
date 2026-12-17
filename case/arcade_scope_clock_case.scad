@@ -187,11 +187,11 @@ JOINT_TAB = 20;          // acrylic base: floor tabs into the walls, wall tabs i
 FIT = 0.15;              // slot clearance for tabs, on top of the kerf compensation below
 // Kerf: the laser burns away about this much, half on each side of the cut line. The laser sheets
 // (laser_black, laser_3mm) are compensated: every outline grows and every hole and slot
-// shrinks by half of it, so the parts come out at the drawn size. Values from Sculpteo (5 mm:
-// 0.52-0.56, 3 mm: 0.26-0.44). Set to 0 for a shop that
-// compensates itself. The single 2D parts ("floor", "wall_front", ...) and the 3D views stay nominal.
-KERF_5 = 0.54;
-KERF_3 = 0.35;
+// shrinks by half of it, so the parts come out at the drawn size. The DG7-32's files for Sculpteo
+// (5 mm: 0.52-0.56, 3 mm: 0.26-0.44), the DG7-74A's for the Dutch shops Snijlab (0.15-0.2) and Het
+// Laser Lokaal (0.2). Set to 0 for a shop that compensates itself. The single 2D parts ("floor", "wall_front", ...) and the 3D views stay nominal.
+KERF_5 = T74 ? 0.2 : 0.54;
+KERF_3 = T74 ? 0.2 : 0.35;
 // T-slot joints (acrylic floor): an M3 screw from outside, sideways through the wall into a slot
 // in the floor's edge, onto a DIN 562 square nut (5.5 x 1.8 mm) in the slot's cross bar. The nut
 // stands 0.25 mm out of the 5 mm floor on both faces, where nobody sees it. Drawn for M3 x 15
