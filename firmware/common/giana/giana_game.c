@@ -219,4 +219,14 @@ void giana_game_draw(struct scope_dl *dl, bool demo, const char *press)
 	} else if (demo) {
 		scope_text(dl, press, 0.0f, 0.95f, 0.07f);
 	}
+	/* The time left, from 20 down: the status line isn't drawn, and when it runs out Giana dies. It blinks */
+	const uint8_t *t = mem + 0xc800 + 40 + 35;
+	if (!giana_game_title() && t[0] >= '0' && t[0] <= '2' && t[1] >= '0' && t[1] <= '9' && (t[0] - '0') * 10 + t[1] - '0' <= 20
+	    && frame % 25 < 17) {
+		char s2[3] = {(char)t[0], (char)t[1], 0};
+
+		dl->bright = 4.0f;   /* (the game's shapes have 3) */
+		scope_text(dl, s2, 0.62f, 0.78f, 0.2f);
+		dl->bright = was;
+	}
 }
