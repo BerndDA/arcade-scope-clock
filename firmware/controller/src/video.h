@@ -16,7 +16,8 @@
  * line's ends x1 y1 x2 y2; an ellipse's centre and half axes). A frame with a shape missing is
  * left out. The sender may change between the two at any time.
  * "SVU?" is answered with "SVU!" when the scene is open, else "SVU-" (the Mac finds the clock
- * with a broadcast). "SVU." ends the stream. While frames come, a line of text with the
+ * with a broadcast); then the clock opens the scene (video_called), if the sender is new or was
+ * quiet for 3 s: one that goes on sending after the scene was left doesn't call it back. "SVU." ends the stream. While frames come, a line of text with the
  * statistics goes back once a second.
  *
  * While it plays, the buffer lives in memory others don't need then: the display lists
@@ -49,6 +50,8 @@ bool video_update(bool visible);
 bool video_show(void);
 void video_shapes_draw(struct scope_dl *dl);
 bool video_playing(void);
+/* A sender asked for the scene while it was closed: true once. The main loop opens it */
+bool video_called(void);
 /* The scene without a stream: what to do */
 void video_draw(struct scope_dl *dl);
 /* Now and then: the last second's numbers, for the statistics on the console */

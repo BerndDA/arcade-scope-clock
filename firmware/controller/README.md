@@ -289,12 +289,12 @@ The first step towards web radio: the SID plays sampled sound, one write to `$D4
 Live TV (ARD, ZDF) or any video from the Mac, as filled rings or lines, 50 pictures a second with greys. The Mac decodes and dithers it ([tools/play.js](tools/play.js), Node and ffmpeg), shows it in a window with the sound, and sends the same pictures over Wi-Fi; the scope follows the window's clock. [simulator/video.html](../../simulator/video.html) shows the same rings in the browser, without the clock.
 
 ```
-make ard                             # or make zdf; then VIDEO in the menu (or before)
+make ard                             # or make zdf; the clock switches to VIDEO by itself
 make ard ARGS="--lines --wide"       # lines instead of rings: the whole 16:9 picture
 make play V=clip.mp4                 # a file; the options: the top of the Makefile, all of them in tools/play.js
 ```
 
-- **The scene** shows "waiting for the Mac" and the clock's address until frames come. The player finds the clock with a broadcast and waits until VIDEO is open. When the Mac stops (or after 8 s without data) the clock goes back to the scene before. VIDEO isn't kept for the next start.
+- **The scene** shows "waiting for the Mac" and the clock's address until frames come. The player finds the clock with a broadcast; its question opens VIDEO from any other scene ([video.c](src/video.c), `video_called`), once the menu is closed. Only a sender that is new or was quiet for 3 s does that: VICE asks all the time it runs, and a scene chosen while it or the player goes on sending stays. While VICE has the SID, VIDEO can't open. When the Mac stops (or after 8 s without data) the clock goes back to the scene before. VIDEO isn't kept for the next start.
 - **The gamepad is off while it plays** (`pad_sleep`): it shares the radio. It connects again by itself when the video ends or the menu opens (`m` on the console). The status LED stays as it is, and the signal strength isn't asked for: a command to the radio chip waited up to half a second among so many packets, and the picture with it.
 - **Rings:** each frame is up to 256 concentric rings, each one orbit of 32 µs whose steps BLANK switches on or off. They are drawn out and back: 256 rings take 16.4 ms, 61 sweeps a second; `--rings 128` gives 122, with less flicker and less detail. The inner rings light fewer of their steps, so the picture is equally bright everywhere. Grey is error diffusion along and across the rings, with the dots in new places in every frame, so the eye averages them ([ringvideo.js](../../simulator/js/ringvideo.js)).
 - **Lines** (`--lines`): each orbit is a very flat ellipse, the beam runs to the right and back a little lower, so 256 orbits give 512 lines. The timing has to fit more exactly than with rings: an error shows as a double image. Play `V=grid ARGS=--lines`, press the left or right arrow key until each upright line is single, and pass the printed value as `--phase`. The default, -1.2°, was set this way on the HM 412 (2026-12-18; before: -3.4°); after a new `@cal` PHASE or on the tube, set it again. It holds for the rings too, where it turns the picture upright.
@@ -308,7 +308,7 @@ The C64 emulator VICE (our fork, [../../vice](../../vice)) sends its picture to 
 
 ```
 cd ../vice && make vice              # once; what it needs: ../vice/README.md
-make vice-scope ARGS=game.d64        # x64sc; then VIDEO in the clock's menu (or before)
+make vice-scope ARGS=game.d64        # x64sc; the clock switches to VIDEO by itself
 ```
 
 The sound comes from the Mac. The clock's SID board can't play it at the same time ([above](#vices-sound-on-the-sid-board)).
@@ -327,7 +327,7 @@ Measured (2026-12-16, 80 s each): 5.7 Mbit/s, 50 pictures a second; at 40 ms 99.
 A game VICE knows can come as strokes and ellipses instead of a dithered picture, like a vector arcade game: The Great Giana Sisters so far ([how it is drawn](../../simulator/tools/orbit-game/README.md)).
 
 ```
-make vice-game ARGS=giana.d64        # in ../vice; then VIDEO in the clock's menu (or before)
+make vice-game ARGS=giana.d64        # in ../vice; the clock switches to VIDEO by itself
 ```
 
 The same in VICE's menu: Oscilloscope clock, "Shapes". Play with VICE's joystick keys on the Mac; the sound comes from the Mac, as above. Title screens, the pause between two lives, VICE's menu and all other games come as lines, as before; the clock changes over by itself.

@@ -23,6 +23,7 @@
 #define S_MAX     512
 #define SLOTS_MAX 10
 #define QUIET_MS  8000   /* no packets that long: the stream has ended (Wi-Fi may drop out for a few seconds) */
+#define CALL_MS   3000   /* a sender quiet that long that asks again calls the scene again */
 #define AGAIN_MS  1000   /* after such a pause in the packets the clocks are compared anew */
 
 enum use { FREE, FILLING, SHOWN };   /* SHOWN: handed to the output, free again when it's done with it */
@@ -45,6 +46,10 @@ static bool open, playing;     /* the scene is there and visible; the memory is 
 static bool shapes, want_shapes;   /* what plays, or should: shapes instead of a picture */
 static volatile bool wanted;   /* frames come, but it doesn't play yet (or the other kind) */
 static volatile bool bye;
+static volatile bool called;   /* a sender asked with the scene closed: open it (video_called) */
+static ip_addr_t asker;        /* the last sender of any packet, and when */
+static u16_t asker_port;
+static uint32_t asker_ms;
 
 static ip_addr_t peer;
 static u16_t peer_port;
@@ -187,6 +192,14 @@ static void on_udp(void *arg, struct udp_pcb *u, struct pbuf *p, const ip_addr_t
 	char m[4] = {0};
 
 	pbuf_copy_partial(p, m, 4, 0);
+	/* A sender that is new, or was quiet a while, and asks with the scene closed calls it. One
+	 * that goes on sending (VICE asks all the time it runs) doesn't call it back when it's left */
+	uint32_t now = now_ms();
+	bool known = ip_addr_cmp(addr, &asker) && port == asker_port && now - asker_ms < CALL_MS;
+	ip_addr_copy(asker, *addr);
+	asker_port = port;
+	asker_ms = now;
+	if (!memcmp(m, "SVU?", 4) && !open && !known) called = true;
 	if (!memcmp(m, "SVU1", 4)) {
 		if (open) frame_packet(p, addr, port, false);
 	} else if (!memcmp(m, "SVS1", 4)) {
@@ -276,6 +289,14 @@ void video_leave(void)
 }
 
 bool video_playing(void) { return playing; }
+
+bool video_called(void)
+{
+	bool c = called;
+
+	called = false;
+	return c;
+}
 
 bool video_update(bool visible)
 {

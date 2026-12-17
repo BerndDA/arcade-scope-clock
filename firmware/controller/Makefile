@@ -18,7 +18,7 @@
 #   make flash CLIP=1   with @digi's test clip (474 KB of flash; kept in the build folder, CLIP=0 goes back)
 #   make clip     that clip again: digi/clip.raw (macOS say), then make flash CLIP=1
 #   make ard      Das Erste live for the VIDEO scene, over Wi-Fi, with a window and sound on the Mac;
-#   make zdf      ZDF. Choose VIDEO in the menu first or after. ARGS= adds options
+#   make zdf      ZDF. The clock switches to VIDEO by itself. ARGS= adds options
 #                 (all of them: tools/play.js), also several together:
 #                   ARGS=--lines             lines to and fro instead of rings: a square picture
 #                   ARGS="--lines --wide"    the whole 16:9 picture

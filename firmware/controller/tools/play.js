@@ -66,7 +66,7 @@ if (!PREVIEW) {
     const t = m.toString();
     if (t.startsWith('SVU-')) {   // the clock, with another scene open
       tries = 0;
-      if (!pico && !told) console.log(`play: the clock is at ${from.address}: choose VIDEO in its menu`);
+      if (!pico && !told) console.log(`play: the clock is at ${from.address}, in another scene: it switches to VIDEO by itself (once its menu is closed)`);
       told = true;
       return;
     }

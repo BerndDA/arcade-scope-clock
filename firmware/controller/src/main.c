@@ -821,6 +821,10 @@ int main(void)
 			if (trailer_done() && !menu_open) set_scene(before_trailer, true);   /* and now the main feature */
 		}
 		if (scene == SCENE_VIDEO && video_update(!menu_open)) set_scene(before_video, true);
+		if (!menu_open && video_called() && scene != SCENE_VIDEO) {   /* the Mac or VICE sends a picture */
+			printf("video: asked for by the Mac\n");
+			set_scene(SCENE_VIDEO, true);
+		}
 		radio_poll();
 		digi_update();
 		sidtest_update();
