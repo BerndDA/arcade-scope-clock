@@ -22,7 +22,7 @@ The circuit as data, with every value and the reason for it: [tools/design.py](t
 
 ## Planned: brightness over I2C
 
-The clock sets the overall brightness over I2C (an isolator across the slot, a DAC at cathode potential, a current source), with RV1 kept as the hard maximum: [i2c-brightness.md](i2c-brightness.md). Not in `design.py` yet.
+The clock sets the overall brightness over I2C (an isolator across the slot, a DAC at cathode potential, a current source), with RV1 kept as the hard maximum: [i2c-brightness.md](i2c-brightness.md). Built into the DG7-74A board; not in this board's `design.py`.
 
 ## Grid rail fix (rev 0.2)
 

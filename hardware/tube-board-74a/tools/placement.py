@@ -35,6 +35,8 @@ real pairs. The cathode side gets a K pour instead of GND; the GND pour leaves t
 and a2 areas out (no rule area: Freerouting would treat it as a keepout), and both pours
 keep the IPC spacing on their own, through the rules.
 """
+import math
+
 E = 30.0                       # the a2 band: everything right of x = 67.5 sits E further right
 BOARD_W = 128.0 + E
 DX = 8.0                       # everything right of the deflection block sits 8 mm further right
@@ -61,15 +63,16 @@ ROUTER_CLASS_CLEARANCE = [
     ("HVA", "HVN", 4.0), ("HVA", "HVF", 4.0), ("HVA", "HVG", 4.0),
     ("PUMP", "Default", 2.6), ("PUMP", "Power", 2.6),
     ("HVN", "Power", 1.6), ("HVG", "Default", 1.6), ("HVG", "Power", 1.6),
+    ("HVN", "Default", 2.6),          # the I2C isolator: SDA/SCL and SDA_K/SCL_K meet across the slot
 ]
 HVP = ["HT", "SW_HT", "ANODE", "FB_M", "X_C1", "X_C2", "Y_C1", "Y_C2",
        "PLATE_X1", "PLATE_X2", "PLATE_Y1", "PLATE_Y2"]
 PUMP = ["P1", "P2", "P3", "N1", "N2", "N3", "N1_BL", "GN_M"]
 HVA = ["HP1", "HP2", "H500", "H750", "H500_BL", "H750_BL", "A2Z_M", "A2Z", "A2Z_1", "A2Z_2",
        "A2_1", "A2_2", "A2_3", "A2"]
-HVN = ["K", "V9K", "V5K", "HTR", "HSW", "HBST", "HFB", "HEN", "BLK_O", "Q3B", "Q3C",
-       "BRT"]
-HVG = ["G_NEG", "DRV", "DRV_M", "GRID", "G1_OUT"]
+HVN = ["K", "V9K", "V5K", "HTR", "HSW", "HBST", "HFB", "HEN", "BLK_O", "Q3B",
+       "SDA_K", "SCL_K", "BRT_DAC", "BRT_B", "QS_D", "QS_R", "QS_E"]
+HVG = ["G_NEG", "DRV", "DRV_M", "GRID", "G1_OUT", "Q3C"]
 HVF = ["F_M", "F_TOP", "F_WIP", "G3_OUT"]
 NETCLASS_PATTERNS = ([("Power", f"/{n}") for n in ("VBUS", "VPD", "VSENSE")] + [("Power", "+12V")]
                      + [("HVP", f"/{n}") for n in HVP] + [("PUMP", f"/{n}") for n in PUMP]
@@ -87,8 +90,10 @@ NET_V = {
     **{n: (60, 190) for n in ("X_C1", "X_C2", "Y_C1", "Y_C2", "PLATE_X1", "PLATE_X2", "PLATE_Y1", "PLATE_Y2")},
     "N1": (-255, -255), "N2": (-505, -505), "N3": (-760, -760), "N1_BL": (-128, -128),
     "GN_M": (-685, -685),
-    **{n: (-491, -476) for n in ("K", "V9K", "V5K", "HTR", "HSW", "HBST", "HFB", "HEN", "BLK_O", "Q3B", "Q3C")},
-    "G_NEG": (-610, -610), **{n: (-610, -476) for n in ("BRT", "DRV", "GRID", "G1_OUT")},
+    **{n: (-491, -476) for n in ("K", "V9K", "V5K", "HTR", "HSW", "HBST", "HFB", "HEN", "BLK_O", "Q3B",
+                                 "SDA_K", "SCL_K", "BRT_DAC", "BRT_B")},
+    **{n: (-500, -476) for n in ("QS_D", "QS_R", "QS_E")},     # float with the beam off: D17 blocks, Q14's E-B clamps
+    "G_NEG": (-610, -610), **{n: (-610, -476) for n in ("Q3C", "DRV", "GRID", "G1_OUT")},   # Q3C follows DRV through R26 when off
     "DRV_M": (-610, -543),
     "F_M": (-163, -163), "F_TOP": (-327, -327), "F_WIP": (-490, -327), "G3_OUT": (-490, -327),
     "H500": (506, 506), "H750": (756, 756), "H500_BL": (378, 378), "H750_BL": (631, 631),
@@ -128,7 +133,7 @@ def ipc_b2(v):
 # Pads of one part keep the part's own spacing: each is rated for what it carries (1 kV
 # caps and diodes, 300 V transistors, resistor chains at <= 160 V per resistor, the
 # isolated module, the connectors). Only pad to pad inside the part is exempt.
-HV_PARTS = (["J3", "J4", "J6", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q10", "Q11", "PS1", "U4", "U5", "U6",
+HV_PARTS = (["J3", "J4", "J6", "Q2", "Q3", "Q4", "Q5", "Q14", "D17", "Q6", "Q7", "Q10", "Q11", "PS1", "U4", "U5", "U6",
              "D3", "D10", "D15", "D16", "RV1", "RV2", "L2"]
             + [f"D{n}" for n in range(4, 10)] + [f"D{n}" for n in range(11, 15)]
             + [f"C{n}" for n in (*range(10, 21), *range(22, 27), *range(30, 35))]
@@ -169,7 +174,7 @@ def _dru():
 
 DRU = _dru()
 
-SLOT = (66.4 + DX + E, 47.5 + ROW2, 67.2 + DX + E, 86.0)       # isolation slot: opto input | output, on towards PS1
+SLOT = (66.4 + DX + E, 47.5 + ROW2, 67.2 + DX + E, 86.0)       # isolation slot: opto input | output, the I2C isolator, on towards PS1
 K_AREA = (67.6 + DX + E, 42.0 + ROW2, BOARD_W, BOARD_H)       # cathode side: K pour
 PUMP_AREA = (62.0 + DX + E, 0.0, BOARD_W, 42.0)     # charge pumps: no pour
 HVA_AREAS = [(68.0, 0.0, 62.0 + DX + E, 42.0), (68.0, 49.0, 95.5, BOARD_H)]   # the top one up to the pumps   # a2 pumps and a2 out: no pour
@@ -327,6 +332,27 @@ PLACE.update({
     "R16": (102.0, 26.0, 270, "F"), "R17": (102.0, 31.5, 270, "F"),
     "R78": (154.5, 24.0, 90, "F"),     # grid rail feed, second half: right of R19
 })
+# brightness over I2C: the isolator U9 across the slot between the 6N137 and PS1 (C21 left, C22 and
+# R20 right of it make room), its side 2, the pull-ups and the DAC to its right; J7 in the free
+# corner right of C34 (no a2 copper within 8 mm); the current source by RV1 (now 10k, the
+# maximum) and Q4's base (DRV)
+_sx = (SLOT[0] + SLOT[2]) / 2
+PLACE.update({
+    "U9": (_sx, 73.6, 0, "F"),          # SOIC-16W: pins 1-8 (side 1) left of the slot, 9-16 right
+    "C39": (_sx - 7.5, 72.0, 90, "F"),  # VCC1, by pin 3
+    "C21": (_sx - 7.5, 77.8, 270, "F"), # PS1's input cap, moved left; GND pad down, to J7
+    "J7": (82.88, 85.4, 90, "F"),       # 1x4 along the bottom edge: GND, VI2C, SDA, SCL from the left
+    # side 2, drawn in (customize): SDA_K and SCL_K straight from U9 into U10 (turned), a pull-up on
+    # each, a V5K rail above them for U9, C38, C36, C37, U10 and R81, and R82 fed through two vias
+    "U10": (_sx + 12.3, 75.19, 180, "F"),
+    "R81": (_sx + 7.2, 73.42, 270, "F"), "R82": (_sx + 9.1, 76.33, 90, "F"),
+    "C38": (_sx + 8.2, 69.3, 0, "F"), "C36": (_sx + 11.5, 69.3, 0, "F"), "C37": (_sx + 14.8, 69.3, 0, "F"),
+    "R20": (_sx + 17.4, 73.9, 0, "F"),  # heater buck enable, moved right
+    "C22": (130.0, 73.0, 0, "F"),       # PS1's V9K output cap, moved to the free space below Q4
+    "Q14": (140.3, 57.2, 0, "F"), "R79": (144.0, 55.2, 90, "F"),
+    "R80": (145.0, 59.6, 0, "F"), "C35": (147.0, 55.2, 90, "F"),
+    "D17": (132.0, 61.5, 0, "F"),      # clear of the focus track's via below R32
+})
 # resistor chains (bleeders, zener current, arc limit) are turned 270: pad 1 on top, so each
 # one's pad 2 meets the next one's pad 1
 
@@ -474,6 +500,80 @@ def customize(board, ctx):
     px, py = ctx.pad("R15", "2")
     ctx.track("GND", [(px, py), (px + 0.8, py + 1.6)], 0.4)
     ctx.via(px + 0.8, py + 1.6, "GND")
+    # The pours around the isolator and the DAC get cut into islands by their tracks. The K pour
+    # on B.Cu covers the whole cathode side, so a K via from each F.Cu piece ties it in; on side 1
+    # a B.Cu link under U9's body joins its GND pins 4 and 7 (C21, PS1 and J7 below, the rest above)
+    def outward_via(ref, pad, net, d):
+        px, py = ctx.pad(ref, pad)
+        cx, cy = PLACE[ref][:2]
+        n = max(math.hypot(px - cx, py - cy), 1e-6)
+        vx, vy = px + (px - cx) / n * d, py + (py - cy) / n * d
+        ctx.track(net, [(px, py), (vx, vy)], 0.4)
+        ctx.via(vx, vy, net)
+    for pad in ("16", "9"):
+        outward_via("U9", pad, "/K", -1.9)        # inward: under the body, K side of the slot
+    outward_via("C37", "2", "/K", 1.4)
+    outward_via("Q4", "3", "/K", 1.3)
+    outward_via("R22", "2", "/K", 1.3)
+    # C19 and C20 have their K pads in the GND corridor: on B.Cu straight down into the K pour
+    for ref in ("C19", "C20"):
+        kx, ky = ctx.pad(ref, "1")
+        ctx.track("/K", [(kx, ky), (kx, K_AREA[1] + 1.6)], 0.4, pcbnew.B_Cu)
+    # HT from C34 away from its a2 pad: down, then on B.Cu to the left of R77 (the router went
+    # diagonally past the a2 pad)
+    hx, hy = ctx.pad("C34", "2")
+    rx, ry = ctx.pad("R77", "2")
+    ctx.track("/HT", [(hx, hy), (hx - 1.64, hy + 1.64), (hx - 4.12, hy + 1.64)], 0.4)
+    ctx.via(hx - 4.12, hy + 1.64, "/HT")
+    ctx.track("/HT", [(hx - 4.12, hy + 1.64), (hx - 12.94, hy - 7.18)], 0.4, pcbnew.B_Cu)
+    ctx.via(hx - 12.94, hy - 7.18, "/HT")
+    ctx.track("/HT", [(hx - 12.94, hy - 7.18), (rx - 0.41, hy - 7.18), (rx, ry)], 0.4)
+    (ax, ay), (bx, by) = ctx.pad("U9", "4"), ctx.pad("U9", "7")
+    gx = ax + 2.2
+    ctx.track("GND", [(ax, ay), (gx, ay)], 0.4)
+    ctx.track("GND", [(bx, by), (gx, by)], 0.4)
+    ctx.via(gx, ay, "GND")
+    ctx.via(gx, by, "GND")
+    ctx.track("GND", [(gx, ay), (gx, by)], 0.4, pcbnew.B_Cu)
+    # I2C, side 2 (see PLACE): the V5K rail at y = rail, its stubs, the pull-ups, the via pair to R82
+    P = ctx.pad
+    ux, uy = P("U9", "14")
+    rail = 70.7
+    rx1 = P("C37", "1")[0] + 1.2
+    ctx.track("/V5K", [(ux, uy), (P("C38", "1")[0] - 0.9, uy), (P("C38", "1")[0], rail), (rx1, rail)], 0.4)
+    for ref, pad in (("C38", "1"), ("C36", "1"), ("C37", "1"), ("U10", "3"), ("R81", "1")):
+        x, y = P(ref, pad)
+        ctx.track("/V5K", [(x, y), (x, rail)], 0.4)
+    lo = P("R82", "1")[1] - 0.15
+    ctx.track("/V5K", [(P("R82", "1")[0], lo), (rx1, lo)], 0.4)
+    ctx.via(rx1, rail, "/V5K")
+    ctx.via(rx1, lo, "/V5K")
+    ctx.track("/V5K", [(rx1, rail), (rx1, lo)], 0.4, pcbnew.B_Cu)
+    ctx.track("/SDA_K", [P("U9", "12"), P("U10", "4")], 0.3)
+    sx, sy = P("U9", "11")
+    cx, cy = P("U10", "5")
+    ctx.track("/SCL_K", [(sx, sy), (cx - 0.7, sy), (cx, cy)], 0.3)
+    ax, ay = P("U10", "6")                 # A0 to K (address 0x60): under the body to pin 2
+    kx, ky = P("U10", "2")
+    ctx.track("/K", [(ax, ay), (ax + 0.75, ay), (ax + 1.45, ay - 0.7), (kx, ky)], 0.25)
+    # I2C, side 1: VI2C, SDA, SCL fan out to J7 (no crossings); J7's GND sits in the a2 band (no
+    # GND pour): along the bottom edge, under J7's other pins, to C21's GND pad
+    jx = {n: P("J7", n)[0] for n in "1234"}
+    jy = P("J7", "1")[1]
+    x5, y5 = P("U9", "5")
+    x6, y6 = P("U9", "6")
+    x3, y3 = P("U9", "3")
+    c1x, c1y = P("C39", "1")
+    def fan(net, pts, xj):
+        (x0, y0) = pts[-1]
+        d = x0 - xj                          # 45 degrees down to J7's column, then straight down
+        ctx.track(net, pts + [(xj, y0 + d), (xj, jy)], 0.3)
+    fan("/SCL", [(x6, y6), (95.6, y6)], jx["4"])
+    fan("/SDA", [(x5, y5), (95.0, y5)], jx["3"])
+    ctx.track("/VI2C", [(x3, y3), (c1x + 1.6, y3), (c1x + 0.5, c1y), (c1x, c1y)], 0.3)
+    fan("/VI2C", [(c1x, c1y), (94.4, c1y)], jx["2"])
+    gx, gy = P("C21", "2")
+    ctx.track("GND", [(jx["1"], jy), (jx["1"], 87.2), (gx - 0.9, 87.2), (gx, 86.3), (gx, gy)], 0.4)
     x0, y0, x1, y1 = SLOT
     slot = pcbnew.PCB_SHAPE(board)
     slot.SetShape(pcbnew.SHAPE_T_RECT)

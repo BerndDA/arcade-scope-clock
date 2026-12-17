@@ -14,8 +14,8 @@ What differs from the DG7-32 board:
 - Lower deflection gains: the DG7-74A needs about 1/2 of the DG7-32's plate voltage. The
   firmware's +-1 is larger than the screen, so the beam reaches all of it and the firmware
   cuts the picture at the round edge.
-- Brightness: R26 10k and a 200k trimmer against 200k to the grid rail: the grid goes from
-  about -1.0 V (brightest) to -59 V.
+- Brightness over I2C: the controller sets it (a DAC at cathode potential behind an I2C
+  isolator), with a trimmer as the hard maximum; see "Brightness" below.
 - J3 is a JST VH (3.96 mm), J4 a JST XH (2.5 mm): the tube's two plugs can't be swapped.
 - J4: the DG7-74A's plate pins (D1/D2 are X, D3/D4 are Y; see "Tube connections").
 Everything else (supply, HT, cathode, heater, focus, blanking) is the DG7-32 board's.
@@ -30,7 +30,7 @@ frank.pocnet.net/sheets/201/3/3ARP1.pdf), design-centre maximum values, against 
 - Ua1 (anode) 1000 V                             ~615 V
 - Ua2 / Ua1 2 max                                ~1.81 (the 2 x 62 V zeners; see below)
 - Ug3 (focus) 500 V                              0-163 V
-- Ug1 -250 to 0 V (positive peak 0 V)            -1.0 to -120 V
+- Ug1 -250 to 0 V (positive peak 0 V)            -7 (-3.4 worst case) to -120 V
 - Heater to cathode 180 V                        0 V (tied)
 - Anode to any deflection plate, peak, 500 V     +-32 V (X), +-19 V (Y); 125 V at most
 - Anode input 1 W                                ~0.07 W (beam ~100 uA at 615 V)
@@ -135,15 +135,46 @@ SIP pins 1 / 2 | 4 / 6, hand-fitted) makes V9K.
   Heater at cathode potential (heater-cathode max 125 V).
 - +5 V (V5K): HT7550 LDO for the opto and the grid driver.
 - Blanking: BLANK (high = beam on, from the circle generator through its spot killer) lights
-  the 6N137's LED; its output (at K) goes low and turns on Q (MMBTA92), which pulls the
-  driver node DRV up through R26 10k + the 200k brightness trimmer against 200k (2 x 100k
-  in series) to G_NEG: beam on = 4.9 V - 124.9 V x (10k..210k) / (210k..410k) = -1.0 to
-  -59 V (brightness; R26 keeps g1 below 0 V, still -0.7 V with the rail 5 % low), beam off = -120 V (the DG7-74A's cut-off
-  here: -31 to -44 V).
-  A complementary emitter follower (MMBTA42 / MMBTA92) drives the grid's capacitance. DRV
-  itself (~15 pF) falls through the 200k: ~1.3 us from full brightness to cut-off (0.44 RC).
-  A stiffer pull-down would need more current than the rail can give. No BLANK signal
-  (cable unplugged, controller off): LED off, beam off.
+  the 6N137's LED; its output (at K) goes low and turns on Q3 (MMBTA92), which pulls the
+  driver node DRV up against 200k (2 x 100k in series) to G_NEG. Beam off = -120 V (the
+  DG7-74A's cut-off here: -31 to -44 V). A complementary emitter follower (MMBTA42 /
+  MMBTA92) drives the grid's capacitance. No BLANK signal (cable unplugged, controller off):
+  LED off, beam off.
+
+Brightness: the controller sets it over I2C, one level for the whole picture (the per-shape
+brightness stays in the firmware). Beam on, Q3 feeds DRV two ways:
+- R26 91k from Q3C: with the 200k this is the dimmest level, 4.8 V - 124.8 V x 91 / 291 =
+  -34 V, about at the tube's cut-off (dimmest visible; -32 V with the rail 5 % low).
+- Q14 (MMBTA92), a current source from Q3C through D17, RV1 and R79, its base at the DAC
+  (U10, MCP4725 at V5K) through 1k with 100 nF: I = (3.55 V - V_DAC) / (R79 + RV1), into
+  R26 || 200k = 62.5k. DAC at 0 V and RV1 at 0: 0.433 mA, +27 V: DRV -7.1 V, the brightest
+  (-3.4 V with the rail 5 % low, V5K 2 % high and the resistors' tolerance: g1 stays below
+  0 V; Q4's base-collector junction clamps DRV at +0.6 V anyway). V_DAC >= 3.55 V: no
+  current, the dimmest level. RV1 (10k, a rheostat) lowers the maximum: at 10k, -22 V.
+  No I2C value can make it brighter than RV1 allows.
+- Why both: a current source alone charges DRV's ~18 pF only through the 200k (tau 3.6 us,
+  the beam would come on ~5 us late, longer than an octant of the orbit). R26 makes the on
+  edge an RC of 62.5k x 18 pF = 1.1 us whatever the current: at the brightest the beam
+  passes cut-off ~1.6 us after BLANK rises, and falls below it ~1.0 us after BLANK falls,
+  so arcs keep their length within ~0.6 us and only turn by ~15 degrees, the same for
+  every arc (the circle generator's phase takes it up). Dimmer levels sit nearer cut-off
+  and come on later (-25 V: ~2.3 us). The old trimmer-only driver was faster at its
+  brightest setting (0.2 us), about as fast at mid settings.
+- The steady current into the grid rail is as before (at most (120 - 7) V / 200k = 0.57 mA),
+  so the rail feed and hv_sim.py stay as they are. Beam off: Q3 off, Q3C floats, D17 blocks,
+  nothing feeds DRV: -120 V as before.
+- Failure: DAC dead, unpowered or in power-down (VOUT at K): RV1's maximum, as with a
+  trimmer alone. DAC stuck high: dimmest. Q14 shorted: DRV near 0 V while the beam is on
+  (Q4 clamps), still blanked. D17 shorted: with the beam off, Q14's emitter-base breaks down and DRV sits
+  at ~-43 V, about at cut-off: a faint picture, still moving (the spot killer only
+  blanks).
+- I2C: an ISO1640DWR (SOIC-16 wide: 2121 V peak, 8 mm creepage, across the slot like the
+  6N137) from J7 (the controller's J3: GND, +3V3, SDA, SCL; it has the 4.7k pull-ups on its
+  side) to SDA_K / SCL_K with 4.7k to V5K. The isolator pulls side 1 down to only
+  0.57-0.71 V; the Pico 2 W reads that as low. Its side 1 needs others to pull below 0.48 V
+  (the Pico and a DS3231 do). MCP4725A0 at 0x60 (A0 to K): its EEPROM holds the level it
+  powers up with, so without the cable or before the controller talks to it the tube comes
+  up at the stored level. Code = 4096 x V_DAC / 5 V: 0 is brightest, ~2900 and up dimmest.
 
 Deflection amplifiers (X and Y the same, gain set by one resistor): long-tailed pair of
 300 V NPNs (PZTA42) with a current sink under each emitter (MMBT3904, 2.5 mA from a 3.24 V
@@ -178,7 +209,7 @@ from parts import *
 
 TITLE = "Arcade scope clock tube board"
 REV = "0.1"
-PAPER = "A3"
+PAPER = "A2"
 COMMENTS = ["DG7-74A CRT: HV supplies, a2 +630 V, deflection amplifiers, blanking. UP TO 760 V",
             "Values and decisions: hardware/tube-board-74a/tools/design.py"]
 
@@ -206,6 +237,9 @@ FP_JST5 = "Connector_JST:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical"
 FP_VH5 = "Connector_JST:JST_VH_B5P-VH_1x05_P3.96mm_Vertical"     # J3 only: keyed apart from J4
 FP_QFN20 = "Package_DFN_QFN:QFN-20-1EP_3x3mm_P0.4mm_EP1.65x1.65mm"
 FP_C1812 = "Capacitor_SMD:C_1812_4532Metric"                  # 100 nF 1 kV for the a2 pumps
+FP_HDR4 = "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"
+FP_SOIC16W = "Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm"         # the I2C isolator, across the slot
+FP_SOT23_6 = "Package_TO_SOT_SMD:SOT-23-6"
 FP_HVWIRE = "Connector_Wire:SolderWire-1sqmm_1x01_D1.4mm_OD3.9mm"   # 3 mm HV wire, soldered in (held at the case grommet)
 
 GROUPS = [
@@ -214,8 +248,10 @@ GROUPS = [
     ("HT boost +251 V, final anode +125 V; negative pumps: cathode -490 V, grid rail -610 V", 48, 6, 120, 58),
     ("Cathode side (isolated, at -490 V): heater, +5 V, blanking and grid driver, focus, brightness", 48, 60, 120, 112),
     ("Deflection amplifiers (long-tailed pairs)", 122, 6, 163, 112),
+    ("Brightness over I2C: isolator, DAC and current source at the cathode (-490 V)", 48, 116, 120, 160),
 ]
 NOTES = [("UP TO 760 V: power off and discharge before touching", 50, 58),
+         ("U9, U10, Q14 at the cathode (-490 V); only J7 and U9's side 1 at ground", 50, 158),
          ("Plates: +-32 V (X), +-19 V (Y) around the +125 V a1", 124, 110),
          ("H750 to N3: 1510 V, keep 8 mm apart", 6, 110),
          ("Beam on = BLANK high; no signal = dark", 50, 110)]
@@ -364,9 +400,7 @@ C("C27", "100nF", 70, 100, "V5K", "K")
 R("R24", "1k", 72, 86, "V5K", "BLK_O")
 R("R25", "2.2k", 76, 92, "BLK_O", "Q3B")
 part("Q3", "Transistor_BJT:MMBTA92", "MMBTA92", FP_SOT23, 82, 92, {"1": "Q3B", "2": "V5K", "3": "Q3C"})
-R("R26", "10k", 88, 86, "Q3C", "BRT")
-part("RV1", "Device:R_Potentiometer_Trim", "200k brightness", FP_TRIM, 92, 92,
-     {"1": "BRT", "2": "DRV", "3": "DRV"}, mpn="Bourns 3296W-1-204LF")
+R("R26", "91k", 88, 86, "Q3C", "DRV", fp=FP_R1206)       # dimmest level, and the on edge's RC
 R("R27", "100k", 96, 98, "DRV", "DRV_M", fp=FP_R1206)      # 2 x 100k in series: 200k
 R("R28", "100k", 100, 98, "DRV_M", "G_NEG", fp=FP_R1206)
 part("Q4", "Transistor_BJT:MMBTA42", "MMBTA42", FP_SOT23, 106, 88, {"1": "DRV", "2": "GRID", "3": "K"})
@@ -380,6 +414,30 @@ part("RV2", "Device:R_Potentiometer_Trim", "1M focus", FP_TRIM, 66, 106,
 R("R32", "100k", 74, 106, "F_WIP", "G3_OUT")
 for i, net in enumerate(("HT", "K", "G_NEG")):
     TP(f"TP{2 + i}", net, 84 + 5 * i, 106)
+
+# ---------------------------------------------------------------- brightness over I2C
+# J7 (like the controller's J3) -> isolator across the slot -> DAC at K -> current source into DRV
+part("J7", "Connector_Generic:Conn_01x04", "I2C from controller J3", FP_HDR4, 52, 124,
+     {"1": "GND", "2": "VI2C", "3": "SDA", "4": "SCL"})
+C("C39", "100nF", 58, 120, "VI2C", "GND")
+part("U9", "ScopeClock:ISO1640DW", "ISO1640DWR", FP_SOIC16W, 70, 128, {
+    "3": "VI2C", "5": "SDA", "6": "SCL", "1": "GND", "7": "GND",
+    "14": "V5K", "12": "SDA_K", "11": "SCL_K", "16": "K", "9": "K",
+    "2": "GND", "4": "GND", "8": "GND", "10": "K", "13": "K", "15": "K"})   # NC pins: to their side's ground
+C("C38", "100nF", 82, 120, "V5K", "K")
+R("R81", "4.7k", 86, 124, "V5K", "SDA_K")
+R("R82", "4.7k", 90, 124, "V5K", "SCL_K")
+part("U10", "Analog_DAC:MCP4725xxx-xCH", "MCP4725A0", FP_SOT23_6, 70, 146, {
+    "1": "BRT_DAC", "2": "K", "3": "V5K", "4": "SDA_K", "5": "SCL_K", "6": "K"})
+C("C36", "100nF", 58, 142, "V5K", "K")
+C("C37", "1uF 50V", 62, 142, "V5K", "K")
+R("R80", "1k", 82, 146, "BRT_DAC", "BRT_B")
+C("C35", "100nF", 86, 150, "BRT_B", "K")
+part("D17", "Device:D", "BAS21", "Diode_SMD:D_SOD-323", 96, 128, {"1": "QS_D", "2": "Q3C"})   # 250 V
+part("RV1", "Device:R_Potentiometer_Trim", "10k max brightness", FP_TRIM, 102, 132,
+     {"1": "QS_D", "2": "QS_R", "3": "QS_R"}, mpn="Bourns 3296W-1-103LF")
+R("R79", "8.2k", 102, 138, "QS_R", "QS_E")
+part("Q14", "Transistor_BJT:MMBTA92", "MMBTA92", FP_SOT23, 100, 146, {"1": "BRT_B", "2": "QS_E", "3": "DRV"})
 
 # ================================================================ deflection amplifiers
 R("R33", "5.1k", 126, 10, "+12V", "VB")                      # VB = 7.95 V
@@ -436,8 +494,9 @@ PWR_FLAGS = {
 # ---------------------------------------------------------------- JLCPCB part numbers
 # Checked against jlcsearch.tscircuit.com on 2026-12-02 (stock and basic/extended change:
 # check at upload). MC34063ADR2G (C32078) and the TWGMC HT7550 (C5279053, SOT-23: 1 GND,
-# 2 VOUT, 3 VIN, as the XC6206 symbol) checked on LCSC. THT parts are hand-fitted: order
-# numbers in the MPN.
+# 2 VOUT, 3 VIN, as the XC6206 symbol) checked on LCSC. The brightness parts (ISO1640DWR,
+# MCP4725A0, BAS21, 4.7k, 8.2k, 91k) added on 2026-12-18: the ISO1640DWR had only 90 in stock.
+# THT parts are hand-fitted: order numbers in the MPN.
 JLC = {
     ('5.1k', FP_R0603): ('C23186', '0603WAF5101T5E'),
     ('56k', FP_R0603): ('C23206', '0603WAF5602T5E'),
@@ -463,6 +522,9 @@ JLC = {
     ('220pF', FP_C0603): ('C1603', '0603B221K500NT'),
     ('22uF 25V', FP_C1206): ('C12891', 'CL31A226KAHNNNE'),
     ('10uF 50V', FP_C1206): ('C13585', 'CL31A106KBHNNNE'),
+    ('4.7k', FP_R0603): ('C23162', '0603WAF4701T5E'),
+    ('8.2k', FP_R0603): ('C3016327', 'SCR0603F8K2'),
+    ('91k', FP_R1206): ('C246059', 'RC1206FR-0791KL'),
 }
 BY_REF = {
     'J1': ('C165948', 'TYPE-C-31-M-12'),
@@ -493,6 +555,11 @@ BY_REF = {
     'J4': ('', 'JST B5B-XH-A (LCSC C157991)'),
     'J5': ('', '2.54 mm pin header 1x02, plus a jumper (or a 2-pin Dupont housing to the switch)'),
     'J6': ('', 'Solder pad for the a2 HV wire (the wire is on the order list)'),
+    'J7': ('', '2.54 mm pin header 1x04 (a 4-wire Dupont cable from the controller\'s J3)'),
+    'U9': ('C5216237', 'ISO1640DWR'),
+    'U10': ('C144198', 'MCP4725A0T-E/CH'),
+    'D17': ('C12742', 'LBAS21HT1G'),
+    'Q14': ('C20069146', 'MMBTA92'),
 }
 for n in range(3, 15):
     BY_REF[f"D{n}"] = BY_REF.get(f"D{n}") or ('C7420358', 'RS1M')
@@ -523,4 +590,5 @@ ORDER_EXTRAS = [
     (1, "Anode clip with rubber boot for the bulb's side contact (a2)", "", "Fits the DG7-74A's contact; check before ordering"),
     (2, "Cable tie, small", "", "a2 lead at the rear saddle"),
     (1, "USB-C cable", "", "15 V in, from the charger's second port"),
+    (1, "Dupont cable, 4 wires, female-female, ~30 cm", "", "I2C: controller J3 to J7 (brightness)"),
 ]

@@ -2,7 +2,7 @@
 
 Written by `hardware/tools/order_list.py` from `tools/design.py`; don't edit, change the design and rerun.
 
-**JLCPCB** makes the board and places 144 parts: upload `tube-board-74a-gerbers.zip`, `tube-board-74a-bom.csv` and `tube-board-74a-cpl.csv` from this folder. Everything below is ordered separately.
+**JLCPCB** makes the board and places 157 parts: upload `tube-board-74a-gerbers.zip`, `tube-board-74a-bom.csv` and `tube-board-74a-cpl.csv` from this folder. Everything below is ordered separately.
 
 ## Hand-fitted parts on the board
 
@@ -16,8 +16,9 @@ Written by `hardware/tools/order_list.py` from `tools/design.py`; don't edit, ch
 | 1 | EGS2GM4R7F12OT, 4.7 uF 400 V radial ([LCSC C112470](https://www.lcsc.com/product-detail/C112470.html)) | C10 | 4.7uF 400V |
 | 10 | RDER73A104K5E1H03A, 100 nF 1 kV X7R, 5 mm ([LCSC C1620052](https://www.lcsc.com/product-detail/C1620052.html)) | C11, C12, C13, C14, C15, C16, C17, C18, C19, C20 | 100nF 1kV |
 | 1 | EVISUN B1509S-3WR2, 15 V -> 9 V 3 W isolated, SIP ([LCSC C22388247](https://www.lcsc.com/product-detail/C22388247.html)) | PS1 | B1509S-3WR2 |
-| 1 | Bourns 3296W-1-204LF | RV1 | 200k brightness |
 | 1 | Bourns 3296W-1-105LF | RV2 | 1M focus |
+| 1 | 2.54 mm pin header 1x04 (a 4-wire Dupont cable from the controller's J3) | J7 | I2C from controller J3 |
+| 1 | Bourns 3296W-1-103LF | RV1 | 10k max brightness |
 
 ## Also needed
 
@@ -34,5 +35,6 @@ Written by `hardware/tools/order_list.py` from `tools/design.py`; don't edit, ch
 | 1 | Anode clip with rubber boot for the bulb's side contact (a2) |  | Fits the DG7-74A's contact; check before ordering |
 | 2 | Cable tie, small |  | a2 lead at the rear saddle |
 | 1 | USB-C cable |  | 15 V in, from the charger's second port |
+| 1 | Dupont cable, 4 wires, female-female, ~30 cm |  | I2C: controller J3 to J7 (brightness) |
 
 Case hardware (standoffs, screws, switch, ...): [case/ORDERING.md](../../../case/ORDERING.md).

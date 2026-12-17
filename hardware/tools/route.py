@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Route the board: several Freerouting strategies, keep the best.
 
-    python3 hardware/tools/route.py hardware/<board>   (plain python3; it calls KiCad's Python itself)
+    python3 hardware/tools/route.py hardware/<board> [--first]   (plain python3; it calls KiCad's Python itself)
 
 Starts from the board gen_pcb.py made (placement, pre-drawn paths), and for
 each strategy runs autoroute.py, then stitch.py, then KiCad's DRC. Scores are
 (unconnected items, DRC errors, warnings); the best result becomes
 <board>.kicad_pcb. Each attempt is kept in autoroute/try-<n>.kicad_pcb.
 """
+import argparse
 import json
 import os
 import shutil
@@ -17,7 +18,10 @@ import sys
 import board
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-B, _ = board.parse()
+_ap = argparse.ArgumentParser()
+_ap.add_argument("--first", action="store_true",
+                 help="only the first (default) strategy: the one that has won on these boards so far")
+B, ARGS = board.parse(_ap)
 PROJ, PCB = B.dir, B.pcb
 KPY, CLI = board.KPY, board.CLI
 STRATEGIES = [
@@ -49,7 +53,7 @@ def main():
     clean = os.path.join(work, "unrouted.kicad_pcb")
     shutil.copy(PCB, clean)
     results = []
-    for i, strat in enumerate(STRATEGIES):
+    for i, strat in enumerate(STRATEGIES[:1] if ARGS.first else STRATEGIES):
         shutil.copy(clean, PCB)
         r = run([KPY, os.path.join(HERE, "autoroute.py"), PROJ, "--passes", "100", "--fr", strat])
         if r.returncode != 0:

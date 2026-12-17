@@ -25,7 +25,7 @@ The board name is the folder name. `design.py` starts with `from parts import *`
 | Check | `python3 hardware/tools/check_netlist.py hardware/<board>` | Compares KiCad's netlist against `design.py` |
 | PCB | `$KPY hardware/tools/gen_pcb.py hardware/<board>` | Outline, footprints with nets, zones, keepouts, net classes and JLCPCB rules. Refuses to overwrite a routed board (`--force`) |
 | Placement picture | `$KPY hardware/tools/render_placement.py hardware/<board>` | Courtyards, blocks, keepouts and ratsnest before routing (needs `rsvg-convert`) |
-| Route | `python3 hardware/tools/route.py hardware/<board>` | Freerouting with several strategies, then `stitch.py` (GND vias) and DRC; keeps the best result |
+| Route | `python3 hardware/tools/route.py hardware/<board> [--first]` | Freerouting with several strategies, then `stitch.py` (GND vias) and DRC; stops at the first clean try, else keeps the best result. `--first` tries only the default strategy (it has usually won; much quicker while iterating on a placement) |
 | Fab | `python3 hardware/tools/export_fab.py hardware/<board>` | Gerbers + drill (zipped), BOM and CPL in `fab/`, and the order list below |
 | Order list | `python3 hardware/tools/order_list.py hardware/<board>` | `fab/<board>-order.md`: the hand-fitted parts and everything off the board (cables, housings, the tube), from `design.py` (`ORDER_NOTES`, `ORDER_EXTRAS`). No KiCad needed |
 | Pinout | `$KPY hardware/tools/render_pinout.py hardware/<board> J1 [J2 ...]` | `<board>-<ref>.svg/.png`: a connector seen from the top, each pin with its net from the `.kicad_pcb`, on a Pico board with its GPIO (needs `rsvg-convert`) |

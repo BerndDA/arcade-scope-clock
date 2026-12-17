@@ -592,11 +592,31 @@
       },
       {
         "netclass": "HVN",
-        "pattern": "/Q3C"
+        "pattern": "/SDA_K"
       },
       {
         "netclass": "HVN",
-        "pattern": "/BRT"
+        "pattern": "/SCL_K"
+      },
+      {
+        "netclass": "HVN",
+        "pattern": "/BRT_DAC"
+      },
+      {
+        "netclass": "HVN",
+        "pattern": "/BRT_B"
+      },
+      {
+        "netclass": "HVN",
+        "pattern": "/QS_D"
+      },
+      {
+        "netclass": "HVN",
+        "pattern": "/QS_R"
+      },
+      {
+        "netclass": "HVN",
+        "pattern": "/QS_E"
       },
       {
         "netclass": "HVA",
@@ -689,6 +709,10 @@
       {
         "netclass": "HVG",
         "pattern": "/G1_OUT"
+      },
+      {
+        "netclass": "HVG",
+        "pattern": "/Q3C"
       }
     ]
   },

@@ -50,6 +50,23 @@ SYMBOLS = [
         right=[("6", "+VO", "power_out"), None, ("4", "0V", "power_out")],
     ),
     dict(
+        name="ISO1640DW",
+        ref="U",
+        footprint="Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm",
+        datasheet="https://www.ti.com/lit/ds/symlink/iso1640.pdf",
+        description="Isolated I2C buffer, SOIC-16 wide (TI ISO1640DWR): VIORM 2121 V peak, 8 mm "
+                    "creepage. VCC1 3.0-5.5 V, VCC2 2.25-5.5 V. Side 1 drives low only to "
+                    "0.57-0.71 V and needs others below 0.48 V; pull-ups on both sides. NC pins: no connection inside; "
+                    "tie them to their side's ground (keeps HV rules simple)",
+        width=12,
+        left=[("3", "VCC1", "power_in"), None, ("5", "SDA1", "bidirectional"),
+              ("6", "SCL1", "bidirectional"), None, ("2", "NC", "passive"), ("4", "NC", "passive"),
+              ("8", "NC", "passive"), None, ("1", "GND1", "power_in"), ("7", "GND1", "passive")],
+        right=[("14", "VCC2", "power_in"), None, ("12", "SDA2", "bidirectional"),
+               ("11", "SCL2", "bidirectional"), None, ("10", "NC", "passive"), ("13", "NC", "passive"),
+               ("15", "NC", "passive"), None, ("16", "GND2", "power_in"), ("9", "GND2", "passive")],
+    ),
+    dict(
         name="DAC8812",
         ref="U",
         footprint="Package_SO:TSSOP-16_4.4x5mm_P0.65mm",
