@@ -245,7 +245,7 @@ static void __not_in_flash_func(on_alarm)(uint alarm_num)
 }
 
 /* With interrupts off for a moment: the alarm runs on this core too */
-bool sid_bus_queue(uint32_t due_us, uint8_t reg, uint8_t val)
+bool __not_in_flash_func(sid_bus_queue)(uint32_t due_us, uint8_t reg, uint8_t val)
 {
 	uint32_t irq = save_and_disable_interrupts();
 #ifdef SID_KICK

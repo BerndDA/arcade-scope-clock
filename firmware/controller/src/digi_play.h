@@ -43,6 +43,9 @@ void digi_stop(void);
 bool digi_playing(void);
 /* Every frame: the samples due in the next 25 ms */
 void digi_update(void);
+/* For a source, while it is asked for samples: when (time_us_32) the write that takes the next
+ * one goes out, so it can keep its samples in step with something else (VIDEO's picture) */
+uint32_t digi_due_us(void);
 
 /* "@digi [options]": the test clip (digi/clip.raw, 16 kHz; make clip), or
  * stop what plays */

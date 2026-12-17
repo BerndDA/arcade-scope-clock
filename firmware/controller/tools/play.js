@@ -23,8 +23,10 @@
 //   --invert      dark lit
 //   --fps F       frame rate (default 50: at 25 a video's frames come twice, with the dots in new places)
 //   --loop        play the video over and over
-//   --mac         the video on the Mac too, with sound, in a window (ffplay); the scope follows its
+//   --mac         the video on the Mac too, in a window (ffplay); the scope follows its
 //                 clock. q in the window or closing it stops both
+//   --no-sound    the sound not on the clock (by default it plays on its SID, the SIDKick's DAC:
+//                 8 bits, 44.1 kHz, in step with the picture) but in --mac's window
 //   --ip A        the clock's address, if the broadcast doesn't find it
 //   --preview F   no clock: the frame at --at seconds (default 1) as the phosphor would show it, to
 //                 F (.pgm), and the source frame beside it
@@ -40,7 +42,7 @@ const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[
 const flag = name => args.includes(name);
 const src = args.find((a, i) => !a.startsWith('--') && !(i > 0 && ['--rings', '--steps', '--r', '--gamma', '--fps', '--phase', '--ip', '--preview', '--at'].includes(args[i - 1])));
 const PREVIEW = opt('--preview', null), AT = parseFloat(opt('--at', '1'));
-if (!src) { console.error('usage: play.js <video | ard | zdf | life | test | grid> [--lines [--wide]] [--phase D] [--rings N] [--r R] [--tube] [--bw] [--gamma G] [--invert] [--fps F] [--loop] [--mac] [--ip A]'); process.exit(1); }
+if (!src) { console.error('usage: play.js <video | ard | zdf | life | test | grid> [--lines [--wide]] [--phase D] [--rings N] [--r R] [--tube] [--bw] [--gamma G] [--invert] [--fps F] [--loop] [--mac] [--no-sound] [--ip A]'); process.exit(1); }
 
 const STEPS = opt('--steps', '512') === '256' ? 256 : 512;
 const LINES = flag('--lines'), WIDE = LINES && flag('--wide');
@@ -52,6 +54,9 @@ const R = parseFloat(opt('--r', TUBE ? '1.25' : '0.95'));
 const GX = TUBE ? 0.679 : 1, GY = TUBE ? 0.697 : 1;
 const GAMMA = parseFloat(opt('--gamma', '1.6')), FPS = parseFloat(opt('--fps', '50'));
 const BW = flag('--bw'), INVERT = flag('--invert'), MAC = flag('--mac') && !PREVIEW;
+// The sound to the clock (not for ffmpeg's own pictures, which have none)
+const SOUND = !flag('--no-sound') && !PREVIEW && !['life', 'test', 'grid'].includes(src);
+const AHZ = 44100, ACHUNK = 1024;   // samples a packet: 23 ms
 const LIVE = {
   ard: 'https://daserste-live.ard-mcdn.de/daserste/live/hls/de/master.m3u8',
   zdf: 'https://zdf-hls-15.akamaized.net/hls/live/2016498/de/veryhigh/master.m3u8',
@@ -86,13 +91,17 @@ if (!PREVIEW) {
   };
   sock.bind(0, () => { sock.setBroadcast(true); ask(); });
 }
-// A frame (encode(): header and rings) in UDP packets of whole rings
-function sendUdp(data, ahead) {
+// A frame (encode(): header and rings) in UDP packets of whole rings; t: its time in the video,
+// show: when the clock shows it (ms, our clock)
+let shown = null;   // the last frame's time in the video and when the clock shows it: the sound's too
+function sendUdp(data, show, t) {
   if (!pico || stopping) return;
   const rb = STEPS / 8, per = Math.floor((1472 - 36) / rb), h = Buffer.alloc(36);
+  show = Math.round(show);
+  shown = { t, show };
   h.write('SVU1', 0, 'latin1');
   h.writeUInt32LE(frameNo++, 4);
-  h.writeUInt32LE((Date.now() + Math.round(ahead * 1000)) % 4294967296, 8);
+  h.writeUInt32LE(show % 4294967296, 8);
   h.writeUInt16LE(RINGS, 12);
   h.writeUInt16LE(STEPS, 14);
   h.writeUInt16LE(LINES ? 1 : 0, 20);
@@ -115,16 +124,41 @@ const input = src === 'life' ? ['-f', 'lavfi', '-i', `life=s=96x96:mold=10:r=25:
 const CROP = WIDE ? `crop='min(iw,ih*16/9)':'min(ih,iw*9/16)'` : `crop='min(iw,ih)':'min(iw,ih)'`;
 const TS0 = 10;
 const ff = spawn('ffmpeg', ['-loglevel', 'error', ...(PREVIEW ? [] : ['-re']), ...(MAC ? ['-readrate_initial_burst', '8'] : []), ...input, ...(PREVIEW ? ['-ss', String(AT), '-frames:v', '1'] : []),
-  '-vf', `fps=${FPS}${MAC ? ':start_time=0' : ''},${CROP},scale=${PX}:${PY}:flags=area,format=gray`, '-f', 'rawvideo', '-',
-  ...(MAC ? [...(LIVE[src] || !['life', 'test', 'grid'].includes(src) ? ['-c', 'copy'] : ['-c:v', 'mpeg2video', '-q:v', '3']), '-sn', '-dn', '-output_ts_offset', String(TS0), '-muxdelay', '0', '-muxpreload', '0', '-f', 'mpegts', 'pipe:3'] : [])],
-  { stdio: ['ignore', 'pipe', 'inherit', ...(MAC ? ['pipe'] : [])] });
+  '-map', '0:v:0', '-vf', `fps=${FPS}${MAC ? ':start_time=0' : ''},${CROP},scale=${PX}:${PY}:flags=area,format=gray`, '-f', 'rawvideo', '-',
+  ...(MAC ? [...(LIVE[src] || !['life', 'test', 'grid'].includes(src) ? ['-c', 'copy'] : ['-c:v', 'mpeg2video', '-q:v', '3']), '-sn', '-dn', '-output_ts_offset', String(TS0), '-muxdelay', '0', '-muxpreload', '0', '-f', 'mpegts', 'pipe:3'] : []),
+  ...(SOUND ? ['-map', '0:a:0', '-vn', '-ac', '1', '-ar', String(AHZ), '-f', 'u8', 'pipe:4'] : [])],
+  { stdio: ['ignore', 'pipe', 'inherit', MAC ? 'pipe' : 'ignore', ...(SOUND ? ['pipe'] : [])] });
+
+// The sound: unsigned 8 bits, mono, in packets of ACHUNK samples by their time in the video; each
+// goes with the frames, timed from the last one sent (src/video.h: "SVA1")
+let abuf = Buffer.alloc(0), apos = 0;
+const aqueue = [];
+if (SOUND) ff.stdio[4].on('data', d => {
+  abuf = Buffer.concat([abuf, d]);
+  for (; abuf.length >= ACHUNK; abuf = abuf.subarray(ACHUNK), apos += ACHUNK)
+    aqueue.push({ t: apos / AHZ, pos: apos, data: Buffer.from(abuf.subarray(0, ACHUNK)) });
+});
+function sendSound(upTo) {
+  while (aqueue.length && aqueue[0].t <= upTo) {
+    const a = aqueue.shift();
+    if (!pico || stopping || !shown) continue;
+    const p = Buffer.alloc(20 + a.data.length);
+    p.write('SVA1', 0, 'latin1');
+    p.writeUInt32LE(a.pos % 4294967296, 4);
+    p.writeUInt32LE(Math.round(shown.show + (a.t - shown.t) * 1000) % 4294967296, 8);
+    p.writeUInt16LE(a.data.length, 12);
+    p.writeUInt32LE(AHZ, 16);
+    a.data.copy(p, 20);
+    sock.send(p, UDP_PORT, pico, () => {});
+  }
+}
 
 // --mac: the same download goes to ffplay. Its status line gives the time it is showing; the
 // frames for the scope wait in a queue until then. TS0 keeps the copy's timestamps positive.
 let mac = null, clock = NaN, clockAt = 0;
 const queue = [];
 if (MAC) {
-  mac = spawn('ffplay', ['-loglevel', 'error', '-stats', '-autoexit', '-window_title', `${src} (Scope Clock)`, '-x', '960', '-y', '540', '-i', '-'], { stdio: ['pipe', 'ignore', 'pipe'] });
+  mac = spawn('ffplay', ['-loglevel', 'error', '-stats', '-autoexit', ...(SOUND ? ['-an'] : []), '-window_title', `${src} (Scope Clock)`, '-x', '960', '-y', '540', '-i', '-'], { stdio: ['pipe', 'ignore', 'pipe'] });
   ff.stdio[3].pipe(mac.stdin);
   mac.stdin.on('error', () => {});
   mac.stderr.on('data', d => {
@@ -141,7 +175,7 @@ if (MAC) {
     let p = null;
     const at = clock + age + UDP_AHEAD;   // the frame to send now
     while (queue.length && queue[0].t <= at) { if (p) skipped++; p = queue.shift(); }
-    if (p) { late = at - p.t; send(encode(p.img)); }
+    if (p) { late = at - p.t; send(encode(p.img), p.t); }
   }, 5);
 }
 
@@ -203,10 +237,21 @@ function preview(img, file) {
   console.log(`preview: ${file}`);
 }
 
+// When the clock shows a frame. With --mac: as the window does. Else by its time in the video, from
+// the first frame on: ffmpeg hands over its frames in bursts when it writes the sound too, and frames
+// timed as they come would be due together. Over 100 ms late: from there on anew
+let base = null;
+function showAt(t) {
+  const now = Date.now();
+  if (MAC) return now + (UDP_AHEAD - late) * 1000;
+  if (base === null || base + t * 1000 < now + UDP_AHEAD * 1000 - 100) base = now + UDP_AHEAD * 1000 - t * 1000;
+  return base + t * 1000;
+}
 let buf = Buffer.alloc(0), sent = 0, got = 0, skipped = 0, late = 0, t0 = 0;
-function send(data) {
+function send(data, t) {
   if (!t0) t0 = Date.now();
-  sendUdp(data, UDP_AHEAD - late);
+  sendUdp(data, showAt(t), t);
+  sendSound(t + 0.1);   // the sound a little ahead: the clock's ring holds 370 ms
   if (++sent % (FPS * 5) === 0) console.log(`play: ${sent} frames, ${(sent / ((Date.now() - t0) / 1000)).toFixed(1)} fps`
     + (MAC ? `, ${Math.round(late * 1000)} ms behind the window, ${skipped} skipped, ${(queue.length / FPS).toFixed(1)} s buffered` : ''));
 }
@@ -215,7 +260,7 @@ ff.stdout.on('data', chunk => {
   while (buf.length >= FRAME) {
     const img = buf.subarray(0, FRAME);
     if (PREVIEW) { encode(img); preview(img, PREVIEW); process.exit(0); }
-    if (MAC) queue.push({ t: got++ / FPS, img: Buffer.from(img) }); else send(encode(img));
+    if (MAC) queue.push({ t: got++ / FPS, img: Buffer.from(img) }); else send(encode(img), got++ / FPS);
     buf = buf.subarray(FRAME);
   }
 });

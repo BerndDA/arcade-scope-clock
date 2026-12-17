@@ -9,6 +9,7 @@
 
 #include "beam.h"
 #include "c64.h"
+#include "digi_play.h"
 #include "lwip/netif.h"
 #include "lwip/udp.h"
 #include "pad.h"
@@ -25,6 +26,9 @@
 #define QUIET_MS  8000   /* no packets that long: the stream has ended (Wi-Fi may drop out for a few seconds) */
 #define CALL_MS   3000   /* a sender quiet that long that asks again calls the scene again */
 #define AGAIN_MS  1000   /* after such a pause in the packets the clocks are compared anew */
+#define A_HEAD    20     /* sound: the header */
+#define A_RING    0x4000 /* samples, a power of two: 370 ms at 44.1 kHz */
+#define A_JUMP_MS 60     /* the sound further off the picture than that: it jumps */
 
 enum use { FREE, FILLING, SHOWN };   /* SHOWN: handed to the output, free again when it's done with it */
 struct slot {
@@ -60,8 +64,19 @@ static bool any_shown;
 static int32_t delay;          /* ms, the sender's */
 static int32_t offset;         /* our clock minus the sender's show time, for the fastest packets */
 static uint32_t creep_ms, stat_ms;
+
+/* The sound: samples by their number in the stream; anchor: a sample's number and when the sender
+ * shows it. The ring's samples are cleared as they are read, so a lost packet is silence */
+static uint8_t a_ring_mem[A_RING];   /* its own: the frames need all ten slots for 150 ms at 50 a second */
+static uint8_t *a_ring;
+static volatile bool a_heard;  /* sound came: the main loop starts it (digi_play) */
+static bool a_on;              /* we play it */
+static bool a_anchored, a_reading;
+static uint32_t a_pos, a_show, a_hz;   /* the anchor, the stream's rate */
+static uint32_t a_read;        /* the next sample to play */
+static struct { uint32_t packets, jumps; int32_t off_us; } ast;
 static struct { uint32_t packets, bytes, shown, whole, lost, late, skipped, full; int32_t slack; } st;
-static char stats[200];
+static char stats[280];
 
 static uint32_t now_ms(void) { return to_ms_since_boot(get_absolute_time()); }
 
@@ -185,6 +200,73 @@ static void frame_packet(const struct pbuf *p, const ip_addr_t *addr, u16_t port
 	pbuf_copy_partial(p, s->bits + from * rb, (u16_t)(count * rb), hb);
 }
 
+/* "SVA1": the sound, see video.h */
+static void sound_packet(const struct pbuf *p, const ip_addr_t *addr, u16_t port)
+{
+	static uint8_t b[1500];
+	uint8_t head[A_HEAD];
+	uint32_t pos, show, hz;
+	uint16_t count;
+
+	if (!playing || shapes || !a_ring || !any_shown || !ip_addr_cmp(addr, &peer) || port != peer_port) return;
+	if (pbuf_copy_partial(p, head, A_HEAD, 0) != A_HEAD) return;
+	memcpy(&pos, head + 4, 4);
+	memcpy(&show, head + 8, 4);
+	memcpy(&count, head + 12, 2);
+	memcpy(&hz, head + 16, 4);
+	if (!count || count > sizeof b || hz < 8000 || hz > 48000 || p->tot_len != A_HEAD + count) return;
+	a_pos = pos;
+	a_show = show;
+	a_hz = hz;
+	a_anchored = true;
+	ast.packets++;
+	pbuf_copy_partial(p, b, count, A_HEAD);
+	for (uint32_t k = 0; k < count; k++) {   /* into the ring, where it is ahead of the reader */
+		uint32_t at = pos + k;
+		if (!a_reading || at - a_read < A_RING) a_ring[at & (A_RING - 1)] = b[k];
+	}
+	a_heard = true;
+}
+
+/* digi_play's source: the ring at the sample the picture's time asks for, by its rate. A little
+ * faster or slower to follow it; further off, a jump */
+static int __not_in_flash_func(sound_read)(float *buf, int max, uint32_t *hz)
+{
+	int n = 0;
+
+	cyw43_arch_lwip_begin();
+	if (!playing || !a_anchored) {
+		cyw43_arch_lwip_end();
+		*hz = 44100;
+		return playing ? 0 : -1;
+	}
+	/* When the next sample plays, in the sender's time, and so which one it is */
+	int32_t ahead_us = (int32_t)(digi_due_us() - time_us_32());
+	float when = (float)(int32_t)(now_ms() - (uint32_t)(offset + delay) - a_show) + (float)ahead_us / 1000.0f;
+	float want = (float)a_pos + when * (float)a_hz / 1000.0f;
+	float off = (float)(int32_t)(a_read - (uint32_t)(int32_t)want) + ((float)(int32_t)want - want);   /* samples ahead */
+	if (!a_reading || off > (float)a_hz * A_JUMP_MS / 1000.0f || off < -(float)a_hz * A_JUMP_MS / 1000.0f) {
+		if (a_reading) ast.jumps++;
+		a_read = (uint32_t)(int32_t)want;
+		a_reading = true;
+		off = 0.0f;
+	}
+	ast.off_us = (int32_t)(off * 1e6f / (float)a_hz);
+	/* 10 ms off: 0.5 % slower or faster, at most 1 % */
+	float k = -off / (float)a_hz * 0.5f;
+	k = k > 0.01f ? 0.01f : k < -0.01f ? -0.01f : k;
+	*hz = (uint32_t)((float)a_hz * (1.0f + k) + 0.5f);
+	for (; n < max && n < 512; n++, a_read++) {
+		uint8_t *s = &a_ring[a_read & (A_RING - 1)];
+		buf[n] = ((float)*s - 128.0f) * (1.0f / 128.0f);
+		*s = 128;
+	}
+	cyw43_arch_lwip_end();
+	return n;
+}
+
+static void sound_stopped(void) { a_on = false; }
+
 static void on_udp(void *arg, struct udp_pcb *u, struct pbuf *p, const ip_addr_t *addr, u16_t port)
 {
 	(void)arg;
@@ -202,6 +284,8 @@ static void on_udp(void *arg, struct udp_pcb *u, struct pbuf *p, const ip_addr_t
 	if (!memcmp(m, "SVU?", 4) && !open && !known) called = true;
 	if (!memcmp(m, "SVU1", 4)) {
 		if (open) frame_packet(p, addr, port, false);
+	} else if (!memcmp(m, "SVA1", 4)) {
+		if (open) sound_packet(p, addr, port);
 	} else if (!memcmp(m, "SVS1", 4)) {
 		if (open) frame_packet(p, addr, port, true);
 	} else if (!memcmp(m, "SVU?", 4)) {
@@ -248,11 +332,15 @@ static void start(void)
 		lend(mem, size);
 	}
 	lend(c64_reset(), 0x10000);   /* SID TUNES resets it again before it loads a tune */
+	a_ring = shapes ? NULL : a_ring_mem;   /* a picture may come with sound */
+	if (a_ring) memset(a_ring, 128, A_RING);
 
 	cyw43_arch_lwip_begin();
 	last = NULL;
 	first = true;
 	bye = wanted = any_shown = false;
+	a_heard = a_anchored = a_reading = false;
+	memset(&ast, 0, sizeof ast);
 	memset(&st, 0, sizeof st);
 	st.slack = INT32_MAX;
 	heard_ms = stat_ms = now_ms();
@@ -266,6 +354,7 @@ static void start(void)
 static void stop(bool again)
 {
 	if (!playing) return;
+	if (a_on) digi_stop();   /* first: it reads the ring */
 	cyw43_arch_lwip_begin();
 	playing = wanted = false;   /* no packet writes into the memory any more */
 	cyw43_wifi_pm(&cyw43_state, CYW43_DEFAULT_PM);
@@ -320,6 +409,13 @@ bool video_update(bool visible)
 		stop(false);
 		return true;
 	}
+	if (a_heard && !a_on && !shapes) {   /* sound came: on the SID (the SIDKick's DAC), as the radio */
+		struct digi_opts o;
+		digi_opts_parse(&o, a_hz <= 22050 ? "22" : "");   /* as many writes as samples */
+		digi_play(sound_read, &o, sound_stopped);
+		a_on = true;
+		printf("video: sound on %s at %lu Hz\n", digi_opts_name(&o), (unsigned long)o.rate);
+	}
 	if (now - creep_ms >= 1000) {   /* the two clocks drift apart: follow slowly */
 		creep_ms += 1000;
 		offset++;
@@ -331,6 +427,12 @@ bool video_update(bool visible)
 		snprintf(stats, sizeof stats, "wifi: %lu packets, %lu KB/s, %lu frames shown, %lu whole, %lu %s lost, %lu packets late, %lu frames skipped, %lu pushed out, spare %ld ms",
 		         (unsigned long)st.packets, (unsigned long)(st.bytes / (now - stat_ms)), (unsigned long)st.shown, (unsigned long)st.whole,
 		         (unsigned long)st.lost, shapes ? "shapes" : "rings", (unsigned long)st.late, (unsigned long)st.skipped, (unsigned long)st.full, st.packets ? (long)st.slack : 0L);
+		if (ast.packets) {
+			size_t len = strlen(stats);
+			snprintf(stats + len, sizeof stats - len, "; sound: %lu packets, %+ld us off the picture, %lu jumps",
+			         (unsigned long)ast.packets, (long)ast.off_us, (unsigned long)ast.jumps);
+			ast.packets = ast.jumps = 0;
+		}
 		reply(&peer, peer_port, stats);
 		memset(&st, 0, sizeof st);
 		st.slack = INT32_MAX;

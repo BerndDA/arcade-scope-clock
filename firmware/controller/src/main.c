@@ -900,6 +900,7 @@ int main(void)
 				video_shapes_draw(dl);
 				list_end(dl);
 			}
+			digi_update();   /* its sound (video.c) a few samples at a time: 20 ms in one go held up the frames */
 			sleep_us(500);
 		}
 		while (vice_active() && !time_reached(next)) {   /* VICE's writes come all the time */

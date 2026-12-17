@@ -15,6 +15,11 @@
  * shape: u8 0 a line, 1 an ellipse (+ 0x80: dim, the background), u8 the ellipse's octants, i16 x 4 in 1/8192 picture units (a
  * line's ends x1 y1 x2 y2; an ellipse's centre and half axes). A frame with a shape missing is
  * left out. The sender may change between the two at any time.
+ * Sound with a picture: "SVA1", u32 the first sample's number in the stream, u32 when the sender
+ * shows it (ms, as a frame's), u16 samples, u16 0, u32 the rate in Hz, then the samples, unsigned
+ * 8 bits, mono. They play on the SID (the SIDKick's DAC mode, digi_play.h) at the picture's time:
+ * a 16 KB ring of their own. A little faster or slower (at most 1 %)
+ * keeps them in step; more than 60 ms off, they jump. A lost packet is silence.
  * "SVU?" is answered with "SVU!" when the scene is open, else "SVU-" (the Mac finds the clock
  * with a broadcast); then the clock opens the scene (video_called), if the sender is new or was
  * quiet for 3 s: one that goes on sending after the scene was left doesn't call it back. "SVU." ends the stream. While frames come, a line of text with the

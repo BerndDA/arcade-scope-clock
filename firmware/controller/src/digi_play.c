@@ -42,7 +42,7 @@ static bool s_end;
 
 bool digi_playing(void) { return on; }
 
-static void bus(uint8_t reg, uint8_t val) { sid_bus_queue(wdue, reg, val); }
+static void __not_in_flash_func(bus)(uint8_t reg, uint8_t val) { sid_bus_queue(wdue, reg, val); }
 static void view(uint8_t reg, uint8_t val) { viewer_sid(wdue, reg, val, PAL_HZ); }
 
 static void write(uint8_t reg, uint8_t val)
@@ -51,7 +51,16 @@ static void write(uint8_t reg, uint8_t val)
 	view(reg, val);
 }
 
-static uint32_t due_of(uint32_t k) { return t0 + (uint32_t)((uint64_t)k * 1000000u / rate); }
+/* Write k's time: whole seconds and the rest, 32 bits and float only (a 64-bit division is a
+ * library call from the flash) */
+static uint32_t __not_in_flash_func(due_of)(uint32_t k)
+{
+	uint32_t s = k / rate, r = k % rate;
+
+	return t0 + s * 1000000u + (uint32_t)((float)r * (1e6f / (float)rate));
+}
+
+uint32_t __not_in_flash_func(digi_due_us)(void) { return due_of(i); }
 
 void digi_stop(void)
 {
@@ -142,7 +151,7 @@ void digi_play(digi_source source, const struct digi_opts *o, void (*on_stop)(vo
 }
 
 /* The next source sample; silence while it has none */
-static float next_src(void)
+static float __not_in_flash_func(next_src)(void)
 {
 	if (s_at >= s_n && !s_end) {
 		uint32_t hz = s_hz;
@@ -158,13 +167,13 @@ static float next_src(void)
 	return s_at < s_n ? sbuf[s_at++] : 0.0f;
 }
 
-void digi_update(void)
+void __not_in_flash_func(digi_update)(void)
 {
 	if (!on) return;
 	uint32_t now = time_us_32(), until = now + LEAD_US;
 
 	if ((int32_t)(now - due_of(i)) > BEHIND_US) {   /* behind: on from now, not a burst */
-		uint32_t k = (uint32_t)((uint64_t)(now - t0) * rate / 1000000u);
+		uint32_t us = now - t0, k = us / 1000000u * rate + (uint32_t)((float)(us % 1000000u) * ((float)rate / 1e6f));
 		i = k > i ? k : i;
 	}
 	for (;; i++) {
