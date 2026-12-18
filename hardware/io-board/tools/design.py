@@ -2,21 +2,24 @@
 the A3 sheet. hardware/tools/gen_schematic.py turns this into io-board.kicad_sch.
 
 A small board on the controller's I2C header (J3), so nothing on the built controller
-changes. It does three things:
+changes. It
 - switches the tube board on and off from software (its 15 V, through the tube board's J5),
-- measures the room's light (for night dimming),
-- measures the temperature inside the case,
+- switches the SID board's 5 V,
 - sets the speaker's volume: a digital potentiometer in place of the SID board's RV1.
 The speaker needs no switch here: the SID board's AMP_EN (bit 14 of its 595 chain) already
 shuts its PAM8302 down; muting it for the line out is a firmware setting.
 
 I2C (the controller's I2C1, GP14 SDA / GP15 SCL; its R5/R6 4.7k pull-ups are the bus's only
 ones, so none here). Addresses, none taken twice:
-  0x10 VEML7700 light, 0x41 PCA9536 I/O, 0x48 TMP102 temperature,
+  0x41 PCA9536 I/O,
   0x28 DS1882 volume,
   0x60 MCP4725 (planned on the tube board, hardware/tube-board/i2c-brightness.md).
-J1 takes the bus in, J2 passes it on unchanged: an RTC breakout (a DS3231 module: 0x68, its
-EEPROM 0x57), later the tube board's brightness. Both have the controller J3's pin order: 1 GND, 2 +3V3, 3 SDA, 4 SCL.
+J1 takes the bus in; J2, J9 and J10 pass it on unchanged, one breakout each (Dupont cables):
+an RTC (a DS3231 module: 0x68, its EEPROM 0x57), a light sensor behind a window in the case
+(BH1750 0x23, or VEML7700 0x10) and a temperature sensor (AHT20 0x38, SHT31 0x44, BME280
+0x76), later the tube board's brightness. Most breakouts bring their own pull-ups: with
+three of them and the controller's 4.7k the bus is at ~1.5k (2.2 mA at 3.3 V, within
+I2C's 3 mA); remove some if more modules come. All four have the controller J3's pin order: 1 GND, 2 +3V3, 3 SDA, 4 SCL.
 Power: the Pico's 3.3 V through the cable, a few mA (K1's LED 5 mA at most).
 
 Tube board on/off: K1, a photo relay (Toshiba TLP241A: 40 V, 2 A, 0.15 ohm, contact isolated
@@ -46,10 +49,6 @@ at -4.5 V: ~30 mV at the SID board's 0.5 A). Muted with AMP_EN, the SID board st
 - Firmware order: on: SID_ON high, wait ~20 ms, then start the SID bus (PHI2, the 595s'
   OE#). Off: AMP_EN low, stop PHI2, OE# high (the 595 outputs float, the board's pull-downs
   hold them low), then SID_ON low. Never drive the 595 outputs into an unpowered SID.
-
-Light: VEML7700, looks up, so the board's top faces the room: it sits behind a small hole
-or window in the case. Temperature: TMP102 at the far end from K1 (which warms by a few
-mW only), ADD0 to GND; ALERT unused.
 
 Volume: DS1882 (Maxim, dual audio log pot, 45k, 63 steps of 1 dB plus mute, zero-crossing
 detection) replaces the SID board's RV1, so the SID board doesn't change: leave RV1 out and
@@ -110,9 +109,8 @@ FP_MSOP8 = "Package_SO:MSOP-8_3x3mm_P0.65mm"
 FP_SJ2 = "Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm"
 
 GROUPS = [
-    ("I2C from the controller's J3, and on", 4, 6, 40, 50),
+    ("I2C from the controller's J3, and on to three breakouts", 4, 6, 40, 50),
     ("PCA9536: tube board on/off (K1), SID board on/off (Q2), spare I/O", 42, 6, 114, 50),
-    ("Light, temperature", 4, 52, 114, 79),
     ("Volume: DS1882 in place of the SID board's RV1; +5 V and -15 V in, -5 V (79L05), I2C 3.3 <-> 5 V", 2, 80, 76, 108),
 ]
 NOTES = [("No pull-ups here: the controller's 4.7k are the bus's", 6, 48),
@@ -121,8 +119,9 @@ NOTES = [("No pull-ups here: the controller's 4.7k are the bus's", 6, 48),
 # ================================================================ I2C in and out
 part("J1", "Connector_Generic:Conn_01x04", "I2C from controller J3", FP_HDR4, 12, 16,
      {"1": "GND", "2": "+3V3", "3": "SDA", "4": "SCL"})
-part("J2", "Connector_Generic:Conn_01x04", "I2C on (DS3231, tube board)", FP_HDR4, 12, 34,
-     {"1": "GND", "2": "+3V3", "3": "SDA", "4": "SCL"})
+for ref, what, y in (("J2", "RTC", 28), ("J9", "light", 36), ("J10", "temperature", 44)):
+    part(ref, "Connector_Generic:Conn_01x04", f"I2C on ({what} breakout)", FP_HDR4, 12, y,
+         {"1": "GND", "2": "+3V3", "3": "SDA", "4": "SCL"})
 C("C1", "10uF", 30, 16, "+3V3", fp=FP_C0805)
 
 # ================================================================ I/O expander, tube board switch
@@ -141,13 +140,6 @@ part("JP1", "Jumper:SolderJumper_2_Open", "Tube always on", FP_SJ2, 96, 32,
 part("J4", "Connector_Generic:Conn_01x04", "Spare I/O", FP_HDR4, 64, 40,
      {"1": "+3V3", "2": "IO2", "3": "IO3", "4": "GND"})
 
-# ================================================================ light, temperature
-part("U2", "ScopeClock:VEML7700", "VEML7700", "ScopeClock:Vishay_VEML7700", 20, 64, {
-    "4": "SDA", "1": "SCL", "2": "+3V3", "3": "GND"})
-C("C3", "100nF", 32, 64, "+3V3")
-part("U3", "ScopeClock:TMP102", "TMP102", "Package_TO_SOT_SMD:SOT-563", 60, 64, {
-    "6": "SDA", "1": "SCL", "4": "GND", "5": "+3V3", "3": None, "2": "GND"})
-C("C4", "100nF", 72, 64, "+3V3")
 # volume: DS1882 in place of the SID board's RV1, its 5 V, -5 V and the I2C level shifter
 part("J5", "Connector_Generic:Conn_01x03", "To SID board RV1 (1 AUDIO 2 VOL 3 GND)",
      "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical", 4, 86,
@@ -213,8 +205,6 @@ JLC = {
 }
 BY_REF = {
     'U1': ('C2649389', 'PCA9536DGKR'),
-    'U2': ('C1850416', 'VEML7700-TT'),
-    'U3': ('C99269', 'TMP102AIDRLR'),
     'K1': ('C2152214', 'TLP241A(TP1,F)'),
     'U5': ('C7458313', 'DS1882Z-050+ (only a few in JLC\'s stock when checked)'),
     'U6': ('C33196', 'PCA9306DCUR'),
@@ -225,6 +215,8 @@ BY_REF = {
     'J5': ('', '2.54 mm pin header 1x03'),
     'J1': ('', '2.54 mm pin header 1x04'),
     'J2': ('', '2.54 mm pin header 1x04'),
+    'J9': ('', '2.54 mm pin header 1x04'),
+    'J10': ('', '2.54 mm pin header 1x04'),
     'J3': ('', 'JST B2B-XH-A (LCSC C158012)'),
     'J4': ('', '2.54 mm pin header 1x04 (only if used)'),
     'Q1': ('C8545', '2N7002'),
@@ -239,7 +231,11 @@ ORDER_EXTRAS = [
     (2, "JST XH crimp contact", "JST SXH-001T-P0.6", "J3's cable"),
     (1, "Dupont housing 2-pin with 2 contacts", "", "On the tube board's J5, instead of its jumper"),
     ("~40 cm", "Stranded wire, 0.25 mm², two colours", "", "J3 to the tube board's J5 (15 V, 0.5 A)"),
-    (4, "M3 nylon standoff and screws", "", "Behind the case's light window"),
+    (4, "M3 nylon standoff and screws", "", "Mounting"),
+    (3, "Dupont cable, 4 wires, female-female", "", "J2, J9, J10 to the RTC, light and temperature breakouts"),
+    (1, "RTC breakout, DS3231 (ZS-042 or similar)", "with a CR2032: remove its charging resistor or diode", "J2"),
+    (1, "Light sensor breakout, BH1750 or VEML7700", "", "J9; behind a small window in the case"),
+    (1, "Temperature breakout, AHT20, SHT31 or BME280", "", "J10; inside the case"),
     (1, "2.54 mm pin header 1x03", "", "In the SID board's RV1 holes, instead of the trimmer"),
     (1, "Dupont cable, 3 wires, female-female, twisted, ~30 cm", "", "SID board RV1 to J5"),
     (1, "JST XH housing, 3-pin, 3 contacts", "JST XHP-3", "J6's cable"),

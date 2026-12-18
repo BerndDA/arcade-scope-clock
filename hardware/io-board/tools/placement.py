@@ -4,26 +4,25 @@ the placement picture before routing).
 Board coordinates in mm, origin at the top-left board corner, y down; rotation in
 degrees counter-clockwise (KiCad convention); side "F" (top) or "B" (bottom).
 
-76 x 38 mm, 2 layers, GND poured on both. The light sensor U2 sits in the middle of the
-top edge's half, so a hole or window in the case wall in front of it lines up with the
-board's centre line; the board stands off the wall on four M3 nylon standoffs.
+64 x 36 mm, 2 layers, GND poured on both. No sensors on the board: it can sit anywhere in
+the case, best near the power board and the SID board (short +5 V and audio cables).
 
-  +--------------------------------------------------------------------+
-  | H1        U2 (light)  C3          Q1 R8 R9 C17 Q2                     H2 |
-  |  J1   C1      C2                           J6 in   J7 SID  J3     | J3 -> tube board J5
-  | (I2C      U1 PCA9536   R2   K1 (photo relay)        C16            |
-  |  in)            R1                     JP1   J5 (to SID RV1)       |
-  |  J2      U3 TMP102 C4                 U6    U5 DS1882  C8  U7 79L05|
-  |   (I2C on)                            C12              C9  C13     |
-  | H3  J4 (spare I/O)                     R6 R4 R5        C10 C11  H4 |
-  +--------------------------------------------------------------------+
+  +--------------------------------------------------------------+
+  | H1                   J3 tube   J6 in    J7 SID            H2 |
+  |  J1   C1                              C16      Q2 C17        |
+  | (I2C   C2 U1 PCA9536 R2   K1 (photo relay)  Q1 R8   R9       |
+  |  in)      R7    R1        JP1         JP2  C13               |
+  |  J2               R6 R4 R5  J5 (to SID RV1)   U7 79L05  J8   |
+  | (RTC)          C12 U6       U5 DS1882  C8 C9            (5 V |
+  | H3  J9 light  J10 temp  J4 spare      C10 C11            I2C)|
+  +--------------------------------------------------------------+
 """
-BOARD_W = 76.0
-BOARD_H = 38.0
+BOARD_W = 64.0
+BOARD_H = 36.0
 CORNER_R = 2.0
 
 NET_CLASSES = [
-    ("Default", 0.2, 0.2, 0.6, 0.3),    # 0.2 mm for the VSSOP-8 and SOT-563 pitch
+    ("Default", 0.2, 0.2, 0.6, 0.3),    # 0.2 mm for the VSSOP-8 pitch
     ("Power", 0.8, 0.2, 0.6, 0.3),      # +5 V carries the SID board's ~0.5 A; the tube switch 0.5 A
 ]
 NETCLASS_PATTERNS = [("Power", n) for n in ("+3V3", "+5V", "/+5V_SID", "-15V", "/TUBE_SW_A", "/TUBE_SW_B")]   # 15 V, 0.5 A
@@ -31,36 +30,30 @@ NETCLASS_PATTERNS = [("Power", n) for n in ("+3V3", "+5V", "/+5V_SID", "-15V", "
 FULL_GND_PREFIXES = ("U", "J", "C")
 
 PLACE = {
-    # I2C in and on, left edge, pin 1 at the top
-    "J1": (8.0, 6.0, 0, "F"),
-    "J2": (8.0, 19.0, 0, "F"),
-    "C1": (12.5, 9.0, 90, "F"),
-    # light sensor in the middle of the board's top half (the window), its cap beside it
-    "U2": (25.0, 6.5, 0, "F"), "C3": (31.0, 6.5, 90, "F"),
-    # I/O expander and the tube board's switch
-    "U1": (20.0, 15.0, 0, "F"), "C2": (16.0, 13.0, 90, "F"),
-    "R1": (24.5, 18.0, 90, "F"), "R2": (27.0, 14.0, 0, "F"),
-    "K1": (35.0, 15.0, 0, "F"),
-    "J3": (63.0, 13.0, 90, "F"),
-    "J6": (44.5, 13.0, 90, "F"), "C16": (51.5, 18.0, 0, "F"),     # +5 V, -15 V from the power board
-    "J7": (54.0, 13.0, 90, "F"),                                  # +5 V on to the SID board
-    # the SID board's switch: a strip along the top edge, Q2 next to J7, JP2 beside it
-    "Q1": (42.0, 6.5, 0, "F"), "R8": (46.0, 6.5, 0, "F"), "R9": (50.0, 6.5, 0, "F"),
-    "C17": (53.5, 6.5, 0, "F"), "Q2": (57.5, 7.0, 0, "F"), "JP2": (60.0, 18.5, 0, "F"),
-    "R7": (30.0, 18.5, 90, "F"),                                  # SID_ON pull-down, at U1
-    "JP1": (40.0, 22.5, 0, "F"),
-    "J4": (9.0, 34.5, 90, "F"),              # spare I/O, along the bottom edge (pin 1 left)
-    # temperature, away from K1
-    "U3": (16.0, 24.0, 0, "F"), "C4": (12.5, 24.0, 90, "F"),
+    # I2C: in (J1) and on to the RTC (J2) on the left edge, pin 1 at the top; the light (J9)
+    # and temperature (J10) breakouts and the spare I/O (J4) along the bottom edge, pin 1 left
+    "J1": (8.0, 6.0, 0, "F"), "C1": (12.5, 9.0, 90, "F"),
+    "J2": (8.0, 18.5, 0, "F"),
+    "J9": (10.0, 33.0, 90, "F"), "J10": (21.0, 33.0, 90, "F"), "J4": (32.0, 33.0, 90, "F"),
+    # I/O expander and the tube board's switch; J3, J6, J7 along the top edge
+    "U1": (18.0, 14.0, 0, "F"), "C2": (14.5, 14.0, 90, "F"),
+    "R1": (22.0, 17.5, 90, "F"), "R2": (24.5, 12.5, 0, "F"), "R7": (18.0, 18.5, 0, "F"),
+    "K1": (32.0, 13.0, 0, "F"), "JP1": (32.0, 18.5, 0, "F"),
+    "J3": (35.0, 6.0, 90, "F"),                                   # to the tube board's J5
+    "J6": (43.0, 6.0, 90, "F"), "C16": (47.0, 11.0, 0, "F"),      # +5 V, -15 V from the power board
+    "J7": (52.0, 6.0, 90, "F"),                                   # +5 V on to the SID board
+    # the SID board's switch, beside J7
+    "Q1": (51.0, 15.0, 0, "F"), "R8": (55.0, 15.0, 0, "F"), "R9": (59.5, 14.5, 90, "F"),
+    "C17": (59.5, 11.0, 90, "F"), "Q2": (56.0, 11.0, 0, "F"), "JP2": (46.5, 18.5, 0, "F"),
     # volume: J5 (pin 1 left) to the SID board's RV1, the DS1882 below it; the level shifter
-    # left of it, the 79L05 for -5 V right of it
-    "J5": (48.0, 22.0, 90, "F"),
-    "U5": (52.0, 30.0, 90, "F"), "C8": (58.5, 27.5, 90, "F"), "C9": (58.5, 31.0, 90, "F"),
-    "C10": (55.0, 35.5, 0, "F"), "C11": (59.5, 35.5, 0, "F"),
-    "U6": (44.0, 29.5, 0, "F"), "C12": (41.0, 32.5, 90, "F"),
-    "R6": (41.0, 35.5, 0, "F"), "R4": (44.0, 35.5, 0, "F"), "R5": (47.0, 35.5, 0, "F"),
-    "U7": (63.5, 28.5, 0, "F"), "C13": (63.0, 23.5, 0, "F"),
-    "J8": (72.0, 17.0, 0, "F"),              # I2C 5 V + 5 V for extensions, right edge (pin 1 at the top)
+    # left of it, the 79L05 for -5 V right of it, J8 (5 V I2C) on the right edge
+    "J5": (44.0, 24.0, 90, "F"),
+    "U5": (48.0, 30.5, 90, "F"), "C8": (55.5, 28.0, 90, "F"), "C9": (55.5, 31.5, 90, "F"),
+    "C10": (50.0, 35.0, 0, "F"), "C11": (54.5, 35.0, 0, "F"),
+    "U6": (38.0, 26.0, 0, "F"), "C12": (35.0, 26.0, 90, "F"),
+    "R6": (35.0, 22.5, 0, "F"), "R4": (38.5, 22.5, 0, "F"), "R5": (41.5, 22.5, 90, "F"),
+    "U7": (55.5, 22.5, 0, "F"), "C13": (51.5, 19.0, 0, "F"),
+    "J8": (61.0, 20.0, 0, "F"),              # I2C 5 V + 5 V for extensions (pin 1 at the top)
     # mounting holes
     "H1": (3.5, 3.5, 0, "F"), "H2": (BOARD_W - 3.5, 3.5, 0, "F"),
     "H3": (3.5, BOARD_H - 3.5, 0, "F"), "H4": (BOARD_W - 3.5, BOARD_H - 3.5, 0, "F"),
@@ -71,5 +64,5 @@ NET_COLORS = [
     ("SDA", "#2c7bb6", "I2C"), ("SCL", "#2c7bb6", "I2C"),
 ]
 
-LABEL = (42.0, 27.0, 1.2)
-TITLE_AT = (36.0, 27.0)
+LABEL = (22.0, 26.5, 1.2)
+TITLE_AT = (22.0, 28.5)

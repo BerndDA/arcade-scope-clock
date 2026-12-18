@@ -121,27 +121,6 @@ SYMBOLS = [
                ("8", "VCC", "power_in"), ("4", "GND", "power_in")],
     ),
     dict(
-        name="VEML7700",
-        ref="U",
-        footprint="ScopeClock:Vishay_VEML7700",
-        datasheet="https://www.vishay.com/docs/84286/veml7700.pdf",
-        description="Ambient light sensor, I2C address 0x10, 0-120 klx, 16 bit, 2.5-3.6 V "
-                    "(Vishay VEML7700, 6.8 x 2.35 x 3.0 mm, looks up)",
-        width=10,
-        left=[("4", "SDA", "bidirectional"), ("1", "SCL", "input")],
-        right=[("2", "VDD", "power_in"), ("3", "GND", "power_in")],
-    ),
-    dict(
-        name="TMP102",
-        ref="U",
-        footprint="Package_TO_SOT_SMD:SOT-563",
-        datasheet="https://www.ti.com/lit/ds/symlink/tmp102.pdf",
-        description="Temperature sensor, I2C, +-0.5 C, address 0x48 with ADD0 to GND (TI TMP102, SOT-563)",
-        width=10,
-        left=[("6", "SDA", "bidirectional"), ("1", "SCL", "input"), ("4", "ADD0", "input")],
-        right=[("5", "V+", "power_in"), ("3", "ALERT", "output"), ("2", "GND", "power_in")],
-    ),
-    dict(
         name="PHOTOMOS_1A",
         ref="K",
         footprint="Package_DIP:SMDIP-4_W9.53mm",
