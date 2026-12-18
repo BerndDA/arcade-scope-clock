@@ -45,7 +45,7 @@ Power: the Pico's 3.3 V through the I2C cable, a few mA; +5 V and −15 V from t
 - **Controller J3 → J1:** 4-wire Dupont cable, pin 1 to pin 1.
 - **J3 → tube board J5:** two wires, where J5's jumper sits today. In the case, the front switch's tube pole stays in series, so the switch is still the hard off. K1 is isolated from its LED, so it can sit in the + line. A switch in the ground line wouldn't work: the ribbon's ground would bridge it.
 
-- **Power board → J6:** three wires to the underside of the power board's J2: pin 1 +5 V → J6.1, pin 2 GND → J6.2, pin 5 −15 V → J6.3. Use 0.5 mm² wire: the SID board's current comes this way too. The circle generator's 5-pin cable stays as it is.
+- **Power board → J6:** on a power board 0.2, its new 3-pin output, pin for pin ([V0.2.md](../V0.2.md)). On the board as built, three wires to the underside of the power board's J2: pin 1 +5 V → J6.1, pin 2 GND → J6.2, pin 5 −15 V → J6.3. Use 0.5 mm² wire: the SID board's current comes this way too. The circle generator's 5-pin cable stays as it is.
 - **J7 → SID board J2:** two wires, pin for pin (1 +5 V, 2 GND), with the SID board's JP4 on 1–2. The SID board's own wires to the power board go away. The 6581 needs at least 4.75 V: keep both cables short (with Q2's ~30 mV, the I/O board and the wires take ~60–80 mV at full volume; measure at the SID board's J2).
 - **SID board RV1 → J5:** leave RV1 out and solder a 1×3 pin header into its holes. Three wires, twisted, pin for pin: 1 AUDIO, 2 VOL (the wiper), 3 GND. Check RV1's pin order on the SID board before the first power-on.
 
