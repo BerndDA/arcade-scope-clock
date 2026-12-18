@@ -20,6 +20,10 @@ The circuit as data, with every value and the reason for it: [tools/design.py](t
 | Deflection | Long-tailed pairs of PZTA42 (300 V), OPA1678 per axis | Gain 50 (X) and 33 (Y): about 60 × 55 mm picture. No trimmers: size and centre are calibrated in firmware |
 | Tube | J3 (cathode group), J4 (deflection group), JST XH 5 | Wires from the Duodecal socket on the tube, through the case's grommet |
 
+## Planned: brightness over I2C
+
+The clock sets the overall brightness over I2C (an isolator across the slot, a DAC at cathode potential, a current source), with RV1 kept as the hard maximum: [i2c-brightness.md](i2c-brightness.md). Not in `design.py` yet.
+
 ## Grid rail fix (rev 0.2)
 
 The first layout fed the grid rail G_NEG from N3 through a single 1M (~150 µA), while the blanking divider (2 × 100k in parallel from DRV) drew ~2.4 mA from it with the beam on. G_NEG then sat only ~15 V below the cathode instead of 120 V, so "beam off" never reached cut-off. Now, as on the DG7-74A board:
