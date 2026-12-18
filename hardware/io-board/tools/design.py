@@ -31,7 +31,21 @@ can sit in the + line (a low-side switch would be bridged by the ribbon's ground
   controller off or booting.
 - JP1, a solder jumper across K1's contact: closed, the tube board is always on (bring-up,
   or without the firmware for it).
-- IO1-IO3 come out on J4 for later (buttons, a fan), with GND and +3V3.
+- IO2 and IO3 come out on J4 for later (buttons, a fan), with GND and +3V3.
+
+SID board on/off: IO1 (SID_ON) switches the +5 V to J7 with a P-MOSFET (AO3401A, 60 mOhm
+at -4.5 V: ~30 mV at the SID board's 0.5 A). Muted with AMP_EN, the SID board still draws
+~0.25 A (the SID, its 12 V boost); off, nothing.
+- SID_ON high -> Q1 (2N7002) pulls Q2's gate down through R8 10k against R9 100k:
+  Vgs = -4.5 V, on. R7 100k holds SID_ON low after power-up: the SID board stays off until
+  the firmware switches it on (as the tube board). C17 100 nF gate-source with R8: the
+  turn-on takes ~1 ms, so the SID board's input caps don't pull the +5 V down.
+- JP2, a solder jumper across Q2: closed, the SID board is always powered (bring-up, or
+  without the firmware for it).
+- Only for the SID board's JP4 on 1-2 (its J2); on its own USB-C the switch has no effect.
+- Firmware order: on: SID_ON high, wait ~20 ms, then start the SID bus (PHI2, the 595s'
+  OE#). Off: AMP_EN low, stop PHI2, OE# high (the 595 outputs float, the board's pull-downs
+  hold them low), then SID_ON low. Never drive the 595 outputs into an unpowered SID.
 
 Light: VEML7700, looks up, so the board's top faces the room: it sits behind a small hole
 or window in the case. Temperature: TMP102 at the far end from K1 (which warms by a few
@@ -57,7 +71,7 @@ themselves, so this is the only volume the clock controls. Pot 0 only; pot 1's p
   +5 V. J6 (JST XH 3-pin) brings +5 V, GND and -15 V from the underside of the power
   board's J2 (pins 1, 2 and 5; the SID board takes its +5 V from the same pins); the
   circle generator's cable stays as it is, so the clock's main current doesn't pass this
-  board. J7 passes the +5 V on to the SID board's J2 (its JP4 on 1-2), so the power board
+  board. J7 passes the +5 V (switched by Q2, see below) on to the SID board's J2 (its JP4 on 1-2), so the power board
   needs only one tap for both boards: up to ~0.5 A (SID, its boost, the speaker amplifier)
   through J6 pin 1 and J7, on wide copper. The 6581 needs VCC >= 4.75 V: two more JST
   contacts and the wires drop ~30-50 mV at 0.5 A with 0.5 mm2 wire; keep the wires short.
@@ -102,7 +116,7 @@ FP_SJ2 = "Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm"
 
 GROUPS = [
     ("I2C from the controller's J3, and on", 4, 6, 40, 50),
-    ("PCA9536: tube board on/off (K1), spare I/O", 42, 6, 114, 50),
+    ("PCA9536: tube board on/off (K1), SID board on/off (Q2), spare I/O", 42, 6, 114, 50),
     ("Light, temperature, clock (CR2032 on the underside)", 4, 52, 114, 79),
     ("Volume: DS1882 in place of the SID board's RV1; +5 V and -15 V in, -5 V (79L05), I2C 3.3 <-> 5 V", 2, 80, 76, 108),
 ]
@@ -118,7 +132,7 @@ C("C1", "10uF", 30, 16, "+3V3", fp=FP_C0805)
 
 # ================================================================ I/O expander, tube board switch
 part("U1", "ScopeClock:PCA9536", "PCA9536", FP_MSOP8, 56, 20, {
-    "7": "SDA", "6": "SCL", "1": "TUBE_ON", "2": "IO1", "3": "IO2", "5": "IO3",
+    "7": "SDA", "6": "SCL", "1": "TUBE_ON", "2": "SID_ON", "3": "IO2", "5": "IO3",
     "8": "+3V3", "4": "GND"})
 C("C2", "100nF", 56, 10, "+3V3")
 R("R1", "100k", 70, 26, "TUBE_ON", "GND")
@@ -129,8 +143,8 @@ part("J3", "Connector_Generic:Conn_01x02", "To tube board J5 (15 V)", FP_JST2, 1
      {"1": "TUBE_SW_A", "2": "TUBE_SW_B"})
 part("JP1", "Jumper:SolderJumper_2_Open", "Tube always on", FP_SJ2, 96, 32,
      {"1": "TUBE_SW_A", "2": "TUBE_SW_B"})
-part("J4", "Connector_Generic:Conn_01x05", "Spare I/O", FP_HDR5, 64, 40,
-     {"1": "+3V3", "2": "IO1", "3": "IO2", "4": "IO3", "5": "GND"})
+part("J4", "Connector_Generic:Conn_01x04", "Spare I/O", FP_HDR4, 64, 40,
+     {"1": "+3V3", "2": "IO2", "3": "IO3", "4": "GND"})
 
 # ================================================================ light, temperature
 part("U2", "ScopeClock:VEML7700", "VEML7700", "ScopeClock:Vishay_VEML7700", 20, 64, {
@@ -174,7 +188,18 @@ part("J6", "Connector_Generic:Conn_01x03", "+5 V, -15 V from the power board", F
      {"1": "+5V", "2": "GND", "3": "-15V"})
 C("C16", "10uF", 66, 82, "+5V", fp=FP_C0805)
 part("J7", "Connector_Generic:Conn_01x02", "+5 V on to the SID board's J2", FP_JST2, 72, 82,
-     {"1": "+5V", "2": "GND"})
+     {"1": "+5V_SID", "2": "GND"})
+# SID board's +5 V on/off (PCA9536 IO1)
+R("R7", "100k", 70, 34, "SID_ON", "GND")
+part("Q1", "Transistor_FET:2N7002", "2N7002", "Package_TO_SOT_SMD:SOT-23", 78, 36,
+     {"1": "SID_ON", "2": "GND", "3": "SID_GN"})
+R("R8", "10k", 84, 32, "SID_GN", "SID_G")
+R("R9", "100k", 90, 26, "+5V", "SID_G")
+C("C17", "100nF", 94, 26, "+5V", "SID_G")
+part("Q2", "Transistor_FET:AO3401A", "AO3401A", "Package_TO_SOT_SMD:SOT-23", 98, 36,
+     {"1": "SID_G", "2": "+5V", "3": "+5V_SID"})
+part("JP2", "Jumper:SolderJumper_2_Open", "SID always on", FP_SJ2, 106, 40,
+     {"1": "+5V", "2": "+5V_SID"})
 for i in range(4):
     part(f"H{i + 1}", "Mechanical:MountingHole", "M3", "MountingHole:MountingHole_3.2mm_M3",
          84 + 5 * i, 100, {})
@@ -215,9 +240,11 @@ BY_REF = {
     'J1': ('', '2.54 mm pin header 1x04'),
     'J2': ('', '2.54 mm pin header 1x04'),
     'J3': ('', 'JST B2B-XH-A (LCSC C158012)'),
-    'J4': ('', '2.54 mm pin header 1x05 (only if used)'),
+    'J4': ('', '2.54 mm pin header 1x04 (only if used)'),
+    'Q1': ('C8545', '2N7002'),
+    'Q2': ('C15127', 'AO3401A'),
 }
-finish(jlc=JLC, by_ref=BY_REF, not_in_bom={"JP1"})
+finish(jlc=JLC, by_ref=BY_REF, not_in_bom={"JP1", "JP2"})
 
 # ---------------------------------------------------------------- order list (tools/order_list.py)
 ORDER_EXTRAS = [

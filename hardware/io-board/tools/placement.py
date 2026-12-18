@@ -10,7 +10,7 @@ top edge's half, so a hole or window in the case wall in front of it lines up wi
 board's centre line; the board stands off the wall on four M3 nylon standoffs.
 
   +--------------------------------------------------------------------+
-  | H1        U2 (light)  C3                                        H2 |
+  | H1        U2 (light)  C3          Q1 R8 R9 C17 Q2               H2 |
   |  J1   C1      C2                           J6 in   J7 SID  J3     | J3 -> tube board J5
   | (I2C      U1 PCA9536   R2   K1 (photo relay)        C16            |
   |  in)            R1                     JP1   J5 (to SID RV1)       |
@@ -27,7 +27,7 @@ NET_CLASSES = [
     ("Default", 0.2, 0.2, 0.6, 0.3),    # 0.2 mm for the VSSOP-8 and SOT-563 pitch
     ("Power", 0.8, 0.2, 0.6, 0.3),      # +5 V carries the SID board's ~0.5 A; the tube switch 0.5 A
 ]
-NETCLASS_PATTERNS = [("Power", n) for n in ("+3V3", "+5V", "-15V", "/TUBE_SW_A", "/TUBE_SW_B")]   # 15 V, 0.5 A
+NETCLASS_PATTERNS = [("Power", n) for n in ("+3V3", "+5V", "/+5V_SID", "-15V", "/TUBE_SW_A", "/TUBE_SW_B")]   # 15 V, 0.5 A
 # AUDIO, VOL: keep them away from SDA/SCL and from K1's tracks in the placement
 FULL_GND_PREFIXES = ("U", "J", "C")
 
@@ -45,6 +45,10 @@ PLACE = {
     "J3": (63.0, 13.0, 90, "F"),
     "J6": (44.5, 13.0, 90, "F"), "C16": (51.5, 18.0, 0, "F"),     # +5 V, -15 V from the power board
     "J7": (54.0, 13.0, 90, "F"),                                  # +5 V on to the SID board
+    # the SID board's switch: a strip along the top edge, Q2 next to J7, JP2 beside it
+    "Q1": (42.0, 6.5, 0, "F"), "R8": (46.0, 6.5, 0, "F"), "R9": (50.0, 6.5, 0, "F"),
+    "C17": (53.5, 6.5, 0, "F"), "Q2": (57.5, 7.0, 0, "F"), "JP2": (60.0, 18.5, 0, "F"),
+    "R7": (30.0, 18.5, 90, "F"),                                  # SID_ON pull-down, at U1
     "JP1": (40.0, 22.5, 0, "F"),
     "J4": (9.0, 34.5, 90, "F"),              # spare I/O, along the bottom edge (pin 1 left)
     # temperature, away from K1
