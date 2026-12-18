@@ -4,20 +4,20 @@ the placement picture before routing).
 Board coordinates in mm, origin at the top-left board corner, y down; rotation in
 degrees counter-clockwise (KiCad convention); side "F" (top) or "B" (bottom).
 
-64 x 36 mm, 2 layers, GND poured on both. No sensors on the board: it can sit anywhere in
+72 x 36 mm, 2 layers, GND poured on both. No sensors on the board: it can sit anywhere in
 the case, best near the power board and the SID board (short +5 V and audio cables).
 
-  +--------------------------------------------------------------+
-  | H1                   J3 tube   J6 in    J7 SID            H2 |
-  |  J1   C1                              C16      Q2 C17        |
-  | (I2C   C2 U1 PCA9536 R2   K1 (photo relay)  Q1 R8   R9       |
-  |  in)      R7    R1        JP1         JP2  C13               |
-  |  J2               R6 R4 R5  J5 (to SID RV1)   U7 79L05  J8   |
-  | (RTC)          C12 U6       U5 DS1882  C8 C9            (5 V |
-  | H3  J9 light  J10 temp  J4 spare      C10 C11            I2C)|
-  +--------------------------------------------------------------+
+  +-------------------------------------------------------------------+
+  | H1                   J3 tube   J6 in    J7 SID                 H2 |
+  |  J1   C1                              C16      Q2 C17             |
+  | (I2C   C2 U1 PCA9536 R2   K1 (photo relay)  Q1 R8   R9  J8 J11 J12|
+  |  in)      R7    R1        JP1         JP2  C13         (5 V I2C)  |
+  |  J2               R6 R4 R5  J5 (to SID RV1)   U7 79L05            |
+  | (RTC)          C12 U6       U5 DS1882  C8 C9                      |
+  | H3  J9 light  J10 temp  J4 spare      C10 C11                  H4 |
+  +-------------------------------------------------------------------+
 """
-BOARD_W = 64.0
+BOARD_W = 72.0
 BOARD_H = 36.0
 CORNER_R = 2.0
 
@@ -53,7 +53,9 @@ PLACE = {
     "U6": (38.0, 26.0, 0, "F"), "C12": (35.0, 26.0, 90, "F"),
     "R6": (35.0, 22.5, 0, "F"), "R4": (38.5, 22.5, 0, "F"), "R5": (41.5, 22.5, 90, "F"),
     "U7": (55.5, 22.5, 0, "F"), "C13": (51.5, 19.0, 0, "F"),
-    "J8": (61.0, 20.0, 0, "F"),              # I2C 5 V + 5 V for extensions (pin 1 at the top)
+    # I2C 5 V + 5 V for extensions on the right edge, side by side (pin 1 at the top);
+    # 3.5 mm apart, so Dupont housings fit next to each other
+    "J8": (62.0, 13.0, 0, "F"), "J11": (65.5, 13.0, 0, "F"), "J12": (69.0, 13.0, 0, "F"),
     # mounting holes
     "H1": (3.5, 3.5, 0, "F"), "H2": (BOARD_W - 3.5, 3.5, 0, "F"),
     "H3": (3.5, BOARD_H - 3.5, 0, "F"), "H4": (BOARD_W - 3.5, BOARD_H - 3.5, 0, "F"),

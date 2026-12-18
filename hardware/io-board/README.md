@@ -22,7 +22,7 @@ The speaker needs no switch here. The SID board already shuts its amplifier down
 | Volume | DS1882 (0x28), J5 (1×3) | Dual audio log pot, 45k, 63 steps of 1 dB plus mute, zero-crossing detection (a step waits for the signal's zero, at most 50 ms: no click). Pot 0 replaces the SID board's RV1, so no change to the SID board; pot 1 unused. The audio goes straight through, DC-coupled: the pot runs on +5 V and −5 V, so the SID board's audio, which swings around 0 V, fits |
 | SID board on/off | AO3401A P-MOSFET Q2, 2N7002 driver Q1 | Switches the +5 V to J7. SID_ON high: on (soft start, ~1 ms). R7 100k holds it low after power-up: the SID board stays off until the firmware switches it on. JP2 (solder jumper) closed: always on. Muted with AMP_EN the SID board still draws ~0.25 A; off, nothing. Only with the SID board's JP4 on 1–2 |
 | 5 V, −5 V | J6 (JST XH 3-pin), J7 (JST XH 2-pin), L79L05 | +5 V and −15 V from the power board; J7 passes the +5 V on to the SID board (up to ~0.5 A), so the power board needs one tap for both; −5 V from the 79L05 (linear: nothing switches on this board). The circle generator's power cable stays direct, so the clock's main current doesn't pass this board |
-| I2C 5 V for extensions | J8 (1×4: GND, +5V, SDA5, SCL5) | The PCA9306's 5 V side and the unswitched +5 V from J6: for 5 V parts (displays, older sensors) without a level shifter of their own. 3.3 V parts go on J2, J9, J10. For the current available, see below |
+| I2C 5 V for extensions | J8, J11, J12 (1×4: GND, +5V, SDA5, SCL5, all three the same) | The PCA9306's 5 V side and the unswitched +5 V from J6: for 5 V parts (displays, older sensors) without a level shifter of their own. 3.3 V parts go on J2, J9, J10. For the current available, see below |
 | I2C 3.3 ↔ 5 V | PCA9306 | The DS1882 needs 4 V for a logic high at 5 V; the bus is 3.3 V. Without the 5 V, the rest of the bus works on |
 
 Power: the Pico's 3.3 V through the I2C cable, a few mA; +5 V and −15 V from the power board on J6: a few mA for the volume part, plus the SID board's up to 0.5 A passed on through J7.
@@ -35,7 +35,7 @@ Power: the Pico's 3.3 V through the I2C cable, a few mA; +5 V and −15 V from t
 - **Temperature sensor on J10:** an AHT20 (0x38), SHT31 (0x44) or BME280 (0x76) breakout, inside the case, away from the power board and K1.
 - **Pull-ups:** most breakouts bring their own (4.7k or 10k). With three of them and the controller's 4.7k the bus is at about 1.5k: 2.2 mA at 3.3 V, within I2C's 3 mA. With more modules, remove the pull-ups from some.
 - **Power** for all of them from the Pico's 3.3 V: keep it to a few tens of mA.
-- **5 V parts:** J8 (GND, +5V, SDA5, SCL5), through the PCA9306, with 4.7k pull-ups to 5 V already on the board. It works only with J6 connected.
+- **5 V parts:** J8, J11, J12 (GND, +5V, SDA5, SCL5), one module each, through the PCA9306, with 4.7k pull-ups to 5 V already on the board (modules with their own pull-ups add to them: as on the 3.3 V side, keep the total above ~1.7k, 3 mA at 5 V). It works only with J6 connected.
 - **Current on +5 V:** whatever the power board's fuse leaves. With the eFuse of a power board 0.2 at ~2 A, about 0.7 A while the clock and the SID board are at their peak (≈ 1.2 A). With today's 1.1 A polyfuse, next to nothing while the SID plays loud. More current also costs voltage on the USB-C cable, and the 6581 needs at least 4.75 V: measure at the SID board's J2. Give heavy loads (fans, LED strips) their own supply.
 - **Addresses:** pick ones not in the table below.
 
@@ -77,7 +77,7 @@ Power: the Pico's 3.3 V through the I2C cable, a few mA; +5 V and −15 V from t
 Not decided yet. It needs:
 
 - a place on a wall or the floor (the light sensor is a breakout on a cable: it goes to a window of its own, about 5 mm);
-- standoff space behind it (the board is 64 × 36 mm; about 10 mm above it for headers and connectors);
+- standoff space behind it (the board is 72 × 36 mm; about 10 mm above it for headers and connectors);
 - cable reach to the controller's J3, the tube board's J5, the SID board's RV1 and the power board's J2.
 
 After that, add a stand-in in [../../case/](../../case/README.md).
