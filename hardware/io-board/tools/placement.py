@@ -4,22 +4,22 @@ the placement picture before routing).
 Board coordinates in mm, origin at the top-left board corner, y down; rotation in
 degrees counter-clockwise (KiCad convention); side "F" (top) or "B" (bottom).
 
-50 x 38 mm, 2 layers, GND poured on both. The RTC's CR2032 holder (Keystone 3034) sits on
+60 x 38 mm, 2 layers, GND poured on both. The RTC's CR2032 holder (Keystone 3034) sits on
 the underside, under the middle of the board. The light sensor U2 sits in the middle of the
 top edge's half, so a hole or window in the case wall in front of it lines up with the
 board's centre line; the board stands off the wall on four M3 nylon standoffs.
 
-  +------------------------------------------------+
-  | H1        U2 (light)  C3                    H2 |
-  |  J1   C1      C2                               |
-  | (I2C      U1 PCA9536   R2   K1 (photo relay)  J3 -> tube board J5
-  |  in)            R1                     JP1     |
-  |  J2      U3 TMP102 C4                          |
-  |   (I2C on)                C6                   |
-  | H3  J4 (spare I/O)  C5 U4 MCP7940N Y1       H4 |
-  +------------------------------------------------+   underside: BT1 (CR2032)
+  +----------------------------------------------------------+
+  | H1        U2 (light)  C3                              H2 |
+  |  J1   C1      C2                                         |
+  | (I2C      U1 PCA9536   R2   K1 (photo relay)     J3      | J3 -> tube board J5
+  |  in)            R1                     JP1   J5 (to SID RV1)
+  |  J2      U3 TMP102 C4                     C8  U5 MCP4561 |
+  |   (I2C on)                C6              R3  R4 R5 C9   |
+  | H3  J4 (spare I/O)  C5 U4 MCP7940N Y1                 H4 |
+  +----------------------------------------------------------+   underside: BT1 (CR2032)
 """
-BOARD_W = 50.0
+BOARD_W = 60.0
 BOARD_H = 38.0
 CORNER_R = 2.0
 
@@ -28,6 +28,7 @@ NET_CLASSES = [
     ("Power", 0.5, 0.2, 0.6, 0.3),
 ]
 NETCLASS_PATTERNS = [("Power", n) for n in ("+3V3", "/TUBE_SW_A", "/TUBE_SW_B")]   # 15 V, 0.5 A
+# AUDIO, POT_A, VOL: keep them away from SDA/SCL and from K1's tracks in the placement
 FULL_GND_PREFIXES = ("U", "J", "C")
 
 PLACE = {
@@ -41,7 +42,7 @@ PLACE = {
     "U1": (20.0, 15.0, 0, "F"), "C2": (16.0, 13.0, 90, "F"),
     "R1": (24.5, 18.0, 90, "F"), "R2": (27.0, 14.0, 0, "F"),
     "K1": (35.0, 15.0, 0, "F"),
-    "J3": (45.0, 15.0, 90, "F"),
+    "J3": (53.0, 13.0, 90, "F"),
     "JP1": (40.0, 22.5, 0, "F"),
     "J4": (9.0, 34.5, 90, "F"),              # spare I/O, along the bottom edge (pin 1 left)
     # temperature, away from K1
@@ -50,6 +51,11 @@ PLACE = {
     "C5": (27.5, 32.5, 90, "F"), "U4": (33.0, 32.5, 0, "F"),
     "Y1": (39.5, 32.5, 90, "F"), "C6": (39.5, 28.5, 0, "F"), "C7": (39.5, 36.5, 0, "F"),
     "BT1": (25.0, 17.0, 0, "B"),
+    # volume: J5 (pin 1 left) to the SID board's RV1, the pot and its bias
+    "J5": (48.0, 22.0, 90, "F"),
+    "U5": (51.0, 28.5, 0, "F"), "C10": (55.5, 27.0, 90, "F"),
+    "C8": (46.0, 28.5, 90, "F"), "R3": (46.0, 32.5, 90, "F"),
+    "R4": (49.5, 32.5, 0, "F"), "R5": (49.5, 35.0, 0, "F"), "C9": (53.0, 32.0, 0, "F"),
     # mounting holes
     "H1": (3.5, 3.5, 0, "F"), "H2": (BOARD_W - 3.5, 3.5, 0, "F"),
     "H3": (3.5, BOARD_H - 3.5, 0, "F"), "H4": (BOARD_W - 3.5, BOARD_H - 3.5, 0, "F"),

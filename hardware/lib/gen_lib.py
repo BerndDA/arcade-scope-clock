@@ -165,6 +165,18 @@ SYMBOLS = [
         right=[("8", "VCC", "power_in"), ("3", "VBAT", "power_in"), None,
                ("7", "MFP", "open_collector"), ("4", "VSS", "power_in")],
     ),
+    dict(
+        name="MCP4561",
+        ref="U",
+        footprint="Package_SO:MSOP-8_3x3mm_P0.65mm",
+        datasheet="https://ww1.microchip.com/downloads/en/DeviceDoc/22107B.pdf",
+        description="Digital potentiometer, I2C, 257 steps, non-volatile wiper (EEPROM), address "
+                    "0x2E with A0 to VSS; terminals within VSS..VDD (Microchip MCP4561, MSOP-8)",
+        width=10,
+        left=[("3", "SDA", "bidirectional"), ("2", "SCL", "input"), ("1", "HVC/A0", "input")],
+        right=[("7", "P0A", "passive"), ("6", "P0W", "passive"), ("5", "P0B", "passive"), None,
+               ("8", "VDD", "power_in"), ("4", "VSS", "power_in")],
+    ),
 ]
 
 

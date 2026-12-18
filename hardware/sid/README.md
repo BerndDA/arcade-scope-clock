@@ -18,7 +18,7 @@ The circuit as data, with every value and the reason for it: [tools/design.py](t
 | SID logic supply (VCC) | +5 V behind ferrite FB1 | 100 mA max |
 | Filter capacitors | 470 pF C0G; 22 nF more through JP2 and JP3 | Fit JP2 and JP3 for an 8580 |
 | Audio | 1 kΩ source resistor, 10 µF coupling | Line out on a 3.5 mm jack (J3), mono on both channels |
-| Speaker amplifier | PAM8302 class-D, about 1 W into 8 Ω | Speaker on J4; RV1 sets the maximum level |
+| Speaker amplifier | PAM8302 class-D, about 1 W into 8 Ω | Speaker on J4; RV1 sets the maximum level (or, with RV1 left out, the [I/O board](../io-board/README.md)'s digital pot through a header in its holes) |
 | Free GPIOs | J5 | GP0, GP1, GP9 and GP13 passed through: the ribbon covers the controller's whole J4, so they come out here |
 
 ## Connections
