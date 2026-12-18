@@ -166,16 +166,45 @@ SYMBOLS = [
                ("7", "MFP", "open_collector"), ("4", "VSS", "power_in")],
     ),
     dict(
-        name="MCP4561",
+        name="DS1882",
         ref="U",
-        footprint="Package_SO:MSOP-8_3x3mm_P0.65mm",
-        datasheet="https://ww1.microchip.com/downloads/en/DeviceDoc/22107B.pdf",
-        description="Digital potentiometer, I2C, 257 steps, non-volatile wiper (EEPROM), address "
-                    "0x2E with A0 to VSS; terminals within VSS..VDD (Microchip MCP4561, MSOP-8)",
+        footprint="Package_SO:SOIC-16_3.9x9.9mm_P1.27mm",
+        datasheet="https://www.analog.com/media/en/technical-documentation/data-sheets/DS1882.pdf",
+        description="Dual audio log potentiometer, I2C (0101 A2 A1 A0), 45k, 63 x 1 dB steps + mute, "
+                    "zero-crossing detection, NV or volatile. VDD 4.5-5.5 V (logic, VIH 0.8 VDD), "
+                    "VCC 4.5-7 V, V- -4.5 to -7 V; H/W/L within V-..VCC. VDD never above VCC "
+                    "(Maxim DS1882Z, SO-16)",
+        width=12,
+        left=[("13", "SDA", "bidirectional"), ("14", "SCL", "input"), ("12", "~{CE}", "input"), None,
+              ("5", "A0", "input"), ("3", "A1", "input"), ("2", "A2", "input")],
+        right=[("8", "H0", "passive"), ("6", "W0", "passive"), ("7", "L0", "passive"), None,
+               ("10", "H1", "passive"), ("11", "W1", "passive"), ("9", "L1", "passive"), None,
+               ("16", "VDD", "power_in"), ("15", "VCC", "power_in"), ("4", "V-", "power_in"),
+               ("1", "GND", "power_in")],
+    ),
+    dict(
+        name="PCA9306",
+        ref="U",
+        footprint="Package_SO:VSSOP-8_2.3x2mm_P0.5mm",
+        datasheet="https://www.ti.com/lit/ds/symlink/pca9306.pdf",
+        description="Dual bidirectional I2C level translator (TI PCA9306, DCU VSSOP-8): VREF1 = the "
+                    "low side's supply, EN and VREF2 tied, 200k to the high side's supply",
         width=10,
-        left=[("3", "SDA", "bidirectional"), ("2", "SCL", "input"), ("1", "HVC/A0", "input")],
-        right=[("7", "P0A", "passive"), ("6", "P0W", "passive"), ("5", "P0B", "passive"), None,
-               ("8", "VDD", "power_in"), ("4", "VSS", "power_in")],
+        left=[("2", "VREF1", "passive"), ("3", "SCL1", "bidirectional"), ("4", "SDA1", "bidirectional"),
+              None, ("1", "GND", "power_in")],
+        right=[("7", "VREF2", "passive"), ("8", "EN", "input"), ("6", "SCL2", "bidirectional"),
+               ("5", "SDA2", "bidirectional")],
+    ),
+    dict(
+        name="TPS60400",
+        ref="U",
+        footprint="Package_TO_SOT_SMD:SOT-23-5",
+        datasheet="https://www.ti.com/lit/ds/symlink/tps60400.pdf",
+        description="Unregulated charge-pump voltage inverter, VO = -VI, 60 mA, 1.6-5.5 V in "
+                    "(TI TPS60400, SOT-23-5)",
+        width=10,
+        left=[("2", "IN", "power_in"), None, ("5", "CFLY+", "passive"), ("3", "CFLY-", "passive")],
+        right=[("1", "OUT", "power_out"), None, None, ("4", "GND", "power_in")],
     ),
 ]
 

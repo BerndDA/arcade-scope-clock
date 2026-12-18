@@ -1008,80 +1008,268 @@
 		)
 		(embedded_fonts no)
 	)
-	(symbol "MCP4561"
+	(symbol "DS1882"
 		(pin_names (offset 1.016))
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(property "Reference" "U" (at -12.7 10.16 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Value" "MCP4561" (at -12.7 -10.16 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Footprint" "Package_SO:MSOP-8_3x3mm_P0.65mm"
+		(property "Reference" "U" (at -15.24 17.78 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Value" "DS1882" (at -15.24 -17.78 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Footprint" "Package_SO:SOIC-16_3.9x9.9mm_P1.27mm"
 			(at 0 0 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Datasheet" "https://ww1.microchip.com/downloads/en/DeviceDoc/22107B.pdf"
+		(property "Datasheet" "https://www.analog.com/media/en/technical-documentation/data-sheets/DS1882.pdf"
 			(at 0 0 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Description" "Digital potentiometer, I2C, 257 steps, non-volatile wiper (EEPROM), address 0x2E with A0 to VSS; terminals within VSS..VDD (Microchip MCP4561, MSOP-8)"
+		(property "Description" "Dual audio log potentiometer, I2C (0101 A2 A1 A0), 45k, 63 x 1 dB steps + mute, zero-crossing detection, NV or volatile. VDD 4.5-5.5 V (logic, VIH 0.8 VDD), VCC 4.5-7 V, V- -4.5 to -7 V; H/W/L within V-..VCC. VDD never above VCC (Maxim DS1882Z, SO-16)"
 			(at 0 0 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(symbol "MCP4561_0_1"
+		(symbol "DS1882_0_1"
 			(rectangle
-				(start -12.7 8.89)
-				(end 12.7 -8.89)
+				(start -15.24 16.51)
+				(end 15.24 -16.51)
 				(stroke (width 0.254) (type default))
 				(fill (type background))
 			)
 		)
-		(symbol "MCP4561_1_1"
+		(symbol "DS1882_1_1"
 			(pin bidirectional line
-				(at -15.24 6.35 0)
+				(at -17.78 13.97 0)
 				(length 2.54)
 				(name "SDA" (effects (font (size 1.27 1.27))))
+				(number "13" (effects (font (size 1.27 1.27))))
+			)
+			(pin input line
+				(at -17.78 11.43 0)
+				(length 2.54)
+				(name "SCL" (effects (font (size 1.27 1.27))))
+				(number "14" (effects (font (size 1.27 1.27))))
+			)
+			(pin input line
+				(at -17.78 8.89 0)
+				(length 2.54)
+				(name "~{CE}" (effects (font (size 1.27 1.27))))
+				(number "12" (effects (font (size 1.27 1.27))))
+			)
+			(pin input line
+				(at -17.78 3.81 0)
+				(length 2.54)
+				(name "A0" (effects (font (size 1.27 1.27))))
+				(number "5" (effects (font (size 1.27 1.27))))
+			)
+			(pin input line
+				(at -17.78 1.27 0)
+				(length 2.54)
+				(name "A1" (effects (font (size 1.27 1.27))))
 				(number "3" (effects (font (size 1.27 1.27))))
 			)
 			(pin input line
-				(at -15.24 3.81 0)
+				(at -17.78 -1.27 0)
 				(length 2.54)
-				(name "SCL" (effects (font (size 1.27 1.27))))
+				(name "A2" (effects (font (size 1.27 1.27))))
 				(number "2" (effects (font (size 1.27 1.27))))
 			)
-			(pin input line
-				(at -15.24 1.27 0)
+			(pin passive line
+				(at 17.78 13.97 180)
 				(length 2.54)
-				(name "HVC/A0" (effects (font (size 1.27 1.27))))
-				(number "1" (effects (font (size 1.27 1.27))))
+				(name "H0" (effects (font (size 1.27 1.27))))
+				(number "8" (effects (font (size 1.27 1.27))))
 			)
 			(pin passive line
-				(at 15.24 6.35 180)
+				(at 17.78 11.43 180)
 				(length 2.54)
-				(name "P0A" (effects (font (size 1.27 1.27))))
-				(number "7" (effects (font (size 1.27 1.27))))
-			)
-			(pin passive line
-				(at 15.24 3.81 180)
-				(length 2.54)
-				(name "P0W" (effects (font (size 1.27 1.27))))
+				(name "W0" (effects (font (size 1.27 1.27))))
 				(number "6" (effects (font (size 1.27 1.27))))
 			)
 			(pin passive line
-				(at 15.24 1.27 180)
+				(at 17.78 8.89 180)
 				(length 2.54)
-				(name "P0B" (effects (font (size 1.27 1.27))))
+				(name "L0" (effects (font (size 1.27 1.27))))
+				(number "7" (effects (font (size 1.27 1.27))))
+			)
+			(pin passive line
+				(at 17.78 3.81 180)
+				(length 2.54)
+				(name "H1" (effects (font (size 1.27 1.27))))
+				(number "10" (effects (font (size 1.27 1.27))))
+			)
+			(pin passive line
+				(at 17.78 1.27 180)
+				(length 2.54)
+				(name "W1" (effects (font (size 1.27 1.27))))
+				(number "11" (effects (font (size 1.27 1.27))))
+			)
+			(pin passive line
+				(at 17.78 -1.27 180)
+				(length 2.54)
+				(name "L1" (effects (font (size 1.27 1.27))))
+				(number "9" (effects (font (size 1.27 1.27))))
+			)
+			(pin power_in line
+				(at 17.78 -6.35 180)
+				(length 2.54)
+				(name "VDD" (effects (font (size 1.27 1.27))))
+				(number "16" (effects (font (size 1.27 1.27))))
+			)
+			(pin power_in line
+				(at 17.78 -8.89 180)
+				(length 2.54)
+				(name "VCC" (effects (font (size 1.27 1.27))))
+				(number "15" (effects (font (size 1.27 1.27))))
+			)
+			(pin power_in line
+				(at 17.78 -11.43 180)
+				(length 2.54)
+				(name "V-" (effects (font (size 1.27 1.27))))
+				(number "4" (effects (font (size 1.27 1.27))))
+			)
+			(pin power_in line
+				(at 17.78 -13.97 180)
+				(length 2.54)
+				(name "GND" (effects (font (size 1.27 1.27))))
+				(number "1" (effects (font (size 1.27 1.27))))
+			)
+		)
+		(embedded_fonts no)
+	)
+	(symbol "PCA9306"
+		(pin_names (offset 1.016))
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(property "Reference" "U" (at -12.7 8.89 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Value" "PCA9306" (at -12.7 -8.89 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Footprint" "Package_SO:VSSOP-8_2.3x2mm_P0.5mm"
+			(at 0 0 0)
+			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
+		)
+		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/pca9306.pdf"
+			(at 0 0 0)
+			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
+		)
+		(property "Description" "Dual bidirectional I2C level translator (TI PCA9306, DCU VSSOP-8): VREF1 = the low side's supply, EN and VREF2 tied, 200k to the high side's supply"
+			(at 0 0 0)
+			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
+		)
+		(symbol "PCA9306_0_1"
+			(rectangle
+				(start -12.7 7.62)
+				(end 12.7 -7.62)
+				(stroke (width 0.254) (type default))
+				(fill (type background))
+			)
+		)
+		(symbol "PCA9306_1_1"
+			(pin passive line
+				(at -15.24 5.08 0)
+				(length 2.54)
+				(name "VREF1" (effects (font (size 1.27 1.27))))
+				(number "2" (effects (font (size 1.27 1.27))))
+			)
+			(pin bidirectional line
+				(at -15.24 2.54 0)
+				(length 2.54)
+				(name "SCL1" (effects (font (size 1.27 1.27))))
+				(number "3" (effects (font (size 1.27 1.27))))
+			)
+			(pin bidirectional line
+				(at -15.24 0 0)
+				(length 2.54)
+				(name "SDA1" (effects (font (size 1.27 1.27))))
+				(number "4" (effects (font (size 1.27 1.27))))
+			)
+			(pin power_in line
+				(at -15.24 -5.08 0)
+				(length 2.54)
+				(name "GND" (effects (font (size 1.27 1.27))))
+				(number "1" (effects (font (size 1.27 1.27))))
+			)
+			(pin passive line
+				(at 15.24 5.08 180)
+				(length 2.54)
+				(name "VREF2" (effects (font (size 1.27 1.27))))
+				(number "7" (effects (font (size 1.27 1.27))))
+			)
+			(pin input line
+				(at 15.24 2.54 180)
+				(length 2.54)
+				(name "EN" (effects (font (size 1.27 1.27))))
+				(number "8" (effects (font (size 1.27 1.27))))
+			)
+			(pin bidirectional line
+				(at 15.24 0 180)
+				(length 2.54)
+				(name "SCL2" (effects (font (size 1.27 1.27))))
+				(number "6" (effects (font (size 1.27 1.27))))
+			)
+			(pin bidirectional line
+				(at 15.24 -2.54 180)
+				(length 2.54)
+				(name "SDA2" (effects (font (size 1.27 1.27))))
 				(number "5" (effects (font (size 1.27 1.27))))
+			)
+		)
+		(embedded_fonts no)
+	)
+	(symbol "TPS60400"
+		(pin_names (offset 1.016))
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(property "Reference" "U" (at -12.7 7.62 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Value" "TPS60400" (at -12.7 -7.62 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-5"
+			(at 0 0 0)
+			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
+		)
+		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/tps60400.pdf"
+			(at 0 0 0)
+			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
+		)
+		(property "Description" "Unregulated charge-pump voltage inverter, VO = -VI, 60 mA, 1.6-5.5 V in (TI TPS60400, SOT-23-5)"
+			(at 0 0 0)
+			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
+		)
+		(symbol "TPS60400_0_1"
+			(rectangle
+				(start -12.7 6.35)
+				(end 12.7 -6.35)
+				(stroke (width 0.254) (type default))
+				(fill (type background))
+			)
+		)
+		(symbol "TPS60400_1_1"
+			(pin power_in line
+				(at -15.24 3.81 0)
+				(length 2.54)
+				(name "IN" (effects (font (size 1.27 1.27))))
+				(number "2" (effects (font (size 1.27 1.27))))
+			)
+			(pin passive line
+				(at -15.24 -1.27 0)
+				(length 2.54)
+				(name "CFLY+" (effects (font (size 1.27 1.27))))
+				(number "5" (effects (font (size 1.27 1.27))))
+			)
+			(pin passive line
+				(at -15.24 -3.81 0)
+				(length 2.54)
+				(name "CFLY-" (effects (font (size 1.27 1.27))))
+				(number "3" (effects (font (size 1.27 1.27))))
+			)
+			(pin power_out line
+				(at 15.24 3.81 180)
+				(length 2.54)
+				(name "OUT" (effects (font (size 1.27 1.27))))
+				(number "1" (effects (font (size 1.27 1.27))))
 			)
 			(pin power_in line
 				(at 15.24 -3.81 180)
 				(length 2.54)
-				(name "VDD" (effects (font (size 1.27 1.27))))
-				(number "8" (effects (font (size 1.27 1.27))))
-			)
-			(pin power_in line
-				(at 15.24 -6.35 180)
-				(length 2.54)
-				(name "VSS" (effects (font (size 1.27 1.27))))
+				(name "GND" (effects (font (size 1.27 1.27))))
 				(number "4" (effects (font (size 1.27 1.27))))
 			)
 		)

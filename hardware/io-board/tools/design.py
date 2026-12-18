@@ -1,5 +1,5 @@
 """The arcade scope clock I/O board as data: every part, its pin -> net map and its place on
-the A4 sheet. hardware/tools/gen_schematic.py turns this into io-board.kicad_sch.
+the A3 sheet. hardware/tools/gen_schematic.py turns this into io-board.kicad_sch.
 
 A small board on the controller's I2C header (J3), so nothing on the built controller
 changes. It does three things:
@@ -14,7 +14,7 @@ shuts its PAM8302 down; muting it for the line out is a firmware setting.
 I2C (the controller's I2C1, GP14 SDA / GP15 SCL; its R5/R6 4.7k pull-ups are the bus's only
 ones, so none here). Addresses, none taken twice:
   0x10 VEML7700 light, 0x41 PCA9536 I/O, 0x48 TMP102 temperature, 0x6F MCP7940N clock,
-  0x2E MCP4561 volume,
+  0x28 DS1882 volume,
   0x60 MCP4725 (planned on the tube board, hardware/tube-board/i2c-brightness.md).
 J1 takes the bus in, J2 passes it on unchanged (later the tube board's brightness). Both have the controller J3's pin order: 1 GND, 2 +3V3, 3 SDA, 4 SCL.
 Power: the Pico's 3.3 V through the cable, a few mA (K1's LED 5 mA at most).
@@ -47,21 +47,33 @@ temperature is steady. It switches to the cell by itself once the firmware has s
 (register 0x03, bit 3): it must, or the time is lost. Backup current about 1 uA: a CR2032
 (220 mAh) lasts longer than its shelf life. MFP (open drain) unused.
 
-Volume: MCP4561 (10k, 257 steps, its wiper kept in EEPROM, so the volume holds without
-the controller) replaces the SID board's RV1, so the SID board doesn't change: leave RV1
-out and solder a 1x3 pin header into its holes; a 3-wire cable (twisted) goes to J5, pin
-for pin (1 AUDIO, 2 VOL = the wiper, 3 GND). The SID tunes set the SID's own master volume
-($D418) themselves, so this is the only volume the clock controls.
-- AUDIO on the SID board is AC-coupled and sits at 0 V, swinging both ways; the pot's
-  terminals must stay within 0..3.3 V. So C8 couples it again, and the pot's B end sits at
-  VBIAS = 1.65 V (R4/R5 10k from +3V3, C9 10 uF: the AC ground). The SID board's C21 blocks
-  the wiper's 1.65 V DC from the amplifier, C8 keeps it off the line out.
-- Headroom: +-1.65 V peak (3.3 V p-p) at the pot. R3 (0R) is a place for an attenuator: with
-  10k there the pot sees half the signal, if a loud tune clips (the wiper then gives at most
-  half, -6 dB; the PAM8302 still has gain 2.6 for it).
-- The load on AUDIO stays about 10k, as with RV1. High-pass C8 / 10k: 1.6 Hz.
-- No zero-crossing detection: a volume step can click softly. Steps are rare (menu); the
-  firmware moves the wiper in small steps, or mutes with AMP_EN around a large one.
+Volume: DS1882 (Maxim, dual audio log pot, 45k, 63 steps of 1 dB plus mute, zero-crossing
+detection) replaces the SID board's RV1, so the SID board doesn't change: leave RV1 out and
+solder a 1x3 pin header into its holes; a 3-wire cable (twisted) goes to J5, pin for pin
+(1 AUDIO, 2 VOL = the wiper, 3 GND). The SID tunes set the SID's own master volume ($D418)
+themselves, so this is the only volume the clock controls. Pot 0 only; pot 1's pins to GND.
+- Supplies (datasheet): VDD (logic) 4.5-5.5 V, VCC (pots) 4.5-7 V, V- -4.5 to -7 V, the pot
+  pins anywhere within V-..VCC. VDD must never exceed VCC, VCC first: both from the same
+  +5 V, from the power board on J6 (two wires, as the SID board's J2). V- from a TPS60400
+  charge pump (-5 V, ~250 kHz, far above audio), filtered by R3 100R + C11 10 uF; the
+  DS1882 takes about 10 uA from it, so the filter drops nothing.
+- So the audio goes straight through, DC-coupled: AUDIO (0 V DC, the SID board's R11
+  holds it) to H0, L0 to GND, the wiper W0 to VOL. No coupling cap, no bias, and the
+  zero-crossing detector sees the signal against GND as it should: a wiper move waits
+  until H0 = L0 (at most 50 ms), so no click.
+- The load on AUDIO: 45k (RV1 was 10k), with the SID board's R11 100k about 31k: fine for
+  its C20 10 uF. The wiper drives the SID board's R13 47k; in mid positions the pot's own
+  source resistance (up to ~11k) takes up to ~2 dB more off: still monotonic, the firmware's
+  table can take it up.
+- I2C: VIH is 0.8 x VDD = 4 V, more than the 3.3 V bus gives: a PCA9306 translates (VREF1
+  = +3V3, VREF2 = EN through 200k from +5V, 4.7k pull-ups to +5V on the DS1882's side). The
+  3.3 V side keeps the controller's 4.7k pull-ups. With the 5 V off, the PCA9306 isolates
+  the DS1882's side, so the rest of the bus works on.
+- Address 0101 A2 A1 A0, all to GND: 0x28. CE (active low) to GND.
+- Configuration register (EEPROM, factory 0x87): the firmware writes 0x86 once: volatile
+  wipers (mute at power-up: no pop, no EEPROM wear; the volume lives in the clock's
+  settings), zero-crossing on, 63 positions + mute. Wiper: 0x00 | position (0 = 0 dB,
+  62 = -62 dB, 63 = mute).
 """
 from parts import *
 
@@ -71,7 +83,7 @@ PAPER = "A3"
 COMMENTS = ["On the controller's I2C: tube board on/off, light, temperature",
             "Values and decisions: hardware/io-board/tools/design.py"]
 
-POWER_NETS = {"GND", "+3V3"}
+POWER_NETS = {"GND", "+3V3", "+5V"}
 
 FP_HDR4 = "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"
 FP_HDR5 = "Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical"
@@ -83,7 +95,7 @@ GROUPS = [
     ("I2C from the controller's J3, and on", 4, 6, 40, 50),
     ("PCA9536: tube board on/off (K1), spare I/O", 42, 6, 114, 50),
     ("Light, temperature, clock (CR2032 on the underside)", 4, 52, 114, 79),
-    ("Volume: digital pot in place of the SID board's RV1", 2, 80, 64, 96),
+    ("Volume: DS1882 in place of the SID board's RV1; +5 V in, -5 V pump, I2C 3.3 <-> 5 V", 2, 80, 76, 108),
 ]
 NOTES = [("No pull-ups here: the controller's 4.7k are the bus's", 6, 48),
          ("TUBE_ON low after power-up: tube board off. JP1 closed: always on", 44, 48)]
@@ -127,22 +139,37 @@ C("C6", "12pF C0G", 80, 72, "X1")
 C("C7", "12pF C0G", 88, 72, "X2")
 part("BT1", "Device:Battery_Cell", "CR2032", "Battery:BatteryHolder_Keystone_3034_1x20mm", 106, 68,
      {"1": "VBAT", "2": "GND"})
-# volume: digital pot in place of the SID board's RV1
+# volume: DS1882 in place of the SID board's RV1, its 5 V, -5 V and the I2C level shifter
 part("J5", "Connector_Generic:Conn_01x03", "To SID board RV1 (1 AUDIO 2 VOL 3 GND)",
      "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical", 4, 86,
      {"1": "AUDIO", "2": "VOL", "3": "GND"})
-R("R3", "0", 14, 84, "AUDIO", "AUD_R")
-part("C8", "Device:C", "10uF", FP_C0805, 20, 84, {"1": "AUD_R", "2": "POT_A"}, rot=90)
-part("U5", "ScopeClock:MCP4561", "MCP4561-103", FP_MSOP8, 34, 88, {
-    "3": "SDA", "2": "SCL", "1": "GND", "7": "POT_A", "6": "VOL", "5": "VBIAS",
-    "8": "+3V3", "4": "GND"})
-C("C10", "100nF", 44, 84, "+3V3")
-R("R4", "10k", 50, 86, "+3V3", "VBIAS")
-R("R5", "10k", 50, 92, "VBIAS", "GND")
-C("C9", "10uF", 56, 90, "VBIAS", fp=FP_C0805)
+part("U5", "ScopeClock:DS1882", "DS1882Z-050", "Package_SO:SOIC-16_3.9x9.9mm_P1.27mm", 30, 90, {
+    "13": "SDA5", "14": "SCL5", "12": "GND", "5": "GND", "3": "GND", "2": "GND",
+    "8": "AUDIO", "6": "VOL", "7": "GND", "10": "GND", "11": "GND", "9": "GND",
+    "16": "+5V", "15": "+5V", "4": "VNEG", "1": "GND"})
+C("C8", "100nF", 42, 84, "+5V")          # VDD
+C("C9", "100nF", 46, 84, "+5V")          # VCC
+C("C10", "100nF", 42, 96, "VNEG")
+part("U6", "ScopeClock:PCA9306", "PCA9306", "Package_SO:VSSOP-8_2.3x2mm_P0.5mm", 12, 100, {
+    "2": "+3V3", "3": "SCL", "4": "SDA", "1": "GND", "7": "VREF2", "8": "VREF2",
+    "6": "SCL5", "5": "SDA5"})
+R("R6", "200k", 22, 98, "+5V", "VREF2")
+C("C12", "100nF", 22, 104, "VREF2")
+R("R4", "4.7k", 26, 98, "+5V", "SDA5")
+R("R5", "4.7k", 30, 98, "+5V", "SCL5")
+part("U7", "ScopeClock:TPS60400", "TPS60400", "Package_TO_SOT_SMD:SOT-23-5", 56, 92, {
+    "2": "+5V", "5": "CP_P", "3": "CP_N", "1": "VNEG_RAW", "4": "GND"})
+C("C13", "1uF", 52, 100, "CP_P", "CP_N")
+C("C14", "1uF", 50, 88, "+5V")
+C("C15", "1uF", 62, 96, "VNEG_RAW")
+R("R3", "100", 66, 90, "VNEG_RAW", "VNEG")
+C("C11", "10uF", 70, 94, "VNEG", fp=FP_C0805)
+part("J6", "Connector_Generic:Conn_01x02", "+5 V from the power board", FP_JST2, 60, 82,
+     {"1": "+5V", "2": "GND"})
+C("C16", "10uF", 66, 82, "+5V", fp=FP_C0805)
 for i in range(4):
     part(f"H{i + 1}", "Mechanical:MountingHole", "M3", "MountingHole:MountingHole_3.2mm_M3",
-         80 + 5 * i, 88, {})
+         84 + 5 * i, 100, {})
 
 PWR_FLAGS = {
     "GND": (8 * G, 46 * G),
@@ -159,8 +186,10 @@ JLC = {
     ('100nF', FP_C0603): ('C14663', 'CC0603KRX7R9BB104'),
     ('10uF', FP_C0805): ('C15850', 'CL21A106KAYNNNE'),
     ('12pF C0G', FP_C0603): ('C38523', '0603CG120J500NT'),
-    ('10k', FP_R0603): ('C25804', '0603WAF1002T5E'),
-    ('0', FP_R0603): ('C21189', '0603WAF0000T5E'),
+    ('4.7k', FP_R0603): ('C23162', '0603WAF4701T5E'),
+    ('200k', FP_R0603): ('C25811', '0603WAF2003T5E'),
+    ('100', FP_R0603): ('C22775', '0603WAF1000T5E'),
+    ('1uF', FP_C0603): ('C15849', 'CL10A105KB8NNNC'),
 }
 BY_REF = {
     'U1': ('C2649389', 'PCA9536DGKR'),
@@ -169,7 +198,10 @@ BY_REF = {
     'K1': ('C2152214', 'TLP241A(TP1,F)'),
     'U4': ('', 'Microchip MCP7940N-I/SN (not in JLC\'s stock when checked: hand-fitted, or global sourcing)'),
     'Y1': ('C2848222', 'FC31M2-32.768-N09LLDT'),
-    'U5': ('C636123', 'MCP4561-103E/MS'),
+    'U5': ('C7458313', 'DS1882Z-050+ (only a few in JLC\'s stock when checked)'),
+    'U6': ('C33196', 'PCA9306DCUR'),
+    'U7': ('', 'TI TPS60400DBVR (check the LCSC number at upload)'),
+    'J6': ('', 'JST B2B-XH-A (LCSC C158012)'),
     'J5': ('', '2.54 mm pin header 1x03'),
     'BT1': ('', 'Keystone 3034, CR2032 holder, SMD, underside (hand-fitted)'),
     'J1': ('', '2.54 mm pin header 1x04'),
@@ -190,4 +222,5 @@ ORDER_EXTRAS = [
     (1, "CR2032 lithium cell", "", "BT1, the clock's backup"),
     (1, "2.54 mm pin header 1x03", "", "In the SID board's RV1 holes, instead of the trimmer"),
     (1, "Dupont cable, 3 wires, female-female, twisted, ~30 cm", "", "SID board RV1 to J5"),
+    (1, "JST XH housing, 2-pin, 2 contacts, red and black wire", "JST XHP-2", "+5 V from the power board to J6"),
 ]
