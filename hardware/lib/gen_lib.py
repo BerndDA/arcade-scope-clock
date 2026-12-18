@@ -152,6 +152,19 @@ SYMBOLS = [
         left=[("1", "A", "passive"), None, ("2", "K", "passive")],
         right=[("4", "D", "passive"), None, ("3", "D", "passive")],
     ),
+    dict(
+        name="MCP7940N",
+        ref="U",
+        footprint="Package_SO:SOIC-8_3.9x4.9mm_P1.27mm",
+        datasheet="https://ww1.microchip.com/downloads/en/DeviceDoc/MCP7940N-Battery-Backed-I2C-RTCC-with-SRAM-20005010H.pdf",
+        description="I2C real-time clock, address 0x6F, battery switch-over (set VBATEN), digital "
+                    "trim, 64 bytes SRAM; 32.768 kHz crystal on X1/X2 (Microchip MCP7940N, SOIC-8)",
+        width=10,
+        left=[("5", "SDA", "bidirectional"), ("6", "SCL", "input"), None,
+              ("1", "X1", "input"), ("2", "X2", "output")],
+        right=[("8", "VCC", "power_in"), ("3", "VBAT", "power_in"), None,
+               ("7", "MFP", "open_collector"), ("4", "VSS", "power_in")],
+    ),
 ]
 
 
