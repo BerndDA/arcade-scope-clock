@@ -1,0 +1,58 @@
+"""Board outline and part placement for io-board.kicad_pcb (a first draft: check it in
+the placement picture before routing).
+
+Board coordinates in mm, origin at the top-left board corner, y down; rotation in
+degrees counter-clockwise (KiCad convention); side "F" (top) or "B" (bottom).
+
+50 x 32 mm, 2 layers, GND poured on both. The light sensor U2 sits in the middle of the
+top edge's half, so a hole or window in the case wall in front of it lines up with the
+board's centre line; the board stands off the wall on four M3 nylon standoffs.
+
+  +------------------------------------------------+
+  | H1        U2 (light)  C3                    H2 |
+  |  J1   C1      C2                               |
+  | (I2C      U1 PCA9536   R2   K1 (photo relay)  J3 -> tube board J5
+  |  in)            R1                     JP1     |
+  |  J2      U3 TMP102 C4      J4 (spare I/O)      |
+  | H3 (I2C on)                                 H4 |
+  +------------------------------------------------+
+"""
+BOARD_W = 50.0
+BOARD_H = 32.0
+CORNER_R = 2.0
+
+NET_CLASSES = [
+    ("Default", 0.2, 0.2, 0.6, 0.3),    # 0.2 mm for the VSSOP-8 and SOT-563 pitch
+    ("Power", 0.5, 0.2, 0.6, 0.3),
+]
+NETCLASS_PATTERNS = [("Power", n) for n in ("+3V3", "/TUBE_SW_A", "/TUBE_SW_B")]   # 15 V, 0.5 A
+FULL_GND_PREFIXES = ("U", "J", "C")
+
+PLACE = {
+    # I2C in and on, left edge, pin 1 at the top
+    "J1": (8.0, 6.0, 0, "F"),
+    "J2": (8.0, 19.0, 0, "F"),
+    "C1": (12.5, 9.0, 90, "F"),
+    # light sensor in the middle of the board's top half (the window), its cap beside it
+    "U2": (25.0, 6.5, 0, "F"), "C3": (31.0, 6.5, 90, "F"),
+    # I/O expander and the tube board's switch
+    "U1": (20.0, 15.0, 0, "F"), "C2": (16.0, 13.0, 90, "F"),
+    "R1": (24.5, 18.0, 90, "F"), "R2": (27.0, 14.0, 0, "F"),
+    "K1": (35.0, 15.0, 0, "F"),
+    "J3": (45.0, 15.0, 90, "F"),
+    "JP1": (40.0, 22.5, 0, "F"),
+    "J4": (23.0, 28.0, 90, "F"),             # spare I/O, along the bottom edge
+    # temperature, away from K1
+    "U3": (16.0, 24.0, 0, "F"), "C4": (12.5, 24.0, 90, "F"),
+    # mounting holes
+    "H1": (3.5, 3.5, 0, "F"), "H2": (BOARD_W - 3.5, 3.5, 0, "F"),
+    "H3": (3.5, BOARD_H - 3.5, 0, "F"), "H4": (BOARD_W - 3.5, BOARD_H - 3.5, 0, "F"),
+}
+
+NET_COLORS = [
+    ("TUBE_SW_A", "#d7301f", "15 V to the tube board"), ("TUBE_SW_B", "#d7301f", "15 V to the tube board"),
+    ("SDA", "#2c7bb6", "I2C"), ("SCL", "#2c7bb6", "I2C"),
+]
+
+LABEL = (40.0, 29.0, 1.2)
+TITLE_AT = (36.0, 29.0)

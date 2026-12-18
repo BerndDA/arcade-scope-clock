@@ -107,6 +107,51 @@ SYMBOLS = [
                ("24", "POTX", "passive"), ("23", "POTY", "passive"),
                None, None, None, None, None, ("14", "GND", "power_in")],
     ),
+    dict(
+        name="PCA9536",
+        ref="U",
+        footprint="Package_SO:MSOP-8_3x3mm_P0.65mm",
+        datasheet="https://www.ti.com/lit/ds/symlink/pca9536.pdf",
+        description="4-bit I2C I/O expander, address 0x41, push-pull outputs; the pins are inputs "
+                    "after power-up (TI PCA9536DGKR, VSSOP-8)",
+        width=10,
+        left=[("7", "SDA", "bidirectional"), ("6", "SCL", "input")],
+        right=[("1", "IO0", "bidirectional"), ("2", "IO1", "bidirectional"),
+               ("3", "IO2", "bidirectional"), ("5", "IO3", "bidirectional"), None,
+               ("8", "VCC", "power_in"), ("4", "GND", "power_in")],
+    ),
+    dict(
+        name="VEML7700",
+        ref="U",
+        footprint="ScopeClock:Vishay_VEML7700",
+        datasheet="https://www.vishay.com/docs/84286/veml7700.pdf",
+        description="Ambient light sensor, I2C address 0x10, 0-120 klx, 16 bit, 2.5-3.6 V "
+                    "(Vishay VEML7700, 6.8 x 2.35 x 3.0 mm, looks up)",
+        width=10,
+        left=[("4", "SDA", "bidirectional"), ("1", "SCL", "input")],
+        right=[("2", "VDD", "power_in"), ("3", "GND", "power_in")],
+    ),
+    dict(
+        name="TMP102",
+        ref="U",
+        footprint="Package_TO_SOT_SMD:SOT-563",
+        datasheet="https://www.ti.com/lit/ds/symlink/tmp102.pdf",
+        description="Temperature sensor, I2C, +-0.5 C, address 0x48 with ADD0 to GND (TI TMP102, SOT-563)",
+        width=10,
+        left=[("6", "SDA", "bidirectional"), ("1", "SCL", "input"), ("4", "ADD0", "input")],
+        right=[("5", "V+", "power_in"), ("3", "ALERT", "output"), ("2", "GND", "power_in")],
+    ),
+    dict(
+        name="PHOTOMOS_1A",
+        ref="K",
+        footprint="Package_DIP:SMDIP-4_W9.53mm",
+        datasheet="https://toshiba.semicon-storage.com/info/TLP241A_datasheet_en.pdf",
+        description="Photo relay, one normally open MOSFET contact (AC/DC), DIP-4: 1 LED anode, "
+                    "2 LED cathode, 3 and 4 the contact (Toshiba TLP241A: 40 V, 2 A, 0.15 ohm)",
+        width=10,
+        left=[("1", "A", "passive"), None, ("2", "K", "passive")],
+        right=[("4", "D", "passive"), None, ("3", "D", "passive")],
+    ),
 ]
 
 
