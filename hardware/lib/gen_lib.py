@@ -124,6 +124,60 @@ SYMBOLS = [
                ("24", "POTX", "passive"), ("23", "POTY", "passive"),
                None, None, None, None, None, ("14", "GND", "power_in")],
     ),
+    dict(
+        name="PCA9536",
+        ref="U",
+        footprint="Package_SO:MSOP-8_3x3mm_P0.65mm",
+        datasheet="https://www.ti.com/lit/ds/symlink/pca9536.pdf",
+        description="4-bit I2C I/O expander, address 0x41, push-pull outputs; the pins are inputs "
+                    "after power-up (TI PCA9536DGKR, VSSOP-8)",
+        width=10,
+        left=[("7", "SDA", "bidirectional"), ("6", "SCL", "input")],
+        right=[("1", "IO0", "bidirectional"), ("2", "IO1", "bidirectional"),
+               ("3", "IO2", "bidirectional"), ("5", "IO3", "bidirectional"), None,
+               ("8", "VCC", "power_in"), ("4", "GND", "power_in")],
+    ),
+    dict(
+        name="PHOTOMOS_1A",
+        ref="K",
+        footprint="Package_DIP:SMDIP-4_W9.53mm",
+        datasheet="https://toshiba.semicon-storage.com/info/TLP241A_datasheet_en.pdf",
+        description="Photo relay, one normally open MOSFET contact (AC/DC), DIP-4: 1 LED anode, "
+                    "2 LED cathode, 3 and 4 the contact (Toshiba TLP241A: 40 V, 2 A, 0.15 ohm)",
+        width=10,
+        left=[("1", "A", "passive"), None, ("2", "K", "passive")],
+        right=[("4", "D", "passive"), None, ("3", "D", "passive")],
+    ),
+    dict(
+        name="DS1882",
+        ref="U",
+        footprint="Package_SO:SOIC-16_3.9x9.9mm_P1.27mm",
+        datasheet="https://www.analog.com/media/en/technical-documentation/data-sheets/DS1882.pdf",
+        description="Dual audio log potentiometer, I2C (0101 A2 A1 A0), 45k, 63 x 1 dB steps + mute, "
+                    "zero-crossing detection, NV or volatile. VDD 4.5-5.5 V (logic, VIH 0.8 VDD), "
+                    "VCC 4.5-7 V, V- -4.5 to -7 V; H/W/L within V-..VCC. VDD never above VCC "
+                    "(Maxim DS1882Z, SO-16)",
+        width=12,
+        left=[("13", "SDA", "bidirectional"), ("14", "SCL", "input"), ("12", "~{CE}", "input"), None,
+              ("5", "A0", "input"), ("3", "A1", "input"), ("2", "A2", "input")],
+        right=[("8", "H0", "passive"), ("6", "W0", "passive"), ("7", "L0", "passive"), None,
+               ("10", "H1", "passive"), ("11", "W1", "passive"), ("9", "L1", "passive"), None,
+               ("16", "VDD", "power_in"), ("15", "VCC", "power_in"), ("4", "V-", "power_in"),
+               ("1", "GND", "power_in")],
+    ),
+    dict(
+        name="PCA9306",
+        ref="U",
+        footprint="Package_SO:VSSOP-8_2.3x2mm_P0.5mm",
+        datasheet="https://www.ti.com/lit/ds/symlink/pca9306.pdf",
+        description="Dual bidirectional I2C level translator (TI PCA9306, DCU VSSOP-8): VREF1 = the "
+                    "low side's supply, EN and VREF2 tied, 200k to the high side's supply",
+        width=10,
+        left=[("2", "VREF1", "passive"), ("3", "SCL1", "bidirectional"), ("4", "SDA1", "bidirectional"),
+              None, ("1", "GND", "power_in")],
+        right=[("7", "VREF2", "passive"), ("8", "EN", "input"), ("6", "SCL2", "bidirectional"),
+               ("5", "SDA2", "bidirectional")],
+    ),
 ]
 
 

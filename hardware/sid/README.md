@@ -18,7 +18,7 @@ The circuit as data, with every value and the reason for it: [tools/design.py](t
 | SID logic supply (VCC) | +5 V behind ferrite FB1 | 100 mA max |
 | Filter capacitors | 470 pF C0G; 22 nF more through JP2 and JP3 | Fit JP2 and JP3 for an 8580 |
 | Audio | 1 kΩ source resistor, 10 µF coupling | Line out on a 3.5 mm jack (J3), mono on both channels |
-| Speaker amplifier | PAM8302 class-D, about 1 W into 8 Ω | Speaker on J4; RV1 sets the maximum level |
+| Speaker amplifier | PAM8302 class-D, about 1 W into 8 Ω | Speaker on J4; RV1 sets the maximum level (or, with RV1 left out, the [I/O board](../io-board/README.md)'s DS1882 audio pot through a header in its holes) |
 | Free GPIOs | J5 | GP0, GP1, GP9 and GP13 passed through: the ribbon covers the controller's whole J4, so they come out here |
 
 ## Connections
@@ -40,7 +40,7 @@ Every connector and jumper on the board. "Controller J4" is the pin at the other
 | | 2, 3 | GP0, GP1 | Buttons, or the Pico's debug UART (UART0 TX, RX) |
 | | 4, 5 | GP9, GP13 | Buttons |
 | | 6 | GND | |
-| **J2** +5 V in, JST XH 2-pin | 1 | +5 V | Wire to the underside of the power board's J2 pin 1, or to its J3 pin 2 (used with JP4 on 1–2) |
+| **J2** +5 V in, JST XH 2-pin | 1 | +5 V | Wire to the underside of the power board's J2 pin 1, or to its J3 pin 2, or from the [I/O board](../io-board/README.md)'s J7 (used with JP4 on 1–2) |
 | | 2 | GND | Wire to the power board's J2 pin 2 |
 | **J6** +5 V in, USB-C | VBUS, GND | +5 V | Any 5 V USB port (used with JP4 on 2–3); 5.1 kΩ on CC1/CC2, 1.1 A polyfuse, TVS |
 | **J3** line out, 3.5 mm jack | tip, ring | LINE | The SID's audio, mono on both channels, AC-coupled |
