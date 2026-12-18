@@ -14,9 +14,9 @@ board's centre line; the board stands off the wall on four M3 nylon standoffs.
   |  J1   C1      C2                                 J6 +5V  J3        | J3 -> tube board J5
   | (I2C      U1 PCA9536   R2   K1 (photo relay)        C16            |
   |  in)            R1                     JP1   J5 (to SID RV1)       |
-  |  J2      U3 TMP102 C4                 U6    U5 DS1882  C8  U7 pump |
-  |   (I2C on)                C6          C12              C9  C13 C15 |
-  | H3  J4 (spare I/O)  C5 U4 MCP7940N Y1  R6 R4 R5    C11 C10  R3  H4 |
+  |  J2      U3 TMP102 C4                 U6    U5 DS1882  C8  U7 79L05|
+  |   (I2C on)                C6          C12              C9  C13     |
+  | H3  J4 (spare I/O)  C5 U4 MCP7940N Y1  R6 R4 R5        C10 C11  H4 |
   +--------------------------------------------------------------------+   underside: BT1 (CR2032)
 """
 BOARD_W = 70.0
@@ -27,8 +27,8 @@ NET_CLASSES = [
     ("Default", 0.2, 0.2, 0.6, 0.3),    # 0.2 mm for the VSSOP-8 and SOT-563 pitch
     ("Power", 0.5, 0.2, 0.6, 0.3),
 ]
-NETCLASS_PATTERNS = [("Power", n) for n in ("+3V3", "+5V", "/TUBE_SW_A", "/TUBE_SW_B")]   # 15 V, 0.5 A
-# AUDIO, VOL: keep them away from the pump (U7, C13) and from SDA/SCL and from K1's tracks in the placement
+NETCLASS_PATTERNS = [("Power", n) for n in ("+3V3", "+5V", "-15V", "/TUBE_SW_A", "/TUBE_SW_B")]   # 15 V, 0.5 A
+# AUDIO, VOL: keep them away from SDA/SCL and from K1's tracks in the placement
 FULL_GND_PREFIXES = ("U", "J", "C")
 
 PLACE = {
@@ -53,14 +53,13 @@ PLACE = {
     "Y1": (39.5, 32.5, 90, "F"), "C6": (39.5, 28.5, 0, "F"), "C7": (39.5, 36.5, 0, "F"),
     "BT1": (25.0, 17.0, 0, "B"),
     # volume: J5 (pin 1 left) to the SID board's RV1, the DS1882 below it; the level shifter
-    # left of it, the -5 V pump right of it, away from the audio's pins (W0/L0/H0 face J5)
+    # left of it, the 79L05 for -5 V right of it
     "J5": (48.0, 22.0, 90, "F"),
     "U5": (52.0, 30.0, 90, "F"), "C8": (58.5, 27.5, 90, "F"), "C9": (58.5, 31.0, 90, "F"),
-    "C10": (55.0, 35.5, 0, "F"), "C11": (51.0, 35.5, 0, "F"),
+    "C10": (55.0, 35.5, 0, "F"), "C11": (59.5, 35.5, 0, "F"),
     "U6": (44.0, 29.5, 0, "F"), "C12": (41.0, 32.5, 90, "F"),
     "R6": (41.0, 35.5, 0, "F"), "R4": (44.0, 35.5, 0, "F"), "R5": (47.0, 35.5, 0, "F"),
-    "U7": (63.0, 28.0, 0, "F"), "C14": (63.0, 24.5, 0, "F"),
-    "C13": (66.5, 28.0, 90, "F"), "C15": (63.0, 31.5, 0, "F"), "R3": (59.5, 35.5, 0, "F"),
+    "U7": (63.5, 28.5, 0, "F"), "C13": (63.0, 23.5, 0, "F"),
     # mounting holes
     "H1": (3.5, 3.5, 0, "F"), "H2": (BOARD_W - 3.5, 3.5, 0, "F"),
     "H3": (3.5, BOARD_H - 3.5, 0, "F"), "H4": (BOARD_W - 3.5, BOARD_H - 3.5, 0, "F"),

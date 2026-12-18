@@ -54,9 +54,13 @@ solder a 1x3 pin header into its holes; a 3-wire cable (twisted) goes to J5, pin
 themselves, so this is the only volume the clock controls. Pot 0 only; pot 1's pins to GND.
 - Supplies (datasheet): VDD (logic) 4.5-5.5 V, VCC (pots) 4.5-7 V, V- -4.5 to -7 V, the pot
   pins anywhere within V-..VCC. VDD must never exceed VCC, VCC first: both from the same
-  +5 V, from the power board on J6 (two wires, as the SID board's J2). V- from a TPS60400
-  charge pump (-5 V, ~250 kHz, far above audio), filtered by R3 100R + C11 10 uF; the
-  DS1882 takes about 10 uA from it, so the filter drops nothing.
+  +5 V. J6 (JST XH 3-pin) brings +5 V, GND and -15 V from the underside of the power
+  board's J2 (pins 1, 2 and 5; the SID board takes its +5 V from the same pins); the
+  circle generator's cable stays as it is, so the clock's main current doesn't pass this
+  board. V- = -5 V from an L79L05 (as the circle generator's L79L12): linear, nothing
+  switches on this board. The DS1882 takes about 10 uA from it, the 79L05 a few mA itself.
+  The power board's switch cuts +5 V and -15 V together; the TPS65131 brings -15 V up
+  within milliseconds, while the SID is still silent.
 - So the audio goes straight through, DC-coupled: AUDIO (0 V DC, the SID board's R11
   holds it) to H0, L0 to GND, the wiper W0 to VOL. No coupling cap, no bias, and the
   zero-crossing detector sees the signal against GND as it should: a wiper move waits
@@ -83,11 +87,12 @@ PAPER = "A3"
 COMMENTS = ["On the controller's I2C: tube board on/off, light, temperature",
             "Values and decisions: hardware/io-board/tools/design.py"]
 
-POWER_NETS = {"GND", "+3V3", "+5V"}
+POWER_NETS = {"GND", "+3V3", "+5V", "-15V"}
 
 FP_HDR4 = "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"
 FP_HDR5 = "Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical"
 FP_JST2 = "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical"
+FP_JST3 = "Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical"
 FP_MSOP8 = "Package_SO:MSOP-8_3x3mm_P0.65mm"
 FP_SJ2 = "Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm"
 
@@ -95,7 +100,7 @@ GROUPS = [
     ("I2C from the controller's J3, and on", 4, 6, 40, 50),
     ("PCA9536: tube board on/off (K1), spare I/O", 42, 6, 114, 50),
     ("Light, temperature, clock (CR2032 on the underside)", 4, 52, 114, 79),
-    ("Volume: DS1882 in place of the SID board's RV1; +5 V in, -5 V pump, I2C 3.3 <-> 5 V", 2, 80, 76, 108),
+    ("Volume: DS1882 in place of the SID board's RV1; +5 V and -15 V in, -5 V (79L05), I2C 3.3 <-> 5 V", 2, 80, 76, 108),
 ]
 NOTES = [("No pull-ups here: the controller's 4.7k are the bus's", 6, 48),
          ("TUBE_ON low after power-up: tube board off. JP1 closed: always on", 44, 48)]
@@ -157,15 +162,12 @@ R("R6", "200k", 22, 98, "+5V", "VREF2")
 C("C12", "100nF", 22, 104, "VREF2")
 R("R4", "4.7k", 26, 98, "+5V", "SDA5")
 R("R5", "4.7k", 30, 98, "+5V", "SCL5")
-part("U7", "ScopeClock:TPS60400", "TPS60400", "Package_TO_SOT_SMD:SOT-23-5", 56, 92, {
-    "2": "+5V", "5": "CP_P", "3": "CP_N", "1": "VNEG_RAW", "4": "GND"})
-C("C13", "1uF", 52, 100, "CP_P", "CP_N")
-C("C14", "1uF", 50, 88, "+5V")
-C("C15", "1uF", 62, 96, "VNEG_RAW")
-R("R3", "100", 66, 90, "VNEG_RAW", "VNEG")
-C("C11", "10uF", 70, 94, "VNEG", fp=FP_C0805)
-part("J6", "Connector_Generic:Conn_01x02", "+5 V from the power board", FP_JST2, 60, 82,
-     {"1": "+5V", "2": "GND"})
+part("U7", "Regulator_Linear:L79L05_SOT89", "L79L05", "Package_TO_SOT_SMD:SOT-89-3", 56, 92,
+     {"1": "GND", "2": "-15V", "3": "VNEG"}, mpn="L79L05ABUTR")
+C("C13", "1uF 50V", 50, 96, "-15V")
+C("C11", "10uF", 62, 96, "VNEG", fp=FP_C0805)
+part("J6", "Connector_Generic:Conn_01x03", "+5 V, -15 V from the power board", FP_JST3, 60, 82,
+     {"1": "+5V", "2": "GND", "3": "-15V"})
 C("C16", "10uF", 66, 82, "+5V", fp=FP_C0805)
 for i in range(4):
     part(f"H{i + 1}", "Mechanical:MountingHole", "M3", "MountingHole:MountingHole_3.2mm_M3",
@@ -188,8 +190,7 @@ JLC = {
     ('12pF C0G', FP_C0603): ('C38523', '0603CG120J500NT'),
     ('4.7k', FP_R0603): ('C23162', '0603WAF4701T5E'),
     ('200k', FP_R0603): ('C25811', '0603WAF2003T5E'),
-    ('100', FP_R0603): ('C22775', '0603WAF1000T5E'),
-    ('1uF', FP_C0603): ('C15849', 'CL10A105KB8NNNC'),
+    ('1uF 50V', FP_C0603): ('C15849', 'CL10A105KB8NNNC'),
 }
 BY_REF = {
     'U1': ('C2649389', 'PCA9536DGKR'),
@@ -200,8 +201,8 @@ BY_REF = {
     'Y1': ('C2848222', 'FC31M2-32.768-N09LLDT'),
     'U5': ('C7458313', 'DS1882Z-050+ (only a few in JLC\'s stock when checked)'),
     'U6': ('C33196', 'PCA9306DCUR'),
-    'U7': ('', 'TI TPS60400DBVR (check the LCSC number at upload)'),
-    'J6': ('', 'JST B2B-XH-A (LCSC C158012)'),
+    'U7': ('C157452', 'L79L05ABUTR'),
+    'J6': ('', 'JST B3B-XH-A (LCSC C144395)'),
     'J5': ('', '2.54 mm pin header 1x03'),
     'BT1': ('', 'Keystone 3034, CR2032 holder, SMD, underside (hand-fitted)'),
     'J1': ('', '2.54 mm pin header 1x04'),
@@ -222,5 +223,7 @@ ORDER_EXTRAS = [
     (1, "CR2032 lithium cell", "", "BT1, the clock's backup"),
     (1, "2.54 mm pin header 1x03", "", "In the SID board's RV1 holes, instead of the trimmer"),
     (1, "Dupont cable, 3 wires, female-female, twisted, ~30 cm", "", "SID board RV1 to J5"),
-    (1, "JST XH housing, 2-pin, 2 contacts, red and black wire", "JST XHP-2", "+5 V from the power board to J6"),
+    (1, "JST XH housing, 3-pin, 3 contacts", "JST XHP-3", "J6's cable"),
+    ("~30 cm", "Stranded wire, 0.25 mm², red, black and blue", "",
+     "+5 V, GND, -15 V from the underside of the power board's J2 (pins 1, 2, 5) to J6"),
 ]

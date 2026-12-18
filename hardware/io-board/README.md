@@ -22,11 +22,11 @@ The speaker needs no switch here. The SID board already shuts its amplifier down
 | Light | VEML7700 (0x10) | Looks up: the board's top faces a hole or window in the case |
 | Temperature | TMP102 (0x48) | Inside the case, at the end away from K1 |
 | Volume | DS1882 (0x28), J5 (1×3) | Dual audio log pot, 45k, 63 steps of 1 dB plus mute, zero-crossing detection (a step waits for the signal's zero, at most 50 ms: no click). Pot 0 replaces the SID board's RV1, so no change to the SID board; pot 1 unused. The audio goes straight through, DC-coupled: the pot runs on +5 V and −5 V, so the SID board's audio, which swings around 0 V, fits |
-| 5 V, −5 V | J6 (JST XH 2-pin), TPS60400 charge pump, R3/C11 filter | +5 V from the power board for the DS1882 (it needs 4.5–5.5 V); −5 V from the pump (~250 kHz, far above audio) |
+| 5 V, −5 V | J6 (JST XH 3-pin), L79L05 | +5 V and −15 V from the power board, −5 V from the 79L05 (linear: nothing switches on this board). The circle generator's power cable stays direct, so the clock's main current doesn't pass this board |
 | I2C 3.3 ↔ 5 V | PCA9306 | The DS1882 needs 4 V for a logic high at 5 V; the bus is 3.3 V. Without the 5 V, the rest of the bus works on |
 | Clock | MCP7940N (0x6F), 32.768 kHz crystal, CR2032 (BT1, underside) | Switches to the cell by itself once the firmware sets VBATEN. About 1 µA from the cell, so it lasts beyond its shelf life. Crystal ±20 ppm (under 2 s a day); the firmware trims it against NTP (OSCTRIM). A DS3231 would be ±2 ppm, but it costs about $8 and wasn't in JLC's stock |
 
-Power: the Pico's 3.3 V through the I2C cable, a few mA; +5 V from the power board on J6 for the volume part only (a few mA).
+Power: the Pico's 3.3 V through the I2C cable, a few mA; +5 V and −15 V from the power board on J6 for the volume part only (a few mA).
 
 ## I2C addresses
 
@@ -44,7 +44,7 @@ Power: the Pico's 3.3 V through the I2C cable, a few mA; +5 V from the power boa
 - **Controller J3 → J1:** 4-wire Dupont cable, pin 1 to pin 1.
 - **J3 → tube board J5:** two wires, where J5's jumper sits today. In the case, the front switch's tube pole stays in series, so the switch is still the hard off. K1 is isolated from its LED, so it can sit in the + line. A switch in the ground line wouldn't work: the ribbon's ground would bridge it.
 
-- **Power board +5 V → J6:** two wires, like the SID board's J2 (to the underside of the power board's J2, pins 1 +5 V and 2 GND).
+- **Power board → J6:** three wires to the underside of the power board's J2: pin 1 +5 V → J6.1, pin 2 GND → J6.2, pin 5 −15 V → J6.3. The SID board's J2 takes pins 1 and 2 the same way. The circle generator's 5-pin cable stays as it is.
 - **SID board RV1 → J5:** leave RV1 out and solder a 1×3 pin header into its holes. Three wires, twisted, pin for pin: 1 AUDIO, 2 VOL (the wiper), 3 GND. Check RV1's pin order on the SID board before the first power-on.
 
 ## Firmware (controller, later)
@@ -64,15 +64,15 @@ Not decided yet. It needs:
 
 - a place on a wall or the top plate, with a hole or window of about 5 mm in front of U2;
 - standoff space behind it (the board is 70 × 38 mm; about 10 mm above it for headers and connectors, and the CR2032 holder, about 4 mm, below it);
-- cable reach to the controller's J3, the tube board's J5, the SID board's RV1 and the power board's +5 V.
+- cable reach to the controller's J3, the tube board's J5, the SID board's RV1 and the power board's J2.
 
 After that, add a stand-in in [../../case/](../../case/README.md).
 
 ## To do before ordering
 
 1. **VEML7700 footprint:** `ScopeClock:Vishay_VEML7700` doesn't exist yet. Draw it in `hardware/lib/ScopeClock.pretty/` from the datasheet's land pattern.
-2. **Pinouts:** check the new symbols in [../lib/gen_lib.py](../lib/gen_lib.py) against the datasheets (PCA9536, VEML7700, TMP102, TLP241A, MCP7940N). They're from memory. The DS1882, PCA9306 and TPS60400 symbols are from their datasheets.
+2. **Pinouts:** check the new symbols in [../lib/gen_lib.py](../lib/gen_lib.py) against the datasheets (PCA9536, VEML7700, TMP102, TLP241A, MCP7940N). They're from memory. The DS1882 and PCA9306 symbols are from their datasheets; the L79L05 is KiCad's (the same pinout as the circle generator's L79L12).
 3. **K1 footprint:** the TLP241A(TP1,F) is the SMD lead form. Check that `Package_DIP:SMDIP-4_W9.53mm` matches its land pattern.
 4. **MCP7940N and the CR2032 holder:** the MCP7940N-I/SN wasn't in JLC's stock: order it for hand soldering, or through JLC's global sourcing. Check that KiCad has `Battery:BatteryHolder_Keystone_3034_1x20mm`, and that the 12 pF (C38523) is still a C0G basic part.
-5. **DS1882 and TPS60400:** JLC had only 4 DS1882Z-050+ (C7458313) in stock: order early, or for hand soldering. Find the TPS60400DBVR's LCSC number. Check RV1's pin order on the SID board (1 AUDIO, 2 wiper, 3 GND) and the PCA9306's footprint (`VSSOP-8_2.3x2mm_P0.5mm`, the DCU package).
+5. **DS1882:** JLC had only 4 DS1882Z-050+ (C7458313) in stock: order early, or for hand soldering. Check RV1's pin order on the SID board (1 AUDIO, 2 wiper, 3 GND) and the PCA9306's footprint (`VSSOP-8_2.3x2mm_P0.5mm`, the DCU package).
 6. **Pipeline:** schematic, check, PCB, placement picture, route, fab, order list, pictures. Add the board to `render_system.sh` and to the [list of boards](../README.md#boards).

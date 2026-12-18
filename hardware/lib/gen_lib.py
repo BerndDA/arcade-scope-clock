@@ -195,17 +195,6 @@ SYMBOLS = [
         right=[("7", "VREF2", "passive"), ("8", "EN", "input"), ("6", "SCL2", "bidirectional"),
                ("5", "SDA2", "bidirectional")],
     ),
-    dict(
-        name="TPS60400",
-        ref="U",
-        footprint="Package_TO_SOT_SMD:SOT-23-5",
-        datasheet="https://www.ti.com/lit/ds/symlink/tps60400.pdf",
-        description="Unregulated charge-pump voltage inverter, VO = -VI, 60 mA, 1.6-5.5 V in "
-                    "(TI TPS60400, SOT-23-5)",
-        width=10,
-        left=[("2", "IN", "power_in"), None, ("5", "CFLY+", "passive"), ("3", "CFLY-", "passive")],
-        right=[("1", "OUT", "power_out"), None, None, ("4", "GND", "power_in")],
-    ),
 ]
 
 
