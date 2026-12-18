@@ -6,17 +6,17 @@ changes. It does three things:
 - switches the tube board on and off from software (its 15 V, through the tube board's J5),
 - measures the room's light (for night dimming),
 - measures the temperature inside the case,
-- keeps the time through a power cut (RTC with a backup cell),
 - sets the speaker's volume: a digital potentiometer in place of the SID board's RV1.
 The speaker needs no switch here: the SID board's AMP_EN (bit 14 of its 595 chain) already
 shuts its PAM8302 down; muting it for the line out is a firmware setting.
 
 I2C (the controller's I2C1, GP14 SDA / GP15 SCL; its R5/R6 4.7k pull-ups are the bus's only
 ones, so none here). Addresses, none taken twice:
-  0x10 VEML7700 light, 0x41 PCA9536 I/O, 0x48 TMP102 temperature, 0x6F MCP7940N clock,
+  0x10 VEML7700 light, 0x41 PCA9536 I/O, 0x48 TMP102 temperature,
   0x28 DS1882 volume,
   0x60 MCP4725 (planned on the tube board, hardware/tube-board/i2c-brightness.md).
-J1 takes the bus in, J2 passes it on unchanged (later the tube board's brightness). Both have the controller J3's pin order: 1 GND, 2 +3V3, 3 SDA, 4 SCL.
+J1 takes the bus in, J2 passes it on unchanged: an RTC breakout (a DS3231 module: 0x68, its
+EEPROM 0x57), later the tube board's brightness. Both have the controller J3's pin order: 1 GND, 2 +3V3, 3 SDA, 4 SCL.
 Power: the Pico's 3.3 V through the cable, a few mA (K1's LED 5 mA at most).
 
 Tube board on/off: K1, a photo relay (Toshiba TLP241A: 40 V, 2 A, 0.15 ohm, contact isolated
@@ -50,16 +50,6 @@ at -4.5 V: ~30 mV at the SID board's 0.5 A). Muted with AMP_EN, the SID board st
 Light: VEML7700, looks up, so the board's top faces the room: it sits behind a small hole
 or window in the case. Temperature: TMP102 at the far end from K1 (which warms by a few
 mW only), ADD0 to GND; ALERT unused.
-
-Clock: MCP7940N (0x6F) with a 32.768 kHz crystal (9 pF load: 2 x 12 pF C0G, about 3 pF
-stray), backed by a CR2032 on the board's underside. The clock still sets itself by NTP
-every hour; the RTC only bridges a power cut until Wi-Fi is back, so the clock shows the
-time at once instead of "--:--". Why not a DS3231: about $8 and not in stock at JLC; the
-MCP7940N is about $1, and its crystal's +-20 ppm (under 2 s a day) is trimmed by the
-firmware against NTP (OSCTRIM), which beats the DS3231's +-2 ppm while the case's
-temperature is steady. It switches to the cell by itself once the firmware has set VBATEN
-(register 0x03, bit 3): it must, or the time is lost. Backup current about 1 uA: a CR2032
-(220 mAh) lasts longer than its shelf life. MFP (open drain) unused.
 
 Volume: DS1882 (Maxim, dual audio log pot, 45k, 63 steps of 1 dB plus mute, zero-crossing
 detection) replaces the SID board's RV1, so the SID board doesn't change: leave RV1 out and
@@ -122,7 +112,7 @@ FP_SJ2 = "Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm"
 GROUPS = [
     ("I2C from the controller's J3, and on", 4, 6, 40, 50),
     ("PCA9536: tube board on/off (K1), SID board on/off (Q2), spare I/O", 42, 6, 114, 50),
-    ("Light, temperature, clock (CR2032 on the underside)", 4, 52, 114, 79),
+    ("Light, temperature", 4, 52, 114, 79),
     ("Volume: DS1882 in place of the SID board's RV1; +5 V and -15 V in, -5 V (79L05), I2C 3.3 <-> 5 V", 2, 80, 76, 108),
 ]
 NOTES = [("No pull-ups here: the controller's 4.7k are the bus's", 6, 48),
@@ -158,15 +148,6 @@ C("C3", "100nF", 32, 64, "+3V3")
 part("U3", "ScopeClock:TMP102", "TMP102", "Package_TO_SOT_SMD:SOT-563", 60, 64, {
     "6": "SDA", "1": "SCL", "4": "GND", "5": "+3V3", "3": None, "2": "GND"})
 C("C4", "100nF", 72, 64, "+3V3")
-part("U4", "ScopeClock:MCP7940N", "MCP7940N", FP_SOIC8, 96, 64, {
-    "5": "SDA", "6": "SCL", "1": "X1", "2": "X2", "8": "+3V3", "3": "VBAT", "7": None, "4": "GND"})
-C("C5", "100nF", 106, 60, "+3V3")
-part("Y1", "Device:Crystal", "32.768kHz 9pF", "Crystal:Crystal_SMD_3215-2Pin_3.2x1.5mm", 84, 68,
-     {"1": "X1", "2": "X2"})
-C("C6", "12pF C0G", 80, 72, "X1")
-C("C7", "12pF C0G", 88, 72, "X2")
-part("BT1", "Device:Battery_Cell", "CR2032", "Battery:BatteryHolder_Keystone_3034_1x20mm", 106, 68,
-     {"1": "VBAT", "2": "GND"})
 # volume: DS1882 in place of the SID board's RV1, its 5 V, -5 V and the I2C level shifter
 part("J5", "Connector_Generic:Conn_01x03", "To SID board RV1 (1 AUDIO 2 VOL 3 GND)",
      "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical", 4, 86,
@@ -225,7 +206,6 @@ JLC = {
     ('390', FP_R0603): ('C23151', '0603WAF3900T5E'),
     ('100nF', FP_C0603): ('C14663', 'CC0603KRX7R9BB104'),
     ('10uF', FP_C0805): ('C15850', 'CL21A106KAYNNNE'),
-    ('12pF C0G', FP_C0603): ('C38523', 'CL10C120JB8NNNC'),
     ('10k', FP_R0603): ('C25804', '0603WAF1002T5E'),
     ('4.7k', FP_R0603): ('C23162', '0603WAF4701T5E'),
     ('200k', FP_R0603): ('C25811', '0603WAF2003T5E'),
@@ -236,8 +216,6 @@ BY_REF = {
     'U2': ('C1850416', 'VEML7700-TT'),
     'U3': ('C99269', 'TMP102AIDRLR'),
     'K1': ('C2152214', 'TLP241A(TP1,F)'),
-    'U4': ('', 'Microchip MCP7940N-I/SN (not in JLC\'s stock when checked: hand-fitted, or global sourcing)'),
-    'Y1': ('C2848222', 'FC31M2-32.768-N09LLDT'),
     'U5': ('C7458313', 'DS1882Z-050+ (only a few in JLC\'s stock when checked)'),
     'U6': ('C33196', 'PCA9306DCUR'),
     'U7': ('C157452', 'L79L05ABUTR'),
@@ -245,7 +223,6 @@ BY_REF = {
     'J7': ('', 'JST B2B-XH-A (LCSC C158012)'),
     'J8': ('', '2.54 mm pin header 1x04 (only if used)'),
     'J5': ('', '2.54 mm pin header 1x03'),
-    'BT1': ('', 'Keystone 3034, CR2032 holder, SMD, underside (hand-fitted)'),
     'J1': ('', '2.54 mm pin header 1x04'),
     'J2': ('', '2.54 mm pin header 1x04'),
     'J3': ('', 'JST B2B-XH-A (LCSC C158012)'),
@@ -263,7 +240,6 @@ ORDER_EXTRAS = [
     (1, "Dupont housing 2-pin with 2 contacts", "", "On the tube board's J5, instead of its jumper"),
     ("~40 cm", "Stranded wire, 0.25 mm², two colours", "", "J3 to the tube board's J5 (15 V, 0.5 A)"),
     (4, "M3 nylon standoff and screws", "", "Behind the case's light window"),
-    (1, "CR2032 lithium cell", "", "BT1, the clock's backup"),
     (1, "2.54 mm pin header 1x03", "", "In the SID board's RV1 holes, instead of the trimmer"),
     (1, "Dupont cable, 3 wires, female-female, twisted, ~30 cm", "", "SID board RV1 to J5"),
     (1, "JST XH housing, 3-pin, 3 contacts", "JST XHP-3", "J6's cable"),

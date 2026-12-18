@@ -4,8 +4,7 @@ the placement picture before routing).
 Board coordinates in mm, origin at the top-left board corner, y down; rotation in
 degrees counter-clockwise (KiCad convention); side "F" (top) or "B" (bottom).
 
-76 x 38 mm, 2 layers, GND poured on both. The RTC's CR2032 holder (Keystone 3034) sits on
-the underside, under the middle of the board. The light sensor U2 sits in the middle of the
+76 x 38 mm, 2 layers, GND poured on both. The light sensor U2 sits in the middle of the
 top edge's half, so a hole or window in the case wall in front of it lines up with the
 board's centre line; the board stands off the wall on four M3 nylon standoffs.
 
@@ -15,9 +14,9 @@ board's centre line; the board stands off the wall on four M3 nylon standoffs.
   | (I2C      U1 PCA9536   R2   K1 (photo relay)        C16            |
   |  in)            R1                     JP1   J5 (to SID RV1)       |
   |  J2      U3 TMP102 C4                 U6    U5 DS1882  C8  U7 79L05|
-  |   (I2C on)                C6          C12              C9  C13     |
-  | H3  J4 (spare I/O)  C5 U4 MCP7940N Y1  R6 R4 R5        C10 C11  H4 |
-  +--------------------------------------------------------------------+   underside: BT1 (CR2032)
+  |   (I2C on)                            C12              C9  C13     |
+  | H3  J4 (spare I/O)                     R6 R4 R5        C10 C11  H4 |
+  +--------------------------------------------------------------------+
 """
 BOARD_W = 76.0
 BOARD_H = 38.0
@@ -53,10 +52,6 @@ PLACE = {
     "J4": (9.0, 34.5, 90, "F"),              # spare I/O, along the bottom edge (pin 1 left)
     # temperature, away from K1
     "U3": (16.0, 24.0, 0, "F"), "C4": (12.5, 24.0, 90, "F"),
-    # clock: crystal right beside X1/X2, short and symmetric; the cell underneath
-    "C5": (27.5, 32.5, 90, "F"), "U4": (33.0, 32.5, 0, "F"),
-    "Y1": (39.5, 32.5, 90, "F"), "C6": (39.5, 28.5, 0, "F"), "C7": (39.5, 36.5, 0, "F"),
-    "BT1": (25.0, 17.0, 0, "B"),
     # volume: J5 (pin 1 left) to the SID board's RV1, the DS1882 below it; the level shifter
     # left of it, the 79L05 for -5 V right of it
     "J5": (48.0, 22.0, 90, "F"),
