@@ -24,10 +24,18 @@ The speaker needs no switch here. The SID board already shuts its amplifier down
 | Volume | DS1882 (0x28), J5 (1×3) | Dual audio log pot, 45k, 63 steps of 1 dB plus mute, zero-crossing detection (a step waits for the signal's zero, at most 50 ms: no click). Pot 0 replaces the SID board's RV1, so no change to the SID board; pot 1 unused. The audio goes straight through, DC-coupled: the pot runs on +5 V and −5 V, so the SID board's audio, which swings around 0 V, fits |
 | SID board on/off | AO3401A P-MOSFET Q2, 2N7002 driver Q1 | Switches the +5 V to J7. SID_ON high: on (soft start, ~1 ms). R7 100k holds it low after power-up: the SID board stays off until the firmware switches it on. JP2 (solder jumper) closed: always on. Muted with AMP_EN the SID board still draws ~0.25 A; off, nothing. Only with the SID board's JP4 on 1–2 |
 | 5 V, −5 V | J6 (JST XH 3-pin), J7 (JST XH 2-pin), L79L05 | +5 V and −15 V from the power board; J7 passes the +5 V on to the SID board (up to ~0.5 A), so the power board needs one tap for both; −5 V from the 79L05 (linear: nothing switches on this board). The circle generator's power cable stays direct, so the clock's main current doesn't pass this board |
+| I2C 5 V for extensions | J8 (1×4: GND, +5V, SDA5, SCL5) | The PCA9306's 5 V side and the unswitched +5 V from J6: for 5 V parts (displays, older sensors) without a level shifter of their own. 3.3 V parts go on J2. For the current available, see below |
 | I2C 3.3 ↔ 5 V | PCA9306 | The DS1882 needs 4 V for a logic high at 5 V; the bus is 3.3 V. Without the 5 V, the rest of the bus works on |
 | Clock | MCP7940N (0x6F), 32.768 kHz crystal, CR2032 (BT1, underside) | Switches to the cell by itself once the firmware sets VBATEN. About 1 µA from the cell, so it lasts beyond its shelf life. Crystal ±20 ppm (under 2 s a day); the firmware trims it against NTP (OSCTRIM). A DS3231 would be ±2 ppm, but it costs about $8 and wasn't in JLC's stock |
 
 Power: the Pico's 3.3 V through the I2C cable, a few mA; +5 V and −15 V from the power board on J6: a few mA for the volume part, plus the SID board's up to 0.5 A passed on through J7.
+
+## Extensions
+
+- **3.3 V parts:** J2 (GND, +3V3, SDA, SCL), the bus as it comes from the controller. Power from the Pico's 3.3 V: keep it to a few tens of mA.
+- **5 V parts:** J8 (GND, +5V, SDA5, SCL5), through the PCA9306, with 4.7k pull-ups to 5 V already on the board. It works only with J6 connected.
+- **Current on +5 V:** whatever the power board's fuse leaves. With the eFuse of a power board 0.2 at ~2 A, about 0.7 A while the clock and the SID board are at their peak (≈ 1.2 A). With today's 1.1 A polyfuse, next to nothing while the SID plays loud. More current also costs voltage on the USB-C cable, and the 6581 needs at least 4.75 V: measure at the SID board's J2. Give heavy loads (fans, LED strips) their own supply.
+- **Addresses:** pick ones not in the table below.
 
 ## I2C addresses
 
@@ -66,7 +74,7 @@ Power: the Pico's 3.3 V through the I2C cable, a few mA; +5 V and −15 V from t
 Not decided yet. It needs:
 
 - a place on a wall or the top plate, with a hole or window of about 5 mm in front of U2;
-- standoff space behind it (the board is 70 × 38 mm; about 10 mm above it for headers and connectors, and the CR2032 holder, about 4 mm, below it);
+- standoff space behind it (the board is 76 × 38 mm; about 10 mm above it for headers and connectors, and the CR2032 holder, about 4 mm, below it);
 - cable reach to the controller's J3, the tube board's J5, the SID board's RV1 and the power board's J2.
 
 After that, add a stand-in in [../../case/](../../case/README.md).

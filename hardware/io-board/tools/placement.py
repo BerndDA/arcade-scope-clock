@@ -4,13 +4,13 @@ the placement picture before routing).
 Board coordinates in mm, origin at the top-left board corner, y down; rotation in
 degrees counter-clockwise (KiCad convention); side "F" (top) or "B" (bottom).
 
-70 x 38 mm, 2 layers, GND poured on both. The RTC's CR2032 holder (Keystone 3034) sits on
+76 x 38 mm, 2 layers, GND poured on both. The RTC's CR2032 holder (Keystone 3034) sits on
 the underside, under the middle of the board. The light sensor U2 sits in the middle of the
 top edge's half, so a hole or window in the case wall in front of it lines up with the
 board's centre line; the board stands off the wall on four M3 nylon standoffs.
 
   +--------------------------------------------------------------------+
-  | H1        U2 (light)  C3          Q1 R8 R9 C17 Q2               H2 |
+  | H1        U2 (light)  C3          Q1 R8 R9 C17 Q2                     H2 |
   |  J1   C1      C2                           J6 in   J7 SID  J3     | J3 -> tube board J5
   | (I2C      U1 PCA9536   R2   K1 (photo relay)        C16            |
   |  in)            R1                     JP1   J5 (to SID RV1)       |
@@ -19,7 +19,7 @@ board's centre line; the board stands off the wall on four M3 nylon standoffs.
   | H3  J4 (spare I/O)  C5 U4 MCP7940N Y1  R6 R4 R5        C10 C11  H4 |
   +--------------------------------------------------------------------+   underside: BT1 (CR2032)
 """
-BOARD_W = 70.0
+BOARD_W = 76.0
 BOARD_H = 38.0
 CORNER_R = 2.0
 
@@ -65,6 +65,7 @@ PLACE = {
     "U6": (44.0, 29.5, 0, "F"), "C12": (41.0, 32.5, 90, "F"),
     "R6": (41.0, 35.5, 0, "F"), "R4": (44.0, 35.5, 0, "F"), "R5": (47.0, 35.5, 0, "F"),
     "U7": (63.5, 28.5, 0, "F"), "C13": (63.0, 23.5, 0, "F"),
+    "J8": (72.0, 17.0, 0, "F"),              # I2C 5 V + 5 V for extensions, right edge (pin 1 at the top)
     # mounting holes
     "H1": (3.5, 3.5, 0, "F"), "H2": (BOARD_W - 3.5, 3.5, 0, "F"),
     "H3": (3.5, BOARD_H - 3.5, 0, "F"), "H4": (BOARD_W - 3.5, BOARD_H - 3.5, 0, "F"),

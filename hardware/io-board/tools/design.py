@@ -91,6 +91,11 @@ themselves, so this is the only volume the clock controls. Pot 0 only; pot 1's p
   = +3V3, VREF2 = EN through 200k from +5V, 4.7k pull-ups to +5V on the DS1882's side). The
   3.3 V side keeps the controller's 4.7k pull-ups. With the 5 V off, the PCA9306 isolates
   the DS1882's side, so the rest of the bus works on.
+- J8 brings the 5 V side out for extensions: GND, +5V (straight from J6, not switched),
+  SDA5, SCL5 (the PCA9306's 5 V side, with R4/R5's 4.7k to +5V). 5 V parts go there
+  without a level shifter of their own; 3.3 V parts on J2. Without J6's 5 V the PCA9306
+  cuts that side off and the 3.3 V bus works on. Current for extensions: what the power
+  board's fuse leaves (with the 0.2 board's eFuse at ~2 A: ~0.7 A at the clock's peak).
 - Address 0101 A2 A1 A0, all to GND: 0x28. CE (active low) to GND.
 - Configuration register (EEPROM, factory 0x87): the firmware writes 0x86 once: volatile
   wipers (mute at power-up: no pop, no EEPROM wear; the volume lives in the clock's
@@ -180,6 +185,8 @@ R("R6", "200k", 22, 98, "+5V", "VREF2")
 C("C12", "100nF", 22, 104, "VREF2")
 R("R4", "4.7k", 26, 98, "+5V", "SDA5")
 R("R5", "4.7k", 30, 98, "+5V", "SCL5")
+part("J8", "Connector_Generic:Conn_01x04", "I2C 5 V and +5 V for extensions", FP_HDR4, 4, 102,
+     {"1": "GND", "2": "+5V", "3": "SDA5", "4": "SCL5"})
 part("U7", "Regulator_Linear:L79L05_SOT89", "L79L05", "Package_TO_SOT_SMD:SOT-89-3", 56, 92,
      {"1": "GND", "2": "-15V", "3": "VNEG"}, mpn="L79L05ABUTR")
 C("C13", "1uF 50V", 50, 96, "-15V")
@@ -235,6 +242,7 @@ BY_REF = {
     'U7': ('C157452', 'L79L05ABUTR'),
     'J6': ('', 'JST B3B-XH-A (LCSC C144395)'),
     'J7': ('', 'JST B2B-XH-A (LCSC C158012)'),
+    'J8': ('', '2.54 mm pin header 1x04 (only if used)'),
     'J5': ('', '2.54 mm pin header 1x03'),
     'BT1': ('', 'Keystone 3034, CR2032 holder, SMD, underside (hand-fitted)'),
     'J1': ('', '2.54 mm pin header 1x04'),
