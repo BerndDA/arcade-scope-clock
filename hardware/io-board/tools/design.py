@@ -57,7 +57,11 @@ themselves, so this is the only volume the clock controls. Pot 0 only; pot 1's p
   +5 V. J6 (JST XH 3-pin) brings +5 V, GND and -15 V from the underside of the power
   board's J2 (pins 1, 2 and 5; the SID board takes its +5 V from the same pins); the
   circle generator's cable stays as it is, so the clock's main current doesn't pass this
-  board. V- = -5 V from an L79L05 (as the circle generator's L79L12): linear, nothing
+  board. J7 passes the +5 V on to the SID board's J2 (its JP4 on 1-2), so the power board
+  needs only one tap for both boards: up to ~0.5 A (SID, its boost, the speaker amplifier)
+  through J6 pin 1 and J7, on wide copper. The 6581 needs VCC >= 4.75 V: two more JST
+  contacts and the wires drop ~30-50 mV at 0.5 A with 0.5 mm2 wire; keep the wires short.
+  V- = -5 V from an L79L05 (as the circle generator's L79L12): linear, nothing
   switches on this board. The DS1882 takes about 10 uA from it, the 79L05 a few mA itself.
   The power board's switch cuts +5 V and -15 V together; the TPS65131 brings -15 V up
   within milliseconds, while the SID is still silent.
@@ -169,6 +173,8 @@ C("C11", "10uF", 62, 96, "VNEG", fp=FP_C0805)
 part("J6", "Connector_Generic:Conn_01x03", "+5 V, -15 V from the power board", FP_JST3, 60, 82,
      {"1": "+5V", "2": "GND", "3": "-15V"})
 C("C16", "10uF", 66, 82, "+5V", fp=FP_C0805)
+part("J7", "Connector_Generic:Conn_01x02", "+5 V on to the SID board's J2", FP_JST2, 72, 82,
+     {"1": "+5V", "2": "GND"})
 for i in range(4):
     part(f"H{i + 1}", "Mechanical:MountingHole", "M3", "MountingHole:MountingHole_3.2mm_M3",
          84 + 5 * i, 100, {})
@@ -203,6 +209,7 @@ BY_REF = {
     'U6': ('C33196', 'PCA9306DCUR'),
     'U7': ('C157452', 'L79L05ABUTR'),
     'J6': ('', 'JST B3B-XH-A (LCSC C144395)'),
+    'J7': ('', 'JST B2B-XH-A (LCSC C158012)'),
     'J5': ('', '2.54 mm pin header 1x03'),
     'BT1': ('', 'Keystone 3034, CR2032 holder, SMD, underside (hand-fitted)'),
     'J1': ('', '2.54 mm pin header 1x04'),
@@ -224,6 +231,8 @@ ORDER_EXTRAS = [
     (1, "2.54 mm pin header 1x03", "", "In the SID board's RV1 holes, instead of the trimmer"),
     (1, "Dupont cable, 3 wires, female-female, twisted, ~30 cm", "", "SID board RV1 to J5"),
     (1, "JST XH housing, 3-pin, 3 contacts", "JST XHP-3", "J6's cable"),
-    ("~30 cm", "Stranded wire, 0.25 mm², red, black and blue", "",
+    ("~30 cm", "Stranded wire, 0.5 mm², red, black and blue", "",
      "+5 V, GND, -15 V from the underside of the power board's J2 (pins 1, 2, 5) to J6"),
+    (1, "JST XH housing, 2-pin, 2 contacts", "JST XHP-2", "J7 to the SID board's J2"),
+    ("~30 cm", "Stranded wire, 0.5 mm², red and black", "", "J7 to the SID board's J2 (+5 V, GND)"),
 ]

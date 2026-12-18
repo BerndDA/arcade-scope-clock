@@ -11,7 +11,7 @@ board's centre line; the board stands off the wall on four M3 nylon standoffs.
 
   +--------------------------------------------------------------------+
   | H1        U2 (light)  C3                                        H2 |
-  |  J1   C1      C2                                 J6 +5V  J3        | J3 -> tube board J5
+  |  J1   C1      C2                           J6 in   J7 SID  J3     | J3 -> tube board J5
   | (I2C      U1 PCA9536   R2   K1 (photo relay)        C16            |
   |  in)            R1                     JP1   J5 (to SID RV1)       |
   |  J2      U3 TMP102 C4                 U6    U5 DS1882  C8  U7 79L05|
@@ -25,7 +25,7 @@ CORNER_R = 2.0
 
 NET_CLASSES = [
     ("Default", 0.2, 0.2, 0.6, 0.3),    # 0.2 mm for the VSSOP-8 and SOT-563 pitch
-    ("Power", 0.5, 0.2, 0.6, 0.3),
+    ("Power", 0.8, 0.2, 0.6, 0.3),      # +5 V carries the SID board's ~0.5 A; the tube switch 0.5 A
 ]
 NETCLASS_PATTERNS = [("Power", n) for n in ("+3V3", "+5V", "-15V", "/TUBE_SW_A", "/TUBE_SW_B")]   # 15 V, 0.5 A
 # AUDIO, VOL: keep them away from SDA/SCL and from K1's tracks in the placement
@@ -43,7 +43,8 @@ PLACE = {
     "R1": (24.5, 18.0, 90, "F"), "R2": (27.0, 14.0, 0, "F"),
     "K1": (35.0, 15.0, 0, "F"),
     "J3": (63.0, 13.0, 90, "F"),
-    "J6": (53.5, 13.0, 90, "F"), "C16": (55.0, 18.0, 0, "F"),     # +5 V from the power board
+    "J6": (44.5, 13.0, 90, "F"), "C16": (51.5, 18.0, 0, "F"),     # +5 V, -15 V from the power board
+    "J7": (54.0, 13.0, 90, "F"),                                  # +5 V on to the SID board
     "JP1": (40.0, 22.5, 0, "F"),
     "J4": (9.0, 34.5, 90, "F"),              # spare I/O, along the bottom edge (pin 1 left)
     # temperature, away from K1
