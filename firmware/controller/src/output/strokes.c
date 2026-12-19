@@ -3,10 +3,11 @@
 
 #include <stdio.h>
 
-static const int lengths[] = {0, 200, 312, 416, 625};   /* 0: as drawn */
-#define N_LENGTHS ((int)(sizeof lengths / sizeof lengths[0]))
+static const float brights[] = {1.0f, 1.25f, 1.5f, 2.0f, 2.5f, 3.0f};   /* WINDOW's text_bright */
+#define N_BRIGHTS ((int)(sizeof brights / sizeof brights[0]))
+#define LIST_ORBITS 312   /* padded to this, as judged on the HM 412 (2026-12-20) */
 
-static int win = 5, len_i;     /* the window's steps each side; the list as drawn */
+static int win = 5, bright_i;  /* the window's steps each side; WINDOW's brightness */
 static float pass_orbits;      /* the last list's orbits per pass, on average */
 
 static const struct {
@@ -45,19 +46,28 @@ void strokes_draw(struct scope_dl *dl)
 
 		dl->text_thin = c == OFF ? 0 : SCOPE_TEXT_THIN;
 		dl->thin = c == OFF ? 0 : SCOPE_TEXT_THIN;
+		if (c == WINDOW) {   /* as a WINDOW build draws text (main.c list_begin) */
+			dl->text_window = win;
+			dl->text_bright = brights[bright_i];
+		}
 		for (int r = 0; r < N_ROWS; r++) {
 			scope_text(dl, rows[r].s, x, y, rows[r].h);
 			y -= rows[r].h + 0.14f;
 		}
+		int lines = dl->n;
+		if (c == WINDOW) dl->bright = brights[bright_i];
 		for (int k = 0; k < N_STROKES; k++, y -= 0.09f) scope_line(dl, x - strokes[k] / 2, y, x + strokes[k] / 2, y);
+		if (c == WINDOW) scope_dl_window(dl, lines, win);
 		dl->thin = 0;
-		if (c == WINDOW) scope_dl_window(dl, from, win);
+		dl->bright = 1.0f;
+		dl->text_window = 0;
+		dl->text_bright = 1.0f;
 		col_orbits[c] = orbits_from(dl, from);
 	}
 
 	/* The headings and the numbers always as before (no thin) */
 	dl->text_thin = 0;
-	snprintf(t, sizeof t, "WINDOW %d", win);
+	snprintf(t, sizeof t, "WINDOW %d X%.3g", win, (double)brights[bright_i]);
 	const char *head[N_COLS] = {"OFF", "THIN 4", t};
 	for (int c = 0; c < N_COLS; c++) {
 		char o[16];
@@ -68,28 +78,27 @@ void strokes_draw(struct scope_dl *dl)
 	scope_line(dl, -0.31f, 0.78f, -0.31f, -0.56f);
 	scope_line(dl, 0.31f, 0.78f, 0.31f, -0.56f);
 	float hz = pass_orbits > 0.0f ? (float)SCOPE_ORBIT_HZ / pass_orbits : 0.0f;
-	if (lengths[len_i]) snprintf(t, sizeof t, "LIST %d: %d ORBITS %d HZ", lengths[len_i], (int)(pass_orbits + 0.5f), (int)(hz + 0.5f));
-	else snprintf(t, sizeof t, "AS DRAWN: %d ORBITS %d HZ", (int)(pass_orbits + 0.5f), (int)(hz + 0.5f));
+	snprintf(t, sizeof t, "LIST %d: %d ORBITS %d HZ", LIST_ORBITS, (int)(pass_orbits + 0.5f), (int)(hz + 0.5f));
 	scope_text(dl, t, 0.0f, -0.82f, 0.05f);
-	if (lengths[len_i]) scope_dl_fill(dl, lengths[len_i]);
+	scope_dl_fill(dl, LIST_ORBITS);
 	pass_orbits = orbits_from(dl, 0);
 }
 
 bool strokes_arrow(int c)
 {
-	int w = win, l = len_i;
+	int w = win, b = bright_i;
 
 	if (c == 'C' && win < SCOPE_WIN_MAX) win++;
 	else if (c == 'D' && win > 1) win--;
-	else if (c == 'A' && len_i > 0) len_i--;
-	else if (c == 'B' && len_i + 1 < N_LENGTHS) len_i++;
-	if (w == win && l == len_i) return false;
+	else if (c == 'A' && bright_i + 1 < N_BRIGHTS) bright_i++;
+	else if (c == 'B' && bright_i > 0) bright_i--;
+	if (w == win && b == bright_i) return false;
 	strokes_print();
 	return true;
 }
 
 void strokes_print(void)
 {
-	printf("strokes: window %d steps each side (right column), list %s%d\n", win, lengths[len_i] ? "padded to " : "as drawn, ",
-	       lengths[len_i] ? lengths[len_i] : (int)(pass_orbits + 0.5f));
+	printf("strokes: window %d steps each side, brightness x%.2f (right column), list padded to %d, %d orbits a pass\n", win,
+	       (double)brights[bright_i], LIST_ORBITS, (int)(pass_orbits + 0.5f));
 }

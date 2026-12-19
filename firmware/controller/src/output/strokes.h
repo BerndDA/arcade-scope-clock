@@ -5,11 +5,13 @@
  *   THIN    as the clock draws text now: short strokes on one pass in up to 4
  *   WINDOW  the lines swung wider and lit only near their middle, on w steps
  *           each side, times as many orbits as keep the beam time per length;
- *           the arcs thinned as in THIN
+ *           the arcs thinned as in THIN; all of it times text_bright, as a
+ *           WINDOW build draws text
  * Each column's orbits per pass at its foot. The list isn't limited
  * (scope_dl_thin_limit), so THIN's flicker shows as on @letters.
  *   left/right: the window's steps w (1 to 16; 16 is the whole sweep)
- *   up/down: the list's length: as drawn, or padded to 200, 312, 416, 625 orbits
+ *   up/down: WINDOW's brightness, x1 to x3 (text_bright)
+ * The list padded to 312 orbits (100 Hz passes), as judged on the HM 412.
  */
 #pragma once
 

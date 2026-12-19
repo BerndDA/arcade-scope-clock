@@ -52,8 +52,9 @@ TUBE ?=
 SID ?=
 CLIP ?=
 WINDOW ?=
+WINDOW_BRIGHT ?=
 build:
-	. ./env.sh && { [ -f build/build.ninja ] && [ -z "$(TUBE)$(SID)$(CLIP)$(WINDOW)" ] || cmake -B build $(if $(TUBE),-DTUBE=$(TUBE)) $(if $(SID),-DSID_BUS=$(SID)) $(if $(CLIP),-DCLIP=$(CLIP)) $(if $(WINDOW),-DWINDOW=$(WINDOW)); } && ninja -C build
+	. ./env.sh && { [ -f build/build.ninja ] && [ -z "$(TUBE)$(SID)$(CLIP)$(WINDOW)$(WINDOW_BRIGHT)" ] || cmake -B build $(if $(TUBE),-DTUBE=$(TUBE)) $(if $(SID),-DSID_BUS=$(SID)) $(if $(CLIP),-DCLIP=$(CLIP)) $(if $(WINDOW),-DWINDOW=$(WINDOW)) $(if $(WINDOW_BRIGHT),-DWINDOW_BRIGHT=$(WINDOW_BRIGHT)); } && ninja -C build
 	@$(MAKE) --no-print-directory size BIN=build/scope_clock.bin
 
 flash: build
@@ -61,7 +62,7 @@ flash: build
 
 # A bare Pico 2 W with a SIDKick pico on its pins, no 595s (src/sound/sid_bus.c): its own build folder
 sidkick:
-	. ./env.sh && { [ -f build-sidkick/build.ninja ] && [ -z "$(TUBE)$(CLIP)$(WINDOW)" ] || cmake -B build-sidkick -DSID_BUS=PARALLEL $(if $(TUBE),-DTUBE=$(TUBE)) $(if $(CLIP),-DCLIP=$(CLIP)) $(if $(WINDOW),-DWINDOW=$(WINDOW)); } && ninja -C build-sidkick
+	. ./env.sh && { [ -f build-sidkick/build.ninja ] && [ -z "$(TUBE)$(CLIP)$(WINDOW)$(WINDOW_BRIGHT)" ] || cmake -B build-sidkick -DSID_BUS=PARALLEL $(if $(TUBE),-DTUBE=$(TUBE)) $(if $(CLIP),-DCLIP=$(CLIP)) $(if $(WINDOW),-DWINDOW=$(WINDOW)) $(if $(WINDOW_BRIGHT),-DWINDOW_BRIGHT=$(WINDOW_BRIGHT)); } && ninja -C build-sidkick
 	@$(MAKE) --no-print-directory size BIN=build-sidkick/scope_clock.bin
 
 # The firmware ends below BUBBLE BOBBLE, the lowest of what is loaded apart (BUBBLE_OFFSET in src/scenes/bubble.h)

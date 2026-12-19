@@ -405,6 +405,9 @@ static float last_ox, last_oy;
 #ifndef SCOPE_WINDOW
 #define SCOPE_WINDOW 0
 #endif
+#ifndef SCOPE_WINDOW_BRIGHT
+#define SCOPE_WINDOW_BRIGHT 1.0f
+#endif
 
 static struct scope_dl *list_begin(void)
 {
@@ -418,7 +421,10 @@ static struct scope_dl *list_begin(void)
 	else scope_dl_gain(dl, 1.0f, 1.0f);   /* a scope: as drawn */
 	/* Text lit only near its lines' middles: in the scenes and the menu, not on the setup pages
 	 * (the test pattern, @cal, @letters, @strokes); the games' own lines stay as they are */
-	if (scene != SCENE_TEST || menu_open) dl->text_window = SCOPE_WINDOW;
+	if ((scene != SCENE_TEST || menu_open) && SCOPE_WINDOW > 0) {
+		dl->text_window = SCOPE_WINDOW;
+		dl->text_bright = SCOPE_WINDOW_BRIGHT;   /* make build WINDOW_BRIGHT=1.5 */
+	}
 	last_ox = ox;
 	last_oy = oy;
 	return dl;

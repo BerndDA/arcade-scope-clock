@@ -84,6 +84,8 @@ struct scope_dl {
 	                       * of the two counts there. Set to SCOPE_TEXT_THIN by scope_dl_begin. */
 	int text_window;      /* > 0: text's lines (and the Bluetooth rune's) lit only near their middle,
 	                       * scope_dl_window with this pref. Set to 0 by scope_dl_begin. */
+	float text_bright;    /* text's brightness (its repeats, thinning and windows) times this: for
+	                       * windowed text, which is no brighter than a long shape. 1 by scope_dl_begin. */
 	float round_r;        /* > 0: a round screen of this radius around 0, 0 (the tube): lines are
 	                       * cut at it, octants of ellipses beyond it dropped. 0: no edge (a scope).
 	                       * Kept by scope_dl_begin. */
@@ -94,7 +96,7 @@ struct scope_dl {
 };
 
 /* Empty the list; ox, oy shift the whole picture. Sets bright to 1, thin to 0,
- * text_thin to SCOPE_TEXT_THIN, text_window to 0. */
+ * text_thin to SCOPE_TEXT_THIN, text_window to 0, text_bright to 1. */
 void scope_dl_begin(struct scope_dl *dl, float ox, float oy);
 /* The round screen's radius (SCOPE_TUBE_R), or 0 for none */
 void scope_dl_round(struct scope_dl *dl, float r);
@@ -149,7 +151,7 @@ void scope_dl_fill(struct scope_dl *dl, int orbits);
  * all of it, 0 none. scope_dl_window turns the lines from item from on into
  * such: the swing longer by 1 / sin(w pi / 32), so the w steps cover just the
  * stroke, and w times the orbits chosen so the beam time per length is that
- * of a long shape (SCOPE_LREF), near pref steps (the beam within cos(pref pi /
+ * of a long shape (SCOPE_LREF; times dl->bright), near pref steps (the beam within cos(pref pi /
  * 32) of its top speed). A stroke too short for that even at one step stays
  * too bright, shown on one pass in up to 4 instead.
  */

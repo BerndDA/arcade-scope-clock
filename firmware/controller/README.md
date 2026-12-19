@@ -9,6 +9,7 @@ make flash SID=SIDKICK              # a SIDKick pico in the SID board's socket (
 make flash CLIP=1                   # with @digi's test clip (below), 474 KB of flash; the build folder keeps it, CLIP=0 goes back
 make flash TUBE=DG7-32              # for the DG7-32 instead of the DG7-74A (hardware/tube-board-74a, the default); the build folder keeps it, TUBE=DG7-74A goes back
 make flash WINDOW=5                 # text lit only near its lines' middles, in the scenes and the menu (below, @strokes); the build folder keeps it, WINDOW=0 (the default) goes back
+make flash WINDOW_BRIGHT=1.5        # windowed text brighter by that factor (1, the default; judge it on @strokes, up/down)
 make tunes                          # the .sid files in tunes/ to the flash, for SID TUNES
 make random-tunes                   # 20 random tunes from HVSC (N=40 FROM=GAMES ...), then make tunes
 make top-tunes                      # 100 hand-picked classics (tools/top_tunes.txt), then make tunes
@@ -45,7 +46,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
 | `@cal`, `@cal reset` | calibrating the circle generator ([below](#calibrating-the-circle-generator)): arrows up/down choose SIZE, Y/X, PHASE or SETTLE, left/right change it; `@cal` again: the test pattern |
 | `@letters` | the letters' brightness test page ([below](#the-letters-brightness)): left/right THIN, up/down the list's length; again: the test pattern |
-| `@strokes` | lines lit only near their middle, against OFF and THIN ([below](#strokes-lit-only-where-the-beam-is-fastest)): left/right the window, up/down the list's length; again: the test pattern |
+| `@strokes` | lines lit only near their middle, against OFF and THIN ([below](#strokes-lit-only-where-the-beam-is-fastest)): left/right the window, up/down WINDOW's brightness; again: the test pattern |
 | `?` | help |
 | Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS if it is loaded, TRAILER, BUBBLE BOBBLE if it is loaded) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
@@ -77,8 +78,8 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [vfill.c](src/output/vfill.c), [vfill.h](src/output/vfill.h) | A video frame as the streams for the PIO: rings or lines at 16 MHz |
 | [selfcheck.c](src/output/selfcheck.c), [selfcheck.h](src/output/selfcheck.h) | Records GP2..GP19 with PIO1 (into a picture list that is free meanwhile) and compares with what was sent |
 | [calib.c](src/output/calib.c), [calib.h](src/output/calib.h) | `@cal`: size, the circles' Y/X, the blanking's phase and the settle time, and their picture |
-| [letters.c](src/output/letters.c), [letters.h](src/output/letters.h) | `@letters`: the same text with and without THIN, at four sizes, the list padded on request |
-| [strokes.c](src/output/strokes.c), [strokes.h](src/output/strokes.h) | `@strokes`: the same text and strokes OFF, THIN and WINDOW (`scope_dl_window`), each column's orbits, the list padded on request |
+| [letters.c](src/output/letters.c), [letters.h](src/output/letters.h) | `@letters`: the same text with and without THIN, at four sizes, WINDOW's brightness, the list padded to 312 orbits |
+| [strokes.c](src/output/strokes.c), [strokes.h](src/output/strokes.h) | `@strokes`: the same text and strokes OFF, THIN and WINDOW (`scope_dl_window`), each column's orbits, WINDOW's brightness, the list padded to 312 orbits |
 | **[src/sound/](src/sound)** | **the SID board and what plays on it** |
 | [sound.c](src/sound/sound.c), [sound.h](src/sound/sound.h) | The clock's own sounds with the shared driver ([../common/sound](../common/sound/README.md)): effects, BEAM RUNNER's theme, chimes |
 | [sid_bus.c](src/sound/sid_bus.c), [sid_bus.h](src/sound/sid_bus.h) | The SID board's bus (PHI2, the 595s on SPI1, CS#, OE#) and the timed queue of writes |
@@ -139,9 +140,11 @@ An experiment (2026-12-20); for text in the scenes with `make build WINDOW=5` (b
 
 The cost: only 2w of 64 steps are lit, so a windowed line takes 16/w times the orbits of a whole one: on the page about as many as OFF for the text, three times THIN's. The precision: the swing is scaled so the w steps cover the stroke exactly, but the window must sit on the swing's middle, so it depends on `@cal`'s PHASE (set in whole steps): one step off moves the stroke along its line by about a tenth of the swing. A stroke shorter than one step can light (under `SCOPE_LREF` / 32, 0.014) stays too bright and is thinned instead. Arcs can't be done this way (a short lit piece of a larger circle is an arc, not a dot); they stay thinned.
 
-`@strokes` is the test page: the same three rows of text and five horizontal strokes (0.4 down to 0.02) in three columns, OFF (no thinning), THIN 4 (as text is drawn now) and WINDOW (lines windowed, arcs thinned), each column's orbits per pass at its foot. Left/right choose the window's steps (1 to 16; 16 is the whole sweep, one way), up/down pad the list as on `@letters`. The list isn't limited, so THIN's flicker shows. Start, `@strokes` again or another scene leaves it. On the HM 412 (2026-12-20) a window of 5 looked best, with the list padded to 312 orbits.
+`@strokes` is the test page: the same three rows of text and five horizontal strokes (0.4 down to 0.02) in three columns, OFF (no thinning), THIN 4 (as text is drawn now) and WINDOW (lines windowed, arcs thinned), each column's orbits per pass at its foot. Left/right choose the window's steps (1 to 16; 16 is the whole sweep, one way), up/down WINDOW's brightness: its beam time per length ×1, 1.25, 1.5, 2, 2.5 or 3 (more orbits, the heading shows the factor). The list is padded to 312 orbits, as found best; it isn't limited, so THIN's flicker shows. Start, `@strokes` again or another scene leaves it. On the HM 412 (2026-12-20) a window of 5 looked best, with the list padded to 312 orbits.
 
 **For text:** `make build WINDOW=5` (or `make flash WINDOW=5`; 1 to 16, the window's steps; kept in the build folder, `WINDOW=0`, the default, goes back) sets `text_window` on every list ([main.c](src/system/main.c) `list_begin`), so `scope_text` and the other glyph functions window the lines they draw, and the Bluetooth rune's; the arcs stay thinned. In the scenes and the menu, not on the setup pages (the test pattern, `@cal`, `@letters`, `@strokes`). The games' own lines stay as they are: windowing them all changed GIANA SISTERS' look (tried 2026-12-20), while small text reads much better windowed. Off by default.
+
+**Brighter windowed text:** `make build WINDOW_BRIGHT=1.5` (kept in the build folder like `WINDOW`, 1 the default) gives windowed text that much more beam time per length (`text_bright`): more orbits, so a little more list time. Judge the factor on `@strokes` with up/down first.
 
 ![@strokes](docs/strokes.png)
 

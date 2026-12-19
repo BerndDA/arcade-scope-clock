@@ -21,6 +21,7 @@ void scope_dl_begin(struct scope_dl *dl, float ox, float oy)
 	dl->thin = 0;
 	dl->text_thin = SCOPE_TEXT_THIN;
 	dl->text_window = 0;
+	dl->text_bright = 1.0f;
 	dl->n = 0;
 	dl->dropped = 0;
 }
@@ -74,8 +75,8 @@ static bool window_one(const struct scope_dl *dl, const struct scope_orbit *in, 
 	if (len < 1e-4f) {
 		return false;   /* a point: nothing to window */
 	}
-	/* Lit 2w steps of 64 over the stroke, once an orbit: w * orbits = 32 len / LREF */
-	float want = 32.0f * len / SCOPE_LREF;
+	/* Lit 2w steps of 64 over the stroke, once an orbit: w * orbits = 32 len / LREF, times bright */
+	float want = 32.0f * len / SCOPE_LREF * (dl->bright > 0.0f ? dl->bright : 1.0f);
 	int orbits = (int)clampf((float)round_half_up(want / (float)pref), 1.0f, 16.0f);
 	int w = (int)clampf((float)round_half_up(want / (float)orbits), 1.0f, (float)SCOPE_WIN_MAX);
 	float k;
@@ -552,12 +553,15 @@ static void window_text(struct scope_dl *dl, int from)
 void scope_glyph(struct scope_dl *dl, uint32_t cp, float x0, float y0, float s)
 {
 	int was = text_thin_on(dl), from = dl->n;
+	float bright = dl->bright;
 
+	dl->bright *= dl->text_bright;
 	if (!draw_exact(dl, cp, x0, y0, s)) {
 		draw_exact(dl, to_upper(cp), x0, y0, s);
 	}
 	dl->thin = was;
 	window_text(dl, from);
+	dl->bright = bright;
 }
 
 static void mapped_line(struct scope_dl *dl, float x1, float y1, float x2, float y2, scope_map_fn map, const void *ctx)
@@ -581,6 +585,9 @@ void scope_glyph_map(struct scope_dl *dl, uint32_t cp, float x0, float y0, float
 {
 	const struct glyph *g = find_plain(cp);
 	int was = text_thin_on(dl), from = dl->n;
+	float bright = dl->bright;
+
+	dl->bright *= dl->text_bright;
 
 	for (int i = 0; g && i < g->n; i++) {
 		const struct glyph_op *op = &g->ops[i];
@@ -604,6 +611,7 @@ void scope_glyph_map(struct scope_dl *dl, uint32_t cp, float x0, float y0, float
 	}
 	dl->thin = was;
 	window_text(dl, from);
+	dl->bright = bright;
 }
 
 uint32_t scope_utf8_next(const char **sp)
