@@ -186,12 +186,16 @@ void scope_line(struct scope_dl *dl, float x1, float y1, float x2, float y2)
 void scope_ble_mark(struct scope_dl *dl, float x, float y, float h)
 {
 	float a = h / 2.0f, b = h / 4.0f;
+	int was = dl->thin;
 
+	/* Short strokes, like text's: on one pass in up to text_thin, else much brighter than the rest */
+	if (dl->text_thin > dl->thin) dl->thin = dl->text_thin;
 	scope_line(dl, x - b, y + b, x + b, y - b);
 	scope_line(dl, x + b, y - b, x, y - a);
 	scope_line(dl, x, y - a, x, y + a);
 	scope_line(dl, x, y + a, x + b, y + b);
 	scope_line(dl, x + b, y + b, x - b, y - b);
+	dl->thin = was;
 }
 
 /* ---- Font ---------------------------------------------------------------- */

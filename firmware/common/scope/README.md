@@ -12,7 +12,7 @@ Single-precision float, because the RP2350 has an FPU for float only (double is 
 | File | What |
 | --- | --- |
 | [scope.h](scope.h) | The interface: the orbit and display list, drawing calls, font, scenes |
-| [dlist.c](dlist.c) | Display list: shapes to DAC codes (DAC8812 sizes, MCP4922 centre, mux, octant mask, repeats); the font (with the German and French accented letters built from a base letter and an accent); UTF-8; a small PRNG; `scope_orbit_shape`, an orbit back in picture units (for the gamepad's screen); `scope_ble_mark`, the Bluetooth rune |
+| [dlist.c](dlist.c) | Display list: shapes to DAC codes (DAC8812 sizes, MCP4922 centre, mux, octant mask, repeats); the font (with the German and French accented letters built from a base letter and an accent); UTF-8; a small PRNG; `scope_orbit_shape`, an orbit back in picture units (for the gamepad's screen); `scope_ble_mark`, the Bluetooth rune (its short strokes thinned like text) |
 | [clock.c](clock.c) | The digital and the analog face, the test pattern |
 | [sound.c](sound.c) | The Sound scene: the SID's voices, waveform and spectrum, drawn from the registers the firmware wrote and an envelope model |
 | [radio.c](radio.c) | The web radio's scene: station, song (artist and title in two lines), waveform and spectrum of the samples just played, the station's number or what the radio does (a bar while it buffers) |
