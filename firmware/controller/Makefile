@@ -30,7 +30,7 @@
 #                 V=grid ARGS=--lines: a double image? left/right arrow keys until it's gone, then
 #                 ARGS="--lines --phase -1.0" with the value it printed (default -1.2)
 #   make check    host test of stream.c and vfill.c, no Pico needed
-#   make preview  the menu and @cal's picture as the beam draws them
+#   make preview  the menu, @cal and @strokes as the beam draws them
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc/output -Isrc/sound -Isrc/scenes -Isrc/system -I../common/scope
 
 check: build-host/stream_test build-host/vfill_test
@@ -46,12 +46,14 @@ build-host/vfill_test: test/vfill_test.c src/output/vfill.c src/output/vfill.h s
 	cc $(CFLAGS) -o $@ test/vfill_test.c src/output/vfill.c src/output/stream.c -lm
 
 # TUBE=DG7-32 (or DG7-74A, the default) picks the tube, SID=SIDKICK (or BOARD, the default) the SID's
-# bus, CLIP=1 (or 0, the default) adds @digi's test clip; the build folder keeps them for the next builds
+# bus, CLIP=1 (or 0, the default) adds @digi's test clip, WINDOW=5 (or 0, the default) lights lines only
+# near their middle (@strokes' WINDOW, in the scenes); the build folder keeps them for the next builds
 TUBE ?=
 SID ?=
 CLIP ?=
+WINDOW ?=
 build:
-	. ./env.sh && { [ -f build/build.ninja ] && [ -z "$(TUBE)$(SID)$(CLIP)" ] || cmake -B build $(if $(TUBE),-DTUBE=$(TUBE)) $(if $(SID),-DSID_BUS=$(SID)) $(if $(CLIP),-DCLIP=$(CLIP)); } && ninja -C build
+	. ./env.sh && { [ -f build/build.ninja ] && [ -z "$(TUBE)$(SID)$(CLIP)$(WINDOW)" ] || cmake -B build $(if $(TUBE),-DTUBE=$(TUBE)) $(if $(SID),-DSID_BUS=$(SID)) $(if $(CLIP),-DCLIP=$(CLIP)) $(if $(WINDOW),-DWINDOW=$(WINDOW)); } && ninja -C build
 	@$(MAKE) --no-print-directory size BIN=build/scope_clock.bin
 
 flash: build
@@ -59,7 +61,7 @@ flash: build
 
 # A bare Pico 2 W with a SIDKick pico on its pins, no 595s (src/sound/sid_bus.c): its own build folder
 sidkick:
-	. ./env.sh && { [ -f build-sidkick/build.ninja ] && [ -z "$(TUBE)$(CLIP)" ] || cmake -B build-sidkick -DSID_BUS=PARALLEL $(if $(TUBE),-DTUBE=$(TUBE)) $(if $(CLIP),-DCLIP=$(CLIP)); } && ninja -C build-sidkick
+	. ./env.sh && { [ -f build-sidkick/build.ninja ] && [ -z "$(TUBE)$(CLIP)$(WINDOW)" ] || cmake -B build-sidkick -DSID_BUS=PARALLEL $(if $(TUBE),-DTUBE=$(TUBE)) $(if $(CLIP),-DCLIP=$(CLIP)) $(if $(WINDOW),-DWINDOW=$(WINDOW)); } && ninja -C build-sidkick
 	@$(MAKE) --no-print-directory size BIN=build-sidkick/scope_clock.bin
 
 # The firmware ends below BUBBLE BOBBLE, the lowest of what is loaded apart (BUBBLE_OFFSET in src/scenes/bubble.h)
@@ -145,10 +147,11 @@ preview: build-host/preview
 	cp build-host/menu-2.png docs/menu.png
 	cp build-host/menu-3.png docs/menu-settings.png
 	rsvg-convert build-host/cal.svg -o docs/cal.png
+	rsvg-convert build-host/strokes.svg -o docs/strokes.png
 
-build-host/preview: test/preview.c src/scenes/menu.c src/scenes/menu.h src/output/calib.c src/output/calib.h $(wildcard ../common/scope/*.c ../common/scope/*.h)
+build-host/preview: test/preview.c src/scenes/menu.c src/scenes/menu.h src/output/calib.c src/output/calib.h src/output/strokes.c src/output/strokes.h $(wildcard ../common/scope/*.c ../common/scope/*.h)
 	@mkdir -p build-host
-	cc $(CFLAGS) -o $@ test/preview.c src/scenes/menu.c src/output/calib.c $(wildcard ../common/scope/*.c) -lm
+	cc $(CFLAGS) -o $@ test/preview.c src/scenes/menu.c src/output/calib.c src/output/strokes.c $(wildcard ../common/scope/*.c) -lm
 
 clean:
 	rm -rf build-host build build-sidkick

@@ -2,7 +2,7 @@
  * Host preview: the controller's menu as the beam would draw it: the first
  * page at its top and at SETTINGS, and the SETTINGS page (make preview:
  * build-host/menu-1..3.png), and the
- * calibration picture of @cal (build-host/cal.png). The clock, the Wi-Fi
+ * calibration picture of @cal (build-host/cal.png) and @strokes (build-host/strokes.svg, docs/strokes.png). The clock, the Wi-Fi
  * state and the settings are stand-ins.
  */
 #include <math.h>
@@ -11,6 +11,7 @@
 #include "calib.h"
 #include "menu.h"
 #include "settings.h"
+#include "strokes.h"
 #include "timesync.h"
 
 struct settings settings = {.scene = 1, .drift = true};
@@ -36,7 +37,10 @@ static void svg_orbit(FILE *f, const struct scope_orbit *o, int px)
 		case SCOPE_MUX_NSIN: y = cy + ay * cosf(t); break;
 		default: y = cy; break;
 		}
-		if (!(o->mask >> oct & 1)) {
+		int j = i * 64 / 256;   /* the step: a line's window (scope.h) lights steps 48 - w .. 47 + w */
+		bool lit = o->mux != SCOPE_MUX_COS && o->mask >= 1 && o->mask <= SCOPE_WIN_MAX ? j >= 48 - o->mask && j < 48 + o->mask
+		                                                                              : (o->mask >> oct & 1);
+		if (!lit) {
 			pen = false;
 			continue;
 		}
@@ -49,7 +53,7 @@ static void svg_orbit(FILE *f, const struct scope_orbit *o, int px)
 int main(void)
 {
 	const int px = 800;
-	for (int s = 0; s < 4; s++) {
+	for (int s = 0; s < 5; s++) {
 		if (s == 1) menu_key(MENU_UP);   /* the first page's last line: SETTINGS */
 		if (s == 2) menu_key(MENU_OK);   /* its page */
 		scope_dl_begin(&dl, 0, 0);
@@ -57,9 +61,14 @@ int main(void)
 		if (s < 3) {
 			menu_draw(&dl);
 			snprintf(name, sizeof name, "build-host/menu-%d.svg", s + 1);
-		} else {
+		} else if (s == 3) {
 			calib_draw(&dl);
 			snprintf(name, sizeof name, "build-host/cal.svg");
+		} else {
+			strokes_draw(&dl);
+			scope_dl_begin(&dl, 0, 0);
+			strokes_draw(&dl);   /* the second time with the first one's orbits at its foot */
+			snprintf(name, sizeof name, "build-host/strokes.svg");
 		}
 		FILE *f = fopen(name, "w");
 		if (!f) return 1;

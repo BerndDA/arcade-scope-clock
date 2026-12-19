@@ -13,3 +13,5 @@ void app_cal_enter(void);
 void app_cal_apply(void);        /* the settings' calibration to the output */
 bool app_letters(void);          /* @letters' picture is up */
 void app_letters_enter(void);
+bool app_strokes(void);          /* @strokes' picture is up */
+void app_strokes_enter(void);

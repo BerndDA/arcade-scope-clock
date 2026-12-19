@@ -137,6 +137,24 @@ void scope_glyph_map(struct scope_dl *dl, uint32_t cp, float x0, float y0, float
  * once, so a stroke's brightness is its share of the list: repeating all of
  * them more often changes nothing unless the length is fixed. */
 void scope_dl_fill(struct scope_dl *dl, int orbits);
+/*
+ * Lines lit only where the beam runs fastest (an experiment, @strokes). A line
+ * is the sine swinging out and back, so the beam slows down and stops at its
+ * ends: short strokes, and the ends of every line, come out bright. A line's
+ * mask (mux SIN, NSIN, ZERO; the ellipses' stays an octant mask) of 1 to
+ * SCOPE_WIN_MAX lights only that many steps (of 64 an orbit, 0.5 us) on each
+ * side of the line's middle on the way back (phase 270 degrees); 0xFF lights
+ * all of it, 0 none. scope_dl_window turns the lines from item from on into
+ * such: the swing longer by 1 / sin(w pi / 32), so the w steps cover just the
+ * stroke, and w times the orbits chosen so the beam time per length is that
+ * of a long shape (SCOPE_LREF), near pref steps (the beam within cos(pref pi /
+ * 32) of its top speed). A stroke too short for that even at one step stays
+ * too bright, shown on one pass in up to 4 instead.
+ */
+#define SCOPE_WIN_MAX 16
+void scope_dl_window(struct scope_dl *dl, int from, int pref);
+/* The orbits per pass the list would have, windowed (a shape lit on one pass in every counts that part) */
+float scope_dl_window_orbits(const struct scope_dl *dl, int from, int pref);
 
 /* The font: unit cell 1 wide (see scope_font_width), 2 high, baseline 0,
  * x-height 1.2, descenders to -0.7. Lowercase without a glyph falls back to

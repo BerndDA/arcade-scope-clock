@@ -142,6 +142,19 @@ void card_cal(void)
 	pad_card_send();
 }
 
+/* @strokes */
+void card_strokes(void)
+{
+	pad_picture_later(0);
+	pad_card_begin();
+	pad_card_line('K', "SETUP");
+	pad_card_line('T', "Strokes");
+	pad_card_line('X', "OFF: every stroke a whole orbit. THIN 4: as text is drawn now. WINDOW: lines swung wider, lit only "
+	                   "near their middle, where the beam is fastest. Left/right: the window's steps. Up/down: the list "
+	                   "padded (slower passes). START leaves.");
+	pad_card_send();
+}
+
 /* @letters */
 void card_letters(void)
 {

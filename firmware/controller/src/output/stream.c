@@ -52,11 +52,12 @@ void stream_init(struct stream *s, const struct stream_cfg *cfg, stream_frame_fn
 	s->last = dark;
 }
 
-bool stream_lit(const struct stream_cfg *cfg, uint8_t mask, int step)
+bool stream_lit(const struct stream_cfg *cfg, uint8_t mux, uint8_t mask, int step)
 {
-	int o = ((step - cfg->blank_phase) % STREAM_STEPS + STREAM_STEPS) % STREAM_STEPS / (STREAM_STEPS / 8);
+	int j = ((step - cfg->blank_phase) % STREAM_STEPS + STREAM_STEPS) % STREAM_STEPS;
 
-	return mask >> o & 1;
+	if (mux != SCOPE_MUX_COS && mask >= 1 && mask <= SCOPE_WIN_MAX) return j >= 48 - mask && j < 48 + mask;
+	return mask >> (j / (STREAM_STEPS / 8)) & 1;
 }
 
 /* Bit 4 (BLANK) of each byte for a nibble of four steps */
@@ -65,21 +66,26 @@ static const uint32_t RAM_DATA spread[16] = {
 	0x10000000, 0x10000010, 0x10001000, 0x10001010, 0x10100000, 0x10100010, 0x10101000, 0x10101010,
 };
 
-/* The lit steps of an octant mask: bit n = step n */
-static uint64_t RAM_FUNC(lit_steps)(const struct stream_cfg *cfg, uint8_t mask)
+/* The lit steps of an octant mask, or of a line's window (scope.h, SCOPE_WIN_MAX): bit n = step n */
+static uint64_t RAM_FUNC(lit_steps)(const struct stream_cfg *cfg, uint8_t mux, uint8_t mask)
 {
 	uint64_t oct = 0;
 	int r = (cfg->blank_phase % STREAM_STEPS + STREAM_STEPS) % STREAM_STEPS;
 
-	for (int o = 0; o < 8; o++)
-		if (mask >> o & 1) oct |= (uint64_t)0xFF << (8 * o);
+	if (mux != SCOPE_MUX_COS && mask >= 1 && mask <= SCOPE_WIN_MAX) {
+		/* w steps each side of the middle on the way back: phase 270 degrees, step 48 */
+		oct = (((uint64_t)1 << (2 * mask)) - 1) << (48 - mask);
+	} else {
+		for (int o = 0; o < 8; o++)
+			if (mask >> o & 1) oct |= (uint64_t)0xFF << (8 * o);
+	}
 	return r ? oct << r | oct >> (STREAM_STEPS - r) : oct;
 }
 
 void RAM_FUNC(stream_orbit_pins)(const struct stream *s, const struct stream_orbit *o, bool changed, uint32_t *pins)
 {
 	uint32_t mux = (uint32_t)((o->mux & 1 ? PIN_MUX0 : 0) | (o->mux & 2 ? PIN_MUX1 : 0)) * 0x01010101u;
-	uint64_t lit = lit_steps(&s->cfg, o->mask);
+	uint64_t lit = lit_steps(&s->cfg, o->mux, o->mask);
 
 	if (changed && s->cfg.settle > 0) lit &= ~(((uint64_t)1 << s->cfg.settle) - 1);
 	for (int w = 0; w < STREAM_PIN_WORDS; w++) pins[w] = s->base_w[w] | mux | spread[lit >> (4 * w) & 15];

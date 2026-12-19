@@ -16,6 +16,7 @@
 #include "console.h"
 #include "app.h"
 #include "letters.h"
+#include "strokes.h"
 #include "comics.h"
 #include "hardware/flash.h"
 #include "hardware/watchdog.h"
@@ -51,6 +52,7 @@ static struct stream_cfg cfg = {
 };
 static bool cal;   /* @cal: the calibration picture instead of the test pattern */
 static bool letters;   /* @letters: the letters' brightness test instead */
+static bool strokes;   /* @strokes: lines lit only where the beam runs fastest, instead */
 
 static enum scene scene = SCENE_DIGITAL;
 static enum scene before_video = SCENE_DIGITAL;   /* back there when the stream ends */
@@ -85,6 +87,7 @@ static void set_scene(enum scene s, bool attract)
 	}
 	cal = false;
 	letters = false;
+	strokes = false;
 	if (scene == SCENE_VIDEO) video_leave();   /* first: it gives back the memory of the lists and SID TUNES */
 	else if (s == SCENE_VIDEO) before_video = scene;
 	if (scene == SCENE_RADIO && s != SCENE_RADIO) radio_leave();
@@ -305,6 +308,15 @@ static void letters_enter(void)
 	letters_print();
 }
 
+/* ---- @strokes: lines lit only near their middle, against OFF and THIN (strokes.c) */
+static void strokes_enter(void)
+{
+	set_scene(SCENE_TEST, true);
+	strokes = true;
+	card_strokes();
+	strokes_print();
+}
+
 static void key(int c)
 {
 	static bool after_cr;
@@ -322,6 +334,10 @@ static void key(int c)
 		}
 		if (letters && !menu_open) {
 			letters_arrow(c);
+			return;
+		}
+		if (strokes && !menu_open) {
+			strokes_arrow(c);
 			return;
 		}
 		if (menu_open) {
@@ -400,10 +416,22 @@ static struct scope_dl *list_begin(void)
 	return dl;
 }
 
+/* make build WINDOW=n: lines lit only near their middle (scope_dl_window, @strokes' WINDOW) */
+#ifndef SCOPE_WINDOW
+#define SCOPE_WINDOW 0
+#endif
+
 /* To the output and the viewer */
 static void list_end(struct scope_dl *dl)
 {
-	if (!(scene == SCENE_TEST && letters && !menu_open)) scope_dl_thin_limit(dl, SCOPE_THIN_MAX_ORBITS);   /* @letters: unlimited, to see the flicker */
+#if SCOPE_WINDOW > 0
+	/* In the scenes and the menu, not on the setup pages (the test pattern, @cal, @letters, @strokes);
+	 * only while the list stays short enough for 100 Hz passes, else as before (GIANA SISTERS, BUBBLE BOBBLE) */
+	if ((scene != SCENE_TEST || menu_open) && dl->n <= SCOPE_THIN_MAX_ORBITS &&
+	    scope_dl_window_orbits(dl, 0, SCOPE_WINDOW) <= (float)SCOPE_THIN_MAX_ORBITS)
+		scope_dl_window(dl, 0, SCOPE_WINDOW);
+#endif
+	if (!(scene == SCENE_TEST && (letters || strokes) && !menu_open)) scope_dl_thin_limit(dl, SCOPE_THIN_MAX_ORBITS);   /* @letters: unlimited, to see the flicker */
 	last_n = dl->n;
 	last_orbits = scope_dl_orbits(dl);
 	beam_frame_publish(dl);
@@ -431,6 +459,8 @@ void app_cal_apply(void)
 }
 bool app_letters(void) { return letters; }
 void app_letters_enter(void) { letters_enter(); }
+bool app_strokes(void) { return strokes; }
+void app_strokes_enter(void) { strokes_enter(); }
 
 int main(void)
 {
@@ -506,6 +536,12 @@ int main(void)
 				if (repeat(&rep_r, pad.right, now)) letters_arrow('C');
 				if (repeat(&rep_l, pad.left, now)) letters_arrow('D');
 			}
+			if (strokes) {   /* the d-pad: the window and the list's length */
+				if (repeat(&rep_u, pad.up, now)) strokes_arrow('A');
+				if (repeat(&rep_d, pad.down, now)) strokes_arrow('B');
+				if (repeat(&rep_r, pad.right, now)) strokes_arrow('C');
+				if (repeat(&rep_l, pad.left, now)) strokes_arrow('D');
+			}
 		}
 		struct scope_input in = {
 			pad.left || held(hold_left),
@@ -558,6 +594,7 @@ int main(void)
 			}
 			else if (scene == SCENE_TEST && cal) calib_draw(dl);
 			else if (scene == SCENE_TEST && letters) letters_draw(dl);
+			else if (scene == SCENE_TEST && strokes) strokes_draw(dl);
 			else if (scene == SCENE_TEST) scope_scene_test(dl);
 			else if (scene == SCENE_DIGITAL) scope_scene_digital(dl, &t, settings.h12);
 			else if (scene == SCENE_ANALOG) scope_scene_analog(dl, &t);

@@ -51,7 +51,9 @@ void console_help(void)
 	       "     @cal  calibrate the circle generator: arrows up/down choose SIZE, Y/X, PHASE or SETTLE,\n"
 	       "           left/right change it (stored); @cal again: the test pattern; @cal reset\n"
 	       "     @letters  the letters' brightness: left/right THIN (short strokes on fewer passes), up/down the\n"
-	       "           list's length (slower passes: flicker); @letters again: the test pattern\n");
+	       "           list's length (slower passes: flicker); @letters again: the test pattern\n"
+	       "     @strokes  lines lit only near their middle: OFF, THIN and WINDOW side by side; left/right the\n"
+	       "           window's steps, up/down the list's length; @strokes again: the test pattern\n");
 }
 
 static int days_in_month(int m, int y)
@@ -125,6 +127,11 @@ static void command(const char *s)
 		} else {
 			app_cal_enter();
 		}
+		return;
+	}
+	if (!strcmp(s, "strokes")) {
+		if (app_strokes()) app_set_scene(SCENE_TEST, true);   /* off again: the test pattern */
+		else app_strokes_enter();
 		return;
 	}
 	if (!strcmp(s, "letters")) {

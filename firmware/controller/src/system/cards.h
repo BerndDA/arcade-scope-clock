@@ -9,3 +9,4 @@ void card_scene(enum scene s, bool attract);   /* attract: a game plays itself u
 void card_menu(void);      /* every frame while the menu is open: only a change goes out */
 void card_cal(void);       /* the calibration picture */
 void card_letters(void);   /* @letters */
+void card_strokes(void);   /* @strokes */

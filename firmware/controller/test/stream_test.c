@@ -5,6 +5,7 @@
  * Y/X trim of the circles (cos_x, cos_y), SIZE, and the dark orbit before a
  * long jump.
  */
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -64,7 +65,20 @@ int main(void)
 		CHECK(!!(pin(o1, i) & PIN_BLANK) == (i >= 4), "full circle after a change, step %d", i);
 	for (int o = 0; o < 8; o++)
 		for (int i = 0; i < STREAM_STEPS; i++)
-			CHECK(stream_lit(&cfg, (uint8_t)(1 << o), i) == (((i - 48 - 8 * o) % 64 + 64) % 64 < 8), "octant %d step %d", o, i);
+			CHECK(stream_lit(&cfg, SCOPE_MUX_COS, (uint8_t)(1 << o), i) == (((i - 48 - 8 * o) % 64 + 64) % 64 < 8), "octant %d step %d", o, i);
+	/* A line's window (scope.h): w steps each side of step 48 after octant 0 (270 degrees); the pins agree */
+	for (int w = 1; w <= SCOPE_WIN_MAX; w++) {
+		struct stream_orbit ln = {1000, 1000, 2048, 2048, SCOPE_MUX_SIN, (uint8_t)w};
+		uint32_t pw[STREAM_PIN_WORDS];
+		stream_orbit_pins(&s, &ln, false, pw);
+		for (int i = 0; i < STREAM_STEPS; i++) {
+			int j = ((i - 48) % 64 + 64) % 64;
+			bool lit = j >= 48 - w && j < 48 + w;
+			CHECK(stream_lit(&cfg, SCOPE_MUX_SIN, (uint8_t)w, i) == lit, "window %d step %d", w, i);
+			CHECK(!!(pin(pw, i) & PIN_BLANK) == lit, "window %d pins, step %d", w, i);
+		}
+	}
+	CHECK(!stream_lit(&cfg, SCOPE_MUX_SIN, 0, 0) && stream_lit(&cfg, SCOPE_MUX_SIN, 0xFF, 0), "a line's mask 0 and 0xFF");
 
 	/* SPI words: DAC8812 A1 A0 + 16 bits, MCP4922 control bits + 12 */
 	struct stream_orbit t = {0xABCD, 0x1234, 0x0567, 0x0FED, 0, 0};
@@ -213,6 +227,26 @@ int main(void)
 	scope_dl_fill(&lists[1], SCOPE_THIN_MAX_ORBITS + 1);
 	scope_dl_thin_limit(&lists[1], SCOPE_THIN_MAX_ORBITS);
 	CHECK(lists[1].items[0].every == 1, "a long list kept every");
+
+	/* scope_dl_window: the lit part is still the stroke, window x orbits = 32 len / LREF */
+	for (int k = 0; k < 6; k++) {
+		static const float lens[] = {0.02f, 0.05f, 0.1f, 0.2f, 0.45f, 1.2f};
+		float len = lens[k];
+		scope_dl_begin(&lists[1], 0, 0);
+		scope_line(&lists[1], -len / 2 * 0.6f, -len / 2 * 0.8f, len / 2 * 0.6f, len / 2 * 0.8f);
+		float cx, cy, rx0, ry0, rx, ry;
+		scope_orbit_shape(&lists[1], &lists[1].items[0], &cx, &cy, &rx0, &ry0);
+		scope_dl_window(&lists[1], 0, 5);
+		const struct scope_orbit *o = &lists[1].items[0];
+		scope_orbit_shape(&lists[1], o, &cx, &cy, &rx, &ry);
+		float shown = 2.0f * hypotf(rx, ry) * sinf((float)o->mask * 3.14159265f / 32.0f);
+		float want = 32.0f * len / SCOPE_LREF, got = (float)(o->mask * o->orbits);
+		CHECK(o->mask >= 1 && o->mask <= SCOPE_WIN_MAX && fabsf(shown - 2.0f * hypotf(rx0, ry0)) < 0.004f,
+		      "window %.2f: mask %d, lit %.4f of %.4f", (double)len, o->mask, (double)shown, (double)(2.0f * hypotf(rx0, ry0)));
+		CHECK(want < 1.0f ? o->mask == 1 && o->orbits == 1 && o->every > 1 : fabsf(got / want - 1.0f) < 0.35f,
+		      "window %.2f: %d x %d orbits for %.1f, every %d", (double)len, o->mask, o->orbits, (double)want, o->every);
+		printf("window %.2f: w %d x %d orbits (want %.1f), every %d\n", (double)len, o->mask, o->orbits, (double)want, o->every);
+	}
 
 	printf("%s\n", fails ? "stream: FAILED" : "stream: all checks passed");
 	return fails != 0;

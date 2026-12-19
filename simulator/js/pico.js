@@ -348,7 +348,7 @@ function draw(now) {
     const scale = (1 - decay) / frame.frameS;
     let prev = null;
     for (const it of frame.items) {
-      it.n = clamp(8 * Math.ceil(it.pathLen * view.unit / 32), 16, 512);   // ~4 px per step
+      it.n = orbitSegments(it);   // ~4 px per step
       emitOrbit(it, it.orbits * scale);
       emitJump(prev, it, scale); prev = it;
     }

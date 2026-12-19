@@ -21,7 +21,7 @@ set_source_files_properties(${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scope
 
 add_executable(scope_clock
     src/system/main.c src/system/cards.c src/system/console.c src/system/settings.c src/system/timesync.c src/system/pad.c src/system/led.c src/system/viewer.c
-    src/output/beam.c src/output/stream.c src/output/vfill.c src/output/selfcheck.c src/output/calib.c src/output/letters.c
+    src/output/beam.c src/output/stream.c src/output/vfill.c src/output/selfcheck.c src/output/calib.c src/output/letters.c src/output/strokes.c
     src/sound/sound.c src/sound/sid_bus.c src/sound/sidtest.c src/sound/digi_play.c src/sound/tunes.c src/sound/radio.c src/sound/vice.c ${COMMON}/vice/vice_link.c
     src/scenes/menu.c src/scenes/video.c
     src/scenes/giana.c ${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scopegame.c
@@ -84,5 +84,13 @@ elseif(NOT SID_BUS STREQUAL "BOARD")
     message(FATAL_ERROR "SID_BUS must be BOARD, SIDKICK or PARALLEL, not ${SID_BUS}")
 endif()
 message(STATUS "SID bus: ${SID_BUS}")
+# Lines lit only near their middle, where the beam is fastest (scope_dl_window, @strokes): make build
+# WINDOW=5 (the window's steps each side, 1 to 16; kept in the build folder), WINDOW=0 (the default) off
+set(WINDOW "0" CACHE STRING "Lines lit only near their middle: the window's steps, 0 off")
+if(NOT WINDOW MATCHES "^([0-9]|1[0-6])$")
+    message(FATAL_ERROR "WINDOW must be 0 to 16, not ${WINDOW}")
+endif()
+target_compile_definitions(scope_clock PRIVATE SCOPE_WINDOW=${WINDOW})
+message(STATUS "Window: ${WINDOW}")
 pico_enable_stdio_uart(scope_clock 0)
 pico_add_extra_outputs(scope_clock)

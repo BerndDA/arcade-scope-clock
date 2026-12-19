@@ -30,14 +30,28 @@ function emit(x0, y0, x1, y1, e) {
   segData[o] = x0; segData[o + 1] = y0; segData[o + 2] = x1; segData[o + 3] = y1; segData[o + 4] = e;
 }
 
+// Lit at phase m (0..TAU from octant 0's start)? An octant mask, or a line's window
+// (scope.h, SCOPE_WIN_MAX: a mask of 1..16 lights that many of 64 steps each side of step 48)
+const isWindow = it => it.mux !== MUX_COS && it.mask >= 1 && it.mask <= 16;
+function litAt(it, m) {
+  if (isWindow(it)) { const s = m / TAU * 64; return s >= 48 - it.mask && s < 48 + it.mask ? 1 : 0; }
+  return (it.mask >> (Math.floor(m / OCT) & 7)) & 1;
+}
+// Segments per orbit: about 4 px each; a windowed line in whole steps (64 or a multiple), so its
+// window starts and ends where the firmware's does
+function orbitSegments(it) {
+  const n = clamp(8 * Math.ceil(it.pathLen * view.unit / 32), 16, 512);
+  return isWindow(it) ? Math.max(64, Math.ceil(n / 64) * 64) : n;
+}
+
 // Real time: one whole orbit per shape, weighted by its repeat count.
 function emitOrbit(it, scale) {
-  const n = it.n, dphi = TAU / n, per = n / 8;
+  const n = it.n, dphi = TAU / n;
   beamAt(it, imp.beta);
   let x0 = bx, y0 = by;
   for (let j = 0; j < n; j++) {
     beamAt(it, imp.beta + (j + 1) * dphi);
-    const lit = (it.mask >> ((j / per) | 0)) & 1;
+    const lit = litAt(it, (j + .5) * dphi);
     const e = scale / n * (lit ? 1 : imp.leak);
     if (e > 0) emit(x0, y0, bx, by, e);
     x0 = bx; y0 = by;
@@ -77,7 +91,7 @@ function liveAdvance(simDt, tau) {
     beamAt(it, live.phi); const x0 = bx, y0 = by;
     beamAt(it, live.phi + step);
     let m = (live.phi + step / 2 - imp.beta) % TAU; if (m < 0) m += TAU;
-    const lit = (it.mask >> (Math.floor(m / OCT) & 7)) & 1;
+    const lit = litAt(it, m);
     const dt = step / TAU * ORBIT_S;
     live.simT += dt; live.frameT += dt; remaining -= dt; live.phi += step;
     const e = step / TAU * (lit ? 1 : imp.leak) * Math.exp(-(tEnd - live.simT) / tau) / tau;

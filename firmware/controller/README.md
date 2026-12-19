@@ -8,6 +8,7 @@ make flash                          # build and load; a running board is reboote
 make flash SID=SIDKICK              # a SIDKick pico in the SID board's socket (below); SID=BOARD, the default, is for a real SID there. Kept in the build folder
 make flash CLIP=1                   # with @digi's test clip (below), 474 KB of flash; the build folder keeps it, CLIP=0 goes back
 make flash TUBE=DG7-32              # for the DG7-32 instead of the DG7-74A (hardware/tube-board-74a, the default); the build folder keeps it, TUBE=DG7-74A goes back
+make flash WINDOW=5                 # lines lit only near their middle in the scenes (below, @strokes); the build folder keeps it, WINDOW=0 (the default) goes back
 make tunes                          # the .sid files in tunes/ to the flash, for SID TUNES
 make random-tunes                   # 20 random tunes from HVSC (N=40 FROM=GAMES ...), then make tunes
 make top-tunes                      # 100 hand-picked classics (tools/top_tunes.txt), then make tunes
@@ -16,7 +17,7 @@ make monitor                        # the serial console below in this terminal;
 make viewer                         # the picture and the sound on the Mac, in Chrome (below); Ctrl+C stops it
 make flash-sidkick                  # the same for a bare Pico 2 W with a SIDKick pico wired to it (below), in build-sidkick/
 make check                          # host test of stream.c, no Pico needed
-make preview                        # the menu as the beam draws it: build-host/menu-*.png, docs/menu.png
+make preview                        # the menu as the beam draws it: build-host/menu-*.png, docs/menu.png; @cal and @strokes: docs/cal.png, docs/strokes.png
 ```
 
 By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool load -x build/scope_clock.uf2 -f`. A new Pico: hold BOOTSEL while plugging it in, then `make flash`.
@@ -44,6 +45,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
 | `@cal`, `@cal reset` | calibrating the circle generator ([below](#calibrating-the-circle-generator)): arrows up/down choose SIZE, Y/X, PHASE or SETTLE, left/right change it; `@cal` again: the test pattern |
 | `@letters` | the letters' brightness test page ([below](#the-letters-brightness)): left/right THIN, up/down the list's length; again: the test pattern |
+| `@strokes` | lines lit only near their middle, against OFF and THIN ([below](#strokes-lit-only-where-the-beam-is-fastest)): left/right the window, up/down the list's length; again: the test pattern |
 | `?` | help |
 | Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS if it is loaded, TRAILER, BUBBLE BOBBLE if it is loaded) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
@@ -59,7 +61,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | --- | --- |
 | **[src/system/](src/system)** | **the main loop, the settings, Wi-Fi, the pad** |
 | [main.c](src/system/main.c), [app.h](src/system/app.h) | Core 0: the scenes, the menu, the keys and the pad's buttons; draws the scene at 50 Hz into a free display list and hands it over. `app.h`: what the console may see and do |
-| [cards.c](src/system/cards.c), [cards.h](src/system/cards.h) | The pad's cards: each scene's, the menu's, `@cal`'s and `@letters'` |
+| [cards.c](src/system/cards.c), [cards.h](src/system/cards.h) | The pad's cards: each scene's, the menu's, `@cal`'s, `@letters'` and `@strokes'` |
 | [console.c](src/system/console.c), [console.h](src/system/console.h) | The serial console's line after `@` (`@wifi`, `@tz`, `@cal`, `@radio`, ...) and the help |
 | [settings.c](src/system/settings.c), [settings.h](src/system/settings.h) | The settings in the flash: the Wi-Fi network, the time zone, the scene and the rest |
 | [timesync.c](src/system/timesync.c), [timesync.h](src/system/timesync.h) | Wi-Fi, NTP and the clock |
@@ -76,6 +78,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [selfcheck.c](src/output/selfcheck.c), [selfcheck.h](src/output/selfcheck.h) | Records GP2..GP19 with PIO1 (into a picture list that is free meanwhile) and compares with what was sent |
 | [calib.c](src/output/calib.c), [calib.h](src/output/calib.h) | `@cal`: size, the circles' Y/X, the blanking's phase and the settle time, and their picture |
 | [letters.c](src/output/letters.c), [letters.h](src/output/letters.h) | `@letters`: the same text with and without THIN, at four sizes, the list padded on request |
+| [strokes.c](src/output/strokes.c), [strokes.h](src/output/strokes.h) | `@strokes`: the same text and strokes OFF, THIN and WINDOW (`scope_dl_window`), each column's orbits, the list padded on request |
 | **[src/sound/](src/sound)** | **the SID board and what plays on it** |
 | [sound.c](src/sound/sound.c), [sound.h](src/sound/sound.h) | The clock's own sounds with the shared driver ([../common/sound](../common/sound/README.md)): effects, BEAM RUNNER's theme, chimes |
 | [sid_bus.c](src/sound/sid_bus.c), [sid_bus.h](src/sound/sid_bus.h) | The SID board's bus (PHI2, the 595s on SPI1, CS#, OE#) and the timed queue of writes |
@@ -95,7 +98,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [tools/pack_tunes.py](tools/pack_tunes.py) | Packs `tunes/*.sid` into one block for the flash (`make tunes`) |
 | [tools/pack_comics.js](tools/pack_comics.js), [tools/comics.txt](tools/comics.txt) | Converts and packs the comics in the list (`make comics`) |
 | [test/stream_test.c](test/stream_test.c), [test/vfill_test.c](test/vfill_test.c) | Host tests (`make check`) |
-| [test/preview.c](test/preview.c) | The menu's pictures on the Mac (`make preview`) |
+| [test/preview.c](test/preview.c) | The menu's, `@cal`'s and `@strokes'` pictures on the Mac (`make preview`) |
 
 ## How the output works
 
@@ -129,6 +132,18 @@ Every orbit takes 32 µs, and a shape gets at least one. Long shapes are repeate
 With `scope_dl.thin` above 1 ([scope.h](../common/scope/scope.h)), such a shape is shown on only one pass of the list in `every` (1/wanted orbits, at most `thin`); the stream ([stream.c](src/output/stream.c), `next_orbit`) leaves it out on the other passes, staggered by its place in the list so they don't all go dark on the same pass. Then it flickers at the list's pass rate divided by `every`: fine for a short list repeated a few hundred times a second, visible when the list is close to a whole frame (625 orbits, 50 Hz). On for text since 2026-12-18 (`SCOPE_TEXT_THIN` 4, `text_thin` in the list), in lists of at most 312 orbits (`SCOPE_THIN_MAX_ORBITS`, 100 Hz passes): judged on the HM 412 with `@letters`, it looked good up to there; in longer lists `scope_dl_thin_limit` (at the end of each list, main.c) shows every shape on every pass again. The clock faces and the games draw 40–100 orbits per pass, so their text has it everywhere; GIANA SISTERS, BUBBLE BOBBLE or VIDEO with long lists don't. Other short shapes (shots, sparks) stay as they were. The simulator and the viewer show every shape on every pass.
 
 `@letters` is the test page for it (there the list isn't limited, so the flicker shows). The left column is drawn without THIN, the right one with it; left/right on the arrow keys or the d-pad choose THIN (off, 2, 3, 4, 6, 8), up/down pad the list with dark orbits to 200, 312, 416 or 625, so the passes come slower. The line at the bottom gives a pass's length on average and its rate. Start on the pad, `@letters` again or any other scene leaves it.
+
+## Strokes lit only where the beam is fastest
+
+An experiment (2026-12-20); in the scenes only with `make build WINDOW=5` (below). A line is the circle generator's sine swinging out and back, so the beam slows down and stops at both ends: short strokes come out bright (THIN, above, shows them on fewer passes instead), and every line is brighter at its ends. `scope_dl_window` ([../common/scope](../common/scope/scope.h)) swings a line wider instead and lights only the part around its middle, where the beam runs fastest: w steps (of 64 an orbit, 0.5 µs each) on each side of the middle on the way back, the swing longer by 1 / sin(w·π/32) so those steps cover just the stroke. w times the orbits is chosen so the beam time per length matches a long shape's (`SCOPE_LREF`), with w near the one asked for: the beam within cos(w·π/32) of its top speed (5 steps: 88 % to 100 %). A line's mask carries it: 1 to 16 is the window, 0xFF the whole line as before (the ellipses' masks stay octants); [stream.c](src/output/stream.c) lights those steps, around step 48 after octant 0, clear of the settle steps at the orbit's start. The simulator draws it too ([beam.js](../../simulator/js/beam.js)).
+
+The cost: only 2w of 64 steps are lit, so a windowed line takes 16/w times the orbits of a whole one: on the page about as many as OFF for the text, three times THIN's. The precision: the swing is scaled so the w steps cover the stroke exactly, but the window must sit on the swing's middle, so it depends on `@cal`'s PHASE (set in whole steps): one step off moves the stroke along its line by about a tenth of the swing. A stroke shorter than one step can light (under `SCOPE_LREF` / 32, 0.014) stays too bright and is thinned instead. Arcs can't be done this way (a short lit piece of a larger circle is an arc, not a dot); they stay thinned.
+
+`@strokes` is the test page: the same three rows of text and five horizontal strokes (0.4 down to 0.02) in three columns, OFF (no thinning), THIN 4 (as text is drawn now) and WINDOW (lines windowed, arcs thinned), each column's orbits per pass at its foot. Left/right choose the window's steps (1 to 16; 16 is the whole sweep, one way), up/down pad the list as on `@letters`. The list isn't limited, so THIN's flicker shows. Start, `@strokes` again or another scene leaves it. On the HM 412 (2026-12-20) a window of 5 looked best, with the list padded to 312 orbits.
+
+**In the scenes:** `make build WINDOW=5` (or `make flash WINDOW=5`; 1 to 16, the window's steps; kept in the build folder, `WINDOW=0`, the default, goes back) windows every list at its end ([main.c](src/system/main.c) `list_end`): the scenes and the menu, not the setup pages (the test pattern, `@cal`, `@letters`, `@strokes`). Only while the list stays within 312 orbits a pass (`SCOPE_THIN_MAX_ORBITS`, 100 Hz) once windowed; a longer one (GIANA SISTERS, BUBBLE BOBBLE) stays as before. Off by default until it has proved itself on the scope and the tube.
+
+![@strokes](docs/strokes.png)
 
 ## Menu
 

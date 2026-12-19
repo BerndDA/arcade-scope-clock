@@ -61,6 +61,68 @@ void scope_dl_fill(struct scope_dl *dl, int orbits)
 	}
 }
 
+/* A line as scope_dl_window makes it; false if it stays as it is */
+static bool window_one(const struct scope_dl *dl, const struct scope_orbit *in, int pref, struct scope_orbit *o)
+{
+	if (in->mux == SCOPE_MUX_COS || in->mask != 0xFF) {
+		return false;   /* an ellipse, a dark orbit, or windowed already */
+	}
+	float cx, cy, rx, ry;
+	scope_orbit_shape(dl, in, &cx, &cy, &rx, &ry);
+	float len = 2.0f * hypotf(rx, ry);
+	if (len < 1e-4f) {
+		return false;   /* a point: nothing to window */
+	}
+	/* Lit 2w steps of 64 over the stroke, once an orbit: w * orbits = 32 len / LREF */
+	float want = 32.0f * len / SCOPE_LREF;
+	int orbits = (int)clampf((float)round_half_up(want / (float)pref), 1.0f, 16.0f);
+	int w = (int)clampf((float)round_half_up(want / (float)orbits), 1.0f, (float)SCOPE_WIN_MAX);
+	float k;
+	for (;;) {   /* the longer swing must fit the size DACs: else a wider window */
+		k = 1.0f / sinf((float)w * 3.14159265f / 32.0f);
+		if (w >= SCOPE_WIN_MAX || ((float)in->sx * k <= 65535.0f && (float)in->sy * k <= 65535.0f)) {
+			break;
+		}
+		w++;
+		orbits = (int)clampf((float)round_half_up(want / (float)w), 1.0f, 16.0f);
+	}
+	*o = *in;
+	o->sx = (uint16_t)clampf((float)in->sx * k + 0.5f, 0.0f, 65535.0f);
+	o->sy = (uint16_t)clampf((float)in->sy * k + 0.5f, 0.0f, 65535.0f);
+	o->mask = (uint8_t)w;
+	o->orbits = (uint8_t)orbits;
+	o->path_len = 2.0f * len * k;   /* the wider swing, out and back (the simulator's segments) */
+	float over = (float)(w * orbits) / want;   /* > 1: brighter than a long shape */
+	o->every = (uint8_t)clampf((float)round_half_up(over), 1.0f, 4.0f);
+	return true;
+}
+
+static int clamp_pref(int pref) { return pref < 1 ? 1 : pref > SCOPE_WIN_MAX ? SCOPE_WIN_MAX : pref; }
+
+void scope_dl_window(struct scope_dl *dl, int from, int pref)
+{
+	pref = clamp_pref(pref);
+	for (int i = from < 0 ? 0 : from; i < dl->n; i++) {
+		struct scope_orbit o;
+		if (window_one(dl, &dl->items[i], pref, &o)) {
+			dl->items[i] = o;
+		}
+	}
+}
+
+float scope_dl_window_orbits(const struct scope_dl *dl, int from, int pref)
+{
+	float n = 0.0f;
+
+	pref = clamp_pref(pref);
+	for (int i = from < 0 ? 0 : from; i < dl->n; i++) {
+		struct scope_orbit o;
+		const struct scope_orbit *it = window_one(dl, &dl->items[i], pref, &o) ? &o : &dl->items[i];
+		n += (float)it->orbits / (float)(it->every > 1 ? it->every : 1);
+	}
+	return n;
+}
+
 /* On one pass in how many a shape that wants this many orbits is lit (dl->thin) */
 static uint8_t every_for(const struct scope_dl *dl, float want)
 {

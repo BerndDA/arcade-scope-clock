@@ -52,7 +52,7 @@ function buildFrame(dt) {
   let orbits = 0;
   for (const it of dl.items) {
     orbits += it.orbits;
-    it.n = clamp(8 * Math.ceil(it.pathLen * view.unit / 32), 16, 512);   // ~4 px per step
+    it.n = orbitSegments(it);   // ~4 px per step
   }
   dl.orbits = orbits;
   dl.frameS = Math.max(FRAME_S, orbits * ORBIT_S);   // over budget: the frame stretches

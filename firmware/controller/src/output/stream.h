@@ -95,4 +95,5 @@ void stream_orbit_spi(const struct stream_orbit *o, uint32_t *spi);
  * orbit, and its cos_x, cos_y on one with mux COS.
  */
 void stream_trim(const struct stream_cfg *cfg, struct stream_orbit *o);
-bool stream_lit(const struct stream_cfg *cfg, uint8_t mask, int step);
+/* Step lit? An octant mask, or a line's window (mux SIN, NSIN, ZERO with a mask of 1 to SCOPE_WIN_MAX) */
+bool stream_lit(const struct stream_cfg *cfg, uint8_t mux, uint8_t mask, int step);
