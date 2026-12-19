@@ -409,6 +409,7 @@ static void list_end(struct scope_dl *dl)
 	beam_frame_publish(dl);
 	viewer_frame(dl, ((scene == SCENE_TUNES || scene == SCENE_RADIO) && !menu_open ? VIEWER_TUNES : 0) |
 	                 VIEWER_SCREEN | (settings.round ? VIEWER_ROUND : 0) |
+	                 VIEWER_CHIP | (sid_bus_8580() ? VIEWER_8580 : 0) |
 #ifdef SCOPE_TUBE_DG7_74A
 	                 VIEWER_DG7_74A
 #else

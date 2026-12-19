@@ -17,7 +17,9 @@
  *   'F' a frame:   t_us(u32) n(u16) orbits(u16) then n struct scope_orbit (16 bytes),
  *                  then flags(u8): bit 0 VIEWER_TUNES, bit 1 VIEWER_SCREEN (bits 2
  *                  and 3 are valid), bit 2 VIEWER_ROUND (SCREEN TUBE, else SCOPE),
- *                  bit 3 VIEWER_DG7_74A (a TUBE=DG7-74A build). A page that reads
+ *                  bit 3 VIEWER_DG7_74A (a TUBE=DG7-74A build), bit 4 VIEWER_CHIP
+ *                  (bit 5 is valid), bit 5 VIEWER_8580 (the SID chip in use, else
+ *                  the 6581: SID CHIP, with AUTO the tune's). A page that reads
  *                  no flags ignores the byte; firmware that sends none means 0
  *   'S' SID writes: t_us(u32) clock_hz(u32) n(u16) then n x (due_us u32, reg u8, val u8)
  *   'R' SID reset (a new tune, or the tune stopped; when turned on, followed
@@ -43,6 +45,8 @@ bool viewer_on(void);
 #define VIEWER_SCREEN  0x02   /* the next two bits say which screen */
 #define VIEWER_ROUND   0x04   /* the round tube (SCREEN TUBE), not the scope */
 #define VIEWER_DG7_74A 0x08   /* the tube is the DG7-74A */
+#define VIEWER_CHIP    0x10   /* the next bit says which SID chip */
+#define VIEWER_8580    0x20   /* the 8580, not the 6581 */
 
 /* From the main loop, once a frame: the display list with its flags, then
  * the SID writes collected since the last frame */

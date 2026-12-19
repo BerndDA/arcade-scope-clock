@@ -124,6 +124,9 @@ static void play_period(void)
 	period_us = (uint32_t)((uint64_t)period * 1000000 / clock_hz);   /* a tune may change its speed */
 }
 
+/* The SIDKick: the menu's chip, or with AUTO the tune's (6581 unless it asks for an 8580) */
+static bool tune_8580(void) { return settings.sid_auto ? ((tune.flags >> 4) & 3) == 2 : settings.sid8580; }
+
 /* The pad's screen: the tune, its song, where it is in the list (pad.h) */
 static void card(bool ok)
 {
@@ -169,8 +172,7 @@ static bool start(int i, int song)
 	card(true);   /* sent with the picture, a second in */
 	c64_reset();
 	sid_bus_flush();
-	/* The SIDKick: the menu's chip, or with AUTO the tune's (6581 unless it asks for an 8580) */
-	sid_bus_model(settings.sid_auto ? ((tune.flags >> 4) & 3) == 2 : settings.sid8580);
+	sid_bus_model(tune_8580());
 	viewer_sid_reset();
 	c64_load(tune.load, file + tune.data_offset, tune.data_len);
 	sid_env_reset(&env);
@@ -238,6 +240,7 @@ void tunes_update(struct scope_input in)
 	}
 	prev = in;
 	if (!playing) return;
+	sid_bus_model(tune_8580());   /* changed in the menu: at once, the tune plays on behind it */
 
 	uint64_t t0 = time_us_64();
 	/* Far behind (a flash write, a slow frame): skip ahead instead of racing */
@@ -262,7 +265,7 @@ void tunes_draw(struct scope_dl *dl, float dt)
 	} else {
 		snd.on = true;
 		snd.mode = SCOPE_SND_TUNE;
-		snd.chip8580 = ((tune.flags >> 4) & 3) == 2;
+		snd.chip8580 = tune_8580();   /* the chip it plays on */
 		memcpy(snd.regs, c64_sid_regs(), 25);
 		for (int i = 0; i < 3; i++) snd.env[i] = env.level[i];
 		snd.digi_n = digi_n;

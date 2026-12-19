@@ -171,6 +171,15 @@ function followScreen(want) {
   S.display = want; $('display').value = want; layout(); saveHash();
   note(`screen: ${$('display').selectedOptions[0].textContent}, as the Pico draws for`);
 }
+// The SID chip the Pico plays on (SID CHIP, with AUTO the tune's): the chip menu follows it
+let picoChip = null;
+function followChip(want) {
+  if (want === picoChip) return;
+  picoChip = want;
+  if (S.chip === want) return;
+  S.chip = want; $('chip').value = want; sidCmd({ cmd: 'model', model: +S.chip }); saveHash();
+  note(`SID ${want}, as the Pico plays on`);
+}
 function onFrame(v, len) {
   const n = v.getUint16(4, true), orbits = v.getUint16(6, true), items = [];
   if (8 + n * 16 > len) return false;
@@ -182,6 +191,7 @@ function onFrame(v, len) {
   const flags = 8 + n * 16 < len ? v.getUint8(8 + n * 16) : 0;   // older firmware sends none
   const t = v.getUint32(0, true), tunes = (flags & 1) === 1;
   if (flags & 2) followScreen(flags & 4 ? (flags & 8 ? 'tube74' : 'tube') : 'scope');
+  if (flags & 16) followChip(flags & 32 ? '8580' : '6581');
   frameIn({ items, orbits, frameS: Math.max(FRAME_S, orbits * ORBIT_S), t, tunes });
   sidCmd({ cmd: 'streamClock', now: t });   // the sound's timing follows every frame
   stat.frames++;

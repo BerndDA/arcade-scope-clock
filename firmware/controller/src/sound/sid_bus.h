@@ -34,6 +34,7 @@ void sid_bus_flush(void);
  * queued writes wait 10 ms for it. Nothing on the SID board: its chip is
  * the one in the socket. */
 void sid_bus_model(bool is8580);
+bool sid_bus_8580(void);   /* the chip last asked for (the viewer follows it) */
 
 struct sid_bus_stats {
 	uint32_t writes;     /* sent */

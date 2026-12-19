@@ -310,8 +310,13 @@ void sid_bus_flush(void)
 	restore_interrupts(irq);
 }
 
+static bool chip8580;   /* the chip last asked for, for the viewer */
+
+bool sid_bus_8580(void) { return chip8580; }
+
 void sid_bus_model(bool is8580)
 {
+	chip8580 = is8580;
 #ifdef SID_KICK
 	if (model == (int)is8580) return;
 	uint32_t irq = save_and_disable_interrupts();   /* the four together, before any queued write */
