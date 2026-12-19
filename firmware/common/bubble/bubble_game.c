@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "bubble_mem.h"
+#include "ember.h"
 
 #define CARD_FRAMES 200      /* LEVEL 1 DONE, GAME OVER */
 #define IDLE_FRAMES 3000     /* a minute without a button */
@@ -20,6 +21,8 @@
 static const struct c64_state *from;
 static const uint8_t *mem;
 static uint32_t frame;
+static uint8_t stride[2];    /* horizontal pixels into Ember's eight-pixel walk cycle */
+static bool moved[2];
 static int still, shown;      /* frames without a button; frames since the start */
 static int card;              /* frames it still shows */
 static bool won;
@@ -31,6 +34,8 @@ static bool begin(void)
 	uint8_t *ram = c64_reset();
 
 	mem = ram;
+	memset(stride, 0, sizeof stride);
+	memset(moved, 0, sizeof moved);
 	memcpy(ram, from + 1, 65536);
 	return c64_game_start(from);
 }
@@ -75,7 +80,16 @@ static bool run(uint8_t joystick)
 		if (--card) return true;   /* the C64 waits, silent */
 		return begin();
 	}
+	const uint8_t before[2] = {mem[BB_X], mem[BB_X + 1]};
 	if (!c64_game_frame(joystick)) return false;
+	for (int i = 0; i < 2; i++) {
+		const int dx = mem[BB_X + i] - before[i];
+		if (dx) stride[i] = (uint8_t)((stride[i] + (dx < 0 ? -dx : dx)) % 8);
+		/* The C64 can move on alternate frames. Keep the planted foot on that
+		   intervening frame, but settle at once on release or after hitting a wall. */
+		else if (!moved[i] || !(joystick & (C64_LEFT | C64_RIGHT))) stride[i] = 0;
+		moved[i] = dx != 0;
+	}
 
 	/* Only level 1: at its end, or after the last life, from the start */
 	won = mem[BB_LEVEL] == 1;
@@ -206,12 +220,16 @@ static void figures(struct scope_dl *dl, float bright)
 				const float cx = (float)mem[BB_X + i] - 12.0f, cy = (float)mem[BB_Y + i] - 38.0f;
 
 				scope_circle(dl, px(cx), py(cy), 15.0f * SCALE, 0xff);
-				sprite(dl, BB_SPRITE_PLAYER, BB_GREEN, cx - 12.0f * 0.75f, cy - 10.5f * 0.75f, 0.75f);
+				ember_draw(dl, px(cx - 12.0f * 0.75f), py(cy - 10.5f * 0.75f), SCALE * 0.75f, 0);
 			}
 			continue;
 		}
 		if (i < 2 && what == BB_BACK && !(frame & 4)) continue;   /* safe for a while: it blinks */
-		sprite(dl, ptr, c64_vic(0x27 + i) & 15, x, top, 1.0f);
+		if (i < 2 && ptr >= BB_SPRITE_PLAYER && ptr < BB_SPRITE_MONSTER) {
+			unsigned pose = ptr - BB_SPRITE_PLAYER;
+			if (pose < 8) pose = (pose & 4u) + stride[i] / 2u;
+			ember_draw(dl, px(x), py(top), SCALE, pose);
+		} else sprite(dl, ptr, c64_vic(0x27 + i) & 15, x, top, 1.0f);
 	}
 }
 

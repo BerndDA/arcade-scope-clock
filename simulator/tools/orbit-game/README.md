@@ -13,7 +13,7 @@ node shapes.js poses [66 c0 ...]                 # poses.png: the figures, large
 python3 sprites.py [frames [stages]]             # every sprite of the 32 stages, once, from VICE: sprites.json (about 25 minutes)
 node shapes.js sheet                             # sheet-giana.png, sheet-others.png: each sprite as the C64 shows it, as orbits, and both over each other
 cc -O2 -std=c11 -DC64_GAME -I../../../firmware/common/c64 -I../../../firmware/common/scope -I../../../firmware/common/bubble bubble_sprites.c \
-  ../../../firmware/common/bubble/bubble_game.c ../../../firmware/common/c64/c64.c ../../../firmware/common/scope/*.c -lm -o ../../../build/orbit-game/bubble_sprites
+  ../../../firmware/common/bubble/bubble_game.c ../../../firmware/common/bubble/ember.c ../../../firmware/common/c64/c64.c ../../../firmware/common/scope/*.c -lm -o ../../../build/orbit-game/bubble_sprites
 ../../../build/orbit-game/bubble_sprites ../../../build/orbit-game/bubble.c64 > ../../../build/orbit-game/bubble-sprites.json   # BUBBLE BOBBLE's, from its demo on our emulator
 node shapes.js sheet bubble                      # sheet-bubble.png: through the firmware's sprite tracer (firmware/common/scope/sprite.c)
 ```

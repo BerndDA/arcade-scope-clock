@@ -203,7 +203,7 @@ Our own emulator loads the game on the Mac, without VICE, and runs it to its tit
 
 ## BUBBLE BOBBLE
 
-Level 1 of the C64 game, the same way: the original program on the shared C64 emulator, its sound on the SID board. The picture is the clock's own ([../common/bubble](../common/bubble/README.md#the-picture)): the figures are the game's sprites, traced as they play. The simulator has it too.
+Level 1 of the C64 game, the same way: the original program on the shared C64 emulator, its sound on the SID board. The picture is the clock's own ([../common/bubble](../common/bubble/README.md#the-picture)): Ember, a hand-drawn dragon, follows the player's animation; monsters and fruit are traced from the game's sprites. The simulator has it too.
 
 ```
 make bubble D64=Bubble_Bobble.d64   # your own disk image; D64= only the first time

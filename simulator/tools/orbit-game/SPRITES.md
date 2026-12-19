@@ -20,7 +20,7 @@ Run it from this folder. The C64 state `bubble.c64` comes from `make bubble D64=
 ```
 python3 sprites.py [frames [stages]]   # Giana: about 25 minutes in VICE
 cc -O2 -std=c11 -DC64_GAME -I../../../firmware/common/c64 -I../../../firmware/common/scope -I../../../firmware/common/bubble bubble_sprites.c \
-  ../../../firmware/common/bubble/bubble_game.c ../../../firmware/common/c64/c64.c ../../../firmware/common/scope/*.c -lm -o ../../../build/orbit-game/bubble_sprites
+  ../../../firmware/common/bubble/bubble_game.c ../../../firmware/common/bubble/ember.c ../../../firmware/common/c64/c64.c ../../../firmware/common/scope/*.c -lm -o ../../../build/orbit-game/bubble_sprites
 ../../../build/orbit-game/bubble_sprites ../../../build/orbit-game/bubble.c64 > ../../../build/orbit-game/bubble-sprites.json
 node shapes.js sheet                   # sheet-giana.png, sheet-others.png
 node shapes.js sheet bubble            # sheet-bubble.png
@@ -58,4 +58,8 @@ Each row: the C64 sprite, today's trace, the drawing by hand, and both at game s
 - **Blowing:** the head lifted on a thin neck, its jaws open to the right like a crocodile's (the upper one long, the lower short), a fang, the eye behind the mouth's corner, and nothing under the chin down to the body. 27 shapes, 29 orbits (traced: 50).
 - **At game size**, with a scope's thin beam (`dragon.js` draws with its own `phosphor`, 0.0022 units, instead of the simulator's softer glow), the hand-drawn dragon reads as one. The trace is busy: its many corners are bright dots, as a line's ends are brighter. At that size every shape gets one orbit, so the game-size panels are shown with more gain.
 
-What it would take for the game: one drawing for each of the player's 12 walking and blowing poses and 7 hit poses, and the monsters'. Nothing of this is in the firmware.
+The first study wasn't used in the firmware.
+
+[Ember, a second hand-drawn study](../../../build/orbit-game/ember.png), is an original dragon with swept horns, a folded wing and an upturned tail. The feet stay planted as the snout lifts and the eye squeezes shut to blow a bubble. Run `node build/orbit-game/dragon.js --ember` from the repo root for a side-by-side comparison with the first study, enlarged and at the same game scale and beam gain. The study sheets remain local. [Ember's game drawing](../../../firmware/common/bubble/ember.c) now replaces the traced player on the Pico and in the simulator, including the entrance bubble and hit poses; monsters and fruit still use the tracer.
+
+[Ember walking](../../../build/orbit-game/ember-walk.gif): four hand-drawn poses, mirrored on the return trip. A planted foot moves back two sprite pixels as the body travels two pixels forward; the other foot lifts, and the tail tip follows the body's dip a pose later. `node build/orbit-game/dragon.js --walk` renders the loop through the orbit encoder at game scale and writes the GIF with FFmpeg. The eight poses per second are preview timing, not a measurement of the game's cadence.

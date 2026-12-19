@@ -31,7 +31,7 @@ GIANA_SRC = $(GIANA)/giana_boot.c $(GIANA)/giana_game.c $(VICE)/video/scopegame.
 	node pack.cjs giana.wasm $@ GIANA_WASM "GIANA SISTERS without the game: the C64 emulator, its start from a disk image, its picture (firmware/common/giana, VICE's video/scopegame.c, GPL 2 or later)"
 	rm -f giana.wasm
 
-BUBBLE_SRC = $(BUBBLE)/bubble_boot.c $(BUBBLE)/bubble_game.c $(C64)/c64.c $(C64)/d64.c $(SCOPE)/dlist.c $(SCOPE)/sprite.c
+BUBBLE_SRC = $(BUBBLE)/bubble_boot.c $(BUBBLE)/bubble_game.c $(BUBBLE)/ember.c $(C64)/c64.c $(C64)/d64.c $(SCOPE)/dlist.c $(SCOPE)/sprite.c
 ../js/bubble-wasm.js: bubble-glue.c $(BUBBLE_SRC) $(wildcard $(BUBBLE)/*.h) $(C64)/c64.h $(C64)/d64.h $(C64)/cpu6502.c $(C64)/cpu6502.h $(SCOPE)/scope.h pack.cjs
 	$(EMCC) -DC64_RAW_SID -DC64_GAME -DC64_GAME_BOOT -I$(BUBBLE) -I$(C64) -I$(SCOPE) bubble-glue.c $(BUBBLE_SRC) -o bubble.wasm \
 		-sINITIAL_MEMORY=655360 -sSTACK_SIZE=65536

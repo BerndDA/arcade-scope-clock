@@ -13,9 +13,9 @@ build-host/bubble_state: tools/bubble_state.c bubble_boot.c $(wildcard *.h) $(C6
 	@mkdir -p build-host
 	cc -O2 $(CFLAGS) -o $@ tools/bubble_state.c bubble_boot.c ../c64/d64.c ../c64/c64.c
 
-build-host/bubble_test: test/bubble_test.c bubble_boot.c bubble_game.c $(wildcard *.h ../scope/*.c ../scope/*.h) $(C64)
+build-host/bubble_test: test/bubble_test.c bubble_boot.c bubble_game.c ember.c $(wildcard *.h ../scope/*.c ../scope/*.h) $(C64)
 	@mkdir -p build-host
-	cc -O1 -g -fsanitize=address,undefined -fno-sanitize-recover $(CFLAGS) -o $@ test/bubble_test.c bubble_boot.c bubble_game.c \
+	cc -O1 -g -fsanitize=address,undefined -fno-sanitize-recover $(CFLAGS) -o $@ test/bubble_test.c bubble_boot.c bubble_game.c ember.c \
 		../c64/d64.c ../c64/c64.c $(wildcard ../scope/*.c) -lm
 
 check: build-host/bubble_test
