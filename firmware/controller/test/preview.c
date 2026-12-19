@@ -1,6 +1,7 @@
 /*
- * Host preview: the controller's menu as the beam would draw it, at three
- * cursor positions (make preview: build-host/menu-1..3.png), and the
+ * Host preview: the controller's menu as the beam would draw it: the first
+ * page at its top and at SETTINGS, and the SETTINGS page (make preview:
+ * build-host/menu-1..3.png), and the
  * calibration picture of @cal (build-host/cal.png). The clock, the Wi-Fi
  * state and the settings are stand-ins.
  */
@@ -14,11 +15,6 @@
 
 struct settings settings = {.scene = 1, .drift = true};
 
-void clock_now(struct scope_time *t) { *t = (struct scope_time){2026, 12, 24, 4, 18, 30, 15, 0, true}; }
-void clock_set_local(int year, int mon, int day, int hour, int min, int sec)
-{
-	(void)year, (void)mon, (void)day, (void)hour, (void)min, (void)sec;
-}
 const char *timesync_state(void) { return "CONNECTED"; }
 
 static struct scope_dl dl;
@@ -53,13 +49,9 @@ static void svg_orbit(FILE *f, const struct scope_orbit *o, int px)
 int main(void)
 {
 	const int px = 800;
-	static const int downs[] = {0, 5, 10};   /* cursor lines for the three pictures */
-
-	for (int s = 0, at = 0; s < 4; s++) {
-		while (s < 3 && at < downs[s]) {
-			menu_key(MENU_DOWN);
-			at++;
-		}
+	for (int s = 0; s < 4; s++) {
+		if (s == 1) menu_key(MENU_UP);   /* the first page's last line: SETTINGS */
+		if (s == 2) menu_key(MENU_OK);   /* its page */
 		scope_dl_begin(&dl, 0, 0);
 		char name[64];
 		if (s < 3) {

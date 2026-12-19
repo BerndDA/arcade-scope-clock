@@ -1,8 +1,9 @@
 /*
- * The menu on the scope: a clock face, a game, SID TUNES, the web radio or the test pattern; the time
- * and date by hand; the digital face's 12 hours; the burn-in drift; the
- * Wi-Fi state; the circle generator's calibration. Up/down choose a line, left/right change a value, OK picks
- * (on a value it steps forward, so one button does it all), BACK closes.
+ * The menu on the scope: a clock face, a game, SID TUNES, the web radio and the other scenes;
+ * SETTINGS, a second page: the SID chip, the test pattern, the circle generator's calibration,
+ * the digital face's 12 hours, the burn-in drift, the screen, the Wi-Fi state. Up/down choose a line,
+ * left/right change a value, OK picks (on a value it steps forward, so one button does it all;
+ * on SETTINGS it opens that page), BACK goes back from SETTINGS, or closes.
  * From the pad and the serial keys now, the encoder later (main.c).
  */
 #pragma once
@@ -23,6 +24,7 @@ enum menu_action {
 	MENU_CAL,       /* CALIBRATE: the circle generator's calibration picture (and close) */
 };
 
+void menu_reset(void);   /* back to the first page, when the menu opens */
 enum menu_action menu_key(enum menu_key k);
 enum scene menu_scene(void);
 void menu_draw(struct scope_dl *dl);

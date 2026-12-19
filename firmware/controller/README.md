@@ -82,7 +82,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [src/viewer.c](src/viewer.c), [viewer.h](src/viewer.h) | The Mac viewer: the display list and the SID writes over USB, the packet format |
 | [src/lwipopts.h](src/lwipopts.h) | lwIP: DHCP, DNS, SNTP every hour |
 | [test/stream_test.c](test/stream_test.c), [test/vfill_test.c](test/vfill_test.c) | Host tests (`make check`) |
-| [test/preview.c](test/preview.c) | The menu's picture on the Mac (`make preview`) |
+| [test/preview.c](test/preview.c) | The menu's pictures on the Mac (`make preview`) |
 
 ## How the output works
 
@@ -119,7 +119,7 @@ With `scope_dl.thin` above 1 ([scope.h](../common/scope/scope.h)), such a shape 
 
 ## Menu
 
-Menu or Select on the pad (or `m`) opens it over the picture; the game waits behind it. Up and down choose a line (held: repeats after 400 ms every 120 ms), left and right change a value, A picks a line (on a value it steps forward, so one button does it all), B or Menu/Select close it. It closes by itself after 30 s without a key.
+Menu or Select on the pad (or `m`) opens it over the picture; the game waits behind it. Up and down choose a line (held: repeats after 400 ms every 120 ms), left and right change a value, A picks a line (on a value it steps forward, so one button does it all), B or Menu/Select close it. SETTINGS, the last line, opens a second page; there B goes back to the first, Menu/Select close the menu. It always opens on the first page and closes by itself after 30 s without a key. The time isn't set by hand: NTP sets it (or `@18:30` or `@2026-12-24 18:30` on the console, if there is no Wi-Fi).
 
 | Line | |
 | --- | --- |
@@ -128,18 +128,21 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | KIWI DES SCHICKSALS | a kiwi; fire (A, B or up) asks it: the seeds spin, then a random answer of kiwidesschicksals.de (compiled in) stands for 30 s |
 | SID TUNES | the tunes, see below |
 | TRAILER | ORBY SURROUND 1.0, a cinema's sound trailer for one SID and one loudspeaker, 44 s ([../common/scope/trailer.c](../common/scope/trailer.c)): the splash ORBY ATMOS 2Z, film leader, one orbit, three voices, a swarm, a huge chord, and Giana. Fire plays it from the start. 12 s after its end the scene before it comes back. It runs on behind the menu, and the quarter chimes wait for the next quarter. Not while VICE has the SID |
-| HOUR, MINUTE, DAY, MONTH, YEAR | set the clock by hand (the hour or minute start the seconds at 0); NTP sets it again within the hour if Wi-Fi is up |
+| SETTINGS | the second page: |
+
+| SETTINGS | |
+| --- | --- |
+| SID CHIP | 6581 (the start) or 8580: the chip on the SID board. Sounds that use the filter (KIWI DES SCHICKSALS' squish) set its cutoff for that chip's curve, so they sound alike on both, and `@digi` and the radio take its level table. With a SIDKick (`SID=SIDKICK` or `make sidkick`) the SIDKick emulates that chip, and there is a third value, AUTO: each tune in SID TUNES plays on the chip its header asks for (an 8580, or else a 6581), everything else on a 6581 ([below](#without-the-sid-board-a-sidkick-pico)). Saved with the settings |
+| TEST PATTERN | show it |
+| CALIBRATE | the circle generator's calibration picture, as `@cal` ([below](#calibrating-the-circle-generator)); the pad's d-pad chooses and changes the values, Start leaves |
 | 12 HOURS | the digital face in 12 hours |
 | DRIFT | burn-in drift |
 | SCREEN | TUBE (the start): the picture is cut round at the tube's edge (`SCOPE_TUBE_R`, 1.3) and sized to the tube (the gain: 1 for the DG7-32; X 0.679, Y 0.697 for the DG7-74A, the default (`TUBE=DG7-32` for the other), [../common/scope](../common/scope/README.md)), and BEAM RUNNER shows as much of its level as fits in the circle; SCOPE: no edge, as drawn, for the oscilloscope |
-| SID CHIP | 6581 (the start) or 8580: the chip on the SID board. Sounds that use the filter (KIWI DES SCHICKSALS' squish) set its cutoff for that chip's curve, so they sound alike on both, and `@digi` and the radio take its level table. With a SIDKick (`SID=SIDKICK` or `make sidkick`) the SIDKick emulates that chip, and there is a third value, AUTO: each tune in SID TUNES plays on the chip its header asks for (an 8580, or else a 6581), everything else on a 6581 ([below](#without-the-sid-board-a-sidkick-pico)). Saved with the settings |
 | WI-FI | the state, read only (a network is stored over serial: `@wifi`) |
-| TEST PATTERN | show it |
-| CALIBRATE | the circle generator's calibration picture, as `@cal` ([below](#calibrating-the-circle-generator)); the pad's d-pad chooses and changes the values, Start leaves |
 
 The shown scene (not the test pattern, VIDEO or TRAILER), 12 hours, the drift, the screen, the web radio's station, the SID chip and the circle generator's calibration (`@cal`) are stored in the settings (version 9; older ones are read and kept): when the menu closes, or 5 s after the last Start or key, so stepping through the scenes doesn't write the flash each time (every write darkens the beam for about 50 ms). After a restart the clock shows the same scene again. The encoder will drive the same menu: turning for up and down, pressing for OK.
 
-![The menu](docs/menu.png)
+![The menu](docs/menu.png) ![SETTINGS](docs/menu-settings.png)
 
 ## Burn-in drift
 

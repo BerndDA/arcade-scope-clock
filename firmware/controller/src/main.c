@@ -323,6 +323,7 @@ static uint32_t menu_t;
 static void open_menu(void)
 {
 	menu_open = true;
+	menu_reset();   /* opens on the first page */
 	menu_t = ms_now();
 	printf("menu\n");
 }

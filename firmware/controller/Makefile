@@ -137,12 +137,13 @@ top-tunes:
 	python3 tools/random_tunes.py --list tools/top_tunes.txt
 	$(MAKE) tunes
 
-# The menu as the beam would draw it: build-host/menu-1..3.png, the third also
-# as docs/menu.png for the README, and @cal's picture as docs/cal.png (needs rsvg-convert)
+# The menu as the beam would draw it: build-host/menu-1..3.png, the second and third
+# also as docs/menu.png and docs/menu-settings.png for the README, and @cal's picture as docs/cal.png (needs rsvg-convert)
 preview: build-host/preview
 	build-host/preview
 	for n in 1 2 3; do rsvg-convert build-host/menu-$$n.svg -o build-host/menu-$$n.png; done
-	cp build-host/menu-3.png docs/menu.png
+	cp build-host/menu-2.png docs/menu.png
+	cp build-host/menu-3.png docs/menu-settings.png
 	rsvg-convert build-host/cal.svg -o docs/cal.png
 
 build-host/preview: test/preview.c src/menu.c src/menu.h src/calib.c src/calib.h $(wildcard ../common/scope/*.c ../common/scope/*.h)
