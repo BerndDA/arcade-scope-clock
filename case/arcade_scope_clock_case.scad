@@ -100,7 +100,7 @@ WALL = ACRYLIC_BASE ? 5 : 3;            // wall and floor thickness
 // circle generator and SID board FRONT_GAP behind the front wall, with their openings in the side
 // walls; the tube board turned across the back under the socket, the power board behind the circle
 // generator, both USB-C through the right wall. The ribbon from the circle generator to the tube
-// board is about 27 cm long there.
+// board spans about 29 cm there (cut 40 cm).
 FRONT_GAP = 18;          // DG7-74A: front boards' front edge to the front wall's inside
 assert(!T74 || abs(D74_FRONT_Y - (BASE_Y0 + WALL + FRONT_GAP)) < 0.01,
        "case_layout.py: FRONT_SHIFT_74A doesn't put the front boards FRONT_GAP behind the DG7-74A's front wall");
