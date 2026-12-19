@@ -10,7 +10,15 @@ python3 capture.py "GIANA SISTERS.D64"           # plays in VICE (its window ope
 node shapes.js stills                            # build/orbit-game/still-{gap,jump,hit,owl}.png and the orbit counts
 node shapes.js film                              # film.mp4: the run beside the original
 node shapes.js poses [66 c0 ...]                 # poses.png: the figures, large (or the sprites with these numbers)
+python3 sprites.py [frames [stages]]             # every sprite of the 32 stages, once, from VICE: sprites.json (about 25 minutes)
+node shapes.js sheet                             # sheet-giana.png, sheet-others.png: each sprite as the C64 shows it, as orbits, and both over each other
+cc -O2 -std=c11 -DC64_GAME -I../../../firmware/common/c64 -I../../../firmware/common/scope -I../../../firmware/common/bubble bubble_sprites.c \
+  ../../../firmware/common/bubble/bubble_game.c ../../../firmware/common/c64/c64.c ../../../firmware/common/scope/*.c -lm -o ../../../build/orbit-game/bubble_sprites
+../../../build/orbit-game/bubble_sprites ../../../build/orbit-game/bubble.c64 > ../../../build/orbit-game/bubble-sprites.json   # BUBBLE BOBBLE's, from its demo on our emulator
+node shapes.js sheet bubble                      # sheet-bubble.png: through the firmware's sprite tracer (firmware/common/scope/sprite.c)
 ```
+
+**The sheet:** [sprites.py](sprites.py) goes to each stage with the game's cheat, lets the bot play (again after a game over, its jumps a bit at random, so each try gets elsewhere) and notes every sprite other than Giana with its colours, as it was first seen; her 15 poses, both sets, come from the memory. `shapes.js sheet` puts each through scopegame.c: three panels at 8 screen pixels per C64 pixel, with the orbit count at game size. Only what the bot meets is in it. The cloud of the change isn't: the clock draws a star there.
 
 The disk image is yours to bring. What the capture takes from it (memory, screens) and the pictures stay in `build/orbit-game`, out of the repo.
 
