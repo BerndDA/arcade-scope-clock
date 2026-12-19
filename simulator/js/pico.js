@@ -1,5 +1,5 @@
 // Pico viewer (pico.html): the controller's display list and SID writes over Web Serial,
-// drawn by the simulator's renderer and played by its SID. The packets: firmware/controller/src/viewer.h
+// drawn by the simulator's renderer and played by its SID. The packets: firmware/controller/src/system/viewer.h
 'use strict';
 
 // Sharper and with less glow than index.html's defaults (focus 1.3, glow 0.7)

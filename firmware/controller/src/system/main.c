@@ -12,6 +12,9 @@
 
 #include "beam.h"
 #include "calib.h"
+#include "cards.h"
+#include "console.h"
+#include "app.h"
 #include "letters.h"
 #include "comics.h"
 #include "hardware/flash.h"
@@ -68,101 +71,6 @@ static void save_later(void)
 	save_at = ms_now() + SAVE_DELAY_MS;
 }
 
-/* The pad's screen: what the scene is and how to play it (pad.h). SID TUNES
- * and WEB RADIO send their own, with the tune or the station. */
-static void scene_card(enum scene s, bool attract)
-{
-	static const char *const wday[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
-	static const char *const month[] = {"January", "February", "March", "April", "May", "June", "July",
-	                                    "August", "September", "October", "November", "December"};
-	const char *nav = "START: next scene   MENU or SELECT: the menu";
-
-	if (s == SCENE_TUNES || s == SCENE_RADIO) return;   /* their picture a second in, when it plays */
-	if (s == SCENE_DIGITAL || s == SCENE_ANALOG || s == SCENE_TRAILER) pad_picture_none();   /* the time would stand still */
-	else pad_picture_later(0);   /* this frame's */
-	pad_card_begin();
-	switch (s) {
-	case SCENE_TEST:
-		pad_card_line('K', "SETUP");
-		pad_card_line('T', "Test pattern");
-		pad_card_line('X', "For setting up the scope or the tube: size, centre, focus and the circle's phase.");
-		break;
-	case SCENE_DIGITAL:
-	case SCENE_ANALOG: {
-		struct scope_time t;
-		clock_now(&t);
-		pad_card_line('K', "CLOCK");
-		pad_card_line('T', s == SCENE_DIGITAL ? "Digital clock" : "Analog clock");
-		if (t.set) pad_card_line('S', "%s, %d %s %d", wday[t.wday % 7], t.day, month[(t.month + 11) % 12], t.year);
-		else pad_card_line('S', "The time isn't known yet");
-		pad_card_line('L', "Wi-Fi\t%s%s%s", settings.ssid[0] ? settings.ssid : "none (@wifi)", settings.ssid[0] ? ", " : "",
-		              settings.ssid[0] ? timesync_state() : "");
-		pad_card_line('L', "Hours\t%s", settings.h12 ? "12" : "24");
-		break;
-	}
-	case SCENE_CORE_GUARD:
-		pad_card_line('K', "GAME");
-		pad_card_line('T', "CORE GUARD");
-		pad_card_line('X', "A turret circles the core and shoots the rocks that fall in. Eight shield segments protect the core.");
-		pad_card_line('H', "LEFT / RIGHT: circle the core   A or B: fire");
-		break;
-	case SCENE_RUNNER:
-		pad_card_line('K', "GAME");
-		pad_card_line('T', "BEAM RUNNER");
-		pad_card_line('X', "Run, jump, stomp the sparks, grab the rings and reach the spinning exit.");
-		pad_card_line('H', "LEFT / RIGHT: run   A, B or UP: jump (hold it: higher)");
-		break;
-	case SCENE_RING_DIVER:
-		pad_card_line('K', "GAME");
-		pad_card_line('T', "RING DIVER");
-		pad_card_line('X', "A flight through a tunnel of rings: turn to the gap in each gate.");
-		pad_card_line('H', "LEFT / RIGHT: turn in the tunnel");
-		break;
-	case SCENE_COMICS:
-		pad_card_line('K', "COMICS");
-		pad_card_line('T', "xkcd on the scope");
-		if (comic_count()) pad_card_line('L', "Comics\t%d", comic_count());
-		else pad_card_line('X', "No comics in the flash: make comics.");
-		pad_card_line('S', "by Randall Munroe, xkcd.com (CC BY-NC 2.5)");
-		pad_card_line('H', "LEFT / RIGHT: the comic   A: the next page");
-		break;
-	case SCENE_KIWI:
-		pad_card_line('K', "ORACLE");
-		pad_card_line('T', "KIWI DES SCHICKSALS");
-		pad_card_line('X', "Ask the kiwi a question, then press A: it spins its seeds and answers.");
-		pad_card_line('H', "A: ask the kiwi");
-		break;
-	case SCENE_GIANA:
-		pad_card_line('K', "GAME");
-		pad_card_line('T', "GIANA SISTERS");
-		pad_card_line('X', giana_there() ? "The C64 game, on the clock's own C64. Giana runs, jumps and headbutts the blocks." : "No game in the flash: make giana.");
-		pad_card_line('H', "LEFT / RIGHT: run   A or UP: jump   B: fire");
-		break;
-	case SCENE_BUBBLE:
-		pad_card_line('K', "GAME");
-		pad_card_line('T', "BUBBLE BOBBLE");
-		pad_card_line('X', bubble_there() ? "Level 1 of the C64 game. You are Fizz, a tiny dragon: catch the Jellies in bubbles, then burst them." : "No game in the flash: make bubble.");
-		pad_card_line('H', "LEFT / RIGHT: run   A or UP: jump   B: blow a bubble");
-		break;
-	case SCENE_TRAILER:
-		pad_card_line('K', "CINEMA");
-		pad_card_line('T', "TRAILER");
-		pad_card_line('X', "ORBY SURROUND 1.0: one orbit, three voices, all around you. 44 seconds; turn the volume up.");
-		pad_card_line('H', "A: from the start");
-		break;
-	case SCENE_VIDEO:
-		pad_card_line('K', "VIDEO");
-		pad_card_line('T', "TV from the Mac");
-		pad_card_line('X', "make ard or make zdf on the Mac starts it. While it plays the pad is off; it comes back when the video ends.");
-		break;
-	default:
-		break;
-	}
-	if (s >= SCENE_CORE_GUARD && s <= SCENE_RING_DIVER && attract) pad_card_line('H', "A: start (it plays itself until then)");
-	pad_card_line('H', "%s", nav);
-	pad_card_send();
-}
-
 /* Scenes that need the SID for themselves or the C64's RAM: not while VICE plays (vice.h) */
 static bool needs_sid(enum scene s) { return s == SCENE_TRAILER || s == SCENE_TUNES || s == SCENE_RADIO || s == SCENE_VIDEO || s == SCENE_GIANA || s == SCENE_BUBBLE; }
 
@@ -215,7 +123,7 @@ static void set_scene(enum scene s, bool attract)
 	else if (s == SCENE_KIWI) kiwi_reset(attract);
 	else if (s == SCENE_VIDEO) video_enter();
 	printf("scene: %s\n", scene_names[s]);
-	scene_card(s, attract);
+	card_scene(s, attract);
 	if (s != SCENE_TEST && s != SCENE_VIDEO && s != SCENE_TRAILER && settings.scene != s) {
 		settings.scene = (uint8_t)s;
 		save_later();
@@ -328,26 +236,6 @@ static void open_menu(void)
 	printf("menu\n");
 }
 
-/* The menu on the pad's screen as well, the chosen line marked (E: its value
- * can be changed): every frame
- * while it is open, but only a change goes out (pad.h) */
-static void menu_card(void)
-{
-	struct scope_menu_line lines[MENU_LINES_MAX];
-	const char *title;
-	int sel, n = menu_lines(&title, lines, &sel);
-
-	pad_card_begin();
-	pad_card_line('K', "%s", title);
-	for (int i = 0; i < n; i++) {
-		const char *v = lines[i].value && *lines[i].value ? lines[i].value : "";
-		pad_card_line(i != sel ? 'M' : lines[i].edit ? 'E' : 'N', "%s\t%s", lines[i].label, v);
-	}
-	pad_card_line('H', "UP / DOWN: choose   LEFT / RIGHT: change");
-	pad_card_line('H', "A: select   B: back   MENU or SELECT: close");
-	pad_overlay_send();
-}
-
 static void close_menu(void)
 {
 	menu_open = false;
@@ -390,73 +278,12 @@ static bool repeat(struct repeat *r, bool on, uint32_t now)
 	return fire;
 }
 
-#ifdef SID_KICK
-#define DIGI_DAC " [dac|sid]"   /* the SIDKick's DAC mode (the default) or its SID */
-#else
-#define DIGI_DAC ""
-#endif
-
-static void help(void)
-{
-	printf("\nArcade Scope Clock controller\n"
-	       "  t  test pattern   d  digital clock   a  analog clock\n"
-	       "  k  self-check of the output (records GP2..GP19)\n"
-	       "  s  statistics     b  show the pad's reports     ?  this help\n"
-	       "  m  menu on the scope: arrows choose and change, enter picks, q or m closes\n"
-	       "  r  burn-in drift on/off\n"
-	       "  v  VIDEO: a picture from the Mac over Wi-Fi (make ard)\n"
-	       "  g  next game      arrows left/right, space: play (up arrow: fire)\n"
-	       "     SID TUNES: left/right the tune, fire the next song (make tunes loads them)\n"
-	       "     COMICS: left/right the comic, fire the next page (make comics loads them)\n"
-	       "     GIANA SISTERS: arrows left/right, space jumps (make giana loads it)\n"
-	       "     BUBBLE BOBBLE: arrows left/right, space jumps and blows (make bubble loads it)\n"
-	       "  Pad: Start = next clock face, game, SID TUNES or COMICS; left/right, A, B or up: play;\n"
-	       "       Menu or Select: the menu (d-pad, A picks, B back)\n"
-	       "  @  the clock, then enter: @ alone shows it, @18:30[:15] or @2026-12-24 [18:30] sets it\n"
-	       "     @wifi  store a Wi-Fi network (the time comes from NTP, every hour)\n"
-	       "     @sync  connect again now     @tz [POSIX TZ]  show or set the time zone\n"
-	       "     @forgetpad  forget the paired pad and search again\n"
-#ifdef WITH_CLIP
-	       "     @digi [6581|8580] [16|22|32|44] [s0|s1|s2]" DIGI_DAC "  a sampled clip on the SID (again: stop)\n"
-#endif
-	       "     @radio  web radio on the SID: the stations and options; @radio N [options] plays one, @radio off\n"
-	       "     @sidtest  voices, data bits and volume in turn, to find a bad bus line (again: stop)\n"
-	       "     @cal  calibrate the circle generator: arrows up/down choose SIZE, Y/X, PHASE or SETTLE,\n"
-	       "           left/right change it (stored); @cal again: the test pattern; @cal reset\n"
-	       "     @letters  the letters' brightness: left/right THIN (short strokes on fewer passes), up/down the\n"
-	       "           list's length (slower passes: flicker); @letters again: the test pattern\n");
-}
-
-static int days_in_month(int m, int y)
-{
-	static const int d[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-
-	return m == 2 && (y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)) ? 29 : d[m - 1];
-}
-
-/* Copy, cut to the destination's size */
-static void copy(char *dst, size_t size, const char *src)
-{
-	size_t n = strlen(src);
-
-	if (n >= size) n = size - 1;
-	memcpy(dst, src, n);
-	dst[n] = 0;
-}
-
 /* ---- @cal or CALIBRATE in the menu: the circle generator's calibration (calib.c) */
 static void cal_enter(void)
 {
 	set_scene(SCENE_TEST, true);
 	cal = true;
-	pad_picture_later(0);
-	pad_card_begin();
-	pad_card_line('K', "SETUP");
-	pad_card_line('T', "Calibrate");
-	pad_card_line('X', "Up/down: SIZE, Y/X, PHASE or SETTLE; left/right change it. SIZE: the square's corners meet. "
-	                   "Y/X: the circle touches the square. PHASE: the arcs from tick to tick. SETTLE: the small circles' "
-	                   "gap. RV1, RV2: thin diagonals. START leaves.");
-	pad_card_send();
+	card_cal();
 	calib_print();
 }
 
@@ -474,146 +301,12 @@ static void letters_enter(void)
 {
 	set_scene(SCENE_TEST, true);
 	letters = true;
-	pad_picture_later(0);
-	pad_card_begin();
-	pad_card_line('K', "SETUP");
-	pad_card_line('T', "Letters");
-	pad_card_line('X', "Left: as before. Right: short strokes on fewer passes of the list. Left/right: THIN off, 2, 3, 4, 6, 8. "
-	                   "Up/down: the list padded with dark orbits, so the passes come slower (flicker). START leaves.");
-	pad_card_send();
+	card_letters();
 	letters_print();
-}
-
-/* ---- Serial line input after @: a command, or the answer to a question */
-enum line_kind { LINE_CMD, LINE_SSID, LINE_PASS };
-static enum line_kind line_kind = LINE_CMD;
-static int line_len = -1;   /* -1: not typing a line */
-static char pending_ssid[sizeof settings.ssid];
-
-static void ask(enum line_kind k, const char *prompt)
-{
-	printf("%s", prompt);
-	line_kind = k;
-	line_len = 0;
-}
-
-static void clock_command(const char *s)
-{
-	if (!strcmp(s, "wifi")) { ask(LINE_SSID, "Wi-Fi network (SSID; empty forgets it): "); return; }
-	if (!strcmp(s, "forgetpad")) { pad_forget(); return; }
-	if (!strcmp(s, "sidtest")) {
-		if (scene == SCENE_TUNES || scene == SCENE_RADIO || scene == SCENE_GIANA || scene == SCENE_BUBBLE || scene == SCENE_TRAILER) printf("sidtest: not in SID TUNES, WEB RADIO, GIANA SISTERS, BUBBLE BOBBLE or TRAILER (they have the SID)\n");
-		else sidtest_command();
-		return;
-	}
-	if (!strncmp(s, "digi", 4) && (!s[4] || s[4] == ' ')) {
-		sidtest_stop();
-		if (scene == SCENE_TUNES || scene == SCENE_GIANA || scene == SCENE_BUBBLE || scene == SCENE_TRAILER) printf("digi: not in SID TUNES, GIANA SISTERS, BUBBLE BOBBLE or TRAILER (they have the SID)\n");
-		else digi_command(s[4] ? s + 5 : "");
-		return;
-	}
-	if (!strncmp(s, "radio", 5) && (!s[5] || s[5] == ' ')) {
-		sidtest_stop();
-		if (scene == SCENE_TUNES || scene == SCENE_GIANA || scene == SCENE_BUBBLE || scene == SCENE_TRAILER) printf("radio: not in SID TUNES, GIANA SISTERS, BUBBLE BOBBLE or TRAILER (they have the SID)\n");
-		else {
-			uint8_t was = settings.station;
-			radio_command(s + 5);
-			if (settings.station != was) save_later();
-		}
-		return;
-	}
-	if (!strncmp(s, "cal", 3) && (!s[3] || s[3] == ' ')) {
-		if (!strcmp(s + 3, " reset")) {
-			settings.cal_yx = 0;
-			settings.cal_phase = 0;
-			settings.cal_settle = 0;
-			settings.cal_size = 0;
-			calib_cfg(&cfg);
-			beam_set_cfg(&cfg);
-			save_later();
-			calib_print();
-		} else if (s[3]) {
-			printf("? @cal, @cal reset\n");
-		} else if (cal) {
-			set_scene(SCENE_TEST, true);   /* off again: the test pattern */
-		} else {
-			cal_enter();
-		}
-		return;
-	}
-	if (!strcmp(s, "letters")) {
-		if (letters) set_scene(SCENE_TEST, true);   /* off again: the test pattern */
-		else letters_enter();
-		return;
-	}
-	if (!strcmp(s, "sync")) {
-		if (!settings.ssid[0]) printf("no Wi-Fi network stored: @wifi\n");
-		else timesync_connect();
-		return;
-	}
-	if (!strncmp(s, "tz", 2) && (!s[2] || s[2] == ' ')) {
-		const char *z = s[2] ? s + 3 : "";
-		if (*z) {
-			copy(settings.tz, sizeof settings.tz, z);
-			clock_set_tz(settings.tz);
-			settings_save();
-		}
-		printf("time zone %s (Germany: %s)\n", settings.tz, TZ_DEFAULT);
-		clock_print();
-		return;
-	}
-
-	struct scope_time t;
-	int y, mo, d, h, mi, sec = 0, n;
-	clock_now(&t);
-	if (!t.set) { t.year = 2026; t.month = 1; t.day = 1; }
-	if (strchr(s, '-')) {
-		n = sscanf(s, "%d-%d-%d %d:%d:%d", &y, &mo, &d, &h, &mi, &sec);
-		if (n < 3 || n == 4 || y < 2000 || y > 2099 || mo < 1 || mo > 12 || d < 1 || d > days_in_month(mo, y)) {
-			printf("? @2026-12-24 18:30\n");
-			return;
-		}
-		if (n == 3) { h = t.hour; mi = t.min; sec = t.sec; }
-	} else if (*s) {
-		n = sscanf(s, "%d:%d:%d", &h, &mi, &sec);
-		if (n < 2) { printf("? @18:30 or @18:30:15\n"); return; }
-		y = t.year; mo = t.month; d = t.day;
-	} else {
-		clock_print();
-		return;
-	}
-	if (h < 0 || h > 23 || mi < 0 || mi > 59 || sec < 0 || sec > 59) {
-		printf("? hours 0-23, minutes and seconds 0-59\n");
-		return;
-	}
-	clock_set_local(y, mo, d, h, mi, sec);
-	clock_print();
-}
-
-static void line_answer(enum line_kind k, const char *s)
-{
-	if (k == LINE_SSID) {
-		if (!*s) {
-			settings.ssid[0] = settings.pass[0] = 0;
-			settings_save();
-			timesync_connect();   /* disconnects */
-			printf("Wi-Fi network forgotten\n");
-			return;
-		}
-		copy(pending_ssid, sizeof pending_ssid, s);
-		ask(LINE_PASS, "password (empty for an open network): ");
-		return;
-	}
-	copy(settings.ssid, sizeof settings.ssid, pending_ssid);
-	copy(settings.pass, sizeof settings.pass, s);
-	settings_save();
-	printf("stored\n");
-	timesync_connect();
 }
 
 static void key(int c)
 {
-	static char line[80];
 	static bool after_cr;
 	static int esc;   /* arrow keys: ESC [ A..D */
 	bool crlf = after_cr && c == '\n';   /* the \n of a \r\n: the line already ended */
@@ -644,25 +337,8 @@ static void key(int c)
 		else if (c == 'A') hold_fire = until;
 		return;
 	}
-	if (c == 27 && line_len < 0) { esc = 1; return; }
-	if (line_len >= 0) {   /* a line after @: echoed (the password as *), ends with enter */
-		if (c == '\r' || c == '\n') {
-			printf("\n");
-			line[line_len] = 0;
-			line_len = -1;
-			enum line_kind k = line_kind;
-			line_kind = LINE_CMD;
-			if (k == LINE_CMD) clock_command(line);
-			else line_answer(k, line);
-		} else if ((c == 8 || c == 127) && line_len > 0) {
-			line_len--;
-			printf("\b \b");
-		} else if (c >= ' ' && line_len < (int)sizeof line - 1) {
-			line[line_len++] = (char)c;
-			putchar(line_kind == LINE_PASS ? '*' : c);
-		}
-		return;
-	}
+	if (console_key(c)) return;   /* a line after @ */
+	if (c == 27) { esc = 1; return; }
 	if (menu_open) {
 		switch (c) {
 		case 'w': menu_input(MENU_UP); return;
@@ -676,7 +352,7 @@ static void key(int c)
 	}
 	switch (c) {
 	case 'm': open_menu(); break;
-	case '@': line_len = 0; line_kind = LINE_CMD; putchar('@'); break;
+	case '@': console_start(); break;
 	case 't': set_scene(SCENE_TEST, true); break;
 	case 'd': set_scene(SCENE_DIGITAL, true); break;
 	case 'a': set_scene(SCENE_ANALOG, true); break;
@@ -700,7 +376,7 @@ static void key(int c)
 		printf("pad reports %s\n", on ? "shown" : "hidden");
 		break;
 	}
-	case '?': case 'h': help(); break;
+	case '?': case 'h': console_help(); break;
 	default: break;
 	}
 }
@@ -741,6 +417,20 @@ static void list_end(struct scope_dl *dl)
 	);
 }
 
+/* ---- For the console (app.h) */
+enum scene app_scene(void) { return scene; }
+void app_set_scene(enum scene s, bool attract) { set_scene(s, attract); }
+void app_save_later(void) { save_later(); }
+bool app_cal(void) { return cal; }
+void app_cal_enter(void) { cal_enter(); }
+void app_cal_apply(void)
+{
+	calib_cfg(&cfg);
+	beam_set_cfg(&cfg);
+}
+bool app_letters(void) { return letters; }
+void app_letters_enter(void) { letters_enter(); }
+
 int main(void)
 {
 	uint32_t stat_t = 0;
@@ -756,7 +446,7 @@ int main(void)
 	comic_pack((const uint8_t *)(XIP_BASE + COMICS_OFFSET), COMICS_SIZE);   /* make comics; none: erased flash */
 	bool wifi = timesync_init();
 	sleep_ms(1500);     /* time for a serial monitor to attach after the USB reset */
-	help();
+	console_help();
 	printf("settings %s; time zone %s, 12 hours %s, drift %s, screen %s\n", stored ? "from the flash" : "default (none stored)",
 	       settings.tz, settings.h12 ? "on" : "off", settings.drift ? "on" : "off", settings.round ? "tube (round)" : "scope");
 	if (wifi) {
@@ -863,7 +553,7 @@ int main(void)
 			struct scope_dl *dl = list_begin();
 			if (menu_open) {
 				menu_draw(dl);
-				menu_card();
+				card_menu();
 			}
 			else if (scene == SCENE_TEST && cal) calib_draw(dl);
 			else if (scene == SCENE_TEST && letters) letters_draw(dl);

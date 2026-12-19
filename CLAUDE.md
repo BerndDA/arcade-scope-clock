@@ -15,7 +15,7 @@ A clock drawn on an oscilloscope (XY mode) or a DG7-32 CRT by an analog circle g
 | `firmware/common/sound/` | The clock's sound driver (effects, chimes, BEAM RUNNER's theme as SID writes) and an envelope model for the Sound scene, shared by the simulator's WASM and the controller | `make check` there |
 | `firmware/common/giana/` | GIANA SISTERS: from a D64 to its title on our C64 emulator (no VICE), a frame of the game, its demo player and picture; shared by the controller and the simulator's WASM (`js/giana-wasm.js`). Game data never in the repo | `make check D64=...` there |
 | `firmware/common/bubble/` | BUBBLE BOBBLE, level 1: from a D64 to the level on our C64 emulator, drawn with the clock's own shapes (none of the game's graphics); shared by the controller (`make bubble`) and the simulator's WASM (`js/bubble-wasm.js`). Game data never in the repo | `make check D64=...` there |
-| `firmware/common/vice/` | VICE's SID writes over USB, played at their time; used by the controller (`src/vice.c`) | `make check` there |
+| `firmware/common/vice/` | VICE's SID writes over USB, played at their time; used by the controller (`src/sound/vice.c`) | `make check` there |
 | `firmware/common/scope/` | Picture code (display list, font, clock faces, Sound scene, the games), shared by the controller and the simulator's WASM | `make check` there |
 | `firmware/odroid-go-gamepad/` | the gamepad: ESP32, PlatformIO + Arduino | [README](firmware/odroid-go-gamepad/README.md) |
 | `simulator/` | browser display simulator, games, SID player (WASM); `pico.html`: the controller's picture and sound over USB | plain scripts in `js/`, no build step; `node simulator/tools/sid-check.js`; `make viewer` in the controller |

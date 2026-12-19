@@ -31,19 +31,19 @@
 #                 ARGS="--lines --phase -1.0" with the value it printed (default -1.2)
 #   make check    host test of stream.c and vfill.c, no Pico needed
 #   make preview  the menu and @cal's picture as the beam draws them
-CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc -I../common/scope
+CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc/output -Isrc/sound -Isrc/scenes -Isrc/system -I../common/scope
 
 check: build-host/stream_test build-host/vfill_test
 	build-host/stream_test
 	build-host/vfill_test
 
-build-host/stream_test: test/stream_test.c src/stream.c src/stream.h ../common/scope/dlist.c
+build-host/stream_test: test/stream_test.c src/output/stream.c src/output/stream.h ../common/scope/dlist.c
 	@mkdir -p build-host
-	cc $(CFLAGS) -o $@ test/stream_test.c src/stream.c ../common/scope/dlist.c -lm
+	cc $(CFLAGS) -o $@ test/stream_test.c src/output/stream.c ../common/scope/dlist.c -lm
 
-build-host/vfill_test: test/vfill_test.c src/vfill.c src/vfill.h src/stream.c src/stream.h
+build-host/vfill_test: test/vfill_test.c src/output/vfill.c src/output/vfill.h src/output/stream.c src/output/stream.h
 	@mkdir -p build-host
-	cc $(CFLAGS) -o $@ test/vfill_test.c src/vfill.c src/stream.c -lm
+	cc $(CFLAGS) -o $@ test/vfill_test.c src/output/vfill.c src/output/stream.c -lm
 
 # TUBE=DG7-32 (or DG7-74A, the default) picks the tube, SID=SIDKICK (or BOARD, the default) the SID's
 # bus, CLIP=1 (or 0, the default) adds @digi's test clip; the build folder keeps them for the next builds
@@ -57,12 +57,12 @@ build:
 flash: build
 	. ./env.sh && picotool load -x build/scope_clock.uf2 -f
 
-# A bare Pico 2 W with a SIDKick pico on its pins, no 595s (src/sid_bus.c): its own build folder
+# A bare Pico 2 W with a SIDKick pico on its pins, no 595s (src/sound/sid_bus.c): its own build folder
 sidkick:
 	. ./env.sh && { [ -f build-sidkick/build.ninja ] && [ -z "$(TUBE)$(CLIP)" ] || cmake -B build-sidkick -DSID_BUS=PARALLEL $(if $(TUBE),-DTUBE=$(TUBE)) $(if $(CLIP),-DCLIP=$(CLIP)); } && ninja -C build-sidkick
 	@$(MAKE) --no-print-directory size BIN=build-sidkick/scope_clock.bin
 
-# The firmware ends below BUBBLE BOBBLE, the lowest of what is loaded apart (BUBBLE_OFFSET in src/bubble.h)
+# The firmware ends below BUBBLE BOBBLE, the lowest of what is loaded apart (BUBBLE_OFFSET in src/scenes/bubble.h)
 size:
 	@n=$$(stat -f %z $(BIN)); if [ $$n -gt 1634304 ]; then echo "$(BIN): $$n bytes, over the 1634304 below BUBBLE BOBBLE"; exit 1; fi; echo "$(BIN): $$n bytes of 1634304"
 
@@ -88,14 +88,14 @@ viewer:
 	@(sleep 1; open -a "Google Chrome" http://localhost:$(VIEWER_PORT)/pico.html) &
 	python3 -m http.server $(VIEWER_PORT) --bind 127.0.0.1 --directory ../../simulator
 
-# Tunes: from 2 MB (TUNES_OFFSET in src/tunes.h) up to the settings' sector, 0x1FC000 bytes
+# Tunes: from 2 MB (TUNES_OFFSET in src/sound/tunes.h) up to the settings' sector, 0x1FC000 bytes
 tunes:
 	@mkdir -p build
 	python3 tools/pack_tunes.py tunes build/tunes.bin 0x1FC000
 	. ./env.sh && picotool load build/tunes.bin -t bin -o 0x10200000 -f
 
 # GIANA SISTERS: the state of a C64 that has loaded the game and reached stage 1, taken from our own emulator
-# (../common/giana), at 1.625 MB (GIANA_OFFSET in src/giana.h)
+# (../common/giana), at 1.625 MB (GIANA_OFFSET in src/scenes/giana.h)
 GIANA = ../../build/orbit-game/giana.c64
 D64 ?=
 giana-state:
@@ -105,7 +105,7 @@ giana-state:
 giana: giana-state
 	. ./env.sh && picotool load $(GIANA) -t bin -o 0x101A0000 -f
 
-# BUBBLE BOBBLE: the same for level 1 (../common/bubble), in the 68 KB below (BUBBLE_OFFSET in src/bubble.h)
+# BUBBLE BOBBLE: the same for level 1 (../common/bubble), in the 68 KB below (BUBBLE_OFFSET in src/scenes/bubble.h)
 BUBBLE = ../../build/orbit-game/bubble.c64
 bubble-state:
 	@[ -n "$(D64)" ] || [ -f $(BUBBLE) ] || { echo 'the first time it needs your disk image: make bubble D64=Bubble_Bobble.d64'; exit 1; }
@@ -115,7 +115,7 @@ bubble: bubble-state
 	. ./env.sh && picotool load $(BUBBLE) -t bin -o 0x1018F000 -f
 
 # Comics: converted on this Mac (simulator/tools/comic.js, macOS's text recognition, autotrace if
-# there), packed into 256 KB at 1.75 MB (COMICS_OFFSET in src/comics.h, below the tunes)
+# there), packed into 256 KB at 1.75 MB (COMICS_OFFSET in src/scenes/comics.h, below the tunes)
 comics:
 	@mkdir -p build
 	node tools/pack_comics.js tools/comics.txt build/comics.bin 0x40000
@@ -146,9 +146,9 @@ preview: build-host/preview
 	cp build-host/menu-3.png docs/menu-settings.png
 	rsvg-convert build-host/cal.svg -o docs/cal.png
 
-build-host/preview: test/preview.c src/menu.c src/menu.h src/calib.c src/calib.h $(wildcard ../common/scope/*.c ../common/scope/*.h)
+build-host/preview: test/preview.c src/scenes/menu.c src/scenes/menu.h src/output/calib.c src/output/calib.h $(wildcard ../common/scope/*.c ../common/scope/*.h)
 	@mkdir -p build-host
-	cc $(CFLAGS) -o $@ test/preview.c src/menu.c src/calib.c $(wildcard ../common/scope/*.c) -lm
+	cc $(CFLAGS) -o $@ test/preview.c src/scenes/menu.c src/output/calib.c $(wildcard ../common/scope/*.c) -lm
 
 clean:
 	rm -rf build-host build build-sidkick

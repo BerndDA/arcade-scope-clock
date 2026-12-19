@@ -1,0 +1,229 @@
+/*
+ * The serial console's line after @ (console.h): the clock's commands
+ * (@wifi, @tz, @cal, @radio, ...) and the answers to their questions; and
+ * the help. The single keys are main.c's.
+ */
+#include "console.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "app.h"
+#include "calib.h"
+#include "digi_play.h"
+#include "pad.h"
+#include "radio.h"
+#include "settings.h"
+#include "sidtest.h"
+#include "timesync.h"
+
+#ifdef SID_KICK
+#define DIGI_DAC " [dac|sid]"   /* the SIDKick's DAC mode (the default) or its SID */
+#else
+#define DIGI_DAC ""
+#endif
+
+void console_help(void)
+{
+	printf("\nArcade Scope Clock controller\n"
+	       "  t  test pattern   d  digital clock   a  analog clock\n"
+	       "  k  self-check of the output (records GP2..GP19)\n"
+	       "  s  statistics     b  show the pad's reports     ?  this help\n"
+	       "  m  menu on the scope: arrows choose and change, enter picks, q or m closes\n"
+	       "  r  burn-in drift on/off\n"
+	       "  v  VIDEO: a picture from the Mac over Wi-Fi (make ard)\n"
+	       "  g  next game      arrows left/right, space: play (up arrow: fire)\n"
+	       "     SID TUNES: left/right the tune, fire the next song (make tunes loads them)\n"
+	       "     COMICS: left/right the comic, fire the next page (make comics loads them)\n"
+	       "     GIANA SISTERS: arrows left/right, space jumps (make giana loads it)\n"
+	       "     BUBBLE BOBBLE: arrows left/right, space jumps and blows (make bubble loads it)\n"
+	       "  Pad: Start = next clock face, game, SID TUNES or COMICS; left/right, A, B or up: play;\n"
+	       "       Menu or Select: the menu (d-pad, A picks, B back)\n"
+	       "  @  the clock, then enter: @ alone shows it, @18:30[:15] or @2026-12-24 [18:30] sets it\n"
+	       "     @wifi  store a Wi-Fi network (the time comes from NTP, every hour)\n"
+	       "     @sync  connect again now     @tz [POSIX TZ]  show or set the time zone\n"
+	       "     @forgetpad  forget the paired pad and search again\n"
+#ifdef WITH_CLIP
+	       "     @digi [6581|8580] [16|22|32|44] [s0|s1|s2]" DIGI_DAC "  a sampled clip on the SID (again: stop)\n"
+#endif
+	       "     @radio  web radio on the SID: the stations and options; @radio N [options] plays one, @radio off\n"
+	       "     @sidtest  voices, data bits and volume in turn, to find a bad bus line (again: stop)\n"
+	       "     @cal  calibrate the circle generator: arrows up/down choose SIZE, Y/X, PHASE or SETTLE,\n"
+	       "           left/right change it (stored); @cal again: the test pattern; @cal reset\n"
+	       "     @letters  the letters' brightness: left/right THIN (short strokes on fewer passes), up/down the\n"
+	       "           list's length (slower passes: flicker); @letters again: the test pattern\n");
+}
+
+static int days_in_month(int m, int y)
+{
+	static const int d[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+
+	return m == 2 && (y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)) ? 29 : d[m - 1];
+}
+
+/* Copy, cut to the destination's size */
+static void copy(char *dst, size_t size, const char *src)
+{
+	size_t n = strlen(src);
+
+	if (n >= size) n = size - 1;
+	memcpy(dst, src, n);
+	dst[n] = 0;
+}
+
+/* ---- The line after @: a command, or the answer to a question */
+enum line_kind { LINE_CMD, LINE_SSID, LINE_PASS };
+static enum line_kind line_kind = LINE_CMD;
+static int line_len = -1;   /* -1: not typing a line */
+static char pending_ssid[sizeof settings.ssid];
+
+static void ask(enum line_kind k, const char *prompt)
+{
+	printf("%s", prompt);
+	line_kind = k;
+	line_len = 0;
+}
+
+static void command(const char *s)
+{
+	if (!strcmp(s, "wifi")) { ask(LINE_SSID, "Wi-Fi network (SSID; empty forgets it): "); return; }
+	if (!strcmp(s, "forgetpad")) { pad_forget(); return; }
+	if (!strcmp(s, "sidtest")) {
+		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_RADIO || app_scene() == SCENE_GIANA || app_scene() == SCENE_BUBBLE || app_scene() == SCENE_TRAILER) printf("sidtest: not in SID TUNES, WEB RADIO, GIANA SISTERS, BUBBLE BOBBLE or TRAILER (they have the SID)\n");
+		else sidtest_command();
+		return;
+	}
+	if (!strncmp(s, "digi", 4) && (!s[4] || s[4] == ' ')) {
+		sidtest_stop();
+		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_GIANA || app_scene() == SCENE_BUBBLE || app_scene() == SCENE_TRAILER) printf("digi: not in SID TUNES, GIANA SISTERS, BUBBLE BOBBLE or TRAILER (they have the SID)\n");
+		else digi_command(s[4] ? s + 5 : "");
+		return;
+	}
+	if (!strncmp(s, "radio", 5) && (!s[5] || s[5] == ' ')) {
+		sidtest_stop();
+		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_GIANA || app_scene() == SCENE_BUBBLE || app_scene() == SCENE_TRAILER) printf("radio: not in SID TUNES, GIANA SISTERS, BUBBLE BOBBLE or TRAILER (they have the SID)\n");
+		else {
+			uint8_t was = settings.station;
+			radio_command(s + 5);
+			if (settings.station != was) app_save_later();
+		}
+		return;
+	}
+	if (!strncmp(s, "cal", 3) && (!s[3] || s[3] == ' ')) {
+		if (!strcmp(s + 3, " reset")) {
+			settings.cal_yx = 0;
+			settings.cal_phase = 0;
+			settings.cal_settle = 0;
+			settings.cal_size = 0;
+			app_cal_apply();
+			app_save_later();
+			calib_print();
+		} else if (s[3]) {
+			printf("? @cal, @cal reset\n");
+		} else if (app_cal()) {
+			app_set_scene(SCENE_TEST, true);   /* off again: the test pattern */
+		} else {
+			app_cal_enter();
+		}
+		return;
+	}
+	if (!strcmp(s, "letters")) {
+		if (app_letters()) app_set_scene(SCENE_TEST, true);   /* off again: the test pattern */
+		else app_letters_enter();
+		return;
+	}
+	if (!strcmp(s, "sync")) {
+		if (!settings.ssid[0]) printf("no Wi-Fi network stored: @wifi\n");
+		else timesync_connect();
+		return;
+	}
+	if (!strncmp(s, "tz", 2) && (!s[2] || s[2] == ' ')) {
+		const char *z = s[2] ? s + 3 : "";
+		if (*z) {
+			copy(settings.tz, sizeof settings.tz, z);
+			clock_set_tz(settings.tz);
+			settings_save();
+		}
+		printf("time zone %s (Germany: %s)\n", settings.tz, TZ_DEFAULT);
+		clock_print();
+		return;
+	}
+
+	struct scope_time t;
+	int y, mo, d, h, mi, sec = 0, n;
+	clock_now(&t);
+	if (!t.set) { t.year = 2026; t.month = 1; t.day = 1; }
+	if (strchr(s, '-')) {
+		n = sscanf(s, "%d-%d-%d %d:%d:%d", &y, &mo, &d, &h, &mi, &sec);
+		if (n < 3 || n == 4 || y < 2000 || y > 2099 || mo < 1 || mo > 12 || d < 1 || d > days_in_month(mo, y)) {
+			printf("? @2026-12-24 18:30\n");
+			return;
+		}
+		if (n == 3) { h = t.hour; mi = t.min; sec = t.sec; }
+	} else if (*s) {
+		n = sscanf(s, "%d:%d:%d", &h, &mi, &sec);
+		if (n < 2) { printf("? @18:30 or @18:30:15\n"); return; }
+		y = t.year; mo = t.month; d = t.day;
+	} else {
+		clock_print();
+		return;
+	}
+	if (h < 0 || h > 23 || mi < 0 || mi > 59 || sec < 0 || sec > 59) {
+		printf("? hours 0-23, minutes and seconds 0-59\n");
+		return;
+	}
+	clock_set_local(y, mo, d, h, mi, sec);
+	clock_print();
+}
+
+static void line_answer(enum line_kind k, const char *s)
+{
+	if (k == LINE_SSID) {
+		if (!*s) {
+			settings.ssid[0] = settings.pass[0] = 0;
+			settings_save();
+			timesync_connect();   /* disconnects */
+			printf("Wi-Fi network forgotten\n");
+			return;
+		}
+		copy(pending_ssid, sizeof pending_ssid, s);
+		ask(LINE_PASS, "password (empty for an open network): ");
+		return;
+	}
+	copy(settings.ssid, sizeof settings.ssid, pending_ssid);
+	copy(settings.pass, sizeof settings.pass, s);
+	settings_save();
+	printf("stored\n");
+	timesync_connect();
+}
+
+void console_start(void)
+{
+	line_len = 0;
+	line_kind = LINE_CMD;
+	putchar('@');
+}
+
+bool console_key(int c)
+{
+	static char line[80];
+
+	if (line_len < 0) return false;
+	/* echoed (the password as *), ends with enter */
+	if (c == '\r' || c == '\n') {
+		printf("\n");
+		line[line_len] = 0;
+		line_len = -1;
+		enum line_kind k = line_kind;
+		line_kind = LINE_CMD;
+		if (k == LINE_CMD) command(line);
+		else line_answer(k, line);
+	} else if ((c == 8 || c == 127) && line_len > 0) {
+		line_len--;
+		printf("\b \b");
+	} else if (c >= ' ' && line_len < (int)sizeof line - 1) {
+		line[line_len++] = (char)c;
+		putchar(line_kind == LINE_PASS ? '*' : c);
+	}
+	return true;
+}

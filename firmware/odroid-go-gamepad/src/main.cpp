@@ -32,7 +32,7 @@ constexpr int AXIS_MIN = 0, AXIS_MAX = 32767, AXIS_MID = 16384;
 
 // The card service: the clock writes a card in chunks (write without response), each with a header
 // byte: 0x80 the first chunk, 0x40 the last. The card's text format is in screen.cpp. The UUIDs
-// are the controller's too (firmware/controller/src/pad.c).
+// are the controller's too (firmware/controller/src/system/pad.c).
 static const char *CARD_SERVICE = "5c0c1a00-7d1e-4b8a-9f3e-0d6a5c0c1a00";
 static const char *CARD_CHAR = "5c0c1a01-7d1e-4b8a-9f3e-0d6a5c0c1a00";
 class CardWrites : public NimBLECharacteristicCallbacks {

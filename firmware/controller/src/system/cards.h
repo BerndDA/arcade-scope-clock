@@ -1,0 +1,11 @@
+/* The cards for the pad's screen, see cards.c. Main loop only. */
+#pragma once
+
+#include <stdbool.h>
+
+#include "menu.h"
+
+void card_scene(enum scene s, bool attract);   /* attract: a game plays itself until A */
+void card_menu(void);      /* every frame while the menu is open: only a change goes out */
+void card_cal(void);       /* the calibration picture */
+void card_letters(void);   /* @letters */

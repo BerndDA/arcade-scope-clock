@@ -19,7 +19,7 @@
  * takes up the difference between the two clocks. Only if a record comes too
  * late, or far too early, do they jump.
  *
- * Used by the clock (firmware/controller, src/vice.c) and its stand-in for
+ * Used by the clock (firmware/controller, src/sound/vice.c) and its stand-in for
  * tests (firmware/vice, make fake). Plain C without the Pico SDK:
  * vice_link_test.c runs it on the host.
  */

@@ -1,0 +1,155 @@
+/*
+ * The cards for the pad's screen (pad.h): each scene's (SID TUNES and WEB
+ * RADIO send their own, with the tune or the station), the menu's, and
+ * those of @cal and @letters.
+ */
+#include "cards.h"
+
+#include <stdio.h>
+
+#include "bubble.h"
+#include "comics.h"
+#include "giana.h"
+#include "pad.h"
+#include "settings.h"
+#include "timesync.h"
+
+/* The pad's screen: what the scene is and how to play it (pad.h). SID TUNES
+ * and WEB RADIO send their own, with the tune or the station. */
+void card_scene(enum scene s, bool attract)
+{
+	static const char *const wday[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+	static const char *const month[] = {"January", "February", "March", "April", "May", "June", "July",
+	                                    "August", "September", "October", "November", "December"};
+	const char *nav = "START: next scene   MENU or SELECT: the menu";
+
+	if (s == SCENE_TUNES || s == SCENE_RADIO) return;   /* their picture a second in, when it plays */
+	if (s == SCENE_DIGITAL || s == SCENE_ANALOG || s == SCENE_TRAILER) pad_picture_none();   /* the time would stand still */
+	else pad_picture_later(0);   /* this frame's */
+	pad_card_begin();
+	switch (s) {
+	case SCENE_TEST:
+		pad_card_line('K', "SETUP");
+		pad_card_line('T', "Test pattern");
+		pad_card_line('X', "For setting up the scope or the tube: size, centre, focus and the circle's phase.");
+		break;
+	case SCENE_DIGITAL:
+	case SCENE_ANALOG: {
+		struct scope_time t;
+		clock_now(&t);
+		pad_card_line('K', "CLOCK");
+		pad_card_line('T', s == SCENE_DIGITAL ? "Digital clock" : "Analog clock");
+		if (t.set) pad_card_line('S', "%s, %d %s %d", wday[t.wday % 7], t.day, month[(t.month + 11) % 12], t.year);
+		else pad_card_line('S', "The time isn't known yet");
+		pad_card_line('L', "Wi-Fi\t%s%s%s", settings.ssid[0] ? settings.ssid : "none (@wifi)", settings.ssid[0] ? ", " : "",
+		              settings.ssid[0] ? timesync_state() : "");
+		pad_card_line('L', "Hours\t%s", settings.h12 ? "12" : "24");
+		break;
+	}
+	case SCENE_CORE_GUARD:
+		pad_card_line('K', "GAME");
+		pad_card_line('T', "CORE GUARD");
+		pad_card_line('X', "A turret circles the core and shoots the rocks that fall in. Eight shield segments protect the core.");
+		pad_card_line('H', "LEFT / RIGHT: circle the core   A or B: fire");
+		break;
+	case SCENE_RUNNER:
+		pad_card_line('K', "GAME");
+		pad_card_line('T', "BEAM RUNNER");
+		pad_card_line('X', "Run, jump, stomp the sparks, grab the rings and reach the spinning exit.");
+		pad_card_line('H', "LEFT / RIGHT: run   A, B or UP: jump (hold it: higher)");
+		break;
+	case SCENE_RING_DIVER:
+		pad_card_line('K', "GAME");
+		pad_card_line('T', "RING DIVER");
+		pad_card_line('X', "A flight through a tunnel of rings: turn to the gap in each gate.");
+		pad_card_line('H', "LEFT / RIGHT: turn in the tunnel");
+		break;
+	case SCENE_COMICS:
+		pad_card_line('K', "COMICS");
+		pad_card_line('T', "xkcd on the scope");
+		if (comic_count()) pad_card_line('L', "Comics\t%d", comic_count());
+		else pad_card_line('X', "No comics in the flash: make comics.");
+		pad_card_line('S', "by Randall Munroe, xkcd.com (CC BY-NC 2.5)");
+		pad_card_line('H', "LEFT / RIGHT: the comic   A: the next page");
+		break;
+	case SCENE_KIWI:
+		pad_card_line('K', "ORACLE");
+		pad_card_line('T', "KIWI DES SCHICKSALS");
+		pad_card_line('X', "Ask the kiwi a question, then press A: it spins its seeds and answers.");
+		pad_card_line('H', "A: ask the kiwi");
+		break;
+	case SCENE_GIANA:
+		pad_card_line('K', "GAME");
+		pad_card_line('T', "GIANA SISTERS");
+		pad_card_line('X', giana_there() ? "The C64 game, on the clock's own C64. Giana runs, jumps and headbutts the blocks." : "No game in the flash: make giana.");
+		pad_card_line('H', "LEFT / RIGHT: run   A or UP: jump   B: fire");
+		break;
+	case SCENE_BUBBLE:
+		pad_card_line('K', "GAME");
+		pad_card_line('T', "BUBBLE BOBBLE");
+		pad_card_line('X', bubble_there() ? "Level 1 of the C64 game. You are Fizz, a tiny dragon: catch the Jellies in bubbles, then burst them." : "No game in the flash: make bubble.");
+		pad_card_line('H', "LEFT / RIGHT: run   A or UP: jump   B: blow a bubble");
+		break;
+	case SCENE_TRAILER:
+		pad_card_line('K', "CINEMA");
+		pad_card_line('T', "TRAILER");
+		pad_card_line('X', "ORBY SURROUND 1.0: one orbit, three voices, all around you. 44 seconds; turn the volume up.");
+		pad_card_line('H', "A: from the start");
+		break;
+	case SCENE_VIDEO:
+		pad_card_line('K', "VIDEO");
+		pad_card_line('T', "TV from the Mac");
+		pad_card_line('X', "make ard or make zdf on the Mac starts it. While it plays the pad is off; it comes back when the video ends.");
+		break;
+	default:
+		break;
+	}
+	if (s >= SCENE_CORE_GUARD && s <= SCENE_RING_DIVER && attract) pad_card_line('H', "A: start (it plays itself until then)");
+	pad_card_line('H', "%s", nav);
+	pad_card_send();
+}
+
+/* The menu on the pad's screen as well, the chosen line marked (E: its value
+ * can be changed): every frame
+ * while it is open, but only a change goes out (pad.h) */
+void card_menu(void)
+{
+	struct scope_menu_line lines[MENU_LINES_MAX];
+	const char *title;
+	int sel, n = menu_lines(&title, lines, &sel);
+
+	pad_card_begin();
+	pad_card_line('K', "%s", title);
+	for (int i = 0; i < n; i++) {
+		const char *v = lines[i].value && *lines[i].value ? lines[i].value : "";
+		pad_card_line(i != sel ? 'M' : lines[i].edit ? 'E' : 'N', "%s\t%s", lines[i].label, v);
+	}
+	pad_card_line('H', "UP / DOWN: choose   LEFT / RIGHT: change");
+	pad_card_line('H', "A: select   B: back   MENU or SELECT: close");
+	pad_overlay_send();
+}
+
+/* @cal or CALIBRATE in the menu */
+void card_cal(void)
+{
+	pad_picture_later(0);
+	pad_card_begin();
+	pad_card_line('K', "SETUP");
+	pad_card_line('T', "Calibrate");
+	pad_card_line('X', "Up/down: SIZE, Y/X, PHASE or SETTLE; left/right change it. SIZE: the square's corners meet. "
+	                   "Y/X: the circle touches the square. PHASE: the arcs from tick to tick. SETTLE: the small circles' "
+	                   "gap. RV1, RV2: thin diagonals. START leaves.");
+	pad_card_send();
+}
+
+/* @letters */
+void card_letters(void)
+{
+	pad_picture_later(0);
+	pad_card_begin();
+	pad_card_line('K', "SETUP");
+	pad_card_line('T', "Letters");
+	pad_card_line('X', "Left: as before. Right: short strokes on fewer passes of the list. Left/right: THIN off, 2, 3, 4, 6, 8. "
+	                   "Up/down: the list padded with dark orbits, so the passes come slower (flicker). START leaves.");
+	pad_card_send();
+}

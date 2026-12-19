@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pack the .sid files of a folder into one block for the flash (make tunes).
 
-The firmware reads it in place at TUNES_OFFSET (src/tunes.c), little endian:
+The firmware reads it in place at TUNES_OFFSET (src/sound/tunes.c), little endian:
   0  "SCTUNES1"
   8  u32 count
   12 u32 total length of the block

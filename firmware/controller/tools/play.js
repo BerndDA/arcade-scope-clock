@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Plays a video on the clock's VIDEO scene: ffmpeg decodes it in real time, each frame is sampled on
 // the rings (512 steps each) and dithered to lit and dark steps, then sent over Wi-Fi (UDP; the
-// format: src/video.h). The clock is found by a broadcast. Node and ffmpeg only.
+// format: src/scenes/video.h). The clock is found by a broadcast. Node and ffmpeg only.
 //
 //   node tools/play.js <video | ard | zdf | life | test | grid> [options]
 //     video: a file or a stream's URL; ard, zdf: their live streams
@@ -62,7 +62,7 @@ const LIVE = {
   zdf: 'https://zdf-hls-15.akamaized.net/hls/live/2016498/de/veryhigh/master.m3u8',
 };
 
-// ---------------------------------------------------------------- Wi-Fi (src/video.h)
+// ---------------------------------------------------------------- Wi-Fi (src/scenes/video.h)
 const UDP_PORT = 5004, UDP_AHEAD = 0.15;  // seconds: the clock's buffer, VIDEO_DELAY_MS
 let sock = null, pico = null, frameNo = 0, tries = 0, told = false;
 if (!PREVIEW) {
@@ -130,7 +130,7 @@ const ff = spawn('ffmpeg', ['-loglevel', 'error', ...(PREVIEW ? [] : ['-re']), .
   { stdio: ['ignore', 'pipe', 'inherit', MAC ? 'pipe' : 'ignore', ...(SOUND ? ['pipe'] : [])] });
 
 // The sound: unsigned 8 bits, mono, in packets of ACHUNK samples by their time in the video; each
-// goes with the frames, timed from the last one sent (src/video.h: "SVA1")
+// goes with the frames, timed from the last one sent (src/scenes/video.h: "SVA1")
 let abuf = Buffer.alloc(0), apos = 0;
 const aqueue = [];
 if (SOUND) ff.stdio[4].on('data', d => {

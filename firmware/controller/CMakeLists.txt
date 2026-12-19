@@ -20,10 +20,12 @@ set_source_files_properties(${VICE_SRC}/video/scopegame.c PROPERTIES COMPILE_OPT
 set_source_files_properties(${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scopegame.c PROPERTIES INCLUDE_DIRECTORIES ${VICE_SRC})
 
 add_executable(scope_clock
-    src/main.c src/beam.c src/calib.c src/letters.c src/stream.c src/selfcheck.c src/settings.c src/timesync.c src/pad.c src/led.c src/menu.c src/tunes.c src/sid_bus.c src/viewer.c src/vfill.c src/video.c src/sound.c src/sidtest.c
-    src/giana.c ${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scopegame.c
-    src/bubble.c ${COMMON}/bubble/bubble_game.c
-    src/digi_play.c src/radio.c src/vice.c ${COMMON}/vice/vice_link.c
+    src/system/main.c src/system/cards.c src/system/console.c src/system/settings.c src/system/timesync.c src/system/pad.c src/system/led.c src/system/viewer.c
+    src/output/beam.c src/output/stream.c src/output/vfill.c src/output/selfcheck.c src/output/calib.c src/output/letters.c
+    src/sound/sound.c src/sound/sid_bus.c src/sound/sidtest.c src/sound/digi_play.c src/sound/tunes.c src/sound/radio.c src/sound/vice.c ${COMMON}/vice/vice_link.c
+    src/scenes/menu.c src/scenes/video.c
+    src/scenes/giana.c ${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scopegame.c
+    src/scenes/bubble.c ${COMMON}/bubble/bubble_game.c
     ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c ${COMMON}/sound/sid_driver.c ${COMMON}/sound/digi.c ${COMMON}/sound/digi_levels.c
     ${SCOPE_SRC})
 # @digi's test clip, in the flash as it is (tools/make_clip.py makes it): 474 KB, so only with
@@ -31,15 +33,17 @@ add_executable(scope_clock
 option(CLIP "@digi's test clip in the firmware" OFF)
 if(CLIP)
     set(DIGI_CLIP ${CMAKE_CURRENT_LIST_DIR}/digi/clip.raw)
-    target_sources(scope_clock PRIVATE src/digi_clip.S)
-    set_source_files_properties(src/digi_clip.S PROPERTIES COMPILE_DEFINITIONS "DIGI_CLIP=\"${DIGI_CLIP}\"" OBJECT_DEPENDS ${DIGI_CLIP})
+    target_sources(scope_clock PRIVATE src/sound/digi_clip.S)
+    set_source_files_properties(src/sound/digi_clip.S PROPERTIES COMPILE_DEFINITIONS "DIGI_CLIP=\"${DIGI_CLIP}\"" OBJECT_DEPENDS ${DIGI_CLIP})
     target_compile_definitions(scope_clock PRIVATE WITH_CLIP)
 endif()
 message(STATUS "@digi's clip: ${CLIP}")
-pico_generate_pio_header(scope_clock ${CMAKE_CURRENT_LIST_DIR}/src/beam.pio)
-target_include_directories(scope_clock PRIVATE src ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/bubble ${COMMON}/sound ${COMMON}/vice third_party/minimp3)
+pico_generate_pio_header(scope_clock ${CMAKE_CURRENT_LIST_DIR}/src/output/beam.pio)
+# src/: the output to the circle generator, the sound, the scenes, the system (main loop, settings,
+# Wi-Fi, the pad); each folder searched for headers, so an #include needs no folder
+target_include_directories(scope_clock PRIVATE src/output src/sound src/scenes src/system ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/bubble ${COMMON}/sound ${COMMON}/vice third_party/minimp3)
 # minimp3 is compiled inside radio.c; its own code isn't written for -Wextra
-set_source_files_properties(src/radio.c PROPERTIES COMPILE_OPTIONS "-O2")
+set_source_files_properties(src/sound/radio.c PROPERTIES COMPILE_OPTIONS "-O2")
 # The shared picture code is float only (the RP2350's FPU has no double)
 target_compile_options(scope_clock PRIVATE -Wall -Wextra -Wdouble-promotion)
 target_link_libraries(scope_clock pico_stdlib pico_rand pico_multicore hardware_pio hardware_dma hardware_flash
@@ -47,11 +51,11 @@ target_link_libraries(scope_clock pico_stdlib pico_rand pico_multicore hardware_
     pico_cyw43_arch_lwip_threadsafe_background pico_lwip_sntp
     pico_btstack_ble pico_btstack_cyw43)
 # The clock's GATT database (clock_gatt.h) for BTstack's ATT server
-pico_btstack_make_gatt_header(scope_clock PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src/clock_gatt.gatt)
+pico_btstack_make_gatt_header(scope_clock PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src/system/clock_gatt.gatt)
 # Flash and RAM in use, printed at every link
 target_link_options(scope_clock PRIVATE -Wl,--print-memory-usage)
 pico_enable_stdio_usb(scope_clock 1)
-# The Mac viewer (src/viewer.c) sends a frame of several KB: room for it in the USB transmit buffer,
+# The Mac viewer (src/system/viewer.c) sends a frame of several KB: room for it in the USB transmit buffer,
 # and transfers of up to 4 KB at a time (the SDK's 64 bytes, one per millisecond, make only 64 KB/s)
 target_compile_definitions(scope_clock PRIVATE CFG_TUD_CDC_TX_BUFSIZE=16384 CFG_TUD_CDC_EP_BUFSIZE=4096
     USBD_PRODUCT="Arcade Scope Clock"   # VICE finds the port by this name
@@ -69,7 +73,7 @@ endif()
 message(STATUS "Tube: ${TUBE}")
 # The SID's bus (kept in the build folder): BOARD, the SID board's 595s on J4; SIDKICK, the same
 # with a SIDKick pico in the board's socket; PARALLEL (make sidkick), a SIDKick pico wired straight
-# to a bare Pico 2 W (src/sid_bus.c). SID_KICK: the SIDKick's own features
+# to a bare Pico 2 W (src/sound/sid_bus.c). SID_KICK: the SIDKick's own features
 set(SID_BUS "BOARD" CACHE STRING "The SID's bus: BOARD, SIDKICK or PARALLEL")
 set_property(CACHE SID_BUS PROPERTY STRINGS BOARD SIDKICK PARALLEL)
 if(SID_BUS STREQUAL "PARALLEL")

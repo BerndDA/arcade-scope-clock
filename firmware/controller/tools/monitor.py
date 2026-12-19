@@ -2,7 +2,7 @@
 """Serial monitor for the controller (make monitor): the Pico's USB serial
 in this terminal, keys straight through (arrows included). Ctrl+C stops it.
 When the Pico restarts (make flash, a reset), it waits and connects again.
-The Mac viewer's packets (src/viewer.h) don't belong here: it turns them off
+The Mac viewer's packets (src/system/viewer.h) don't belong here: it turns them off
 when it connects (0x03) and drops any that still come.
 Standard library only.  Usage: monitor.py [port]  (default: /dev/cu.usbmodem*)
 """
@@ -52,7 +52,7 @@ def unescape(buf, at):
 
 
 def strip_packets(buf):
-    """The text in buf around the viewer's packets (src/viewer.h: 0xFE 'V' type, then escaped
+    """The text in buf around the viewer's packets (src/system/viewer.h: 0xFE 'V' type, then escaped
     len16 payload sum): a list of pieces, a packet between each two; and the rest, the start
     of a packet still incomplete"""
     pieces = [bytearray()]

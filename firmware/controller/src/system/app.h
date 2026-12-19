@@ -1,0 +1,15 @@
+/* What main.c lets the console (console.c) see and do */
+#pragma once
+
+#include <stdbool.h>
+
+#include "menu.h"
+
+enum scene app_scene(void);
+void app_set_scene(enum scene s, bool attract);
+void app_save_later(void);       /* settings changed: saved a while after the last change */
+bool app_cal(void);              /* @cal's picture is up */
+void app_cal_enter(void);
+void app_cal_apply(void);        /* the settings' calibration to the output */
+bool app_letters(void);          /* @letters' picture is up */
+void app_letters_enter(void);
