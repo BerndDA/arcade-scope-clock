@@ -203,7 +203,7 @@ Our own emulator loads the game on the Mac, without VICE, and runs it to its tit
 
 ## BUBBLE BOBBLE
 
-Level 1 of the C64 game, the same way: the original program on the shared C64 emulator, its sound on the SID board. The picture is the clock's own ([../common/bubble](../common/bubble/README.md#the-picture)): you are Fizz, a tiny dragon, against three Jellies. The simulator has it too.
+Level 1 of the C64 game, the same way: the original program on the shared C64 emulator, its sound on the SID board. The picture is the clock's own ([../common/bubble](../common/bubble/README.md#the-picture)): the figures are the game's sprites, traced as they play. The simulator has it too.
 
 ```
 make bubble D64=Bubble_Bobble.d64   # your own disk image; D64= only the first time
@@ -211,7 +211,7 @@ make bubble D64=Bubble_Bobble.d64   # your own disk image; D64= only the first t
 
 That writes the state of a C64 at the start of level 1 (`build/orbit-game/bubble.c64`) to the flash at `0x18F000`, the 68 KB below GIANA SISTERS ([src/scenes/bubble.h](src/scenes/bubble.h)), so the firmware must end below that (`make build` checks; now 0.87 of 1.63 MB, 1.35 with `CLIP=1`). Without it the scene says "NO GAME: MAKE BUBBLE", and Start on the pad skips it.
 
-**To play:** left and right run, A or up jumps, B blows a bubble (the serial console's space does both). Catch a Jelly in a bubble, then burst it with a touch; three make the level. Then, or after the last life, the score shows and level 1 starts again. The menu pauses it. Left alone for a minute it plays itself, silently, until A or B. `s` on the console shows the time a frame takes: on the clock 5.7 ms on average while playing with sound (SIDKick), 11.5 ms at most, of the 20 ms there are; none of 1,348 frames over 17 ms, the SID writes at most 18 µs late and none dropped, about 210 orbits a picture, 0 late blocks.
+**To play:** left and right run, A or up jumps, B blows a bubble (the serial console's space does both). Catch a monster in a bubble, then burst it with a touch; three make the level. Then, or after the last life, the score shows and level 1 starts again. The menu pauses it. Left alone for a minute it plays itself, silently, until A or B. `s` on the console shows the time a frame takes: on the clock 5.7 ms on average while playing with sound (SIDKick), 11.5 ms at most, of the 20 ms there are; none of 1,348 frames over 17 ms, the SID writes at most 18 µs late and none dropped, about 210 orbits a picture, 0 late blocks. With the traced sprites (2026-12-20): 3.7 ms on average, 5.8 ms at most, none of 1,249 frames over 17 ms, 0 late blocks.
 
 ## SID TUNES
 

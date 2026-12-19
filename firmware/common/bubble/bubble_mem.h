@@ -24,6 +24,10 @@ enum {
 	BB_ALIVE_MONSTER = 0x02, BB_KNOCKED = 0x0b, BB_FALLING = 0x0c, BB_ITEM = 0x12,
 	/* a bubble: from 0 being blown, 4 floats, $18 with a monster inside, $34 bursts, $40 only its traces */
 	BB_FLOATS = 0x04, BB_CAUGHT = 0x18, BB_BURSTS = 0x34, BB_GONE = 0x40,
+	/* sprites: the player standing (to the right), a monster's walk (4 poses to the left, then 4 to the right),
+	   from here on the big bubble a player comes in with; and their colours */
+	BB_SPRITE_PLAYER = 0x60, BB_SPRITE_MONSTER = 0x73, BB_SPRITE_BIG_BUBBLE = 0xd1,
+	BB_GREEN = 5, BB_GREY = 12,
 	/* the map's characters */
 	BB_STONE = 0x10, BB_WALL = 0x11, BB_WALL_END = 0x14,
 };

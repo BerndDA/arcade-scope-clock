@@ -24,8 +24,6 @@ static int still, shown;      /* frames without a button; frames since the start
 static int card;              /* frames it still shows */
 static bool won;
 static int cleared, lost;
-static bool air[2];           /* the players: off the ground */
-static uint8_t was_y[2];
 static char score[8];
 
 static bool begin(void)
@@ -34,8 +32,6 @@ static bool begin(void)
 
 	mem = ram;
 	memcpy(ram, from + 1, 65536);
-	memset(air, 0, sizeof air);
-	memcpy(was_y, ram + BB_Y, sizeof was_y);
 	return c64_game_start(from);
 }
 
@@ -92,10 +88,6 @@ static bool run(uint8_t joystick)
 		return true;
 	}
 	keep_score();
-	for (int i = 0; i < 2; i++) {
-		air[i] = mem[BB_Y + i] != was_y[i];
-		was_y[i] = mem[BB_Y + i];
-	}
 	return true;
 }
 
@@ -184,130 +176,42 @@ static void arc(struct scope_dl *dl, float x, float y, float rx, float ry, uint8
 	scope_ellipse(dl, px(x), py(y), rx * SCALE, ry * SCALE, mask);
 }
 
-#define TOP_HALF 0x0f
-#define LOW_HALF 0xf0
+#define INNER 0.4f   /* the borders inside a figure: this much of its outline's brightness */
 
-static void cross(struct scope_dl *dl, float x, float y, float r)
+/* The game's own sprites, traced (firmware/common/scope/sprite.c): from the disk, nothing of them here */
+static const uint8_t *sprite_data(uint8_t ptr) { return mem + (3u - (c64_vic_bank() & 3u)) * 0x4000u + ptr * 64u; }
+static uint8_t sprite_pointer(int i) { return sprite_data(0)[(c64_vic(0x18) >> 4) * 0x400u + 0x3f8u + (unsigned)i]; }
+
+/* x, y: its top left, in the level's pixels; size 1: as the game shows it */
+static void sprite(struct scope_dl *dl, uint8_t ptr, uint8_t colour, float x, float y, float size)
 {
-	stroke(dl, x - r, y - r, x + r, y + r);
-	stroke(dl, x - r, y + r, x + r, y - r);
-}
+	const struct scope_sprite_shape *s;
+	const int n = scope_sprite_trace(sprite_data(ptr), true, colour, c64_vic(0x25), c64_vic(0x26), &s);
 
-/* Fizz, the player: a slim little dragon with a long neck, a round head with a blunt muzzle, one horn swept back, a
-   bat's wing and an arrow at the tail's end. The legs step as far as it goes, the mouth opens while it blows, in the
-   air the wing beats */
-static void fizz(struct scope_dl *dl, float x, float feet, bool left, bool blows, bool in_air)
-{
-	const float d = left ? -1.0f : 1.0f, step = in_air ? -1.5f : 1.8f * sinf(x / 2.5f);
-	const float t = (float)(frame % 50) * (SCOPE_TAU / 50.0f);
-	const float beat = in_air ? 4.0f * sinf(5.0f * t) : 0.7f * sinf(t), wag = 1.2f * sinf(2.0f * t);
-	const float hx = x + 5.5f * d, hy = feet - 15.5f;   /* the head's middle */
-
-	arc(dl, x - 1.0f * d, feet - 5.5f, 5.5f, 3.8f, 0xff);
-	stroke(dl, x + 2.0f * d, feet - 2.5f, x + (2.0f + step) * d, feet);
-	stroke(dl, x - 4.0f * d, feet - 2.5f, x - (4.0f + step) * d, feet);
-	/* neck */
-	stroke(dl, x + 0.8f * d, feet - 8.8f, x + 2.8f * d, feet - 13.8f);
-	stroke(dl, x + 4.2f * d, feet - 6.5f, x + 5.2f * d, feet - 12.5f);
-	/* head, eye, horn; the muzzle: closed a round nose, open two jaws */
-	arc(dl, hx, hy, 3.4f, 3.0f, 0xff);
-	arc(dl, hx + 0.8f * d, hy - 0.7f, 0.8f, 1.1f, 0xff);
-	stroke(dl, hx - 1.5f * d, hy - 2.7f, hx - 5.5f * d, hy - 5.0f);
-	if (blows) {
-		stroke(dl, hx + 2.6f * d, hy - 1.9f, hx + 7.0f * d, hy - 2.8f);
-		stroke(dl, hx + 7.0f * d, hy - 2.8f, hx + 3.4f * d, hy + 0.3f);
-		stroke(dl, hx + 3.4f * d, hy + 0.3f, hx + 6.5f * d, hy + 3.0f);
-		stroke(dl, hx + 6.5f * d, hy + 3.0f, hx + 1.8f * d, hy + 2.5f);
-	} else {
-		arc(dl, hx + 3.2f * d, hy + 0.9f, 2.9f, 1.8f, left ? 0xc3 : 0x3c);
-	}
-	/* wing: its front edge, and two scallops back to the body */
-	const float wx = x - 7.0f * d, wy = feet - 15.5f - beat;
-
-	stroke(dl, x - 0.5f * d, feet - 9.2f, wx, wy);
-	stroke(dl, wx, wy, x - 5.3f * d, feet - 11.5f - 0.5f * beat);
-	stroke(dl, x - 5.3f * d, feet - 11.5f - 0.5f * beat, x - 7.5f * d, feet - 10.5f - 0.3f * beat);
-	stroke(dl, x - 7.5f * d, feet - 10.5f - 0.3f * beat, x - 4.5f * d, feet - 8.5f);
-	/* tail: down, then up to the arrow */
-	const float tx = x - 12.0f * d, ty = feet - 5.5f - wag;
-
-	stroke(dl, x - 6.2f * d, feet - 4.5f, x - 9.5f * d, feet - 2.0f);
-	stroke(dl, x - 9.5f * d, feet - 2.0f, tx, ty);
-	stroke(dl, tx - 1.8f * d, ty + 0.8f, tx - 0.8f * d, ty - 2.8f);
-	stroke(dl, tx - 0.8f * d, ty - 2.8f, tx + 2.0f * d, ty + 0.4f);
-	stroke(dl, tx + 2.0f * d, ty + 0.4f, tx - 1.8f * d, ty + 0.8f);
-}
-
-/* Hit: it curls up and tumbles, the tail's end sticking out */
-static void fizz_hit(struct scope_dl *dl, float x, float feet, float t)
-{
-	const float y = feet - 8.0f, c = cosf(t), s = sinf(t);
-
-	arc(dl, x, y, 7.0f, 7.0f, 0xff);
-	arc(dl, x, y, 4.0f, 4.0f, (uint8_t)(0x3f << (frame / 3 % 8) | 0x3f >> (8 - frame / 3 % 8)));
-	stroke(dl, x + 7.0f * c, y + 7.0f * s, x + 11.0f * c - 2.0f * s, y + 11.0f * s + 2.0f * c);
-	cross(dl, x - 1.0f * c, y - 1.0f * s, 1.6f);
-}
-
-/* A Jelly, the monster: a bell with one eye that looks where it goes, on three waving tentacles. x, y: the middle of
-   its hem; size 1: 15 pixels high. Knocked out it is upside down, its eye a cross */
-static void jelly(struct scope_dl *dl, float x, float y, float size, bool left, bool out, float t)
-{
-	const float d = left ? -1.0f : 1.0f, up = out ? -1.0f : 1.0f;
-
-	arc(dl, x, y, 7.0f * size, 8.0f * size, out ? LOW_HALF : TOP_HALF);
-	stroke(dl, x - 7.0f * size, y, x + 7.0f * size, y);
-	for (int k = -1; k <= 1; k++) {
-		const float from_x = x + 4.5f * size * (float)k, swing = 2.2f * size * sinf(t + 1.3f * (float)k);
-
-		stroke(dl, from_x, y, from_x + swing, y + 6.5f * size * up);
-	}
-	const float ex = x + 2.2f * size * d, ey = y - 3.6f * size * up;
-
-	if (out) cross(dl, x, ey, 1.8f * size);
-	else {
-		arc(dl, ex, ey, 2.3f * size, 2.3f * size, 0xff);
-		if (size > 0.9f) stroke(dl, ex + 0.9f * d, ey - 1.0f, ex + 0.9f * d, ey + 1.0f);
-	}
-}
-
-/* What a Jelly leaves to collect: a cut stone that glints */
-static void gem(struct scope_dl *dl, float x, float feet)
-{
-	const float g = (float)(frame % 50) * (6.0f / 50.0f) - 3.0f;
-
-	stroke(dl, x - 3.5f, feet - 10.0f, x + 3.5f, feet - 10.0f);
-	stroke(dl, x + 3.5f, feet - 10.0f, x + 6.0f, feet - 6.5f);
-	stroke(dl, x + 6.0f, feet - 6.5f, x, feet - 0.5f);
-	stroke(dl, x, feet - 0.5f, x - 6.0f, feet - 6.5f);
-	stroke(dl, x - 6.0f, feet - 6.5f, x - 3.5f, feet - 10.0f);
-	stroke(dl, x + g, feet - 10.0f, x, feet - 0.5f);
+	scope_sprite_draw(dl, s, n, px(x), py(y), size * SCALE, INNER);
 }
 
 static void figures(struct scope_dl *dl, float bright)
 {
-	const float t = (float)(frame % 25) * (SCOPE_TAU / 25.0f);
-
 	for (int i = 0; i < BB_FIGURES; i++) {
-		const uint8_t what = mem[BB_PLAYER + i], pose = mem[BB_FRAME + i];
-		const float x = (float)mem[BB_X + i] - 12.0f, feet = (float)mem[BB_Y + i] - 29.0f;
+		const uint8_t what = mem[BB_PLAYER + i], ptr = sprite_pointer(i);
+		/* where the VIC-II shows it */
+		const float x = (float)(c64_vic(2 * i) | (c64_vic(0x10) >> i & 1) << 8) - 24.0f, top = (float)c64_vic(2 * i + 1) - 50.0f;
 
-		if (!what || feet < 22.0f) continue;   /* (the monsters wait above the level, and fall in) */
+		if (!what || !(c64_vic(0x15) >> i & 1) || top + 21.0f < 22.0f) continue;   /* (the monsters wait above the level, and fall in) */
 		dl->bright = bright;
-		if (i < 2) {
-			/* the game's pictures: 0 to 3 to the right, 4 to 7 to the left, then two each while it blows */
-			const bool blows = pose >= 8 && pose < 12, left = pose < 8 ? pose >= 4 : pose >= 10;
+		if (ptr >= BB_SPRITE_BIG_BUBBLE) {
+			/* on the way to a level: the player in a big bubble, made of sprites; a circle, and the player standing in it */
+			if (i < 2 && what == BB_ALIVE) {
+				const float cx = (float)mem[BB_X + i] - 12.0f, cy = (float)mem[BB_Y + i] - 38.0f;
 
-			if (what == BB_DYING) fizz_hit(dl, x, feet, t);
-			else if (what != BB_BACK || frame & 4) fizz(dl, x, feet, left, blows, air[i]);   /* safe for a while: it blinks */
-			if (mem[BB_BUSY] && what == BB_ALIVE) scope_circle(dl, px(x), py(feet - 9.0f), 15.0f * SCALE, 0xff);
-		} else if (what == BB_ALIVE_MONSTER) {
-			jelly(dl, x, feet - 7.0f, 1.0f, (pose & 7) >= 4, false, t + (float)i);
-		} else if (what == BB_KNOCKED || what == BB_FALLING) {
-			jelly(dl, x, feet - 8.0f, 1.0f, false, true, 2.0f * t);
-		} else {
-			gem(dl, x, feet);
+				scope_circle(dl, px(cx), py(cy), 15.0f * SCALE, 0xff);
+				sprite(dl, BB_SPRITE_PLAYER, BB_GREEN, cx - 12.0f * 0.75f, cy - 10.5f * 0.75f, 0.75f);
+			}
+			continue;
 		}
+		if (i < 2 && what == BB_BACK && !(frame & 4)) continue;   /* safe for a while: it blinks */
+		sprite(dl, ptr, c64_vic(0x27 + i) & 15, x, top, 1.0f);
 	}
 }
 
@@ -327,8 +231,13 @@ static void bubbles(struct scope_dl *dl)
 			const float r = caught ? 10.0f : 8.0f, wobble = 0.5f * sinf(t);
 
 			arc(dl, x, y, r + wobble, r - wobble, 0xff);
-			if (caught) jelly(dl, x, y + 1.5f, 0.65f, sinf(t) < 0.0f, false, 2.0f * t);
-			else arc(dl, x, y, 5.0f, 5.0f, 0x02);   /* the light in it */
+			if (caught) {   /* (the game draws it with the bubble's characters: here its sprite, smaller, wriggling) */
+				const uint8_t ptr = (uint8_t)(BB_SPRITE_MONSTER + (sinf(t) < 0.0f ? 0 : 4) + (frame / 8 % 4));
+
+				sprite(dl, ptr, BB_GREY, x - 12.0f * 0.6f, y + 1.0f - 10.5f * 0.6f, 0.6f);
+			} else {
+				arc(dl, x, y, 5.0f, 5.0f, 0x02);   /* the light in it */
+			}
 		} else {   /* its skin flies apart */
 			const float r = 7.0f + (float)(what - BB_BURSTS) * 0.6f;
 

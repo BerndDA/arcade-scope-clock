@@ -234,3 +234,18 @@ struct scope_menu_line {
 };
 void scope_menu_draw(struct scope_dl *dl, const char *title, const struct scope_menu_line *lines, int n, int sel,
                      int *top, const char *hint);
+
+/* ---- a C64 sprite as strokes (sprite.c) ---- */
+#define SCOPE_SPRITE_MAX 56     /* shapes a sprite gets at most (traced coarser until it fits) */
+enum { SCOPE_SPRITE_OUTLINE, SCOPE_SPRITE_INNER, SCOPE_SPRITE_SPOT };
+struct scope_sprite_shape {
+	uint8_t kind;           /* a line on the outline or inside; a spot: an ellipse */
+	uint8_t v[4];           /* quarter pixels from the sprite's top left: x1 y1 x2 y2, or cx cy rx ry */
+};
+/* The borders between a sprite's colours (63 bytes: hires, or multicolour with mc1, mc2), and small spots as
+ * ellipses. Kept for the last 16 sprites (by their pixels, not their colours). Returns how many; *shapes points into what is kept */
+int scope_sprite_trace(const uint8_t *data, bool multi, uint8_t colour, uint8_t mc1, uint8_t mc2,
+                       const struct scope_sprite_shape **shapes);
+/* Draws them with the sprite's top left at x, y, size picture units a pixel; the borders inside at inner times
+ * the brightness */
+void scope_sprite_draw(struct scope_dl *dl, const struct scope_sprite_shape *s, int n, float x, float y, float size, float inner);
