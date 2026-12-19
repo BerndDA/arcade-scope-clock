@@ -24,7 +24,7 @@ void scope_scene_digital(struct scope_dl *dl, const struct scope_time *t, bool h
 		snprintf(s, sizeof s, "%s %02d.%02d.%d", WEEKDAYS[t->wday % 7], t->day, t->month, t->year);
 		scope_text(dl, s, 0.0f, -0.42f, 0.12f);
 	} else {
-		scope_text(dl, "SET THE TIME IN THE MENU", 0.0f, -0.42f, 0.08f);
+		scope_text(dl, "WAITING FOR THE TIME (WI-FI)", 0.0f, -0.42f, 0.08f);
 	}
 	for (int i = 0; i < 12; i++) {
 		float a = (float)i / 12.0f * SCOPE_TAU;
