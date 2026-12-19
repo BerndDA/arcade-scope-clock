@@ -178,6 +178,20 @@ SYMBOLS = [
         right=[("7", "VREF2", "passive"), ("8", "EN", "input"), ("6", "SCL2", "bidirectional"),
                ("5", "SDA2", "bidirectional")],
     ),
+    dict(
+        name="PT2259",
+        ref="U",
+        footprint="Package_SO:SOIC-8_3.9x4.9mm_P1.27mm",
+        datasheet="https://www.princeton.com.tw",
+        description="2-channel volume controller, I2C (address 0x44, max 100 kHz, VIH 3.5 V), "
+                    "0 to -79 dB in 1 dB steps, mute; 4-9 V single supply, inputs and outputs "
+                    "biased at VDD/2: capacitor-coupled (Princeton PT2259-S, SOP-8)",
+        width=10,
+        left=[("1", "LIN", "input"), ("8", "RIN", "input"), None,
+              ("4", "SDA", "bidirectional"), ("5", "SCL", "input")],
+        right=[("2", "LOUT", "output"), ("7", "ROUT", "output"), None,
+               ("6", "VDD", "power_in"), ("3", "VSS", "power_in")],
+    ),
 ]
 
 
