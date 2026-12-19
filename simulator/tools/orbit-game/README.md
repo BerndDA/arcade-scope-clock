@@ -18,7 +18,7 @@ cc -O2 -std=c11 -DC64_GAME -I../../../firmware/common/c64 -I../../../firmware/co
 node shapes.js sheet bubble                      # sheet-bubble.png: through the firmware's sprite tracer (firmware/common/scope/sprite.c)
 ```
 
-**The sheet:** [sprites.py](sprites.py) goes to each stage with the game's cheat, lets the bot play (again after a game over, its jumps a bit at random, so each try gets elsewhere) and notes every sprite other than Giana with its colours, as it was first seen; her 15 poses, both sets, come from the memory. `shapes.js sheet` puts each through scopegame.c: three panels at 8 screen pixels per C64 pixel, with the orbit count at game size. Only what the bot meets is in it. The cloud of the change isn't: the clock draws a star there.
+**The sheet** ([SPRITES.md](SPRITES.md): the whole toolchain, Bubble Bobble's traced figures, a hand-drawn dragon): [sprites.py](sprites.py) goes to each stage with the game's cheat, lets the bot play (again after a game over, its jumps a bit at random, so each try gets elsewhere) and notes every sprite other than Giana with its colours, as it was first seen; her 15 poses, both sets, come from the memory. `shapes.js sheet` puts each through scopegame.c: three panels at 8 screen pixels per C64 pixel, with the orbit count at game size. Only what the bot meets is in it. The cloud of the change isn't: the clock draws a star there.
 
 The disk image is yours to bring. What the capture takes from it (memory, screens) and the pictures stay in `build/orbit-game`, out of the repo.
 
