@@ -28,3 +28,7 @@ void menu_reset(void);   /* back to the first page, when the menu opens */
 enum menu_action menu_key(enum menu_key k);
 enum scene menu_scene(void);
 void menu_draw(struct scope_dl *dl);
+/* The page as it is drawn, for the pad's card: its title, its lines (at most MENU_LINES_MAX;
+ * the values stay valid until the next call) and the chosen one; returns the number of lines */
+#define MENU_LINES_MAX 16
+int menu_lines(const char **title, struct scope_menu_line *lines, int *sel);

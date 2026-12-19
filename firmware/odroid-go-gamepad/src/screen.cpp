@@ -11,6 +11,9 @@
 //   L<label>\t<value>    a label and its value
 //   X<text>              a paragraph (wrapped)
 //   H<text>              a hint at the bottom (how to play); several stack upwards
+//   M<label>\t<value>    a line of the clock's menu; N the chosen one, E the chosen one whose
+//                        value left/right change. A card with them is the menu: the header, then
+//                        the lines as a list in two columns (it scrolls to the chosen one)
 // The fonts have ASCII only: umlauts become ae, oe, ue, other accented letters their base letter.
 //
 // After the text the card may carry the scene's picture: a 0 byte, the number of shapes (u16), then
@@ -64,7 +67,7 @@ static void toAscii(const char *s, size_t n, String &out) {
     else if (c >= 0xC0) { len = 2; cp = c & 0x1F; }
     for (int k = 1; k < len && i + k < n; k++) cp = cp << 6 | (s[i + k] & 0x3F);
     i += len;
-    if (cp >= 0x20 && cp < 0x7F) { out += (char)cp; continue; }
+    if ((cp >= 0x20 && cp < 0x7F) || cp == '\t') { out += (char)cp; continue; }   // the tab parts label and value
     switch (cp) {
       case 0xC4: out += "Ae"; break;  case 0xD6: out += "Oe"; break;  case 0xDC: out += "Ue"; break;
       case 0xE4: out += "ae"; break;  case 0xF6: out += "oe"; break;  case 0xFC: out += "ue"; break;
@@ -77,7 +80,6 @@ static void toAscii(const char *s, size_t n, String &out) {
         // Latin-1 letters with accents: their base letter
         static const char *lat = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYPsaaaaaaaceeeeiiiidnooooo/ouuuuypy";
         if (cp >= 0xC0 && cp <= 0xFF) out += lat[cp - 0xC0];
-        else if (cp == '\t') out += ' ';
         else if (cp >= 0x80) out += '?';
       }
     }
@@ -173,6 +175,73 @@ static void drawPicture(const uint8_t *p, int n, int x0, int y0, int size) {
   tft.endWrite();
 }
 
+// ---------------------------------------------------------------- the menu
+// The lines M, N and E as a list below the header, the chosen one on a green bar; the values in a
+// second column, as on the clock, between arrowheads where left/right change them. Centred on the
+// chosen one when they don't all fit, a small arrowhead where more are. From one menu card to the
+// next (same header and hints) only the rows that changed are drawn again: no flicker.
+static String shownRows[16];
+static int shownN;                          // rows on screen; 0: no menu shown
+
+static bool isMenuLine(const String &l) { return l.length() && (l[0] == 'M' || l[0] == 'N' || l[0] == 'E'); }
+
+static void drawMenu(const String *lines, int n, int bodyEnd, bool partial) {
+  const int M = 8, W = 320 - 2 * M, TOP = 22, PITCH = 20, BAR = W - 10;
+  int idx[24], count = 0, sel = 0;
+  for (int i = 0; i < n; i++) {
+    if (!isMenuLine(lines[i])) continue;
+    if (lines[i][0] != 'M') sel = count;
+    idx[count++] = i;
+  }
+  int rows = (bodyEnd - TOP) / PITCH;
+  if (rows > 16) rows = 16;
+  int top = sel - rows / 2;
+  if (top > count - rows) top = count - rows;
+  if (top < 0) top = 0;
+  tft.setFont(&FreeSans9pt7b);
+  // the value column: right of the longest label that has a value
+  int col = 0;
+  for (int k = 0; k < count; k++) {
+    const String &s = lines[idx[k]];
+    const int tab = s.indexOf('\t');
+    if (tab >= 0 && tab + 1 < (int)s.length()) col = max(col, textWidth(s.substring(1, tab)));
+  }
+  col = M + col + 26;
+  for (int r = 0; r < rows; r++) {
+    const String key = top + r < count ? lines[idx[top + r]] : String("");
+    if (partial && r < shownN && key == shownRows[r]) continue;
+    shownRows[r] = key;
+    const int y = TOP + r * PITCH;
+    const bool chosen = key.length() && key[0] != 'M';
+    tft.fillRect(M - 4, y, BAR, PITCH - 1, chosen ? GREEN : BG);
+    if (!key.length()) continue;
+    const String s = key.substring(1);
+    const int tab = s.indexOf('\t');
+    const String label = tab >= 0 ? s.substring(0, tab) : s, value = tab >= 0 ? s.substring(tab + 1) : String("");
+    tft.setTextColor(chosen ? BG : WHITE);
+    tft.setCursor(M, y + 14);               // a GFX font's cursor is its baseline
+    tft.print(label);
+    if (!value.length()) continue;
+    tft.setTextColor(chosen ? BG : GREEN);
+    tft.setCursor(col, y + 14);
+    tft.print(value);
+    if (key[0] == 'E') {                    // left/right change it
+      const int c = y + PITCH / 2 - 1, x2 = col + textWidth(value) + 7;
+      tft.fillTriangle(col - 6, c - 5, col - 6, c + 5, col - 12, c, BG);
+      tft.fillTriangle(x2, c - 5, x2, c + 5, x2 + 6, c, BG);
+    }
+  }
+  shownN = rows;
+  const int ax = 320 - M - 4;               // more above, more below
+  tft.fillRect(ax - 5, TOP, 11, rows * PITCH, BG);
+  if (top > 0) tft.fillTriangle(ax - 4, TOP + 8, ax + 4, TOP + 8, ax, TOP + 2, GREY);
+  if (top + rows < count) {
+    const int yb = TOP + rows * PITCH - 3;
+    tft.fillTriangle(ax - 4, yb - 8, ax + 4, yb - 8, ax, yb - 2, GREY);
+  }
+  tft.setFont(nullptr);
+}
+
 // ---------------------------------------------------------------- the card
 static void drawCard(const uint8_t *card, size_t len) {
   const int M = 8;
@@ -195,12 +264,26 @@ static void drawCard(const uint8_t *card, size_t len) {
     toAscii(p, l, lines[n++]);
     p += l + (e ? 1 : 0);
   }
-  tft.fillScreen(BG);
   tft.setTextWrap(false);
-
+  // the menu again with the same header and hints: only its rows that changed
+  static String shownFrame;
+  bool menu = false;
+  String frame;
+  for (int i = 0; i < n; i++) {
+    if (isMenuLine(lines[i])) menu = true;
+    else frame += lines[i] + "\n";
+  }
   int hints = 0;
   for (int i = 0; i < n; i++) if (lines[i].startsWith("H")) hints++;
   const int bodyEnd = 240 - 6 - hints * 12 - (hints ? 6 : 0);
+  if (menu && shownN && frame == shownFrame) {
+    drawMenu(lines, n, bodyEnd, true);
+    return;
+  }
+  shownN = 0;
+  shownFrame = menu ? frame : String("");
+  tft.fillScreen(BG);
+
   tft.setFont(nullptr);
   tft.setTextSize(1);
   tft.setTextColor(GREY);
@@ -214,6 +297,18 @@ static void drawCard(const uint8_t *card, size_t len) {
   }
 
   drawBattery(battery);
+  if (menu) {
+    for (int i = 0; i < n; i++) {
+      if (!lines[i].startsWith("K")) continue;
+      tft.setFont(nullptr);
+      tft.setTextColor(GREY);
+      tft.setCursor(M, 6);
+      tft.print(lines[i].substring(1));
+      break;
+    }
+    drawMenu(lines, n, bodyEnd, false);
+    return;
+  }
   if (pic) {
     // the tube on the left, as high as the hints leave room for; the card in a column beside it
     const int size = hints ? bodyEnd - 2 : 240;

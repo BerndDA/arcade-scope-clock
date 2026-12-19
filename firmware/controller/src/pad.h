@@ -38,6 +38,11 @@ void pad_forget(void);
 void pad_card_begin(void);
 void pad_card_line(char tag, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 void pad_card_send(void);
+/* The menu's card instead of pad_card_send: it goes out over the scene's at
+ * once, without a picture (the same twice is sent once). Until
+ * pad_overlay_end the scene's cards wait, then the latest goes out again. */
+void pad_overlay_send(void);
+void pad_overlay_end(void);
 
 /* The scene's picture on the card, a snapshot of one frame: ask for it ms
  * from now (0: this frame); until it is taken the card waits, so its text

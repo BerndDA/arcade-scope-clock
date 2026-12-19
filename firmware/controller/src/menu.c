@@ -45,6 +45,7 @@ static const struct item settings_items[] = {
 #define COUNT(a) ((int)(sizeof a / sizeof a[0]))
 #define N_MAIN COUNT(main_items)
 #define N_SETTINGS COUNT(settings_items)
+_Static_assert(N_MAIN <= MENU_LINES_MAX && N_SETTINGS <= MENU_LINES_MAX, "MENU_LINES_MAX");
 
 /* One page of the menu: its lines, the chosen one, the first on screen */
 struct page {
@@ -113,10 +114,9 @@ enum menu_action menu_key(enum menu_key k)
 
 enum scene menu_scene(void) { return picked; }
 
-void menu_draw(struct scope_dl *dl)
+int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
 {
 	static char val[N_MAIN > N_SETTINGS ? N_MAIN : N_SETTINGS][16];
-	struct scope_menu_line lines[N_MAIN > N_SETTINGS ? N_MAIN : N_SETTINGS];
 
 	for (int i = 0; i < page->n; i++) {
 		char *v = val[i];
@@ -132,5 +132,16 @@ void menu_draw(struct scope_dl *dl)
 		}
 		lines[i] = (struct scope_menu_line){page->items[i].label, v, edit};
 	}
-	scope_menu_draw(dl, page->title, lines, page->n, page->sel, &page->top, "A SELECT   B BACK");
+	*title = page->title;
+	*sel = page->sel;
+	return page->n;
+}
+
+void menu_draw(struct scope_dl *dl)
+{
+	struct scope_menu_line lines[MENU_LINES_MAX];
+	const char *title;
+	int sel, n = menu_lines(&title, lines, &sel);
+
+	scope_menu_draw(dl, title, lines, n, sel, &page->top, "A SELECT   B BACK");
 }

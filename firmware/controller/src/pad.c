@@ -28,6 +28,10 @@
  * picture is a snapshot of one frame's display list; while one is asked for
  * (pad_picture_later), the card waits for it, so text and picture arrive
  * together.
+ *
+ * The menu's card (pad_overlay_*) goes out over the scene's, without a
+ * picture and without waiting for one; the scene's cards meanwhile are kept
+ * aside, and the latest goes out again when the menu closes.
  */
 #include "pad.h"
 
@@ -74,6 +78,9 @@ static uint16_t card_len, card_pos, card_next_len, card_handle;
 static bool card_dirty, card_waiting, card_found;
 static bool card_held;     /* waiting for its picture */
 static bool card_force;    /* the picture changed: send even the same text */
+static bool overlay;       /* the menu's card is out: no picture, no waiting for one */
+static char scene_card[PAD_CARD_MAX];   /* main loop's: the scene's card while the menu's is out */
+static uint16_t scene_len;
 #define PIC_SHAPES 1024    /* a frame within its 625 orbits has fewer; the rest is left out */
 #define PIC_BYTES (3 + 10 * PIC_SHAPES)
 static uint8_t pic[PIC_BYTES];   /* the picture part, sent after the text */
@@ -198,8 +205,8 @@ static void card_can_write(void *ctx)
 {
 	(void)ctx;
 	card_waiting = false;
-	if (state != READY || !card_handle || !card_dirty || card_held) return;
-	const uint16_t total = (uint16_t)(card_len + pic_len);
+	if (state != READY || !card_handle || !card_dirty || (card_held && !overlay)) return;
+	const uint16_t total = (uint16_t)(card_len + (overlay ? 0 : pic_len));
 	uint16_t mtu = ATT_DEFAULT_MTU;
 	gatt_client_get_mtu(con, &mtu);
 	uint8_t chunk[256];
@@ -223,7 +230,7 @@ static void card_can_write(void *ctx)
 
 static void card_kick(void)
 {
-	if (state != READY || !card_handle || !card_dirty || card_held || card_waiting) return;
+	if (state != READY || !card_handle || !card_dirty || (card_held && !overlay) || card_waiting) return;
 	card_waiting = true;   /* first: the callback may come at once */
 	card_cb.callback = card_can_write;
 	if (gatt_client_request_to_write_without_response(&card_cb, con) != ERROR_CODE_SUCCESS) card_waiting = false;
@@ -537,11 +544,9 @@ void pad_card_line(char tag, const char *fmt, ...)
 	card_next_len = (uint16_t)(card_next_len + n + 2);
 }
 
-void pad_card_send(void)
+/* card_next goes out (card is written only here, so it can be compared unlocked) */
+static void card_out(void)
 {
-	/* The same again: nothing. card is written only here, so it can be compared unlocked */
-	if (!card_force && card_next_len == card_len && !memcmp(card, card_next, card_len)) return;
-	card_force = false;
 	cyw43_thread_enter();
 	memcpy(card, card_next, card_next_len);
 	card_len = card_next_len;
@@ -549,6 +554,45 @@ void pad_card_send(void)
 	card_dirty = card_len > 0;
 	card_kick();
 	cyw43_thread_exit();
+}
+
+void pad_card_send(void)
+{
+	if (overlay) {   /* the menu's card is out: this one waits for the menu to close */
+		memcpy(scene_card, card_next, card_next_len);
+		scene_len = card_next_len;
+		return;
+	}
+	/* The same again: nothing */
+	if (!card_force && card_next_len == card_len && !memcmp(card, card_next, card_len)) return;
+	card_force = false;
+	card_out();
+}
+
+void pad_overlay_send(void)
+{
+	if (!overlay) {   /* the scene's card, to go out again afterwards */
+		memcpy(scene_card, card, card_len);
+		scene_len = card_len;
+		cyw43_thread_enter();
+		overlay = true;
+		cyw43_thread_exit();
+	} else if (card_next_len == card_len && !memcmp(card, card_next, card_len)) {
+		return;   /* the same again */
+	}
+	card_out();
+}
+
+void pad_overlay_end(void)
+{
+	if (!overlay) return;
+	memcpy(card_next, scene_card, scene_len);
+	card_next_len = scene_len;
+	cyw43_thread_enter();
+	overlay = false;
+	cyw43_thread_exit();
+	card_force = false;
+	card_out();   /* with its picture, or once it is taken */
 }
 
 void pad_picture_later(uint32_t ms)
@@ -605,9 +649,11 @@ void pad_picture_take(const struct scope_dl *dl)
 	}
 	pic_len = (uint16_t)(3 + 10 * n);
 	card_held = false;
-	card_pos = 0;
-	card_dirty = card_len > 0;
-	card_kick();
+	if (!overlay) {   /* else it goes with the scene's card after the menu */
+		card_pos = 0;
+		card_dirty = card_len > 0;
+		card_kick();
+	}
 	note("picture: %d shapes, card %u bytes", n, (unsigned)(card_len + pic_len));   /* under the lock: BTstack notes too */
 	cyw43_thread_exit();
 }

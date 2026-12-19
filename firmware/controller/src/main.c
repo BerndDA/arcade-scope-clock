@@ -328,9 +328,30 @@ static void open_menu(void)
 	printf("menu\n");
 }
 
+/* The menu on the pad's screen as well, the chosen line marked (E: its value
+ * can be changed): every frame
+ * while it is open, but only a change goes out (pad.h) */
+static void menu_card(void)
+{
+	struct scope_menu_line lines[MENU_LINES_MAX];
+	const char *title;
+	int sel, n = menu_lines(&title, lines, &sel);
+
+	pad_card_begin();
+	pad_card_line('K', "%s", title);
+	for (int i = 0; i < n; i++) {
+		const char *v = lines[i].value && *lines[i].value ? lines[i].value : "";
+		pad_card_line(i != sel ? 'M' : lines[i].edit ? 'E' : 'N', "%s\t%s", lines[i].label, v);
+	}
+	pad_card_line('H', "UP / DOWN: choose   LEFT / RIGHT: change");
+	pad_card_line('H', "A: select   B: back   MENU or SELECT: close");
+	pad_overlay_send();
+}
+
 static void close_menu(void)
 {
 	menu_open = false;
+	pad_overlay_end();   /* the scene's card again */
 	wait_release = true;   /* the button that closed it shouldn't fire or start the game */
 	if (save_pending && !vice_active()) {   /* the flash would hold VICE's notes up: saved after it */
 		settings_save();
@@ -840,7 +861,10 @@ int main(void)
 		if (wifi && !video_playing()) led_poll(t.set, settings.ssid[0] != 0, pad.connected, pressed != 0);
 		if (!video_playing()) {   /* a video draws itself, and has the lists' memory */
 			struct scope_dl *dl = list_begin();
-			if (menu_open) menu_draw(dl);
+			if (menu_open) {
+				menu_draw(dl);
+				menu_card();
+			}
 			else if (scene == SCENE_TEST && cal) calib_draw(dl);
 			else if (scene == SCENE_TEST && letters) letters_draw(dl);
 			else if (scene == SCENE_TEST) scope_scene_test(dl);
