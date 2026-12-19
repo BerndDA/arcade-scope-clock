@@ -17,3 +17,5 @@ bool app_strokes(void);          /* @strokes' picture is up */
 void app_strokes_enter(void);
 bool app_tilted(void);           /* @tilt's picture is up */
 void app_tilted_enter(void);
+bool app_spirals(void);          /* @spiral's picture is up */
+void app_spirals_enter(void);

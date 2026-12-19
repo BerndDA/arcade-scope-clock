@@ -46,6 +46,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
 | `@cal`, `@cal reset` | calibrating the circle generator ([below](#calibrating-the-circle-generator)): arrows up/down choose SIZE, Y/X, PHASE or SETTLE, left/right change it; `@cal` again: the test pattern |
 | `@letters` | the letters' brightness test page ([below](#the-letters-brightness)): left/right THIN, up/down the list's length; again: the test pattern |
+| `@spiral` | a spiral of quarter ellipses ([below](#spirals)): left/right the DAC loads earlier/later (0.5 µs), up/down the turns; again: the test pattern |
 | `@tilt` | tilted ellipses, an atom ([below](#tilted-ellipses)): left/right WAIT off/on for the cosine filter, up/down turning or standing; again: the test pattern |
 | `@strokes` | lines lit only near their middle, against OFF and THIN ([below](#strokes-lit-only-where-the-beam-is-fastest)): left/right the window, up/down WINDOW's brightness; again: the test pattern |
 | `?` | help |
@@ -63,7 +64,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | --- | --- |
 | **[src/system/](src/system)** | **the main loop, the settings, Wi-Fi, the pad** |
 | [main.c](src/system/main.c), [app.h](src/system/app.h) | Core 0: the scenes, the menu, the keys and the pad's buttons; draws the scene at 50 Hz into a free display list and hands it over. `app.h`: what the console may see and do |
-| [cards.c](src/system/cards.c), [cards.h](src/system/cards.h) | The pad's cards: each scene's, the menu's, `@cal`'s, `@letters'`, `@strokes'` and `@tilt`'s |
+| [cards.c](src/system/cards.c), [cards.h](src/system/cards.h) | The pad's cards: each scene's, the menu's, `@cal`'s, `@letters'`, `@strokes'`, `@tilt`'s and `@spiral`'s |
 | [console.c](src/system/console.c), [console.h](src/system/console.h) | The serial console's line after `@` (`@wifi`, `@tz`, `@cal`, `@radio`, ...) and the help |
 | [settings.c](src/system/settings.c), [settings.h](src/system/settings.h) | The settings in the flash: the Wi-Fi network, the time zone, the scene and the rest |
 | [timesync.c](src/system/timesync.c), [timesync.h](src/system/timesync.h) | Wi-Fi, NTP and the clock |
@@ -80,6 +81,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [selfcheck.c](src/output/selfcheck.c), [selfcheck.h](src/output/selfcheck.h) | Records GP2..GP19 with PIO1 (into a picture list that is free meanwhile) and compares with what was sent |
 | [calib.c](src/output/calib.c), [calib.h](src/output/calib.h) | `@cal`: size, the circles' Y/X, the blanking's phase and the settle time, and their picture |
 | [letters.c](src/output/letters.c), [letters.h](src/output/letters.h) | `@letters`: the same text with and without THIN, at four sizes, WINDOW's brightness, the list padded to 312 orbits |
+| [spirals.c](src/output/spirals.c), [spirals.h](src/output/spirals.h) | `@spiral`: the turning spiral of `common/scope/spiral.c`, the DAC loads' shift (`quarter_shift`, not stored; 0 was best on the HM 412), the turns |
 | [tilted.c](src/output/tilted.c), [tilted.h](src/output/tilted.h) | `@tilt`: the atom of `common/scope/tilt.c`, WAIT on or off, turning or standing, its orbits on the console |
 | [strokes.c](src/output/strokes.c), [strokes.h](src/output/strokes.h) | `@strokes`: the same text and strokes OFF, THIN and WINDOW (`scope_dl_window`), each column's orbits, WINDOW's brightness, the list padded to 312 orbits |
 | **[src/sound/](src/sound)** | **the SID board and what plays on it** |
@@ -155,6 +157,12 @@ The cost: only 2w of 64 steps are lit, so a windowed line takes 16/w times the o
 Every orbit's pin bytes carry the cosine square wave, so it can run d of the 64 steps further ahead than the quarter orbit: Y then gets sin(t + 90° + d · 5.6°) and an ellipse comes out tilted ([stream.c](src/output/stream.c) `cos_steps`; `scope_ellipse_tilted` in [common/scope](../common/scope/README.md)). The orbit asks for its phase in sixteenths of a step (1/1024 orbit); `dither` gives each orbit a whole step and carries the remainder on to the next (first-order sigma-delta), so the steps average the phase and the filter, about six orbits long, follows the average. Whole steps alone made the turning atom's orbits jump about 4 times a second. Lines use only the sine and don't see it. The cosine filter (Q 20) takes about 200 µs to follow a new phase, so the display list waits before a shape on a new phase: lines in between count, dark orbits make up the rest.
 
 `@tilt` shows the atom: three orbits 60° apart, each on its own phase, the nucleus and electrons upright. Right: WAIT on (the default), left: WAIT off, the phase changes with the orbit itself, so each orbit should start skewed and settle while it's drawn (an orbit is about 9 passes). Up/down: the atom turns or stands still. The console shows the orbits per pass and how many are dark (WAIT on: about 110 of 150). To look for: with WAIT on, clean ellipses with no smear; with WAIT off, how bad it is, and whether WAIT's tolerance (`SCOPE_PHASE_TOL`) could be looser. Seen on the HM 412 (2026-12-20): as in the simulator, WAIT off too.
+
+## Spirals
+
+A spiral's orbit (`scope_spiral`, flagged in px's bit 12) loads the DACs four times instead of once: LDAC low at the orbit's four zero crossings, `blank_phase` + 16 k steps (+ `quarter_shift`), each load changing only the axis that crosses zero there, X at the top and bottom, Y at the right and left ([stream.c](src/output/stream.c) `stream_spiral_ldac`, `spiral_spi`). Its four SPI words each wait for a load: the next load's size, a quarter of the way on to the next orbit's, and after the last the next orbit's first. The position DAC isn't touched (a spiral keeps its centre), so one word a load is plenty (2 µs of 8). The first orbit is dark up to its first load (the shape before is still on the DACs); the dark orbit after the last is the size the spiral runs to, and gets no word of its own (it would come too close to its load at step 0).
+
+`@spiral` shows a turning spiral of 10 turns. If a load comes before or after its axis crosses zero, the beam jumps there: small steps in each turn at the top, right, bottom and left. Left/right move the four loads earlier or later in 0.5 µs steps (from −16 to +16; the console shows the steps), up/down the turns (2 to 30). The shift isn't stored: on the HM 412 (2026-12-20) 0 was best, the loads right at `blank_phase` + 16 k, so the DACs follow LDAC quickly enough to need no lead. A tube may want another.
 
 ## Menu
 

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 
 #include "settings.h"
+#include "spirals.h"
 
 #define PHASE_DEFAULT (STREAM_STEPS * 3 / 4)   /* main.c's: octant 0 three quarters into the squares */
 #define SETTLE_DEFAULT 4   /* 2 us */
@@ -37,6 +38,7 @@ void calib_cfg(struct stream_cfg *cfg)
 	float s = 1.0f + (float)settings.cal_size / 1000.0f;
 	cfg->size = s < 1.0f ? (uint32_t)(65536.0f * s + 0.5f) : 65536;
 	cfg->pos = s > 1.0f ? (uint32_t)(65536.0f / s + 0.5f) : 65536;
+	cfg->quarter_shift = spirals_quarter_shift();   /* @spiral's, not stored yet */
 }
 
 /* "+1.2" from tenths */

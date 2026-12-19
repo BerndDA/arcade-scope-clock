@@ -150,9 +150,9 @@ preview: build-host/preview
 	rsvg-convert build-host/cal.svg -o docs/cal.png
 	rsvg-convert build-host/strokes.svg -o docs/strokes.png
 
-build-host/preview: test/preview.c src/scenes/menu.c src/scenes/menu.h src/output/calib.c src/output/calib.h src/output/strokes.c src/output/strokes.h $(wildcard ../common/scope/*.c ../common/scope/*.h)
+build-host/preview: test/preview.c src/scenes/menu.c src/scenes/menu.h src/output/calib.c src/output/calib.h src/output/strokes.c src/output/strokes.h src/output/spirals.c src/output/spirals.h src/output/stream.c $(wildcard ../common/scope/*.c ../common/scope/*.h)
 	@mkdir -p build-host
-	cc $(CFLAGS) -o $@ test/preview.c src/scenes/menu.c src/output/calib.c src/output/strokes.c $(wildcard ../common/scope/*.c) -lm
+	cc $(CFLAGS) -o $@ test/preview.c src/scenes/menu.c src/output/calib.c src/output/strokes.c src/output/spirals.c src/output/stream.c $(wildcard ../common/scope/*.c) -lm
 
 clean:
 	rm -rf build-host build build-sidkick

@@ -52,12 +52,16 @@ struct stream_cfg {
 	 * middle times pos / 65536 (0 counts as 65536). One of the two stays 1,
 	 * so no size runs past full scale and the largest shapes keep theirs. */
 	uint32_t size, pos;
+	/* A spiral's DAC loads (scope_spiral): at the four zero crossings of the orbit, blank_phase +
+	 * 16 k steps, moved by this many steps (+ later); found on the scope with @spiral */
+	int quarter_shift;
 };
 
 /* What one orbit needs */
 struct stream_orbit {
 	uint16_t sx, sy, px, py;
 	uint8_t mux, mask;
+	uint8_t spiral;   /* an orbit of a spiral (SCOPE_POS_SPIRAL): its sizes run on to the next orbit's */
 };
 
 /*
@@ -82,6 +86,17 @@ struct stream {
 };
 
 void stream_init(struct stream *s, const struct stream_cfg *cfg, stream_frame_fn frame, void *ctx);
+/*
+ * A spiral's orbit loads the DACs four times, at the zero crossings (stream_spiral_ldac): each load
+ * changes the axis that crosses zero, so the beam doesn't jump. Load k sets that axis's size to
+ * this orbit's code plus k/4 of the way to the next orbit's (the next spiral orbit's, or the dark
+ * orbit after the spiral's end, scope_spiral); its four SPI words each wait for a load. The first
+ * orbit of a spiral is dark up to its first load (the shape before is still on the DACs).
+ */
+/* The steps of a spiral orbit's four loads (LDAC low on that step and the next), and per load the
+ * axis it changes: bit k of *x_axes set for X */
+void stream_spiral_ldac(const struct stream_cfg *cfg, int step[4], unsigned *x_axes);
+
 /* Write the next n orbits: n * STREAM_PIN_WORDS and n * STREAM_SPI_WORDS words */
 void stream_fill(struct stream *s, uint32_t *pins, uint32_t *spi, int n);
 

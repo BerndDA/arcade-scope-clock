@@ -16,6 +16,8 @@ const MUX_COS = 0, MUX_SIN = 1, MUX_NSIN = 2, MUX_ZERO = 3;
 // sixteenths of that; 0 as usual. The controller dithers between the two steps (cosFilter).
 const PHASE_STEPS = 64, PHASE_SUB = 16, FILTER_Q = 20;
 const orbitPhase = (m, py) => (m >> 2) * PHASE_SUB | py >> 12;
+// px's bit 12: an orbit of a spiral (scope.h SCOPE_POS_SPIRAL), its sizes running on to the next orbit's
+const POS_SPIRAL = 0x1000;
 const SIZE_FULL = 0.96;          // ±6 V filter output × 0.4 summer gain / 2.5 V
 const TAU = Math.PI * 2, HALF_PI = Math.PI / 2, OCT = Math.PI / 4;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -68,9 +70,9 @@ class DisplayList {
     f();
     const n = W.dl_count(), size = W.dl_item_size(), v = new DataView(W.memory.buffer, W.dl_items(), n * size);
     for (let i = 0; i < n; i++) {
-      const o = i * size, sx = v.getUint16(o, true), sy = v.getUint16(o + 2, true), px = v.getUint16(o + 4, true), py0 = v.getUint16(o + 6, true);
-      const m = v.getUint8(o + 8), py = py0 & 0xFFF;
-      this.items.push({ mux: m & 3, phase: orbitPhase(m, py0), sx, sy, px, py, mask: v.getUint8(o + 9), orbits: v.getUint8(o + 10),
+      const o = i * size, sx = v.getUint16(o, true), sy = v.getUint16(o + 2, true), px0 = v.getUint16(o + 4, true), py0 = v.getUint16(o + 6, true);
+      const m = v.getUint8(o + 8), px = px0 & 0xFFF, py = py0 & 0xFFF;
+      this.items.push({ mux: m & 3, phase: orbitPhase(m, py0), spiral: !!(px0 & POS_SPIRAL), sx, sy, px, py, mask: v.getUint8(o + 9), orbits: v.getUint8(o + 10),
         pathLen: v.getFloat32(o + 12, true), ax: sizeVal(sx), ay: sizeVal(sy), cx: posVal(px), cy: posVal(py) });
     }
   }

@@ -30,7 +30,7 @@ static uint16_t spi_sx(const uint32_t *spi) { return (uint16_t)((spi[0] & 0x1FFF
 
 int main(void)
 {
-	const struct stream_cfg cfg = {48, 4, 0, 0, 0, 0};
+	const struct stream_cfg cfg = {48, 4, 0, 0, 0, 0, 0};
 	struct stream s;
 	uint32_t pins[16 * STREAM_PIN_WORDS], spi[16 * STREAM_SPI_WORDS];
 
@@ -54,7 +54,7 @@ int main(void)
 	      "cosine doesn't lead by 90 degrees");
 	/* A tilted ellipse: the cosine square d steps further ahead, the rest as before; a line keeps it */
 	for (int d = 0; d < SCOPE_PHASE_STEPS; d++) {
-		struct stream_orbit t = {1000, 1000, 2048, 2048, (uint8_t)(SCOPE_MUX_COS | d << 2), 0xFF};
+		struct stream_orbit t = {1000, 1000, 2048, 2048, (uint8_t)(SCOPE_MUX_COS | d << 2), 0xFF, 0};
 		uint32_t tp[STREAM_PIN_WORDS];
 		stream_orbit_pins(&s, &t, false, tp);
 		for (int i = 0; i < STREAM_STEPS; i++) {
@@ -79,7 +79,7 @@ int main(void)
 			CHECK(stream_lit(&cfg, SCOPE_MUX_COS, (uint8_t)(1 << o), i) == (((i - 48 - 8 * o) % 64 + 64) % 64 < 8), "octant %d step %d", o, i);
 	/* A line's window (scope.h): w steps each side of step 48 after octant 0 (270 degrees); the pins agree */
 	for (int w = 1; w <= SCOPE_WIN_MAX; w++) {
-		struct stream_orbit ln = {1000, 1000, 2048, 2048, SCOPE_MUX_SIN, (uint8_t)w};
+		struct stream_orbit ln = {1000, 1000, 2048, 2048, SCOPE_MUX_SIN, (uint8_t)w, 0};
 		uint32_t pw[STREAM_PIN_WORDS];
 		stream_orbit_pins(&s, &ln, false, pw);
 		for (int i = 0; i < STREAM_STEPS; i++) {
@@ -92,7 +92,7 @@ int main(void)
 	CHECK(!stream_lit(&cfg, SCOPE_MUX_SIN, 0, 0) && stream_lit(&cfg, SCOPE_MUX_SIN, 0xFF, 0), "a line's mask 0 and 0xFF");
 
 	/* SPI words: DAC8812 A1 A0 + 16 bits, MCP4922 control bits + 12 */
-	struct stream_orbit t = {0xABCD, 0x1234, 0x0567, 0x0FED, 0, 0};
+	struct stream_orbit t = {0xABCD, 0x1234, 0x0567, 0x0FED, 0, 0, 0};
 	uint32_t w[4];
 	stream_orbit_spi(&t, w);
 	CHECK((w[0] >> 25 & 31) == 17 && (w[0] & 0x1FFFFFF) >> 7 == (1u << 16 | 0xABCD), "DAC8812 X word %08x", w[0]);
@@ -133,7 +133,7 @@ int main(void)
 	}
 
 	/* The Y/X trim: only circles and ellipses (mux COS), lines as they are */
-	const struct stream_cfg trim = {48, 4, 32768, 16384, 0, 0};
+	const struct stream_cfg trim = {48, 4, 32768, 16384, 0, 0, 0};
 	stream_init(&s, &trim, frame, NULL);
 	scope_dl_begin(&lists[0], 0, 0);
 	add(&lists[0], 40000, SCOPE_MUX_COS, 0xFF, 1);
@@ -145,19 +145,19 @@ int main(void)
 	/* The centres inverted for the circle generator's summers: the line's px 40000 & 0xFFF = 3136 */
 	CHECK((spi[STREAM_SPI_WORDS + 2] & 0x1FFFFFF) >> 9 == (0x3000 | (4095 - 3136)), "position not inverted: X word %08x",
 	      spi[STREAM_SPI_WORDS + 2]);
-	struct stream_orbit big = {65535, 65535, 0, 0, SCOPE_MUX_COS, 0xFF};
-	const struct stream_cfg full = {48, 4, 32768, 32768, 65536, 65536};
+	struct stream_orbit big = {65535, 65535, 0, 0, SCOPE_MUX_COS, 0xFF, 0};
+	const struct stream_cfg full = {48, 4, 32768, 32768, 65536, 65536, 0};
 	stream_trim(&full, &big);
 	CHECK(big.sx == 65535 && big.sy == 65535, "trim 1.0 changes the size: %u %u", big.sx, big.sy);
 	/* SIZE below 1: every shape smaller, lines too */
-	const struct stream_cfg sz = {48, 4, 0, 0, 65536 - 6554, 0};   /* -10 % */
-	struct stream_orbit ln = {20000, 10000, 1000, 3000, SCOPE_MUX_SIN, 0xFF};
+	const struct stream_cfg sz = {48, 4, 0, 0, 65536 - 6554, 0, 0};   /* -10 % */
+	struct stream_orbit ln = {20000, 10000, 1000, 3000, SCOPE_MUX_SIN, 0xFF, 0};
 	stream_trim(&sz, &ln);
 	CHECK(ln.sx == 17999 && ln.sy == 8999, "size -10 %%: %u %u", ln.sx, ln.sy);
 	CHECK(ln.px == 3095 && ln.py == 1095, "size below 1 moved the centres (only inverted): %u %u", ln.px, ln.py);
 	/* Above 1: the centres closer to the middle, the sizes kept (full scale stays) */
-	const struct stream_cfg pz = {48, 4, 0, 0, 0, 32768};   /* half way */
-	struct stream_orbit far = {65535, 65535, 0, 4095, SCOPE_MUX_SIN, 0xFF}, mid = {100, 100, 2047, 2048, SCOPE_MUX_SIN, 0xFF};
+	const struct stream_cfg pz = {48, 4, 0, 0, 0, 32768, 0};   /* half way */
+	struct stream_orbit far = {65535, 65535, 0, 4095, SCOPE_MUX_SIN, 0xFF, 0}, mid = {100, 100, 2047, 2048, SCOPE_MUX_SIN, 0xFF, 0};
 	stream_trim(&pz, &far);
 	stream_trim(&pz, &mid);
 	CHECK(far.sx == 65535 && far.px == 3071 && far.py == 1024, "pos 0.5: %u at %u %u", far.sx, far.px, far.py);
@@ -242,6 +242,58 @@ int main(void)
 		float avg = (float)sum / (float)(PH_ORBITS - 1), wantf = (float)p / (float)SCOPE_PHASE_SUB;
 		CHECK(fabsf(avg - wantf) < 0.06f && hi - lo <= 1, "phase %u: steps %d..%d, average %.3f, want %.3f", p, lo, hi, (double)avg,
 		      (double)wantf);
+	}
+
+	/* A spiral: the loads at the zero crossings, each changing the axis that crosses zero */
+	{
+		int st[4];
+		unsigned xa;
+		stream_spiral_ldac(&cfg, st, &xa);   /* leftmost at 48: X crosses zero at 0 (top) and 32 */
+		CHECK(st[0] == 0 && st[1] == 16 && st[2] == 32 && st[3] == 48 && xa == 0x5, "spiral loads %d %d %d %d, X %x", st[0], st[1],
+		      st[2], st[3], xa);
+		struct stream_cfg c53 = cfg;
+		c53.blank_phase = 53;   /* the HM 412's PHASE */
+		stream_spiral_ldac(&c53, st, &xa);
+		CHECK(st[0] == 5 && st[3] == 53 && xa == 0x5, "spiral loads at PHASE 53: %d .. %d, X %x", st[0], st[3], xa);
+		c53.quarter_shift = -6;   /* before step 0: the first load is the left one (Y) */
+		stream_spiral_ldac(&c53, st, &xa);
+		CHECK(st[0] == 15 && xa == 0xA, "spiral loads shifted: first %d, X %x", st[0], xa);
+	}
+	scope_dl_begin(&lists[0], 0, 0);
+	scope_spiral(&lists[0], 0, 0, 0.1f, 0.7f, 3);
+	scope_line(&lists[0], -0.5f, 0, 0.5f, 0);
+	CHECK(lists[0].n == 5 && (lists[0].items[0].px & SCOPE_POS_SPIRAL) && (lists[0].items[2].px & SCOPE_POS_SPIRAL) &&
+	              !(lists[0].items[3].px & SCOPE_POS_SPIRAL) && lists[0].items[3].mask == 0 && SCOPE_POS(lists[0].items[0].px) == 2048,
+	      "scope_spiral: %d items", lists[0].n);
+	{
+		uint16_t code[4];
+		for (int k = 0; k < 4; k++) code[k] = lists[0].items[k].sx;
+		want = 0;
+		stream_init(&s, &cfg, frame, NULL);
+		stream_fill(&s, pins, spi, 6);
+		for (int k = 1; k <= 4; k++) {   /* orbit k shows item k - 1 */
+			const uint32_t *o = pins + k * STREAM_PIN_WORDS;
+			for (int i = 0; i < STREAM_STEPS; i++) {
+				bool spiral = k <= 3, low = !(pin(o, i) & PIN_LDAC);
+				bool want_low = spiral ? i % 16 < 2 : i < 2;
+				CHECK(low == want_low, "spiral orbit %d step %d: LDAC %s", k, i, low ? "low" : "high");
+			}
+			if (k == 1) CHECK(!(pin(o, 3) & PIN_BLANK) && (pin(o, 4) & PIN_BLANK), "spiral's first orbit: settle dark, then lit");
+			if (k == 2) CHECK(pin(o, 0) & PIN_BLANK, "spiral's second orbit: lit from step 0");
+		}
+		for (int k = 1; k <= 3; k++) {   /* the words sent during spiral orbit k: loads 1..3, then the next orbit's first */
+			const uint32_t *w = spi + k * STREAM_SPI_WORDS;
+			int a = code[k - 1], b = code[k];
+			for (int j = 0; j < 4; j++) {
+				bool x = j % 2 == 1;   /* load j + 1: Y, X, Y, then the next orbit's first, X */
+				int v = j < 3 ? a + (b - a) * (j + 1) / 4 : b;
+				uint32_t want_w = stream_spi_word(true, true, 18, (x ? 1u : 2u) << 16 | (uint32_t)v);
+				if (k == 3 && j == 3) want_w = w[2] & ~SPI_WAIT;   /* before the end: the last again, at once */
+				CHECK(w[j] == want_w, "spiral orbit %d word %d: %08x, expected %08x", k, j, w[j], want_w);
+			}
+		}
+		/* Before the spiral: its first orbit's sizes and centre, as for any shape */
+		CHECK(spi_sx(spi) == code[0], "before the spiral: sx %u", spi_sx(spi));
 	}
 
 	/* dlist: thin sets every for shapes under one orbit, none without it */

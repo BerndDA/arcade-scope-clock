@@ -18,15 +18,14 @@
 #define RAM_DATA
 #endif
 
-/* The fixed signals of a step: the sine square wave, SYNC for the first 2 us,
- * LDAC low for the first 1 us. The cosine's comes with the orbit (cos_bits). */
+/* The fixed signals of a step: the sine square wave, SYNC for the first 2 us.
+ * The cosine's and LDAC come with the orbit (cos_steps, ldac_steps). */
 static uint8_t base_pins(int s)
 {
 	uint8_t b = 0;
 
 	if (s < STREAM_STEPS / 2) b |= PIN_SIN;
 	if (s < 4) b |= PIN_SYNC;
-	if (s >= 2) b |= PIN_LDAC;
 	return b;
 }
 
@@ -36,12 +35,33 @@ uint32_t RAM_FUNC(stream_spi_word)(bool wait, bool size_chip, int nbits, uint32_
 	       (data & ((1u << nbits) - 1)) << (25 - nbits);
 }
 
-static const struct stream_orbit RAM_DATA dark = {0, 0, 2048, 2048, SCOPE_MUX_ZERO, 0};
+static const struct stream_orbit RAM_DATA dark = {0, 0, 2048, 2048, SCOPE_MUX_ZERO, 0, 0};
 
 /* The cosine square wave's high steps (bit n = step n) for each phase (SCOPE_MUX_PHASE): a quarter
  * orbit plus d steps ahead of the sine, so high where (n + 16 + d) mod 64 < 32. Phase 0: steps
  * 0..15 and 48..63, as always. */
 static uint64_t cos_steps[SCOPE_PHASE_STEPS];   /* in RAM: filled by stream_init */
+
+/* Bit 3 (LDAC) of each byte for a nibble of four steps */
+static const uint32_t RAM_DATA ldac_spread[16] = {
+	0x00000000, 0x00000008, 0x00000800, 0x00000808, 0x00080000, 0x00080008, 0x00080800, 0x00080808,
+	0x08000000, 0x08000008, 0x08000800, 0x08000808, 0x08080000, 0x08080008, 0x08080800, 0x08080808,
+};
+#define LDAC_ORBIT (~(uint64_t)3)   /* high but on steps 0 and 1: the DACs load at the orbit's start */
+
+void RAM_FUNC(stream_spiral_ldac)(const struct stream_cfg *cfg, int step[4], unsigned *x_axes)
+{
+	const int q = STREAM_STEPS / 4;
+	int z = cfg->blank_phase + cfg->quarter_shift;   /* a zero crossing of Y: the leftmost point */
+	int l0 = (z % q + q) % q;
+
+	*x_axes = 0;
+	for (int k = 0; k < 4; k++) {
+		step[k] = l0 + q * k;
+		/* Crossings from the leftmost point on: Y, X (top), Y, X (bottom) */
+		if (((step[k] - z) % STREAM_STEPS + STREAM_STEPS) % STREAM_STEPS / q % 2) *x_axes |= 1u << k;
+	}
+}
 
 /* Bit 1 (COS_SQ) of each byte for a nibble of four steps */
 static const uint32_t RAM_DATA cos_spread[16] = {
@@ -102,10 +122,21 @@ void RAM_FUNC(stream_orbit_pins)(const struct stream *s, const struct stream_orb
 	uint32_t mux = (uint32_t)((o->mux & 1 ? PIN_MUX0 : 0) | (o->mux & 2 ? PIN_MUX1 : 0)) * 0x01010101u;
 	uint64_t lit = lit_steps(&s->cfg, SCOPE_MUX_SEL(o->mux), o->mask);
 	uint64_t cos = cos_steps[SCOPE_MUX_PHASE(o->mux)];   /* its phase: tilted ellipses */
+	uint64_t ldac = LDAC_ORBIT;
+	int dark = changed && s->cfg.settle > 0 ? s->cfg.settle : 0;
 
-	if (changed && s->cfg.settle > 0) lit &= ~(((uint64_t)1 << s->cfg.settle) - 1);
+	if (o->spiral) {
+		int step[4];
+		unsigned x_axes;
+		stream_spiral_ldac(&s->cfg, step, &x_axes);
+		ldac = ~(uint64_t)0;
+		for (int k = 0; k < 4; k++) ldac &= ~((uint64_t)3 << step[k]);   /* step 63's pulse: one step */
+		if (changed) dark += step[0];   /* the first orbit: the shape before is on the DACs up to the first load */
+	}
+	if (dark > 0) lit &= dark >= STREAM_STEPS ? 0 : ~(((uint64_t)1 << dark) - 1);
 	for (int w = 0; w < STREAM_PIN_WORDS; w++)
-		pins[w] = s->base_w[w] | mux | spread[lit >> (4 * w) & 15] | cos_spread[cos >> (4 * w) & 15];
+		pins[w] = s->base_w[w] | mux | spread[lit >> (4 * w) & 15] | cos_spread[cos >> (4 * w) & 15] |
+		          ldac_spread[ldac >> (4 * w) & 15];
 }
 
 void RAM_FUNC(stream_orbit_spi)(const struct stream_orbit *o, uint32_t *spi)
@@ -116,6 +147,27 @@ void RAM_FUNC(stream_orbit_spi)(const struct stream_orbit *o, uint32_t *spi)
 	/* MCP4922: A/B, BUF 0 (the reference drives VREF directly), GA 1 (1x), SHDN 1 (on), 12 bits */
 	spi[2] = stream_spi_word(false, false, 16, 0u << 15 | 1u << 13 | 1u << 12 | (o->px & 0xFFF));
 	spi[3] = stream_spi_word(false, false, 16, 1u << 15 | 1u << 13 | 1u << 12 | (o->py & 0xFFF));
+}
+
+/* A spiral orbit's words: load k + 1's size during load k, and after the last the next orbit's
+ * first. A dark orbit after the spiral (its end) needs none: the last word again, at once (it
+ * would come too close to that orbit's load at step 0). */
+static void RAM_FUNC(spiral_spi)(const struct stream_cfg *cfg, const struct stream_orbit *o, const struct stream_orbit *next,
+				 uint32_t *spi)
+{
+	int step[4];
+	unsigned x_axes;
+	stream_spiral_ldac(cfg, step, &x_axes);
+	for (int k = 1; k <= 4; k++) {
+		bool x = x_axes >> (k % 4) & 1;
+		int a = x ? o->sx : o->sy, b = x ? next->sx : next->sy;
+		int v = k < 4 ? a + (b - a) * k / 4 : b;
+		if (k == 4 && !next->spiral) {
+			spi[3] = spi[2] & ~SPI_WAIT;
+			break;
+		}
+		spi[k - 1] = stream_spi_word(true, true, 18, (x ? 1u : 2u) << 16 | (uint32_t)v);
+	}
 }
 
 void RAM_FUNC(stream_trim)(const struct stream_cfg *cfg, struct stream_orbit *o)
@@ -175,7 +227,7 @@ static struct stream_orbit RAM_FUNC(next_orbit)(struct stream *s)
 			s->item++;
 		if (s->dl && s->item < s->dl->n) {
 			const struct scope_orbit *it = &s->dl->items[s->item];
-			struct stream_orbit o = {it->sx, it->sy, it->px, it->py, it->mux, it->mask};
+			struct stream_orbit o = {it->sx, it->sy, it->px, it->py, it->mux, it->mask, !!(it->px & SCOPE_POS_SPIRAL)};
 
 			stream_trim(&s->cfg, &o);   /* py without the phase bits */
 			dither(s, &o, scope_orbit_phase(it));
@@ -214,8 +266,11 @@ void RAM_FUNC(stream_fill)(struct stream *s, uint32_t *pins, uint32_t *spi, int 
 	for (int i = 0; i < n; i++) {
 		struct stream_orbit next = next_orbit(s);
 
-		stream_orbit_pins(s, &s->cur, !same_dacs(&s->cur, &s->shown), pins + i * STREAM_PIN_WORDS);
-		stream_orbit_spi(&next, spi + i * STREAM_SPI_WORDS);
+		/* A spiral's orbits run on from one another: no settling between them */
+		bool changed = s->cur.spiral ? !s->shown.spiral : !same_dacs(&s->cur, &s->shown);
+		stream_orbit_pins(s, &s->cur, changed, pins + i * STREAM_PIN_WORDS);
+		if (s->cur.spiral) spiral_spi(&s->cfg, &s->cur, &next, spi + i * STREAM_SPI_WORDS);
+		else stream_orbit_spi(&next, spi + i * STREAM_SPI_WORDS);
 		s->shown = s->cur;
 		s->cur = next;
 	}

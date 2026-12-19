@@ -55,7 +55,9 @@ void console_help(void)
 	       "     @strokes  lines lit only near their middle: OFF, THIN and WINDOW side by side; left/right the\n"
 	       "           window's steps, up/down the list's length; @strokes again: the test pattern\n"
 	       "     @tilt  tilted ellipses (an atom): left/right WAIT off/on for the cosine filter, up/down\n"
-	       "           turning or standing; @tilt again: the test pattern\n");
+	       "           turning or standing; @tilt again: the test pattern\n"
+	       "     @spiral  a spiral of quarter ellipses: left/right the DAC loads earlier/later (0.5 us),\n"
+	       "           up/down the turns; @spiral again: the test pattern\n");
 }
 
 static int days_in_month(int m, int y)
@@ -134,6 +136,11 @@ static void command(const char *s)
 	if (!strcmp(s, "strokes")) {
 		if (app_strokes()) app_set_scene(SCENE_TEST, true);   /* off again: the test pattern */
 		else app_strokes_enter();
+		return;
+	}
+	if (!strcmp(s, "spiral")) {
+		if (app_spirals()) app_set_scene(SCENE_TEST, true);   /* off again: the test pattern */
+		else app_spirals_enter();
 		return;
 	}
 	if (!strcmp(s, "tilt")) {

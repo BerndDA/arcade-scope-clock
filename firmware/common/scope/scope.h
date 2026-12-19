@@ -50,7 +50,12 @@ enum { SCOPE_MUX_COS, SCOPE_MUX_SIN, SCOPE_MUX_NSIN, SCOPE_MUX_ZERO };
 #define SCOPE_PHASE_STEPS     64
 #define SCOPE_PHASE_SUB       16                                       /* sixteenths of a step */
 #define SCOPE_PHASE_UNITS     (SCOPE_PHASE_STEPS * SCOPE_PHASE_SUB)   /* 1024 per orbit */
-#define SCOPE_POS(c)          ((c) & 0xFFF)                            /* a centre code without the phase bits */
+#define SCOPE_POS(c)          ((c) & 0xFFF)                            /* a centre code without the phase or spiral bits */
+/* px's bit 12: an orbit of a spiral (scope_spiral). The controller loads the
+ * DACs at the orbit's four zero crossings, each time the axis that crosses
+ * zero, so its sizes run on to the next orbit's without a jump: a spiral of
+ * quarter ellipses. Read px through SCOPE_POS. */
+#define SCOPE_POS_SPIRAL      0x1000
 #define SCOPE_FILTER_Q        20.0f
 #define SCOPE_PHASE_TOL       0.003f   /* what's left of a phase change when the shape starts, in output units (±1 = ±2.5 V) */
 
@@ -162,6 +167,12 @@ void scope_circle(struct scope_dl *dl, float cx, float cy, float r, uint8_t mask
  * clockwise. A change of phase costs settling time (dark orbits unless lines
  * fill it): draw shapes of one phase together, and call scope_dl_settle last. */
 void scope_ellipse_tilted(struct scope_dl *dl, float cx, float cy, float a, float b, float angle, uint8_t mask);
+/* A spiral round cx, cy: turns orbits, the radius growing evenly from r0 to
+ * r1 (picture units), drawn from the inside out, clockwise. Each orbit is one
+ * turn, each quarter a quarter ellipse; then one dark orbit, the spiral's end
+ * (the controller interpolates to it). Not cut at a round screen: keep it
+ * inside. Upright only. */
+void scope_spiral(struct scope_dl *dl, float cx, float cy, float r0, float r1, int turns);
 /* The end of a list with tilted ellipses: the list is shown over and over, so
  * the filter needs time from its last phase back to its first */
 void scope_dl_settle(struct scope_dl *dl);
@@ -236,6 +247,8 @@ void scope_scene_analog(struct scope_dl *dl, const struct scope_time *t);
 void scope_scene_test(struct scope_dl *dl);
 /* Tilted ellipses (tilt.c): an atom whose three orbits turn slowly, t in seconds */
 void scope_scene_tilt(struct scope_dl *dl, float t);
+/* A spiral of quarter ellipses (spiral.c), turning: turns of it, t in seconds */
+void scope_scene_spiral(struct scope_dl *dl, float t, int turns);
 
 /* Sound: drawn only from what the firmware knows, the SID registers it wrote
  * plus an envelope model */

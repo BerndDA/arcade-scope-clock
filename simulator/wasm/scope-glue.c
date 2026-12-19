@@ -64,6 +64,7 @@ EXPORT void scene_analog(int year, int month, int day, int wday, int hour, int m
 }
 EXPORT void scene_test(void) { scope_scene_test(&dl); }
 EXPORT void scene_tilt(float t) { scope_scene_tilt(&dl, t); }   /* tilted ellipses: the atom */
+EXPORT void scene_spiral(float t, int turns) { scope_scene_spiral(&dl, t, turns); }   /* a spiral of quarter ellipses */
 
 // Sound: set the state, then scene_sound(). Strings from text_buf().
 EXPORT void snd_state(int on, int mode, int chip8580)

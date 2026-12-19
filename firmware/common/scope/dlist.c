@@ -239,7 +239,7 @@ void scope_orbit_shape(const struct scope_dl *dl, const struct scope_orbit *o, f
 {
 	*rx = (float)o->sx / 65535.0f * SCOPE_SIZE_FULL / gain_x(dl);
 	*ry = (float)o->sy / 65535.0f * SCOPE_SIZE_FULL / gain_y(dl);
-	*cx = ((float)o->px / 4095.0f * 2.0f - 1.0f) / gain_x(dl) - dl->ox;
+	*cx = ((float)SCOPE_POS(o->px) / 4095.0f * 2.0f - 1.0f) / gain_x(dl) - dl->ox;
 	*cy = ((float)SCOPE_POS(o->py) / 4095.0f * 2.0f - 1.0f) / gain_y(dl) - dl->oy;
 }
 
@@ -272,6 +272,37 @@ void scope_ellipse(struct scope_dl *dl, float cx, float cy, float rx, float ry, 
 void scope_circle(struct scope_dl *dl, float cx, float cy, float r, uint8_t mask)
 {
 	scope_ellipse(dl, cx, cy, r, r, mask);
+}
+
+void scope_spiral(struct scope_dl *dl, float cx, float cy, float r0, float r1, int turns)
+{
+	if (turns < 1) {
+		return;
+	}
+	/* Upright: the cosine's usual phase, settled as for any ellipse */
+	phase_to(dl, 0, r1 * gain_y(dl));
+	if (dl->n + turns + 1 > SCOPE_DL_MAX) {
+		dl->dropped++;   /* whole or not at all: the controller runs its sizes on to the end */
+		return;
+	}
+	for (int k = 0; k <= turns; k++) {
+		float r = r0 + (r1 - r0) * (float)k / (float)turns;
+		struct scope_orbit *o = &dl->items[dl->n++];
+		o->sx = size_code(r * gain_x(dl));
+		o->sy = size_code(r * gain_y(dl));
+		o->px = pos_code((cx + dl->ox) * gain_x(dl));
+		o->py = pos_code((cy + dl->oy) * gain_y(dl));
+		o->mux = SCOPE_MUX_COS;
+		o->mask = k < turns ? 0xFF : 0;   /* the last: dark, the end the sizes run to */
+		o->orbits = 1;
+		o->every = 1;
+		o->path_len = k < turns ? SCOPE_TAU * r : 0.0f;
+		if (k < turns) {
+			o->px |= SCOPE_POS_SPIRAL;
+		}
+		scope_orbit_set_phase(o, dl->phase);
+	}
+	dl->phase_from = dl->n;
 }
 
 void scope_ellipse_tilted(struct scope_dl *dl, float cx, float cy, float a, float b, float angle, uint8_t mask)

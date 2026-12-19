@@ -35,6 +35,7 @@ function buildFrame(dt) {
   else if (S.scene === 'analog') sceneAnalog(dl, now);
   else if (S.scene === 'test') sceneTest(dl);
   else if (S.scene === 'tilt') sceneTilt(dl);
+  else if (S.scene === 'spiral') sceneSpiral(dl);
   else if (S.scene === 'sound') sceneSound(dl, Math.min(dt, .1));
   else if (S.scene === 'font') sceneFont(dl, Math.min(dt, .1));
   else if (S.scene === 'sculpt') sceneSculpt(dl, Math.min(dt, .1));

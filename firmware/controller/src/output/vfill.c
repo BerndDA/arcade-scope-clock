@@ -50,7 +50,7 @@ static uint16_t RAM_FUNC(size_code)(float a)
 
 static void RAM_FUNC(orbit_spi)(const struct stream_cfg *cfg, const struct vframe *f, int i, uint32_t *spi)
 {
-	struct stream_orbit o = {0, 0, 2048, 2048, SCOPE_MUX_COS, 0xFF};
+	struct stream_orbit o = {0, 0, 2048, 2048, SCOPE_MUX_COS, 0xFF, 0};
 
 	if (f && f->lines) {
 		float y = f->b * (1.0f - (2.0f * (float)i + 1.0f) / (float)f->n);

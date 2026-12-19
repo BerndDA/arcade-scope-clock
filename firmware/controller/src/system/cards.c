@@ -167,6 +167,19 @@ void card_tilted(void)
 	pad_card_send();
 }
 
+/* @spiral */
+void card_spirals(void)
+{
+	pad_picture_later(0);
+	pad_card_begin();
+	pad_card_line('K', "SETUP");
+	pad_card_line('T', "Spiral");
+	pad_card_line('X', "Quarter ellipses: the DACs load four times an orbit, where an axis crosses zero. Little steps at "
+	                   "the top, right, bottom or left: left/right move the loads earlier or later. Up/down: turns. "
+	                   "START leaves.");
+	pad_card_send();
+}
+
 /* @letters */
 void card_letters(void)
 {

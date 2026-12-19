@@ -8,6 +8,7 @@ function sceneDigital(dl, d) { dl.scene('digital', ...sceneTime(d), S.h12 ? 1 : 
 function sceneAnalog(dl, d) { dl.scene('analog', ...sceneTime(d)); }
 function sceneTest(dl) { dl.scene('test'); }
 function sceneTilt(dl) { dl.scene('tilt', simClock); }   // tilted ellipses (firmware/common/scope/tilt.c)
+function sceneSpiral(dl) { dl.scene('spiral', simClock, 10); }   // a spiral of quarter ellipses (spiral.c), 10 turns as @spiral starts
 
 // ---- Sound: only what the firmware knows (SID registers it wrote + envelope model, see sid-worklet.js)
 function sceneSound(dl, dt) {

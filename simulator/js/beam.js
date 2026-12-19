@@ -19,6 +19,8 @@ function sq(t) { return Math.sin(t) + imp.h3 * Math.sin(3 * t); }   // filtered 
 // starts where the first ended). Lines don't use it.
 const COS_TAU = FILTER_Q / Math.PI;   // orbits
 function cosFilter(items) {
+  // A spiral's orbits (stream.c): their neighbours, for the sizes that run on
+  items.forEach((it, i) => { if (it.spiral) { it.spPrev = i > 0 && items[i - 1].spiral ? items[i - 1] : null; it.spNext = items[i + 1] || it; } });
   let re = 0, im = 1, rem = 0;   // phase 0: a quarter orbit ahead of the sine
   const k = Math.exp(-1 / COS_TAU);
   for (let pass = 0; pass < 2; pass++)
@@ -38,10 +40,22 @@ function cosFilter(items) {
 }
 // Its orbits differ from one another: the filter still settles, or dithers
 const settling = it => it.cf !== undefined && it.mux === MUX_COS && it.cfMoving;
+// A spiral's orbit: the DACs load where an axis crosses zero, that axis (stream.c, spiral_spi): X at
+// the top (this orbit's size) and the bottom (half way to the next's), Y at the right (a quarter) and
+// the left (three quarters). Before the top, the last orbit's sizes: its last quarter.
+const lerp = (a, b, k) => a + (b - a) * k;
+function spiralAmp(it, phi) {
+  const p = it.spPrev, n = it.spNext;
+  const ax = phi < HALF_PI ? (p ? lerp(p.ax, it.ax, .5) : it.ax) : phi < 3 * HALF_PI ? it.ax : lerp(it.ax, n.ax, .5);
+  const ay = phi < Math.PI ? (p ? lerp(p.ay, it.ay, .75) : it.ay) : lerp(it.ay, n.ay, .25);
+  return [ax, ay];
+}
 // rep: which of the item's orbits
 function beamAt(it, phi, rep = 0) {
   const th = phi - HALF_PI;
-  const X = it.ax * sq(th);
+  let ax = it.ax, ay = it.ay;
+  if (it.spiral) { const ph = ((phi % TAU) + TAU) % TAU; [ax, ay] = spiralAmp(it, ph); }
+  const X = ax * sq(th);
   let Y = 0;
   if (it.mux === MUX_COS) {
     let g = 1, a = HALF_PI + (it.phase || 0) * TAU / (PHASE_STEPS * PHASE_SUB);
@@ -50,7 +64,7 @@ function beamAt(it, phi, rep = 0) {
       const re = c[o + 2] + (c[o] - c[o + 2]) * k, im = c[o + 3] + (c[o + 1] - c[o + 3]) * k;
       g = Math.hypot(re, im); a = Math.atan2(im, re);
     }
-    Y = it.ay * g * sq(th + a + imp.quad - imp.dxy);
+    Y = ay * g * sq(th + a + imp.quad - imp.dxy);
   }
   else if (it.mux === MUX_SIN) Y = it.ay * sq(th - imp.dxy);
   else if (it.mux === MUX_NSIN) Y = -it.ay * sq(th - imp.dxy);
@@ -70,6 +84,7 @@ function emit(x0, y0, x1, y1, e) {
 // (scope.h, SCOPE_WIN_MAX: a mask of 1..16 lights that many of 64 steps each side of step 48)
 const isWindow = it => it.mux !== MUX_COS && it.mask >= 1 && it.mask <= 16;
 function litAt(it, m) {
+  if (it.spiral && !it.spPrev && m < HALF_PI) return 0;   // a spiral's first orbit: dark up to its first load
   if (isWindow(it)) { const s = m / TAU * 64; return s >= 48 - it.mask && s < 48 + it.mask ? 1 : 0; }
   return (it.mask >> (Math.floor(m / OCT) & 7)) & 1;
 }

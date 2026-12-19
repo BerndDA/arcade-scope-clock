@@ -24,7 +24,7 @@ static uint32_t pins[4 * N * VF_PIN_WORDS], spi[4 * N * STREAM_SPI_WORDS];
 
 int main(void)
 {
-	const struct stream_cfg cfg = {53, 0, 32768, 31949, 65536, 60402};   /* as calibrated on the board */
+	const struct stream_cfg cfg = {53, 0, 32768, 31949, 65536, 60402, 0};   /* as calibrated on the board */
 	struct vfill v;
 
 	/* Ring i: octant i lit */
@@ -49,7 +49,7 @@ int main(void)
 			int ring = o <= N ? o - 1 : 2 * N - o;
 			float r = 0.9f * ((float)ring + 0.5f) / N;
 			uint16_t code = (uint16_t)(r / SCOPE_SIZE_FULL * 65535.0f + 0.5f);
-			struct stream_orbit c = {code, code, 2048, 2048, SCOPE_MUX_COS, (uint8_t)(1 << ring)};
+			struct stream_orbit c = {code, code, 2048, 2048, SCOPE_MUX_COS, (uint8_t)(1 << ring), 0};
 			uint32_t wp[STREAM_PIN_WORDS], ws[STREAM_SPI_WORDS];
 			stream_trim(&cfg, &c);
 			stream_orbit_pins(&ref, &c, false, wp);
@@ -70,7 +70,7 @@ int main(void)
 	for (int i = 0; i < N; i++) {
 		int py = (int)(spi[i * STREAM_SPI_WORDS + 3] >> 9 & 0xFFF);
 		float y = 0.8f * (1.0f - (2.0f * (float)i + 1.0f) / N);
-		struct stream_orbit c = {0, 0, 2048, (uint16_t)((y + 1.0f) / 2.0f * 4095.0f + 0.5f), SCOPE_MUX_COS, 0};
+		struct stream_orbit c = {0, 0, 2048, (uint16_t)((y + 1.0f) / 2.0f * 4095.0f + 0.5f), SCOPE_MUX_COS, 0, 0};
 		stream_trim(&cfg, &c);
 		CHECK(py == c.py, "line %d at %d, not %d", i, py, c.py);
 		CHECK(i == 0 || py > before, "line %d isn't below the one before", i);   /* inverted: lower is larger */
