@@ -82,6 +82,8 @@ struct scope_dl {
 	                       * every pass. Set to 0 by scope_dl_begin. */
 	int text_thin;        /* the same for text (scope_text, scope_glyph, scope_glyph_map): the larger
 	                       * of the two counts there. Set to SCOPE_TEXT_THIN by scope_dl_begin. */
+	int text_window;      /* > 0: text's lines (and the Bluetooth rune's) lit only near their middle,
+	                       * scope_dl_window with this pref. Set to 0 by scope_dl_begin. */
 	float round_r;        /* > 0: a round screen of this radius around 0, 0 (the tube): lines are
 	                       * cut at it, octants of ellipses beyond it dropped. 0: no edge (a scope).
 	                       * Kept by scope_dl_begin. */
@@ -92,7 +94,7 @@ struct scope_dl {
 };
 
 /* Empty the list; ox, oy shift the whole picture. Sets bright to 1, thin to 0,
- * text_thin to SCOPE_TEXT_THIN. */
+ * text_thin to SCOPE_TEXT_THIN, text_window to 0. */
 void scope_dl_begin(struct scope_dl *dl, float ox, float oy);
 /* The round screen's radius (SCOPE_TUBE_R), or 0 for none */
 void scope_dl_round(struct scope_dl *dl, float r);
@@ -153,8 +155,6 @@ void scope_dl_fill(struct scope_dl *dl, int orbits);
  */
 #define SCOPE_WIN_MAX 16
 void scope_dl_window(struct scope_dl *dl, int from, int pref);
-/* The orbits per pass the list would have, windowed (a shape lit on one pass in every counts that part) */
-float scope_dl_window_orbits(const struct scope_dl *dl, int from, int pref);
 
 /* The font: unit cell 1 wide (see scope_font_width), 2 high, baseline 0,
  * x-height 1.2, descenders to -0.7. Lowercase without a glyph falls back to

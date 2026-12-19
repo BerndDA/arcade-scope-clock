@@ -401,6 +401,11 @@ static void key(int c)
 static int last_n, last_orbits;   /* for the statistics */
 static float last_ox, last_oy;
 
+/* make build WINDOW=n: text's lines lit only near their middle (scope_dl.text_window, @strokes' WINDOW) */
+#ifndef SCOPE_WINDOW
+#define SCOPE_WINDOW 0
+#endif
+
 static struct scope_dl *list_begin(void)
 {
 	struct scope_dl *dl = beam_frame_begin();
@@ -411,26 +416,17 @@ static struct scope_dl *list_begin(void)
 	scope_dl_round(dl, settings.round ? SCOPE_TUBE_R : 0.0f);   /* the tube cuts the picture round */
 	if (settings.round) scope_dl_gain(dl, SCOPE_TUBE_GAIN_X, SCOPE_TUBE_GAIN_Y);   /* and sizes it (the DG7-74A) */
 	else scope_dl_gain(dl, 1.0f, 1.0f);   /* a scope: as drawn */
+	/* Text lit only near its lines' middles: in the scenes and the menu, not on the setup pages
+	 * (the test pattern, @cal, @letters, @strokes); the games' own lines stay as they are */
+	if (scene != SCENE_TEST || menu_open) dl->text_window = SCOPE_WINDOW;
 	last_ox = ox;
 	last_oy = oy;
 	return dl;
 }
 
-/* make build WINDOW=n: lines lit only near their middle (scope_dl_window, @strokes' WINDOW) */
-#ifndef SCOPE_WINDOW
-#define SCOPE_WINDOW 0
-#endif
-
 /* To the output and the viewer */
 static void list_end(struct scope_dl *dl)
 {
-#if SCOPE_WINDOW > 0
-	/* In the scenes and the menu, not on the setup pages (the test pattern, @cal, @letters, @strokes);
-	 * only while the list stays short enough for 100 Hz passes, else as before (GIANA SISTERS, BUBBLE BOBBLE) */
-	if ((scene != SCENE_TEST || menu_open) && dl->n <= SCOPE_THIN_MAX_ORBITS &&
-	    scope_dl_window_orbits(dl, 0, SCOPE_WINDOW) <= (float)SCOPE_THIN_MAX_ORBITS)
-		scope_dl_window(dl, 0, SCOPE_WINDOW);
-#endif
 	if (!(scene == SCENE_TEST && (letters || strokes) && !menu_open)) scope_dl_thin_limit(dl, SCOPE_THIN_MAX_ORBITS);   /* @letters: unlimited, to see the flicker */
 	last_n = dl->n;
 	last_orbits = scope_dl_orbits(dl);

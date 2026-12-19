@@ -20,6 +20,7 @@ void scope_dl_begin(struct scope_dl *dl, float ox, float oy)
 	dl->bright = 1.0f;
 	dl->thin = 0;
 	dl->text_thin = SCOPE_TEXT_THIN;
+	dl->text_window = 0;
 	dl->n = 0;
 	dl->dropped = 0;
 }
@@ -108,19 +109,6 @@ void scope_dl_window(struct scope_dl *dl, int from, int pref)
 			dl->items[i] = o;
 		}
 	}
-}
-
-float scope_dl_window_orbits(const struct scope_dl *dl, int from, int pref)
-{
-	float n = 0.0f;
-
-	pref = clamp_pref(pref);
-	for (int i = from < 0 ? 0 : from; i < dl->n; i++) {
-		struct scope_orbit o;
-		const struct scope_orbit *it = window_one(dl, &dl->items[i], pref, &o) ? &o : &dl->items[i];
-		n += (float)it->orbits / (float)(it->every > 1 ? it->every : 1);
-	}
-	return n;
 }
 
 /* On one pass in how many a shape that wants this many orbits is lit (dl->thin) */
@@ -248,7 +236,7 @@ void scope_line(struct scope_dl *dl, float x1, float y1, float x2, float y2)
 void scope_ble_mark(struct scope_dl *dl, float x, float y, float h)
 {
 	float a = h / 2.0f, b = h / 4.0f;
-	int was = dl->thin;
+	int was = dl->thin, from = dl->n;
 
 	/* Short strokes, like text's: on one pass in up to text_thin, else much brighter than the rest */
 	if (dl->text_thin > dl->thin) dl->thin = dl->text_thin;
@@ -258,6 +246,9 @@ void scope_ble_mark(struct scope_dl *dl, float x, float y, float h)
 	scope_line(dl, x, y + a, x + b, y + b);
 	scope_line(dl, x + b, y + b, x - b, y - b);
 	dl->thin = was;
+	if (dl->text_window > 0) {
+		scope_dl_window(dl, from, dl->text_window);   /* and windowed like text */
+	}
 }
 
 /* ---- Font ---------------------------------------------------------------- */
@@ -550,14 +541,23 @@ static int text_thin_on(struct scope_dl *dl)
 	return was;
 }
 
+/* Text's lines from item from on lit only near their middle, if the list asks for it (text_window) */
+static void window_text(struct scope_dl *dl, int from)
+{
+	if (dl->text_window > 0) {
+		scope_dl_window(dl, from, dl->text_window);
+	}
+}
+
 void scope_glyph(struct scope_dl *dl, uint32_t cp, float x0, float y0, float s)
 {
-	int was = text_thin_on(dl);
+	int was = text_thin_on(dl), from = dl->n;
 
 	if (!draw_exact(dl, cp, x0, y0, s)) {
 		draw_exact(dl, to_upper(cp), x0, y0, s);
 	}
 	dl->thin = was;
+	window_text(dl, from);
 }
 
 static void mapped_line(struct scope_dl *dl, float x1, float y1, float x2, float y2, scope_map_fn map, const void *ctx)
@@ -580,7 +580,7 @@ static void mapped_line(struct scope_dl *dl, float x1, float y1, float x2, float
 void scope_glyph_map(struct scope_dl *dl, uint32_t cp, float x0, float y0, float s, scope_map_fn map, const void *ctx)
 {
 	const struct glyph *g = find_plain(cp);
-	int was = text_thin_on(dl);
+	int was = text_thin_on(dl), from = dl->n;
 
 	for (int i = 0; g && i < g->n; i++) {
 		const struct glyph_op *op = &g->ops[i];
@@ -603,6 +603,7 @@ void scope_glyph_map(struct scope_dl *dl, uint32_t cp, float x0, float y0, float
 		}
 	}
 	dl->thin = was;
+	window_text(dl, from);
 }
 
 uint32_t scope_utf8_next(const char **sp)
