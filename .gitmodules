@@ -4,3 +4,7 @@
 	branch = sid-bridge
 	shallow = true
 	ignore = untracked
+[submodule "firmware/sidkick-pico"]
+	path = firmware/sidkick-pico
+	url = https://github.com/frntc/SIDKick-pico
+	shallow = true

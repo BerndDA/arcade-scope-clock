@@ -4,6 +4,7 @@ The clock itself runs on a Raspberry Pi Pico 2 W (RP2350, Pico SDK, C). Beside i
 
 - [controller/](controller/README.md): the clock firmware (plain Pico SDK): the output to the circle generator, time over Wi-Fi, the gamepad, the games, SID tunes, web radio, video and the menu. `make viewer` shows its picture and plays its sound on the Mac.
 - [vice/](vice/README.md): builds and starts our fork of the C64 emulator VICE, which plays on the clock's SID board or sends its picture to the clock. No firmware.
+- [sidkick-pico/](sidkick-pico/README.md): submodule, the SIDKick pico's own source ([frntc/SIDKick-pico](https://github.com/frntc/SIDKick-pico), shallow, at the tag `SKpico_v0.31b`), to look things up, such as its bus commands in `Source/SKpico.c`. We don't build or change it. After a fresh clone: `git submodule update --init firmware/sidkick-pico`.
 - [odroid-go-gamepad/](odroid-go-gamepad/README.md): turns an ODROID-GO handheld into a Bluetooth LE gamepad for the games (ESP32, PlatformIO, Arduino). It also works with macOS, so it can play the simulator too.
 - [common/](common/): code shared between the firmwares and the simulator, which runs it as WebAssembly:
   - [common/c64/](common/c64/README.md): the C64 emulator that plays `.sid` files and runs the two C64 games.
