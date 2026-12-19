@@ -18,14 +18,13 @@
 #define RAM_DATA
 #endif
 
-/* The fixed signals of a step: the square waves 90 degrees apart (cosine
- * leads), SYNC for the first 2 us, LDAC low for the first 1 us */
+/* The fixed signals of a step: the sine square wave, SYNC for the first 2 us,
+ * LDAC low for the first 1 us. The cosine's comes with the orbit (cos_bits). */
 static uint8_t base_pins(int s)
 {
 	uint8_t b = 0;
 
 	if (s < STREAM_STEPS / 2) b |= PIN_SIN;
-	if (s < STREAM_STEPS / 4 || s >= STREAM_STEPS * 3 / 4) b |= PIN_COS;
 	if (s < 4) b |= PIN_SYNC;
 	if (s >= 2) b |= PIN_LDAC;
 	return b;
@@ -39,6 +38,17 @@ uint32_t RAM_FUNC(stream_spi_word)(bool wait, bool size_chip, int nbits, uint32_
 
 static const struct stream_orbit RAM_DATA dark = {0, 0, 2048, 2048, SCOPE_MUX_ZERO, 0};
 
+/* The cosine square wave's high steps (bit n = step n) for each phase (SCOPE_MUX_PHASE): a quarter
+ * orbit plus d steps ahead of the sine, so high where (n + 16 + d) mod 64 < 32. Phase 0: steps
+ * 0..15 and 48..63, as always. */
+static uint64_t cos_steps[SCOPE_PHASE_STEPS];   /* in RAM: filled by stream_init */
+
+/* Bit 1 (COS_SQ) of each byte for a nibble of four steps */
+static const uint32_t RAM_DATA cos_spread[16] = {
+	0x00000000, 0x00000002, 0x00000200, 0x00000202, 0x00020000, 0x00020002, 0x00020200, 0x00020202,
+	0x02000000, 0x02000002, 0x02000200, 0x02000202, 0x02020000, 0x02020002, 0x02020200, 0x02020202,
+};
+
 void stream_init(struct stream *s, const struct stream_cfg *cfg, stream_frame_fn frame, void *ctx)
 {
 	memset(s, 0, sizeof *s);
@@ -47,6 +57,11 @@ void stream_init(struct stream *s, const struct stream_cfg *cfg, stream_frame_fn
 	s->ctx = ctx;
 	for (int w = 0; w < STREAM_PIN_WORDS; w++)
 		for (int k = 0; k < 4; k++) s->base_w[w] |= (uint32_t)base_pins(w * 4 + k) << (8 * k);
+	for (int d = 0; d < SCOPE_PHASE_STEPS; d++) {
+		cos_steps[d] = 0;
+		for (int n = 0; n < STREAM_STEPS; n++)
+			if ((n + STREAM_STEPS / 4 + d) % STREAM_STEPS < STREAM_STEPS / 2) cos_steps[d] |= (uint64_t)1 << n;
+	}
 	s->cur = dark;
 	s->shown = dark;
 	s->last = dark;
@@ -85,10 +100,12 @@ static uint64_t RAM_FUNC(lit_steps)(const struct stream_cfg *cfg, uint8_t mux, u
 void RAM_FUNC(stream_orbit_pins)(const struct stream *s, const struct stream_orbit *o, bool changed, uint32_t *pins)
 {
 	uint32_t mux = (uint32_t)((o->mux & 1 ? PIN_MUX0 : 0) | (o->mux & 2 ? PIN_MUX1 : 0)) * 0x01010101u;
-	uint64_t lit = lit_steps(&s->cfg, o->mux, o->mask);
+	uint64_t lit = lit_steps(&s->cfg, SCOPE_MUX_SEL(o->mux), o->mask);
+	uint64_t cos = cos_steps[SCOPE_MUX_PHASE(o->mux)];   /* its phase: tilted ellipses */
 
 	if (changed && s->cfg.settle > 0) lit &= ~(((uint64_t)1 << s->cfg.settle) - 1);
-	for (int w = 0; w < STREAM_PIN_WORDS; w++) pins[w] = s->base_w[w] | mux | spread[lit >> (4 * w) & 15];
+	for (int w = 0; w < STREAM_PIN_WORDS; w++)
+		pins[w] = s->base_w[w] | mux | spread[lit >> (4 * w) & 15] | cos_spread[cos >> (4 * w) & 15];
 }
 
 void RAM_FUNC(stream_orbit_spi)(const struct stream_orbit *o, uint32_t *spi)
@@ -114,7 +131,7 @@ void RAM_FUNC(stream_trim)(const struct stream_cfg *cfg, struct stream_orbit *o)
 		o->px = (uint16_t)(((int32_t)((int64_t)dx * cfg->pos >> 16) + 4095 + 1) / 2);
 		o->py = (uint16_t)(((int32_t)((int64_t)dy * cfg->pos >> 16) + 4095 + 1) / 2);
 	}
-	if (o->mux != SCOPE_MUX_COS) return;   /* lines: sine on both axes, nothing to match */
+	if (SCOPE_MUX_SEL(o->mux) != SCOPE_MUX_COS) return;   /* lines: sine on both axes, nothing to match */
 	if (cfg->cos_x) o->sx = (uint16_t)((uint32_t)o->sx * cfg->cos_x >> 15);
 	if (cfg->cos_y) o->sy = (uint16_t)((uint32_t)o->sy * cfg->cos_y >> 15);
 }
@@ -136,6 +153,17 @@ static bool RAM_FUNC(long_jump)(const struct stream *s, const struct stream_orbi
 	return (dx > dy ? dx : dy) > (settle + 1) * SLEW_CODES;
 }
 
+/* The cosine square's step for an orbit whose phase is p (scope_orbit_phase, in sixteenths of a
+ * step): first-order sigma-delta, the remainder carried to the next orbit, so the steps average p
+ * and the filter (about six orbits long) follows the average */
+static void RAM_FUNC(dither)(struct stream *s, struct stream_orbit *o, unsigned p)
+{
+	unsigned v = p + s->phase_rem;
+
+	o->mux = (uint8_t)(SCOPE_MUX_SEL(o->mux) | (v / SCOPE_PHASE_SUB % SCOPE_PHASE_STEPS) << 2);
+	s->phase_rem = v % SCOPE_PHASE_SUB;
+}
+
 /* The orbit after the current one, from the list */
 static struct stream_orbit RAM_FUNC(next_orbit)(struct stream *s)
 {
@@ -149,7 +177,8 @@ static struct stream_orbit RAM_FUNC(next_orbit)(struct stream *s)
 			const struct scope_orbit *it = &s->dl->items[s->item];
 			struct stream_orbit o = {it->sx, it->sy, it->px, it->py, it->mux, it->mask};
 
-			stream_trim(&s->cfg, &o);
+			stream_trim(&s->cfg, &o);   /* py without the phase bits */
+			dither(s, &o, scope_orbit_phase(it));
 			if (!s->moved && long_jump(s, &o)) {   /* dark, there; the shape on the next */
 				s->moved = true;
 				o.mask = 0;
@@ -177,7 +206,7 @@ static struct stream_orbit RAM_FUNC(next_orbit)(struct stream *s)
 
 static bool RAM_FUNC(same_dacs)(const struct stream_orbit *a, const struct stream_orbit *b)
 {
-	return a->sx == b->sx && a->sy == b->sy && a->px == b->px && a->py == b->py && a->mux == b->mux;
+	return a->sx == b->sx && a->sy == b->sy && a->px == b->px && a->py == b->py && SCOPE_MUX_SEL(a->mux) == SCOPE_MUX_SEL(b->mux);
 }
 
 void RAM_FUNC(stream_fill)(struct stream *s, uint32_t *pins, uint32_t *spi, int n)

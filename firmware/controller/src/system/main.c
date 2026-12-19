@@ -17,6 +17,7 @@
 #include "app.h"
 #include "letters.h"
 #include "strokes.h"
+#include "tilted.h"
 #include "comics.h"
 #include "hardware/flash.h"
 #include "hardware/watchdog.h"
@@ -53,6 +54,7 @@ static struct stream_cfg cfg = {
 static bool cal;   /* @cal: the calibration picture instead of the test pattern */
 static bool letters;   /* @letters: the letters' brightness test instead */
 static bool strokes;   /* @strokes: lines lit only where the beam runs fastest, instead */
+static bool tilted;    /* @tilt: tilted ellipses, the atom */
 
 static enum scene scene = SCENE_DIGITAL;
 static enum scene before_video = SCENE_DIGITAL;   /* back there when the stream ends */
@@ -88,6 +90,7 @@ static void set_scene(enum scene s, bool attract)
 	cal = false;
 	letters = false;
 	strokes = false;
+	tilted = false;
 	if (scene == SCENE_VIDEO) video_leave();   /* first: it gives back the memory of the lists and SID TUNES */
 	else if (s == SCENE_VIDEO) before_video = scene;
 	if (scene == SCENE_RADIO && s != SCENE_RADIO) radio_leave();
@@ -317,6 +320,15 @@ static void strokes_enter(void)
 	strokes_print();
 }
 
+/* ---- @tilt: tilted ellipses, waiting for the cosine filter on or off (tilted.c) */
+static void tilted_enter(void)
+{
+	set_scene(SCENE_TEST, true);
+	tilted = true;
+	card_tilted();
+	tilted_print();
+}
+
 static void key(int c)
 {
 	static bool after_cr;
@@ -338,6 +350,10 @@ static void key(int c)
 		}
 		if (strokes && !menu_open) {
 			strokes_arrow(c);
+			return;
+		}
+		if (tilted && !menu_open) {
+			tilted_arrow(c);
 			return;
 		}
 		if (menu_open) {
@@ -463,6 +479,8 @@ bool app_letters(void) { return letters; }
 void app_letters_enter(void) { letters_enter(); }
 bool app_strokes(void) { return strokes; }
 void app_strokes_enter(void) { strokes_enter(); }
+bool app_tilted(void) { return tilted; }
+void app_tilted_enter(void) { tilted_enter(); }
 
 int main(void)
 {
@@ -544,6 +562,12 @@ int main(void)
 				if (repeat(&rep_r, pad.right, now)) strokes_arrow('C');
 				if (repeat(&rep_l, pad.left, now)) strokes_arrow('D');
 			}
+			if (tilted) {   /* the d-pad: WAIT, turning */
+				if (repeat(&rep_u, pad.up, now)) tilted_arrow('A');
+				if (repeat(&rep_d, pad.down, now)) tilted_arrow('B');
+				if (repeat(&rep_r, pad.right, now)) tilted_arrow('C');
+				if (repeat(&rep_l, pad.left, now)) tilted_arrow('D');
+			}
 		}
 		struct scope_input in = {
 			pad.left || held(hold_left),
@@ -597,6 +621,7 @@ int main(void)
 			else if (scene == SCENE_TEST && cal) calib_draw(dl);
 			else if (scene == SCENE_TEST && letters) letters_draw(dl);
 			else if (scene == SCENE_TEST && strokes) strokes_draw(dl);
+			else if (scene == SCENE_TEST && tilted) tilted_draw(dl);
 			else if (scene == SCENE_TEST) scope_scene_test(dl);
 			else if (scene == SCENE_DIGITAL) scope_scene_digital(dl, &t, settings.h12);
 			else if (scene == SCENE_ANALOG) scope_scene_analog(dl, &t);

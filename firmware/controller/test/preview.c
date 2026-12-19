@@ -24,14 +24,14 @@ static struct scope_dl dl;
 static void svg_orbit(FILE *f, const struct scope_orbit *o, int px)
 {
 	float ax = (float)o->sx / 65535.0f * SCOPE_SIZE_FULL, ay = (float)o->sy / 65535.0f * SCOPE_SIZE_FULL;
-	float cx = (float)o->px / 4095.0f * 2.0f - 1.0f, cy = (float)o->py / 4095.0f * 2.0f - 1.0f;
+	float cx = (float)o->px / 4095.0f * 2.0f - 1.0f, cy = (float)SCOPE_POS(o->py) / 4095.0f * 2.0f - 1.0f;
 	bool pen = false;
 
 	for (int i = 0; i <= 256; i++) {
 		float t = (float)i / 256.0f * SCOPE_TAU;
 		int oct = i == 256 ? 7 : i / 32;
 		float x = cx - ax * cosf(t), y;
-		switch (o->mux) {
+		switch (SCOPE_MUX_SEL(o->mux)) {
 		case SCOPE_MUX_COS: y = cy + ay * sinf(t); break;
 		case SCOPE_MUX_SIN: y = cy - ay * cosf(t); break;
 		case SCOPE_MUX_NSIN: y = cy + ay * cosf(t); break;

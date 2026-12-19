@@ -2,8 +2,8 @@
  * Host test of stream.c: square waves, SYNC, LDAC, octant blanking, the DAC
  * words one orbit ahead, repeats, settling after a change, the switch to a
  * new list at the end of the old one, dark orbits without a list, and the
- * Y/X trim of the circles (cos_x, cos_y), SIZE, and the dark orbit before a
- * long jump.
+ * Y/X trim of the circles (cos_x, cos_y), SIZE, the dark orbit before a
+ * long jump, and the cosine square's phase (tilted ellipses).
  */
 #include <math.h>
 #include <stdio.h>
@@ -52,7 +52,18 @@ int main(void)
 	CHECK(sin_hi == 32 && cos_hi == 32, "square waves: sin %d, cos %d steps high", sin_hi, cos_hi);
 	CHECK((pin(o1, 0) & PIN_COS) && (pin(o1, 0) & PIN_SIN) && !(pin(o1, 16) & PIN_COS) && (pin(o1, 16) & PIN_SIN),
 	      "cosine doesn't lead by 90 degrees");
-	CHECK(sync == 4 && (pin(o1, 0) & PIN_SYNC), "SYNC %d steps", sync);
+	/* A tilted ellipse: the cosine square d steps further ahead, the rest as before; a line keeps it */
+	for (int d = 0; d < SCOPE_PHASE_STEPS; d++) {
+		struct stream_orbit t = {1000, 1000, 2048, 2048, (uint8_t)(SCOPE_MUX_COS | d << 2), 0xFF};
+		uint32_t tp[STREAM_PIN_WORDS];
+		stream_orbit_pins(&s, &t, false, tp);
+		for (int i = 0; i < STREAM_STEPS; i++) {
+			bool want_cos = (i + 16 + d) % 64 < 32;
+			CHECK(!!(pin(tp, i) & PIN_COS) == want_cos && (pin(tp, i) & ~(PIN_COS | PIN_BLANK)) == (pin(o1, i) & ~(PIN_COS | PIN_BLANK)),
+			      "phase %d step %d", d, i);
+		}
+	}
+		CHECK(sync == 4 && (pin(o1, 0) & PIN_SYNC), "SYNC %d steps", sync);
 	CHECK(ldac == 2 && !(pin(o1, 0) & PIN_LDAC), "LDAC low %d steps", ldac);
 
 	/* Lead: orbit 0 (dark, before the list) already sends item 0's DAC words */
@@ -201,6 +212,37 @@ int main(void)
 	lists[0].items[0].every = 200;
 	stream_init(&s, &cfg, frame, NULL);
 	stream_fill(&s, pins, spi, 4);
+
+	/* The cosine phase's sixteenths: dithered between the two steps around it, from orbit to orbit,
+	 * averaging the phase; the centre's code unchanged by the phase bits */
+	for (unsigned p = 0; p < SCOPE_PHASE_UNITS; p += 37) {
+		scope_dl_begin(&lists[0], 0, 0);
+		add(&lists[0], 1000, SCOPE_MUX_COS, 0xFF, 16);
+		scope_orbit_set_phase(&lists[0].items[0], p);
+		CHECK(scope_orbit_phase(&lists[0].items[0]) == p && SCOPE_POS(lists[0].items[0].py) == 1002, "phase %u stored", p);
+		want = 0;
+		stream_init(&s, &cfg, frame, NULL);
+		enum { PH_ORBITS = 48 };
+		static uint32_t ph_pins[PH_ORBITS * STREAM_PIN_WORDS], ph_spi[PH_ORBITS * STREAM_SPI_WORDS];
+		stream_fill(&s, ph_pins, ph_spi, PH_ORBITS);
+		int sum = 0, lo = 99, hi = -1;
+		for (int k = 1; k < PH_ORBITS; k++) {   /* orbit 0 is dark, before the list */
+			const uint32_t *o = ph_pins + k * STREAM_PIN_WORDS;
+			int d = -1;   /* the step the cosine square rises at, less the usual 48 */
+			for (int i = 0; i < STREAM_STEPS; i++)
+				if ((pin(o, i) & PIN_COS) && !(pin(o, (i + 63) % 64) & PIN_COS)) d = ((48 - i) % 64 + 64) % 64;
+			int c = (int)(p / SCOPE_PHASE_SUB);
+			if (d < c) d += 64;   /* around the wrap */
+			sum += d;
+			if (d < lo) lo = d;
+			if (d > hi) hi = d;
+			uint32_t w = ph_spi[k * STREAM_SPI_WORDS + 3];   /* MCP4922 Y: 16 bits left-aligned at bit 24 */
+			CHECK((w >> 9 & 0xFFF) == 4095 - 1002, "phase %u: the centre's code %u", p, (unsigned)(w >> 9 & 0xFFF));
+		}
+		float avg = (float)sum / (float)(PH_ORBITS - 1), wantf = (float)p / (float)SCOPE_PHASE_SUB;
+		CHECK(fabsf(avg - wantf) < 0.06f && hi - lo <= 1, "phase %u: steps %d..%d, average %.3f, want %.3f", p, lo, hi, (double)avg,
+		      (double)wantf);
+	}
 
 	/* dlist: thin sets every for shapes under one orbit, none without it */
 	scope_dl_begin(&lists[1], 0, 0);

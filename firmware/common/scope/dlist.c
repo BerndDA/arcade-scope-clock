@@ -24,6 +24,9 @@ void scope_dl_begin(struct scope_dl *dl, float ox, float oy)
 	dl->text_bright = 1.0f;
 	dl->n = 0;
 	dl->dropped = 0;
+	dl->phase = 0;
+	dl->phase_from = 0;
+	dl->phase_nowait = false;
 }
 
 void scope_dl_round(struct scope_dl *dl, float r) { dl->round_r = r > 0.0f ? r : 0.0f; }
@@ -59,14 +62,94 @@ int scope_dl_orbits(const struct scope_dl *dl)
 void scope_dl_fill(struct scope_dl *dl, int orbits)
 {
 	for (int left = orbits - scope_dl_orbits(dl); left > 0 && dl->n < SCOPE_DL_MAX; left -= 16) {
-		dl->items[dl->n++] = (struct scope_orbit){ .px = 2048, .py = 2048, .mux = SCOPE_MUX_ZERO, .orbits = (uint8_t)(left < 16 ? left : 16) };
+		struct scope_orbit *o = &dl->items[dl->n++];
+		*o = (struct scope_orbit){ .px = 2048, .py = 2048, .mux = SCOPE_MUX_ZERO, .orbits = (uint8_t)(left < 16 ? left : 16) };
+		scope_orbit_set_phase(o, dl->phase);
 	}
+}
+
+/* Orbits for the cosine filter to follow a change of phase from p0 to p1 (scope_orbit_phase) on a
+ * shape amp high (output units): what's left of the step, amp |e^(i delta) - 1|, falls by e every
+ * Q / pi orbits, down to SCOPE_PHASE_TOL */
+static int settle_orbits(unsigned p0, unsigned p1, float amp)
+{
+	float delta = ((float)p1 - (float)p0) * SCOPE_TAU / (float)SCOPE_PHASE_UNITS;
+	float err = amp * 2.0f * fabsf(sinf(delta / 2.0f));
+	return err > SCOPE_PHASE_TOL ? (int)ceilf(SCOPE_FILTER_Q / 3.14159265f * logf(err / SCOPE_PHASE_TOL)) : 0;
+}
+
+/* The orbits from i on (shapes on the sine, dark orbits) as the time the cosine square switches
+ * to phase p: their orbits. One lit on one pass in every (thin) is left out on the others: it
+ * doesn't count. (Windowed later, a line's orbits change: scope_dl_window before a tilted ellipse.) */
+static int phase_tail(struct scope_dl *dl, int i, unsigned p)
+{
+	int have = 0;
+	for (; i < dl->n; i++) {
+		scope_orbit_set_phase(&dl->items[i], p);
+		if (dl->items[i].every <= 1) {
+			have += dl->items[i].orbits;
+		}
+	}
+	return have;
+}
+
+/* Dark orbits at the centre while the filter settles to phase p */
+static void dark_orbits(struct scope_dl *dl, int orbits, unsigned p)
+{
+	for (; orbits > 0 && dl->n < SCOPE_DL_MAX; orbits -= 16) {
+		struct scope_orbit *o = &dl->items[dl->n++];
+		*o = (struct scope_orbit){ .px = pos_code(0.0f), .py = pos_code(0.0f), .mux = SCOPE_MUX_ZERO, .orbits = (uint8_t)(orbits < 16 ? orbits : 16) };
+		scope_orbit_set_phase(o, p);
+	}
+}
+
+/* Before a shape on the cosine with phase p, amp high: the orbits since the last one switch the
+ * square wave early, dark orbits make up what they don't cover */
+static void phase_to(struct scope_dl *dl, unsigned p, float amp)
+{
+	if (p == dl->phase) {
+		return;
+	}
+	if (dl->phase_nowait) {
+		dl->phase = (uint16_t)p;   /* the square wave switches with the shape: the filter catches up while it's drawn */
+		return;
+	}
+	int need = settle_orbits(dl->phase, p, amp);
+	int have = phase_tail(dl, dl->phase_from, p);
+	dark_orbits(dl, need - have, p);
+	dl->phase = (uint16_t)p;
+}
+
+void scope_dl_settle(struct scope_dl *dl)
+{
+	int first = 0;
+	while (first < dl->n && SCOPE_MUX_SEL(dl->items[first].mux) != SCOPE_MUX_COS) {
+		first++;
+	}
+	if (first == dl->n || dl->phase_nowait) {
+		return;   /* nothing on the cosine, or no waiting */
+	}
+	const struct scope_orbit *f = &dl->items[first];
+	unsigned p = scope_orbit_phase(f);
+	if (p == dl->phase) {
+		return;
+	}
+	/* The orbits before the first shape already have its phase (phase_to) */
+	int head = 0;
+	for (int i = 0; i < first; i++) {
+		head += dl->items[i].every <= 1 ? dl->items[i].orbits : 0;
+	}
+	int need = settle_orbits(dl->phase, p, (float)f->sy / 65535.0f * SCOPE_SIZE_FULL);
+	int have = phase_tail(dl, dl->phase_from, p) + head;
+	dark_orbits(dl, need - have, p);
+	dl->phase = (uint16_t)p;
+	dl->phase_from = dl->n;
 }
 
 /* A line as scope_dl_window makes it; false if it stays as it is */
 static bool window_one(const struct scope_dl *dl, const struct scope_orbit *in, int pref, struct scope_orbit *o)
 {
-	if (in->mux == SCOPE_MUX_COS || in->mask != 0xFF) {
+	if (SCOPE_MUX_SEL(in->mux) == SCOPE_MUX_COS || in->mask != 0xFF) {
 		return false;   /* an ellipse, a dark orbit, or windowed already */
 	}
 	float cx, cy, rx, ry;
@@ -122,9 +205,14 @@ static uint8_t every_for(const struct scope_dl *dl, float want)
 	return (uint8_t)clampf((float)round_half_up(e), 1.0f, (float)(dl->thin < 255 ? dl->thin : 255));
 }
 
-static void push(struct scope_dl *dl, uint8_t mux, uint16_t sx, uint16_t sy, float cx, float cy,
+/* mux: SCOPE_MUX_*; phase: the cosine square's (scope_orbit_phase), for a shape on the cosine */
+static void push(struct scope_dl *dl, uint8_t mux, unsigned phase, uint16_t sx, uint16_t sy, float cx, float cy,
 		 uint8_t mask, float path_len)
 {
+	if (mux == SCOPE_MUX_COS) {
+		/* The filter's phase: settled before the shape, and from its end on free to change */
+		phase_to(dl, phase, (float)sy / 65535.0f * SCOPE_SIZE_FULL);
+	}
 	if (dl->n >= SCOPE_DL_MAX) {
 		dl->dropped++;
 		return;
@@ -141,6 +229,10 @@ static void push(struct scope_dl *dl, uint8_t mux, uint16_t sx, uint16_t sy, flo
 	o->orbits = (uint8_t)clampf((float)round_half_up(want), 1.0f, 16.0f);
 	o->every = every_for(dl, want);   /* less than one orbit: on one pass in every */
 	o->path_len = path_len;
+	scope_orbit_set_phase(o, dl->phase);   /* a line: the square wave keeps its phase */
+	if (mux == SCOPE_MUX_COS) {
+		dl->phase_from = dl->n;
+	}
 }
 
 void scope_orbit_shape(const struct scope_dl *dl, const struct scope_orbit *o, float *cx, float *cy, float *rx, float *ry)
@@ -148,7 +240,7 @@ void scope_orbit_shape(const struct scope_dl *dl, const struct scope_orbit *o, f
 	*rx = (float)o->sx / 65535.0f * SCOPE_SIZE_FULL / gain_x(dl);
 	*ry = (float)o->sy / 65535.0f * SCOPE_SIZE_FULL / gain_y(dl);
 	*cx = ((float)o->px / 4095.0f * 2.0f - 1.0f) / gain_x(dl) - dl->ox;
-	*cy = ((float)o->py / 4095.0f * 2.0f - 1.0f) / gain_y(dl) - dl->oy;
+	*cy = ((float)SCOPE_POS(o->py) / 4095.0f * 2.0f - 1.0f) / gain_y(dl) - dl->oy;
 }
 
 void scope_ellipse(struct scope_dl *dl, float cx, float cy, float rx, float ry, uint8_t mask)
@@ -174,12 +266,45 @@ void scope_ellipse(struct scope_dl *dl, float cx, float cy, float rx, float ry, 
 	}
 	/* Ramanujan's perimeter */
 	float per = 3.14159265f * (3.0f * (rx + ry) - sqrtf((3.0f * rx + ry) * (rx + 3.0f * ry)));
-	push(dl, SCOPE_MUX_COS, size_code(rx * gain_x(dl)), size_code(ry * gain_y(dl)), cx, cy, mask, per);
+	push(dl, SCOPE_MUX_COS, 0, size_code(rx * gain_x(dl)), size_code(ry * gain_y(dl)), cx, cy, mask, per);
 }
 
 void scope_circle(struct scope_dl *dl, float cx, float cy, float r, uint8_t mask)
 {
 	scope_ellipse(dl, cx, cy, r, r, mask);
+}
+
+void scope_ellipse_tilted(struct scope_dl *dl, float cx, float cy, float a, float b, float angle, uint8_t mask)
+{
+	/* Clockwise, as the hardware runs: p(s) = a cos s u - b sin s v, u along angle, v across.
+	 * X = ax sin(s + alpha), Y = ay sin(s + beta); the beam's t = s + alpha, so Y = ay sin(t + psi),
+	 * psi = beta - alpha, 90° for an upright one. */
+	float c = cosf(angle), sn = sinf(angle);
+	float ax = hypotf(a * c, b * sn), alpha = atan2f(a * c, b * sn);
+	float ay = hypotf(a * sn, b * c), beta = atan2f(a * sn, -b * c);
+	const float step = SCOPE_TAU / (float)SCOPE_PHASE_UNITS;
+	int d = round_half_up((beta - alpha - SCOPE_TAU / 4.0f) / step);
+	d = ((d % SCOPE_PHASE_UNITS) + SCOPE_PHASE_UNITS) % SCOPE_PHASE_UNITS;
+	if (d == 0 || ax < 1e-6f || ay < 1e-6f) {
+		scope_ellipse(dl, cx, cy, ax, ay, mask);   /* upright after all, or a line */
+		return;
+	}
+	float psi = SCOPE_TAU / 4.0f + (float)d * step;
+	if (dl->round_r > 0.0f) {   /* as scope_ellipse: octant k from t = k 45° - 90° */
+		float r2 = dl->round_r * dl->round_r;
+		for (int k = 0; k < 8; k++) {
+			float t = ((float)k + 0.5f) * 0.78539816f - SCOPE_TAU / 4.0f;
+			float x = cx + dl->ox + ax * sinf(t), y = cy + dl->oy + ay * sinf(t + psi);
+			if ((mask >> k & 1) && x * x + y * y > r2) {
+				mask &= (uint8_t)~(1u << k);
+			}
+		}
+	}
+	if (!mask) {
+		return;
+	}
+	float per = 3.14159265f * (3.0f * (a + b) - sqrtf((3.0f * a + b) * (a + 3.0f * b)));
+	push(dl, SCOPE_MUX_COS, (unsigned)d, size_code(ax * gain_x(dl)), size_code(ay * gain_y(dl)), cx, cy, mask, per);
 }
 
 /* The part of a line inside the round screen: false if none. The line
@@ -231,7 +356,7 @@ void scope_line(struct scope_dl *dl, float x1, float y1, float x2, float y2)
 		mux = SCOPE_MUX_NSIN;
 	}
 	/* Lit all orbit: the beam runs out and back, 2 × length per orbit */
-	push(dl, mux, sx, sy, (x1 + x2) / 2.0f, (y1 + y2) / 2.0f, 0xFF, 4.0f * hypotf(dx, dy));
+	push(dl, mux, 0, sx, sy, (x1 + x2) / 2.0f, (y1 + y2) / 2.0f, 0xFF, 4.0f * hypotf(dx, dy));
 }
 
 void scope_ble_mark(struct scope_dl *dl, float x, float y, float h)

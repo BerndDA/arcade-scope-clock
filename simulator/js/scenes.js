@@ -7,6 +7,7 @@ const sceneTime = d => [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getDay
 function sceneDigital(dl, d) { dl.scene('digital', ...sceneTime(d), S.h12 ? 1 : 0); }
 function sceneAnalog(dl, d) { dl.scene('analog', ...sceneTime(d)); }
 function sceneTest(dl) { dl.scene('test'); }
+function sceneTilt(dl) { dl.scene('tilt', simClock); }   // tilted ellipses (firmware/common/scope/tilt.c)
 
 // ---- Sound: only what the firmware knows (SID registers it wrote + envelope model, see sid-worklet.js)
 function sceneSound(dl, dt) {

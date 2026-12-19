@@ -32,6 +32,28 @@
 
 enum { SCOPE_MUX_COS, SCOPE_MUX_SIN, SCOPE_MUX_NSIN, SCOPE_MUX_ZERO };
 
+/* An orbit's mux byte: bits 0-1 what Y gets (SCOPE_MUX_*), bits 2-7 the cosine
+ * square wave's phase in steps of 1/64 orbit, 0 for the usual quarter orbit
+ * ahead of the sine. With phase d, Y gets sin(t + 90° + d · 5.625°) in place of
+ * cos t: a tilted ellipse (scope_ellipse_tilted). Lines use only the sine and
+ * don't care. The filter (Q 20) follows a change of phase slowly, with a time
+ * constant of Q / pi orbits (200 µs): the display list gives it that time
+ * (lines drawn meanwhile, else dark orbits) before a shape on the cosine.
+ *
+ * Finer: the 4 bits above py's 12-bit code are sixteenths of a step, so the
+ * whole phase (scope_orbit_phase) is in 1/1024 orbit (0.35°). The controller
+ * dithers the square wave between the two steps from orbit to orbit, carrying
+ * the remainder on (first-order sigma-delta); the filter averages over about
+ * six orbits, so its phase lands in between. Read py through SCOPE_POS. */
+#define SCOPE_MUX_SEL(m)      ((m) & 3)
+#define SCOPE_MUX_PHASE(m)    ((m) >> 2)
+#define SCOPE_PHASE_STEPS     64
+#define SCOPE_PHASE_SUB       16                                       /* sixteenths of a step */
+#define SCOPE_PHASE_UNITS     (SCOPE_PHASE_STEPS * SCOPE_PHASE_SUB)   /* 1024 per orbit */
+#define SCOPE_POS(c)          ((c) & 0xFFF)                            /* a centre code without the phase bits */
+#define SCOPE_FILTER_Q        20.0f
+#define SCOPE_PHASE_TOL       0.003f   /* what's left of a phase change when the shape starts, in output units (±1 = ±2.5 V) */
+
 /* One shape, as core 0 sends it */
 struct scope_orbit {
 	uint16_t sx, sy;      /* DAC8812 size codes */
@@ -42,6 +64,17 @@ struct scope_orbit {
 	uint8_t every;        /* lit on one pass of the list in every (0 or 1: each pass); see scope_dl.thin */
 	float path_len;       /* beam path per orbit (screen units) */
 };
+
+/* The cosine square wave's phase, 0 .. SCOPE_PHASE_UNITS - 1 */
+static inline unsigned scope_orbit_phase(const struct scope_orbit *o)
+{
+	return (unsigned)SCOPE_MUX_PHASE(o->mux) * SCOPE_PHASE_SUB | (unsigned)o->py >> 12;
+}
+static inline void scope_orbit_set_phase(struct scope_orbit *o, unsigned p)
+{
+	o->mux = (uint8_t)(SCOPE_MUX_SEL(o->mux) | (p / SCOPE_PHASE_SUB % SCOPE_PHASE_STEPS) << 2);
+	o->py = (uint16_t)(SCOPE_POS(o->py) | (p % SCOPE_PHASE_SUB) << 12);
+}
 
 /* Shapes per frame. A build may set it lower, the same for every file
  * of the build. */
@@ -92,6 +125,10 @@ struct scope_dl {
 	float gain_x, gain_y; /* picture units to the outputs (the tube); 0 counts as 1, so a list
 	                       * that never sets it is as before. Kept by scope_dl_begin. */
 	int n, dropped;       /* dropped: shapes that didn't fit */
+	uint16_t phase;       /* the cosine square's phase (scope_orbit_phase) of the last shape on the cosine */
+	int phase_from;       /* the orbit after that shape: those from here on can change the phase */
+	bool phase_nowait;    /* a test (the controller's @tilt): the phase changes with the shape itself, no
+	                       * settling time at all. Set to false by scope_dl_begin. */
 	struct scope_orbit items[SCOPE_DL_MAX];
 };
 
@@ -118,6 +155,16 @@ void scope_orbit_shape(const struct scope_dl *dl, const struct scope_orbit *o, f
 
 void scope_ellipse(struct scope_dl *dl, float cx, float cy, float rx, float ry, uint8_t mask);
 void scope_circle(struct scope_dl *dl, float cx, float cy, float r, uint8_t mask);
+/* An ellipse with half axes a along angle (radians, counter-clockwise from +X)
+ * and b across it: the cosine square wave's phase shifted (see SCOPE_MUX_PHASE),
+ * in 1/1024 orbit. The mask's
+ * octants are the orbit's: octant 0 starts at the leftmost point, the beam runs
+ * clockwise. A change of phase costs settling time (dark orbits unless lines
+ * fill it): draw shapes of one phase together, and call scope_dl_settle last. */
+void scope_ellipse_tilted(struct scope_dl *dl, float cx, float cy, float a, float b, float angle, uint8_t mask);
+/* The end of a list with tilted ellipses: the list is shown over and over, so
+ * the filter needs time from its last phase back to its first */
+void scope_dl_settle(struct scope_dl *dl);
 void scope_line(struct scope_dl *dl, float x1, float y1, float x2, float y2);
 /* The Bluetooth rune, h high, centred on x, y: five lines (the controller
  * shows it while the gamepad is connected) */
@@ -187,6 +234,8 @@ void scope_scene_digital(struct scope_dl *dl, const struct scope_time *t, bool h
 void scope_scene_analog(struct scope_dl *dl, const struct scope_time *t);
 /* The test pattern: for the scope's ±1; on a tube scaled to its edge, plus a circle at 0.98 of it */
 void scope_scene_test(struct scope_dl *dl);
+/* Tilted ellipses (tilt.c): an atom whose three orbits turn slowly, t in seconds */
+void scope_scene_tilt(struct scope_dl *dl, float t);
 
 /* Sound: drawn only from what the firmware knows, the SID registers it wrote
  * plus an envelope model */

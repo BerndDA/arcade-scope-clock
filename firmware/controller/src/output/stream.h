@@ -78,6 +78,7 @@ struct stream {
 	bool moved;                /* a dark orbit for a long jump went before the next one */
 	uint32_t base_w[STREAM_PIN_WORDS];  /* the fixed signals, as pin words */
 	uint32_t frames;           /* lists started, for the statistics */
+	unsigned phase_rem;        /* the cosine phase's sixteenths of a step not yet given (dither) */
 };
 
 void stream_init(struct stream *s, const struct stream_cfg *cfg, stream_frame_fn frame, void *ctx);

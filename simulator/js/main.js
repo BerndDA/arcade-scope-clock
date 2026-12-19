@@ -34,6 +34,7 @@ function buildFrame(dt) {
   if (S.scene === 'digital') sceneDigital(dl, now);
   else if (S.scene === 'analog') sceneAnalog(dl, now);
   else if (S.scene === 'test') sceneTest(dl);
+  else if (S.scene === 'tilt') sceneTilt(dl);
   else if (S.scene === 'sound') sceneSound(dl, Math.min(dt, .1));
   else if (S.scene === 'font') sceneFont(dl, Math.min(dt, .1));
   else if (S.scene === 'sculpt') sceneSculpt(dl, Math.min(dt, .1));
@@ -54,6 +55,7 @@ function buildFrame(dt) {
     orbits += it.orbits;
     it.n = orbitSegments(it);   // ~4 px per step
   }
+  cosFilter(dl.items);
   dl.orbits = orbits;
   dl.frameS = Math.max(FRAME_S, orbits * ORBIT_S);   // over budget: the frame stretches
   return dl;
@@ -98,6 +100,7 @@ function dlTarget() {
 const fig = (v, n) => String(v).padStart(n, '\u2007');   // figure spaces: as wide as a digit, so the text doesn't jump
 let lastT = performance.now(), statT = 0, lastDL = null;
 const MUXN = ['cos ', 'sin ', '-sin', '0 V '];
+const phaseN = it => it.phase ? '+' + String(it.phase).padStart(4) : '     ';   // the cosine square's phase, in 1/1024 orbit
 const hex = (v, n) => v.toString(16).toUpperCase().padStart(n, '0');
 
 function frame(now) {
@@ -139,8 +142,8 @@ function frame(now) {
     if (tg && !tg.freeze.checked) {
       tg.summary.textContent = `${lastDL.items.length} shapes, ${o} orbits`;
       const rows = lastDL.items.slice(0, 400).map((it, i) =>
-        `${String(i).padStart(3)}  ${MUXN[it.mux]}  ${hex(it.sx, 4)}  ${hex(it.sy, 4)}  ${hex(it.px, 3)}  ${hex(it.py, 3)}  ${hex(it.mask, 2)}  ${it.orbits}`);
-      tg.list.textContent = '  #  Y     sizeX sizeY posX posY mask n\n' + rows.join('\n') + (lastDL.items.length > 400 ? '\n…' : '');
+        `${String(i).padStart(3)}  ${MUXN[it.mux]}${phaseN(it)}  ${hex(it.sx, 4)}  ${hex(it.sy, 4)}  ${hex(it.px, 3)}  ${hex(it.py, 3)}  ${hex(it.mask, 2)}  ${it.orbits}`);
+      tg.list.textContent = '  #  Y  phase    sizeX sizeY posX posY mask n\n' + rows.join('\n') + (lastDL.items.length > 400 ? '\n…' : '');
     }
   }
   requestAnimationFrame(frame);

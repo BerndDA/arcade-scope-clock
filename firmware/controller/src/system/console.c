@@ -53,7 +53,9 @@ void console_help(void)
 	       "     @letters  the letters' brightness: left/right THIN (short strokes on fewer passes), up/down the\n"
 	       "           list's length (slower passes: flicker); @letters again: the test pattern\n"
 	       "     @strokes  lines lit only near their middle: OFF, THIN and WINDOW side by side; left/right the\n"
-	       "           window's steps, up/down the list's length; @strokes again: the test pattern\n");
+	       "           window's steps, up/down the list's length; @strokes again: the test pattern\n"
+	       "     @tilt  tilted ellipses (an atom): left/right WAIT off/on for the cosine filter, up/down\n"
+	       "           turning or standing; @tilt again: the test pattern\n");
 }
 
 static int days_in_month(int m, int y)
@@ -132,6 +134,11 @@ static void command(const char *s)
 	if (!strcmp(s, "strokes")) {
 		if (app_strokes()) app_set_scene(SCENE_TEST, true);   /* off again: the test pattern */
 		else app_strokes_enter();
+		return;
+	}
+	if (!strcmp(s, "tilt")) {
+		if (app_tilted()) app_set_scene(SCENE_TEST, true);   /* off again: the test pattern */
+		else app_tilted_enter();
 		return;
 	}
 	if (!strcmp(s, "letters")) {

@@ -184,10 +184,12 @@ function onFrame(v, len) {
   const n = v.getUint16(4, true), orbits = v.getUint16(6, true), items = [];
   if (8 + n * 16 > len) return false;
   for (let i = 0; i < n; i++) {
-    const o = 8 + i * 16, sx = v.getUint16(o, true), sy = v.getUint16(o + 2, true), px = v.getUint16(o + 4, true), py = v.getUint16(o + 6, true);
-    items.push({ mux: v.getUint8(o + 8), mask: v.getUint8(o + 9), orbits: v.getUint8(o + 10), pathLen: v.getFloat32(o + 12, true),
+    const o = 8 + i * 16, sx = v.getUint16(o, true), sy = v.getUint16(o + 2, true), px = v.getUint16(o + 4, true), py0 = v.getUint16(o + 6, true);
+    const m = v.getUint8(o + 8), py = py0 & 0xFFF;
+    items.push({ mux: m & 3, phase: orbitPhase(m, py0), mask: v.getUint8(o + 9), orbits: v.getUint8(o + 10), pathLen: v.getFloat32(o + 12, true),
       sx, sy, px, py, ax: sizeVal(sx), ay: sizeVal(sy), cx: posVal(px), cy: posVal(py) });
   }
+  cosFilter(items);
   const flags = 8 + n * 16 < len ? v.getUint8(8 + n * 16) : 0;   // older firmware sends none
   const t = v.getUint32(0, true), tunes = (flags & 1) === 1;
   if (flags & 2) followScreen(flags & 4 ? (flags & 8 ? 'tube74' : 'tube') : 'scope');

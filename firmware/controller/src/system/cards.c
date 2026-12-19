@@ -155,6 +155,18 @@ void card_strokes(void)
 	pad_card_send();
 }
 
+/* @tilt */
+void card_tilted(void)
+{
+	pad_picture_later(0);
+	pad_card_begin();
+	pad_card_line('K', "SETUP");
+	pad_card_line('T', "Tilted ellipses");
+	pad_card_line('X', "Each orbit on its own phase of the cosine square wave. Right: WAIT on, the filter gets time to follow "
+	                   "(dark orbits). Left: WAIT off, the orbits start skewed. Up/down: turning or standing. START leaves.");
+	pad_card_send();
+}
+
 /* @letters */
 void card_letters(void)
 {
