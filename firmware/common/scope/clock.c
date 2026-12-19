@@ -76,7 +76,7 @@ void scope_scene_analog(struct scope_dl *dl, const struct scope_time *t)
 
 void scope_scene_test(struct scope_dl *dl)
 {
-	/* Laid out for the scope's ±1. On a tube (a round edge) scaled to its
+	/* Laid out for the scope's ±1, with the corners of its screen. On a tube (a round edge) scaled to its
 	 * edge, with one more circle just inside it: set the tube's gain until
 	 * that circle runs round along the phosphor's edge. */
 	const float k = dl->round_r > 0.0f ? dl->round_r : 1.0f;
@@ -96,4 +96,16 @@ void scope_scene_test(struct scope_dl *dl)
 	}
 	scope_ellipse(dl, 0.0f, 0.0f, 0.45f * k, 0.15f * k, 0xFF);
 	scope_ellipse(dl, 0.0f, 0.0f, 0.15f * k, 0.45f * k, 0xFF);
+	/* On a scope: the corners of its screen, 10 x 8 cm, as the outputs give
+	 * it at 0.5 V/cm: X the whole ±2.5 V (±1), Y ±2 V (±0.8). Set the scope
+	 * so they sit on the graticule's corners, then size the picture with its
+	 * VARIABLE knobs (docs/hm412, 12-scope-screen-corners). */
+	if (dl->round_r <= 0.0f) {
+		const float cx = 1.0f, cy = 0.8f, leg = 0.12f;
+		for (int i = 0; i < 4; i++) {
+			float sx = i & 1 ? -1.0f : 1.0f, sy = i & 2 ? -1.0f : 1.0f;
+			scope_line(dl, sx * cx, sy * cy, sx * (cx - leg), sy * cy);
+			scope_line(dl, sx * cx, sy * cy, sx * cx, sy * (cy - leg));
+		}
+	}
 }

@@ -40,6 +40,8 @@ scope_scene_digital(&dl, &now, false);
 
 **The test pattern on a tube:** laid out for the scope's ±1 (outer circle 0.95). With a round edge it is scaled to the edge (×1.3) and gets one more circle at 0.98 of it: set the tube's gain until that circle runs round along the phosphor's edge. A deliberate change on the tubes only; `make check` compares without an edge, so it doesn't show there.
 
+**The test pattern on a scope** (no edge) ends with the corners of the HM 412's 10 × 8 cm screen as the outputs give it at 0.5 V/cm: eight short strokes at X ±1 (the whole ±2.5 V), Y ±0.8 (±2 V). Set the scope so they sit on the graticule's corners, then size the picture with its AMPL. centre knobs ([12-scope-screen-corners.svg](../../../docs/hm412/12-scope-screen-corners.svg)). A deliberate change since 2026-12-20: `port-check.js` compares the test pattern without those last eight strokes.
+
 Build all `.c` files with this folder on the include path. For the Pico SDK:
 
 ```cmake

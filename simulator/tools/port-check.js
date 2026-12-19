@@ -126,7 +126,10 @@ NEW.scopeReady.then(() => {
     both(`analog ${d.toISOString()}`, (dl, M) => M.sceneAnalog(dl, d));
   }
   S.h12 = false;
-  both('test', (dl, M) => M.sceneTest(dl));
+  // The test pattern; since 2026-12-20 the C one ends with the scope screen's corners, 8 strokes the JS never had
+  { const a = new OLD.DisplayList(0, 0), b = new NEW.DisplayList(0, 0);
+    OLD.sceneTest(a); NEW.sceneTest(b);
+    compare('test', a.items, b.items.slice(0, Math.max(0, b.items.length - 8))); }
   // Sound: off, idle, driver, tunes with random registers (no noise: its waveform is random on both sides), digis
   audio.on = false; audio.viz = null;
   for (const snd of [true, false]) { S.sound = snd; both(`sound off (sound=${snd})`, (dl, M) => M.sceneSound(dl, .016)); }
