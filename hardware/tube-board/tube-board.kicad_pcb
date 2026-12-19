@@ -22077,7 +22077,7 @@
 				)
 			)
 		)
-		(property "Value" "SMF16A"
+		(property "Value" "SMF15A"
 			(at 0 2.1 90)
 			(layer "F.Fab")
 			(uuid "9b37b34e-1859-4f10-84f9-abec6f02aca5")

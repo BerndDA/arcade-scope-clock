@@ -11294,7 +11294,7 @@
 				)
 			)
 		)
-		(property "Value" "6.8k"
+		(property "Value" "33k"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(uuid "f2bce678-d88a-45f3-ab30-764bf25d8daa")
@@ -20591,7 +20591,7 @@
 				)
 			)
 		)
-		(property "Value" "green"
+		(property "Value" "red"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(uuid "00a7946b-7339-4ba4-b3c6-ca5400821853")
@@ -40203,7 +40203,7 @@
 				)
 			)
 		)
-		(property "Value" "SMF16A"
+		(property "Value" "SMF15A"
 			(at 0 2.1 90)
 			(layer "F.Fab")
 			(uuid "7b1ce4bc-3436-4355-b221-2602edbdd95a")

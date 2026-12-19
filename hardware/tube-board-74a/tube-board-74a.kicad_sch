@@ -4182,7 +4182,7 @@
 		(dnp no)
 		(uuid "f85f2e00-cf60-5e12-b941-8934191643f8")
 		(property "Reference" "D1" (at 76.2 38.1 0) (effects (font (size 1.27 1.27))))
-		(property "Value" "SMF16A" (at 76.2 43.18 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "SMF15A" (at 76.2 43.18 0) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Diode_SMD:D_SOD-123F"
 			(at 76.2 40.64 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
@@ -4192,8 +4192,8 @@
 			(at 76.2 40.64 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C20168837" (at 76.2 40.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "SMF16AQ" (at 76.2 40.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C707471" (at 76.2 40.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "SMF15A" (at 76.2 40.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "76f06870-01ed-591b-a897-db51e26ad31e"))
 		(pin "2" (uuid "ff8f4413-1c7b-547d-90e0-dba2bfc9c4a8"))
 		(instances
@@ -4717,7 +4717,7 @@
 		(dnp no)
 		(uuid "195ecc05-269d-59f1-b7ea-fa441b78bcdb")
 		(property "Reference" "D2" (at 20.32 124.46 0) (effects (font (size 1.27 1.27))))
-		(property "Value" "green" (at 20.32 129.54 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "red" (at 20.32 129.54 0) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "LED_SMD:LED_0603_1608Metric"
 			(at 20.32 127 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
@@ -4728,11 +4728,8 @@
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
 		(property "Sim.Pins" "1=K 2=A" (at 20.32 127 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "LCSC" "C2986011" (at 20.32 127 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "19-21SYGC/S530-E2/4T"
-			(at 20.32 127 0)
-			(effects (font (size 1.27 1.27)) (hide yes))
-		)
+		(property "LCSC" "C2286" (at 20.32 127 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "KT-0603R" (at 20.32 127 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "ef985a2b-8b53-5e77-86f1-0fe35270fedc"))
 		(pin "2" (uuid "ec17c0c7-c8f7-58fb-8c2e-459f00d8f4fd"))
 		(instances
@@ -4759,15 +4756,15 @@
 		(dnp no)
 		(uuid "1b0465ea-c441-5354-9903-e6c1ebba556c")
 		(property "Reference" "R4" (at 37.592 127 90) (effects (font (size 1.27 1.27))))
-		(property "Value" "6.8k" (at 35.56 127 90) (effects (font (size 1.27 1.27))))
+		(property "Value" "33k" (at 35.56 127 90) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 33.782 127 90)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
 		(property "Datasheet" "" (at 35.56 127 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Description" "Resistor" (at 35.56 127 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "LCSC" "C23212" (at 35.56 127 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "0603WAF6801T5E" (at 35.56 127 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C4216" (at 35.56 127 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "0603WAF3302T5E" (at 35.56 127 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "820b27d4-d414-55c0-9d32-bef7dcdd341b"))
 		(pin "2" (uuid "b25701f3-20ef-5e5d-816c-398e33eec7f7"))
 		(instances
@@ -10556,8 +10553,8 @@
 			(at 259.08 350.52 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C3016327" (at 259.08 350.52 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "SCR0603F8K2" (at 259.08 350.52 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C25981" (at 259.08 350.52 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "0603WAF8201T5E" (at 259.08 350.52 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "53bb147b-82bd-583c-85de-6004af5599e5"))
 		(pin "2" (uuid "816ca3c8-a6af-51ee-bbae-e27ca92547b8"))
 		(instances

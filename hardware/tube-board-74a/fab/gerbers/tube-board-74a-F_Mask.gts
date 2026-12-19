@@ -1,12 +1,12 @@
 G04 #@! TF.GenerationSoftware,KiCad,Pcbnew,10.0.8*
-G04 #@! TF.CreationDate,2026-12-18T11:31:58+01:00*
+G04 #@! TF.CreationDate,2026-12-18T17:48:48+01:00*
 G04 #@! TF.ProjectId,tube-board-74a,74756265-2d62-46f6-9172-642d3734612e,rev?*
 G04 #@! TF.SameCoordinates,Original*
 G04 #@! TF.FileFunction,Soldermask,Top*
 G04 #@! TF.FilePolarity,Negative*
 %FSLAX46Y46*%
 G04 Gerber Fmt 4.6, Leading zero omitted, Abs format (unit mm)*
-G04 Created by KiCad (PCBNEW 10.0.8) date 2026-12-18 11:31:58*
+G04 Created by KiCad (PCBNEW 10.0.8) date 2026-12-18 17:48:48*
 %MOMM*%
 %LPD*%
 G01*

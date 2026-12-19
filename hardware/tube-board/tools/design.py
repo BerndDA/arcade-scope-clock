@@ -9,7 +9,7 @@ datasheet and Oscilloscope Clock II's DG7-32 voltages; the circuits are worked o
 THIS BOARD CARRIES UP TO ABOUT 750 V. Treat every net below as lethal until measured.
 
 Power: own USB-C socket, CH224D asks a PD charger for 15 V (Rset 56k, DRV and CFG1-3 tied,
-datasheet 6.3). 5.1k on CC1/CC2 as in WCH's reference. Polyfuse 1.1 A / 33 V, TVS SMF16A.
+datasheet 6.3). 5.1k on CC1/CC2 as in WCH's reference. Polyfuse 1.1 A / 33 V, TVS SMF15A (the SMF16A had no stock at JLC, 2026-12-18; 15 V standoff, 16.7 V breakdown min, clamps at 24.4 V).
 L78L12 makes +12 V for the deflection op-amps.
 J5 (2-pin, 2.54 mm) is the power switch, after the fuse (VPD -> VIN15): a jumper for use
 without the case; in the case, two wires to one pole of the front panel's 2-pole switch (the
@@ -127,7 +127,7 @@ part("J1", "Connector:USB_C_Receptacle_USB2.0_16P", "USB-C (15 V PD)", FP_USBC, 
 R("R1", "5.1k", 22, 44, "CC1", "GND")
 R("R2", "5.1k", 26, 44, "CC2", "GND")
 part("F1", "Device:Polyfuse", "1.1A 33V", FP_FUSE, 24, 10, {"1": "VBUS", "2": "VPD"}, rot=90)
-part("D1", "Device:D_Zener", "SMF16A", FP_SOD123F, 30, 16, {"1": "VPD", "2": "GND"})
+part("D1", "Device:D_Zener", "SMF15A", FP_SOD123F, 30, 16, {"1": "VPD", "2": "GND"})
 # power switch: a jumper, or two wires to one pole of the case's switch
 part("J5", "Connector_Generic:Conn_01x02", "Power switch", FP_HDR2, 42, 10, {"1": "VPD", "2": "VIN15"})
 C("C1", "22uF 25V", 34, 16, "VIN15", fp=FP_C1206)
@@ -342,7 +342,7 @@ JLC = {
 BY_REF = {
     'J1': ('C165948', 'TYPE-C-31-M-12'),
     'F1': ('C21000', 'SMD1812P110TF/33'),
-    'D1': ('C20168837', 'SMF16AQ'),
+    'D1': ('C707471', 'SMF15A'),
     'U1': ('C3975094', 'CH224D'),
     'D2': ('C2986011', '19-21SYGC/S530-E2/4T'),
     'U2': ('C69601', 'L78L12ACUTR'),

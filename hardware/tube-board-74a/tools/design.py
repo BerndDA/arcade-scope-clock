@@ -85,7 +85,7 @@ THIS BOARD CARRIES UP TO ABOUT 760 V, AND 1500 V BETWEEN H750 AND N3. Treat ever
 lethal until measured.
 
 Power: own USB-C socket, CH224D asks a PD charger for 15 V (Rset 56k, DRV and CFG1-3 tied,
-datasheet 6.3). 5.1k on CC1/CC2 as in WCH's reference. Polyfuse 1.1 A / 33 V, TVS SMF16A.
+datasheet 6.3). 5.1k on CC1/CC2 as in WCH's reference. Polyfuse 1.1 A / 33 V, TVS SMF15A (the SMF16A had no stock at JLC, 2026-12-18; 15 V standoff, 16.7 V breakdown min, clamps at 24.4 V).
 L78L12 makes +12 V for the deflection op-amps.
 J5 (2-pin, 2.54 mm) is the power switch, after the fuse (VPD -> VIN15): a jumper for use
 without the case; in the case, two wires to one pole of the front panel's 2-pole switch (the
@@ -266,7 +266,7 @@ part("J1", "Connector:USB_C_Receptacle_USB2.0_16P", "USB-C (15 V PD)", FP_USBC, 
 R("R1", "5.1k", 22, 44, "CC1", "GND")
 R("R2", "5.1k", 26, 44, "CC2", "GND")
 part("F1", "Device:Polyfuse", "1.1A 33V", FP_FUSE, 24, 10, {"1": "VBUS", "2": "VPD"}, rot=90)
-part("D1", "Device:D_Zener", "SMF16A", FP_SOD123F, 30, 16, {"1": "VPD", "2": "GND"})
+part("D1", "Device:D_Zener", "SMF15A", FP_SOD123F, 30, 16, {"1": "VPD", "2": "GND"})
 # power switch: a jumper, or two wires to one pole of the case's switch
 part("J5", "Connector_Generic:Conn_01x02", "Power switch", FP_HDR2, 42, 10, {"1": "VPD", "2": "VIN15"})
 C("C1", "22uF 25V", 34, 16, "VIN15", fp=FP_C1206)
@@ -280,8 +280,8 @@ part("U1", "ScopeClock:CH224D", "CH224D", FP_QFN20, 34, 34, {
 C("C3", "1uF 50V", 20, 32, "VPD")
 C("C4", "1uF 50V", 44, 26, "PD_VDD")
 R("R3", "56k", 44, 40, "PD_CFG", "GND")                     # 15 V
-part("D2", "Device:LED", "green", FP_LED, 8, 50, {"1": "LED_K", "2": "VIN15"})
-R("R4", "6.8k", 14, 50, "LED_K", "GND")
+part("D2", "Device:LED", "red", FP_LED, 8, 50, {"1": "LED_K", "2": "VIN15"})
+R("R4", "33k", 14, 50, "LED_K", "GND")                      # ~0.4 mA: the red KT-0603R is bright
 part("U2", "Regulator_Linear:L78L12_SOT89", "L78L12", FP_SOT89, 26, 52,
      {"3": "VIN15", "2": "GND", "1": "+12V"})
 C("C5", "1uF 50V", 20, 54, "VIN15")
@@ -501,6 +501,7 @@ JLC = {
     ('5.1k', FP_R0603): ('C23186', '0603WAF5101T5E'),
     ('56k', FP_R0603): ('C23206', '0603WAF5602T5E'),
     ('6.8k', FP_R0603): ('C23212', '0603WAF6801T5E'),
+    ('33k', FP_R0603): ('C4216', '0603WAF3302T5E'),
     ('150R', FP_R0603): ('C22808', '0603WAF1500T5E'),
     ('1k', FP_R0603): ('C21190', '0603WAF1001T5E'),
     ('22R', FP_R0603): ('C23345', '0603WAF220JT5E'),
@@ -523,15 +524,15 @@ JLC = {
     ('22uF 25V', FP_C1206): ('C12891', 'CL31A226KAHNNNE'),
     ('10uF 50V', FP_C1206): ('C13585', 'CL31A106KBHNNNE'),
     ('4.7k', FP_R0603): ('C23162', '0603WAF4701T5E'),
-    ('8.2k', FP_R0603): ('C3016327', 'SCR0603F8K2'),
+    ('8.2k', FP_R0603): ('C25981', '0603WAF8201T5E'),     # basic (was C3016327, extended)
     ('91k', FP_R1206): ('C246059', 'RC1206FR-0791KL'),
 }
 BY_REF = {
     'J1': ('C165948', 'TYPE-C-31-M-12'),
     'F1': ('C21000', 'SMD1812P110TF/33'),
-    'D1': ('C20168837', 'SMF16AQ'),
+    'D1': ('C707471', 'SMF15A'),
     'U1': ('C3975094', 'CH224D'),
-    'D2': ('C2986011', '19-21SYGC/S530-E2/4T'),
+    'D2': ('C2286', 'KT-0603R'),     # red: JLC's basic 0603 LED (the green C2986011 is extended)
     'U2': ('C69601', 'L78L12ACUTR'),
     'U3': ('C32078', 'MC34063ADR2G'),
     'Q1': ('C7420354', 'MMBT3906'),

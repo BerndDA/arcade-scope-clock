@@ -3763,7 +3763,7 @@
 		(dnp no)
 		(uuid "e18c5b64-c7ad-5c4a-a988-3bedd4bb9b25")
 		(property "Reference" "D1" (at 76.2 38.1 0) (effects (font (size 1.27 1.27))))
-		(property "Value" "SMF16A" (at 76.2 43.18 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "SMF15A" (at 76.2 43.18 0) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Diode_SMD:D_SOD-123F"
 			(at 76.2 40.64 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
@@ -3773,8 +3773,8 @@
 			(at 76.2 40.64 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C20168837" (at 76.2 40.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "SMF16AQ" (at 76.2 40.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C707471" (at 76.2 40.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "SMF15A" (at 76.2 40.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "45edd482-7b73-5398-b261-46f1086ec09d"))
 		(pin "2" (uuid "b3b84719-5039-57bd-b91d-8bd4ec94c3bd"))
 		(instances
