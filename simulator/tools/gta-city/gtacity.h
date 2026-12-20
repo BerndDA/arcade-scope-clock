@@ -20,6 +20,10 @@ typedef struct gtacity_map_s {
     uint8_t slope[GTACITY_N][GTACITY_N];    /* the surface's slope, GTA's number (0: flat) */
     uint8_t lanes[GTACITY_N][GTACITY_N];    /* a road's traffic: bit 0 up (-y), 1 down, 2 left (-x), 3 right */
     uint8_t over[GTACITY_N][GTACITY_N];     /* an overhead lid (the elevated railway's girders), blocks above the street; 0: none */
+    uint8_t lid[GTACITY_N][GTACITY_N];      /* the surface's texture (its lid, or the lid below it) and its quarter turns */
+    uint8_t turn[GTACITY_N][GTACITY_N];
+    uint8_t lined[GTACITY_N][GTACITY_N];    /* after gtacity_style(): the sides whose texture has a yellow line, the bits as lanes */
+    uint8_t styled;                         /* lined is known */
 } gtacity_map_t;
 
 /* Where the camera is: x, y in blocks (y down, as in the map), its height above the street in blocks,
@@ -39,10 +43,13 @@ typedef struct gtacity_shape_s {
 
 #define GTACITY_MAX 480
 #define GTACITY_WALLS 1         /* flag: the corners of the buildings, roof to street, dim */
-#define GTACITY_MIDDLES 2       /* flag: the roads' middles, dim */
+#define GTACITY_MIDDLES 2       /* flag: the road markings (or without a style, the roads' middles), dim */
 #define GTACITY_HIDDEN 4        /* flag: leave out what the buildings hide */
 
 /* 0, or -1: not a GTA 1 map */
 int gtacity_load(gtacity_map_t *m, const uint8_t *cmp, size_t len);
+/* The style file (8-bit, .GRY) the map is drawn with, for the road markings: 0, or -1 if it isn't one. Without
+   it the roads' middles come from the lanes' directions */
+int gtacity_style(gtacity_map_t *m, const uint8_t *gry, size_t len);
 /* The picture's shapes (at most max) */
 int gtacity_shapes(const gtacity_map_t *m, const gtacity_view_t *v, int flags, gtacity_shape_t *out, int max);

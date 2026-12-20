@@ -69,7 +69,7 @@ function flight() {             // the camera in each frame of one round
 // ---------------------------------------------------------------- the frames
 function frames() {
   const views = flight();
-  const o = execFileSync(HOST, [MAP], { input: views.map(v => `${v.x} ${v.y} ${v.h} ${FOCAL / v.h} ${v.angle} 7\n`).join(''), maxBuffer: 1 << 30 });
+  const o = execFileSync(HOST, [MAP, path.join(OUT, 'cd', 'GTADATA', 'STYLE001.GRY')], { input: views.map(v => `${v.x} ${v.y} ${v.h} ${FOCAL / v.h} ${v.angle} 7\n`).join(''), maxBuffer: 1 << 30 });
   let p = 0;
   return views.map(v => {
     const n = o.readInt32LE(p); p += 4;

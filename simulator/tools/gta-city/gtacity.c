@@ -54,7 +54,7 @@ int gtacity_load(gtacity_map_t *m, const uint8_t *cmp, size_t len)
     for (y = 0; y < GTACITY_N; y++) {
         for (x = 0; x < GTACITY_N; x++) {
             uint32_t at = u32(cmp + 28 + 4 * (y * GTACITY_N + x));
-            int top, z, kind = GTACITY_K_AIR, roof = 0, floor = 0, slope = 0, lanes = 0, over = 0;
+            int top, z, kind = GTACITY_K_AIR, roof = 0, floor = 0, slope = 0, lanes = 0, over = 0, lid = -1, turn = 0;
 
             if (at + 2 > col_size || (top = u16(col + at)) > 5 || at + 2 + 2 * (6 - top) > col_size) {
                 return -1;
@@ -87,15 +87,93 @@ int gtacity_load(gtacity_map_t *m, const uint8_t *cmp, size_t len)
                     slope = type >> 8 & 63;
                     lanes = t == GTACITY_K_ROAD ? type & 15 : 0;
                 }
+                /* its texture: its own lid, or the lid of the block below (a road in level 3 lies on level 4's) */
+                if (kind != GTACITY_K_AIR && lid < 0 && blk[8 * b + 7] != 0) {
+                    lid = blk[8 * b + 7];
+                    turn = type >> 14 & 3;
+                }
             }
             m->kind[y][x] = (uint8_t)(roof ? GTACITY_K_BUILDING : kind);
             m->floor[y][x] = (uint8_t)floor;
             m->slope[y][x] = (uint8_t)slope;
             m->lanes[y][x] = (uint8_t)lanes;
+            m->lid[y][x] = (uint8_t)(lid < 0 ? 0 : lid);
+            m->turn[y][x] = (uint8_t)turn;
             m->over[y][x] = (uint8_t)(roof ? 0 : over);
             m->roof[y][x] = (uint8_t)roof;
         }
     }
+    return 0;
+}
+
+/* The road markings, from the textures: which sides of each lid tile have a yellow line within 6 texels of
+   the side (a row or column at least 3/4 yellow). The style file (version 325): 13 u32 sizes, then side,
+   lid and aux textures (64 x 64, four to a row of 256, one atlas: lid n is tile (side tiles) + n), the
+   animations, the palette (6 bits). The game's lanes alternate a tile with lines and one without: dashes */
+int gtacity_style(gtacity_map_t *m, const uint8_t *gry, size_t len)
+{
+    uint8_t sides[256];
+    uint32_t sz[13];
+    const uint8_t *pal;
+    int i, n, x, y, n_side, n_lid;
+
+    if (len < 52 || u32(gry) != 325) {
+        return -1;
+    }
+    for (i = 0; i < 13; i++) {
+        sz[i] = u32(gry + 4 * i);
+    }
+    if (52 + (size_t)sz[1] + sz[2] + sz[3] + sz[4] + 768 > len) {
+        return -1;
+    }
+    n_side = (int)(sz[1] / 4096);
+    n_lid = (int)(sz[2] / 4096);
+    pal = gry + 52 + sz[1] + sz[2] + sz[3] + sz[4];
+    memset(sides, 0, sizeof sides);
+    for (n = 1; n < 256 && n < n_lid; n++) {
+        const uint8_t *t = gry + 52 + (size_t)((n_side + n) / 4) * 64 * 256 + (size_t)((n_side + n) % 4) * 64;
+        int side, k, j;
+
+        for (side = 0; side < 4; side++) {      /* the texture's left, right, top, bottom: bits 0 to 3 */
+            for (k = 0; k < 6; k++) {
+                int yellow = 0;
+
+                for (j = 0; j < 64; j++) {
+                    int u = side == 0 ? k : side == 1 ? 63 - k : j, v = side == 2 ? k : side == 3 ? 63 - k : j;
+                    const uint8_t *c = pal + 3 * t[v * 256 + u];
+
+                    yellow += c[0] >= 24 && c[1] >= 24 && 3 * c[2] <= c[0];
+                }
+                if (yellow >= 48) {
+                    sides[n] |= (uint8_t)(1 << side);
+                }
+            }
+        }
+    }
+    /* turned as the game turns its lids (gtaview.c): the map's sides up, down, left, right */
+    for (y = 0; y < GTACITY_N; y++) {
+        for (x = 0; x < GTACITY_N; x++) {
+            static const float mid[4][2] = { { 0.5f, 0.0f }, { 0.5f, 1.0f }, { 0.0f, 0.5f }, { 1.0f, 0.5f } };
+            int lined = 0, side;
+
+            for (side = 0; side < 4; side++) {
+                float u = mid[side][0], v = mid[side][1], k;
+                int tex;
+
+                for (i = 0; i < m->turn[y][x]; i++) {
+                    k = u;
+                    u = v;
+                    v = 1.0f - k;
+                }
+                tex = u < 0.01f ? 0 : u > 0.99f ? 1 : v < 0.01f ? 2 : 3;
+                if (sides[m->lid[y][x]] >> tex & 1) {
+                    lined |= 1 << side;
+                }
+            }
+            m->lined[y][x] = (uint8_t)lined;
+        }
+    }
+    m->styled = 1;
     return 0;
 }
 
@@ -306,6 +384,30 @@ static edge_t edge_middle(const gtacity_map_t *m, int xa, int ya, int xb, int yb
     return e;
 }
 
+/* The road markings, dim: between two roads at the same height, where either's texture has a line on that
+   side (gtacity_style) */
+static edge_t edge_marking(const gtacity_map_t *m, int xa, int ya, int xb, int yb)
+{
+    edge_t e = { 0, 0, 0 };
+    int row = ya != yb, a0, a1;
+
+    if (m->kind[ya][xa] != GTACITY_K_ROAD || m->kind[yb][xb] != GTACITY_K_ROAD) {
+        return e;
+    }
+    if (row ? !((m->lined[ya][xa] & 2) || (m->lined[yb][xb] & 1)) : !((m->lined[ya][xa] & 8) || (m->lined[yb][xb] & 4))) {
+        return e;
+    }
+    a0 = surface(m, xa, ya, row ? 0 : 1, row ? 1 : 0);
+    a1 = surface(m, xa, ya, 1, 1);
+    if (a0 != surface(m, xb, yb, 0, 0) || a1 != surface(m, xb, yb, row ? 1 : 0, row ? 0 : 1)) {
+        return e;
+    }
+    e.part = GTACITY_BACK;
+    e.h0 = a0;
+    e.h1 = a1;
+    return e;
+}
+
 /* Runs of edges along a row or column: one stroke as long as the part and the slope stay the same */
 static struct { int part, from, h_from, h_end, dh; } run;
 
@@ -487,11 +589,11 @@ int gtacity_shapes(const gtacity_map_t *m, const gtacity_view_t *v, int flags, g
     vx0 = x0;
     vy0 = y0;
 
-    /* the edges: kerbs, roofs, shores; the railway; the roads' middles */
+    /* the edges: kerbs, roofs, shores; the railway; the road markings */
     edges(m, edge, x0, x1, y0, y1);
     edges(m, edge_over, x0, x1, y0, y1);
     if (flags & GTACITY_MIDDLES) {
-        edges(m, edge_middle, x0, x1, y0, y1);
+        edges(m, m->styled ? edge_marking : edge_middle, x0, x1, y0, y1);
     }
 
     shores();

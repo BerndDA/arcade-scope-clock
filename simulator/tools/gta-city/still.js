@@ -15,12 +15,13 @@ const views = (spots.length ? spots : [[92, 150], [128, 64], [40, 200], [200, 20
 const height = opt('height', 20), scale = opt('scale', 0.1), flags = (args.includes('--nowalls') ? 0 : 1) | (args.includes('--nomiddles') ? 0 : 2) | (args.includes('--nohidden') ? 0 : 4), GAME = args.includes('--game');
 let game = null;
 if (GAME) {   // the style file the map names (its header's byte 4): STYLE00n.GRY beside it
-  const VIEW = path.join(OUT, 'gtaview'), style = path.join(path.dirname(map), `STYLE00${fs.readFileSync(map)[4]}.GRY`);
+  const VIEW = path.join(OUT, 'gtaview'), style = path.join(path.dirname(map), `STYLE00${fs.readFileSync(map)[4]}.GRY`);   // (as STYLE below)
   execFileSync('cc', ['-std=c99', '-O2', '-Wall', '-Wextra', path.join(__dirname, 'gtaview.c'), '-lm', '-o', VIEW]);
   game = execFileSync(VIEW, [map, style, '640', '480', String(240 / 1.36)], { input: views.map(v => `${v.x} ${v.y} ${height} ${scale} 0\n`).join(''), maxBuffer: 1 << 30 });
 }
 
-const o = execFileSync(HOST, [map], { input: views.map(v => `${v.x} ${v.y} ${height} ${scale} 0 ${flags}\n`).join(''), maxBuffer: 1 << 28 });
+const STYLE = path.join(path.dirname(map), `STYLE00${fs.readFileSync(map)[4]}.GRY`);   // the style the map names (its header's byte 4)
+const o = execFileSync(HOST, [map, ...(fs.existsSync(STYLE) ? [STYLE] : [])], { input: views.map(v => `${v.x} ${v.y} ${height} ${scale} 0 ${flags}\n`).join(''), maxBuffer: 1 << 28 });
 let p = 0;
 for (const v of views) {
   const n = o.readInt32LE(p); p += 4;
@@ -36,5 +37,5 @@ for (const v of views) {
     for (let y = 0; y < 480; y++) { g.copy(out, y * 1120 * 3, y * 640 * 3, (y + 1) * 640 * 3); ph.copy(out, (y * 1120 + 640) * 3, y * 480 * 3, (y + 1) * 480 * 3); }
     png(out, 1120, 480, path.join(OUT, name + '-game.png'));
   }
-  console.log(`${name}: ${tot} orbits (roofs, kerbs, shores, railway ${r.counts[2]}, dim corners and road middles ${r.counts[3]}, blank moves ${r.dark}), ${n} strokes, ${tot <= 625 ? '50 Hz with ' + (625 - tot) + ' to spare' : (31250 / tot).toFixed(1) + ' Hz'}`);
+  console.log(`${name}: ${tot} orbits (roofs, kerbs, shores, railway ${r.counts[2]}, dim corners and road markings ${r.counts[3]}, blank moves ${r.dark}), ${n} strokes, ${tot <= 625 ? '50 Hz with ' + (625 - tot) + ' to spare' : (31250 / tot).toFixed(1) + ' Hz'}`);
 }

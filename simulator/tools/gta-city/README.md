@@ -8,7 +8,7 @@ node still.js 60,60 160,205                    # other views: the camera's block
 node still.js MIAMI.CMP 128,128 --scale=0.16   # another city; picture units per block at street level (0.1: about 13 blocks to each side)
 node still.js --height=20 --nowalls --scope    # the camera's height in blocks; without the buildings' corners; for a scope's +-1
 node still.js 60,60 --game                     # the game's own picture beside it (gtaview.c): <name>-game.png
-node still.js --nomiddles --nohidden           # without the roads' middles; with what the buildings hide
+node still.js --nomiddles --nohidden           # without the road markings; with what the buildings hide
 node flyover.js play                           # the flight on the clock, over Wi-Fi: it switches to VIDEO by itself; Ctrl+C ends it (--ip=A if the broadcast doesn't find it, --once)
 node flyover.js film                           # the same as a film, build/gta/flyover.mp4 (--fps=50, --seconds=20)
 node flyover.js side                           # the game's own picture beside it: build/gta/flyover-side.mp4
@@ -35,7 +35,7 @@ Version 331. A header of 28 bytes (u32 version, u8 style, u8 sample, u16, then t
 - **Bridges and ramps:** GTA's slopes, by their number: 1 to 8 rise a level over 2 blocks, 9 to 40 over 8, 41 to 44 in one; each group in quarters that rise up (-y), down (+y), left (-x) and right (+x), and within a quarter from the low end up. Liberty City's western bridge on the avenue at y 150 climbs on two such ramps of 8 blocks (33 to 40, with 4 flat blocks between) to its deck, with railings of building blocks. Heights are in eighths of a block, so the ramps' kerbs join exactly.
 - **Shores:** in the map the banks are steps of whole blocks; the game's textures make them diagonal. The unit edges are chained into lines through their middles, which lie on a step's diagonal, and each line is straightened to within half a block (Douglas-Peucker).
 - **The elevated railway:** its girders are flat blocks with a lid in level 2, over the road; one of them has the type of a road. Flat blocks above the street don't count as surface (else that road was 2 blocks up); their outline is drawn at the lid's height.
-- **The roads' middles:** a dim stroke where lanes the other way meet: up beside down across a column, left beside right across a row, at the road's height. Junctions (more than one way) have none, so the line breaks there as the game's markings do. Along the avenues there was nothing between the kerbs.
+- **Road markings**, dim, from the game's textures (the style file the map names in its header's byte 4, `STYLE00n.GRY`): for each lid tile, the sides with a yellow line within 6 texels of the side (a row or column at least 3/4 yellow: red and green at least 24 of 63, blue at most a third of red). They are turned as the block turns its lid, and a stroke goes between two roads at the same height where either's texture has a line on that side. The game's lanes alternate a tile with lines (Liberty City's 74, 75) and a plain one (80, 1), so its markings are dashes, the middle too; runs of lined tiles give solid lines. Which tiles carry the dash isn't tied to even or odd blocks, so only the textures tell. Without a style file: a solid dim line where lanes the other way meet (the lanes' directions, type bits 0 to 3), broken at junctions. Along the avenues there was nothing between the kerbs.
 - **Walls:** each outer corner of a building gets a dim stroke (`GTACITY_BACK`, a third as bright) from its roof down to what is next to it. The walls themselves are left out.
 - **Hidden lines:** a piece of a stroke is left out where a building stands higher than the line of sight from it to the camera. Looking down, that line climbs to the highest roof (4 blocks) within (4 - h) / (camera - h) of the way, so only a few cells are looked at, in quarter blocks. Each stroke is tested in pieces of a quarter block. The whole flight (6246 frames) takes 0.6 s on the Mac.
 
@@ -43,14 +43,14 @@ Version 331. A header of 28 bytes (u32 version, u8 style, u8 sample, u16, then t
 
 Liberty City at 0.1 picture units per block (about 13 blocks to each side), the camera 20 blocks high, at Giana's 3 times the usual beam time per length:
 
-| View (block) | Orbits | Roofs, kerbs, shores, railway | Dim: corners, road middles | Blank moves | Strokes | Without the corners |
+| View (block) | Orbits | Roofs, kerbs, shores, railway | Dim: corners, road markings | Blank moves | Strokes | Without the corners |
 | --- | --- | --- | --- | --- | --- | --- |
-| 60, 60: offices and streets | **493** | 428 | 49 | 16 | 127 | 468 |
-| 160, 205: blocks around courtyards | **465** | 385 | 65 | 15 | 123 | 423 |
-| 105, 105: river bank | **290** | 256 | 21 | 13 | 103 | 271 |
-| 50, 215: a large block | **338** | 295 | 37 | 6 | 76 | 321 |
+| 60, 60: offices and streets | **541** | 428 | 91 | 22 | 183 | 516 |
+| 160, 205: blocks around courtyards | **521** | 385 | 115 | 21 | 186 | 479 |
+| 105, 105: river bank | **284** | 256 | 15 | 13 | 99 | 265 |
+| 50, 215: a large block | **372** | 295 | 70 | 7 | 126 | 355 |
 
-All within the 625 orbits of 50 Hz, with 130 to 335 to spare for the cars and people. From this high up there's a lot of city in the picture; the flight is lower.
+All within the 625 orbits of 50 Hz, with 85 to 340 to spare for the cars and people. From this high up there's a lot of city in the picture; the flight is lower.
 
 ## The flight
 
@@ -62,6 +62,6 @@ All within the 625 orbits of 50 Hz, with 130 to 335 to spare for the cars and pe
 - **Each frame's beam time** is VICE's (48/16), less in a frame that would need more than 600 orbits. The firmware's own picture code (orbits.js) counts them, as the clock will.
 - **To the clock:** the clock is found as `play.js` finds it (a broadcast of "SVU?"). Each frame goes out as "SVS1" packets 100 ms before it is to be shown (VICE: 40 ms; here there's nothing to steer). "SVU." at the end sends the clock back to its scene. Tested against a stand-in on the Mac: every packet whole, frames 20 ms apart.
 
-**Beside the game** (`side`): [gtaview.c](gtaview.c) draws the same camera as the game would, from its map and the textures of its 8-bit style file (`STYLE001.GRY`, Liberty City's), at the game's 640 × 480 and at the same scale as the clock's picture beside it; a ring marks the clock's round screen. Every block's lid and the sides that face the camera, texture-mapped, with a depth buffer by height. The style file: 13 u32 sizes, then side, lid and aux textures, animations, the palette (6 bits) and the rest. The textures are tiles of 64 × 64, four to a row of 256, and the three kinds are one atlas: the side textures end in the middle of a row, and lid n is tile (side tiles) + n. Not drawn: cars, people, animations, the game's lighting (sides a little darker instead), the lids' flips. Compared with it, the railway and the roads' middles were added to the lines.
+**Beside the game** (`side`): [gtaview.c](gtaview.c) draws the same camera as the game would, from its map and the textures of its 8-bit style file (`STYLE001.GRY`, Liberty City's), at the game's 640 × 480 and at the same scale as the clock's picture beside it; a ring marks the clock's round screen. Every block's lid and the sides that face the camera, texture-mapped, with a depth buffer by height. The style file: 13 u32 sizes, then side, lid and aux textures, animations, the palette (6 bits) and the rest. The textures are tiles of 64 × 64, four to a row of 256, and the three kinds are one atlas: the side textures end in the middle of a row, and lid n is tile (side tiles) + n. Not drawn: cars, people, animations, the game's lighting (sides a little darker instead), the lids' flips. Compared with it, the railway and the road markings were added to the lines.
 
-Result (2026-12-21): 6246 frames; orbits median 240, at most 545, so every frame at 50 Hz with the full beam time; at most 177 strokes (the clock takes 512).
+Result (2026-12-21): 6246 frames; orbits median 247, at most 600: 4 frames with a little less beam time (46/16) to stay at 50 Hz; at most 251 strokes (the clock takes 512).
