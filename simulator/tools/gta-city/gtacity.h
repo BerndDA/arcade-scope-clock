@@ -18,6 +18,8 @@ typedef struct gtacity_map_s {
     uint8_t roof[GTACITY_N][GTACITY_N];     /* the highest building block's top, in blocks above the street; 0: none */
     uint8_t floor[GTACITY_N][GTACITY_N];    /* the surface one drives or walks on, blocks above the street: a bridge's > 0 */
     uint8_t slope[GTACITY_N][GTACITY_N];    /* the surface's slope, GTA's number (0: flat) */
+    uint8_t lanes[GTACITY_N][GTACITY_N];    /* a road's traffic: bit 0 up (-y), 1 down, 2 left (-x), 3 right */
+    uint8_t over[GTACITY_N][GTACITY_N];     /* an overhead lid (the elevated railway's girders), blocks above the street; 0: none */
 } gtacity_map_t;
 
 /* Where the camera is: x, y in blocks (y down, as in the map), its height above the street in blocks,
@@ -37,6 +39,8 @@ typedef struct gtacity_shape_s {
 
 #define GTACITY_MAX 480
 #define GTACITY_WALLS 1         /* flag: the corners of the buildings, roof to street, dim */
+#define GTACITY_MIDDLES 2       /* flag: the roads' middles, dim */
+#define GTACITY_HIDDEN 4        /* flag: leave out what the buildings hide */
 
 /* 0, or -1: not a GTA 1 map */
 int gtacity_load(gtacity_map_t *m, const uint8_t *cmp, size_t len);

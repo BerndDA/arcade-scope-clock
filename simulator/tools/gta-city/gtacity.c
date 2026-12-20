@@ -15,7 +15,7 @@
  * edges where something changes: the outline of each roof at its height, where it meets a lower one or the
  * street; on the ground the kerbs (road beside anything else) and the shores, at the surface's own height:
  * bridges, ramps (GTA's slopes) and the steps between. Each run of the same edge along a row or column of
- * blocks, at the same slope, is one stroke. No hidden lines yet: a roof doesn't hide the street.
+ * blocks, at the same slope, is one stroke. What a building hides behind it is left out (hidden()).
  */
 #include <math.h>
 #include <string.h>
@@ -54,7 +54,7 @@ int gtacity_load(gtacity_map_t *m, const uint8_t *cmp, size_t len)
     for (y = 0; y < GTACITY_N; y++) {
         for (x = 0; x < GTACITY_N; x++) {
             uint32_t at = u32(cmp + 28 + 4 * (y * GTACITY_N + x));
-            int top, z, kind = GTACITY_K_AIR, roof = 0, floor = 0, slope = 0;
+            int top, z, kind = GTACITY_K_AIR, roof = 0, floor = 0, slope = 0, lanes = 0, over = 0;
 
             if (at + 2 > col_size || (top = u16(col + at)) > 5 || at + 2 + 2 * (6 - top) > col_size) {
                 return -1;
@@ -71,17 +71,28 @@ int gtacity_load(gtacity_map_t *m, const uint8_t *cmp, size_t len)
                 if (t == GTACITY_K_BUILDING && z <= 3 && roof == 0) {
                     roof = 4 - z;
                 }
+                /* above the street, a flat block with a lid is something overhead: the elevated railway's
+                   girders, in level 2. Its lid is at the block's top */
+                if ((type & 0x80) && z < 3 && t != GTACITY_K_BUILDING) {
+                    if (over == 0 && kind == GTACITY_K_AIR && blk[8 * b + 7] != 0) {
+                        over = 4 - z;
+                    }
+                    continue;
+                }
                 /* the surface: the highest water, road, pavement or field. In level z its floor is 3 - z blocks
                    above the street (a bridge's deck: level 1), water's (level 4) at the street */
                 if (kind == GTACITY_K_AIR && t >= GTACITY_K_WATER && t <= GTACITY_K_FIELD) {
                     kind = (int)t;
                     floor = z <= 3 ? 3 - z : 0;
                     slope = type >> 8 & 63;
+                    lanes = t == GTACITY_K_ROAD ? type & 15 : 0;
                 }
             }
             m->kind[y][x] = (uint8_t)(roof ? GTACITY_K_BUILDING : kind);
             m->floor[y][x] = (uint8_t)floor;
             m->slope[y][x] = (uint8_t)slope;
+            m->lanes[y][x] = (uint8_t)lanes;
+            m->over[y][x] = (uint8_t)(roof ? 0 : over);
             m->roof[y][x] = (uint8_t)roof;
         }
     }
@@ -134,13 +145,67 @@ static void project(float x, float y, float h, float *u, float *v)
     *v = (dx * sin_a - dy * cos_a) * k;
 }
 
-static void line3(float x1, float y1, float h1, float x2, float y2, float h2, int part)
+static void line3_seen(float x1, float y1, float h1, float x2, float y2, float h2, int part)
 {
     float a, b, c, d;
 
     project(x1, y1, h1, &a, &b);
     project(x2, y2, h2, &c, &d);
     unit_line(a, b, c, d, part);
+}
+
+/* Hidden lines: a point is hidden when a building stands higher than the line of sight from it to the
+   camera, somewhere on the way. Looking down, that way is short: the line climbs from the point's height
+   to the highest roof (4 blocks) within (4 - h) / (camera - h) of the way. Walked in quarter blocks */
+static const gtacity_map_t *map_;
+static int hide;
+
+static int hidden(float x, float y, float h)
+{
+    float dx = view.x - x, dy = view.y - y, rise = view.height - h, t_end, step;
+    int i, n;
+
+    if (rise <= 0.5f || h >= 4.0f) {
+        return 0;
+    }
+    t_end = (4.0f - h) / rise;
+    n = (int)ceilf(sqrtf(dx * dx + dy * dy) * t_end * 4.0f);
+    step = n > 0 ? t_end / (float)n : 0.0f;
+    for (i = 1; i <= n; i++) {
+        float t = step * (float)i, px = x + dx * t, py = y + dy * t;
+        int cx = (int)floorf(px), cy = (int)floorf(py);
+
+        if (cx >= 0 && cy >= 0 && cx < GTACITY_N && cy < GTACITY_N && (float)map_->roof[cy][cx] > h + rise * t + 1e-3f) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* A stroke in the map, as far as it is seen: in pieces of a quarter block, each run of seen ones one stroke */
+static void line3(float x1, float y1, float h1, float x2, float y2, float h2, int part)
+{
+    float len = sqrtf((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1) + (h2 - h1) * (h2 - h1));
+    int n = (int)ceilf(len * 4.0f), i, from = -1;
+
+    if (!hide || n < 1) {
+        line3_seen(x1, y1, h1, x2, y2, h2, part);
+        return;
+    }
+    for (i = 0; i <= n; i++) {
+        float t = ((float)i + 0.5f) / (float)n;
+        int seen = i < n && !hidden(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, h1 + (h2 - h1) * t);
+
+        if (seen && from < 0) {
+            from = i;
+        } else if (!seen && from >= 0) {
+            float a = (float)from / (float)n, b = (float)i / (float)n;
+
+            line3_seen(x1 + (x2 - x1) * a, y1 + (y2 - y1) * a, h1 + (h2 - h1) * a,
+                       x1 + (x2 - x1) * b, y1 + (y2 - y1) * b, h1 + (h2 - h1) * b, part);
+            from = -1;
+        }
+    }
 }
 
 /* ---------------------------------------------------------------- the city */
@@ -201,6 +266,43 @@ static edge_t edge(const gtacity_map_t *m, int xa, int ya, int xb, int yb)
         e.h0 = a0 > b0 ? a0 : b0;
         e.h1 = a1 > b1 ? a1 : b1;
     }
+    return e;
+}
+
+/* The elevated railway: the outline of its girders at their height */
+static edge_t edge_over(const gtacity_map_t *m, int xa, int ya, int xb, int yb)
+{
+    edge_t e = { 0, 0, 0 };
+    int oa = m->over[ya][xa], ob = m->over[yb][xb];
+
+    if (oa != ob) {
+        e.part = GTACITY_FIELD;
+        e.h0 = e.h1 = 8 * (oa > ob ? oa : ob);
+    }
+    return e;
+}
+
+/* A road's middle, dim: where lanes the other way meet (up beside down across a column, left beside right
+   across a row), at the road's height. Junctions, with more than one way, have none */
+static edge_t edge_middle(const gtacity_map_t *m, int xa, int ya, int xb, int yb)
+{
+    edge_t e = { 0, 0, 0 };
+    int la = m->lanes[ya][xa], lb = m->lanes[yb][xb], row = ya != yb, a0, a1;
+
+    if (m->kind[ya][xa] != GTACITY_K_ROAD || m->kind[yb][xb] != GTACITY_K_ROAD) {
+        return e;
+    }
+    if (row ? !((la == 4 && lb == 8) || (la == 8 && lb == 4)) : !((la == 1 && lb == 2) || (la == 2 && lb == 1))) {
+        return e;
+    }
+    a0 = surface(m, xa, ya, row ? 0 : 1, row ? 1 : 0);
+    a1 = surface(m, xa, ya, 1, 1);
+    if (a0 != surface(m, xb, yb, 0, 0) || a1 != surface(m, xb, yb, row ? 1 : 0, row ? 0 : 1)) {
+        return e;
+    }
+    e.part = GTACITY_BACK;
+    e.h0 = a0;
+    e.h1 = a1;
     return e;
 }
 
@@ -327,6 +429,37 @@ static void shores(void)
     }
 }
 
+/* One kind of edge in the view: along the rows (between y - 1 and y), then along the columns */
+static void edges(const gtacity_map_t *m, edge_t (*fn)(const gtacity_map_t *, int, int, int, int), int x0, int x1, int y0, int y1)
+{
+    int x, y;
+
+    for (y = y0; y <= y1; y++) {
+        for (x = x0; x <= x1; x++) {
+            edge_t e = fn(m, x, y - 1, x, y);
+
+            if (e.part == SHORE) {
+                mark(x, y, 0);
+                e.part = 0;
+            }
+            run_add(e, x, y, 1);
+        }
+        run_end(x1 + 1, y, 1);
+    }
+    for (x = x0; x <= x1; x++) {
+        for (y = y0; y <= y1; y++) {
+            edge_t e = fn(m, x - 1, y, x, y);
+
+            if (e.part == SHORE) {
+                mark(x, y, 1);
+                e.part = 0;
+            }
+            run_add(e, y, x, 0);
+        }
+        run_end(y1 + 1, x, 0);
+    }
+}
+
 int gtacity_shapes(const gtacity_map_t *m, const gtacity_view_t *v, int flags, gtacity_shape_t *out, int max)
 {
     int r = (int)ceilf(CUT / v->scale) + 1, x0, x1, y0, y1, x, y;
@@ -337,6 +470,8 @@ int gtacity_shapes(const gtacity_map_t *m, const gtacity_view_t *v, int flags, g
     n_ = 0;
     max_ = max;
     view = *v;
+    map_ = m;
+    hide = (flags & GTACITY_HIDDEN) != 0;
     cos_a = cosf(v->angle);
     sin_a = sinf(v->angle);
     x0 = (int)floorf(v->x) - r;
@@ -352,30 +487,11 @@ int gtacity_shapes(const gtacity_map_t *m, const gtacity_view_t *v, int flags, g
     vx0 = x0;
     vy0 = y0;
 
-    /* edges along the rows (between y - 1 and y), then along the columns */
-    for (y = y0; y <= y1; y++) {
-        for (x = x0; x <= x1; x++) {
-            edge_t e = edge(m, x, y - 1, x, y);
-
-            if (e.part == SHORE) {
-                mark(x, y, 0);
-                e.part = 0;
-            }
-            run_add(e, x, y, 1);
-        }
-        run_end(x1 + 1, y, 1);
-    }
-    for (x = x0; x <= x1; x++) {
-        for (y = y0; y <= y1; y++) {
-            edge_t e = edge(m, x - 1, y, x, y);
-
-            if (e.part == SHORE) {
-                mark(x, y, 1);
-                e.part = 0;
-            }
-            run_add(e, y, x, 0);
-        }
-        run_end(y1 + 1, x, 0);
+    /* the edges: kerbs, roofs, shores; the railway; the roads' middles */
+    edges(m, edge, x0, x1, y0, y1);
+    edges(m, edge_over, x0, x1, y0, y1);
+    if (flags & GTACITY_MIDDLES) {
+        edges(m, edge_middle, x0, x1, y0, y1);
     }
 
     shores();
