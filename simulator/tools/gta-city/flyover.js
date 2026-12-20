@@ -1,8 +1,10 @@
 // A flight over GTA 1's city, drawn by gtacity.c: on the Mac as a film, or on the clock's VIDEO scene.
 //   node flyover.js film [--fps=25] [--seconds=S]   build/gta/flyover.mp4: the phosphor as the clock would show it, and the orbit counts
-//   node flyover.js play [--ip=A] [--once]          to the clock over Wi-Fi, 50 frames a second, round and round until Ctrl+C
-//   ... --hz=40                                     40 frames a second, up to 756 orbits each instead of 600 (no change in the clock: it draws a list as long as it takes)
-//   node flyover.js side [--fps=25] [--seconds=S]   build/gta/flyover-side.mp4: the game's own picture (640 x 480, its textures, gtaview.c) beside the clock's
+//   node flyover.js play [--ip=A] [--once]          to the clock over Wi-Fi, 25 frames a second, round and round until Ctrl+C
+//   ... --hz=50                                     50 frames a second, up to 600 orbits each instead of 1225 (the clock draws a list as long as it takes)
+//   ... --inside                                    the nearer view: the clock's round screen within the game's, not around it
+//   node flyover.js side [--fps=25] [--seconds=S]   build/gta/flyover-side.mp4: the game's own picture (640 x 480, its textures, gtaview.c) beside the clock's,
+//                                                   as far as the round screen reaches
 //   node flyover.js stats                           only the counts
 // The game's map file is yours to bring (build/gta/cd/GTADATA/NYC.CMP); the route is Liberty City's.
 const fs = require('fs'), path = require('path'), { execFileSync, spawn } = require('child_process');
@@ -26,12 +28,17 @@ const ROUTE = [
   [205, 135, 10], [200, 175, 12], [180, 200, 10], [150, 228, 9], [115, 215, 14], [95, 185, 18], [70, 165, 24],
   [45, 150, 11], [25, 120, 10], [15, 80, 13], [12, 45, 12],
 ];
-const FOCAL = 2.0;              // picture units per block at street level, times the height: lower is nearer, and leans more
+// The game's screen (640 x 480) and how near it is: its pixels per block at street level, times the camera's height
+const GW = 640, GH = 480, GAME = 2.0 * GH / 2 / 1.36;
+// The clock's round screen shows the whole of the game's screen, its corners on the tube's edge, and more above and
+// below (--inside: as before, the tube within the game's screen, nearer); FOCAL: picture units per block at street
+// level, times the height
+const RIM = args.includes('--inside') ? TUBE * GH / 2 / 1.36 : Math.hypot(GW / 2, GH / 2), FOCAL = GAME * TUBE / RIM;
 const SPEED = h => 0.4 * h;     // blocks a second: the ground passes at about the same pace at any height
 const TURN = 0.7;               // s: how slowly the picture follows the direction of flight
-// Frames a second (--hz=40: more orbits a frame, at the risk of flicker); the clock draws each list as long as it
+// Frames a second (25 looks good on the tube; --hz=50: smoother, fewer orbits a frame); the clock draws each list as long as it
 // takes, 32 us an orbit, so a frame may take 31250 / FPS orbits, less a margin
-const FPS = +opt('hz', 50), TARGET = Math.floor(31250 / FPS) - 25;
+const FPS = +opt('hz', 25), TARGET = Math.floor(31250 / FPS) - 25;
 
 function at(u) {                // Catmull-Rom through ROUTE, closed; u from 0 to ROUTE.length
   const n = ROUTE.length, i = Math.floor(u), t = u - i, P = k => ROUTE[((i + k) % n + n) % n];
@@ -104,25 +111,31 @@ else if (cmd === 'film') {
     ff.on('exit', () => console.log(`${file}: ${pick.length} frames at ${fps} a second`));
   })();
 } else if (cmd === 'side') {
-  // The game's picture at its resolution, the same camera and scale; the ring marks the clock's round screen
-  const fps = +opt('fps', 25), secs = +opt('seconds', 0), all = frames(), N = 480, GW = 640, GH = 480, HALF = 1.36, PX = N / 2 / HALF;
+  // The game's picture at its resolution, the same camera and scale, as far as the clock's round screen goes (the ring):
+  // what the game's own screen doesn't show is darker
+  const fps = +opt('fps', 25), secs = +opt('seconds', 0), all = frames(), PX = RIM / TUBE;
+  const PW = Math.max(GW, 2 * Math.ceil(RIM + 8)), N = Math.max(GH, 2 * Math.ceil(RIM + 8)), HALF = TUBE * N / 2 / RIM;
   const VIEW = path.join(OUT, 'still', 'gtaview'), STYLE = path.join(OUT, 'cd', 'GTADATA', 'STYLE001.GRY'), file = path.join(OUT, 'flyover-side.mp4');
   execFileSync('cc', ['-std=c99', '-O2', '-Wall', '-Wextra', path.join(__dirname, 'gtaview.c'), '-lm', '-o', VIEW]);
   report(all);
   const pick = Array.from({ length: Math.floor(all.length / FPS * fps) }, (_, k) => all[Math.round(k * FPS / fps) % all.length]).slice(0, secs ? secs * fps : undefined);
-  const game = spawn(VIEW, [MAP, STYLE, String(GW), String(GH), String(PX)], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const game = spawn(VIEW, [MAP, STYLE, String(PW), String(N), String(PX)], { stdio: ['pipe', 'pipe', 'inherit'] });
   game.stdin.end(pick.map(f => `${f.v.x} ${f.v.y} ${f.v.h} ${FOCAL / f.v.h} ${f.v.angle}\n`).join(''));
-  const ring = [];   // the round screen's edge on the game's picture
-  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const r = Math.hypot(x + .5 - GW / 2, y + .5 - GH / 2) / PX; if (Math.abs(r - TUBE) < 0.6 / PX * 1.5) ring.push(3 * (y * GW + x)); }
-  const W = GW + N, ff = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${N}`, '-r', String(fps), '-i', '-', '-pix_fmt', 'yuv420p', '-crf', '18', file], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const ring = [], off = [];   // the round screen's edge on the game's picture, and what lies beyond the game's screen
+  for (let y = 0; y < N; y++) for (let x = 0; x < PW; x++) {
+    const dx = x + .5 - PW / 2, dy = y + .5 - N / 2, r = Math.hypot(dx, dy) / PX;
+    if (Math.abs(r - TUBE) < 0.6 / PX * 1.5) ring.push(3 * (y * PW + x)); else if (Math.abs(dx) > GW / 2 || Math.abs(dy) > GH / 2) off.push(3 * (y * PW + x));
+  }
+  const W = PW + N, ff = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${N}`, '-r', String(fps), '-i', '-', '-pix_fmt', 'yuv420p', '-crf', '18', file], { stdio: ['pipe', 'inherit', 'inherit'] });
   let buf = Buffer.alloc(0), k = 0;
   game.stdout.on('data', async chunk => {
     buf = Buffer.concat([buf, chunk]);
-    while (buf.length >= GW * GH * 3) {
-      const g = buf.subarray(0, GW * GH * 3), out = Buffer.alloc(W * N * 3), ph = phosphor(pick[k++].r, N);
+    while (buf.length >= PW * N * 3) {
+      const g = buf.subarray(0, PW * N * 3), out = Buffer.alloc(W * N * 3), ph = phosphor(pick[k++].r, N, true, HALF);
+      for (const o of off) { g[o] = g[o] * 0.4; g[o + 1] = g[o + 1] * 0.4; g[o + 2] = g[o + 2] * 0.4; }
       for (const o of ring) { g[o] = (g[o] + 3 * 255) >> 2; g[o + 1] = (g[o + 1] + 3 * 255) >> 2; g[o + 2] = (g[o + 2] + 3 * 120) >> 2; }
-      for (let y = 0; y < N; y++) { g.copy(out, y * W * 3, y * GW * 3, (y + 1) * GW * 3); ph.copy(out, (y * W + GW) * 3, y * N * 3, (y + 1) * N * 3); }
-      buf = buf.subarray(GW * GH * 3);
+      for (let y = 0; y < N; y++) { g.copy(out, y * W * 3, y * PW * 3, (y + 1) * PW * 3); ph.copy(out, (y * W + PW) * 3, y * N * 3, (y + 1) * N * 3); }
+      buf = buf.subarray(PW * N * 3);
       if (!ff.stdin.write(out)) { game.stdout.pause(); ff.stdin.once('drain', () => game.stdout.resume()); }
     }
   });
