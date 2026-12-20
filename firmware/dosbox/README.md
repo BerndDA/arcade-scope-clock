@@ -1,11 +1,12 @@
 # DOSBox for GTA 1
 
-[../../dosbox](../../dosbox) is our fork of the DOS emulator DOSBox Staging, as a submodule (branch `scope-clock`, from its release v0.83.1). It is to run GTA 1 (1997, DOS) and send its city to the clock's VIDEO scene as shapes, drawn by the rules in [gtacity.c](../../simulator/tools/gta-city/gtacity.c), as VICE does for Giana Sisters ([#13](https://github.com/BerndDA/arcade-scope-clock/issues/13)). So far it is DOSBox as it comes: this folder builds it and starts the game.
+[../../dosbox](../../dosbox) is our fork of the DOS emulator DOSBox Staging, as a submodule (branch `scope-clock`, from its release v0.83.1). It is to run GTA 1 (1997, DOS) and send its city to the clock's VIDEO scene as shapes, drawn by the rules in [gtacity.c](../../simulator/tools/gta-city/gtacity.c), as VICE does for Giana Sisters ([#13](https://github.com/BerndDA/arcade-scope-clock/issues/13)). This folder builds it and starts the game; while you play, the clock shows the city around you (tested 2026-12-21). The player, cars and people are still to come.
 
 ```
 git submodule update --init dosbox   # once, in the repo's root
 make dosbox                          # build it: build-dosbox/Release/dosbox
-make gta                             # GTA 1: the game's menu, then the game (GTA=... another copy than build/gta)
+make gta                             # GTA 1: the game's menu, then the game (GTA=... another copy than build/gta),
+                                     # its city on the clock, found on the network (CLOCK=<its address> if not)
 ```
 
 **The game** is yours to bring, as for the [stills](../../simulator/tools/gta-city/README.md): `build/gta/cd` the CD's files (`GTA.BAT`, `GTADOS`, `GTADATA`), `build/gta/iso/GTA1.iso` the CD itself. It is drive C:, the CD drive D:. `GTA.BAT` starts the game's own menu (`K.EXE`): sound, controls, language, and the version to play (8-bit `GTA8.EXE` or 24-bit `GTA24.EXE`), which it writes to `DINO.BAT` and runs. Settings it saves land in `build/gta/cd/GTADOS`. **The CD's audio tracks:** the game plays its radio stations from them, and it starts a game only on a CD with as many tracks as its own: else "The Grand Theft Auto CD is not present. Only joining network games is possible". The European PC CD ([MusicBrainz](https://musicbrainz.org/release/78c931fa-fa58-4e4c-9248-fa00a4d0465f)) has 11: the data track, the seven stations, the Fergus Buckner show, police radio and city ambience. The ISO is only a copy of the data track, so `make gta` writes a cue sheet next to it, `GTA1.cue`: the ISO as track 1 and 10 silent tracks of the original lengths (`track02.flac` to `track11.flac`, ffmpeg). So the radio is silent; the effects play. With 20 silent tracks the game said the CD wasn't there: it reads the CD's table of contents when it starts (MSCDEX: audio disc info, then each track's), plays from it in its menu, and refuses the game later without asking the CD again. The tracks' start positions needn't match (the ISO, 99 MB, is larger than the original data track, 87 MB).
@@ -48,4 +49,14 @@ The zoom is in the rectangle's width: 8.1 blocks across a 320-pixel screen while
 
 Two things that look like the player but aren't: an object that takes the same route every game at 2.2 blocks/s, up onto the elevated railway (`0x9064d8`, block << 22, and floats at `0x3d95ec`), is the train; a box at `0x3d9604` changes between objects from one frame to the next, a slot the game works in.
 
-`make gta` reads the rectangle 25 times a second (DOSBox: [src/scopeclock/gta.cpp](../../dosbox/src/scopeclock/gta.cpp), switched on by `DOSBOX_SCOPE_GTA`) and writes it to DOSBox's log once a second. It is only taken when the screen's size in it is the video mode's: back in the game's menu (VESA 640 × 480) the last game's view stays in memory. Played in 640 × 480, the menu would pass too.
+`make gta` reads the rectangle 25 times a second. It is only taken when the screen's size in it is the video mode's: back in the game's menu (VESA 640 × 480) the last game's view stays in memory. Played in 640 × 480, the menu would pass too.
+
+## The city on the clock
+
+DOSBox's part is in [src/scopeclock](../../dosbox/src/scopeclock), switched on by `DOSBOX_SCOPE_GTA` (the game's `GTADATA` folder on the Mac, which `make gta` sets):
+
+- **[gta.cpp](../../dosbox/src/scopeclock/gta.cpp):** the view from the game's memory, 25 times a second of emulated time; a thread of its own draws the city from it with gtacity.c and sends it. As in the [flyover](../../simulator/tools/gta-city/README.md): the clock's round screen shows the whole of the game's screen, the rectangle's corners on the tube's edge, so the picture zooms out with the game at speed; the camera's height for the walls' perspective follows the width as for the flyover's 640-pixel screen (`2.0 * 480 / 2 / 1.36` pixels per block at street level, times the height). Beam time 48/16 per length, as VICE sends it; each frame is shown 60 ms after it was made. The map is the `.CMP` the game opens (DOSBox notes it in `DOS_OpenFile`), with the style its header names; Liberty City until one is opened. Every 10 s it writes the view and the number of shapes to DOSBox's log.
+- **[clock_link.cpp](../../dosbox/src/scopeclock/clock_link.cpp):** to the clock's VIDEO scene as VICE's `scopevideo.c` does: "SVU?" by broadcast (or to `DOSBOX_SCOPE_CLOCK`, `make gta CLOCK=...`), "SVS1" packets of up to 144 shapes, "SVU." when DOSBox quits. Not on Windows yet.
+- **gtacity.c, .h:** a copy of the simulator's ([simulator/tools/gta-city](../../simulator/tools/gta-city)); `make dosbox` stops when they differ. After a change there, copy them over and commit the copy in the fork.
+
+Zoomed in as the game is (8 to 15 blocks across), a frame has only some 30 to 60 shapes; the game's opening zoom (29 blocks) about 260.
