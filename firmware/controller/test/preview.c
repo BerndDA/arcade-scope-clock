@@ -11,12 +11,14 @@
 #include "calib.h"
 #include "menu.h"
 #include "settings.h"
+#include "sid_bus.h"
 #include "strokes.h"
 #include "timesync.h"
 
 struct settings settings = {.scene = 1, .drift = true};
 
 const char *timesync_state(void) { return "CONNECTED"; }
+void sid_bus_speaker(bool on) { (void)on; }
 
 static struct scope_dl dl;
 

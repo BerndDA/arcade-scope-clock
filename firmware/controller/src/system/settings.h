@@ -2,7 +2,7 @@
  * Settings in one flash sector (4 KB, below BTstack's), with a checksum: the
  * Wi-Fi network, the time zone, the scene at start, the digital face's 12
  * hours, the burn-in drift, the screen (the round tube or a scope), the
- * web radio's station, the SID chip (or AUTO) and the circle generator's
+ * web radio's station, the SID chip (or AUTO), the speaker on or off and the circle generator's
  * calibration (@cal). Writing pauses the output for
  * about 50 ms (flash_safe_execute, see beam.c): the flash can't be read
  * while it is written.
@@ -38,6 +38,8 @@ struct settings {
 	int8_t cal_settle; /* dark steps after a change of the DACs or the mux, from the default (4 = 2 us) */
 	/* version 9 */
 	int16_t cal_size;  /* every shape's size against the positions, in 0.1 % (0: as drawn) */
+	/* version 10 */
+	bool speaker_off;  /* the SID board's speaker shut down (AMP_EN low); the line out plays on */
 };
 
 extern struct settings settings;

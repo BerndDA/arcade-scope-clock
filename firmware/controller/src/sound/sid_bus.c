@@ -85,6 +85,7 @@ static void __not_in_flash_func(write_reg)(uint8_t reg, uint8_t val)
 #define CTL_RES_N  (1u << 13)
 
 static uint16_t ctl;
+static volatile bool amp_off;   /* the menu's SPEAKER OFF: AMP_EN stays low */
 
 static void __not_in_flash_func(shift_out)(uint16_t word)
 {
@@ -195,7 +196,7 @@ static bool __not_in_flash_func(kick_up)(uint alarm_num)
 			continue;
 		}
 #ifndef SID_BUS_PARALLEL
-		ctl |= CTL_AMP_EN;   /* goes out with the next write */
+		if (!amp_off) ctl |= CTL_AMP_EN;   /* goes out with the next write */
 #endif
 		if (image_dac) {
 			write_reg(SID_BUS_CMD | 0x1F, 0xFC);
@@ -416,7 +417,7 @@ void sid_bus_init(void)
 #ifndef SID_KICK
 	/* 4. The amplifier 10 ms later, against the pop. With the SIDKick: after its restart */
 	sleep_ms(10);
-	ctl |= CTL_AMP_EN;
+	if (!amp_off) ctl |= CTL_AMP_EN;
 	shift_out(ctl);
 #endif
 #endif
@@ -428,6 +429,26 @@ void sid_bus_init(void)
 	 * starting right now. In the SID mode it ignores the command */
 	uint32_t irq = save_and_disable_interrupts();
 	restart();
+	restore_interrupts(irq);
+#endif
+}
+
+void sid_bus_speaker(bool on)
+{
+#ifdef SID_BUS_PARALLEL
+	(void)on;
+#else
+	uint32_t irq = save_and_disable_interrupts();   /* the alarm also sends ctl */
+	amp_off = !on;
+	if (!on) {
+		ctl &= (uint16_t)~CTL_AMP_EN;
+		if (alarm >= 0) shift_out(ctl);   /* at once (once sid_bus_init has run): no CS#, so the SID takes nothing */
+	}
+#ifdef SID_KICK
+	else if (kick == UP) ctl |= CTL_AMP_EN;
+#else
+	else if (ctl & CTL_RES_N) ctl |= CTL_AMP_EN;   /* not before the start-up has set it */
+#endif
 	restore_interrupts(irq);
 #endif
 }
