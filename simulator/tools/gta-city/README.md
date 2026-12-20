@@ -1,0 +1,63 @@
+# GTA 1's city as lines
+
+Grand Theft Auto (1997) drawn like a vector arcade game, the way [Giana Sisters](../orbit-game/README.md) is: the city's roofs, kerbs and shores as strokes for the circle generator. So far the map only, from the game's own map file: stills, and a flight over Liberty City that plays on the clock. No game is running yet. The game itself is to run in a patched DOSBox that reads the camera and the cars from its memory, as VICE does for Giana, and sends the same shape packets ("SVS1", [video.h](../../../firmware/controller/src/scenes/video.h)), so the firmware wouldn't change ([#13](https://github.com/BerndDA/arcade-scope-clock/issues/13)).
+
+```
+node still.js                                  # four views of Liberty City (NYC.CMP): build/gta/still/nyc-<x>-<y>-<scale>.png, with the orbit counts
+node still.js 60,60 160,205                    # other views: the camera's block, x,y (y down, as on the game's printed map)
+node still.js MIAMI.CMP 128,128 --scale=0.16   # another city; picture units per block at street level (0.1: about 13 blocks to each side)
+node still.js --height=20 --nowalls --scope    # the camera's height in blocks; without the buildings' corners; for a scope's +-1
+node flyover.js play                           # the flight on the clock, over Wi-Fi: it switches to VIDEO by itself; Ctrl+C ends it (--ip=A if the broadcast doesn't find it, --once)
+node flyover.js film                           # the same as a film, build/gta/flyover.mp4 (--fps=50, --seconds=20)
+node flyover.js side                           # the game's own picture beside it: build/gta/flyover-side.mp4
+node flyover.js stats                          # only the counts
+```
+
+**The game** is yours to bring: here the CD re-release (archive.org, `gta1_cd`), unpacked into `build/gta/cd` (out of git, like the Giana disk image). It has the DOS version (`GTADOS/GTA8.EXE`, DOS/4GW) and the three cities in `GTADATA/`: `NYC.CMP`, `MIAMI.CMP`, `SANB.CMP`. Rockstar gave the game away in 2004, but that was a statement on their site, not a written licence: the game's files don't go into the repo.
+
+## The map file (.CMP)
+
+Version 331. A header of 28 bytes (u32 version, u8 style, u8 sample, u16, then the sizes of the routes, objects, columns, blocks and navigation data), then a u32 offset into the column data for each of the 256 × 256 columns, `[y][x]`, then the columns, the blocks, the objects, the routes, the navigation data, and 108 bytes more. The sizes add up to the file's length in all three cities.
+
+- **A column:** u16, the empty levels at its top (0 to 5), then a u16 block number for each level below, from the top. Level 0 is the highest and level 5 the lowest, which is almost always empty. The street's surface is the lid of the level-4 block, so a car drives in level 3, and a building block in level z has its top 4 - z blocks above the street.
+- **A block** (8 bytes): u16 type (bits 4 to 6: 0 air, 1 water, 2 road, 3 pavement, 4 field, 5 building; bit 7 flat; bits 8 to 13 the slope), u8 more bits (traffic lights, railway, flips), then the textures of its left, right, top and bottom sides and its lid (0: none).
+- **Checked** against the game's printed map (`maps.pdf` on the CD): drawn by type, the park with its lake and both rivers of Liberty City are where they are there, the same way round.
+
+## How it is drawn
+
+[gtacity.c](gtacity.c) is plain C with no platform code, so that the same file can go into DOSBox, as [scopegame.c](../../../vice/vice/src/video/scopegame.c) went into VICE. [gtacity_host.c](gtacity_host.c) runs it on the Mac. [still.js](still.js) turns its strokes into orbits with the firmware's own picture code (the WebAssembly, through [../orbit-game/orbits.js](../orbit-game/orbits.js), the same code as for Giana) and draws the tube's phosphor.
+
+- **Each column** gives its roof (the top of its highest building block, in blocks above the street) and its surface: the highest water, road, pavement or field, the level it is in and its slope. In level z its floor is 3 - z blocks above the street: a bridge's deck is in level 1, 2 blocks up; water (level 4) counts as the street's height.
+- **The camera** looks straight down from its height, so a point h blocks above the street is drawn height / (height - h) times as far from the middle. That is how GTA leans its buildings outward. At height 20, a roof 4 blocks up is drawn 1.25 times as far out. The camera may also turn (GTA's doesn't): the view's angle is the direction at the top of the picture.
+- **Edges, not areas:** a stroke goes where something changes. Roofs get their outline at their own height, where they meet a lower roof or the street. On the ground there are the kerbs (road beside anything else), steps between surfaces, and the shores, all at the surface's own height. Each run of the same edge along a row or column of blocks, at the same slope, is one stroke.
+- **Bridges and ramps:** GTA's slopes, by their number: 1 to 8 rise a level over 2 blocks, 9 to 40 over 8, 41 to 44 in one; each group in quarters that rise up (-y), down (+y), left (-x) and right (+x), and within a quarter from the low end up. Liberty City's western bridge on the avenue at y 150 climbs on two such ramps of 8 blocks (33 to 40, with 4 flat blocks between) to its deck, with railings of building blocks. Heights are in eighths of a block, so the ramps' kerbs join exactly.
+- **Shores:** in the map the banks are steps of whole blocks; the game's textures make them diagonal. The unit edges are chained into lines through their middles, which lie on a step's diagonal, and each line is straightened to within half a block (Douglas-Peucker).
+- **Walls:** each outer corner of a building gets a dim stroke (`GTACITY_BACK`, a third as bright) from its roof down to what is next to it. The walls themselves are left out.
+- **No hidden lines yet:** a roof doesn't hide the street behind it (#13).
+
+## Result (2026-12-21)
+
+Liberty City at 0.1 picture units per block (about 13 blocks to each side), the camera 20 blocks high, at Giana's 3 times the usual beam time per length:
+
+| View (block) | Orbits | Roofs, kerbs, shores | Corners | Blank moves | Strokes | Without the corners |
+| --- | --- | --- | --- | --- | --- | --- |
+| 60, 60: offices and streets | **434** | 397 | 23 | 14 | 91 | 407 |
+| 160, 205: blocks around courtyards | **402** | 351 | 39 | 12 | 100 | 360 |
+| 105, 105: river bank | **266** | 235 | 18 | 13 | 82 | 244 |
+| 50, 215: a large block | **300** | 281 | 14 | 5 | 49 | 282 |
+
+All within the 625 orbits of 50 Hz, with 190 to 360 to spare for the cars and people.
+
+## The flight
+
+[flyover.js](flyover.js): a camera on a closed path through 18 points over Liberty City, 125 s a round. It goes low (9 to 10 blocks up) over the busiest blocks, those with the most roof edges: downtown in the north-west, the east side, the south. It climbs to 21 and 24 blocks over the rivers and crosses the western bridge at 11. Along an avenue a low flight saw only its two kerbs, so the path avoids them.
+
+- **A real camera:** picture units per block = 2 / height, so flying lower brings the ground nearer and makes the buildings lean more, both at once.
+- **Speed:** 0.4 × the height in blocks a second, so the ground crosses the screen at the same 0.8 picture units a second at any height. Positions come from the distance along the path (Catmull-Rom), interpolated: looked up in steps, the camera stuttered.
+- **Turning:** the top of the picture is where it flies, following the path with a lag of 0.7 s: at most 35° a second.
+- **Each frame's beam time** is VICE's (48/16), less in a frame that would need more than 600 orbits. The firmware's own picture code (orbits.js) counts them, as the clock will.
+- **To the clock:** the clock is found as `play.js` finds it (a broadcast of "SVU?"). Each frame goes out as "SVS1" packets 100 ms before it is to be shown (VICE: 40 ms; here there's nothing to steer). "SVU." at the end sends the clock back to its scene. Tested against a stand-in on the Mac: every packet whole, frames 20 ms apart.
+
+**Beside the game** (`side`): [gtaview.c](gtaview.c) draws the same camera as the game would, from its map and the textures of its 8-bit style file (`STYLE001.GRY`, Liberty City's), at the game's 640 × 480 and at the same scale as the clock's picture beside it; a ring marks the clock's round screen. Every block's lid and the sides that face the camera, texture-mapped, with a depth buffer by height. The style file: 13 u32 sizes, then side, lid and aux textures, animations, the palette (6 bits) and the rest. The textures are tiles of 64 × 64, four to a row of 256, and the three kinds are one atlas: the side textures end in the middle of a row, and lid n is tile (side tiles) + n. Not drawn: cars, people, animations, the game's lighting (sides a little darker instead), the lids' flips. Beside the game, the lines leave out the road markings, the elevated railway (flat blocks) and, on the wide avenues, some kerbs.
+
+Result (2026-12-21): 6246 frames; orbits median 210, at most 489, so every frame at 50 Hz with the full beam time; at most 140 strokes (the clock takes 512).

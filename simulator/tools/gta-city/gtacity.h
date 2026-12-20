@@ -1,0 +1,44 @@
+/*
+ * GTA 1's city as lines for the clock: the map from a .CMP file, seen from a camera, as strokes in the
+ * clock's picture units (0, 0 the middle, the round screen's radius 1.3). Plain C, no platform code: the
+ * same file is to go into the patched DOSBox that sends the shapes, as scopegame.c went into VICE.
+ */
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+#define GTACITY_N 256           /* blocks a side */
+
+/* What each block column is, from the map file */
+enum { GTACITY_K_AIR, GTACITY_K_WATER, GTACITY_K_ROAD, GTACITY_K_PAVEMENT, GTACITY_K_FIELD, GTACITY_K_BUILDING };
+
+typedef struct gtacity_map_s {
+    uint8_t kind[GTACITY_N][GTACITY_N];     /* [y][x]: what is at street level (or under a roof) */
+    uint8_t roof[GTACITY_N][GTACITY_N];     /* the highest building block's top, in blocks above the street; 0: none */
+    uint8_t floor[GTACITY_N][GTACITY_N];    /* the surface one drives or walks on, blocks above the street: a bridge's > 0 */
+    uint8_t slope[GTACITY_N][GTACITY_N];    /* the surface's slope, GTA's number (0: flat) */
+} gtacity_map_t;
+
+/* Where the camera is: x, y in blocks (y down, as in the map), its height above the street in blocks,
+   picture units per block at street level, and where it looks: the direction at the top of the picture,
+   in radians clockwise from the map's top (0: as the map) */
+typedef struct gtacity_view_s {
+    float x, y, height, scale, angle;
+} gtacity_view_t;
+
+/* The same layout as VICE's scopegame_shape_t, so the tools read both alike */
+enum { GTACITY_LINE = 0, GTACITY_ELLIPSE = 1 };
+enum { GTACITY_HERO = 0, GTACITY_OTHERS = 1, GTACITY_FIELD = 2, GTACITY_BACK = 3 };
+typedef struct gtacity_shape_s {
+    uint8_t kind, mask, part;
+    float v[4];
+} gtacity_shape_t;
+
+#define GTACITY_MAX 480
+#define GTACITY_WALLS 1         /* flag: the corners of the buildings, roof to street, dim */
+
+/* 0, or -1: not a GTA 1 map */
+int gtacity_load(gtacity_map_t *m, const uint8_t *cmp, size_t len);
+/* The picture's shapes (at most max) */
+int gtacity_shapes(const gtacity_map_t *m, const gtacity_view_t *v, int flags, gtacity_shape_t *out, int max);
