@@ -59,38 +59,44 @@ int gtacity_load(gtacity_map_t *m, const uint8_t *cmp, size_t len)
             if (at + 2 > col_size || (top = u16(col + at)) > 5 || at + 2 + 2 * (6 - top) > col_size) {
                 return -1;
             }
+            unsigned types[7] = { 0 }, lids[7] = { 0 };
+
             for (z = top; z < 6; z++) {
                 unsigned b = u16(col + at + 2 + 2 * (z - top));
-                unsigned type, t;
 
                 if (8 * b + 8 > blk_size) {
                     return -1;
                 }
-                type = u16(blk + 8 * b);
-                t = type >> 4 & 7;
+                types[z] = u16(blk + 8 * b);
+                lids[z] = blk[8 * b + 7];
+            }
+            for (z = top; z < 6; z++) {
+                unsigned type = types[z], t = type >> 4 & 7;
+
                 if (t == GTACITY_K_BUILDING && z <= 3 && roof == 0) {
                     roof = 4 - z;
                 }
                 /* above the street, a flat block with a lid is something overhead: the elevated railway's
                    girders, in level 2. Its lid is at the block's top */
                 if ((type & 0x80) && z < 3 && t != GTACITY_K_BUILDING) {
-                    if (over == 0 && kind == GTACITY_K_AIR && blk[8 * b + 7] != 0) {
+                    if (over == 0 && kind == GTACITY_K_AIR && lids[z] != 0) {
                         over = 4 - z;
                     }
                     continue;
                 }
-                /* the surface: the highest water, road, pavement or field. In level z its floor is 3 - z blocks
-                   above the street (a bridge's deck: level 1), water's (level 4) at the street */
-                if (kind == GTACITY_K_AIR && t >= GTACITY_K_WATER && t <= GTACITY_K_FIELD) {
+                /* the surface: the highest water, road, pavement or field that is seen: with a lid of its own or
+                   on the block below (a road in level 3 lies on level 4's, water in level 4 on level 5's). Without
+                   one it is a way nobody sees (over the water, roads in level 2). In level z its floor is 3 - z
+                   blocks above the street (a bridge's deck: level 1), water's at the street */
+                if (kind == GTACITY_K_AIR && t >= GTACITY_K_WATER && t <= GTACITY_K_FIELD && (lids[z] || lids[z + 1])) {
+                    int under = lids[z] ? z : z + 1;
+
                     kind = (int)t;
                     floor = z <= 3 ? 3 - z : 0;
                     slope = type >> 8 & 63;
                     lanes = t == GTACITY_K_ROAD ? type & 15 : 0;
-                }
-                /* its texture: its own lid, or the lid of the block below (a road in level 3 lies on level 4's) */
-                if (kind != GTACITY_K_AIR && lid < 0 && blk[8 * b + 7] != 0) {
-                    lid = blk[8 * b + 7];
-                    turn = type >> 14 & 3;
+                    lid = (int)lids[under];
+                    turn = types[under] >> 14 & 3;
                 }
             }
             m->kind[y][x] = (uint8_t)(roof ? GTACITY_K_BUILDING : kind);
@@ -233,7 +239,7 @@ static void line3_seen(float x1, float y1, float h1, float x2, float y2, float h
 }
 
 /* Hidden lines: a point is hidden when a building stands higher than the line of sight from it to the
-   camera, somewhere on the way. Looking down, that way is short: the line climbs from the point's height
+   camera, somewhere on the way (or a raised surface: a bridge's deck, a ramp). Looking down, that way is short: the line climbs from the point's height
    to the highest roof (4 blocks) within (4 - h) / (camera - h) of the way. Walked in quarter blocks */
 static const gtacity_map_t *map_;
 static int hide;
@@ -253,7 +259,7 @@ static int hidden(float x, float y, float h)
         float t = step * (float)i, px = x + dx * t, py = y + dy * t;
         int cx = (int)floorf(px), cy = (int)floorf(py);
 
-        if (cx >= 0 && cy >= 0 && cx < GTACITY_N && cy < GTACITY_N && (float)map_->roof[cy][cx] > h + rise * t + 1e-3f) {
+        if (cx >= 0 && cy >= 0 && cx < GTACITY_N && cy < GTACITY_N && (float)(map_->roof[cy][cx] > map_->floor[cy][cx] ? map_->roof[cy][cx] : map_->floor[cy][cx]) > h + rise * t + 1e-3f) {
             return 1;
         }
     }
@@ -531,6 +537,63 @@ static void shores(void)
     }
 }
 
+/* ---------------------------------------------------------------- the water
+   Waves as marks like a "~", two half ellipses (the clock's own), dim: one on each 2 x 2 blocks, put
+   somewhere in them by a hash, where all of it lies on open water at the street's height. Each drifts with
+   the current (a quarter block a second, to the map's lower right) and in WAVE_LIFE seconds grows from
+   nothing and shrinks back, at its own phase, so none appears or goes at once */
+#define WAVE_GRID 2
+#define WAVE_LIFE 4.0f
+#define WAVE_HALF 0.35f         /* a mark's half width, blocks, at its largest */
+
+static uint32_t hash(uint32_t a, uint32_t b)
+{
+    uint32_t h = a * 0x9e3779b1u ^ (b + 0x7f4a7c15u) * 0x85ebca77u;
+
+    h ^= h >> 15;
+    h *= 0x2c1b3c6du;
+    h ^= h >> 12;
+    return h;
+}
+
+static int open_water(const gtacity_map_t *m, float x, float y)
+{
+    int cx = (int)floorf(x), cy = (int)floorf(y);
+
+    return cx >= 0 && cy >= 0 && cx < GTACITY_N && cy < GTACITY_N && m->kind[cy][cx] == GTACITY_K_WATER
+        && m->roof[cy][cx] == 0 && m->over[cy][cx] == 0;
+}
+
+static void waves(const gtacity_map_t *m, int x0, int x1, int y0, int y1)
+{
+    int i, j;
+
+    for (j = y0 - y0 % WAVE_GRID; j <= y1; j += WAVE_GRID) {
+        for (i = x0 - x0 % WAVE_GRID; i <= x1; i += WAVE_GRID) {
+            uint32_t h = hash((uint32_t)i, (uint32_t)j);
+            float life = view.t / WAVE_LIFE + (float)(h & 1023) / 1024.0f, age = life - floorf(life);
+            float drift = 0.25f * WAVE_LIFE * (age - 0.5f) * 0.7071f;
+            float x = (float)i + 0.5f + (float)(h >> 10 & 255) / 255.0f + drift;
+            float y = (float)j + 0.5f + (float)(h >> 18 & 255) / 255.0f + drift;
+            float size = sinf(3.14159265f * age), u, v, rx, ry;
+
+            if (!open_water(m, x - WAVE_HALF, y) || !open_water(m, x + WAVE_HALF, y) || !open_water(m, x, y)
+                || (hide && hidden(x, y, 0.0f))) {
+                continue;
+            }
+            project(x, y, 0.0f, &u, &v);
+            rx = 0.5f * WAVE_HALF * view.scale * size;
+            ry = 0.12f * view.scale * size;
+            if (rx < 1e-4f || u * u + v * v > (CUT - 4.0f * rx) * (CUT - 4.0f * rx)) {
+                continue;
+            }
+            /* the octants from the leftmost, clockwise: 0 to 3 the upper half */
+            add(GTACITY_ELLIPSE, 0x0f, GTACITY_BACK, u - rx, v, rx, ry);
+            add(GTACITY_ELLIPSE, 0xf0, GTACITY_BACK, u + rx, v, rx, ry);
+        }
+    }
+}
+
 /* One kind of edge in the view: along the rows (between y - 1 and y), then along the columns */
 static void edges(const gtacity_map_t *m, edge_t (*fn)(const gtacity_map_t *, int, int, int, int), int x0, int x1, int y0, int y1)
 {
@@ -597,6 +660,9 @@ int gtacity_shapes(const gtacity_map_t *m, const gtacity_view_t *v, int flags, g
     }
 
     shores();
+    if (flags & GTACITY_WATER) {
+        waves(m, x0, x1, y0, y1);
+    }
 
     /* the buildings' outer corners, from the roof down to what is next to it */
     if (flags & GTACITY_WALLS) {

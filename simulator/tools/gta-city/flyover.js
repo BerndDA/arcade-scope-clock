@@ -1,6 +1,7 @@
 // A flight over GTA 1's city, drawn by gtacity.c: on the Mac as a film, or on the clock's VIDEO scene.
 //   node flyover.js film [--fps=25] [--seconds=S]   build/gta/flyover.mp4: the phosphor as the clock would show it, and the orbit counts
 //   node flyover.js play [--ip=A] [--once]          to the clock over Wi-Fi, 50 frames a second, round and round until Ctrl+C
+//   ... --hz=40                                     40 frames a second, up to 756 orbits each instead of 600 (no change in the clock: it draws a list as long as it takes)
 //   node flyover.js side [--fps=25] [--seconds=S]   build/gta/flyover-side.mp4: the game's own picture (640 x 480, its textures, gtaview.c) beside the clock's
 //   node flyover.js stats                           only the counts
 // The game's map file is yours to bring (build/gta/cd/GTADATA/NYC.CMP); the route is Liberty City's.
@@ -28,7 +29,9 @@ const ROUTE = [
 const FOCAL = 2.0;              // picture units per block at street level, times the height: lower is nearer, and leans more
 const SPEED = h => 0.4 * h;     // blocks a second: the ground passes at about the same pace at any height
 const TURN = 0.7;               // s: how slowly the picture follows the direction of flight
-const FPS = 50, TARGET = 600;   // orbits a frame at most: 625 is 50 Hz
+// Frames a second (--hz=40: more orbits a frame, at the risk of flicker); the clock draws each list as long as it
+// takes, 32 us an orbit, so a frame may take 31250 / FPS orbits, less a margin
+const FPS = +opt('hz', 50), TARGET = Math.floor(31250 / FPS) - 25;
 
 function at(u) {                // Catmull-Rom through ROUTE, closed; u from 0 to ROUTE.length
   const n = ROUTE.length, i = Math.floor(u), t = u - i, P = k => ROUTE[((i + k) % n + n) % n];
@@ -69,7 +72,9 @@ function flight() {             // the camera in each frame of one round
 // ---------------------------------------------------------------- the frames
 function frames() {
   const views = flight();
-  const o = execFileSync(HOST, [MAP, path.join(OUT, 'cd', 'GTADATA', 'STYLE001.GRY')], { input: views.map(v => `${v.x} ${v.y} ${v.h} ${FOCAL / v.h} ${v.angle} 7\n`).join(''), maxBuffer: 1 << 30 });
+  // the water's time (gtacity.c's WAVE_LIFE, 4 s), stretched a little so a round holds whole lives of the waves: no jump where it starts again
+  const wave = Math.round(views.length / FPS / 4) * 4 / (views.length / FPS);
+  const o = execFileSync(HOST, [MAP, path.join(OUT, 'cd', 'GTADATA', 'STYLE001.GRY')], { input: views.map((v, i) => `${v.x} ${v.y} ${v.h} ${FOCAL / v.h} ${v.angle} 15 ${i / FPS * wave}\n`).join(''), maxBuffer: 1 << 30 });
   let p = 0;
   return views.map(v => {
     const n = o.readInt32LE(p); p += 4;
@@ -83,7 +88,7 @@ function frames() {
 function report(all) {
   const q = all.map(f => f.total).sort((a, b) => a - b), dimmed = all.filter(f => f.bright < 48).length;
   console.log(`flyover: ${all.length} frames (${(all.length / FPS).toFixed(1)} s a round); orbits median ${q[q.length >> 1]}, most ${q[q.length - 1]}; `
-    + `${dimmed} frames (${(100 * dimmed / all.length).toFixed(0)} %) with less beam time to stay at 50 Hz, the least ${Math.min(...all.map(f => f.bright))}/16; `
+    + `${dimmed} frames (${(100 * dimmed / all.length).toFixed(0)} %) with less beam time to stay at ${FPS} Hz (${TARGET} orbits), the least ${Math.min(...all.map(f => f.bright))}/16; `
     + `strokes at most ${Math.max(...all.map(f => f.s.length))}`);
 }
 
@@ -91,7 +96,7 @@ if (cmd === 'stats') report(frames());
 else if (cmd === 'film') {
   const fps = +opt('fps', 25), secs = +opt('seconds', 0), all = frames(), N = 720, file = path.join(OUT, 'flyover.mp4');
   report(all);
-  const pick = all.filter((f, i) => i % Math.round(FPS / fps) === 0).slice(0, secs ? secs * fps : undefined);
+  const pick = Array.from({ length: Math.floor(all.length / FPS * fps) }, (_, k) => all[Math.round(k * FPS / fps) % all.length]).slice(0, secs ? secs * fps : undefined);
   const ff = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${N}x${N}`, '-r', String(fps), '-i', '-', '-pix_fmt', 'yuv420p', '-crf', '20', file], { stdio: ['pipe', 'inherit', 'inherit'] });
   (async () => {
     for (const f of pick) if (!ff.stdin.write(phosphor(f.r, N))) await new Promise(k => ff.stdin.once('drain', k));
@@ -104,7 +109,7 @@ else if (cmd === 'film') {
   const VIEW = path.join(OUT, 'still', 'gtaview'), STYLE = path.join(OUT, 'cd', 'GTADATA', 'STYLE001.GRY'), file = path.join(OUT, 'flyover-side.mp4');
   execFileSync('cc', ['-std=c99', '-O2', '-Wall', '-Wextra', path.join(__dirname, 'gtaview.c'), '-lm', '-o', VIEW]);
   report(all);
-  const pick = all.filter((f, i) => i % Math.round(FPS / fps) === 0).slice(0, secs ? secs * fps : undefined);
+  const pick = Array.from({ length: Math.floor(all.length / FPS * fps) }, (_, k) => all[Math.round(k * FPS / fps) % all.length]).slice(0, secs ? secs * fps : undefined);
   const game = spawn(VIEW, [MAP, STYLE, String(GW), String(GH), String(PX)], { stdio: ['pipe', 'pipe', 'inherit'] });
   game.stdin.end(pick.map(f => `${f.v.x} ${f.v.y} ${f.v.h} ${FOCAL / f.v.h} ${f.v.angle}\n`).join(''));
   const ring = [];   // the round screen's edge on the game's picture

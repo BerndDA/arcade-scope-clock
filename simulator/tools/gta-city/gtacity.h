@@ -28,9 +28,9 @@ typedef struct gtacity_map_s {
 
 /* Where the camera is: x, y in blocks (y down, as in the map), its height above the street in blocks,
    picture units per block at street level, and where it looks: the direction at the top of the picture,
-   in radians clockwise from the map's top (0: as the map) */
+   in radians clockwise from the map's top (0: as the map); t, seconds, moves the water */
 typedef struct gtacity_view_s {
-    float x, y, height, scale, angle;
+    float x, y, height, scale, angle, t;
 } gtacity_view_t;
 
 /* The same layout as VICE's scopegame_shape_t, so the tools read both alike */
@@ -45,6 +45,7 @@ typedef struct gtacity_shape_s {
 #define GTACITY_WALLS 1         /* flag: the corners of the buildings, roof to street, dim */
 #define GTACITY_MIDDLES 2       /* flag: the road markings (or without a style, the roads' middles), dim */
 #define GTACITY_HIDDEN 4        /* flag: leave out what the buildings hide */
+#define GTACITY_WATER 8         /* flag: waves on the water, dim */
 
 /* 0, or -1: not a GTA 1 map */
 int gtacity_load(gtacity_map_t *m, const uint8_t *cmp, size_t len);
