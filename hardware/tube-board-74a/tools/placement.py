@@ -64,15 +64,16 @@ ROUTER_CLASS_CLEARANCE = [
     ("PUMP", "Default", 2.6), ("PUMP", "Power", 2.6),
     ("HVN", "Power", 1.6), ("HVG", "Default", 1.6), ("HVG", "Power", 1.6),
     ("HVN", "Default", 2.6),          # the I2C isolator: SDA/SCL and SDA_K/SCL_K meet across the slot
+    ("HVF", "HVN", 1.35), ("HVF", "HVG", 1.35),   # g3 (up to ~160 V above K) past the grid driver
 ]
 HVP = ["HT", "SW_HT", "ANODE", "FB_M", "X_C1", "X_C2", "Y_C1", "Y_C2",
        "PLATE_X1", "PLATE_X2", "PLATE_Y1", "PLATE_Y2"]
 PUMP = ["P1", "P2", "P3", "N1", "N2", "N3", "N1_BL", "GN_M"]
 HVA = ["HP1", "HP2", "H500", "H750", "H500_BL", "H750_BL", "A2Z_M", "A2Z", "A2Z_1", "A2Z_2",
        "A2_1", "A2_2", "A2_3", "A2"]
-HVN = ["K", "V9K", "V5K", "HTR", "HSW", "HBST", "HFB", "HEN", "BLK_O", "Q3B",
-       "SDA_K", "SCL_K", "BRT_DAC", "BRT_B", "QS_D", "QS_R", "QS_E"]
-HVG = ["G_NEG", "DRV", "DRV_M", "GRID", "G1_OUT", "Q3C"]
+HVN = ["K", "V9K", "V5K", "HTR", "HSW", "HBST", "HFB", "HEN", "BLK_O", "Q3B", "Q3C", "PU_E", "PD_E",
+       "SDA_K", "SCL_K", "BRT_DAC", "BRT_B", "QS_R", "QS_E"]
+HVG = ["G_NEG", "DRV", "DRV_M", "GRID", "G1_OUT", "REF", "CL_E", "PD_B"]
 HVF = ["F_M", "F_TOP", "F_WIP", "G3_OUT"]
 NETCLASS_PATTERNS = ([("Power", f"/{n}") for n in ("VBUS", "VPD", "VSENSE")] + [("Power", "+12V")]
                      + [("HVP", f"/{n}") for n in HVP] + [("PUMP", f"/{n}") for n in PUMP]
@@ -90,10 +91,11 @@ NET_V = {
     **{n: (60, 190) for n in ("X_C1", "X_C2", "Y_C1", "Y_C2", "PLATE_X1", "PLATE_X2", "PLATE_Y1", "PLATE_Y2")},
     "N1": (-255, -255), "N2": (-505, -505), "N3": (-760, -760), "N1_BL": (-128, -128),
     "GN_M": (-685, -685),
-    **{n: (-491, -476) for n in ("K", "V9K", "V5K", "HTR", "HSW", "HBST", "HFB", "HEN", "BLK_O", "Q3B",
-                                 "SDA_K", "SCL_K", "BRT_DAC", "BRT_B")},
-    **{n: (-500, -476) for n in ("QS_D", "QS_R", "QS_E")},     # float with the beam off: D17 blocks, Q14's E-B clamps
-    "G_NEG": (-610, -610), **{n: (-610, -476) for n in ("Q3C", "DRV", "GRID", "G1_OUT")},   # Q3C follows DRV through R26 when off
+    **{n: (-492, -476) for n in ("K", "V9K", "V5K", "HTR", "HSW", "HBST", "HFB", "HEN", "BLK_O", "Q3B",
+                                 "Q3C", "PU_E", "PD_E", "SDA_K", "SCL_K", "BRT_DAC", "BRT_B", "QS_R", "QS_E")},
+    "G_NEG": (-610, -610), **{n: (-610, -476) for n in ("DRV", "GRID", "G1_OUT")},
+    **{n: (-530, -476) for n in ("REF", "CL_E")},             # the beam-on level: K - 37 .. K - 5 V
+    "PD_B": (-611, -608),                                     # Q16's base, at G_NEG
     "DRV_M": (-610, -543),
     "F_M": (-163, -163), "F_TOP": (-327, -327), "F_WIP": (-490, -327), "G3_OUT": (-490, -327),
     "H500": (506, 506), "H750": (756, 756), "H500_BL": (378, 378), "H750_BL": (631, 631),
@@ -133,12 +135,12 @@ def ipc_b2(v):
 # Pads of one part keep the part's own spacing: each is rated for what it carries (1 kV
 # caps and diodes, 300 V transistors, resistor chains at <= 160 V per resistor, the
 # isolated module, the connectors). Only pad to pad inside the part is exempt.
-HV_PARTS = (["J3", "J4", "J6", "Q2", "Q3", "Q4", "Q5", "Q14", "D17", "Q6", "Q7", "Q10", "Q11", "PS1", "U4", "U5", "U6",
+HV_PARTS = (["J3", "J4", "J6", "Q2", "Q3", "Q4", "Q5", "Q14", "Q15", "Q16", "Q17", "Q18", "D17", "D18", "D19", "Q6", "Q7", "Q10", "Q11", "PS1", "U4", "U5", "U6",
              "D3", "D10", "D15", "D16", "RV1", "RV2", "L2"]
             + [f"D{n}" for n in range(4, 10)] + [f"D{n}" for n in range(11, 15)]
             + [f"C{n}" for n in (*range(10, 21), *range(22, 27), *range(30, 35))]
             + [f"R{n}" for n in (11, 12, 14, 15, 16, 17, 18, 19, *range(20, 33), *range(42, 52),
-                                 *range(57, 67), *range(67, 79))])
+                                 *range(57, 67), *range(67, 79), 85, 86)])
 
 
 def _dru():
@@ -194,6 +196,9 @@ KEEPOUTS = [(94.5, 8.5, 100.5, 44.0, "a2 | negative pumps"),
 H750_X = 85.0
 CORRIDOR_F_KEEPOUTS = [(68.0, 43.3, H750_X - 0.3, 49.2), (H750_X + 0.3, 43.3, 95.5, 49.2)]
 STITCH_CLEAR = {f"/{n}": ipc_b2(delta_v(n, "GND")) + 0.1 for n in HVP + PUMP + HVN + HVF + HVG + HVA}   # stitch.py: GND vias keep the IPC spacing
+# the K pour gets stitched too (its pieces between the grid driver's tracks), with K's own spacing
+STITCH_NETS = {"/K": K_AREA, "GND": None}
+STITCH_CLEAR_NET = {"/K": {f"/{n}": ipc_b2(delta_v(n, "K")) + 0.1 for n in set(NET_V) | set(NET_SW) if n != "K"}}
 
 PLACE = {
     # ---- 15 V in (top left)
@@ -351,8 +356,23 @@ PLACE.update({
     "C22": (130.0, 73.0, 0, "F"),       # PS1's V9K output cap, moved to the free space below Q4
     "Q14": (140.3, 57.2, 0, "F"), "R79": (144.0, 55.2, 90, "F"),
     "R80": (145.0, 59.6, 0, "F"), "C35": (147.0, 55.2, 90, "F"),
-    "D17": (132.0, 61.5, 0, "F"),      # clear of the focus track's via below R32
+    "D17": (126.3, 68.0, 270, "F"),    # beside Q17's emitter, its K pad onto Q4's K via
+    # the push-pull grid driver: the pull-up by Q3 and Q4 (R83, C40, C41 above Q3, Q17 between R26
+    # and Q4), the clamp and the pulsed pull-down in the free space between Q5 / R29 and J3, the
+    # beam-on level REF (R84, R85, C43) right of R28, by Q14
+    "R83": (119.0, 61.3, 90, "F"), "C40": (121.0, 61.3, 90, "F"), "C41": (123.0, 61.3, 90, "F"),
+    "Q17": (129.0, 64.5, 0, "F"),
+    "Q15": (137.2, 73.5, 180, "F"), "D18": (140.35, 73.5, 270, "F"), "R86": (143.6, 73.5, 270, "F"),
+    "C42": (147.1, 73.5, 270, "F"),
+    "Q16": (140.35, 78.6, 90, "F"), "R87": (140.35, 81.3, 0, "F"), "Q18": (144.2, 78.5, 180, "F"),
+    "D19": (147.1, 78.5, 270, "F"),
+    "R85": (145.0, 63.2, 90, "F"), "R84": (147.2, 62.8, 90, "F"), "C43": (146.0, 67.5, 0, "F"),
 })
+# the 5 V LDO and its caps into the free corner by H4, out from under the pull-down (room for its
+# grid rail and PD_B links on B.Cu)
+for _ref in ("U5", "C25", "C26"):
+    _x, _y, _r, _s = PLACE[_ref]
+    PLACE[_ref] = (_x + 7.0, _y, _r, _s)
 # resistor chains (bleeders, zener current, arc limit) are turned 270: pad 1 on top, so each
 # one's pad 2 meets the next one's pad 1
 
@@ -451,7 +471,9 @@ def customize(board, ctx):
     jx, jy = ctx.pad("J3", "5")
     ctx.track("/G3_OUT", [(bx, by), (bx + 2.5, by + 1.2)], 0.3)
     ctx.via(bx + 2.5, by + 1.2, "/G3_OUT")
-    ctx.track("/G3_OUT", [(bx + 2.5, by + 1.2), (bx + 2.5 + (jy - by - 1.2), jy), (jx, jy)], 0.3, pcbnew.B_Cu)
+    # on B.Cu along the top of the grid driver and down beside J3, so it doesn't cut the driver in two
+    gx = jx - 3.0
+    ctx.track("/G3_OUT", [(bx + 2.5, by + 1.2), (gx - 1.0, by + 1.2), (gx, by + 2.2), (gx, jy), (jx, jy)], 0.3, pcbnew.B_Cu)
     # the N1 bleeder's middle (R17's GND pad keeps the router 2.6 mm away from it)
     ctx.track("/N1_BL", [ctx.pad("R16", "2"), ctx.pad("R17", "1")], 0.4)
     # the first negative stage, drawn in (D5 turned: P1 across the top, N1 across the bottom):
@@ -515,6 +537,61 @@ def customize(board, ctx):
     outward_via("C37", "2", "/K", 1.4)
     outward_via("Q4", "3", "/K", 1.3)
     outward_via("R22", "2", "/K", 1.3)
+    # the grid driver's K pads (Q17's and Q18's bases, the recharge diodes, REF's cap) and the
+    # LDO's corner sit among the driver's tracks: each its own via into the B.Cu K pour
+    for ref, pad, d in (("Q17", "1", 1.2), ("Q18", "1", 1.2), ("D19", "2", 1.2),
+                        ("C43", "2", 1.2), ("U5", "1", 1.2), ("C26", "2", 1.2), ("C25", "2", 1.2), ("C35", "2", 1.2),
+                        ("U4", "1", 1.2), ("C22", "2", 1.2), ("C24", "2", 1.2)):
+        outward_via(ref, pad, "/K", d)
+    # the grid driver's clamp and pull-down, drawn: too tight for the router. Row 1: Q15, D18, R86,
+    # C42 (CL_E along the top); D18's DRV pad straight down to Q16's collector; R87 under Q16
+    P = ctx.pad
+    ctx.track("/CL_E", [P("Q15", "2"), P("D18", "1"), P("R86", "1")], 0.4)
+    ctx.track("/DRV", [P("D18", "2"), P("Q16", "3")], 0.4)
+    (ax, ay), (bx, by) = P("Q15", "1"), P("R86", "2")
+    va, vb = (ax + 0.1, ay + 1.4), (bx, by + 1.2)            # REF under the DRV link, on B.Cu
+    ctx.track("/REF", [(ax, ay), va], 0.4)
+    ctx.track("/REF", [(bx, by), vb], 0.4)
+    ctx.via(*va, "/REF")
+    ctx.via(*vb, "/REF")
+    ctx.track("/REF", [va, vb], 0.4, pcbnew.B_Cu)
+    cx, cy = P("C43", "1")                                    # and up to C43, right of R86
+    ctx.track("/REF", [(bx, by), (bx + 1.7, by - 1.7), (bx + 1.7, cy + 1.0), (cx, cy + 1.0 + (bx + 1.7 - cx)), (cx, cy)], 0.4)
+    ctx.track("/PD_E", [P("C42", "2"), P("D19", "1"), P("Q18", "2")], 0.4)
+    # Q16 over R87: base over PD_B, emitter over G_NEG. Q18's PD_B and the grid rail reach them on B.Cu
+    ctx.track("/PD_B", [P("Q16", "1"), P("R87", "1")], 0.4)
+    ctx.track("/G_NEG", [P("Q16", "2"), P("R87", "2")], 0.4)
+    (qx, qy), (rx, ry) = P("Q18", "3"), P("R87", "1")
+    va, vb = (qx, qy + 1.25), (rx - 1.15, ry)
+    ctx.track("/PD_B", [(qx, qy), va], 0.4)
+    ctx.track("/PD_B", [(rx, ry), vb], 0.4)
+    ctx.via(*va, "/PD_B")
+    ctx.via(*vb, "/PD_B")
+    ctx.track("/PD_B", [va, vb], 0.4, pcbnew.B_Cu)
+    (gx, gy), (fx, fy) = P("R87", "2"), P("Q15", "3")
+    va, vb = (gx, gy + 1.2), (fx - 0.55, fy + 1.1)
+    ctx.track("/G_NEG", [(gx, gy), va], 0.4)
+    ctx.track("/G_NEG", [(fx, fy), vb], 0.4)
+    ctx.via(*va, "/G_NEG")
+    ctx.via(*vb, "/G_NEG")
+    ctx.track("/G_NEG", [va, (vb[0], va[1]), vb], 0.4, pcbnew.B_Cu)
+    # the clamp Q15's collector to Q5's (both on the grid rail)
+    (ax, ay), (bx, by) = ctx.pad("Q15", "3"), ctx.pad("Q5", "3")
+    ctx.track("/G_NEG", [(ax, ay), (bx, ay - (ax - bx)), (bx, by)], 0.4)
+    # C22's K pad: around Q4's DRV pin to Q4's K pin (its via alone lands in a B.Cu island)
+    (kx, ky), (qx, qy) = ctx.pad("C22", "2"), ctx.pad("Q4", "3")
+    ctx.track("/K", [(kx, ky), (qx, ky - 1.5), (qx, qy)], 0.4)
+    # the router's tracks along the right edge come out 2 um inside the 0.3 mm edge clearance
+    ctx.add_track_keepout(ctx.rect_poly(BOARD_W - 0.5, 0.0, BOARD_W, BOARD_H), pcbnew.B_Cu, "right edge")
+    ctx.add_track_keepout(ctx.rect_poly(BOARD_W - 0.5, 0.0, BOARD_W, BOARD_H), pcbnew.F_Cu, "right edge")
+    ctx.track("/PU_E", [ctx.pad("D17", "1"), ctx.pad("Q17", "2")], 0.4)
+    ctx.track("/K", [ctx.pad("D17", "2"), (ctx.pad("Q4", "3")[0] - 1.3, ctx.pad("Q4", "3")[1])], 0.4)
+    # TP3 (K) gets boxed in by the REF and G_NEG tracks around Q14: its own via into the B.Cu pour
+    tx, ty = ctx.pad("TP3", "1")
+    ctx.track("/K", [(tx, ty), (tx - 1.4, ty)], 0.4)
+    ctx.via(tx - 1.4, ty, "/K")
+    # C70 (the X op-amp's decoupling) can get its GND pad boxed in by the deflection tracks
+    outward_via("C70", "2", "GND", 1.2)
     # C19 and C20 have their K pads in the GND corridor: on B.Cu straight down into the K pour
     for ref in ("C19", "C20"):
         kx, ky = ctx.pad(ref, "1")
@@ -549,6 +626,16 @@ def customize(board, ctx):
     ctx.via(rx1, rail, "/V5K")
     ctx.via(rx1, lo, "/V5K")
     ctx.track("/V5K", [(rx1, rail), (rx1, lo)], 0.4, pcbnew.B_Cu)
+    # R24 (the 6N137's pull-up) to Q3's emitter: under R25 on B.Cu (the router leaves U6's V5K an island)
+    ax, ay = P("R24", "1")
+    qx, qy = P("Q3", "2")
+    va, vb = (ax + 0.8, ay + 0.7), (qx, qy + 1.15)
+    ctx.track("/V5K", [(ax, ay), va], 0.4)
+    ctx.track("/V5K", [(qx, qy), vb], 0.4)
+    ctx.via(*va, "/V5K")
+    ctx.via(*vb, "/V5K")
+    ctx.track("/V5K", [va, vb], 0.4, pcbnew.B_Cu)
+    ctx.track("/V5K", [vb, (rx1, vb[1] + (vb[0] - rx1)), (rx1, rail)], 0.4, pcbnew.B_Cu)   # on to the rail's via
     ctx.track("/SDA_K", [P("U9", "12"), P("U10", "4")], 0.3)
     sx, sy = P("U9", "11")
     cx, cy = P("U10", "5")

@@ -30,7 +30,7 @@ frank.pocnet.net/sheets/201/3/3ARP1.pdf), design-centre maximum values, against 
 - Ua1 (anode) 1000 V                             ~615 V
 - Ua2 / Ua1 2 max                                ~1.81 (the 2 x 62 V zeners; see below)
 - Ug3 (focus) 500 V                              0-163 V
-- Ug1 -250 to 0 V (positive peak 0 V)            -7 (-3.4 worst case) to -120 V
+- Ug1 -250 to 0 V (positive peak 0 V)            -5 (-1 worst case) to -120 V
 - Heater to cathode 180 V                        0 V (tied)
 - Anode to any deflection plate, peak, 500 V     +-32 V (X), +-19 V (Y); 125 V at most
 - Anode input 1 W                                ~0.07 W (beam ~100 uA at 615 V)
@@ -106,9 +106,9 @@ caps are stacked (N1-GND, N2-N1, N3-N2), so each sees ~255 V.
 - Cathode K = N2 through 4.7k / 100 nF: about -490 V, so anode to cathode ~615 V (DG7-32:
   500 V typical, 800 V max; a little brighter and ~20 % less deflection than at 500 V).
 - Grid rail G_NEG = K - 120 V: 120 V zener from K, fed from N3 through 2 x 100k: ~0.75 mA
-  (N3 - G_NEG ~150 V). With the beam on, the driver's 200k pull-down takes up to 0.6 mA of it
-  (DRV at most ~1 V above K, Q4's base-collector junction clamps it), so the zener keeps
-  >= 0.15 mA and the rail holds. (The DG7-32 board's 1M feed gives 150 uA against its 50k
+  (N3 - G_NEG ~150 V). The grid driver takes ~0.1 mA from it with the beam off and ~0.25 mA
+  with it on, plus the grid's charge at each edge (see Blanking), so the zener keeps its
+  current and the rail holds. (The DG7-32 board's 1M feed gives 150 uA against its 50k
   pull-down's 2.4 mA: there G_NEG rises to ~15 V below K whenever the beam is on.) Cost:
   ~0.6 mA more from N3, ~0.45 W more from HT (~3.9 W of the boost's ~5 W).
 - Focus g3: divider GND - 2 x 1M - 1M trimmer - K: 0 to ~160 V above the cathode
@@ -135,46 +135,64 @@ SIP pins 1 / 2 | 4 / 6, hand-fitted) makes V9K.
   Heater at cathode potential (heater-cathode max 125 V).
 - +5 V (V5K): HT7550 LDO for the opto and the grid driver.
 - Blanking: BLANK (high = beam on, from the circle generator through its spot killer) lights
-  the 6N137's LED; its output (at K) goes low and turns on Q3 (MMBTA92), which pulls the
-  driver node DRV up against 200k (2 x 100k in series) to G_NEG. Beam off = -120 V (the
-  DG7-74A's cut-off here: -31 to -44 V). A complementary emitter follower (MMBTA42 /
-  MMBTA92) drives the grid's capacitance. No BLANK signal (cable unplugged, controller off):
-  LED off, beam off.
+  the 6N137's LED; its output BLK_O (at K) goes low and turns on Q3 (MMBTA92). A push-pull
+  driver moves the driver node DRV between the beam-on level (brightness, below) and G_NEG
+  (-120 V; the DG7-74A's cut-off here: -31 to -44 V), and a complementary emitter follower
+  (Q4 MMBTA42 / Q5 MMBTA92) drives the grid's capacitance from DRV. No BLANK signal (cable
+  unplugged, controller off): LED off, beam off. Edges ~0.1-0.2 us at every brightness
+  (tools/blank_spice.py, ngspice with NXP's transistor models):
+  - Pull-up: Q3's collector Q3C swings 0 / +5 V (R26 4.7k to K). Q17 (MMBTA92, base at K)
+    is a common-base current source from it into DRV: R83 33k gives the steady ~0.13 mA,
+    C40 + C41 (2 x 220p) the edge, ~1.9 nC; D17 recharges them when Q3C falls. Only the
+    300 V transistor bridges the ~120 V, so DRV can sit anywhere below K.
+  - Clamp: DRV stops at REF + ~1.2 V (D18 BAS21 and Q15 MMBTA92, collector to G_NEG): the
+    current from Q17 that DRV doesn't need goes into the rail. R86 1M keeps D18's cathode at
+    REF while DRV is low (Q15's emitter-base would otherwise break down).
+  - Pull-down: when BLK_O rises (beam off), C42 220p and Q18 (MMBTA92, base at K, the same
+    trick) push a pulse into Q16's base (MMBTA42 from DRV to G_NEG), D19 recharges C42.
+    R87 1k holds Q16 off: without it, DRV's fast rise coupled into Q16's base through its
+    collector-base capacitance and turned it on. R27 + R28 2 x 1M hold DRV down after the
+    pulse (also with V5K gone).
+  - Why: the routed first version drove DRV through resistors only (R26 91k from Q3C, 200k
+    to G_NEG): the on edge an RC of ~6 pF, the off edge waiting for Q3's storage time
+    (~0.9 us, it is hard saturated): both ~1.3 us late, fading in and out over 0.6-1 us
+    (3-5 mm at the end of an arc on a large circle), and the off edge depending on Q3's
+    spread and temperature. Smaller resistors can't help: everything into the grid rail
+    must stay below ~0.6 mA. Here the edges come from transistors that conduct only during
+    the edge; arcs come on ~0.15 us late at every brightness, a 1-octant arc gets 91-98 %
+    of its light, 0.25 us pulses 68-85 %.
+  - The grid's own charge: each off edge moves g1's ~20 pF (tube and wire) and DRV through
+    ~115 V into the rail, ~3 nC, as before. About 200,000 on/off pairs per second (6 per
+    orbit on average) fit in its ~0.6 mA; a picture with many more (VIDEO) lets the rail sag.
 
 Brightness: the controller sets it over I2C, one level for the whole picture (the per-shape
-brightness stays in the firmware). Beam on, Q3 feeds DRV two ways:
-- R26 91k from Q3C: with the 200k this is the dimmest level, 4.8 V - 124.8 V x 91 / 291 =
-  -34 V, about at the tube's cut-off (dimmest visible; -32 V with the rail 5 % low).
-- Q14 (MMBTA92), a current source from Q3C through D17, RV1 and R79, its base at the DAC
-  (U10, MCP4725 at V5K) through 1k with 100 nF: I = (3.55 V - V_DAC) / (R79 + RV1), into
-  R26 || 200k = 62.5k. DAC at 0 V and RV1 at 0: 0.433 mA, +27 V: DRV -7.1 V, the brightest
-  (-3.4 V with the rail 5 % low, V5K 2 % high and the resistors' tolerance: g1 stays below
-  0 V; Q4's base-collector junction clamps DRV at +0.6 V anyway). V_DAC >= 3.55 V: no
-  current, the dimmest level. RV1 (10k, a rheostat) lowers the maximum: at 10k, -22 V.
-  No I2C value can make it brighter than RV1 allows.
-- Why both: a current source alone charges DRV's ~18 pF only through the 200k (tau 3.6 us,
-  the beam would come on ~5 us late, longer than an octant of the orbit). R26 makes the on
-  edge an RC of 62.5k x 18 pF = 1.1 us whatever the current: at the brightest the beam
-  passes cut-off ~1.6 us after BLANK rises, and falls below it ~1.0 us after BLANK falls,
-  so arcs keep their length within ~0.6 us and only turn by ~15 degrees, the same for
-  every arc (the circle generator's phase takes it up). Dimmer levels sit nearer cut-off
-  and come on later (-25 V: ~2.3 us). The old trimmer-only driver was faster at its
-  brightest setting (0.2 us), about as fast at mid settings.
-- The steady current into the grid rail is as before (at most (120 - 7) V / 200k = 0.57 mA),
-  so the rail feed and hv_sim.py stay as they are. Beam off: Q3 off, Q3C floats, D17 blocks,
-  nothing feeds DRV: -120 V as before.
+brightness stays in the firmware). It sets REF, the clamp's base, a DC level with C43 100 nF
+to K (30 ms: a change fades in), not switched with the beam:
+- R84 510k from V5K, R85 1M to G_NEG: the dimmest level, REF = 5 V - 125 V x 510 / 1510 =
+  -37 V, the beam on at about -36 V, at the tube's cut-off (dimmest visible).
+- Q14 (MMBTA92), a current source from V5K through RV1 and R79, its base at the DAC (U10,
+  MCP4725 at V5K) through 1k with 100 nF: I = (4.35 V - V_DAC) / (R79 + RV1), into
+  R84 || R85 = 338k. DAC at 0 V and RV1 at 0: 93 uA, +31 V: the beam on at -5 V, the
+  brightest (~-1 V with the rail 5 % low, V5K 2 % high and the resistors' tolerance: g1
+  stays below 0 V; Q4's base-collector junction clamps DRV at +0.6 V anyway). V_DAC >= 4.35 V
+  (code ~3560 and up): no current, the dimmest level. RV1 (50k, a rheostat) lowers the
+  maximum: at 50k, about -21 V. No I2C value can make it brighter than RV1 allows.
+- Current into the grid rail: R85 ~0.09 mA, and with the beam on Q17's ~0.13 mA through the
+  clamp: at most ~0.25 mA (the first version: 0.57 mA), so the rail feed and hv_sim.py stay
+  as they are. Beam off: Q3 and Q17 off, Q16 pulsed, then R27 + R28: -120 V as before.
 - Failure: DAC dead, unpowered or in power-down (VOUT at K): RV1's maximum, as with a
-  trimmer alone. DAC stuck high: dimmest. Q14 shorted: DRV near 0 V while the beam is on
-  (Q4 clamps), still blanked. D17 shorted: with the beam off, Q14's emitter-base breaks down and DRV sits
-  at ~-43 V, about at cut-off: a faint picture, still moving (the spot killer only
-  blanks).
+  trimmer alone. DAC stuck high: dimmest. Q14 shorted: REF near V5K, DRV at Q4's clamp
+  (~0 V) while the beam is on, still blanked. Q15 or D18 open: the same, the brightest,
+  still blanked. Q16 or Q18 open: the beam goes off slowly (R27 + R28, tens of us): smeared
+  arc ends, still dark between frames. Q17 or Q3 shorted (C-E): the beam stays on at the
+  set level whatever BLANK says (as a shorted Q3 did before): the spot killer can't help.
 - I2C: an ISO1640DWR (SOIC-16 wide: 2121 V peak, 8 mm creepage, across the slot like the
   6N137) from J7 (the controller's J3: GND, +3V3, SDA, SCL; it has the 4.7k pull-ups on its
   side) to SDA_K / SCL_K with 4.7k to V5K. The isolator pulls side 1 down to only
   0.57-0.71 V; the Pico 2 W reads that as low. Its side 1 needs others to pull below 0.48 V
   (the Pico and a DS3231 do). MCP4725A0 at 0x60 (A0 to K): its EEPROM holds the level it
   powers up with, so without the cable or before the controller talks to it the tube comes
-  up at the stored level. Code = 4096 x V_DAC / 5 V: 0 is brightest, ~2900 and up dimmest.
+  up at the stored level. Code = 4096 x V_DAC / 5 V: 0 is brightest, ~3560 and up dimmest.
 
 Deflection amplifiers (X and Y the same, gain set by one resistor): long-tailed pair of
 300 V NPNs (PZTA42) with a current sink under each emitter (MMBT3904, 2.5 mA from a 3.24 V
@@ -392,7 +410,8 @@ part("U5", "Regulator_Linear:XC6206PxxxMR", "HT7550", FP_SOT23, 108, 68,
      {"3": "V9K", "1": "K", "2": "V5K"})
 C("C25", "1uF 50V", 102, 72, "V9K", "K")
 C("C26", "1uF 50V", 114, 72, "V5K", "K")
-# blanking: opto, PNP switch, brightness divider, push-pull to the grid
+# blanking: opto, PNP switch, push-pull driver for DRV (current source up, clamp, pulse down),
+# emitter followers to the grid
 R("R23", "150R", 52, 86, "BLANK_IN", "BLK_A")
 part("U6", "Isolator:6N137", "6N137", FP_OPTO, 62, 92, {
     "2": "BLK_A", "3": "GND", "5": "K", "6": "BLK_O", "7": "V5K", "8": "V5K", "1": None, "4": None})
@@ -400,9 +419,23 @@ C("C27", "100nF", 70, 100, "V5K", "K")
 R("R24", "1k", 72, 86, "V5K", "BLK_O")
 R("R25", "2.2k", 76, 92, "BLK_O", "Q3B")
 part("Q3", "Transistor_BJT:MMBTA92", "MMBTA92", FP_SOT23, 82, 92, {"1": "Q3B", "2": "V5K", "3": "Q3C"})
-R("R26", "91k", 88, 86, "Q3C", "DRV", fp=FP_R1206)       # dimmest level, and the on edge's RC
-R("R27", "100k", 96, 98, "DRV", "DRV_M", fp=FP_R1206)      # 2 x 100k in series: 200k
-R("R28", "100k", 100, 98, "DRV_M", "G_NEG", fp=FP_R1206)
+R("R26", "4.7k", 88, 86, "Q3C", "K")                      # Q3C to K with the beam off
+# pull-up: Q17, common base, a current source from Q3C into DRV (steady through R83, the edge
+# through C40 + C41); D17 recharges the caps when Q3C falls
+R("R83", "33k", 92, 82, "Q3C", "PU_E")
+C("C40", "220pF", 96, 82, "Q3C", "PU_E")
+C("C41", "220pF", 100, 82, "Q3C", "PU_E")
+part("D17", "Device:D", "BAS21", "Diode_SMD:D_SOD-323", 104, 80, {"1": "PU_E", "2": "K"})
+part("Q17", "Transistor_BJT:MMBTA92", "MMBTA92", FP_SOT23, 98, 90, {"1": "K", "2": "PU_E", "3": "DRV"})
+R("R27", "1M", 96, 98, "DRV", "DRV_M", fp=FP_R1206)        # 2 x 1M in series: holds DRV down
+R("R28", "1M", 100, 98, "DRV_M", "G_NEG", fp=FP_R1206)
+# pull-down: a pulse from BLK_O's rising edge (beam off) through C42 and Q18 (common base)
+# into Q16's base; R87 keeps Q16 off while DRV rises
+C("C42", "220pF", 80, 98, "BLK_O", "PD_E")
+part("D19", "Device:D", "BAS21", "Diode_SMD:D_SOD-323", 84, 96, {"1": "PD_E", "2": "K"})
+part("Q18", "Transistor_BJT:MMBTA92", "MMBTA92", FP_SOT23, 88, 98, {"1": "K", "2": "PD_E", "3": "PD_B"})
+R("R87", "1k", 92, 102, "PD_B", "G_NEG")
+part("Q16", "Transistor_BJT:MMBTA42", "MMBTA42", FP_SOT23, 112, 104, {"1": "PD_B", "2": "G_NEG", "3": "DRV"})
 part("Q4", "Transistor_BJT:MMBTA42", "MMBTA42", FP_SOT23, 106, 88, {"1": "DRV", "2": "GRID", "3": "K"})
 part("Q5", "Transistor_BJT:MMBTA92", "MMBTA92", FP_SOT23, 106, 98, {"1": "DRV", "2": "GRID", "3": "G_NEG"})
 R("R29", "1k", 112, 92, "GRID", "G1_OUT")
@@ -416,7 +449,7 @@ for i, net in enumerate(("HT", "K", "G_NEG")):
     TP(f"TP{2 + i}", net, 84 + 5 * i, 106)
 
 # ---------------------------------------------------------------- brightness over I2C
-# J7 (like the controller's J3) -> isolator across the slot -> DAC at K -> current source into DRV
+# J7 (like the controller's J3) -> isolator across the slot -> DAC at K -> current source into REF
 part("J7", "Connector_Generic:Conn_01x04", "I2C from controller J3", FP_HDR4, 52, 124,
      {"1": "GND", "2": "VI2C", "3": "SDA", "4": "SCL"})
 C("C39", "100nF", 58, 120, "VI2C", "GND")
@@ -433,11 +466,18 @@ C("C36", "100nF", 58, 142, "V5K", "K")
 C("C37", "1uF 50V", 62, 142, "V5K", "K")
 R("R80", "1k", 82, 146, "BRT_DAC", "BRT_B")
 C("C35", "100nF", 86, 150, "BRT_B", "K")
-part("D17", "Device:D", "BAS21", "Diode_SMD:D_SOD-323", 96, 128, {"1": "QS_D", "2": "Q3C"})   # 250 V
-part("RV1", "Device:R_Potentiometer_Trim", "10k max brightness", FP_TRIM, 102, 132,
-     {"1": "QS_D", "2": "QS_R", "3": "QS_R"}, mpn="Bourns 3296W-1-103LF")
-R("R79", "8.2k", 102, 138, "QS_R", "QS_E")
-part("Q14", "Transistor_BJT:MMBTA92", "MMBTA92", FP_SOT23, 100, 146, {"1": "BRT_B", "2": "QS_E", "3": "DRV"})
+part("RV1", "Device:R_Potentiometer_Trim", "50k max brightness", FP_TRIM, 102, 132,
+     {"1": "V5K", "2": "QS_R", "3": "QS_R"}, mpn="Bourns 3296W-1-503LF")
+R("R79", "47k", 102, 138, "QS_R", "QS_E")
+part("Q14", "Transistor_BJT:MMBTA92", "MMBTA92", FP_SOT23, 100, 146, {"1": "BRT_B", "2": "QS_E", "3": "REF"})
+# REF: the beam-on level (the clamp's base), a DC level from V5K, G_NEG and Q14's current
+R("R84", "510k", 108, 124, "V5K", "REF")
+R("R85", "1M", 108, 132, "REF", "G_NEG", fp=FP_R1206)
+C("C43", "100nF", 112, 128, "REF", "K")
+# the clamp: DRV stops at REF + ~1.2 V, the rest of Q17's current goes into the grid rail
+part("D18", "Device:D", "BAS21", "Diode_SMD:D_SOD-323", 116, 136, {"1": "CL_E", "2": "DRV"})
+part("Q15", "Transistor_BJT:MMBTA92", "MMBTA92", FP_SOT23, 112, 140, {"1": "REF", "2": "CL_E", "3": "G_NEG"})
+R("R86", "1M", 116, 146, "CL_E", "REF", fp=FP_R1206)       # holds CL_E at REF while DRV is low
 
 # ================================================================ deflection amplifiers
 R("R33", "5.1k", 126, 10, "+12V", "VB")                      # VB = 7.95 V
@@ -496,6 +536,8 @@ PWR_FLAGS = {
 # check at upload). MC34063ADR2G (C32078) and the TWGMC HT7550 (C5279053, SOT-23: 1 GND,
 # 2 VOUT, 3 VIN, as the XC6206 symbol) checked on LCSC. The brightness parts (ISO1640DWR,
 # MCP4725A0, BAS21, 4.7k, 8.2k, 91k) added on 2026-12-18: the ISO1640DWR had only 90 in stock.
+# The push-pull grid driver's parts (220p, 33k, 47k, 510k, 1M, MMBTA42/92, BAS21) checked on
+# 2026-12-21: all basic, or 178k+ in stock.
 # THT parts are hand-fitted: order numbers in the MPN.
 JLC = {
     ('5.1k', FP_R0603): ('C23186', '0603WAF5101T5E'),
@@ -520,12 +562,10 @@ JLC = {
     ('1k', FP_R1206): ('C4410', '1206W4F1001T5E'),
     ('100nF', FP_C0603): ('C14663', 'CC0603KRX7R9BB104'),
     ('1uF 50V', FP_C0603): ('C15849', 'CL10A105KB8NNNC'),
-    ('220pF', FP_C0603): ('C1603', '0603B221K500NT'),
+    ('220pF', FP_C0603): ('C1603', 'CL10B221KB8NNNC'),
     ('22uF 25V', FP_C1206): ('C12891', 'CL31A226KAHNNNE'),
     ('10uF 50V', FP_C1206): ('C13585', 'CL31A106KBHNNNE'),
     ('4.7k', FP_R0603): ('C23162', '0603WAF4701T5E'),
-    ('8.2k', FP_R0603): ('C25981', '0603WAF8201T5E'),     # basic (was C3016327, extended)
-    ('91k', FP_R1206): ('C246059', 'RC1206FR-0791KL'),
 }
 BY_REF = {
     'J1': ('C165948', 'TYPE-C-31-M-12'),
@@ -560,7 +600,13 @@ BY_REF = {
     'U9': ('C5216237', 'ISO1640DWR'),
     'U10': ('C144198', 'MCP4725A0T-E/CH'),
     'D17': ('C12742', 'LBAS21HT1G'),
+    'D18': ('C12742', 'LBAS21HT1G'),
+    'D19': ('C12742', 'LBAS21HT1G'),
     'Q14': ('C20069146', 'MMBTA92'),
+    'Q15': ('C20069146', 'MMBTA92'),
+    'Q16': ('C20069138', 'MMBTA42'),
+    'Q17': ('C20069146', 'MMBTA92'),
+    'Q18': ('C20069146', 'MMBTA92'),
 }
 for n in range(3, 15):
     BY_REF[f"D{n}"] = BY_REF.get(f"D{n}") or ('C7420358', 'RS1M')

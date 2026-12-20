@@ -4,7 +4,7 @@
 
 The driver for the Telefunken DG7-74A (3", post-deflection acceleration), next to the DG7-32 board in [../tube-board/](../tube-board/), which stays unchanged. It is a copy of that board with the changes the DG7-74A needs. Like that board, it reads the 2×5 interface (X, Y, BLANK, SYNC) from the circle generator's J6. The case for it is the DG7-74A variant in [../../case/](../../case/).
 
-**Status:** routed again with brightness over I2C (isolator, DAC and current source, see below), after an earlier review (new grid-rail feed, J3 a JST VH, IPC-2221B B2 clearance rules for every pair of high-voltage nets, 8 mm above 1300 V, a2 through two 62 V zeners): 2 layers, still 158 × 88 mm with the mounting holes and J1 where they were, DRC clean with refilled pours and matching the schematic (silkscreen warnings only, at the board edge, the slot and U10). Fab files are in [fab/](fab/): JLCPCB places 157 parts, and the rest is in [fab/tube-board-74a-order.md](fab/tube-board-74a-order.md). Before ordering, see "Before ordering" below. Not built yet.
+**Status:** routed again with the push-pull grid driver ([#11](https://github.com/BerndDA/arcade-scope-clock/issues/11), see "The grid driver" below) and brightness over I2C (isolator, DAC and current source), after an earlier review (new grid-rail feed, J3 a JST VH, IPC-2221B B2 clearance rules for every pair of high-voltage nets, 8 mm above 1300 V, a2 through two 62 V zeners): 2 layers, still 158 × 88 mm with the mounting holes and J1 where they were, DRC clean with refilled pours and matching the schematic (silkscreen warnings only, at the board edge, the slot, U10 and the grid driver's labels). Fab files are in [fab/](fab/): JLCPCB places 172 parts, and the rest is in [fab/tube-board-74a-order.md](fab/tube-board-74a-order.md). Before ordering, see "Before ordering" below. Not built yet.
 
 The circuit as data, with every value and the reason for it: [tools/design.py](tools/design.py). Placement, the HV areas and the isolation slot: [tools/placement.py](tools/placement.py).
 
@@ -29,8 +29,9 @@ The DG7-32 board's layout with a 30 mm wide band added for a2, between the HT bo
 | --- | --- | --- |
 | a2 (post-deflection anode) | Two positive pump stages on HT (about +750 V), then two 62 V zeners in series, 4 × 100k and 100 nF: about +630 V on J6, a soldered HV wire to the bulb's side contact | The zeners keep a2 / a1 at about 1.81; the limit is 2. Two in series, so one shorting still leaves 1.90 The filter keeps switching ripple off a2, so the picture size doesn't breathe |
 | Deflection | Gain resistors 3.9k (X) and 6.8k (Y): gains 25.6 and 14.7 | The firmware's ±1 (±2.5 V) becomes about 77 × 75 mm, larger than the 68 mm screen, so the beam can reach all of it. The firmware shrinks the picture to fit and cuts it at the round edge |
-| Brightness | Set by the controller over I2C: isolator, DAC and current source at the cathode, a 10k trimmer as the maximum; grid −34 V (dimmest) to −7 V (brightest) | Cut-off is −31 to −44 V here; g1 must never go above 0 V. See "Brightness over I2C" below |
-| Grid rail | Fed from N3 through 2 × 100k (~0.75 mA) instead of 1M | The DG7-32 board's 1M gives 150 µA, but its 50k pull-down draws 2.4 mA while the beam is on, so the rail rises to ~15 V below the cathode and doesn't blank. Here the pull-down takes at most 0.6 mA. Blanking falls to cut-off in ~1.3 µs |
+| Brightness | Set by the controller over I2C: isolator, DAC and current source at the cathode, a 50k trimmer as the maximum; grid −36 V (dimmest) to −5 V (brightest) | Cut-off is −31 to −44 V here; g1 must never go above 0 V. See "Brightness over I2C" below |
+| Grid driver | Push-pull: a switched current source up, a clamp at the brightness level, a pulsed transistor down | Edges of ~0.1–0.2 µs at every brightness, instead of ~1.3 µs late and fading over 0.6–1 µs. See "The grid driver" below |
+| Grid rail | Fed from N3 through 2 × 100k (~0.75 mA) instead of 1M | The DG7-32 board's 1M gives 150 µA, but its 50k pull-down draws 2.4 mA while the beam is on, so the rail rises to ~15 V below the cathode and doesn't blank. Here the grid driver takes at most ~0.25 mA, plus the grid's charge at each edge |
 | Tube wiring | J3 (JST VH, 3.96 mm): g1, k, h, h/k, g3; J4 (JST XH, 2.5 mm): D3, D4 (Y), a1, D1, D2 (X); J6: a2 | Different connector series, so the plugs can't be swapped. On J3, g1 and g3 sit at the ends, with the cathode pins between them. DG7-74A pins: 1 f, 2 g1, 3 k, 4 g3, 6/7 D1/D2, 8 a1, 9/10 D3/D4, 12 f |
 
 Why the deflection gain is that high: the firmware draws from −1 to +1, and the gain decides how many millimetres that becomes. The firmware can shrink the picture but not enlarge it, so ±1 has to cover the whole screen, even on a less sensitive tube. In option C (the controller's default build; `make build TUBE=DG7-32` for the DG7-32), the firmware scales the picture by 0.679 in X and 0.697 in Y before the DACs, so the faces fill the 68 mm screen as they fill the DG7-32's, and the round edge lands at 0.88 of the outputs ([firmware/common/scope](../../firmware/common/scope/README.md)). The simulator shows it: the DG7-74A tube in [index.html](../../simulator/index.html) and in `pico.html`.
@@ -44,13 +45,32 @@ Everything else (power in, HT +251 V, cathode −490 V, heater, focus) is the DG
 The controller sets the overall brightness, one level for the whole picture, for example from a menu setting or later from a light sensor at night. The brightness of single shapes stays in the firmware. The trimmer RV1 sets the maximum: no I2C value, firmware bug or failed part makes the beam brighter than RV1 allows.
 
 - **I2C across the slot:** J7 (1 GND, 2 +3V3, 3 SDA, 4 SCL, the pin order of the controller's J3) and a 4-wire Dupont cable from the controller's J3. U9, an ISO1640DWR (SOIC-16 wide: 2121 V peak, 8 mm creepage), sits across the isolation slot between the 6N137 and PS1. On the cathode side: 4.7k pull-ups to V5K, and U10, an MCP4725 DAC at address 0x60. Its EEPROM holds the level it powers up with, so the tube comes up at the stored brightness, with or without the cable.
-- **The driver:** beam on, Q3 feeds the driver node DRV through R26 91k (the dimmest level, about the cut-off) and through Q14, a current source run by the DAC (D17, RV1 10k, R79 8.2k). The DAC adds 0 to 27 V: grid −34 V (DAC code ~2900 and up) to −7 V (code 0, RV1 at 0); RV1 at 10k caps it at −22 V. With the grid rail 5 % low, V5K 2 % high and the resistor tolerances, the brightest is −3.4 V, so g1 stays below 0 V.
-- **Speed:** R26 keeps the on edge an RC of 62.5k × ~18 pF (1.1 µs), whatever the DAC says. At the brightest, the beam passes cut-off 1.6 µs after BLANK rises and falls below it 1.0 µs after BLANK falls, so an arc keeps its length within ~0.6 µs and turns by ~15°, the same for every arc. Dimmer levels sit nearer cut-off and come on later (−25 V: 2.3 µs). A current source alone (the first plan) would have taken ~5 µs, longer than an octant.
-- **Unchanged:** the steady current into the grid rail (at most 0.57 mA), so the rail feed and [tools/hv_sim.py](tools/hv_sim.py) stay as they are. Beam off is −120 V as before.
+- **The level:** the DAC sets REF, a DC level that doesn't switch with the beam (C43, 100 nF). The grid driver's clamp stops the grid there while the beam is on. R84 510k and R85 1M give the dimmest level, about the cut-off. Q14, a current source run by the DAC (RV1 50k, R79 47k), lifts it: grid −36 V (DAC code ~3560 and up) to −5 V (code 0, RV1 at 0). RV1 at 50k caps it at about −21 V. With the grid rail 5 % low, V5K 2 % high and the resistor tolerances, the brightest is about −1 V, so g1 stays below 0 V.
+- **Grid rail:** R85 takes ~0.09 mA, and the clamp up to ~0.13 mA while the beam is on: at most ~0.25 mA, less than the first version's 0.57 mA. The rail feed and [tools/hv_sim.py](tools/hv_sim.py) stay as they are. Beam off is −120 V as before.
 - **Faults:** DAC dead or unpowered: RV1's maximum, as with a trimmer alone. DAC stuck high: the dimmest level. No cable: the stored level.
-- **Bring-up:** RV1 to the middle, DAC code 2900 (dimmest) from the controller, then step it down. With the DAC at 0, set RV1 for the brightest picture you want.
+- **Bring-up:** RV1 to the middle, DAC code 3560 (dimmest) from the controller, then step it down. With the DAC at 0, set RV1 for the brightest picture you want.
 
 Values and reasons: the "Brightness" paragraph in [tools/design.py](tools/design.py). The plan this came from: [../tube-board/i2c-brightness.md](../tube-board/i2c-brightness.md).
+
+## The grid driver
+
+BLANK reaches the cathode side through the 6N137 (U6); Q3 switches with it. The driver node DRV feeds the emitter followers Q4 / Q5, which drive the grid. DRV has to swing ~115 V, from the grid rail (−120 V) to the brightness level, and everything flowing into the grid rail has to stay below ~0.6 mA. With resistors alone (the first version: R26 91k and 200k), the beam came on ~1.3 µs late and faded in and out over 0.6–1 µs: 3–5 mm at the end of an arc on a large circle. The off edge also waited for Q3's storage time, which varies between parts and with temperature. Now transistors pull DRV, each only during its edge ([issue #11](https://github.com/BerndDA/arcade-scope-clock/issues/11)):
+
+- **Up:** Q17, with its base at K, is a current source from Q3's collector into DRV: R83 for the steady current, C40 + C41 for the edge. Only the 300 V transistor bridges the ~120 V.
+- **At the level:** D18 and Q15 clamp DRV at the brightness level REF. The rest of Q17's current goes into the grid rail. R86 holds D18's cathode at REF while the beam is off.
+- **Down:** when the 6N137's output rises (beam off), C42 and Q18 (the same trick) give Q16 a pulse, and Q16 pulls DRV to the grid rail. R87 keeps Q16 off while DRV rises. R27 + R28 (2 × 1M) hold DRV down afterwards, and also when V5K is gone.
+
+In ngspice with NXP's transistor models ([tools/blank_spice.py](tools/blank_spice.py), `--old` for the first version):
+
+| | First version | Push-pull |
+| --- | --- | --- |
+| Beam at 50 % after BLANK rises | 1.0–1.5 µs | 0.2 µs |
+| Beam below 50 % / 5 % after BLANK falls | 1.4 / 1.7 µs | 0.1 / 0.1 µs |
+| Changes with the brightness | yes | no (+0.15 µs at every level) |
+| Light of a 0.25 µs pulse | — | 68–85 % |
+| Into the grid rail, beam on / off | 0.57 / 0 mA | 0.25 / 0.1 mA |
+
+The `@cal` PHASE takes up the 0.15 µs. **The grid's own charge:** every off edge moves g1's capacitance (~20 pF, tube and wire) through ~115 V into the grid rail, ~3 nC, in both versions. About 200,000 on/off pairs per second (6 per orbit on average) fit in the rail's ~0.6 mA. A picture with many more, such as a busy VIDEO frame, lets the rail sag, and the beam-off level comes up toward the cut-off. Keep the g1 wire short.
 
 ## The tube's limits
 
@@ -62,7 +82,7 @@ From Telefunken's export data sheet for the same tube, the [3ARP1](https://frank
 | a1 to cathode | 1000 V | about 615 V |
 | a2 / a1 | 2 | about 1.81 (up to 1.84 with the parts' spread; 1.90 with one zener shorted; see below) |
 | Focus g3 | 500 V | 0 to 163 V |
-| Grid g1 | −250 to 0 V | −7 V (−3.4 V worst case) to −120 V |
+| Grid g1 | −250 to 0 V | −5 V (−1 V worst case) to −120 V |
 | Heater to cathode | 180 V | 0 V (tied) |
 | a1 to any deflection plate | 500 V | ±32 V (X), ±19 V (Y) |
 | Heater | 6.3 V, 0.3 A | 6.1 V |

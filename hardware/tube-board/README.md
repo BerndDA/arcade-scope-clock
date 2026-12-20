@@ -16,7 +16,7 @@ The circuit as data, with every value and the reason for it: [tools/design.py](t
 | HT, about +251 V | MC34063 boost with an external 600 V MOSFET | Deflection amplifiers; HT/2 (about 125 V) is the final anode (g2, g4) and the plates' centre |
 | Cathode and grid | Three-stage negative charge pump from the MOSFET drain | Cathode about −490 V (about 615 V anode to cathode), grid rail 120 V below it (zener D10, fed from N3 through R19 + R67, ~0.75 mA), focus trimmer RV2 |
 | Cathode side | EVISUN B1509S-3WR2 isolated module (1500 V), TPS54202H buck, HT7550 | Heater 6.1 V / 0.3 A and +5 V, all at cathode potential |
-| Blanking | 6N137 opto, MMBTA92 driver, complementary emitter follower | No BLANK signal = beam off; RV1 (200k) sets the brightness: grid −5 to −60 V. Off edge ~1.3 µs, on edge ~0.5 µs |
+| Blanking | 6N137 opto, MMBTA92 driver, complementary emitter follower | No BLANK signal = beam off; RV1 (200k) sets the brightness: grid −5 to −60 V. Off edge ~1.3 µs, on edge ~0.5 µs. The DG7-74A board's faster push-pull driver and this board's off level: [#12](https://github.com/BerndDA/arcade-scope-clock/issues/12) |
 | Deflection | Long-tailed pairs of PZTA42 (300 V), OPA1678 per axis | Gain 50 (X) and 33 (Y): about 60 × 55 mm picture. No trimmers: size and centre are calibrated in firmware |
 | Tube | J3 (cathode group), J4 (deflection group), JST XH 5 | Wires from the Duodecal socket on the tube, through the case's grommet |
 

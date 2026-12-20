@@ -2,7 +2,7 @@
 
 Written by `hardware/tools/order_list.py` from `tools/design.py`; don't edit, change the design and rerun.
 
-**JLCPCB** makes the board and places 157 parts: upload `tube-board-74a-gerbers.zip`, `tube-board-74a-bom.csv` and `tube-board-74a-cpl.csv` from this folder. Everything below is ordered separately.
+**JLCPCB** makes the board and places 172 parts: upload `tube-board-74a-gerbers.zip`, `tube-board-74a-bom.csv` and `tube-board-74a-cpl.csv` from this folder. Everything below is ordered separately.
 
 ## Hand-fitted parts on the board
 
@@ -18,7 +18,7 @@ Written by `hardware/tools/order_list.py` from `tools/design.py`; don't edit, ch
 | 1 | EVISUN B1509S-3WR2, 15 V -> 9 V 3 W isolated, SIP ([LCSC C22388247](https://www.lcsc.com/product-detail/C22388247.html)) | PS1 | B1509S-3WR2 |
 | 1 | Bourns 3296W-1-105LF | RV2 | 1M focus |
 | 1 | 2.54 mm pin header 1x04 (a 4-wire Dupont cable from the controller's J3) | J7 | I2C from controller J3 |
-| 1 | Bourns 3296W-1-103LF | RV1 | 10k max brightness |
+| 1 | Bourns 3296W-1-503LF | RV1 | 50k max brightness |
 
 ## Also needed
 

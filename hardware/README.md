@@ -25,7 +25,7 @@ The board name is the folder name. `design.py` starts with `from parts import *`
 | Check | `python3 hardware/tools/check_netlist.py hardware/<board>` | Compares KiCad's netlist against `design.py` |
 | PCB | `$KPY hardware/tools/gen_pcb.py hardware/<board>` | Outline, footprints with nets, zones, keepouts, net classes and JLCPCB rules. Refuses to overwrite a routed board (`--force`) |
 | Placement picture | `$KPY hardware/tools/render_placement.py hardware/<board>` | Courtyards, blocks, keepouts and ratsnest before routing (needs `rsvg-convert`) |
-| Route | `python3 hardware/tools/route.py hardware/<board> [--first]` | Freerouting with several strategies, then `stitch.py` (GND vias) and DRC; stops at the first clean try, else keeps the best result. `--first` tries only the default strategy (it has usually won; much quicker while iterating on a placement) |
+| Route | `python3 hardware/tools/route.py hardware/<board> [--first]` | Freerouting with several strategies, then `stitch.py` (GND vias, and any pour in `STITCH_NETS`, such as a K pour) and DRC; stops at the first clean try, else keeps the best result. `--first` tries only the default strategy (it has usually won; much quicker while iterating on a placement) |
 | Fab | `python3 hardware/tools/export_fab.py hardware/<board>` | Gerbers + drill (zipped), BOM and CPL in `fab/`, and the order list below |
 | Order list | `python3 hardware/tools/order_list.py hardware/<board>` | `fab/<board>-order.md`: the hand-fitted parts and everything off the board (cables, housings, the tube), from `design.py` (`ORDER_NOTES`, `ORDER_EXTRAS`). No KiCad needed |
 | Pinout | `$KPY hardware/tools/render_pinout.py hardware/<board> J1 [J2 ...]` | `<board>-<ref>.svg/.png`: a connector seen from the top, each pin with its net from the `.kicad_pcb`, on a Pico board with its GPIO (needs `rsvg-convert`) |
@@ -41,7 +41,7 @@ These go in `placement.py`. All are optional, and the defaults suit a 2-layer JL
 
 - `COPPER_LAYERS`: 2 or 4. The JLC rules and the fab layers follow it.
 - `ZONES`: `[(layer, net)]`. Default: GND on both sides. A 4-layer board could use `[("F.Cu","GND"), ("In1.Cu","GND"), ("In2.Cu","+12V"), ("B.Cu","GND")]` together with `PLANE_LAYERS = "In1|In2"`, which keeps the router off the planes.
-- `KEEPOUTS`, `BLOCKS`, `SILK`, `LABEL`, `CORNER_R`, `NET_CLASSES`, `NETCLASS_PATTERNS`, `RULES`, `DRU`, `STITCH_VIA`, `NET_COLORS`.
+- `KEEPOUTS`, `BLOCKS`, `SILK`, `LABEL`, `CORNER_R`, `NET_CLASSES`, `NETCLASS_PATTERNS`, `RULES`, `DRU`, `STITCH_VIA`, `STITCH_NETS`, `STITCH_CLEAR_NET`, `NET_COLORS`.
 - `ROUTER_CLASS_CLEARANCE`: `[(class_a, class_b, mm)]`, clearances between two net classes for Freerouting only (`class_class` rules in the DSN; "Default" is KiCad's default class). Freerouting knows no per-net-pair rules, so on a high-voltage board this keeps it from routing a track along a net far away in voltage, which DRC (`DRU`) would only reject afterwards. Keep them moderate: too wide, and pads can't be reached (the tube-board-74a sets a few).
 - `customize(board, ctx)`: draws by hand anything that must not be autorouted. For the circle generator, that could be short, symmetric filter paths or a guarded analog track. `ctx` has `pad`, `track`, `via`, `add_zone`, `add_keepout` and `add_track_keepout`.
 
