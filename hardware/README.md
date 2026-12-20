@@ -55,7 +55,7 @@ These go in `placement.py`. All are optional, and the defaults suit a 2-layer JL
 - [sid/](sid/): optional sound board with a C64 SID (6581 or 8580) on the controller's J4 expansion header ([J1's pinout](sid/sid-J1.png), [all connectors](sid/README.md#connections)), write-only over two 74HC595s. Own boost converter for 12 V or 9 V, PAM8302 speaker amplifier and line out. +5 V from the power board or its own USB-C, picked with a jumper. ZIF socket for the chip (a plain DIP socket fits too). 2 layers, 80 × 72 mm (fits in the case behind the controller).
 - [io-board/](io-board/): routed, with fab files, not ordered yet. On the controller's I2C header: the tube board's 15 V on and off (a photo relay in series with its J5), a PT2259 volume controller (1 dB steps, mute) for the speaker's volume in place of the SID board's RV1, on +5 V from the power board; it passes the +5 V on to the SID board, switched by a MOSFET; I2C at 3.3 V and at 5 V (three headers each), and +5 V, for extensions; the RTC, light and temperature sensors are breakouts on its 3.3 V I2C headers. 60 × 32 mm, 2 layers.
 
-What to change in the next version: [V0.2.md](V0.2.md).
+What to change in the next version: [V0.2.md](V0.2.md). Open work on all boards: the [issues](https://github.com/BerndDA/arcade-scope-clock/issues) and the [project board](https://github.com/users/BerndDA/projects/1).
 
 ## Library
 

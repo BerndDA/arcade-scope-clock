@@ -35,6 +35,8 @@ The first layout fed the grid rail G_NEG from N3 through a single 1M (~150 µA),
 
 ## Before ordering and building
 
+Open: [#10](https://github.com/BerndDA/arcade-scope-clock/issues/10).
+
 - Check which tube you have: the DG7-32/01 has more sensitive D1 plates.
 - Verify the Duodecal pinout on your socket against `design.py` (D1 = Y, D2 = X; swap a pair's wires to mirror an axis).
 - Use HV wire rated for at least 1 kV from the socket to J3/J4; the two groups differ by about 600 V.

@@ -1,6 +1,6 @@
 # Brightness over I2C (plan)
 
-**Status:** in the [DG7-74A board](../tube-board-74a/README.md#brightness-over-i2c) (`design.py`, placed and routed). Not in this DG7-32 board. The firmware isn't written yet (steps below).
+**Status:** in the [DG7-74A board](../tube-board-74a/README.md#brightness-over-i2c) (`design.py`, placed and routed). Not in this DG7-32 board. The firmware isn't written yet: [#8](https://github.com/BerndDA/arcade-scope-clock/issues/8) (notes below).
 
 **Goal:** the clock sets the tube's overall brightness from the controller's I2C header (J3), for example from a menu setting, later from a light sensor for night dimming. One level for the whole picture, not per orbit: the per-shape brightness (`dl.bright`, the repeats) stays in the firmware as it is.
 
@@ -18,9 +18,13 @@
 
 ## For the DG7-32 board, if it gets it too
 
+Undecided: [#10](https://github.com/BerndDA/arcade-scope-clock/issues/10).
+
 The same circuit. Its cut-off is a little different (`design.py` there): pick the resistor for the dimmest level and the current for the brightest, check that g1 stays below 0 V with the grid rail 5 % low, and make room across its slot for the SOIC-16 wide isolator.
 
-## Firmware (`firmware/controller`), still to do
+## Firmware (`firmware/controller`)
+
+Not written yet: [#8](https://github.com/BerndDA/arcade-scope-clock/issues/8).
 
 - I2C1 on GP14 (SDA) / GP15 (SCL), 100 kHz. Not in the `make sidkick` build (SID_BUS_PARALLEL uses GP14/GP15 for the SIDKick's bus).
 - MCP4725 fast write: 2 bytes, `0x0H 0xLL` (12-bit code). DAC and EEPROM: `0x60 H L` with the code left-aligned (`code >> 4`, `(code & 15) << 4`); wait for RDY (about 25 ms) before the next EEPROM write.

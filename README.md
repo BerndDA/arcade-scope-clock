@@ -2,7 +2,7 @@
 
 This was done using Claude AI in almost every aspect of the project: circuit design and board layout, the generator scripts, firmware, the case, the display simulator with its games and SID player, and this documentation. The ideas and decisions are mine, and so is the soldering iron: I build and test the hardware.
 
-Status: the clock runs on an oscilloscope in XY mode, with its firmware on the Pico 2 W ([firmware/controller/](firmware/controller/README.md)). The tube board is routed but not built yet. The simulator shows the clock without any hardware.
+Status: the clock runs on an oscilloscope in XY mode, with its firmware on the Pico 2 W ([firmware/controller/](firmware/controller/README.md)). The tube board is routed but not built yet. The simulator shows the clock without any hardware. Open work is in the [issues](https://github.com/BerndDA/arcade-scope-clock/issues) and on the [project board](https://github.com/users/BerndDA/projects/1).
 
 A clock drawn by an analog circle generator: every digit, arc and line is one orbit of a clean sine/cosine pair, scaled and shifted by DACs. Between the hours it plays vector arcade games with a Bluetooth gamepad. The signal path is three stages joined by one fixed interface (X, Y, BLANK, SYNC): the controller, the circle generator and the display. The display is an analog oscilloscope in XY mode, or a bare DG7-32 CRT on its own high-voltage tube board. With the power board and the optional SID sound board, that makes five PCBs.
 

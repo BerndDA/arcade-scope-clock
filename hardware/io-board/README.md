@@ -1,6 +1,6 @@
 # I/O board
 
-**Status: routed, with fab files, not ordered yet.** The circuit is in [tools/design.py](tools/design.py), the placement in [tools/placement.py](tools/placement.py); the KiCad files, [fab/](fab/) and the pictures come from the [pipeline](../README.md#pipeline). 60 × 32 mm, 2 layers. DRC: no errors, two silkscreen warnings (U1's and K1's reference labels at an edge and an outline). Before ordering, see [To do before ordering](#to-do-before-ordering).
+**Status: routed, with fab files, not ordered yet.** The circuit is in [tools/design.py](tools/design.py), the placement in [tools/placement.py](tools/placement.py); the KiCad files, [fab/](fab/) and the pictures come from the [pipeline](../README.md#pipeline). 60 × 32 mm, 2 layers. DRC: no errors, two silkscreen warnings (U1's and K1's reference labels at an edge and an outline). Before ordering, see [Before ordering](#before-ordering).
 
 ![The board from the top](io-board-top.png)
 
@@ -62,7 +62,9 @@ Power: the Pico's 3.3 V through the I2C cable, a few mA; +5 V from the power boa
 - **J7 → SID board J2:** two wires, pin for pin (1 +5 V, 2 GND), with the SID board's JP4 on 1–2. The SID board's own wires to the power board go away. The 6581 needs at least 4.75 V: keep both cables short (with Q2's ~30 mV, the I/O board and the wires take ~60–80 mV at full volume; measure at the SID board's J2).
 - **SID board RV1 → J5:** leave RV1 out and solder a 1×3 pin header into its holes. Three wires, twisted, pin for pin: 1 AUDIO, 2 VOL (where the wiper was), 3 GND. Check RV1's pin order on the SID board before the first power-on.
 
-## Firmware (controller, later)
+## Firmware (controller)
+
+Not written yet: [#7](https://github.com/BerndDA/arcade-scope-clock/issues/7). What it has to do:
 
 - I2C1 on GP14/GP15, at **100 kHz**: the PT2259 allows no more, and it sees the whole bus through the PCA9306.
 - **Tube on:** at startup write `0x03 = 0x0C` (IO0 and IO1 outputs), then set IO0 (`0x01`, bit 0: TUBE_ON) high. Wait for the heater before the picture: 20–60 s, to be measured.
@@ -76,22 +78,13 @@ Power: the Pico's 3.3 V through the I2C cable, a few mA; +5 V from the power boa
 
 ## Place in the case
 
-Not decided yet. It needs:
+Not decided yet: [#6](https://github.com/BerndDA/arcade-scope-clock/issues/6) (what it needs, the stand-in and the system model).
 
-- a place on a wall or the floor (the light sensor is a breakout on a cable: it goes to a window of its own, about 5 mm);
-- standoff space behind it (the board is 60 × 32 mm; about 10 mm above it for headers and connectors);
-- cable reach to the controller's J3, the tube board's J5, the SID board's RV1 and the power board's J2.
+## Before ordering
 
-After that, add a stand-in in [../../case/](../../case/README.md).
+The open checks (K1's footprint, pinouts against datasheets, RV1's pin order, the audio level) are in [#5](https://github.com/BerndDA/arcade-scope-clock/issues/5).
 
-## To do before ordering
-
-1. **K1 footprint:** the TLP241A(TP1,F) is the SMD lead form (LCSC C2152214: "SMD-4P"). Check Toshiba's recommended land pattern against `Package_DIP:SMDIP-4_W9.53mm` and its pinout (1 LED anode, 2 cathode, 3 and 4 the contact, as on other DIP-4 photo relays) in the datasheet: it couldn't be fetched when the board was generated.
-2. **RV1's pin order** on the SID board (1 AUDIO, 2 wiper, 3 GND): check before the first power-on.
-3. **Audio level:** the PT2259 on ~4.75 V takes about 3 V peak-to-peak (its inputs sit at half the supply). Measure the SID board's AUDIO at full volume; if it's more, make R10 larger (it forms a divider with the PT2259's input).
-4. **System model:** once the board's place in the case is decided, add it to `render_system.sh` and a stand-in to the case.
-
-Checked (2026-12-18): the PT2259 against its datasheet (Princeton, V1.2: 1 LIN, 2 LOUT, 3 VSS, 4 SDA, 5 SCL, 6 VDD, 7 ROUT, 8 RIN; address 1000 1000 = 0x44; VIH 3.5 V; 100 kHz). The PCA9536 (1–3 IO0–IO2, 4 GND, 5 IO3, 6 SCL, 7 SDA, 8 VCC), PCA9306 (DCU), AO3401A and 2N7002 (1 G, 2 S, 3 D) match their usual pinouts, but not against a datasheet at hand: a look at each before ordering is cheap.
+Checked (2026-12-18): the PT2259 against its datasheet (Princeton, V1.2: 1 LIN, 2 LOUT, 3 VSS, 4 SDA, 5 SCL, 6 VDD, 7 ROUT, 8 RIN; address 1000 1000 = 0x44; VIH 3.5 V; 100 kHz).
 
 ## Notes from the layout
 

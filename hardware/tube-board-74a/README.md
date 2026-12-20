@@ -85,9 +85,8 @@ At switch-off a2 can't stay up on C34: once it is above H750, the zeners conduct
 
 ## Before ordering and building
 
+The open steps (a review of the high-voltage layout by someone else, U9's stock, the measurements at the first power-on) are in [#9](https://github.com/BerndDA/arcade-scope-clock/issues/9).
+
 - The 3ARP1 sheet has pin 6 = D1 and 7 = D2; the DG7-74A sheet has them the other way round. This only mirrors X: check it on the tube, and swap the X pair's wires if needed.
 - The DRC rules check every pair of HV nets, the 8 mm between the +750 V and −760 V sides included (see Clearances).
-- Have the high-voltage layout reviewed by someone else before ordering. The DRC checks copper clearance on the board, not the harness or the assembled tube socket.
-- Measure a2 / a1 at the first switch-off and a quick restart, and the drop across D15 + D16 while running (see above).
-- The ISO1640DWR (U9) had only 90 in stock at JLCPCB (2026-12-18). If it runs out, the SOIC-8 ISO1640BDR (C5122339) has the same rating as the 6N137 beside it, but needs its own footprint.
 - From the socket to J3 and J4, use HV wire rated for at least 1 kV. For a2, use 3 mm silicone wire rated for 3 kV or more.
