@@ -8,3 +8,9 @@
 	path = firmware/sidkick-pico
 	url = https://github.com/frntc/SIDKick-pico
 	shallow = true
+[submodule "dosbox"]
+	path = dosbox
+	url = https://github.com/BerndDA/dosbox-staging.git
+	branch = scope-clock
+	shallow = true
+	ignore = untracked
