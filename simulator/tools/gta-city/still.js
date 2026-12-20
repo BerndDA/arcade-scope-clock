@@ -1,5 +1,5 @@
 // GTA 1's city as lines: stills of a map from the game's own file, with the orbit counts.
-//   node still.js [MAP.CMP] [x,y ...] [--height=20] [--scale=0.1] [--nowalls] [--nomiddles] [--nohidden] [--nowater] [--t=S] [--scope] [--game]
+//   node still.js [MAP.CMP] [x,y ...] [--height=20] [--scale=0.1] [--nowalls] [--nomiddles] [--nohidden] [--nowater] [--nobases] [--t=S] [--scope] [--game]
 //   --game: the game's own picture beside it (gtaview.c, 640 x 480, the same camera and scale): <name>-game.png
 // The game is yours to bring (build/gta/cd: GTADATA/NYC.CMP by default); the pictures go to build/gta/still.
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
@@ -12,7 +12,7 @@ const args = process.argv.slice(2), opt = (k, d) => { const a = args.find(s => s
 const map = args.find(a => /\.cmp$/i.test(a)) || path.join(ROOT, 'build', 'gta', 'cd', 'GTADATA', 'NYC.CMP');
 const spots = args.filter(a => /^[\d.]+,[\d.]+$/.test(a)).map(a => a.split(',').map(Number));
 const views = (spots.length ? spots : [[92, 150], [128, 64], [40, 200], [200, 200]]).map(([x, y]) => ({ x, y }));
-const height = opt('height', 20), scale = opt('scale', 0.1), flags = (args.includes('--nowalls') ? 0 : 1) | (args.includes('--nomiddles') ? 0 : 2) | (args.includes('--nohidden') ? 0 : 4) | (args.includes('--nowater') ? 0 : 8), GAME = args.includes('--game');
+const height = opt('height', 20), scale = opt('scale', 0.1), flags = (args.includes('--nowalls') ? 0 : 1) | (args.includes('--nomiddles') ? 0 : 2) | (args.includes('--nohidden') ? 0 : 4) | (args.includes('--nowater') ? 0 : 8) | (args.includes('--nobases') ? 0 : 16), GAME = args.includes('--game');
 let game = null;
 if (GAME) {   // the style file the map names (its header's byte 4): STYLE00n.GRY beside it
   const VIEW = path.join(OUT, 'gtaview'), style = path.join(path.dirname(map), `STYLE00${fs.readFileSync(map)[4]}.GRY`);   // (as STYLE below)
@@ -24,7 +24,7 @@ const STYLE = path.join(path.dirname(map), `STYLE00${fs.readFileSync(map)[4]}.GR
 const o = execFileSync(HOST, [map, ...(fs.existsSync(STYLE) ? [STYLE] : [])], { input: views.map(v => `${v.x} ${v.y} ${height} ${scale} 0 ${flags} ${opt('t', 1)}\n`).join(''), maxBuffer: 1 << 28 });
 let p = 0;
 for (const v of views) {
-  const n = o.readInt32LE(p); p += 4;
+  const n = o.readInt32LE(p), want = o.readInt32LE(p + 4); p += 8;
   const s = Array.from({ length: n }, () => { const r = { t: o[p] ? 'e' : 'l', mask: o[p + 1], part: o[p + 2], v: [0, 1, 2, 3].map(i => o.readFloatLE(p + 4 + 4 * i)) }; p += 20; return r; });
   const r = orbits(s), tot = r.lit + r.dark, name = `${path.basename(map, path.extname(map)).toLowerCase()}-${v.x}-${v.y}-${scale}`;
   png(phosphor(r, 900), 900, 900, path.join(OUT, name + '.png'));
@@ -37,5 +37,5 @@ for (const v of views) {
     for (let y = 0; y < 480; y++) { g.copy(out, y * 1120 * 3, y * 640 * 3, (y + 1) * 640 * 3); ph.copy(out, (y * 1120 + 640) * 3, y * 480 * 3, (y + 1) * 480 * 3); }
     png(out, 1120, 480, path.join(OUT, name + '-game.png'));
   }
-  console.log(`${name}: ${tot} orbits (roofs, kerbs, shores, railway ${r.counts[2]}, dim corners, road markings, waves ${r.counts[3]}, blank moves ${r.dark}), ${n} strokes, ${tot <= 625 ? '50 Hz with ' + (625 - tot) + ' to spare' : (31250 / tot).toFixed(1) + ' Hz'}`);
+  console.log(`${name}: ${tot} orbits (roofs, kerbs, shores, railway ${r.counts[2]}, dim corners, road markings, waves ${r.counts[3]}, blank moves ${r.dark}), ${n} strokes${want > n ? ` (${want - n} left out)` : ''}, ${tot <= 625 ? '50 Hz with ' + (625 - tot) + ' to spare' : (31250 / tot).toFixed(1) + ' Hz'}`);
 }

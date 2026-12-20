@@ -3,6 +3,7 @@
 //   node flyover.js play [--ip=A] [--once]          to the clock over Wi-Fi, 25 frames a second, round and round until Ctrl+C
 //   ... --hz=50                                     50 frames a second, up to 600 orbits each instead of 1225 (the clock draws a list as long as it takes)
 //   ... --inside                                    the nearer view: the clock's round screen within the game's, not around it
+//   ... --nobases                                   without the walls' feet
 //   node flyover.js side [--fps=25] [--seconds=S]   build/gta/flyover-side.mp4: the game's own picture (640 x 480, its textures, gtaview.c) beside the clock's,
 //                                                   as far as the round screen reaches
 //   node flyover.js stats                           only the counts
@@ -81,22 +82,23 @@ function frames() {
   const views = flight();
   // the water's time (gtacity.c's WAVE_LIFE, 4 s), stretched a little so a round holds whole swings of the waves: no jump where it starts again
   const wave = Math.round(views.length / FPS / 4) * 4 / (views.length / FPS);
-  const o = execFileSync(HOST, [MAP, path.join(OUT, 'cd', 'GTADATA', 'STYLE001.GRY')], { input: views.map((v, i) => `${v.x} ${v.y} ${v.h} ${FOCAL / v.h} ${v.angle} 15 ${i / FPS * wave}\n`).join(''), maxBuffer: 1 << 30 });
+  const o = execFileSync(HOST, [MAP, path.join(OUT, 'cd', 'GTADATA', 'STYLE001.GRY')], { input: views.map((v, i) => `${v.x} ${v.y} ${v.h} ${FOCAL / v.h} ${v.angle} ${args.includes('--nobases') ? 15 : 31} ${i / FPS * wave}\n`).join(''), maxBuffer: 1 << 30 });
   let p = 0;
   return views.map(v => {
-    const n = o.readInt32LE(p); p += 4;
+    const n = o.readInt32LE(p), want = o.readInt32LE(p + 4); p += 8;
     const s = Array.from({ length: n }, () => { const r = { t: o[p] ? 'e' : 'l', mask: o[p + 1], part: o[p + 2], v: [0, 1, 2, 3].map(i => o.readFloatLE(p + 4 + 4 * i)) }; p += 20; return r; });
-    // the beam time per length as VICE sends it (48/16), less where the frame would be too long for 50 Hz
+    // the beam time per length as VICE sends it (48/16), less where the frame would be too long for the frame rate
     let bright = 48, r = orbits(s, TUBE, bright / 16);
     for (let k = 0; k < 4 && r.lit + r.dark > TARGET; k++) { bright = Math.max(8, Math.floor(bright * TARGET / (r.lit + r.dark))); r = orbits(s, TUBE, bright / 16); }
-    return { v, s, bright, r, total: r.lit + r.dark };
+    return { v, s, want, bright, r, total: r.lit + r.dark };
   });
 }
 function report(all) {
   const q = all.map(f => f.total).sort((a, b) => a - b), dimmed = all.filter(f => f.bright < 48).length;
   console.log(`flyover: ${all.length} frames (${(all.length / FPS).toFixed(1)} s a round); orbits median ${q[q.length >> 1]}, most ${q[q.length - 1]}; `
     + `${dimmed} frames (${(100 * dimmed / all.length).toFixed(0)} %) with less beam time to stay at ${FPS} Hz (${TARGET} orbits), the least ${Math.min(...all.map(f => f.bright))}/16; `
-    + `strokes at most ${Math.max(...all.map(f => f.s.length))}`);
+    + `strokes at most ${Math.max(...all.map(f => f.s.length))} (before leaving out ${Math.max(...all.map(f => f.want))}); `
+    + `${all.filter(f => f.want > f.s.length).length} frames with some left out (at most ${Math.max(...all.map(f => f.want - f.s.length))})`);
 }
 
 if (cmd === 'stats') report(frames());

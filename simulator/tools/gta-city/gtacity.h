@@ -41,16 +41,20 @@ typedef struct gtacity_shape_s {
     float v[4];
 } gtacity_shape_t;
 
-#define GTACITY_MAX 480
+#define GTACITY_MAX 512         /* the clock's VIDEO scene takes as many a frame */
 #define GTACITY_WALLS 1         /* flag: the corners of the buildings, roof to street, dim */
 #define GTACITY_MIDDLES 2       /* flag: the road markings (or without a style, the roads' middles), dim */
 #define GTACITY_HIDDEN 4        /* flag: leave out what the buildings hide */
 #define GTACITY_WATER 8         /* flag: waves on the water, dim */
+#define GTACITY_BASES 16        /* flag: where the buildings' walls meet the street (or a lower roof), dim */
 
 /* 0, or -1: not a GTA 1 map */
 int gtacity_load(gtacity_map_t *m, const uint8_t *cmp, size_t len);
 /* The style file (8-bit, .GRY) the map is drawn with, for the road markings: 0, or -1 if it isn't one. Without
    it the roads' middles come from the lanes' directions */
 int gtacity_style(gtacity_map_t *m, const uint8_t *gry, size_t len);
-/* The picture's shapes (at most max) */
+/* The picture's shapes, at most max: with more, the least needed are left out (waves, then road markings, then
+   the walls' corners and feet) */
 int gtacity_shapes(const gtacity_map_t *m, const gtacity_view_t *v, int flags, gtacity_shape_t *out, int max);
+/* How many shapes the last picture had before any were left out */
+int gtacity_wanted(void);

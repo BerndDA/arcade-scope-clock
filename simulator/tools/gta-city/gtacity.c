@@ -24,9 +24,15 @@
 
 #define CUT 1.3f                /* the round screen */
 #define SHORE 0x100             /* edge(): water beside land */
+#define MIN_DIM 0.03f           /* picture units: a dim line's length at the least */
 
-static gtacity_shape_t *out_;
-static int n_, max_;
+/* The shapes as they come, each with its rank: when there are more than the caller takes, the higher ranks go
+   first (waves, then road markings, then the walls' corners and feet); roofs, kerbs, shores and the railway stay */
+#define ALL 4096
+enum { RANK_EDGES, RANK_WALLS, RANK_MARKINGS, RANK_WAVES, RANKS };
+static gtacity_shape_t all_[ALL];
+static uint8_t rank_of[ALL];
+static int n_, rank_, wanted_;
 static gtacity_view_t view;
 
 /* ---------------------------------------------------------------- the map */
@@ -189,10 +195,15 @@ static void add(int kind, int mask, int part, float a, float b, float c, float d
 {
     gtacity_shape_t *s;
 
-    if (n_ >= max_) {
+    if (n_ >= ALL) {
         return;
     }
-    s = &out_[n_++];
+    /* a dim line too short to be more than a dot: from high up the walls and the road's dashes, not worth a shape */
+    if (kind == GTACITY_LINE && part == GTACITY_BACK && (c - a) * (c - a) + (d - b) * (d - b) < MIN_DIM * MIN_DIM) {
+        return;
+    }
+    rank_of[n_] = (uint8_t)rank_;
+    s = &all_[n_++];
     s->kind = (uint8_t)kind;
     s->mask = (uint8_t)mask;
     s->part = (uint8_t)part;
@@ -349,6 +360,29 @@ static edge_t edge(const gtacity_map_t *m, int xa, int ya, int xb, int yb)
         e.part = GTACITY_FIELD;
         e.h0 = a0 > b0 ? a0 : b0;
         e.h1 = a1 > b1 ? a1 : b1;
+    }
+    return e;
+}
+
+/* Where a wall meets what is below it, dim: the lower roof, or the street there (its height at the shared side's
+   two ends). The hidden lines leave out the part behind the building */
+static edge_t edge_base(const gtacity_map_t *m, int xa, int ya, int xb, int yb)
+{
+    edge_t e = { 0, 0, 0 };
+    int ra = m->roof[ya][xa], rb = m->roof[yb][xb], row = ya != yb;
+
+    if (ra == rb) {
+        return e;
+    }
+    e.part = GTACITY_BACK;
+    if (ra > 0 && rb > 0) {
+        e.h0 = e.h1 = 8 * (ra < rb ? ra : rb);
+    } else if (ra == 0) {
+        e.h0 = surface(m, xa, ya, row ? 0 : 1, row ? 1 : 0);
+        e.h1 = surface(m, xa, ya, 1, 1);
+    } else {
+        e.h0 = surface(m, xb, yb, 0, 0);
+        e.h1 = surface(m, xb, yb, row ? 1 : 0, row ? 0 : 1);
     }
     return e;
 }
@@ -541,11 +575,14 @@ static void shores(void)
    Waves as marks like a "~", two half ellipses (the clock's own), dim: one on each 2 x 2 blocks, put
    somewhere in them by a hash, where all of it lies on open water at the street's height, wherever it
    sways. All the same size; each sways a little to and fro along the current (to the map's lower right),
-   once in WAVE_LIFE seconds, at its own phase */
+   once in WAVE_LIFE seconds, at its own phase. From high up, where they would lie closer together on the
+   picture than WAVE_GAP, only some are drawn: fewer the higher, each with its own threshold, so that while
+   climbing they go one by one, not half at once */
 #define WAVE_GRID 2
 #define WAVE_LIFE 4.0f
 #define WAVE_HALF 0.35f         /* a mark's half width, blocks */
 #define WAVE_SWAY 0.15f         /* how far it sways to each side, blocks */
+#define WAVE_GAP 0.2f           /* picture units: the waves' spacing at the least */
 
 static uint32_t hash(uint32_t a, uint32_t b)
 {
@@ -568,10 +605,15 @@ static int open_water(const gtacity_map_t *m, float x, float y)
 static void waves(const gtacity_map_t *m, int x0, int x1, int y0, int y1)
 {
     int i, j;
+    float gap = WAVE_GRID * view.scale / WAVE_GAP, keep = gap * gap;   /* the share drawn */
 
     for (j = y0 - y0 % WAVE_GRID; j <= y1; j += WAVE_GRID) {
         for (i = x0 - x0 % WAVE_GRID; i <= x1; i += WAVE_GRID) {
             uint32_t h = hash((uint32_t)i, (uint32_t)j);
+
+            if (keep < 1.0f && (float)(hash((uint32_t)j, (uint32_t)i) & 0xffff) / 65536.0f >= keep) {
+                continue;
+            }
             float x = (float)i + 0.5f + (float)(h >> 10 & 255) / 255.0f, y = (float)j + 0.5f + (float)(h >> 18 & 255) / 255.0f;
             float phase = view.t / WAVE_LIFE + (float)(h & 1023) / 1024.0f, d = WAVE_SWAY * 0.7071f;
             float sway = d * sinf(6.2831853f * (phase - floorf(phase))), u, v, rx, ry;
@@ -636,9 +678,8 @@ int gtacity_shapes(const gtacity_map_t *m, const gtacity_view_t *v, int flags, g
 
     r = r > R_MAX ? R_MAX : r;
 
-    out_ = out;
     n_ = 0;
-    max_ = max;
+    rank_ = RANK_EDGES;
     view = *v;
     map_ = m;
     hide = (flags & GTACITY_HIDDEN) != 0;
@@ -660,17 +701,23 @@ int gtacity_shapes(const gtacity_map_t *m, const gtacity_view_t *v, int flags, g
     /* the edges: kerbs, roofs, shores; the railway; the road markings */
     edges(m, edge, x0, x1, y0, y1);
     edges(m, edge_over, x0, x1, y0, y1);
+    shores();
     if (flags & GTACITY_MIDDLES) {
+        rank_ = RANK_MARKINGS;
         edges(m, m->styled ? edge_marking : edge_middle, x0, x1, y0, y1);
     }
-
-    shores();
+    if (flags & GTACITY_BASES) {
+        rank_ = RANK_WALLS;
+        edges(m, edge_base, x0, x1, y0, y1);
+    }
     if (flags & GTACITY_WATER) {
+        rank_ = RANK_WAVES;
         waves(m, x0, x1, y0, y1);
     }
 
     /* the buildings' outer corners, from the roof down to what is next to it */
     if (flags & GTACITY_WALLS) {
+        rank_ = RANK_WALLS;
         for (y = y0; y <= y1; y++) {
             for (x = x0; x <= x1; x++) {
                 int h[4] = { m->roof[y - 1][x - 1], m->roof[y - 1][x], m->roof[y][x - 1], m->roof[y][x] };
@@ -692,5 +739,30 @@ int gtacity_shapes(const gtacity_map_t *m, const gtacity_view_t *v, int flags, g
             }
         }
     }
-    return n_;
+
+    /* as many as the caller takes, the lowest ranks first, each rank in the order drawn */
+    wanted_ = n_;
+    {
+        int keep = RANKS, k, i, total = 0, count[RANKS] = { 0 };
+
+        for (i = 0; i < n_; i++) {
+            count[rank_of[i]]++;
+        }
+        while (keep > 0 && n_ > max) {
+            keep--;
+            n_ -= count[keep];
+        }
+        /* of the rank that is cut, as many as there is room for */
+        for (k = 0, i = 0; i < wanted_ && total < max; i++) {
+            if (rank_of[i] < keep || (rank_of[i] == keep && k++ < max - n_)) {
+                out[total++] = all_[i];
+            }
+        }
+        return total;
+    }
+}
+
+int gtacity_wanted(void)
+{
+    return wanted_;
 }

@@ -10,6 +10,7 @@ node still.js --height=20 --nowalls --scope    # the camera's height in blocks; 
 node still.js 60,60 --game                     # the game's own picture beside it (gtaview.c): <name>-game.png
 node still.js --nomiddles --nohidden           # without the road markings; with what the buildings hide
 node still.js --nowater --t=2.5                # without the waves; the water's time in seconds (1 by default)
+node still.js --nobases                        # without the walls' feet (also for flyover.js)
 node flyover.js play                           # the flight on the clock, over Wi-Fi: it switches to VIDEO by itself; Ctrl+C ends it (--ip=A if the broadcast doesn't find it, --once)
 node flyover.js play --hz=50                   # 50 frames a second, up to 600 orbits each instead of 1225
 node flyover.js play --inside                  # the nearer view: the round screen within the game's 640 x 480, not around it
@@ -39,22 +40,23 @@ Version 331. A header of 28 bytes (u32 version, u8 style, u8 sample, u16, then t
 - **Shores:** in the map the banks are steps of whole blocks; the game's textures make them diagonal. The unit edges are chained into lines through their middles, which lie on a step's diagonal, and each line is straightened to within half a block (Douglas-Peucker).
 - **The elevated railway:** its girders are flat blocks with a lid in level 2, over the road; one of them has the type of a road. Flat blocks above the street don't count as surface (else that road was 2 blocks up); their outline is drawn at the lid's height.
 - **Road markings**, dim, from the game's textures (the style file the map names in its header's byte 4, `STYLE00n.GRY`): for each lid tile, the sides with a yellow line within 6 texels of the side (a row or column at least 3/4 yellow: red and green at least 24 of 63, blue at most a third of red). They are turned as the block turns its lid, and a stroke goes between two roads at the same height where either's texture has a line on that side. The game's lanes alternate a tile with lines (Liberty City's 74, 75) and a plain one (80, 1), so its markings are dashes, the middle too; runs of lined tiles give solid lines. Which tiles carry the dash isn't tied to even or odd blocks, so only the textures tell. Without a style file: a solid dim line where lanes the other way meet (the lanes' directions, type bits 0 to 3), broken at junctions. Along the avenues there was nothing between the kerbs.
-- **Water:** waves as dim marks like a "~", two half ellipses (the clock's own ellipses, octants 0 to 3 and 4 to 7). One on each 2 × 2 blocks, put somewhere in them by a hash, where all of it lies on open water wherever it sways. All the same size; each sways a little to and fro along the current (0.15 blocks to each side, once in 4 s), at its own phase. The view's time (`t`) moves them; the flight stretches it a little so that a round holds whole swings of the waves and nothing jumps where it starts again. Not thinned yet: from high up over a river they are many small marks.
-- **Walls:** each outer corner of a building gets a dim stroke (`GTACITY_BACK`, a third as bright) from its roof down to what is next to it. The walls themselves are left out.
+- **Water:** waves as dim marks like a "~", two half ellipses (the clock's own ellipses, octants 0 to 3 and 4 to 7). One on each 2 × 2 blocks, put somewhere in them by a hash, where all of it lies on open water wherever it sways. All the same size; each sways a little to and fro along the current (0.15 blocks to each side, once in 4 s), at its own phase. The view's time (`t`) moves them; the flight stretches it a little so that a round holds whole swings of the waves and nothing jumps where it starts again. From high up, where they would lie closer than 0.2 picture units on the picture, only some are drawn, fewer the higher (the share is the square of their spacing over 0.2), each wave with its own threshold so that they go one by one while the camera climbs.
+- **Walls:** each outer corner of a building gets a dim stroke (`GTACITY_BACK`, a third as bright) from its roof down to what is next to it, and each wall its foot, dim, where it meets the street or a lower roof. The hidden lines leave out the feet behind the buildings, so a wall that faces the camera is a closed shape and the buildings stand on the ground. The walls themselves are left out.
+- **At most 512 shapes**, as many as the clock's VIDEO scene takes a frame. With more, the least needed go first: the waves, then the road markings, then the walls' corners and feet; roofs, kerbs, shores and the railway always stay. A dim line shorter than 0.03 picture units (a dot: from high up a wall or a dash) isn't drawn at all.
 - **Hidden lines:** a piece of a stroke (or a wave) is left out where a building or a raised surface (a bridge's deck, a ramp) stands higher than the line of sight from it to the camera. Looking down, that line climbs to the highest roof (4 blocks) within (4 - h) / (camera - h) of the way, so only a few cells are looked at, in quarter blocks. Each stroke is tested in pieces of a quarter block. The whole flight (6246 frames) takes 0.6 s on the Mac.
 
 ## Result (2026-12-21)
 
 Liberty City at 0.1 picture units per block (about 13 blocks to each side), the camera 20 blocks high, at Giana's 3 times the usual beam time per length:
 
-| View (block) | Orbits | Roofs, kerbs, shores, railway | Dim: corners, road markings, waves | Blank moves | Shapes | Without the corners |
-| --- | --- | --- | --- | --- | --- | --- |
-| 60, 60: offices and streets | **541** | 428 | 91 | 22 | 183 | 516 |
-| 160, 205: blocks around courtyards | **521** | 385 | 115 | 21 | 186 | 479 |
-| 105, 105: river bank | **412** | 233 | 163 | 16 | 242 | 393 |
-| 50, 215: a large block | **372** | 295 | 70 | 7 | 126 | 355 |
+| View (block) | Orbits | Roofs, kerbs, shores, railway | Dim: corners, feet, road markings, waves | Blank moves | Shapes | Without the corners | Without the feet |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 60, 60: offices and streets | **583** | 428 | 127 | 28 | 201 | 561 | 537 |
+| 160, 205: blocks around courtyards | **557** | 385 | 146 | 26 | 202 | 523 | 512 |
+| 105, 105: river bank | **427** | 233 | 175 | 19 | 249 | 408 | 402 |
+| 50, 215: a large block | **402** | 295 | 99 | 8 | 141 | 388 | 368 |
 
-All within the 625 orbits of 50 Hz, with 85 to 250 to spare for the cars and people. From this high up there's a lot of city in the picture; the flight is lower.
+All within the 625 orbits of 50 Hz, with 42 to 223 to spare for the cars and people. From this high up there's a lot of city in the picture; the flight is lower.
 
 ## The flight
 
@@ -70,4 +72,4 @@ All within the 625 orbits of 50 Hz, with 85 to 250 to spare for the cars and peo
 
 **Beside the game** (`side`): [gtaview.c](gtaview.c) draws the same camera as the game would, from its map and the textures of its 8-bit style file (`STYLE001.GRY`, Liberty City's), at the game's resolution and at the same scale as the clock's picture beside it, as far as the clock's round screen reaches (the ring): the game's own 640 × 480 is the bright part, what lies beyond it darker. Every block's lid and the sides that face the camera, texture-mapped, with a depth buffer by height. The style file: 13 u32 sizes, then side, lid and aux textures, animations, the palette (6 bits) and the rest. The textures are tiles of 64 × 64, four to a row of 256, and the three kinds are one atlas: the side textures end in the middle of a row, and lid n is tile (side tiles) + n. Not drawn: cars, people, animations, the game's lighting (sides a little darker instead), the lids' flips. Compared with it, the railway and the road markings were added to the lines.
 
-Result (2026-12-21): 3123 frames at 25 Hz; orbits median 475, at most 995 of 1225, so no frame needs less beam time; at most 480 strokes and ellipses (the clock takes 512). At 50 Hz, 29 % of the frames would get less beam time (down to 20/16). The nearer view (`--inside`): median 252, at most 602, 295 strokes.
+Result (2026-12-21): 3123 frames at 25 Hz; orbits median 504, at most 1044 of 1225, so no frame needs less beam time. The shapes are what limits the wide view: 196 frames (6 %) would have more than 512, up to 766, all of them high up (17 to 24 blocks) where it sees up to 27 blocks to each side; there the road markings and some waves are left out (at most 254 shapes), as dashes they'd be tiny from that high anyway. At 50 Hz, 33 % of the frames would get less beam time (down to 17/16). The nearer view (`--inside`): median 276, at most 647, at most 304 shapes.

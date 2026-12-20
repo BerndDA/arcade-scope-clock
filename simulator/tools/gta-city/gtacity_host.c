@@ -1,6 +1,6 @@
 /*
  * gtacity.c on the Mac, for still.js: gtacity_host MAP.CMP [STYLE.GRY], then on stdin one view a line
- * ("x y height scale angle flags t"), out for each the number of shapes (int32) and the shapes (20 bytes each,
+ * ("x y height scale angle flags t"), out for each the number of shapes (int32), how many there were before any were left out (int32), and the shapes (20 bytes each,
  * as shapes_host.c gives VICE's).
  */
 #include <stdio.h>
@@ -45,7 +45,10 @@ int main(int argc, char **argv)
     while (scanf("%f %f %f %f %f %d %f", &v.x, &v.y, &v.height, &v.scale, &v.angle, &flags, &v.t) == 7) {
         int32_t n = gtacity_shapes(&map, &v, flags, s, GTACITY_MAX);
 
+        int32_t w = gtacity_wanted();
+
         fwrite(&n, sizeof n, 1, stdout);
+        fwrite(&w, sizeof w, 1, stdout);
         fwrite(s, sizeof s[0], (size_t)n, stdout);
     }
     return 0;
