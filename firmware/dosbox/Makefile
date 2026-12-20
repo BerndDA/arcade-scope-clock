@@ -4,9 +4,9 @@
 #                 Ctrl+F10 (Cmd+F10 on a Mac): the emulated PC's memory to build/gta/mem/mem-NNN.bin;
 #                 MEMDUMP=1000: that every 1000 ms of emulated time (16 MB each)
 #                 the city as shapes to the clock's VIDEO scene, found on the network (CLOCK=<its address> if not)
-#                 RECORD=1: each game as a video (build/gta/capture/videoNNNN.avi) and its shapes (scope-<time>.bin)
-#   make side     the last recorded game and the clock's picture side by side: build/gta/capture/side.mp4
-#                 ZOOM=2: the city drawn again twice as wide, the game's screen a dim box in it (side-zoom2.mp4)
+#                 RECORD=1: all of it, start to end, as videos (build/gta/capture/videoNNNN.avi) and what the clock was sent (scope-<time>.bin)
+#   make side     the last recording and the clock's picture side by side: build/gta/capture/side-<time>.mp4
+#                 ZOOM=2: the city drawn again twice as wide, the game's screen a dim box in it (side-<time>-zoom2.mp4)
 
 # CMake with Homebrew's libraries instead of vcpkg's (meson's files are stale in this release).
 # Needs from Homebrew: cmake ninja pkgconf sdl2 sdl2_image opusfile speexdsp libpng fluid-synth iir1 mt32emu zlib-ng
