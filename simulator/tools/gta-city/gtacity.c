@@ -231,6 +231,7 @@ static void unit_line(float x1, float y1, float x2, float y2, int part)
 
 /* A point of the map (blocks; h above the street) in picture units */
 static float cos_a, sin_a;
+static void set_view(const gtacity_view_t *v);
 
 static void project(float x, float y, float h, float *u, float *v)
 {
@@ -680,11 +681,9 @@ int gtacity_shapes(const gtacity_map_t *m, const gtacity_view_t *v, int flags, g
 
     n_ = 0;
     rank_ = RANK_EDGES;
-    view = *v;
+    set_view(v);
     map_ = m;
     hide = (flags & GTACITY_HIDDEN) != 0;
-    cos_a = cosf(v->angle);
-    sin_a = sinf(v->angle);
     x0 = (int)floorf(v->x) - r;
     x1 = (int)floorf(v->x) + r;
     y0 = (int)floorf(v->y) - r;
@@ -760,6 +759,54 @@ int gtacity_shapes(const gtacity_map_t *m, const gtacity_view_t *v, int flags, g
         }
         return total;
     }
+}
+
+/* ---------------------------------------------------------------- what moves */
+
+#define WINDSCREEN 0.3f         /* a car's windscreen, this far back of its length */
+#define PERSON 0.12f            /* the player on foot: a ring this wide, blocks */
+
+static void set_view(const gtacity_view_t *v)
+{
+    view = *v;
+    cos_a = cosf(v->angle);
+    sin_a = sinf(v->angle);
+}
+
+int gtacity_things(const gtacity_view_t *v, const gtacity_thing_t *t, int n, gtacity_shape_t *out, int max)
+{
+    int i, k, total;
+
+    set_view(v);
+    n_ = 0;
+    rank_ = RANK_EDGES;
+    hide = 0;
+    for (i = 0; i < n; i++) {
+        const gtacity_thing_t *a = &t[i];
+        int part = a->kind == GTACITY_CAR ? GTACITY_OTHERS : GTACITY_HERO;
+
+        if (a->kind == GTACITY_PLAYER) {
+            float u, w, r = PERSON * view.scale * view.height / fmaxf(view.height - a->h, 0.5f);
+
+            project(a->x[0], a->y[0], a->h, &u, &w);
+            if (u * u + w * w < CUT * CUT) {
+                add(GTACITY_ELLIPSE, 0xff, part, u, w, r, r);
+            }
+            continue;
+        }
+        /* the outline, and the windscreen across it: which way it points */
+        line3_seen(a->x[0], a->y[0], a->h, a->x[1], a->y[1], a->h, part);
+        line3_seen(a->x[1], a->y[1], a->h, a->x[3], a->y[3], a->h, part);
+        line3_seen(a->x[3], a->y[3], a->h, a->x[2], a->y[2], a->h, part);
+        line3_seen(a->x[2], a->y[2], a->h, a->x[0], a->y[0], a->h, part);
+        line3_seen(a->x[0] + (a->x[2] - a->x[0]) * WINDSCREEN, a->y[0] + (a->y[2] - a->y[0]) * WINDSCREEN, a->h,
+                   a->x[1] + (a->x[3] - a->x[1]) * WINDSCREEN, a->y[1] + (a->y[3] - a->y[1]) * WINDSCREEN, a->h, part);
+    }
+    total = n_ < max ? n_ : max;
+    for (k = 0; k < total; k++) {
+        out[k] = all_[k];
+    }
+    return total;
 }
 
 int gtacity_wanted(void)

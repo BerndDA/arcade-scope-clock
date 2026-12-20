@@ -48,6 +48,14 @@ typedef struct gtacity_shape_s {
 #define GTACITY_WATER 8         /* flag: waves on the water, dim */
 #define GTACITY_BASES 16        /* flag: where the buildings' walls meet the street (or a lower roof), dim */
 
+/* What moves: a car by its outline (corners 0 and 1 its front, 0 - 2 and 1 - 3 its sides), the player on foot by
+   its place (x[0], y[0]). Blocks; h above the street */
+enum { GTACITY_CAR, GTACITY_PLAYER_CAR, GTACITY_PLAYER };
+typedef struct gtacity_thing_s {
+    float x[4], y[4], h;
+    uint8_t kind;
+} gtacity_thing_t;
+
 /* 0, or -1: not a GTA 1 map */
 int gtacity_load(gtacity_map_t *m, const uint8_t *cmp, size_t len);
 /* The style file (8-bit, .GRY) the map is drawn with, for the road markings: 0, or -1 if it isn't one. Without
@@ -56,5 +64,7 @@ int gtacity_style(gtacity_map_t *m, const uint8_t *gry, size_t len);
 /* The picture's shapes, at most max: with more, the least needed are left out (waves, then road markings, then
    the walls' corners and feet) */
 int gtacity_shapes(const gtacity_map_t *m, const gtacity_view_t *v, int flags, gtacity_shape_t *out, int max);
+/* The things seen from the same camera, at most max shapes: before the city, which gets the rest */
+int gtacity_things(const gtacity_view_t *v, const gtacity_thing_t *t, int n, gtacity_shape_t *out, int max);
 /* How many shapes the last picture had before any were left out */
 int gtacity_wanted(void);

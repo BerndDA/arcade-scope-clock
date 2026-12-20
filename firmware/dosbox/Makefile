@@ -4,6 +4,8 @@
 #                 Ctrl+F10 (Cmd+F10 on a Mac): the emulated PC's memory to build/gta/mem/mem-NNN.bin;
 #                 MEMDUMP=1000: that every 1000 ms of emulated time (16 MB each)
 #                 the city as shapes to the clock's VIDEO scene, found on the network (CLOCK=<its address> if not)
+#                 RECORD=1: each game as a video (build/gta/capture/videoNNNN.avi) and its shapes (scope-<time>.bin)
+#   make side     the last recorded game and the clock's picture side by side: build/gta/capture/side.mp4
 
 # CMake with Homebrew's libraries instead of vcpkg's (meson's files are stale in this release).
 # Needs from Homebrew: cmake ninja pkgconf sdl2 sdl2_image opusfile speexdsp libpng fluid-synth iir1 mt32emu zlib-ng
@@ -29,11 +31,12 @@ dosbox:
 GTA ?= $(abspath ../../build/gta)
 MEMDUMP ?= 0
 CLOCK ?=
+RECORD ?=
 gta: $(GTA)/iso/GTA1.cue
 	@[ -x build-dosbox/Release/dosbox ] || { echo "make dosbox first"; exit 1; }
 	@[ -f "$(GTA)/cd/GTA.BAT" ] || { echo "GTA 1 not found in $(GTA)/cd"; exit 1; }
-	mkdir -p "$(GTA)/mem"
-	DOSBOX_SCOPE_GTA="$(GTA)/cd/GTADATA" DOSBOX_SCOPE_CLOCK=$(CLOCK) DOSBOX_MEMDUMP_DIR="$(GTA)/mem" DOSBOX_MEMDUMP_EVERY_MS=$(MEMDUMP) build-dosbox/Release/dosbox --noprimaryconf --nolocalconf -conf gta.conf --set capture_dir="$(GTA)/mem" \
+	mkdir -p "$(GTA)/mem" "$(GTA)/capture"
+	DOSBOX_SCOPE_GTA="$(GTA)/cd/GTADATA" DOSBOX_SCOPE_CLOCK=$(CLOCK) DOSBOX_SCOPE_RECORD=$(if $(RECORD),"$(GTA)/capture") DOSBOX_MEMDUMP_DIR="$(GTA)/mem" DOSBOX_MEMDUMP_EVERY_MS=$(MEMDUMP) build-dosbox/Release/dosbox --noprimaryconf --nolocalconf -conf gta.conf --set capture_dir="$(GTA)/capture" \
 		-c 'mount c "$(GTA)/cd"' -c 'imgmount d "$(GTA)/iso/GTA1.cue" -t iso' -c 'c:' -c 'gta.bat' -c 'exit'
 
 # The game wants the CD's audio tracks (its radio stations), which the ISO, a copy of the data track, hasn't got,
@@ -48,4 +51,7 @@ $(GTA)/iso/GTA1.cue: $(GTA)/iso/GTA1.iso
 		printf 'FILE "%s" WAVE\n  TRACK %02d AUDIO\n    INDEX 01 00:00:00\n' $$f $$n >> $@.tmp; n=$$((n + 1)); done
 	mv $@.tmp $@
 
-.PHONY: dosbox gta
+.PHONY: dosbox gta side
+
+side:
+	node side.js
