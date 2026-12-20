@@ -6,6 +6,7 @@
 #                 the city as shapes to the clock's VIDEO scene, found on the network (CLOCK=<its address> if not)
 #                 RECORD=1: each game as a video (build/gta/capture/videoNNNN.avi) and its shapes (scope-<time>.bin)
 #   make side     the last recorded game and the clock's picture side by side: build/gta/capture/side.mp4
+#                 ZOOM=2: the city drawn again twice as wide, the game's screen a dim box in it (side-zoom2.mp4)
 
 # CMake with Homebrew's libraries instead of vcpkg's (meson's files are stale in this release).
 # Needs from Homebrew: cmake ninja pkgconf sdl2 sdl2_image opusfile speexdsp libpng fluid-synth iir1 mt32emu zlib-ng
@@ -32,6 +33,7 @@ GTA ?= $(abspath ../../build/gta)
 MEMDUMP ?= 0
 CLOCK ?=
 RECORD ?=
+ZOOM ?=
 gta: $(GTA)/iso/GTA1.cue
 	@[ -x build-dosbox/Release/dosbox ] || { echo "make dosbox first"; exit 1; }
 	@[ -f "$(GTA)/cd/GTA.BAT" ] || { echo "GTA 1 not found in $(GTA)/cd"; exit 1; }
@@ -54,4 +56,4 @@ $(GTA)/iso/GTA1.cue: $(GTA)/iso/GTA1.iso
 .PHONY: dosbox gta side
 
 side:
-	node side.js
+	node side.js $(if $(ZOOM),--zoom=$(ZOOM))
