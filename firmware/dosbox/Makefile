@@ -26,7 +26,7 @@ gta: $(GTA)/iso/GTA1.cue
 	@[ -x build-dosbox/Release/dosbox ] || { echo "make dosbox first"; exit 1; }
 	@[ -f "$(GTA)/cd/GTA.BAT" ] || { echo "GTA 1 not found in $(GTA)/cd"; exit 1; }
 	mkdir -p "$(GTA)/mem"
-	DOSBOX_MEMDUMP_DIR="$(GTA)/mem" DOSBOX_MEMDUMP_EVERY_MS=$(MEMDUMP) build-dosbox/Release/dosbox --noprimaryconf --nolocalconf -conf gta.conf \
+	DOSBOX_SCOPE_GTA=1 DOSBOX_MEMDUMP_DIR="$(GTA)/mem" DOSBOX_MEMDUMP_EVERY_MS=$(MEMDUMP) build-dosbox/Release/dosbox --noprimaryconf --nolocalconf -conf gta.conf --set capture_dir="$(GTA)/mem" \
 		-c 'mount c "$(GTA)/cd"' -c 'imgmount d "$(GTA)/iso/GTA1.cue" -t iso' -c 'c:' -c 'gta.bat' -c 'exit'
 
 # The game wants the CD's audio tracks (its radio stations), which the ISO, a copy of the data track, hasn't got,

@@ -32,14 +32,20 @@ The resources (shaders, keyboard layouts) are copied to `build-dosbox/Resources`
 
 Tested (2026-12-21): DOSBox starts, mounts both drives (the CD with its 11 tracks), the game's menu comes up in VESA 640 × 480, and a game starts in Liberty City with sound.
 
-## Where the game keeps the player and the camera
+## Where the game keeps its camera
 
-The game runs under DOS/4GW with paging off, so an address in its memory is also the offset in a memory snapshot. The snapshots come from our DOSBox: Ctrl+F10 (Cmd+F10 on a Mac, if the key isn't taken by the system), or one every so many milliseconds of emulated time with `make gta MEMDUMP=1000`, into `build/gta/mem/mem-NNN.bin`. Found by walking in Liberty City (2026-12-21) and following what changed; positions in 1/64 block, x to the east, y to the south (as on the printed map and in [gtacity.c](../../simulator/tools/gta-city/gtacity.c)):
+The game runs under DOS/4GW, and its data sits at the same physical address in every run with these settings. A memory snapshot shows it: Ctrl+F10 (Cmd+F10 on a Mac, if the system doesn't take the key), or one every so many milliseconds of emulated time with `make gta MEMDUMP=1000`, into `build/gta/mem/mem-NNN.bin`, each with a screenshot of the game (`imageNNNN-raw.png`, one number ahead). Found by walking and driving in Liberty City (2026-12-21) and comparing the snapshots with the screenshots and the district the game names on screen (the map file's districts: "Southwest Park"). Positions in 1/64 block, x to the east, y to the south (as on the printed map and in [gtacity.c](../../simulator/tools/gta-city/gtacity.c)):
 
 | Address | What | Format |
 | --- | --- | --- |
-| `0x3d95ec`, `0x3d95f0` | the camera: x, y | float, 1/64 block; keeps a fixed (-23, +23) from the player, stops when the player stops |
-| `0x9064d8` .. `0x9064e0` | the player: x, y, z | int32, 1/64 block × 65536 (block << 22); z = 188 on the street (2.94 blocks) |
-| `0x9065c4`, `0x9065c8` | another copy of the player's x, y (z = 188 follows) | int32, 1/64 block |
+| `0x3b047c` .. `0x3b0488` | what the screen shows: left, right, top, bottom | int32, 1/64 block |
+| `0x3b0490`, `0x3b0494` | the screen's centre | int32, pixels (160, 100) |
+| `0x3b0498`, `0x3b049c` | the screen's size | int32, pixels (320, 200) |
+| `0x3b04ac`, `0x3b04b0` | the camera's centre | int32, 1/64 block |
+| `0x3b04cc` .. `0x3b04d4` | where the camera looks: x, y, z | int32, 1/64 block × 256 |
 
-The start in Liberty City was (117.5, 200.7) blocks, on the waterfront by the elevated railway. The addresses hold for this setup ([gta.conf](gta.conf), 16 MB); another memory size may move them.
+The zoom is in the rectangle's width: 8.1 blocks across a 320-pixel screen while standing, about 12.8 on foot, up to 15.3 in a fast car. The game start in Liberty City is at (105.5, 119.5).
+
+Two things that look like the player but aren't: an object that takes the same route every game at 2.2 blocks/s, up onto the elevated railway (`0x9064d8`, block << 22, and floats at `0x3d95ec`), is the train; a box at `0x3d9604` changes between objects from one frame to the next, a slot the game works in.
+
+`make gta` reads the rectangle 25 times a second (DOSBox: [src/scopeclock/gta.cpp](../../dosbox/src/scopeclock/gta.cpp), switched on by `DOSBOX_SCOPE_GTA`) and writes it to DOSBox's log once a second. It is only taken when the screen's size in it is the video mode's: back in the game's menu (VESA 640 × 480) the last game's view stays in memory. Played in 640 × 480, the menu would pass too.
