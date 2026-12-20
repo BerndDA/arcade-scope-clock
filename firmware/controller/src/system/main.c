@@ -21,6 +21,7 @@
 #include "spirals.h"
 #include "comics.h"
 #include "hardware/flash.h"
+#include "hardware/structs/watchdog.h"
 #include "hardware/watchdog.h"
 #include "game.h"
 #include "bubble.h"
@@ -509,6 +510,35 @@ void app_tilted_enter(void) { tilted_enter(); }
 bool app_spirals(void) { return spirals; }
 void app_spirals_enter(void) { spirals_enter(); }
 
+/* A hard fault: the SDK's handler stops at a breakpoint, which without a debugger locks the core up
+ * (the screen dark, the LED off, and the watchdog doesn't get it out). Instead: where it happened
+ * into the watchdog's scratch registers 0-3 (the SDK leaves those to us; 4-7 are the bootrom's), then
+ * start again at once; main() prints it. Map the PC with arm-none-eabi-addr2line -e build/scope_clock.elf */
+#define FAULT_MAGIC 0xFA0173EDu
+
+void __attribute__((used)) fault_note(const uint32_t *frame, uint32_t exc_lr)
+{
+	watchdog_hw->scratch[0] = FAULT_MAGIC;
+	watchdog_hw->scratch[1] = frame[6];   /* the stacked PC */
+	watchdog_hw->scratch[2] = frame[5];   /* the stacked LR */
+	watchdog_hw->scratch[3] = get_core_num() | (exc_lr & 0xFFu) << 8;
+	watchdog_reboot(0, 0, 0);
+	for (;;) tight_loop_contents();
+}
+
+void __attribute__((naked)) isr_hardfault(void)
+{
+	__asm volatile(
+		"mov r1, lr\n"
+		"movs r0, #4\n"
+		"tst r0, r1\n"            /* EXC_RETURN bit 2: which stack held the frame */
+		"beq 1f\n"
+		"mrs r0, psp\n"
+		"b fault_note\n"
+		"1: mrs r0, msp\n"
+		"b fault_note\n");
+}
+
 int main(void)
 {
 	uint32_t stat_t = 0;
@@ -540,7 +570,12 @@ int main(void)
 	 * standing: a wrong time, and no burn-in drift. The main loop feeds the
 	 * watchdog every 20 ms; after 4 s without it the Pico starts again.
 	 * Paused while a debugger holds the cores. */
-	if (watchdog_caused_reboot()) printf("started again by the watchdog: the main loop had stopped\n");
+	if (watchdog_hw->scratch[0] == FAULT_MAGIC) {
+		printf("started again after a hard fault: core %lu, pc %08lx, lr %08lx (exc_return ..%02lx)\n",
+		       (unsigned long)(watchdog_hw->scratch[3] & 0xFF), (unsigned long)watchdog_hw->scratch[1],
+		       (unsigned long)watchdog_hw->scratch[2], (unsigned long)(watchdog_hw->scratch[3] >> 8 & 0xFF));
+		watchdog_hw->scratch[0] = 0;
+	} else if (watchdog_caused_reboot()) printf("started again by the watchdog: the main loop had stopped\n");
 	watchdog_enable(WATCHDOG_MS, true);
 
 	absolute_time_t next = get_absolute_time();
