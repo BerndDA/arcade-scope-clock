@@ -41,7 +41,7 @@ typedef struct gtacity_shape_s {
     float v[4];
 } gtacity_shape_t;
 
-#define GTACITY_MAX 512         /* the clock's VIDEO scene takes as many a frame */
+#define GTACITY_MAX 1024        /* the clock's VIDEO scene takes as many a frame */
 #define GTACITY_WALLS 1         /* flag: the corners of the buildings, roof to street, dim */
 #define GTACITY_MIDDLES 2       /* flag: the road markings (or without a style, the roads' middles), dim */
 #define GTACITY_HIDDEN 4        /* flag: leave out what the buildings hide */

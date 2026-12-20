@@ -21,7 +21,7 @@
 #define HEAD      36
 #define S_HEAD    22     /* shapes: the header, a shape, shapes per frame */
 #define S_BYTES   10
-#define S_MAX     512
+#define S_MAX     1024   /* a frame of shapes: 10 KB, so 6 of them in the C64's 64 KB (lend) */
 #define SLOTS_MAX 10
 #define QUIET_MS  8000   /* no packets that long: the stream has ended (Wi-Fi may drop out for a few seconds) */
 #define CALL_MS   3000   /* a sender quiet that long that asks again calls the scene again */

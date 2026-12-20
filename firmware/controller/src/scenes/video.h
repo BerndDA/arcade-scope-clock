@@ -13,8 +13,9 @@
  * way: "SVS1", u32 frame number, u32 when to show it, u16 shapes, u16 first shape, u16 shapes in
  * this packet, u16 delay in ms, u16 beam time per length (scope_dl's bright, 1/16), then 10 bytes a
  * shape: u8 0 a line, 1 an ellipse (+ 0x80: dim, the background), u8 the ellipse's octants, i16 x 4 in 1/8192 picture units (a
- * line's ends x1 y1 x2 y2; an ellipse's centre and half axes). A frame with a shape missing is
- * left out. The sender may change between the two at any time.
+ * line's ends x1 y1 x2 y2; an ellipse's centre and half axes); at most 1024 shapes a frame, and
+ * 6 frames wait in the buffer, so a sender keeps its delay to fewer frames than that. A frame with
+ * a shape missing is left out. The sender may change between the two at any time.
  * Sound with a picture: "SVA1", u32 the first sample's number in the stream, u32 when the sender
  * shows it (ms, as a frame's), u16 samples, u16 0, u32 the rate in Hz, then the samples, unsigned
  * 8 bits, mono. They play on the SID (the SIDKick's DAC mode, digi_play.h) at the picture's time:

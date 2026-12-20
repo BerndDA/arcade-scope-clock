@@ -150,7 +150,7 @@ else { console.error('node flyover.js film | side | play | stats'); process.exit
 // (ms), u16 beam time per length (1/16), then 10 bytes a shape: u8 kind (+ 0x80: dim), u8 octants, i16 x 4 (1/8192)
 function play(all) {
   report(all);
-  const PORT = 5004, DELAY = 100, PER = 144, ONCE = args.includes('--once');
+  const PORT = 5004, DELAY = 60, PER = 144, ONCE = args.includes('--once');
   const packets = all.map(f => {
     const out = [];
     for (let i = 0; i < f.s.length; i += PER) {
