@@ -31,3 +31,15 @@ The resources (shaders, keyboard layouts) are copied to `build-dosbox/Resources`
 [gta.conf](gta.conf), only what differs from DOSBox Staging's defaults: an S3 card with VESA (the game's 640 × 480 modes), 16 MB, a Pentium MMX at 100,000 cycles in protected mode, a Sound Blaster 16 at 220, IRQ 7, DMA 1 and 5 (the game's menu: Configure Sound Details). DOSBox's own configuration file is left out (`--noprimaryconf`), so the game starts the same way on any Mac.
 
 Tested (2026-12-21): DOSBox starts, mounts both drives (the CD with its 11 tracks), the game's menu comes up in VESA 640 × 480, and a game starts in Liberty City with sound.
+
+## Where the game keeps the player and the camera
+
+The game runs under DOS/4GW with paging off, so an address in its memory is also the offset in a memory snapshot. The snapshots come from our DOSBox: Ctrl+F10 (Cmd+F10 on a Mac, if the key isn't taken by the system), or one every so many milliseconds of emulated time with `make gta MEMDUMP=1000`, into `build/gta/mem/mem-NNN.bin`. Found by walking in Liberty City (2026-12-21) and following what changed; positions in 1/64 block, x to the east, y to the south (as on the printed map and in [gtacity.c](../../simulator/tools/gta-city/gtacity.c)):
+
+| Address | What | Format |
+| --- | --- | --- |
+| `0x3d95ec`, `0x3d95f0` | the camera: x, y | float, 1/64 block; keeps a fixed (-23, +23) from the player, stops when the player stops |
+| `0x9064d8` .. `0x9064e0` | the player: x, y, z | int32, 1/64 block × 65536 (block << 22); z = 188 on the street (2.94 blocks) |
+| `0x9065c4`, `0x9065c8` | another copy of the player's x, y (z = 188 follows) | int32, 1/64 block |
+
+The start in Liberty City was (117.5, 200.7) blocks, on the waterfront by the elevated railway. The addresses hold for this setup ([gta.conf](gta.conf), 16 MB); another memory size may move them.

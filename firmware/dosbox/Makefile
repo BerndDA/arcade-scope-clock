@@ -1,6 +1,8 @@
 # DOSBox Staging (our fork, the submodule ../../dosbox), for GTA 1 on the clock: README.md
 #   make dosbox   build it, in build-dosbox/ (out of the source tree)
 #   make gta      start GTA 1 in it: the game's own menu (K.EXE), then the game. GTA=... another copy of the game
+#                 Ctrl+F10 (Cmd+F10 on a Mac): the emulated PC's memory to build/gta/mem/mem-NNN.bin;
+#                 MEMDUMP=1000: that every 1000 ms of emulated time (16 MB each)
 
 # CMake with Homebrew's libraries instead of vcpkg's (meson's files are stale in this release).
 # Needs from Homebrew: cmake ninja pkgconf sdl2 sdl2_image opusfile speexdsp libpng fluid-synth iir1 mt32emu zlib-ng
@@ -19,10 +21,12 @@ dosbox:
 
 # The game is yours to bring (build/gta: cd/ the CD's files, iso/GTA1.iso the CD), never in the repo
 GTA ?= $(abspath ../../build/gta)
+MEMDUMP ?= 0
 gta: $(GTA)/iso/GTA1.cue
 	@[ -x build-dosbox/Release/dosbox ] || { echo "make dosbox first"; exit 1; }
 	@[ -f "$(GTA)/cd/GTA.BAT" ] || { echo "GTA 1 not found in $(GTA)/cd"; exit 1; }
-	build-dosbox/Release/dosbox --noprimaryconf --nolocalconf -conf gta.conf \
+	mkdir -p "$(GTA)/mem"
+	DOSBOX_MEMDUMP_DIR="$(GTA)/mem" DOSBOX_MEMDUMP_EVERY_MS=$(MEMDUMP) build-dosbox/Release/dosbox --noprimaryconf --nolocalconf -conf gta.conf \
 		-c 'mount c "$(GTA)/cd"' -c 'imgmount d "$(GTA)/iso/GTA1.cue" -t iso' -c 'c:' -c 'gta.bat' -c 'exit'
 
 # The game wants the CD's audio tracks (its radio stations), which the ISO, a copy of the data track, hasn't got,
