@@ -35,7 +35,7 @@ node shapes.js sheet bubble            # sheet-bubble.png
 
 Results: [sheet-giana.png](../../../build/orbit-game/sheet-giana.png) (29 poses), [sheet-others.png](../../../build/orbit-game/sheet-others.png) (67 sprites from 32 stages; only what the bot met, as most stages weren't played to their end), [sheet-bubble.png](../../../build/orbit-game/sheet-bubble.png) (64 sprites).
 
-On Giana's sheet two enemies are drawn by hand in scopegame.c, the others traced: the owl (`$92`, `$93`) and the piranha (`$B5` to `$B8`, stage 12). The trace made the piranha a blob of 31 to 41 orbits; by hand it is a round body, its mouth down the middle (jaws apart with teeth, or shut as a zigzag), an eye and a forked tail, in 18 or 24 orbits, and upside down on the way down.
+On Giana's sheet two enemies are drawn by hand in scopegame.c, the others traced: the owl (`$92`, `$93`) and the piranha (`$B5` to `$B8`, stage 12). The [four-pose comparison](../../../build/orbit-game/fish-redesign.png) shows the first hand drawing above and the revised fish below. The jaws open straight up between the eye and the snaggletooth; the forked tail flexes underneath without swinging to either side. On the dive the jaws point straight down. All four poses cost 32 lit orbits at game size (31 to 41 for the trace). The [stage-12 clip](../../../build/orbit-game/fish.mp4) shows the encounter at 50 Hz.
 
 ## Bubble Bobble: the figures traced at runtime
 
