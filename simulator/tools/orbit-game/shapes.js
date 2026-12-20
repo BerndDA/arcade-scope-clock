@@ -135,7 +135,7 @@ if (cmd === 'poses') {
         st: { screen, xs: 0, sprites: [0, 1, 2].map(i => at(i, g.ptr + i, i < 2, [7, 6, 1][i])), put: g.data.map((data, i) => ({ ptr: g.ptr + i, data })) },
       })),
       others: [...sp.others].sort((a, b) => a.ptr - b.ptr || a.stage - b.stage).map(q => ({
-        label: `${hex(q.ptr)} stage ${q.stage}${q.mc ? ' mc' : ''}${q.xx || q.yx ? ' expanded' : ''}${q.ptr === 0x92 || q.ptr === 0x93 ? ' (owl: by hand)' : ''}`,
+        label: `${hex(q.ptr)} stage ${q.stage}${q.mc ? ' mc' : ''}${q.xx || q.yx ? ' expanded' : ''}${q.ptr === 0x92 || q.ptr === 0x93 ? ' (owl: by hand)' : q.ptr >= 0xB5 && q.ptr <= 0xB8 ? ' (piranha: by hand)' : ''}`,
         px: pixels([{ data: q.data, mc: q.mc, col: q.col, dy: 0, mc1: q.mc1, mc2: q.mc2 }]), part: 1, rows: 21,
         st: { screen, xs: 0, sprites: [...hero, at(3, q.ptr, q.mc, q.col)], put: [{ ptr: q.ptr, data: q.data }] },
       })),
