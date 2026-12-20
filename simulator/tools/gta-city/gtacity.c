@@ -539,12 +539,13 @@ static void shores(void)
 
 /* ---------------------------------------------------------------- the water
    Waves as marks like a "~", two half ellipses (the clock's own), dim: one on each 2 x 2 blocks, put
-   somewhere in them by a hash, where all of it lies on open water at the street's height. Each drifts with
-   the current (a quarter block a second, to the map's lower right) and in WAVE_LIFE seconds grows from
-   nothing and shrinks back, at its own phase, so none appears or goes at once */
+   somewhere in them by a hash, where all of it lies on open water at the street's height, wherever it
+   sways. All the same size; each sways a little to and fro along the current (to the map's lower right),
+   once in WAVE_LIFE seconds, at its own phase */
 #define WAVE_GRID 2
 #define WAVE_LIFE 4.0f
-#define WAVE_HALF 0.35f         /* a mark's half width, blocks, at its largest */
+#define WAVE_HALF 0.35f         /* a mark's half width, blocks */
+#define WAVE_SWAY 0.15f         /* how far it sways to each side, blocks */
 
 static uint32_t hash(uint32_t a, uint32_t b)
 {
@@ -571,19 +572,23 @@ static void waves(const gtacity_map_t *m, int x0, int x1, int y0, int y1)
     for (j = y0 - y0 % WAVE_GRID; j <= y1; j += WAVE_GRID) {
         for (i = x0 - x0 % WAVE_GRID; i <= x1; i += WAVE_GRID) {
             uint32_t h = hash((uint32_t)i, (uint32_t)j);
-            float life = view.t / WAVE_LIFE + (float)(h & 1023) / 1024.0f, age = life - floorf(life);
-            float drift = 0.25f * WAVE_LIFE * (age - 0.5f) * 0.7071f;
-            float x = (float)i + 0.5f + (float)(h >> 10 & 255) / 255.0f + drift;
-            float y = (float)j + 0.5f + (float)(h >> 18 & 255) / 255.0f + drift;
-            float size = sinf(3.14159265f * age), u, v, rx, ry;
+            float x = (float)i + 0.5f + (float)(h >> 10 & 255) / 255.0f, y = (float)j + 0.5f + (float)(h >> 18 & 255) / 255.0f;
+            float phase = view.t / WAVE_LIFE + (float)(h & 1023) / 1024.0f, d = WAVE_SWAY * 0.7071f;
+            float sway = d * sinf(6.2831853f * (phase - floorf(phase))), u, v, rx, ry;
 
-            if (!open_water(m, x - WAVE_HALF, y) || !open_water(m, x + WAVE_HALF, y) || !open_water(m, x, y)
-                || (hide && hidden(x, y, 0.0f))) {
+            /* on open water at both ends of its way, so none appears or goes at a shore */
+            if (!open_water(m, x - WAVE_HALF - d, y - d) || !open_water(m, x + WAVE_HALF + d, y + d)
+                || !open_water(m, x - WAVE_HALF + d, y + d) || !open_water(m, x + WAVE_HALF - d, y - d)) {
+                continue;
+            }
+            x += sway;
+            y += sway;
+            if (hide && hidden(x, y, 0.0f)) {
                 continue;
             }
             project(x, y, 0.0f, &u, &v);
-            rx = 0.5f * WAVE_HALF * view.scale * size;
-            ry = 0.12f * view.scale * size;
+            rx = 0.5f * WAVE_HALF * view.scale;
+            ry = 0.12f * view.scale;
             if (rx < 1e-4f || u * u + v * v > (CUT - 4.0f * rx) * (CUT - 4.0f * rx)) {
                 continue;
             }

@@ -79,7 +79,7 @@ function flight() {             // the camera in each frame of one round
 // ---------------------------------------------------------------- the frames
 function frames() {
   const views = flight();
-  // the water's time (gtacity.c's WAVE_LIFE, 4 s), stretched a little so a round holds whole lives of the waves: no jump where it starts again
+  // the water's time (gtacity.c's WAVE_LIFE, 4 s), stretched a little so a round holds whole swings of the waves: no jump where it starts again
   const wave = Math.round(views.length / FPS / 4) * 4 / (views.length / FPS);
   const o = execFileSync(HOST, [MAP, path.join(OUT, 'cd', 'GTADATA', 'STYLE001.GRY')], { input: views.map((v, i) => `${v.x} ${v.y} ${v.h} ${FOCAL / v.h} ${v.angle} 15 ${i / FPS * wave}\n`).join(''), maxBuffer: 1 << 30 });
   let p = 0;
