@@ -35,7 +35,8 @@ LAYERS = ",".join(["F.Cu", *INNER, "B.Cu", "F.Paste", "B.Paste", "F.Silkscreen",
 # KiCad rotation + offset, by footprint name (first match wins). Offsets as in the
 # kicad-jlcpcb-tools rotation table; SOIC (270) and SOT-89 (0) are confirmed by JLC's
 # preview of the circle generator. Per-board fixes for single parts:
-# placement.JLC_ROTATION = {ref: extra degrees}. Check every board in JLC's preview.
+# placement.JLC_ROTATION = {ref: extra degrees}, and placement.JLC_OFFSET = {ref: (dx, dy)} in mm on
+# the board (y down) where JLC's model has another origin. Check every board in JLC's preview.
 JLC_ROTATIONS = [
     (r"^SOT-89", 0),      # JLC preview: 180 put the tab on the wrong side (KiCad: pins left, tab right)
     (r"^SOT-223", 180), (r"^SOT-23", 180), (r"^SOT-353", 180),
@@ -102,7 +103,8 @@ def main():
                 found.add(r["Ref"])
                 layer = "Top" if r["Side"].lower().startswith("top") else "Bottom"
                 rot = jlc_rotation(r["Ref"], placed[r["Ref"]]["footprint"], float(r["Rot"]))
-                w.writerow([r["Ref"], f'{float(r["PosX"]):.4f}mm', f'{float(r["PosY"]):.4f}mm',
+                dx, dy = B.opt("JLC_OFFSET", {}).get(r["Ref"], (0, 0))
+                w.writerow([r["Ref"], f'{float(r["PosX"]) + dx:.4f}mm', f'{float(r["PosY"]) - dy:.4f}mm',
                             layer, f'{rot:.1f}'])
     missing = set(placed) - found
     if missing:

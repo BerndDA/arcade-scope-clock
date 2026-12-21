@@ -427,9 +427,12 @@ NET_COLORS = [
 ]
 
 # CPL corrections on top of export_fab's footprint table, from JLC's preview:
-# the 6N137 (SMDIP-8), Q2 (TO-252) and TPS54202H (TSOT-23-6) models sit a
-# quarter turn clockwise short, the HT7550 (SOT-23) a quarter turn the other way
-JLC_ROTATION = {"U6": 270, "Q2": 270, "U4": 270, "U5": 90}
+# the 6N137 (SMDIP-8) and TPS54202H (TSOT-23-6) models sit a quarter turn clockwise short, the
+# HT7550 (SOT-23) and MCP4725 (SOT-23-6) a quarter turn the other way. The STD7N60M2 needs none
+# (the first board's FQD2N60C needed 270)
+JLC_ROTATION = {"U6": 270, "U4": 270, "U5": 90, "U10": 90}
+# and shifted models (mm): Q2's legs didn't reach their pads, U2's only just
+JLC_OFFSET = {"Q2": (-1.8, 0), "U2": (-0.4, 0)}
 
 # the name, in the free area below the negative pumps, and next to it a unicorn (unicorn.py)
 SILK = [("tube-board-74a v0.2", 22.0, 69.0, 1.0, "B"),
