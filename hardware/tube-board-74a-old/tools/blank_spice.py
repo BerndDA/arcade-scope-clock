@@ -1,6 +1,6 @@
 """The blanking driver in ngspice: the board's circuit, transistor by transistor.
 
-    python3 hardware/tube-board-74a/tools/blank_spice.py [--old] [--dac V] [--cg1 pF] [--keep]
+    python3 hardware/tube-board-74a-old/tools/blank_spice.py [--old] [--dac V] [--cg1 pF] [--keep]
 
 Needs ngspice (brew install ngspice). Models: spice/models.lib (NXP's MMBTA42 / MMBTA92
 with their SOT-23 parasitics, a BAS21 from its datasheet). Voltages against the cathode K.

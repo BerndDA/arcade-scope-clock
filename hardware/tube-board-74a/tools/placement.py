@@ -1,5 +1,7 @@
 """Board outline and part placement for tube-board-74a.kicad_pcb.
 
+The tube-board-74a-old's placement with another HT boost (U3 and what belongs to it); all else is unchanged.
+
 The DG7-32 board's placement (hardware/tube-board/tools/placement.py) with a 30 mm wide band
 (E) put in for the DG7-74A's a2 supply: everything right of x = 67.5 moves E to the right.
 
@@ -9,7 +11,7 @@ degrees counter-clockwise (KiCad convention); side "F" (top) or "B" (bottom).
 Four voltage worlds, kept apart:
 
   +-----------------+----------------------+--------------+-------------------------------+
-  | USB-C, CH224D,  | HT boost (MC34063,   | a2 pumps     | charge pumps, N1 -> N2 -> N3  |
+  | USB-C, CH224D,  | HT boost (UCC28C53,  | a2 pumps     | charge pumps, N1 -> N2 -> N3  |
   | +12 V  (0-15 V) | FET, L) 0..+251 V    | H500, H750   | (-255 / -505 / -760 V), K     |
   |                 |                      | (+500/+750)  | filter, grid zener            |
   +-----------------+-------+-----+--------+--------------+-+-----+-----------------------+
@@ -78,7 +80,7 @@ HVN = ["K", "V9K", "V5K", "HTR", "HSW", "HBST", "HFB", "HEN", "BLK_O", "Q3B", "Q
        "SDA_K", "SCL_K", "BRT_DAC", "BRT_B", "QS_R", "QS_E"]
 HVG = ["G_NEG", "DRV", "DRV_M", "GRID", "G1_OUT", "REF", "CL_E", "PD_B"]
 HVF = ["F_M", "F_TOP", "F_WIP", "G3_OUT"]
-NETCLASS_PATTERNS = ([("Power", f"/{n}") for n in ("VBUS", "VPD", "VSENSE")] + [("Power", "+12V")]
+NETCLASS_PATTERNS = ([("Power", f"/{n}") for n in ("VBUS", "VPD", "SRC")] + [("Power", "+12V")]
                      + [("HVP", f"/{n}") for n in HVP] + [("PUMP", f"/{n}") for n in PUMP]
                      + [("HVN", f"/{n}") for n in HVN] + [("HVA", f"/{n}") for n in HVA]
                      + [("HVF", f"/{n}") for n in HVF] + [("HVG", f"/{n}") for n in HVG]
@@ -224,14 +226,14 @@ PLACE = {
     "D2": (4.0, 32.0, 0, "F"), "R4": (8.0, 32.0, 0, "F"),
     "U2": (15.0, 35.0, 0, "F"), "C5": (9.5, 37.0, 0, "F"), "C6": (20.0, 36.0, 90, "F"),
     # ---- HT boost (top middle)
-    "U3": (30.0, 10.0, 0, "F"),
-    "R5": (26.0, 4.5, 0, "F"),
-    "R6": (25.0, 17.0, 90, "F"), "R7": (28.0, 17.0, 90, "F"), "R8": (31.0, 17.0, 90, "F"),
-    "C7": (35.5, 15.0, 90, "F"), "C8": (25.0, 22.5, 0, "F"), "C9": (29.5, 22.5, 0, "F"),
-    "R13": (35.5, 10.5, 90, "F"),
+    "U3": (31.0, 11.0, 0, "F"),              # COMP, FB, CS, RT/CT to the left; VREF, VDD, OUT, GND to the right
+    "C73": (25.4, 9.3, 180, "F"), "R97": (25.4, 7.7, 180, "F"), "C74": (28.0, 4.9, 0, "F"),   # loop
+    "R13": (25.4, 11.0, 180, "F"),
+    "C71": (25.4, 12.7, 180, "F"), "R96": (25.4, 14.4, 0, "F"),                               # current sense filter
+    "C7": (28.6, 16.0, 180, "F"), "R10": (32.4, 16.0, 0, "F"),                                # CT, RT
+    "C72": (32.6, 4.9, 0, "F"), "C8": (36.6, 10.0, 0, "F"), "C9": (36.6, 5.2, 90, "F"),
     "L1": (44.0, 8.5, 0, "F"),
     "Q2": (50.0, 19.0, 0, "F"),
-    "Q1": (40.0, 24.0, 0, "F"), "R9": (36.0, 23.0, 90, "F"), "D20": (40.0, 19.5, 270, "F"),
     "D3": (57.0, 19.0, 90, "F"),
     "C10": (38.0, 31.0, 0, "F"), "C11": (47.0, 33.0, 0, "F"),
     "R11": (28.0, 30.5, 90, "F"), "R12": (31.0, 30.5, 90, "F"),
@@ -302,6 +304,9 @@ def _axis(prefix_u, refs, y):
 for _ref, (_x, _y, _r, _s) in list(PLACE.items()):
     if _x >= 43.5 and not _ref.startswith("H"):
         PLACE[_ref] = (_x + DX, _y, _r, _s)
+# the boost's gate and sense resistors, close to Q2 (final positions)
+PLACE.update({"R5": (46.5, 15.7, 0, "F"), "R9": (50.0, 15.7, 0, "F"),
+              "R6": (43.5, 21.5, 90, "F"), "R7": (46.3, 21.5, 90, "F"), "R8": (49.1, 21.5, 90, "F")})
 # plates connector, right of the deflection block: turned so pin 1 (D3, Y) is at the bottom, by
 # the Y band, and D1 / D2 (X) at the top; 3.5 mm right of where it was, for a column of the X
 # followers' resistors between it and the loads
@@ -422,13 +427,14 @@ NET_COLORS = [
 
 # CPL corrections on top of export_fab's footprint table, from JLC's preview:
 # the 6N137 (SMDIP-8), Q2 (TO-252) and TPS54202H (TSOT-23-6) models sit a
-# quarter turn clockwise short, the HT7550 (SOT-23) a quarter turn the other way,
-# and the RS1M (SMA) models have the cathode band on the opposite end to the US1M
-JLC_ROTATION = {"U6": 270, "Q2": 270, "U4": 270, "U5": 90,
-                **{f"D{n}": 180 for n in (*range(4, 10), *range(11, 15))}}
+# quarter turn clockwise short, the HT7550 (SOT-23) a quarter turn the other way
+JLC_ROTATION = {"U6": 270, "Q2": 270, "U4": 270, "U5": 90}
 
-LABEL = (59.5, 46.5, 1.0)
-TITLE_AT = (22.0, 69.0)
+# the name, in the free area below the negative pumps, and next to it a unicorn (unicorn.py)
+SILK = [("tube-board-74a v0.2", 22.0, 69.0, 1.0, "B"),
+        ("ARCADE SCOPE CLOCK", 123.6, 34.0, 1.3, "F"), ("tube-board-74a", 123.6, 37.3, 2.0, "F"),
+        ("v0.2", 123.6, 40.6, 1.3, "F"), ("Claude", 142.6, 41.8, 1.0, "F")]
+UNICORN_AT = (136.2, 31.9)
 
 
 def customize(board, ctx):
@@ -537,10 +543,6 @@ def customize(board, ctx):
     px, py = ctx.pad("C4", "2")
     ctx.track("GND", [(px, py), (px + 0.8, py + 2.0)], 0.4)
     ctx.via(px + 0.8, py + 2.0, "GND")
-    # C7's GND end gets boxed in by U3's tracks too: its own via, to the right
-    px, py = ctx.pad("C7", "2")
-    ctx.track("GND", [(px, py), (px + 1.9, py - 0.6)], 0.4)
-    ctx.via(px + 1.9, py - 0.6, "GND")
     # PLATE_X1 from R48 into J4 pin 4 from the left, between the anode and D2 pins; its
     # vertical leg 2.5 mm left of the pins: 1.7 mm from R88's middle pad, 1.5 mm from the anode pin
     rx, ry = ctx.pad("R48", "2")
@@ -802,3 +804,88 @@ def customize(board, ctx):
             z.Outline().RemoveAllContours()
             for i in range(gnd.OutlineCount()):
                 z.Outline().AddOutline(gnd.Outline(i))
+    # VIN15 from L1 to the taken-over track to PS1, U2 and the rest (B.Cu under L1, as before)
+    lx, ly = ctx.pad("L1", "1")
+    ctx.track("/VIN15", [(lx, ly), (44.8, 10.19)], 0.4)
+    ctx.via(44.8, 10.19, "/VIN15")
+    ctx.track("/VIN15", [(44.8, 10.19), (62.2, 10.19)], 0.4, pcbnew.B_Cu)
+    reuse_routing(board, ctx)
+    draw_unicorn(board, ctx)
+
+
+# ---------------------------------------------------------------- the tube-board-74a-old's routing
+# Everything but the boost keeps that board's tracks, as fixed wiring: its HV layout is checked,
+# and Freerouting only has the boost to do. Left out: the MC34063's nets, whatever touches the
+# boost's new area on the nets it uses, and tracks too near a new pad. stitch.py sets its own vias.
+BOOST_BOX = (23.5, 0.0, 52.5, 26.5)
+BOOST_NETS = ("VIN15", "GND")
+OLD_NETS = ("VSENSE", "SWE", "DRVC", "TC", "GATE", "FB_HT")
+
+
+def reuse_routing(board, ctx):
+    import os
+    pcbnew = ctx.pcbnew
+    here = os.path.dirname(os.path.abspath(__file__))
+    old = pcbnew.LoadBoard(os.path.join(here, "..", "..", "tube-board-74a-old", "tube-board-74a-old.kicad_pcb"))
+    a, b = (next(p for p in bd.FindFootprintByReference("Q2").Pads() if p.GetNumber() == "1").GetPosition() for bd in (old, board))
+    if a != b:
+        raise SystemExit("reuse_routing: the two boards' origins differ")
+    q = PLACE["Q2"]
+    fp = board.FindFootprintByReference("Q2").GetPosition()
+    ox, oy = pcbnew.ToMM(fp.x) - q[0], pcbnew.ToMM(fp.y) - q[1]
+    x0, y0, x1, y1 = BOOST_BOX
+    nets = board.GetNetsByName()
+    pads = [p for f in board.GetFootprints() for p in f.Pads()]
+
+    def key(t):
+        e = sorted(((t.GetStart().x, t.GetStart().y), (t.GetEnd().x, t.GetEnd().y)))
+        return t.GetClass(), t.GetNetname(), t.GetLayer() if t.GetClass() != "PCB_VIA" else -1, tuple(e)
+
+    def in_box(t):
+        r = t.GetBoundingBox()
+        return (pcbnew.ToMM(r.GetRight()) - ox > x0 and pcbnew.ToMM(r.GetLeft()) - ox < x1
+                and pcbnew.ToMM(r.GetBottom()) - oy > y0 and pcbnew.ToMM(r.GetTop()) - oy < y1)
+
+    have = {key(t) for t in board.GetTracks()}
+    ends = {(t.GetNetname(), e.x, e.y) for t in old.GetTracks() if t.GetClass() != "PCB_VIA" for e in (t.GetStart(), t.GetEnd())}
+    kept = dropped = 0
+    for t in old.GetTracks():
+        name, via = t.GetNetname(), t.GetClass() == "PCB_VIA"
+        short = name.lstrip("/")
+        if short in OLD_NETS or key(t) in have:
+            continue
+        if via and short in ("GND", "K") and (name, t.GetPosition().x, t.GetPosition().y) not in ends:
+            continue                                    # a stitching via
+        near = any(p.GetNetname() != name and any(
+            p.IsOnLayer(l) and p.GetEffectiveShape(l).Collide(t.GetEffectiveShape(l), pcbnew.FromMM(0.2))
+            for l in ((pcbnew.F_Cu, pcbnew.B_Cu) if via else (t.GetLayer(),))) for p in pads)
+        stub = short == "VIN15" and 5.5e6 < t.GetLength() < 5.7e6    # by C4: ends nowhere on this board
+        if near or stub or (short in BOOST_NETS and in_box(t)):
+            dropped += 1
+            continue
+        n = t.Duplicate().Cast() if hasattr(t.Duplicate(), "Cast") else t.Duplicate()
+        n.SetParent(board)
+        n.SetNet(nets[name])
+        n.SetLocked(True)
+        board.Add(n)
+        kept += 1
+    print(f"{kept} tracks and vias taken over from tube-board-74a-old, {dropped} in the boost's way left out")
+
+
+def draw_unicorn(board, ctx):
+    import unicorn
+    pcbnew, (ux, uy) = ctx.pcbnew, UNICORN_AT
+
+    def shape(kind, a, b, width):
+        g = pcbnew.PCB_SHAPE(board, kind)
+        g.SetLayer(pcbnew.F_SilkS)
+        g.SetStart(ctx.mm(ux + a[0], uy + a[1]))
+        g.SetEnd(ctx.mm(ux + b[0], uy + b[1]))
+        g.SetWidth(pcbnew.FromMM(width))
+        board.Add(g)
+        return g
+    for pts in unicorn.lines():
+        for a, b in zip(pts, pts[1:]):
+            shape(pcbnew.SHAPE_T_SEGMENT, a, b, unicorn.WIDTH)
+    for x, y, r in unicorn.DOTS:
+        shape(pcbnew.SHAPE_T_CIRCLE, (x, y), (x + r / 2, y), r)      # a ring as wide as its radius: a dot

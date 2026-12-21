@@ -2,6 +2,11 @@
 pin -> net map and its place on the A3 sheet. hardware/tools/gen_schematic.py turns this into
 tube-board-74a.kicad_sch.
 
+Version 2 of hardware/tube-board-74a-old/: the same board with another HT boost, a UCC28C53
+peak-current controller in place of the MC34063, a 100 uH L1 and US1M pump diodes (see "HT").
+Everything else is that board's, and so are its simulations of the deflection (xy_spice.py)
+and the grid driver (blank_spice.py).
+
 A copy of the DG7-32 board (hardware/tube-board/), changed where the DG7-74A needs it. It
 drives the DG7-74A (7.6 cm, electrostatic, post-deflection acceleration: a1 500 V, a2 1000 V
 typical) from the circle generator's 2x5 display header (X, Y, BLANK, SYNC: the same signals
@@ -92,28 +97,26 @@ without the case; in the case, two wires to one pole of the front panel's 2-pole
 other pole switches the power board's J3). The CH224D stays on VPD, so the charger keeps
 its 15 V while the board is off; D2 shows VIN15.
 
-HT, +251 V (deflection amplifiers), MC34063 boost with an external 600 V MOSFET (the Clock II
-low-cost supply's approach): VSENSE = VIN15 through Rsc = 3 x 0.91R (Ipk limit ~1 A) feeds the
-inductor and the chip's switch collector, so the current limit sees the inductor current.
-SwE drives the gate through D20, 2.2k pull-down, MMBT3906 for fast turn-off.
-- L 220 uH, Ct 820 pF (~45 kHz, on-time up to ~19 us), Q2 an STD7N60M2 (0.86 ohm). Discontinuous
-  mode: per cycle 1/2 L Ipk^2, Ipk ~1 A, where the current limit ends the on-time. ~5.2 W for
-  the ~3.7 W load with the switching losses (+41 %); with every tolerance the bad way 17 % short,
-  HT then sinks to ~220 V (tools/boost_spice.py). Cure: 2.7R on top of one of R6-R8 (README).
-- L1's peak: 1.0-1.2 A typical, depending on the limit's delay (not in the data sheet), ~1.5 A
-  with every tolerance the bad way. L1's 1.19 A is where its inductance is 30 % down, not a
-  cliff; Q2 takes 5 A. A larger Rsc would lower the peak but leave too little power, a smaller
-  one puts the typical peak above 1.19 A. Rsc's parts have +-200 ppm/C (the UNI-ROYAL ones 800).
-- Gate drive: the MC34063's output only pulls up, so Q1 has to switch Q2 off. D20 (SwE to gate)
-  charges the gate; when SwE lets go, R9 pulls Q1's base down and Q1 empties the gate. Not a small
-  resistor in D20's place (22R at first): R9's current through it stays below Q1's 0.65 V, Q1
-  never conducts and Q2 stays half on for over 1 us each cycle (~4 W of heat, no 251 V). Not a
-  large one either: at turn-on it puts ~13 V in reverse across Q1's base and emitter (5 V max).
-  R9 2.2k: ~65 mW (1k would be ~140 mW, too much for an 0603).
-- Vout = 1.25 V x (1 + 2M / 10k) = 251 V. 2 x 1M in 1206 (200 V each).
+HT, +252 V (deflection amplifiers), boost with a UCC28C53 (U3, peak-current control at a fixed
+frequency) and an external 600 V MOSFET. The MC34063 it replaces spreads too much: its current
+limit 250-350 mV, its oscillator 24-42 kHz, and no part around it can narrow that. The UCC28C53:
+limit 0.9-1.1 V, oscillator +-5 % (at 25 C) plus RT and CT, an output that pulls the gate both ways.
+Runs from VIN15 directly (30 V max; the UCC28C43 has the same pins, but only 20 V max).
+- R10 18k, C7 1 nF (C0G): ~96 kHz. L1 100 uH (saturates at 1.66 A). Discontinuous mode in
+  regulation, ~1.0-1.1 A peak.
+- Current limit: R6-R8, 3 x 2.2R from Q2's source to GND: 1.36 A, 1.62 A with every tolerance the
+  bad way, below L1's 1.66 A.
+- The sense resistor carries the pumps' charging pulses too, when Q2 turns on: R96 + C71 (220 ns)
+  hide them from the current sense.
+- Gate: R5 22R, both ways; R9 keeps Q2 off while U3 has no supply.
+- Loop: R97 + C73, C74 between COMP and FB. A large R97, so COMP leaves its upper end fast when HT
+  arrives: overshoot to ~258 V, below the PZTA42s' 300 V.
+- Pump diodes US1M (75 ns), not RS1M (500 ns): the slow ones pull so much charge back in every
+  cycle that the pumps can take all of the boost's power (tools/boost_spice.py).
+- Vout = 2.5 V x (1 + 2M / 20k) = 252 V, at most 264 V. 2 x 1M in 1206 (200 V each).
 - a1 (pin 8) and the plates' centre: HT / 2 = 125.5 V (2 x 100k, also the bleeder).
 Negative pumps from the MOSFET drain (a 0 -> ~255 V square wave): three stages give about
--255 (N1), -505 (N2) and -760 V (N3). 100 nF / 1 kV caps, RS1M diodes (1 kV); the holding
+-255 (N1), -505 (N2) and -760 V (N3). 100 nF / 1 kV caps, US1M diodes (1 kV); the holding
 caps are stacked (N1-GND, N2-N1, N3-N2), so each sees ~255 V.
 - Cathode K = N2 through 4.7k / 100 nF: about -490 V, so anode to cathode ~615 V (DG7-32:
   500 V typical, 800 V max; a little brighter and ~20 % less deflection than at 500 V).
@@ -122,7 +125,7 @@ caps are stacked (N1-GND, N2-N1, N3-N2), so each sees ~255 V.
   with it on, plus the grid's charge at each edge (see Blanking), so the zener keeps its
   current and the rail holds. (The DG7-32 board's 1M feed gives 150 uA against its 50k
   pull-down's 2.4 mA: there G_NEG rises to ~15 V below K whenever the beam is on.) Cost:
-  ~0.6 mA more from N3, ~0.2 W more from HT (~3.7 W of the boost's ~5.2 W).
+  ~0.6 mA more from N3, ~0.2 W more from HT (~3.7 W in all).
 - Focus g3: divider GND - 2 x 1M - 1M trimmer - K: 0 to ~160 V above the cathode
   (needed: 62-135 V).
 Positive pumps for a2, from the same switch node, stacked on HT: stage n has a pump cap from
@@ -247,10 +250,10 @@ contact's side), positive D3 toward pin 6. Pins 5 and 11 are internal: leave the
 from parts import *
 
 TITLE = "Arcade scope clock tube board"
-REV = "0.1"
+REV = "0.2"
 PAPER = "A2"
 COMMENTS = ["DG7-74A CRT: HV supplies, a2 +630 V, deflection amplifiers, blanking. UP TO 760 V",
-            "Values and decisions: hardware/tube-board-74a/tools/design.py"]
+            "Values and decisions: hardware/tube-board-74a-old/tools/design.py"]
 
 POWER_NETS = {"GND", "+12V"}
 
@@ -351,8 +354,8 @@ prev = "HT"
 for n, rail in ((1, "H500"), (2, "H750")):
     x = 24 + 9 * (n - 1)
     C(f"C{29 + n}", "100nF 1kV", x, 66, "SW_HT", f"HP{n}", fp=FP_C1812)
-    part(f"D{9 + 2 * n}", "Device:D", "RS1M", FP_SMA, x + 4, 71, {"1": f"HP{n}", "2": prev})
-    part(f"D{10 + 2 * n}", "Device:D", "RS1M", FP_SMA, x + 4, 76, {"1": rail, "2": f"HP{n}"})
+    part(f"D{9 + 2 * n}", "Device:D", "US1M", FP_SMA, x + 4, 71, {"1": f"HP{n}", "2": prev})
+    part(f"D{10 + 2 * n}", "Device:D", "US1M", FP_SMA, x + 4, 76, {"1": rail, "2": f"HP{n}"})
     C(f"C{31 + n}", "100nF 1kV", x + 4, 81, rail, prev, fp=FP_C1812)
     R(f"R{65 + 2 * n}", "1M", 41 + 4 * (n - 1), 68, rail, f"{rail}_BL", fp=FP_R1206)   # bleeders
     R(f"R{66 + 2 * n}", "1M", 41 + 4 * (n - 1), 78, f"{rail}_BL", prev, fp=FP_R1206)
@@ -367,26 +370,30 @@ C("C34", "100nF 1kV", 43, 99, "A2", "HT", fp=FP_C1812)
 part("J6", "Connector_Generic:Conn_01x01", "Tube: a2 (HV wire)", FP_HVWIRE, 40, 107, {"1": "A2"})
 
 # ================================================================ HT boost
-part("U3", "Regulator_Switching:MC34063AD", "MC34063", FP_SOIC8, 62, 20, {
-    "1": "VSENSE", "2": "SWE", "3": "TC", "4": "GND", "5": "FB_HT", "6": "VIN15", "7": "VSENSE",
-    "8": "DRVC"})
-R("R5", "150R", 52, 12, "DRVC", "VSENSE")
-for i in range(3):                                          # Rsc = 0.30 R: Ipk limit ~1 A
-    R(f"R{6 + i}", "0.91R", 52 + 4 * i, 30, "VIN15", "VSENSE", fp=FP_R1206)
-C("C7", "820pF", 58, 34, "TC")                             # ~45 kHz
+part("U3", "Regulator_Controller:UC3843_SOIC8", "UCC28C53", FP_SOIC8, 62, 20, {
+    "1": "COMP", "2": "FB_HT", "3": "CS", "4": "RTCT", "5": "GND", "6": "OUT", "7": "VIN15", "8": "VREF"})
+R("R10", "18k", 52, 30, "VREF", "RTCT")                    # ~96 kHz with C7
+C("C7", "1nF C0G", 58, 34, "RTCT")
+C("C72", "100nF", 62, 34, "VREF")
 C("C8", "100nF", 66, 34, "VIN15")
 C("C9", "10uF 50V", 70, 34, "VIN15", fp=FP_C1206)
-L("L1", "220uH", 76, 12, "VSENSE", "SW_HT", fp=FP_L220)
-R("R9", "2.2k", 70, 24, "SWE", "GND")
-part("D20", "Device:D", "1N4148WT", FP_SOD523, 74, 24, {"1": "GATE", "2": "SWE"})   # charges the gate; Q1 empties it
-part("Q1", "Transistor_BJT:MMBT3906", "MMBT3906", FP_SOT23, 76, 30, {"1": "SWE", "2": "GATE", "3": "GND"})
-part("Q2", "Transistor_FET:Q_NMOS_GDS", "STD7N60M2", FP_DPAK, 84, 22, {"1": "GATE", "2": "SW_HT", "3": "GND"})
+R("R97", "510k", 48, 12, "COMP", "COMP_Z")                 # loop: type 2
+C("C73", "10nF", 52, 12, "COMP_Z", "FB_HT")
+C("C74", "220pF", 56, 12, "COMP", "FB_HT")
+L("L1", "100uH", 76, 12, "VIN15", "SW_HT", fp=FP_L220)
+R("R5", "22R", 70, 20, "OUT", "GATE")
+R("R9", "10k", 74, 24, "GATE", "GND")
+for i in range(3):                                          # 0.73 R: Ipk limit 1.36 A +-10 %
+    R(f"R{6 + i}", "2.2R", 78 + 4 * i, 32, "SRC", "GND", fp=FP_R1206)
+R("R96", "1k", 74, 30, "SRC", "CS")                        # 220 ns: hides the pumps' charging pulse at turn-on
+C("C71", "220pF", 70, 28, "CS")
+part("Q2", "Transistor_FET:Q_NMOS_GDS", "STD7N60M2", FP_DPAK, 84, 22, {"1": "GATE", "2": "SW_HT", "3": "SRC"})
 part("D3", "Device:D", "US1M", FP_SMA, 90, 12, {"1": "HT", "2": "SW_HT"})
 part("C10", "Device:C_Polarized", "4.7uF 400V", FP_CP400, 98, 16, {"1": "HT", "2": "GND"})
 C("C11", "100nF 1kV", 102, 16, "HT", fp=FP_C1KV)
 R("R11", "1M", 108, 10, "HT", "FB_M", fp=FP_R1206)
 R("R12", "1M", 108, 16, "FB_M", "FB_HT", fp=FP_R1206)
-R("R13", "10k", 108, 22, "FB_HT", "GND")
+R("R13", "20k", 108, 22, "FB_HT", "GND")
 R("R14", "100k", 114, 10, "HT", "ANODE", fp=FP_R1206)
 R("R15", "100k", 114, 16, "ANODE", "GND", fp=FP_R1206)
 C("C12", "100nF 1kV", 116, 24, "ANODE", fp=FP_C1KV)
@@ -400,8 +407,8 @@ prev = "GND"
 for n in (1, 2, 3):
     x = 54 + 20 * (n - 1)
     C(f"C{12 + 2 * n - 1}", "100nF 1kV", x, 40, "SW_HT", f"P{n}", fp=FP_C1KV)
-    part(f"D{3 + 2 * n - 1}", "Device:D", "RS1M", FP_SMA, x + 6, 44, {"1": prev, "2": f"P{n}"})
-    part(f"D{3 + 2 * n}", "Device:D", "RS1M", FP_SMA, x + 6, 50, {"1": f"P{n}", "2": f"N{n}"})
+    part(f"D{3 + 2 * n - 1}", "Device:D", "US1M", FP_SMA, x + 6, 44, {"1": prev, "2": f"P{n}"})
+    part(f"D{3 + 2 * n}", "Device:D", "US1M", FP_SMA, x + 6, 50, {"1": f"P{n}", "2": f"N{n}"})
     C(f"C{12 + 2 * n}", "100nF 1kV", x + 12, 50, prev, f"N{n}", fp=FP_C1KV)
     prev = f"N{n}"
 R("R16", "1M", 112, 40, "N1", "N1_BL", fp=FP_R1206)          # bleeders for N1
@@ -562,7 +569,7 @@ PWR_FLAGS = {
 
 # ---------------------------------------------------------------- JLCPCB part numbers
 # Checked against jlcsearch.tscircuit.com on 2026-12-02 (stock and basic/extended change:
-# check at upload). MC34063ADR2G (C32078) and the TWGMC HT7550 (C5279053, SOT-23: 1 GND,
+# check at upload). UCC28C53DR: 1,572 at LCSC on 2026-12-22. The TWGMC HT7550 (C5279053, SOT-23: 1 GND,
 # 2 VOUT, 3 VIN, as the XC6206 symbol) checked on LCSC. The brightness parts (ISO1640DWR,
 # MCP4725A0, BAS21, 4.7k, 8.2k, 91k) added on 2026-12-18: the ISO1640DWR had only 90 in stock.
 # The push-pull grid driver's parts (220p, 33k, 47k, 510k, 1M, MMBTA42/92, BAS21) checked on
@@ -584,7 +591,10 @@ JLC = {
     ('2.7k', FP_R0603): ('C13167', '0603WAF2701T5E'),
     ('100R', FP_R0603): ('C22775', '0603WAF1000T5E'),
     ('3.9k', FP_R0603): ('C23018', '0603WAF3901T5E'),
-    ('0.91R', FP_R1206): ('C136987', 'RL1206FR-7W0R91L'),
+    ('2.2R', FP_R1206): ('C137327', 'RC1206FR-072R2L'),
+    ('18k', FP_R0603): ('C25810', '0603WAF1802T5E'),
+    ('20k', FP_R0603): ('C4184', '0603WAF2002T5E'),
+    ('22R', FP_R0603): ('C23345', '0603WAF220JT5E'),
     ('1M', FP_R1206): ('C17927', '1206W4F1004T5E'),
     ('100k', FP_R1206): ('C17900', '1206W4F1003T5E'),
     ('4.7k', FP_R1206): ('C17936', '1206W4F4701T5E'),
@@ -592,7 +602,8 @@ JLC = {
     ('100nF', FP_C0603): ('C14663', 'CC0603KRX7R9BB104'),
     ('1uF 50V', FP_C0603): ('C15849', 'CL10A105KB8NNNC'),
     ('220pF', FP_C0603): ('C1603', 'CL10B221KB8NNNC'),
-    ('820pF', FP_C0603): ('C107099', 'CC0603KRX7R9BB821'),   # the boost's Ct
+    ('1nF C0G', FP_C0603): ('C1864316', 'C0603C102J5GAC7411'),   # the oscillator's CT
+    ('10nF', FP_C0603): ('C57112', '0603B103K500NT'),
     ('22uF 25V', FP_C1206): ('C12891', 'CL31A226KAHNNNE'),
     ('10uF 50V', FP_C1206): ('C13585', 'CL31A106KBHNNNE'),
     ('4.7k', FP_R0603): ('C23162', '0603WAF4701T5E'),
@@ -604,10 +615,9 @@ BY_REF = {
     'U1': ('C3975094', 'CH224D'),
     'D2': ('C2286', 'KT-0603R'),     # red: JLC's basic 0603 LED (the green C2986011 is extended)
     'U2': ('C69601', 'L78L12ACUTR'),
-    'U3': ('C32078', 'MC34063ADR2G'),
-    'Q1': ('C7420354', 'MMBT3906'),
+    'U3': ('C20346032', 'UCC28C53DR'),
     'Q2': ('C222089', 'STD7N60M2'),   # 2,398 at LCSC on 2026-12-22
-    'L1': ('C10145', 'SMDRH104R-221MT'),
+    'L1': ('C10144', 'SMDRH104R-101MT'),
     'D3': ('C412437', 'US1M'),
     'D10': ('C362293', 'BZD27C120P'),
     'D15': ('C2993048', 'BZT52C62'),
@@ -630,7 +640,6 @@ BY_REF = {
     'J7': ('', '2.54 mm pin header 1x04 (a 4-wire Dupont cable from the controller\'s J3)'),
     'U9': ('C5216237', 'ISO1640DWR'),
     'U10': ('C144198', 'MCP4725A0T-E/CH'),
-    'D20': ('C7420320', '1N4148WT'),
     'D17': ('C12742', 'LBAS21HT1G'),
     'D18': ('C12742', 'LBAS21HT1G'),
     'D19': ('C12742', 'LBAS21HT1G'),
@@ -641,7 +650,7 @@ BY_REF = {
     'Q18': ('C20069146', 'MMBTA92'),
 }
 for n in range(3, 15):
-    BY_REF[f"D{n}"] = BY_REF.get(f"D{n}") or ('C7420358', 'RS1M')
+    BY_REF[f"D{n}"] = BY_REF.get(f"D{n}") or ('C412437', 'US1M')
 BY_REF["D3"] = ('C412437', 'US1M')
 for ref in ("C11", "C12", "C13", "C14", "C15", "C16", "C17", "C18", "C19", "C20"):
     BY_REF[ref] = ('', 'RDER73A104K5E1H03A, 100 nF 1 kV X7R, 5 mm (LCSC C1620052)')

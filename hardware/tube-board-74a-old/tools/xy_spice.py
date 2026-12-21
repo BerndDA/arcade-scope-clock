@@ -1,6 +1,6 @@
 """The deflection amplifiers in ngspice: X and Y as design.py has them, into the tube's plates.
 
-    python3 hardware/tube-board-74a/tools/xy_spice.py [--wire pF] [--pcb pF] [--follower 330k]
+    python3 hardware/tube-board-74a-old/tools/xy_spice.py [--wire pF] [--pcb pF] [--follower 330k]
         [--set RL=25k RS=510 REE_X=1.95k REE_Y=3.4k] [--ref MHz] [--jumps V ...] [--keep]
 
 --follower: an MMBTA42 emitter follower between each collector and its 1k, its emitter resistor
