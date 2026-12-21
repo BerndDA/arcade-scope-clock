@@ -98,8 +98,8 @@ inductor and the chip's switch collector, so the current limit sees the inductor
 SwE drives the gate through D20, 2.2k pull-down, MMBT3906 for fast turn-off.
 - L 220 uH, Ct 820 pF (~45 kHz, on-time up to ~19 us), Q2 an STD7N60M2 (0.86 ohm). Discontinuous
   mode: per cycle 1/2 L Ipk^2, Ipk ~1 A, where the current limit ends the on-time. ~5.2 W for
-  the ~3.7 W load with the switching losses, and just enough with every tolerance the bad way
-  and HT set at its highest, 264 V (tools/boost_spice.py).
+  the ~3.7 W load with the switching losses (+41 %); with every tolerance the bad way 17 % short,
+  HT then sinks to ~220 V (tools/boost_spice.py). Cure: 2.7R on top of one of R6-R8 (README).
 - L1's peak: 1.0-1.2 A typical, depending on the limit's delay (not in the data sheet), ~1.5 A
   with every tolerance the bad way. L1's 1.19 A is where its inductance is 30 % down, not a
   cliff; Q2 takes 5 A. A larger Rsc would lower the peak but leave too little power, a smaller

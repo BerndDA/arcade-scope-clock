@@ -104,10 +104,10 @@ So, after every jump, each letter and shape would begin with a hook. With 8 pF w
 | Current limit at its lowest (250 mV) | 4.2 W | +14 % |
 | HT set at 264 V, sinks 5 % high | 5.2 W | +27 % |
 | The same, current limit at its lowest | 4.2 W | +3 % |
-| Every tolerance the bad way, HT 251 V | 4.1 W | +12 % |
-| Every tolerance the bad way, HT 264 V | 4.1 W | 0 % |
+| Every tolerance the bad way, HT 251 V | 3.1 W | −17 % |
+| Every tolerance the bad way, HT 264 V | 3.1 W | −25 % |
 
-The last case just meets the load. If it fell short, HT would settle a little below 264 V, still above the 251 V it is meant to be.
+With every tolerance the bad way (current limit 250 mV, L1 20 % low, a slow oscillator) the power isn't enough, and HT sinks to ~220 V, which changes the picture's size and brightness. That all of them meet on one board is unlikely. Parts with tighter tolerances hardly help, because most of the spread is the MC34063's own (current limit 250–350 mV, oscillator 24–42 kHz): C7 as C0G 5 % gains 2 %, an exact Rsc 3 %, L1 at ±10 % 4 %. So the board is measured and Rsc adjusted if needed, see below.
 
 **L1's peak current** goes above its 1.19 A rating with the tolerances the bad way. The current limit acts late, by a time the data sheet doesn't give; TI's shortest on-time, 2.3 µs, is taken as the most it can be:
 
@@ -122,7 +122,7 @@ The last case just meets the load. If it fell short, HT would settle a little be
 
 The 1.19 A is where L1's inductance is 30 % down, not a cliff, and the oscillator ends every on-time, so the current can't run away; Q2 takes 5 A. How L1 behaves beyond 1.19 A is assumed, though: with a much sharper knee the hot case reaches ~2 A. A larger Rsc would lower the peak but leave too little power; a smaller one (0.82 Ω each) puts the typical peak with the delay at 1.3 A. R6–R8 are Yageo's ±200 ppm/°C type, because UNI-ROYAL's drifts up to 800 ppm/°C. Q2 takes 0.4 W, up to ~0.7 W.
 
-This is a model: the MC34063's on and off times are read from TI's data sheet, and how fast its output lets go is assumed (0.2–0.5 µs). **To measure at the first power-on,** before the tube is connected: HT steady at 251 V with the deflection running, Q2's gate falling in well under 0.5 µs, L1's current (the voltage across R6–R8 ÷ 0.30 Ω) at ~1.0–1.2 A with a straight ramp that doesn't bend up at its end, Q2 and L1 only warm.
+This is a model: the MC34063's on and off times are read from TI's data sheet, and how fast its output lets go is assumed (0.2–0.5 µs). **To measure at the first power-on,** before the tube is connected: HT steady at 251 V with the deflection running, Q2's gate falling in well under 0.5 µs, L1's current (the voltage across R6–R8 ÷ 0.30 Ω) at ~1.0–1.2 A with a straight ramp that doesn't bend up at its end, Q2 and L1 only warm. **If HT sinks below 251 V under the full deflection load,** solder a 2.7 Ω 1206 on top of one of R6–R8: Rsc is then 0.27 Ω, as with 3 × 0.82 Ω, and L1's peak ~0.1 A higher.
 
 ## The tube's limits
 

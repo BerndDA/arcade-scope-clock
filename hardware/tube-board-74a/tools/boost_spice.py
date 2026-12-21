@@ -34,7 +34,8 @@ The load: design.py's values. The current sinks draw a constant current; everyth
 with HT squared. The pumps only move charge, so their loads count with the voltage across them.
 HT's set point: 1.25 V x (1 + 2M / 10k) = 251 V; at most 264 V (1.29 V over temperature, 1 %
 resistors). A higher set point takes more power, so the bad case has it too, and the sinks
-5 % high (+12 V 4 % high, a warm Vbe). RSC is 2 % off in the bad cases (1 %, and its drift).
+5 % high (+12 V 4 % high, a warm Vbe). RSC is 2 % off in the bad cases (1 %, and its drift). The oscillator is
+taken as +-10 % and C7 (X7R) as +-15 %; the chip's data sheet allows 24-42 kHz at 1 nF, more than that.
 
 The PEAK cases combine what raises L1's current and only show the peak. Normal running reaches it
 too: the MC34063 regulates by leaving cycles out, not by shortening them.
@@ -245,17 +246,21 @@ quit
 ton0, toff0 = times(P["CT"])
 BASE = dict(VIN=P["VIN"], RSC=P["RSC"], L=P["L"], ISAT=P["ISAT"], DCR=P["DCR"], CSW=P["CSW"], TFALL=P["TFALL"], R9=P["R9"], R10=P["R10"], HT=HT,
             R=FET["RON"] * P["THOT"], TON=ton0, TOFF=toff0, VSENSE=0.300, TDEL=0.0)
-BAD = dict(RSC=P["RSC"] * 1.02, R=FET["RONMAX"] * P["THOT"], TON=ton0 * 0.9, L=P["L"] * 1.2, VSENSE=0.250, VIN=14.05, TFALL=0.5e-6)
+LOW = dict(RSC=P["RSC"] * 1.02, R=FET["RONMAX"] * P["THOT"], VSENSE=0.250, VIN=14.05)
+# With the limit low, a low L1 stores less per cycle and a slow oscillator (chip 10 %, C7 15 %) makes
+# fewer of them: the worst. A high L1 needs the on-time instead, which a fast oscillator cuts short.
+BAD = dict(LOW, L=P["L"] * 0.8, TON=ton0 * 1.265, TOFF=toff0 * 1.265)
+BADH = dict(LOW, L=P["L"] * 1.2, TON=ton0 * 0.765, TOFF=toff0 * 0.765)
 DELAY = 2.3                                             # us, the current limit's, at most
 PEAK = dict(VSENSE=0.350, TDEL=DELAY)
 WORST = dict(PEAK, RSC=P["RSC"] * 0.98, L=P["L"] * 0.8, TON=ton0 * 1.1, VIN=15.7, R=FET["RON"])
 CASES = [("typical, Q2 warm", {}, 1),                 # name, changes, the sinks' current
          ("Q2 the worst, warm", dict(R=BAD["R"]), 1),
          ("slow turn-off, 0.5 us", dict(TFALL=0.5e-6), 1),
-         ("on-time -10 %", dict(TON=BAD["TON"]), 1),
+         ("on-time -10 %", dict(TON=ton0 * 0.9), 1),
          ("on-time +10 %", dict(TON=ton0 * 1.1), 1),
          ("L1 -20 %", dict(L=P["L"] * 0.8), 1),
-         ("L1 +20 %", dict(L=BAD["L"]), 1),
+         ("L1 +20 %", dict(L=P["L"] * 1.2), 1),
          ("current limit at 250 mV", dict(VSENSE=0.250), 1),
          ("current limit at 350 mV", dict(VSENSE=0.350), 1),
          ("VIN15 14.25 V (charger -5 %)", dict(VIN=BAD["VIN"]), 1),
@@ -263,8 +268,10 @@ CASES = [("typical, Q2 warm", {}, 1),                 # name, changes, the sinks
          ("HT 264 V, sinks +5 %", dict(HT=HT_MAX), 1.05),
          ("HT 264 V, sinks, limit 250 mV", dict(HT=HT_MAX, VSENSE=0.250), 1.05),
          ("L1 hot, Isat -20 %", dict(ISAT=P["ISAT"] * 0.8), 1),
-         ("all the bad way, HT 251 V", BAD, 1),
-         ("all the bad way, HT 264 V", dict(BAD, HT=HT_MAX), 1.05),
+         ("all bad, L1 low, HT 251 V", BAD, 1),
+         ("all bad, L1 low, HT 264 V", dict(BAD, HT=HT_MAX), 1.05),
+         ("all bad, L1 high, HT 251 V", BADH, 1),
+         ("all bad, L1 high, HT 264 V", dict(BADH, HT=HT_MAX), 1.05),
          ("PEAK: typical, limit's delay", dict(TDEL=DELAY), 1),
          ("PEAK: 350 mV", dict(PEAK), 1),
          ("PEAK: 350 mV, L1 -20 %", dict(PEAK, L=P["L"] * 0.8), 1),
