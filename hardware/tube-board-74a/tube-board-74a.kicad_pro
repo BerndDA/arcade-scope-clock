@@ -764,6 +764,22 @@
       {
         "netclass": "HVD",
         "pattern": "/PLATE_Y2"
+      },
+      {
+        "netclass": "HVD",
+        "pattern": "/X_M1"
+      },
+      {
+        "netclass": "HVD",
+        "pattern": "/X_M2"
+      },
+      {
+        "netclass": "HVD",
+        "pattern": "/Y_M1"
+      },
+      {
+        "netclass": "HVD",
+        "pattern": "/Y_M2"
       }
     ]
   },

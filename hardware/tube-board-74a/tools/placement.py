@@ -70,7 +70,7 @@ ROUTER_CLASS_CLEARANCE = [
 ]                                                       # to HT (HVP) the larger class clearance, 1.3
 HVP = ["HT", "SW_HT", "ANODE", "FB_M"]
 HVD = ["X_C1", "X_C2", "Y_C1", "Y_C2", "X_F1", "X_F2", "Y_F1", "Y_F2",
-       "PLATE_X1", "PLATE_X2", "PLATE_Y1", "PLATE_Y2"]
+       "PLATE_X1", "PLATE_X2", "PLATE_Y1", "PLATE_Y2", "X_M1", "X_M2", "Y_M1", "Y_M2"]
 PUMP = ["P1", "P2", "P3", "N1", "N2", "N3", "N1_BL", "GN_M"]
 HVA = ["HP1", "HP2", "H500", "H750", "H500_BL", "H750_BL", "A2Z_M", "A2Z", "A2Z_1", "A2Z_2",
        "A2_1", "A2_2", "A2_3", "A2"]
@@ -93,6 +93,7 @@ FULL_GND_REFS = ("R3",)        # its GND pad sits among the CH224D's tracks: spo
 NET_V = {
     "HT": (251, 251), "ANODE": (125, 125), "FB_M": (125, 125),
     **{n: (60, 190) for n in ("X_C1", "X_C2", "Y_C1", "Y_C2", "X_F1", "X_F2", "Y_F1", "Y_F2", "PLATE_X1", "PLATE_X2", "PLATE_Y1", "PLATE_Y2")},
+    **{n: (30, 125) for n in ("X_M1", "X_M2", "Y_M1", "Y_M2")},   # the followers' 240k pairs' middles (125: sinks off)
     "N1": (-255, -255), "N2": (-505, -505), "N3": (-760, -760), "N1_BL": (-128, -128),
     "GN_M": (-685, -685),
     **{n: (-492, -476) for n in ("K", "V9K", "V5K", "HTR", "HSW", "HBST", "HFB", "HEN", "BLK_O", "Q3B",
@@ -311,18 +312,22 @@ for (qa, qb, sa, sb), y in ((("Q6", "Q7", "Q8", "Q9"), 41.0), (("Q10", "Q11", "Q
 # the emitter followers (#14): each right under its loads, where the 1k to the plate was, so the
 # 50k collector node stays short. Turned so the collector (HT) faces the loads' HT pads, the base
 # the PZTA42's collector tab on the left, and the output the column on the right.
-# Their 1k and 2 x 1M to GND hang on the follower's output: one column of them per axis between
+# Their 1k and 2 x 240k in series to GND hang on the follower's output: one column of them per axis between
 # the loads and J4 (X) and below J4 (Y), all lying down, the output on the left, plate or GND on
 # the right (3 mm apart where a plate pad meets a GND pad: up to 190 V). Each follower's three sit
-# next to it (its two 1M side by side, 2.5 mm apart: same nets), so the outputs don't cross; the two 1k of an axis are neighbours in the middle, and
+# next to it (its two 240k side by side, the outer one turned round: their middle pads on the
+# right, linked; its GND pad on the left 3 mm from the output pad above or below), so the outputs don't cross; the two 1k of an axis are neighbours in the middle, and
 # one plate track per axis crosses the other at J4 instead (on B.Cu into its THT pin). The lower
 # follower's group ends low enough that its output track keeps clear of the loads' HT pads.
 for q, y in (("Q19", 41.0), ("Q20", 50.0), ("Q21", 60.0), ("Q22", 69.0)):
     PLACE[q] = (39.5, y + 6.0, 90, "F")
-for refs, y0 in ((("R89", "R88", "R48", "R51", "R90", "R91"), 46.4),   # X1: 1M, 1M, 1k; X2: 1k, 1M, 1M
-                 (("R93", "R92", "R63", "R66", "R94", "R95"), 64.5)):  # Y1; Y2
-    for ref, dy in zip(refs, (-2.5, 0.0, 3.0, 5.5, 8.5, 11.0)):
-        PLACE[ref] = (45.6, y0 + dy, 0, "F")
+for refs, y0, low in ((("R89", "R88", "R48", "R51", "R90", "R91"), 46.4, 13.0),   # X1: 240k to GND, 240k,
+                      (("R93", "R92", "R63", "R66", "R94", "R95"), 64.5, 11.6)):  # 1k; X2: 1k, 240k, 240k to GND
+    for k, (ref, dy) in enumerate(zip(refs, (-3.0, 0.0, 3.0, 5.5, 8.5, low))):
+        PLACE[ref] = (45.6, y0 + dy, 180, "F") if k == 0 else \
+            (49.5, y0 + dy, 270, "F") if k == 5 else (45.6, y0 + dy, 0, "F")
+# (the lower follower's outer 240k stands right of the column, below J4's courtyard (X), its middle pad by the inner
+# one's: below the column its GND pad would sit by the follower's output track)
 
 # the bottom row: everything below y 42 moves down into place, leaving the corridor free
 for _ref, (_x, _y, _r, _s) in list(PLACE.items()):
@@ -530,18 +535,18 @@ def customize(board, ctx):
     ctx.track("GND", [(px, py), (px + 1.9, py - 0.6)], 0.4)
     ctx.via(px + 1.9, py - 0.6, "GND")
     # PLATE_X1 from R48 into J4 pin 4 from the left, between the anode and D2 pins; its
-    # vertical leg 2.5 mm left of the pins: 1.7 mm from R88's GND pad, 1.5 mm from the anode pin
+    # vertical leg 2.5 mm left of the pins: 1.7 mm from R88's middle pad, 1.5 mm from the anode pin
     rx, ry = ctx.pad("R48", "2")
     jx, jy = ctx.pad("J4", "4")
     ctx.track("/PLATE_X1", [(rx, ry), (jx - 2.5, ry), (jx - 2.5, jy), (jx, jy)], 0.3)
-    # The other plates too: the router took them past the 1M's GND pads (1.06 mm, 1.25 needed).
+    # The other plates too: the router took them past a GND pad (1.06 mm, 1.25 needed).
     # PLATE_X2 on B.Cu from J4 pin 5 down past PLATE_X1, a via level with R51, straight in.
     rx, ry = ctx.pad("R51", "2")
     jx, jy = ctx.pad("J4", "5")
     ctx.track("/PLATE_X2", [(jx, jy), (jx - 1.83, jy), (jx - 2.5, jy + 0.67), (jx - 2.5, ry)], 0.3, pcbnew.B_Cu)
     ctx.via(jx - 2.5, ry, "/PLATE_X2")
     ctx.track("/PLATE_X2", [(jx - 2.5, ry), (rx, ry)], 0.3)
-    # PLATE_Y1 down from J4 pin 1, 45 deg into R63 (2 mm from R92's GND pad); PLATE_Y2 outside it,
+    # PLATE_Y1 down from J4 pin 1, 45 deg into R63 (2 mm from R92's middle pad); PLATE_Y2 outside it,
     # between it and the Y trunk's HT via, into R66.
     rx, ry = ctx.pad("R63", "2")
     jx, jy = ctx.pad("J4", "1")
@@ -562,13 +567,13 @@ def customize(board, ctx):
     # the followers); Y's from C34's HT via along y 74.9 below J2 to x 56, then on B.Cu along the bottom
     # edge into the trunk's lower end (the Y column and its plate tracks are in the way above).
     # Base: from its stub at 45 deg up into the PZTA42's collector tab. Output: from its stub up
-    # to the nearest pad of its group (clear of the HT pads and the other group), and the group's three output pads (1k, 1M, 1M) linked on the left.
+    # to the nearest pad of its group (clear of the HT pads and the other group), and the group's two output pads (1k, 240k) linked on the left, and the two 240k's middle pads on the right.
     trunks = {"X": [], "Y": []}
-    for q, (la, lb), net, pair, group in (
-            ("Q19", ("R46", "R47"), "X_%s1", "Q6", ("R89", "R88", "R48")),
-            ("Q20", ("R49", "R50"), "X_%s2", "Q7", ("R51", "R90", "R91")),
-            ("Q21", ("R61", "R62"), "Y_%s1", "Q10", ("R93", "R92", "R63")),
-            ("Q22", ("R64", "R65"), "Y_%s2", "Q11", ("R66", "R94", "R95"))):
+    for q, (la, lb), net, pair, group, mid in (
+            ("Q19", ("R46", "R47"), "X_%s1", "Q6", ("R88", "R48"), ("R88", "R89")),
+            ("Q20", ("R49", "R50"), "X_%s2", "Q7", ("R51", "R90"), ("R90", "R91")),
+            ("Q21", ("R61", "R62"), "Y_%s1", "Q10", ("R92", "R63"), ("R92", "R93")),
+            ("Q22", ("R64", "R65"), "Y_%s2", "Q11", ("R66", "R94"), ("R94", "R95"))):
         ax_, ay_ = ctx.pad(la, "1")
         bx_, by_ = ctx.pad(lb, "1")
         cx, cy = ctx.pad(q, "3")
@@ -598,6 +603,7 @@ def customize(board, ctx):
             pts = [(ex, ey + 0.5), (vx, ey + 0.5), (vx, near[1] + 1.0), (vx + 1.0, near[1]), near]
         ctx.track("/" + net % "F", [p for i, p in enumerate(pts) if i == 0 or p != pts[i - 1]], 0.3)
         ctx.track("/" + net % "F", sorted(g, key=lambda p: p[1]), 0.3)
+        ctx.track("/" + net % "M", [ctx.pad(mid[0], "2"), ctx.pad(mid[1], "1")], 0.3)
     for t in trunks.values():
         ctx.track("/HT", t, 0.4, pcbnew.B_Cu)
     hx, hy = ctx.pad("R14", "1")

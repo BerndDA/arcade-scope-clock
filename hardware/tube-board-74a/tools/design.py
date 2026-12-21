@@ -208,13 +208,16 @@ final anode: no astigmatism from a plate offset.
 - One OPA1678 per axis: unit A makes VB + X (sum, gain 2) for one base, unit B buffers VB
   (8 V) for the other. Collectors -> 1k -> plates (limits an arc).
 - Emitter followers (MMBTA42, collector at HT) between each collector and its 1k, each with
-  2 x 1M in parallel (500k) to GND, ~0.25 mA (issue #14). Without them the 50k loads drive
+  2 x 240k in series (480k) to GND, ~0.26 mA (issue #14). Without them the 50k loads drive
   the plates and their wires directly (~14 pF: 0.7 us), and after a jump between shapes the
   spot is still 1.9 mm off (a 15 mm jump) when the beam comes on 2 us later. With them the
   50k sees only the follower and the board: ~2 deg lag at 31.25 kHz on both axes, 0.07 deg
   apart, and jumps settle as on the HM 412 (tools/xy_spice.py). A single 1M is too weak: X's
-  falling edges become slew-limited. 1M (1206, 200 V) and the MMBTA42 are already on the board.
-- PZTA42 at ~120 V x 2.5-3.2 mA = 0.3-0.4 W (SOT-223, 1.5 W); followers ~124 V x 0.25 mA.
+  falling edges become slew-limited. In series, not in parallel: when the current sinks stop
+  before HT (switch-off: +12 V goes with the 15 V; or +12 V failing alone) the 50k loads pull
+  the collectors to HT and each emitter follows, ~250 V, past a 1206's 200 V. Two in series
+  see at most ~125 V each (tools/hv_sim.py); in normal use at most ~95 V.
+- PZTA42 at ~120 V x 2.5-3.2 mA = 0.3-0.4 W (SOT-223, 1.5 W); followers ~124 V x 0.26 mA.
   HT total ~13 mA, ~3.3 W.
 
 Tube connections (the socket sits on the tube, its wires come down through the case's
@@ -503,7 +506,7 @@ def nr():
 
 def deflection(ax, u, qa, y, ree, fol):
     """One axis: summer + buffer (OPA1678), PZTA42 pair, two current sinks, REE, loads, and an
-    emitter follower per collector (fol: its two transistors and four 1M, refs after the rest)."""
+    emitter follower per collector (fol: its two transistors and four 240k, refs after the rest)."""
     part(u, "Amplifier_Operational:OPA1678", "OPA1678", FP_SOIC8, 128, y + 6, {
         "1": f"{ax}_S", "2": f"{ax}_FB", "3": f"{ax}_SP", "7": f"{ax}_R", "6": f"{ax}_R", "5": "VB",
         "8": "+12V", "4": "GND"}, units={2: (128, y + 16, 0), 3: (124, y + 26, 0)}, mpn="OPA1678IDR")
@@ -527,11 +530,11 @@ def deflection(ax, u, qa, y, ree, fol):
             R(nr(), "100k", 156 + 4 * k, y + 1 + 10 * (side - 1), "HT", f"{ax}_C{side}", fp=FP_R1206)
         R(nr(), "1k", 160, y + 6 + 10 * (side - 1), f"{ax}_F{side}", f"PLATE_{ax}{side}", fp=FP_R1206)
     qf, rf = fol
-    for side in (1, 2):                                       # follower, 2 x 1M to GND
+    for side in (1, 2):                                       # follower, 2 x 240k in series to GND
         part(qf[side - 1], "Transistor_BJT:MMBTA42", "MMBTA42", FP_SOT23, 166, y + 2 + 10 * (side - 1),
              {"1": f"{ax}_C{side}", "2": f"{ax}_F{side}", "3": "HT"})
-        for k in range(2):
-            R(rf[2 * (side - 1) + k], "1M", 170 + 4 * k, y + 6 + 10 * (side - 1), f"{ax}_F{side}", "GND", fp=FP_R1206)
+        R(rf[2 * (side - 1)], "240k", 170, y + 6 + 10 * (side - 1), f"{ax}_F{side}", f"{ax}_M{side}", fp=FP_R1206)
+        R(rf[2 * (side - 1) + 1], "240k", 174, y + 6 + 10 * (side - 1), f"{ax}_M{side}", "GND", fp=FP_R1206)
 
 
 deflection("X", "U7", ("Q6", "Q7", "Q8", "Q9"), 20, "3.9k", (("Q19", "Q20"), ("R88", "R89", "R90", "R91")))
@@ -555,6 +558,7 @@ PWR_FLAGS = {
 JLC = {
     ('5.1k', FP_R0603): ('C23186', '0603WAF5101T5E'),
     ('56k', FP_R0603): ('C23206', '0603WAF5602T5E'),
+    ('240k', FP_R1206): ('C137351', 'RC1206FR-07240KL'),   # the deflection followers (Yageo, 200 V); extended
     ('6.8k', FP_R0603): ('C23212', '0603WAF6801T5E'),
     ('33k', FP_R0603): ('C4216', '0603WAF3302T5E'),
     ('150R', FP_R0603): ('C22808', '0603WAF1500T5E'),

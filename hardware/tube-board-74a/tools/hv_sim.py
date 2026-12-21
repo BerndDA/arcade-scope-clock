@@ -14,6 +14,10 @@ piecewise linear (0.6 V, 20 / 200 ohm).
 - The boost: a source into HT, regulated to 251 V, at most 5 W. While running, the deflection
   amplifiers take 12 mA from HT; they stop with the 15 V (+12 V and their current sinks come
   from it), unless --load-after keeps them on (worst case for HT falling fast).
+- The deflection's emitter followers (#14): once the sinks stop, the 50k loads pull the
+  collectors to HT and each follower's emitter follows (HT - 0.7 V) into its 2 x 240k in
+  series to GND, four of them: a load on HT until it has gone, and the voltage on those
+  1206 resistors (200 V each) that the summary prints.
 - Not modelled: beam current, diode leakage, the zeners' soft knee, the cathode-side module.
 
 It prints, while blanked (g1 = G_NEG through Q5): Ua2 / Ua1 = (a2 - K) / (a1 - K), the limit
@@ -37,6 +41,7 @@ N = ["HT", "ANODE", "P1", "P2", "P3", "N1", "N2", "N3", "K", "GNEG", "HP1", "HP2
 ix = {n: i for i, n in enumerate(N)}
 GND, SW = "GND", "SW"
 u, n_ = 1e-6, 1e-9
+RF, NF = 240e3, 2          # each follower's emitter resistors: NF x RF in series, four followers
 R = [("N1", GND, 2e6), ("H500", "HT", 2e6), ("H750", "H500", 2e6), ("A2Z", "HT", 3e6), ("A2Z", "A2", 4e5),
      ("N2", "K", 4.7e3), ("K", GND, 3e6), ("N3", "GNEG", 2e5), ("HT", GND, 2.01e6), ("HT", "ANODE", 1e5),
      ("ANODE", GND, 1e5)]
@@ -100,6 +105,10 @@ def currents(V, on):
         I[h] += 0.012 * min(1, max(ht, 0) / 251)
         if 0 < ht < 251:
             J[h, h] += 0.012 / 251
+    if not on and not A.load_after:                     # sinks off: four followers at HT - 0.7
+        if ht > 0.7:
+            I[h] += 4 * (ht - 0.7) / (NF * RF)
+            J[h, h] += 4 / (NF * RF)
     if on:
         reg, cap = (251 - ht) * 0.05, 5.0 / max(ht, 15)
         I[h] -= min(max(reg, 0), cap)
@@ -156,6 +165,16 @@ running, sw_running, t_off = V.copy(), vsw_prev, t
 V, t, log1 = run(V, t, t + 0.01, 5e-6, False, 400)
 V, t, log2 = run(V, t, t + 1.5, 2e-4, False, 250)
 report("switch-off" + (" (12 mA left on HT)" if A.load_after else ""), log1 + log2)
+# the followers' emitter resistors: in use at most 190 V on the emitter (the plates' swing);
+# with the sinks off, HT - 0.7 V until HT has gone (switch-off), or for good if +12 V fails
+# alone while the 15 V and HT run on
+if not A.load_after:
+    ht_off = [(t - t_off, V[ix["HT"]]) for t, V in log1 + log2]
+    top = max(max(h for _, h in ht_off) - 0.7, 190.0) / NF
+    above = [t for t, h in ht_off if (h - 0.7) / NF > 0.8 * 200]
+    print(f"follower resistors ({NF} x {RF / 1e3:.0f}k)  at most {top:5.1f} V each at switch-off"
+          f" ({190 / NF:.0f} V in use, {(running[ix['HT']] - 0.7) / NF:.0f} V for good if +12 V fails alone;"
+          f" 1206: 200 V){'' if not above else f', above 160 V for {max(above) * 1e3:.0f} ms'}")
 if A.restart:
     vsw_prev = sw_running
     V, t, _ = run(running, t_off, t_off + 0.01, 5e-6, False)

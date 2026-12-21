@@ -20,6 +20,9 @@
 (rule "A2 2.86"
   (constraint clearance (min 2.86mm))
   (condition "A.NetName == '/A2' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
+(rule "A2 3.01"
+  (constraint clearance (min 3.01mm))
+  (condition "A.NetName == '/A2' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "A2 3.16"
   (constraint clearance (min 3.16mm))
   (condition "A.NetName == '/A2' && (B.NetName == '/SW_HT' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
@@ -80,6 +83,9 @@
 (rule "A2Z 2.86"
   (constraint clearance (min 2.86mm))
   (condition "A.NetName == '/A2Z' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
+(rule "A2Z 3.01"
+  (constraint clearance (min 3.01mm))
+  (condition "A.NetName == '/A2Z' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "A2Z 3.16"
   (constraint clearance (min 3.16mm))
   (condition "A.NetName == '/A2Z' && (B.NetName == '/SW_HT' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
@@ -133,7 +139,7 @@
   (condition "A.NetName == '/A2Z_1' && (B.NetName == '/A2Z_M' || B.NetName == '/H750' || B.NetName == '/HP1' || B.NetName == '/HP2' || B.NetName == '/HT')"))
 (rule "A2Z_1 2.50"
   (constraint clearance (min 2.50mm))
-  (condition "A.NetName == '/A2Z_1' && (B.NetName == '/ANODE' || B.NetName == '/FB_M' || B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
+  (condition "A.NetName == '/A2Z_1' && (B.NetName == '/ANODE' || B.NetName == '/FB_M' || B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "A2Z_1 2.52"
   (constraint clearance (min 2.52mm))
   (condition "A.NetName == '/A2Z_1' && (B.NetName == '/SW_HT' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
@@ -193,7 +199,7 @@
   (condition "A.NetName == '/A2Z_2' && (B.NetName == '/A2_1' || B.NetName == '/A2_2' || B.NetName == '/A2_3' || B.NetName == '/ANODE' || B.NetName == '/FB_M' || B.NetName == '/H750_BL')"))
 (rule "A2Z_2 2.50"
   (constraint clearance (min 2.50mm))
-  (condition "A.NetName == '/A2Z_2' && (B.NetName == '/A2Z_M' || B.NetName == '/H750' || B.NetName == '/HP2' || B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/SW_HT' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/A2Z_2' && (B.NetName == '/A2Z_M' || B.NetName == '/H750' || B.NetName == '/HP2' || B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/SW_HT' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "A2Z_2 2.53"
   (constraint clearance (min 2.53mm))
   (condition "A.NetName == '/A2Z_2' && (B.NetName == '/N1_BL')"))
@@ -254,6 +260,9 @@
 (rule "A2Z_M 3.17"
   (constraint clearance (min 3.17mm))
   (condition "A.NetName == '/A2Z_M' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
+(rule "A2Z_M 3.32"
+  (constraint clearance (min 3.32mm))
+  (condition "A.NetName == '/A2Z_M' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "A2Z_M 3.47"
   (constraint clearance (min 3.47mm))
   (condition "A.NetName == '/A2Z_M' && (B.NetName == '/SW_HT' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
@@ -308,6 +317,9 @@
 (rule "A2_1 2.86"
   (constraint clearance (min 2.86mm))
   (condition "A.NetName == '/A2_1' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
+(rule "A2_1 3.01"
+  (constraint clearance (min 3.01mm))
+  (condition "A.NetName == '/A2_1' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "A2_1 3.16"
   (constraint clearance (min 3.16mm))
   (condition "A.NetName == '/A2_1' && (B.NetName == '/SW_HT' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
@@ -368,6 +380,9 @@
 (rule "A2_2 2.86"
   (constraint clearance (min 2.86mm))
   (condition "A.NetName == '/A2_2' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
+(rule "A2_2 3.01"
+  (constraint clearance (min 3.01mm))
+  (condition "A.NetName == '/A2_2' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "A2_2 3.16"
   (constraint clearance (min 3.16mm))
   (condition "A.NetName == '/A2_2' && (B.NetName == '/SW_HT' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
@@ -428,6 +443,9 @@
 (rule "A2_3 2.86"
   (constraint clearance (min 2.86mm))
   (condition "A.NetName == '/A2_3' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
+(rule "A2_3 3.01"
+  (constraint clearance (min 3.01mm))
+  (condition "A.NetName == '/A2_3' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "A2_3 3.16"
   (constraint clearance (min 3.16mm))
   (condition "A.NetName == '/A2_3' && (B.NetName == '/SW_HT' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
@@ -475,7 +493,7 @@
   (condition "A.NetName == '/ANODE' && (B.NetName == '/FB_M')"))
 (rule "ANODE 0.60"
   (constraint clearance (min 0.60mm))
-  (condition "A.NetName == '/ANODE' && (B.NetName == '/HT' || B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/SW_HT' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/ANODE' && (B.NetName == '/HT' || B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/SW_HT' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "ANODE 1.25"
   (constraint clearance (min 1.25mm))
   (condition "A.NetName == '/ANODE' && (B.NetName == '/F_M' || B.NetName == '/H500_BL' || B.NetName == '/N1_BL')"))
@@ -538,7 +556,7 @@
   (condition "A.NetName == '/BLK_O' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "BLK_O 3.08"
   (constraint clearance (min 3.08mm))
-  (condition "A.NetName == '/BLK_O' && (B.NetName == '/FB_M')"))
+  (condition "A.NetName == '/BLK_O' && (B.NetName == '/FB_M' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "BLK_O 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/BLK_O' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -583,7 +601,7 @@
   (condition "A.NetName == '/BRT_B' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "BRT_B 3.08"
   (constraint clearance (min 3.08mm))
-  (condition "A.NetName == '/BRT_B' && (B.NetName == '/FB_M')"))
+  (condition "A.NetName == '/BRT_B' && (B.NetName == '/FB_M' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "BRT_B 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/BRT_B' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -628,7 +646,7 @@
   (condition "A.NetName == '/BRT_DAC' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "BRT_DAC 3.08"
   (constraint clearance (min 3.08mm))
-  (condition "A.NetName == '/BRT_DAC' && (B.NetName == '/FB_M')"))
+  (condition "A.NetName == '/BRT_DAC' && (B.NetName == '/FB_M' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "BRT_DAC 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/BRT_DAC' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -676,7 +694,7 @@
   (condition "A.NetName == '/CL_E' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "CL_E 3.27"
   (constraint clearance (min 3.27mm))
-  (condition "A.NetName == '/CL_E' && (B.NetName == '/FB_M')"))
+  (condition "A.NetName == '/CL_E' && (B.NetName == '/FB_M' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "CL_E 3.60"
   (constraint clearance (min 3.60mm))
   (condition "A.NetName == '/CL_E' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -721,7 +739,7 @@
   (condition "A.NetName == '/DRV' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "DRV 3.67"
   (constraint clearance (min 3.67mm))
-  (condition "A.NetName == '/DRV' && (B.NetName == '/FB_M')"))
+  (condition "A.NetName == '/DRV' && (B.NetName == '/FB_M' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "DRV 4.00"
   (constraint clearance (min 4.00mm))
   (condition "A.NetName == '/DRV' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -763,7 +781,7 @@
   (condition "A.NetName == '/DRV_M' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "DRV_M 3.67"
   (constraint clearance (min 3.67mm))
-  (condition "A.NetName == '/DRV_M' && (B.NetName == '/FB_M')"))
+  (condition "A.NetName == '/DRV_M' && (B.NetName == '/FB_M' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "DRV_M 4.00"
   (constraint clearance (min 4.00mm))
   (condition "A.NetName == '/DRV_M' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -790,7 +808,7 @@
   (condition "A.NetName == '/DRV_M' && (B.NetName == '/H750' || B.NetName == '/HP2')"))
 (rule "FB_M 0.60"
   (constraint clearance (min 0.60mm))
-  (condition "A.NetName == '/FB_M' && (B.NetName == '/HT' || B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/SW_HT' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/FB_M' && (B.NetName == '/HT' || B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/SW_HT' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "FB_M 1.25"
   (constraint clearance (min 1.25mm))
   (condition "A.NetName == '/FB_M' && (B.NetName == '/F_M' || B.NetName == '/H500_BL' || B.NetName == '/N1_BL')"))
@@ -841,7 +859,7 @@
   (condition "A.NetName == '/F_M' && (B.NetName == '/N1' || B.NetName == '/N1_BL')"))
 (rule "F_M 1.25"
   (constraint clearance (min 1.25mm))
-  (condition "A.NetName == '/F_M' && (B.NetName == '/F_TOP' || B.NetName == '/P1' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/F_M' && (B.NetName == '/F_TOP' || B.NetName == '/P1' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "F_M 2.50"
   (constraint clearance (min 2.50mm))
   (condition "A.NetName == '/F_M' && (B.NetName == '/F_WIP' || B.NetName == '/G1_OUT' || B.NetName == '/G3_OUT' || B.NetName == '/GRID' || B.NetName == '/G_NEG' || B.NetName == '/HBST' || B.NetName == '/HEN' || B.NetName == '/HFB' || B.NetName == '/HSW' || B.NetName == '/HT' || B.NetName == '/HTR' || B.NetName == '/K' || B.NetName == '/N2' || B.NetName == '/P2' || B.NetName == '/PD_B' || B.NetName == '/PD_E' || B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/PU_E' || B.NetName == '/Q3B' || B.NetName == '/Q3C' || B.NetName == '/QS_E' || B.NetName == '/QS_R' || B.NetName == '/REF' || B.NetName == '/SCL_K' || B.NetName == '/SDA_K' || B.NetName == '/SW_HT' || B.NetName == '/V5K' || B.NetName == '/V9K' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -880,7 +898,7 @@
   (condition "A.NetName == '/F_TOP' && (B.NetName == '/F_WIP' || B.NetName == '/G1_OUT' || B.NetName == '/G3_OUT' || B.NetName == '/GRID' || B.NetName == '/G_NEG' || B.NetName == '/HBST' || B.NetName == '/HEN' || B.NetName == '/HFB' || B.NetName == '/HSW' || B.NetName == '/HTR' || B.NetName == '/K' || B.NetName == '/N1_BL' || B.NetName == '/N2' || B.NetName == '/P2' || B.NetName == '/PD_B' || B.NetName == '/PD_E' || B.NetName == '/PU_E' || B.NetName == '/Q3B' || B.NetName == '/Q3C' || B.NetName == '/QS_E' || B.NetName == '/QS_R' || B.NetName == '/REF' || B.NetName == '/SCL_K' || B.NetName == '/SDA_K' || B.NetName == '/V5K' || B.NetName == '/V9K')"))
 (rule "F_TOP 2.50"
   (constraint clearance (min 2.50mm))
-  (condition "A.NetName == '/F_TOP' && (B.NetName == '/GN_M' || B.NetName == '/N3' || B.NetName == '/P1' || B.NetName == '/P3' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/F_TOP' && (B.NetName == '/GN_M' || B.NetName == '/N3' || B.NetName == '/P1' || B.NetName == '/P3' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "F_TOP 2.58"
   (constraint clearance (min 2.58mm))
   (condition "A.NetName == '/F_TOP' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -917,6 +935,9 @@
 (rule "F_WIP 2.52"
   (constraint clearance (min 2.52mm))
   (condition "A.NetName == '/F_WIP' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "F_WIP 3.08"
+  (constraint clearance (min 3.08mm))
+  (condition "A.NetName == '/F_WIP' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "F_WIP 3.40"
   (constraint clearance (min 3.40mm))
   (condition "A.NetName == '/F_WIP' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -959,6 +980,9 @@
 (rule "G1_OUT 3.12"
   (constraint clearance (min 3.12mm))
   (condition "A.NetName == '/G1_OUT' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "G1_OUT 3.67"
+  (constraint clearance (min 3.67mm))
+  (condition "A.NetName == '/G1_OUT' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "G1_OUT 4.00"
   (constraint clearance (min 4.00mm))
   (condition "A.NetName == '/G1_OUT' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -992,6 +1016,9 @@
 (rule "G3_OUT 2.52"
   (constraint clearance (min 2.52mm))
   (condition "A.NetName == '/G3_OUT' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "G3_OUT 3.08"
+  (constraint clearance (min 3.08mm))
+  (condition "A.NetName == '/G3_OUT' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "G3_OUT 3.40"
   (constraint clearance (min 3.40mm))
   (condition "A.NetName == '/G3_OUT' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1037,6 +1064,9 @@
 (rule "GN_M 3.50"
   (constraint clearance (min 3.50mm))
   (condition "A.NetName == '/GN_M' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "GN_M 4.05"
+  (constraint clearance (min 4.05mm))
+  (condition "A.NetName == '/GN_M' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "GN_M 4.38"
   (constraint clearance (min 4.38mm))
   (condition "A.NetName == '/GN_M' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1073,6 +1103,9 @@
 (rule "GRID 3.12"
   (constraint clearance (min 3.12mm))
   (condition "A.NetName == '/GRID' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "GRID 3.67"
+  (constraint clearance (min 3.67mm))
+  (condition "A.NetName == '/GRID' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "GRID 4.00"
   (constraint clearance (min 4.00mm))
   (condition "A.NetName == '/GRID' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1115,6 +1148,9 @@
 (rule "G_NEG 3.12"
   (constraint clearance (min 3.12mm))
   (condition "A.NetName == '/G_NEG' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "G_NEG 3.67"
+  (constraint clearance (min 3.67mm))
+  (condition "A.NetName == '/G_NEG' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "G_NEG 4.00"
   (constraint clearance (min 4.00mm))
   (condition "A.NetName == '/G_NEG' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1147,7 +1183,7 @@
   (condition "A.NetName == '/H500' && (B.NetName == '/H750' || B.NetName == '/HP1' || B.NetName == '/HP2' || B.NetName == '/HT')"))
 (rule "H500 2.50"
   (constraint clearance (min 2.50mm))
-  (condition "A.NetName == '/H500' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
+  (condition "A.NetName == '/H500' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "H500 2.53"
   (constraint clearance (min 2.53mm))
   (condition "A.NetName == '/H500' && (B.NetName == '/SW_HT' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
@@ -1189,7 +1225,7 @@
   (condition "A.NetName == '/H500_BL' && (B.NetName == '/H750_BL')"))
 (rule "H500_BL 2.50"
   (constraint clearance (min 2.50mm))
-  (condition "A.NetName == '/H500_BL' && (B.NetName == '/H750' || B.NetName == '/HP2' || B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/SW_HT' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/H500_BL' && (B.NetName == '/H750' || B.NetName == '/HP2' || B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/SW_HT' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "H500_BL 2.53"
   (constraint clearance (min 2.53mm))
   (condition "A.NetName == '/H500_BL' && (B.NetName == '/N1_BL')"))
@@ -1232,6 +1268,9 @@
 (rule "H750 3.48"
   (constraint clearance (min 3.48mm))
   (condition "A.NetName == '/H750' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
+(rule "H750 3.63"
+  (constraint clearance (min 3.63mm))
+  (condition "A.NetName == '/H750' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "H750 3.78"
   (constraint clearance (min 3.78mm))
   (condition "A.NetName == '/H750' && (B.NetName == '/SW_HT' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
@@ -1268,6 +1307,9 @@
 (rule "H750_BL 2.85"
   (constraint clearance (min 2.85mm))
   (condition "A.NetName == '/H750_BL' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
+(rule "H750_BL 3.00"
+  (constraint clearance (min 3.00mm))
+  (condition "A.NetName == '/H750_BL' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "H750_BL 3.16"
   (constraint clearance (min 3.16mm))
   (condition "A.NetName == '/H750_BL' && (B.NetName == '/SW_HT' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
@@ -1313,6 +1355,9 @@
 (rule "HBST 2.54"
   (constraint clearance (min 2.54mm))
   (condition "A.NetName == '/HBST' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "HBST 3.08"
+  (constraint clearance (min 3.08mm))
+  (condition "A.NetName == '/HBST' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "HBST 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/HBST' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1343,6 +1388,9 @@
 (rule "HEN 2.54"
   (constraint clearance (min 2.54mm))
   (condition "A.NetName == '/HEN' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "HEN 3.08"
+  (constraint clearance (min 3.08mm))
+  (condition "A.NetName == '/HEN' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "HEN 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/HEN' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1373,6 +1421,9 @@
 (rule "HFB 2.54"
   (constraint clearance (min 2.54mm))
   (condition "A.NetName == '/HFB' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "HFB 3.08"
+  (constraint clearance (min 3.08mm))
+  (condition "A.NetName == '/HFB' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "HFB 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/HFB' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1393,7 +1444,7 @@
   (condition "A.NetName == '/HP1' && (B.NetName == '/HP2' || B.NetName == '/HT' || B.NetName == '/SW_HT')"))
 (rule "HP1 2.50"
   (constraint clearance (min 2.50mm))
-  (condition "A.NetName == '/HP1' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
+  (condition "A.NetName == '/HP1' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "HP1 2.54"
   (constraint clearance (min 2.54mm))
   (condition "A.NetName == '/HP1' && (B.NetName == '/P1' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
@@ -1433,6 +1484,9 @@
 (rule "HP2 3.52"
   (constraint clearance (min 3.52mm))
   (condition "A.NetName == '/HP2' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
+(rule "HP2 3.67"
+  (constraint clearance (min 3.67mm))
+  (condition "A.NetName == '/HP2' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "HP2 3.81"
   (constraint clearance (min 3.81mm))
   (condition "A.NetName == '/HP2' && (B.NetName == '/P1' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
@@ -1475,6 +1529,9 @@
 (rule "HSW 2.54"
   (constraint clearance (min 2.54mm))
   (condition "A.NetName == '/HSW' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "HSW 3.08"
+  (constraint clearance (min 3.08mm))
+  (condition "A.NetName == '/HSW' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "HSW 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/HSW' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1486,7 +1543,7 @@
   (condition "A.NetName == '/HSW' && (B.NetName == '/SW_HT')"))
 (rule "HT 1.25"
   (constraint clearance (min 1.25mm))
-  (condition "A.NetName == '/HT' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/SW_HT' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/HT' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/SW_HT' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "HT 2.50"
   (constraint clearance (min 2.50mm))
   (condition "A.NetName == '/HT' && (B.NetName == '/N1_BL')"))
@@ -1532,6 +1589,9 @@
 (rule "HTR 2.54"
   (constraint clearance (min 2.54mm))
   (condition "A.NetName == '/HTR' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "HTR 3.08"
+  (constraint clearance (min 3.08mm))
+  (condition "A.NetName == '/HTR' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "HTR 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/HTR' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1553,6 +1613,9 @@
 (rule "K 2.54"
   (constraint clearance (min 2.54mm))
   (condition "A.NetName == '/K' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "K 3.08"
+  (constraint clearance (min 3.08mm))
+  (condition "A.NetName == '/K' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "K 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/K' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1567,7 +1630,7 @@
   (condition "A.NetName == '/N1' && (B.NetName == '/N2' || B.NetName == '/P1' || B.NetName == '/P2' || B.NetName == '/PD_E' || B.NetName == '/PU_E' || B.NetName == '/Q3B' || B.NetName == '/Q3C' || B.NetName == '/QS_E' || B.NetName == '/QS_R' || B.NetName == '/REF' || B.NetName == '/SCL_K' || B.NetName == '/SDA_K' || B.NetName == '/V5K' || B.NetName == '/V9K' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "N1 2.50"
   (constraint clearance (min 2.50mm))
-  (condition "A.NetName == '/N1' && (B.NetName == '/PD_B' || B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
+  (condition "A.NetName == '/N1' && (B.NetName == '/PD_B' || B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "N1 2.52"
   (constraint clearance (min 2.52mm))
   (condition "A.NetName == '/N1' && (B.NetName == '/N3')"))
@@ -1580,6 +1643,9 @@
 (rule "N1_BL 0.60"
   (constraint clearance (min 0.60mm))
   (condition "A.NetName == '/N1_BL' && (B.NetName == '/P1' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "N1_BL 1.25"
+  (constraint clearance (min 1.25mm))
+  (condition "A.NetName == '/N1_BL' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "N1_BL 2.50"
   (constraint clearance (min 2.50mm))
   (condition "A.NetName == '/N1_BL' && (B.NetName == '/N2' || B.NetName == '/P2' || B.NetName == '/PD_B' || B.NetName == '/PD_E' || B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/PU_E' || B.NetName == '/Q3B' || B.NetName == '/Q3C' || B.NetName == '/QS_E' || B.NetName == '/QS_R' || B.NetName == '/REF' || B.NetName == '/SCL_K' || B.NetName == '/SDA_K' || B.NetName == '/SW_HT' || B.NetName == '/V5K' || B.NetName == '/V9K' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1604,6 +1670,9 @@
 (rule "N2 2.60"
   (constraint clearance (min 2.60mm))
   (condition "A.NetName == '/N2' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "N2 3.15"
+  (constraint clearance (min 3.15mm))
+  (condition "A.NetName == '/N2' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "N2 3.48"
   (constraint clearance (min 3.48mm))
   (condition "A.NetName == '/N2' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1622,6 +1691,9 @@
 (rule "N3 3.88"
   (constraint clearance (min 3.88mm))
   (condition "A.NetName == '/N3' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "N3 4.42"
+  (constraint clearance (min 4.42mm))
+  (condition "A.NetName == '/N3' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "N3 4.75"
   (constraint clearance (min 4.75mm))
   (condition "A.NetName == '/N3' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1633,7 +1705,7 @@
   (condition "A.NetName == '/P1' && (B.NetName == '/P2' || B.NetName == '/SW_HT' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "P1 2.50"
   (constraint clearance (min 2.50mm))
-  (condition "A.NetName == '/P1' && (B.NetName == '/PD_E' || B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/PU_E' || B.NetName == '/Q3B' || B.NetName == '/Q3C' || B.NetName == '/QS_E' || B.NetName == '/QS_R' || B.NetName == '/SCL_K' || B.NetName == '/SDA_K' || B.NetName == '/V5K' || B.NetName == '/V9K' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
+  (condition "A.NetName == '/P1' && (B.NetName == '/PD_E' || B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/PU_E' || B.NetName == '/Q3B' || B.NetName == '/Q3C' || B.NetName == '/QS_E' || B.NetName == '/QS_R' || B.NetName == '/SCL_K' || B.NetName == '/SDA_K' || B.NetName == '/V5K' || B.NetName == '/V9K' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "P1 2.56"
   (constraint clearance (min 2.56mm))
   (condition "A.NetName == '/P1' && (B.NetName == '/P3')"))
@@ -1655,6 +1727,9 @@
 (rule "P2 2.63"
   (constraint clearance (min 2.63mm))
   (condition "A.NetName == '/P2' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "P2 3.19"
+  (constraint clearance (min 3.19mm))
+  (condition "A.NetName == '/P2' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "P2 3.51"
   (constraint clearance (min 3.51mm))
   (condition "A.NetName == '/P2' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1667,6 +1742,9 @@
 (rule "P3 3.92"
   (constraint clearance (min 3.92mm))
   (condition "A.NetName == '/P3' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "P3 4.46"
+  (constraint clearance (min 4.46mm))
+  (condition "A.NetName == '/P3' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "P3 4.79"
   (constraint clearance (min 4.79mm))
   (condition "A.NetName == '/P3' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1676,6 +1754,9 @@
 (rule "PD_B 3.13"
   (constraint clearance (min 3.13mm))
   (condition "A.NetName == '/PD_B' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "PD_B 3.68"
+  (constraint clearance (min 3.68mm))
+  (condition "A.NetName == '/PD_B' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "PD_B 4.00"
   (constraint clearance (min 4.00mm))
   (condition "A.NetName == '/PD_B' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1691,6 +1772,9 @@
 (rule "PD_E 2.54"
   (constraint clearance (min 2.54mm))
   (condition "A.NetName == '/PD_E' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "PD_E 3.08"
+  (constraint clearance (min 3.08mm))
+  (condition "A.NetName == '/PD_E' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "PD_E 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/PD_E' && (B.NetName == '/PLATE_X1' || B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1702,7 +1786,7 @@
   (condition "A.NetName == '/PLATE_X1' && (B.NetName == '/PLATE_X2' || B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
 (rule "PLATE_X1 1.25"
   (constraint clearance (min 1.25mm))
-  (condition "A.NetName == '/PLATE_X1' && (B.NetName == '/SW_HT' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/PLATE_X1' && (B.NetName == '/SW_HT' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "PLATE_X1 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/PLATE_X1' && (B.NetName == '/PU_E' || B.NetName == '/Q3B' || B.NetName == '/Q3C' || B.NetName == '/QS_E' || B.NetName == '/QS_R' || B.NetName == '/SCL_K' || B.NetName == '/SDA_K' || B.NetName == '/V5K' || B.NetName == '/V9K')"))
@@ -1714,7 +1798,7 @@
   (condition "A.NetName == '/PLATE_X2' && (B.NetName == '/PLATE_Y1' || B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
 (rule "PLATE_X2 1.25"
   (constraint clearance (min 1.25mm))
-  (condition "A.NetName == '/PLATE_X2' && (B.NetName == '/SW_HT' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/PLATE_X2' && (B.NetName == '/SW_HT' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "PLATE_X2 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/PLATE_X2' && (B.NetName == '/PU_E' || B.NetName == '/Q3B' || B.NetName == '/Q3C' || B.NetName == '/QS_E' || B.NetName == '/QS_R' || B.NetName == '/SCL_K' || B.NetName == '/SDA_K' || B.NetName == '/V5K' || B.NetName == '/V9K')"))
@@ -1726,7 +1810,7 @@
   (condition "A.NetName == '/PLATE_Y1' && (B.NetName == '/PLATE_Y2' || B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
 (rule "PLATE_Y1 1.25"
   (constraint clearance (min 1.25mm))
-  (condition "A.NetName == '/PLATE_Y1' && (B.NetName == '/SW_HT' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/PLATE_Y1' && (B.NetName == '/SW_HT' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "PLATE_Y1 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/PLATE_Y1' && (B.NetName == '/PU_E' || B.NetName == '/Q3B' || B.NetName == '/Q3C' || B.NetName == '/QS_E' || B.NetName == '/QS_R' || B.NetName == '/SCL_K' || B.NetName == '/SDA_K' || B.NetName == '/V5K' || B.NetName == '/V9K')"))
@@ -1738,7 +1822,7 @@
   (condition "A.NetName == '/PLATE_Y2' && (B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
 (rule "PLATE_Y2 1.25"
   (constraint clearance (min 1.25mm))
-  (condition "A.NetName == '/PLATE_Y2' && (B.NetName == '/SW_HT' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/PLATE_Y2' && (B.NetName == '/SW_HT' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "PLATE_Y2 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/PLATE_Y2' && (B.NetName == '/PU_E' || B.NetName == '/Q3B' || B.NetName == '/Q3C' || B.NetName == '/QS_E' || B.NetName == '/QS_R' || B.NetName == '/SCL_K' || B.NetName == '/SDA_K' || B.NetName == '/V5K' || B.NetName == '/V9K')"))
@@ -1754,6 +1838,9 @@
 (rule "PU_E 2.54"
   (constraint clearance (min 2.54mm))
   (condition "A.NetName == '/PU_E' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "PU_E 3.08"
+  (constraint clearance (min 3.08mm))
+  (condition "A.NetName == '/PU_E' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "PU_E 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/PU_E' && (B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1769,6 +1856,9 @@
 (rule "Q3B 2.54"
   (constraint clearance (min 2.54mm))
   (condition "A.NetName == '/Q3B' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "Q3B 3.08"
+  (constraint clearance (min 3.08mm))
+  (condition "A.NetName == '/Q3B' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "Q3B 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/Q3B' && (B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1784,6 +1874,9 @@
 (rule "Q3C 2.54"
   (constraint clearance (min 2.54mm))
   (condition "A.NetName == '/Q3C' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "Q3C 3.08"
+  (constraint clearance (min 3.08mm))
+  (condition "A.NetName == '/Q3C' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "Q3C 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/Q3C' && (B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1799,6 +1892,9 @@
 (rule "QS_E 2.54"
   (constraint clearance (min 2.54mm))
   (condition "A.NetName == '/QS_E' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "QS_E 3.08"
+  (constraint clearance (min 3.08mm))
+  (condition "A.NetName == '/QS_E' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "QS_E 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/QS_E' && (B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1814,6 +1910,9 @@
 (rule "QS_R 2.54"
   (constraint clearance (min 2.54mm))
   (condition "A.NetName == '/QS_R' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "QS_R 3.08"
+  (constraint clearance (min 3.08mm))
+  (condition "A.NetName == '/QS_R' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "QS_R 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/QS_R' && (B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1826,6 +1925,9 @@
 (rule "REF 2.73"
   (constraint clearance (min 2.73mm))
   (condition "A.NetName == '/REF' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "REF 3.27"
+  (constraint clearance (min 3.27mm))
+  (condition "A.NetName == '/REF' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "REF 3.60"
   (constraint clearance (min 3.60mm))
   (condition "A.NetName == '/REF' && (B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1838,6 +1940,9 @@
 (rule "SCL_K 2.54"
   (constraint clearance (min 2.54mm))
   (condition "A.NetName == '/SCL_K' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "SCL_K 3.08"
+  (constraint clearance (min 3.08mm))
+  (condition "A.NetName == '/SCL_K' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "SCL_K 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/SCL_K' && (B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1850,6 +1955,9 @@
 (rule "SDA_K 2.54"
   (constraint clearance (min 2.54mm))
   (condition "A.NetName == '/SDA_K' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "SDA_K 3.08"
+  (constraint clearance (min 3.08mm))
+  (condition "A.NetName == '/SDA_K' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "SDA_K 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/SDA_K' && (B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1858,7 +1966,7 @@
   (condition "A.NetName == '/SDA_K' && (B.NetName == '/SW_HT')"))
 (rule "SW_HT 1.25"
   (constraint clearance (min 1.25mm))
-  (condition "A.NetName == '/SW_HT' && (B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/SW_HT' && (B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "SW_HT 3.74"
   (constraint clearance (min 3.74mm))
   (condition "A.NetName == '/SW_HT' && (B.NetName == '/V5K' || B.NetName == '/V9K')"))
@@ -1868,12 +1976,18 @@
 (rule "V5K 2.54"
   (constraint clearance (min 2.54mm))
   (condition "A.NetName == '/V5K' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "V5K 3.08"
+  (constraint clearance (min 3.08mm))
+  (condition "A.NetName == '/V5K' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "V5K 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/V5K' && (B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
 (rule "V9K 2.54"
   (constraint clearance (min 2.54mm))
   (condition "A.NetName == '/V9K' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "V9K 3.08"
+  (constraint clearance (min 3.08mm))
+  (condition "A.NetName == '/V9K' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2')"))
 (rule "V9K 3.41"
   (constraint clearance (min 3.41mm))
   (condition "A.NetName == '/V9K' && (B.NetName == '/X_C1' || B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
@@ -1882,46 +1996,64 @@
   (condition "A.NetName == '/X_C1' && (B.NetName == '/X_C2' || B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
 (rule "X_C1 1.25"
   (constraint clearance (min 1.25mm))
-  (condition "A.NetName == '/X_C1' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/X_C1' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "X_C2 0.60"
   (constraint clearance (min 0.60mm))
   (condition "A.NetName == '/X_C2' && (B.NetName == '/X_F1' || B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
 (rule "X_C2 1.25"
   (constraint clearance (min 1.25mm))
-  (condition "A.NetName == '/X_C2' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/X_C2' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "X_F1 0.60"
   (constraint clearance (min 0.60mm))
   (condition "A.NetName == '/X_F1' && (B.NetName == '/X_F2' || B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
 (rule "X_F1 1.25"
   (constraint clearance (min 1.25mm))
-  (condition "A.NetName == '/X_F1' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/X_F1' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "X_F2 0.60"
   (constraint clearance (min 0.60mm))
   (condition "A.NetName == '/X_F2' && (B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
 (rule "X_F2 1.25"
   (constraint clearance (min 1.25mm))
-  (condition "A.NetName == '/X_F2' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/X_F2' && (B.NetName == '/X_M1' || B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "X_M1 0.60"
+  (constraint clearance (min 0.60mm))
+  (condition "A.NetName == '/X_M1' && (B.NetName == '/X_M2' || B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "X_M1 1.25"
+  (constraint clearance (min 1.25mm))
+  (condition "A.NetName == '/X_M1' && (B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
+(rule "X_M2 0.60"
+  (constraint clearance (min 0.60mm))
+  (condition "A.NetName == '/X_M2' && (B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "X_M2 1.25"
+  (constraint clearance (min 1.25mm))
+  (condition "A.NetName == '/X_M2' && (B.NetName == '/Y_C1' || B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
 (rule "Y_C1 0.60"
   (constraint clearance (min 0.60mm))
   (condition "A.NetName == '/Y_C1' && (B.NetName == '/Y_C2' || B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
 (rule "Y_C1 1.25"
   (constraint clearance (min 1.25mm))
-  (condition "A.NetName == '/Y_C1' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/Y_C1' && (B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "Y_C2 0.60"
   (constraint clearance (min 0.60mm))
   (condition "A.NetName == '/Y_C2' && (B.NetName == '/Y_F1' || B.NetName == '/Y_F2')"))
 (rule "Y_C2 1.25"
   (constraint clearance (min 1.25mm))
-  (condition "A.NetName == '/Y_C2' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/Y_C2' && (B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "Y_F1 0.60"
   (constraint clearance (min 0.60mm))
   (condition "A.NetName == '/Y_F1' && (B.NetName == '/Y_F2')"))
 (rule "Y_F1 1.25"
   (constraint clearance (min 1.25mm))
-  (condition "A.NetName == '/Y_F1' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/Y_F1' && (B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "Y_F2 1.25"
   (constraint clearance (min 1.25mm))
-  (condition "A.NetName == '/Y_F2' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+  (condition "A.NetName == '/Y_F2' && (B.NetName == '/Y_M1' || B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "Y_M1 0.60"
+  (constraint clearance (min 0.60mm))
+  (condition "A.NetName == '/Y_M1' && (B.NetName == '/Y_M2' || (B.NetClass == 'Default' || B.NetClass == 'Power'))"))
+(rule "Y_M2 0.60"
+  (constraint clearance (min 0.60mm))
+  (condition "A.NetName == '/Y_M2' && ((B.NetClass == 'Default' || B.NetClass == 'Power'))"))
 (rule "C13 and its own P1 track"
   (constraint clearance (min 2.8mm))
   (condition "A.memberOfFootprint('C13') && B.NetName == '/P1'"))

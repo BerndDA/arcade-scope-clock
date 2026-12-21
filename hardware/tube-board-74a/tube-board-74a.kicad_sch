@@ -12689,15 +12689,15 @@
 		(dnp no)
 		(uuid "4b876a56-5fcb-5a7e-aa3d-cd91d59cb619")
 		(property "Reference" "R88" (at 433.832 66.04 90) (effects (font (size 1.27 1.27))))
-		(property "Value" "1M" (at 431.8 66.04 90) (effects (font (size 1.27 1.27))))
+		(property "Value" "240k" (at 431.8 66.04 90) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Resistor_SMD:R_1206_3216Metric"
 			(at 430.022 66.04 90)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
 		(property "Datasheet" "" (at 431.8 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Description" "Resistor" (at 431.8 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "LCSC" "C17927" (at 431.8 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "1206W4F1004T5E" (at 431.8 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C137351" (at 431.8 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "RC1206FR-07240KL" (at 431.8 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "240a8a45-7121-53c0-96a7-0fdf4450eb54"))
 		(pin "2" (uuid "d0e07861-6b04-5134-95ee-5f1efa1c2054"))
 		(instances
@@ -12711,25 +12711,10 @@
 		(effects (font (size 1.27 1.27)) (justify left bottom))
 		(uuid "d383b834-6897-5ade-8095-b93589a51967")
 	)
-	(symbol
-		(lib_id "power:GND")
-		(at 431.8 69.85 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board yes)
-		(dnp no)
-		(uuid "aa5dbf76-9fd9-5489-8c1b-658f9a73e8ee")
-		(property "Reference" "#PWR066" (at 431.8 69.85 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "Value" "GND" (at 431.8 73.35 0) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "" (at 431.8 69.85 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "Datasheet" "" (at 431.8 69.85 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(pin "1" (uuid "106e076a-cba9-5cf8-bda7-97f2ad7f3221"))
-		(instances
-			(project "tube-board-74a"
-				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR066") (unit 1))
-			)
-		)
+	(label "X_M1"
+		(at 431.8 69.85 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "ed8b8c7f-022c-5e9d-950d-e4453427ecf1")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -12741,7 +12726,7 @@
 		(dnp no)
 		(uuid "6bd904cc-9e8c-555a-9c04-7bcffc19a7cd")
 		(property "Reference" "R89" (at 443.992 66.04 90) (effects (font (size 1.27 1.27))))
-		(property "Value" "1M" (at 441.96 66.04 90) (effects (font (size 1.27 1.27))))
+		(property "Value" "240k" (at 441.96 66.04 90) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Resistor_SMD:R_1206_3216Metric"
 			(at 440.182 66.04 90)
 			(effects (font (size 1.27 1.27)) (hide yes))
@@ -12751,8 +12736,11 @@
 			(at 441.96 66.04 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C17927" (at 441.96 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "1206W4F1004T5E" (at 441.96 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C137351" (at 441.96 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "RC1206FR-07240KL"
+			(at 441.96 66.04 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
 		(pin "1" (uuid "feeb3a4f-d6e4-5989-90e4-9c91d9d28ee8"))
 		(pin "2" (uuid "c58f8ee1-b065-5b40-89ad-c74986ecc41b"))
 		(instances
@@ -12761,10 +12749,10 @@
 			)
 		)
 	)
-	(label "X_F1"
+	(label "X_M1"
 		(at 441.96 62.23 90)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "9f0ddd1d-d8c2-53a8-ad7f-17deec9d1b13")
+		(uuid "a7fb4675-04c2-5986-983e-717a12f3a9af")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -12775,14 +12763,14 @@
 		(on_board yes)
 		(dnp no)
 		(uuid "8a503277-e033-5832-9141-943e52d28141")
-		(property "Reference" "#PWR067" (at 441.96 69.85 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Reference" "#PWR066" (at 441.96 69.85 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Value" "GND" (at 441.96 73.35 0) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "" (at 441.96 69.85 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 441.96 69.85 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "914cec0e-fca8-56c1-83b8-76fcc6e0e782"))
 		(instances
 			(project "tube-board-74a"
-				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR067") (unit 1))
+				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR066") (unit 1))
 			)
 		)
 	)
@@ -12845,15 +12833,15 @@
 		(dnp no)
 		(uuid "a238433d-6d23-52bc-a376-1bf1550d54dc")
 		(property "Reference" "R90" (at 433.832 91.44 90) (effects (font (size 1.27 1.27))))
-		(property "Value" "1M" (at 431.8 91.44 90) (effects (font (size 1.27 1.27))))
+		(property "Value" "240k" (at 431.8 91.44 90) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Resistor_SMD:R_1206_3216Metric"
 			(at 430.022 91.44 90)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
 		(property "Datasheet" "" (at 431.8 91.44 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Description" "Resistor" (at 431.8 91.44 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "LCSC" "C17927" (at 431.8 91.44 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "1206W4F1004T5E" (at 431.8 91.44 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C137351" (at 431.8 91.44 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "RC1206FR-07240KL" (at 431.8 91.44 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "99792812-9aa5-5422-8780-090c98752066"))
 		(pin "2" (uuid "eb482c42-974c-50ab-a932-f6d147cf44ce"))
 		(instances
@@ -12867,25 +12855,10 @@
 		(effects (font (size 1.27 1.27)) (justify left bottom))
 		(uuid "85012779-403c-56bf-b65b-87d5897559fc")
 	)
-	(symbol
-		(lib_id "power:GND")
-		(at 431.8 95.25 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board yes)
-		(dnp no)
-		(uuid "062bf749-4a8c-5f24-998e-668544b5144b")
-		(property "Reference" "#PWR068" (at 431.8 95.25 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "Value" "GND" (at 431.8 98.75 0) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "" (at 431.8 95.25 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "Datasheet" "" (at 431.8 95.25 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(pin "1" (uuid "c245ca05-f7c2-5d15-a6f9-20533ebd63c7"))
-		(instances
-			(project "tube-board-74a"
-				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR068") (unit 1))
-			)
-		)
+	(label "X_M2"
+		(at 431.8 95.25 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "f2669346-7e00-54bf-80c1-ef932a1870a5")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -12897,7 +12870,7 @@
 		(dnp no)
 		(uuid "48576dfe-824b-5251-a753-a8810f8b0c72")
 		(property "Reference" "R91" (at 443.992 91.44 90) (effects (font (size 1.27 1.27))))
-		(property "Value" "1M" (at 441.96 91.44 90) (effects (font (size 1.27 1.27))))
+		(property "Value" "240k" (at 441.96 91.44 90) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Resistor_SMD:R_1206_3216Metric"
 			(at 440.182 91.44 90)
 			(effects (font (size 1.27 1.27)) (hide yes))
@@ -12907,8 +12880,11 @@
 			(at 441.96 91.44 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C17927" (at 441.96 91.44 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "1206W4F1004T5E" (at 441.96 91.44 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C137351" (at 441.96 91.44 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "RC1206FR-07240KL"
+			(at 441.96 91.44 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
 		(pin "1" (uuid "b2f7d178-8c72-5d2c-8ca9-cfa5bb8f2d88"))
 		(pin "2" (uuid "c0f732f7-44c2-5788-8e05-21f1e6a9650e"))
 		(instances
@@ -12917,10 +12893,10 @@
 			)
 		)
 	)
-	(label "X_F2"
+	(label "X_M2"
 		(at 441.96 87.63 90)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "13e1e857-31bb-5b29-ba49-5875c2054992")
+		(uuid "e15a0ca5-64c9-5024-919d-a3f36938c381")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -12931,14 +12907,14 @@
 		(on_board yes)
 		(dnp no)
 		(uuid "85719958-0ed9-520e-929e-c08004f4193e")
-		(property "Reference" "#PWR069" (at 441.96 95.25 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Reference" "#PWR067" (at 441.96 95.25 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Value" "GND" (at 441.96 98.75 0) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "" (at 441.96 95.25 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 441.96 95.25 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "cd1026e7-ba78-5c43-95c4-358af7e53f34"))
 		(instances
 			(project "tube-board-74a"
-				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR069") (unit 1))
+				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR067") (unit 1))
 			)
 		)
 	)
@@ -13076,14 +13052,14 @@
 		(on_board yes)
 		(dnp no)
 		(uuid "b3043357-71d7-5964-ba83-4f09c5cb9248")
-		(property "Reference" "#PWR070" (at 312.42 236.22 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Reference" "#PWR068" (at 312.42 236.22 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Value" "GND" (at 312.42 239.72 0) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "" (at 312.42 236.22 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 312.42 236.22 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "a783d278-7da4-5f5b-95c3-9388e8583ebd"))
 		(instances
 			(project "tube-board-74a"
-				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR070") (unit 1))
+				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR068") (unit 1))
 			)
 		)
 	)
@@ -13096,14 +13072,14 @@
 		(on_board yes)
 		(dnp no)
 		(uuid "20bb946a-01ad-55b9-9c88-19f81a776726")
-		(property "Reference" "#PWR071" (at 312.42 220.98 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Reference" "#PWR069" (at 312.42 220.98 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Value" "+12V" (at 312.42 217.48 0) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "" (at 312.42 220.98 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 312.42 220.98 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "e1f48769-ec14-5247-9d2e-a84048569065"))
 		(instances
 			(project "tube-board-74a"
-				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR071") (unit 1))
+				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR069") (unit 1))
 			)
 		)
 	)
@@ -13149,14 +13125,14 @@
 		(on_board yes)
 		(dnp no)
 		(uuid "0afeb6d8-c2c7-52d0-95c0-1b619f250f27")
-		(property "Reference" "#PWR072" (at 325.12 229.87 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Reference" "#PWR070" (at 325.12 229.87 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Value" "+12V" (at 325.12 226.37 0) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "" (at 325.12 229.87 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 325.12 229.87 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "6f57fc3d-bed4-5276-b110-7da9f70fe078"))
 		(instances
 			(project "tube-board-74a"
-				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR072") (unit 1))
+				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR070") (unit 1))
 			)
 		)
 	)
@@ -13169,14 +13145,14 @@
 		(on_board yes)
 		(dnp no)
 		(uuid "a5efa1e4-3af9-535b-8def-92fc184e802e")
-		(property "Reference" "#PWR073" (at 325.12 237.49 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Reference" "#PWR071" (at 325.12 237.49 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Value" "GND" (at 325.12 240.99 0) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "" (at 325.12 237.49 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 325.12 237.49 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "b6f77f16-01c8-58f8-b405-a56b1aad6402"))
 		(instances
 			(project "tube-board-74a"
-				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR073") (unit 1))
+				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR071") (unit 1))
 			)
 		)
 	)
@@ -13344,14 +13320,14 @@
 		(on_board yes)
 		(dnp no)
 		(uuid "d50b7e11-f357-5cc1-a573-c982a7085807")
-		(property "Reference" "#PWR074" (at 340.36 191.77 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Reference" "#PWR072" (at 340.36 191.77 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Value" "GND" (at 340.36 195.27 0) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "" (at 340.36 191.77 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 340.36 191.77 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "388d65c2-72a0-5c59-a8d4-d20fb757d92d"))
 		(instances
 			(project "tube-board-74a"
-				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR074") (unit 1))
+				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR072") (unit 1))
 			)
 		)
 	)
@@ -13706,14 +13682,14 @@
 		(on_board yes)
 		(dnp no)
 		(uuid "a3b5172e-bbec-5e88-8751-c6f34581c0fc")
-		(property "Reference" "#PWR075" (at 370.84 247.65 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Reference" "#PWR073" (at 370.84 247.65 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Value" "GND" (at 370.84 251.15 0) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "" (at 370.84 247.65 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 370.84 247.65 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "817ba84c-7e47-5ac8-80b9-e4b963e1445b"))
 		(instances
 			(project "tube-board-74a"
-				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR075") (unit 1))
+				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR073") (unit 1))
 			)
 		)
 	)
@@ -13761,14 +13737,14 @@
 		(on_board yes)
 		(dnp no)
 		(uuid "3adfa2a6-3ab6-5f74-87f0-bc28dbf294ee")
-		(property "Reference" "#PWR076" (at 396.24 247.65 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Reference" "#PWR074" (at 396.24 247.65 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Value" "GND" (at 396.24 251.15 0) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "" (at 396.24 247.65 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 396.24 247.65 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "d46e4c9a-217a-538f-b714-0b532a0e0903"))
 		(instances
 			(project "tube-board-74a"
-				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR076") (unit 1))
+				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR074") (unit 1))
 			)
 		)
 	)
@@ -14059,15 +14035,15 @@
 		(dnp no)
 		(uuid "0e24f7b4-03e4-51f8-a42c-b4ea4b18d6be")
 		(property "Reference" "R92" (at 433.832 177.8 90) (effects (font (size 1.27 1.27))))
-		(property "Value" "1M" (at 431.8 177.8 90) (effects (font (size 1.27 1.27))))
+		(property "Value" "240k" (at 431.8 177.8 90) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Resistor_SMD:R_1206_3216Metric"
 			(at 430.022 177.8 90)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
 		(property "Datasheet" "" (at 431.8 177.8 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Description" "Resistor" (at 431.8 177.8 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "LCSC" "C17927" (at 431.8 177.8 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "1206W4F1004T5E" (at 431.8 177.8 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C137351" (at 431.8 177.8 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "RC1206FR-07240KL" (at 431.8 177.8 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "caf892bc-9f85-5400-a27d-a2ffd415fa79"))
 		(pin "2" (uuid "e59b597d-c29f-5b98-9a5a-ddb334df082d"))
 		(instances
@@ -14081,25 +14057,10 @@
 		(effects (font (size 1.27 1.27)) (justify left bottom))
 		(uuid "f845ba4d-4418-5ed3-917d-737876b77324")
 	)
-	(symbol
-		(lib_id "power:GND")
-		(at 431.8 181.61 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board yes)
-		(dnp no)
-		(uuid "6c17b883-4434-5387-bcca-5e4677e44668")
-		(property "Reference" "#PWR077" (at 431.8 181.61 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "Value" "GND" (at 431.8 185.11 0) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "" (at 431.8 181.61 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "Datasheet" "" (at 431.8 181.61 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(pin "1" (uuid "b10dbf2f-a747-50f1-902a-0e2f8988e906"))
-		(instances
-			(project "tube-board-74a"
-				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR077") (unit 1))
-			)
-		)
+	(label "Y_M1"
+		(at 431.8 181.61 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "99f25ddd-e825-5613-b944-4163dd515033")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -14111,7 +14072,7 @@
 		(dnp no)
 		(uuid "1ae5a1eb-adb9-585f-87ac-b54f11fcf52a")
 		(property "Reference" "R93" (at 443.992 177.8 90) (effects (font (size 1.27 1.27))))
-		(property "Value" "1M" (at 441.96 177.8 90) (effects (font (size 1.27 1.27))))
+		(property "Value" "240k" (at 441.96 177.8 90) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Resistor_SMD:R_1206_3216Metric"
 			(at 440.182 177.8 90)
 			(effects (font (size 1.27 1.27)) (hide yes))
@@ -14121,8 +14082,11 @@
 			(at 441.96 177.8 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C17927" (at 441.96 177.8 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "1206W4F1004T5E" (at 441.96 177.8 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C137351" (at 441.96 177.8 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "RC1206FR-07240KL"
+			(at 441.96 177.8 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
 		(pin "1" (uuid "6077a266-e79e-5283-a00e-a81931e0c5de"))
 		(pin "2" (uuid "558c413d-b840-532f-aa4b-cc84c1a79670"))
 		(instances
@@ -14131,10 +14095,10 @@
 			)
 		)
 	)
-	(label "Y_F1"
+	(label "Y_M1"
 		(at 441.96 173.99 90)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "d82bb1d0-f347-58db-b48d-c904f89e52f5")
+		(uuid "073b302d-4660-5db4-b842-9a5115e60dc9")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -14145,14 +14109,14 @@
 		(on_board yes)
 		(dnp no)
 		(uuid "d96f0519-b4ea-5a79-8418-e17cdc61c373")
-		(property "Reference" "#PWR078" (at 441.96 181.61 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Reference" "#PWR075" (at 441.96 181.61 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Value" "GND" (at 441.96 185.11 0) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "" (at 441.96 181.61 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 441.96 181.61 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "24d82a08-db22-505d-8848-2b2398f8077e"))
 		(instances
 			(project "tube-board-74a"
-				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR078") (unit 1))
+				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR075") (unit 1))
 			)
 		)
 	)
@@ -14215,15 +14179,15 @@
 		(dnp no)
 		(uuid "d89aabb9-6611-54f7-ad62-45fc12d074dd")
 		(property "Reference" "R94" (at 433.832 203.2 90) (effects (font (size 1.27 1.27))))
-		(property "Value" "1M" (at 431.8 203.2 90) (effects (font (size 1.27 1.27))))
+		(property "Value" "240k" (at 431.8 203.2 90) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Resistor_SMD:R_1206_3216Metric"
 			(at 430.022 203.2 90)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
 		(property "Datasheet" "" (at 431.8 203.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Description" "Resistor" (at 431.8 203.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "LCSC" "C17927" (at 431.8 203.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "1206W4F1004T5E" (at 431.8 203.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C137351" (at 431.8 203.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "RC1206FR-07240KL" (at 431.8 203.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "b73e70e2-2011-5b71-82b9-5d3981084029"))
 		(pin "2" (uuid "e35194da-116d-5dba-b473-840b09ba9551"))
 		(instances
@@ -14237,25 +14201,10 @@
 		(effects (font (size 1.27 1.27)) (justify left bottom))
 		(uuid "f3e3b2ae-2006-57d2-a1e8-9388b286b6b5")
 	)
-	(symbol
-		(lib_id "power:GND")
-		(at 431.8 207.01 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board yes)
-		(dnp no)
-		(uuid "b89c3d47-857c-5497-b6ca-f1e73d044a57")
-		(property "Reference" "#PWR079" (at 431.8 207.01 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "Value" "GND" (at 431.8 210.51 0) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "" (at 431.8 207.01 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "Datasheet" "" (at 431.8 207.01 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(pin "1" (uuid "b78d2d96-c262-5ba2-b090-b78f77d908b9"))
-		(instances
-			(project "tube-board-74a"
-				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR079") (unit 1))
-			)
-		)
+	(label "Y_M2"
+		(at 431.8 207.01 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "8e935530-a9c2-50b8-915b-f1907a8e48d7")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -14267,7 +14216,7 @@
 		(dnp no)
 		(uuid "58f9e39b-a3f8-5795-b82e-62e60f6aae78")
 		(property "Reference" "R95" (at 443.992 203.2 90) (effects (font (size 1.27 1.27))))
-		(property "Value" "1M" (at 441.96 203.2 90) (effects (font (size 1.27 1.27))))
+		(property "Value" "240k" (at 441.96 203.2 90) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Resistor_SMD:R_1206_3216Metric"
 			(at 440.182 203.2 90)
 			(effects (font (size 1.27 1.27)) (hide yes))
@@ -14277,8 +14226,11 @@
 			(at 441.96 203.2 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C17927" (at 441.96 203.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "1206W4F1004T5E" (at 441.96 203.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C137351" (at 441.96 203.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "RC1206FR-07240KL"
+			(at 441.96 203.2 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
 		(pin "1" (uuid "78c9a042-be86-5eb4-8a11-d6f3838793a5"))
 		(pin "2" (uuid "9e266b8e-71c8-57ab-a8f3-03285f91c743"))
 		(instances
@@ -14287,10 +14239,10 @@
 			)
 		)
 	)
-	(label "Y_F2"
+	(label "Y_M2"
 		(at 441.96 199.39 90)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "70544f8a-3e9f-5ba9-ad53-d8fba7f76f15")
+		(uuid "52584f72-eb6a-55d1-a8e6-c8ec7d2f0722")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -14301,14 +14253,14 @@
 		(on_board yes)
 		(dnp no)
 		(uuid "cc54d371-79de-5804-a3bf-d2aca0d60823")
-		(property "Reference" "#PWR080" (at 441.96 207.01 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Reference" "#PWR076" (at 441.96 207.01 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Value" "GND" (at 441.96 210.51 0) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "" (at 441.96 207.01 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 441.96 207.01 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "adb6ff44-4e2f-50a5-8f5b-a81ee69e83dc"))
 		(instances
 			(project "tube-board-74a"
-				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR080") (unit 1))
+				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR076") (unit 1))
 			)
 		)
 	)
@@ -14341,14 +14293,14 @@
 		(on_board yes)
 		(dnp no)
 		(uuid "89a25600-fb1f-56e0-9f4a-6f65a8c5ea18")
-		(property "Reference" "#PWR081" (at 25.4 147.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Reference" "#PWR077" (at 25.4 147.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Value" "GND" (at 25.4 150.82 0) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "" (at 25.4 147.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 25.4 147.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "acef7dbc-528b-59a0-891b-5b9d2184827c"))
 		(instances
 			(project "tube-board-74a"
-				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR081") (unit 1))
+				(path "/43c9708e-0f43-521a-bb82-65e1eb2847ef" (reference "#PWR077") (unit 1))
 			)
 		)
 	)
