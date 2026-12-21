@@ -66,7 +66,7 @@ ROUTER_CLASS_CLEARANCE = [
     ("HVN", "Default", 2.6),          # the I2C isolator: SDA/SCL and SDA_K/SCL_K meet across the slot
     ("HVF", "HVN", 1.35), ("HVF", "HVG", 1.35),   # g3 (up to ~160 V above K) past the grid driver
 ]
-HVP = ["HT", "SW_HT", "ANODE", "FB_M", "X_C1", "X_C2", "Y_C1", "Y_C2",
+HVP = ["HT", "SW_HT", "ANODE", "FB_M", "X_C1", "X_C2", "Y_C1", "Y_C2", "X_F1", "X_F2", "Y_F1", "Y_F2",
        "PLATE_X1", "PLATE_X2", "PLATE_Y1", "PLATE_Y2"]
 PUMP = ["P1", "P2", "P3", "N1", "N2", "N3", "N1_BL", "GN_M"]
 HVA = ["HP1", "HP2", "H500", "H750", "H500_BL", "H750_BL", "A2Z_M", "A2Z", "A2Z_1", "A2Z_2",
@@ -88,7 +88,7 @@ FULL_GND_REFS = ("R3",)        # its GND pad sits among the CH224D's tracks: spo
 # are compared at the same instant. Every other net (Default, Power) is 0-15 V.
 NET_V = {
     "HT": (251, 251), "ANODE": (125, 125), "FB_M": (125, 125),
-    **{n: (60, 190) for n in ("X_C1", "X_C2", "Y_C1", "Y_C2", "PLATE_X1", "PLATE_X2", "PLATE_Y1", "PLATE_Y2")},
+    **{n: (60, 190) for n in ("X_C1", "X_C2", "Y_C1", "Y_C2", "X_F1", "X_F2", "Y_F1", "Y_F2", "PLATE_X1", "PLATE_X2", "PLATE_Y1", "PLATE_Y2")},
     "N1": (-255, -255), "N2": (-505, -505), "N3": (-760, -760), "N1_BL": (-128, -128),
     "GN_M": (-685, -685),
     **{n: (-492, -476) for n in ("K", "V9K", "V5K", "HTR", "HSW", "HBST", "HFB", "HEN", "BLK_O", "Q3B",
@@ -135,7 +135,7 @@ def ipc_b2(v):
 # Pads of one part keep the part's own spacing: each is rated for what it carries (1 kV
 # caps and diodes, 300 V transistors, resistor chains at <= 160 V per resistor, the
 # isolated module, the connectors). Only pad to pad inside the part is exempt.
-HV_PARTS = (["J3", "J4", "J6", "Q2", "Q3", "Q4", "Q5", "Q14", "Q15", "Q16", "Q17", "Q18", "D17", "D18", "D19", "Q6", "Q7", "Q10", "Q11", "PS1", "U4", "U5", "U6",
+HV_PARTS = (["J3", "J4", "J6", "Q2", "Q3", "Q4", "Q5", "Q14", "Q15", "Q16", "Q17", "Q18", "D17", "D18", "D19", "Q6", "Q7", "Q10", "Q11", "Q19", "Q20", "Q21", "Q22", "PS1", "U4", "U5", "U6",
              "D3", "D10", "D15", "D16", "RV1", "RV2", "L2"]
             + [f"D{n}" for n in range(4, 10)] + [f"D{n}" for n in range(11, 15)]
             + [f"C{n}" for n in (*range(10, 21), *range(22, 27), *range(30, 35))]
@@ -290,7 +290,10 @@ def _axis(prefix_u, refs, y):
 for _ref, (_x, _y, _r, _s) in list(PLACE.items()):
     if _x >= 43.5 and not _ref.startswith("H"):
         PLACE[_ref] = (_x + DX, _y, _r, _s)
-PLACE["J4"] = (48.5, 44.0, 270, "F")       # plates connector, right of the deflection block
+# plates connector, right of the deflection block: turned so pin 1 (D3, Y) is at the bottom, by
+# the Y band, and D1 / D2 (X) at the top; 3.5 mm right of where it was, for a column of the X
+# followers' resistors between it and the loads
+PLACE["J4"] = (52.0, 54.0, 90, "F")
 
 _axis("X", ("U7", "C70", [f"R{n}" for n in range(37, 52)]), 41.0)
 _axis("Y", ("U8", "C80", [f"R{n}" for n in range(52, 67)]), 60.0)
@@ -300,6 +303,21 @@ for (qa, qb, sa, sb), y in ((("Q6", "Q7", "Q8", "Q9"), 41.0), (("Q10", "Q11", "Q
     PLACE[qb] = (30.0, y + 14.0, 0, "F")
     PLACE[sa] = (21.5, y + 7.0, 0, "F")
     PLACE[sb] = (21.5, y + 17.0, 0, "F")
+
+# the emitter followers (#14): each right under its loads, where the 1k to the plate was, so the
+# 50k collector node stays short. Turned so the collector (HT) faces the loads' HT pads, the base
+# the PZTA42's collector tab on the left, and the output the column on the right.
+# Their 1k and 2 x 1M to GND hang on the follower's output, so their tracks may be longer: one
+# column of them per axis between the loads and J4 (X) and below J4 (Y), all lying down, the
+# output on the left, plate or GND on the right (3 mm apart where a plate pad meets a GND pad:
+# up to 190 V). The 1k come in the order of J4's pins, so the plate tracks don't cross: X2 (D2,
+# the top pin) above X1, Y2 above Y1; the outputs cross once per axis instead.
+for q, y in (("Q19", 41.0), ("Q20", 50.0), ("Q21", 60.0), ("Q22", 69.0)):
+    PLACE[q] = (39.5, y + 6.0, 90, "F")
+for refs, y0 in ((("R51", "R90", "R91", "R48", "R88", "R89"), 41.9),      # X2: 1k, 1M, 1M; X1
+                 (("R66", "R94", "R95", "R63", "R92", "R93"), 59.5)):     # Y2; Y1
+    for ref, dy in zip(refs, (0.0, 3.0, 5.5, 8.5, 11.5, 14.0)):
+        PLACE[ref] = (45.6, y0 + dy, 0, "F")
 
 # the bottom row: everything below y 42 moves down into place, leaving the corridor free
 for _ref, (_x, _y, _r, _s) in list(PLACE.items()):
@@ -504,10 +522,11 @@ def customize(board, ctx):
     px, py = ctx.pad("C7", "2")
     ctx.track("GND", [(px, py), (px + 1.9, py - 0.6)], 0.4)
     ctx.via(px + 1.9, py - 0.6, "GND")
-    # PLATE_X1 from R48 into J4 pin 4 from the left, between the anode and D2 pins
+    # PLATE_X1 from R48 into J4 pin 4 from the left, between the anode and D2 pins; its
+    # vertical leg 2.5 mm left of the pins: 1.7 mm from R91's GND pad, 1.5 mm from the anode pin
     rx, ry = ctx.pad("R48", "2")
     jx, jy = ctx.pad("J4", "4")
-    ctx.track("/PLATE_X1", [(rx, ry), (rx + 2.0, ry), (jx - 3.0, jy), (jx, jy)], 0.3)
+    ctx.track("/PLATE_X1", [(rx, ry), (jx - 2.5, ry), (jx - 2.5, jy), (jx, jy)], 0.3)
     # a2 from C34 straight to J6 on F.Cu: no a2 via near the corridor's low-voltage tracks
     ax, ay = ctx.pad("C34", "1")
     jx, jy = ctx.pad("J6", "1")
