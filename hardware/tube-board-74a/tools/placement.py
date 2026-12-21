@@ -90,9 +90,14 @@ FULL_GND_REFS = ("R3",)        # its GND pad sits among the CH224D's tracks: spo
 # Every HV net's voltage to GND (min, max), from design.py. The nets that ride on the switch
 # node (SW_HT, 0 / +256 V) are given as an offset to it, so a pump node and the switch node
 # are compared at the same instant. Every other net (Default, Power) is 0-15 V.
+# The deflection's collectors, follower outputs and plates: 60-190 V in use, but ~250 V
+# (HT - 0.7) when the current sinks stop before HT has gone (every switch-off, #14), while
+# K and the negative rails are still up. They rise together, so among themselves they stay
+# at most 130 V apart (delta_v).
+DEFL = ("X_C1", "X_C2", "Y_C1", "Y_C2", "X_F1", "X_F2", "Y_F1", "Y_F2", "PLATE_X1", "PLATE_X2", "PLATE_Y1", "PLATE_Y2")
 NET_V = {
     "HT": (251, 251), "ANODE": (125, 125), "FB_M": (125, 125),
-    **{n: (60, 190) for n in ("X_C1", "X_C2", "Y_C1", "Y_C2", "X_F1", "X_F2", "Y_F1", "Y_F2", "PLATE_X1", "PLATE_X2", "PLATE_Y1", "PLATE_Y2")},
+    **{n: (60, 250) for n in DEFL},
     **{n: (30, 125) for n in ("X_M1", "X_M2", "Y_M1", "Y_M2")},   # the followers' 240k pairs' middles (125: sinks off)
     "N1": (-255, -255), "N2": (-505, -505), "N3": (-760, -760), "N1_BL": (-128, -128),
     "GN_M": (-685, -685),
@@ -122,6 +127,8 @@ def _levels(n):
 
 def delta_v(a, b):
     """Largest voltage between nets a and b, comparing switch-node nets at the same instant."""
+    if a in DEFL and b in DEFL:
+        return 190 - 60
     return max(abs(va - vb) for sa, va in _levels(a) for sb, vb in _levels(b)
                if sa is None or sb is None or sa == sb)
 
