@@ -311,17 +311,17 @@ for (qa, qb, sa, sb), y in ((("Q6", "Q7", "Q8", "Q9"), 41.0), (("Q10", "Q11", "Q
 # the emitter followers (#14): each right under its loads, where the 1k to the plate was, so the
 # 50k collector node stays short. Turned so the collector (HT) faces the loads' HT pads, the base
 # the PZTA42's collector tab on the left, and the output the column on the right.
-# Their 1k and 330k to GND hang on the follower's output: one column of them per axis between
+# Their 1k and 2 x 1M to GND hang on the follower's output: one column of them per axis between
 # the loads and J4 (X) and below J4 (Y), all lying down, the output on the left, plate or GND on
-# the right (3 mm apart where a plate pad meets a GND pad: up to 190 V). Each follower's two sit
-# next to it, so the outputs don't cross; the two 1k of an axis are neighbours in the middle, and
+# the right (3 mm apart where a plate pad meets a GND pad: up to 190 V). Each follower's three sit
+# next to it (its two 1M side by side, 2.5 mm apart: same nets), so the outputs don't cross; the two 1k of an axis are neighbours in the middle, and
 # one plate track per axis crosses the other at J4 instead (on B.Cu into its THT pin). The lower
 # follower's group ends low enough that its output track keeps clear of the loads' HT pads.
 for q, y in (("Q19", 41.0), ("Q20", 50.0), ("Q21", 60.0), ("Q22", 69.0)):
     PLACE[q] = (39.5, y + 6.0, 90, "F")
-for refs, y0 in ((("R88", "R48", "R51", "R89"), 46.4),      # X1: 330k, 1k; X2: 1k, 330k
-                 (("R90", "R63", "R66", "R91"), 64.5)):     # Y1; Y2
-    for ref, dy in zip(refs, (0.0, 3.0, 5.5, 8.5)):
+for refs, y0 in ((("R89", "R88", "R48", "R51", "R90", "R91"), 46.4),   # X1: 1M, 1M, 1k; X2: 1k, 1M, 1M
+                 (("R93", "R92", "R63", "R66", "R94", "R95"), 64.5)):  # Y1; Y2
+    for ref, dy in zip(refs, (-2.5, 0.0, 3.0, 5.5, 8.5, 11.0)):
         PLACE[ref] = (45.6, y0 + dy, 0, "F")
 
 # the bottom row: everything below y 42 moves down into place, leaving the corridor free
@@ -516,9 +516,11 @@ def customize(board, ctx):
     gx, gy = ctx.pad("R17", "2")
     cx, cy = ctx.pad("C19", "2")
     ctx.track("GND", [(gx, gy), (cx, cy)], 0.4)
-    # the corridor's GND pour, cut off from the rest by the tracks down to the a2 band: vias
-    for x in (97.0, 130.0):
-        ctx.via(x, 46.0, "GND")
+    # the corridor's GND pour, cut off from the rest by the tracks down to the a2 band: a via.
+    # Not at the cathode end (x 130) any more: the router keeps only 1.6 mm from GND for the grid
+    # nets (HVG), and G1_OUT or G_NEG, ~480-610 V below GND, came within 2 mm of it. stitch.py's
+    # vias there keep the full spacing.
+    ctx.via(97.0, 46.0, "GND")
     # C4's GND end gets boxed in by the CH224D's tracks: its own via, just below it
     px, py = ctx.pad("C4", "2")
     ctx.track("GND", [(px, py), (px + 0.8, py + 2.0)], 0.4)
@@ -532,14 +534,14 @@ def customize(board, ctx):
     rx, ry = ctx.pad("R48", "2")
     jx, jy = ctx.pad("J4", "4")
     ctx.track("/PLATE_X1", [(rx, ry), (jx - 2.5, ry), (jx - 2.5, jy), (jx, jy)], 0.3)
-    # The other plates too: the router took them past the 330k's GND pads (1.06 mm, 1.25 needed).
+    # The other plates too: the router took them past the 1M's GND pads (1.06 mm, 1.25 needed).
     # PLATE_X2 on B.Cu from J4 pin 5 down past PLATE_X1, a via level with R51, straight in.
     rx, ry = ctx.pad("R51", "2")
     jx, jy = ctx.pad("J4", "5")
     ctx.track("/PLATE_X2", [(jx, jy), (jx - 1.83, jy), (jx - 2.5, jy + 0.67), (jx - 2.5, ry)], 0.3, pcbnew.B_Cu)
     ctx.via(jx - 2.5, ry, "/PLATE_X2")
     ctx.track("/PLATE_X2", [(jx - 2.5, ry), (rx, ry)], 0.3)
-    # PLATE_Y1 down from J4 pin 1, 45 deg into R63 (2 mm from R90's GND pad); PLATE_Y2 outside it,
+    # PLATE_Y1 down from J4 pin 1, 45 deg into R63 (2 mm from R92's GND pad); PLATE_Y2 outside it,
     # between it and the Y trunk's HT via, into R66.
     rx, ry = ctx.pad("R63", "2")
     jx, jy = ctx.pad("J4", "1")
@@ -560,13 +562,13 @@ def customize(board, ctx):
     # the followers); Y's from C34's HT via along y 74.9 below J2 to x 56, then on B.Cu along the bottom
     # edge into the trunk's lower end (the Y column and its plate tracks are in the way above).
     # Base: from its stub at 45 deg up into the PZTA42's collector tab. Output: from its stub up
-    # to the nearest pad of its group (clear of the HT pads and the other group), and the group's two output pads (1k, 330k) linked on the left.
+    # to the nearest pad of its group (clear of the HT pads and the other group), and the group's three output pads (1k, 1M, 1M) linked on the left.
     trunks = {"X": [], "Y": []}
     for q, (la, lb), net, pair, group in (
-            ("Q19", ("R46", "R47"), "X_%s1", "Q6", ("R88", "R48")),
-            ("Q20", ("R49", "R50"), "X_%s2", "Q7", ("R51", "R89")),
-            ("Q21", ("R61", "R62"), "Y_%s1", "Q10", ("R90", "R63")),
-            ("Q22", ("R64", "R65"), "Y_%s2", "Q11", ("R66", "R91"))):
+            ("Q19", ("R46", "R47"), "X_%s1", "Q6", ("R89", "R88", "R48")),
+            ("Q20", ("R49", "R50"), "X_%s2", "Q7", ("R51", "R90", "R91")),
+            ("Q21", ("R61", "R62"), "Y_%s1", "Q10", ("R93", "R92", "R63")),
+            ("Q22", ("R64", "R65"), "Y_%s2", "Q11", ("R66", "R94", "R95"))):
         ax_, ay_ = ctx.pad(la, "1")
         bx_, by_ = ctx.pad(lb, "1")
         cx, cy = ctx.pad(q, "3")
