@@ -1,28 +1,36 @@
 """The HT boost (MC34063, Q2, L1) in ngspice: how much power it can deliver, and where HT settles.
 
-    python3 hardware/tube-board-74a/tools/boost_spice.py [--set CT=220p RON=3.6 RONMAX=4.7 CSW=60p]
-        [--keep]
+    python3 hardware/tube-board-74a/tools/boost_spice.py [--fet FQD2N60C] [--set CT=220p RSC=0.333 R9=1k R10=22]
+        [--check-fet] [--keep]
 
-Needs ngspice (brew install ngspice). A few seconds. The values are design.py's; the --set above is
-the first version (Ct 220 pF, an FQD2N60C), which was too weak: ~3.0 W, HT ~220 V.
+Needs ngspice (brew install ngspice). Under a minute. The values are design.py's;
+--fet FQD2N60C --set CT=220p RSC=0.333 R9=1k R10=22 is the first version, which couldn't work.
 
 The question is only the boost's largest power, the oscillator running without skipping a cycle,
 against what the board takes. If the first is larger, the MC34063 skips cycles and HT is
-251 V; if not, HT sinks until both are equal, and nothing regulates it any more.
+regulated; if not, HT sinks until both are equal, and nothing regulates it any more.
 
-The boost: HT is held at a voltage and the current into it measured, so no slow settling.
+The boost: HT is held at a voltage and the current into it averaged over whole cycles.
 - On / off times over Ct: TI's data sheet (SLLS636N), figure 1, read by eye, +-10 %. At a
   small Ct they are longer than Ct x 0.5 V / 35 uA, because of the comparator's delay.
 - The current limit: the on-time ends when L1's current reaches Vsense / RSC (300 mV typical,
   250-350 mV), without the delay that lets it go a little higher in reality.
-- Q2: its on-resistance (--set RON, at 25 C), times THOT for a warm chip, and CSW at the switch
-  node (115 pF: ~75 pF of the STD7N60M2, ~40 pF of L1, the diodes and tracks). L1's 0.76 ohm, RSC, a damped ring in the off-time. The gate
-  drive is ideal and the switching losses are left out, so the real boost gives a little less.
+- Q2 with its switching losses: a VDMOS with the data sheet's on-resistance (times THOT for a warm
+  chip), gate charge and output charge (--check-fet compares them). Its drive as on the board:
+  the MC34063's follower (~1.5 V below VSENSE, only pulls up, TFALL to turn off: not in the data
+  sheet, 0.2 us assumed, 0.5 us as the bad case), R9, D20 and Q1 for the
+  turn-off (--set R10=22: a resistor in D20's place). Q1's reverse base-emitter breakdown isn't
+  modelled, only its voltage printed.
+- D3 with a recovery time, L1's 0.76 ohm and 15k across it (~0.15 W: its core, and the damping of
+  the ring in the off-time), 40 pF of strays at the switch node.
 - The ring decides at which current the next cycle starts, so each case runs at five
-  off-times 0.2 us apart, and the lowest and the mean count.
+  off-times 0.2 us apart, and the lowest counts.
 
 The load: design.py's values. The current sinks draw a constant current; everything else goes
 with HT squared. The pumps only move charge, so their loads count with the voltage across them.
+HT's set point: 1.25 V x (1 + 2M / 10k) = 251 V; at most 264 V (1.29 V over temperature, 1 %
+resistors). A higher set point takes more power, so the bad case has it too, and the sinks
+5 % high (+12 V 4 % high, a warm Vbe).
 """
 import argparse
 import math
@@ -32,28 +40,37 @@ import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
+# RON, RONMAX at 25 C; RG; Cgs; Cgd at 0 V and at high voltage; output charge as a constant
+# capacitance CO plus QO coulombs that fill below ~VO volts (superjunction)
+FETS = {
+    "STD7N60M2": dict(RON=0.86, RONMAX=0.95, RG=7.2, VTO=3.6, KP=5, CGS="265p", CGX="700p", CGN="0.68p", CGA=0.3,
+                      CO=11e-12, QO=30e-9, VO=30),
+    "FQD2N60C": dict(RON=3.6, RONMAX=4.7, RG=5, VTO=3.6, KP=2, CGS="175p", CGX="450p", CGN="4p", CGA=0.3,
+                     CO=8e-12, QO=1.5e-9, VO=30),
+}
 ap = argparse.ArgumentParser()
-ap.add_argument("--set", nargs="*", default=[], help="override, e.g. CT=470p RON=1.3 RONMAX=1.5 CSW=60p RSC=0.25 L=150u")
+ap.add_argument("--fet", choices=FETS, default="STD7N60M2")
+ap.add_argument("--set", nargs="*", default=[], help="override, e.g. CT=470p RSC=0.25 L=150u")
+ap.add_argument("--check-fet", action="store_true", help="the FET model's charges, to compare with the data sheet")
 ap.add_argument("--keep", action="store_true", help="print one netlist")
 A = ap.parse_args()
 
-SUFFIX = {"p": 1e-12, "n": 1e-9, "u": 1e-6, "m": 1e-3}
+SUFFIX = {"p": 1e-12, "n": 1e-9, "u": 1e-6, "m": 1e-3, "k": 1e3}
 
 
 def num(s):
     return float(s[:-1]) * SUFFIX[s[-1]] if s[-1] in SUFFIX else float(s)
 
 
-P = dict(CT=680e-12, RON=0.86, RONMAX=0.95, THOT=1.5, RSC=1 / 3, L=220e-6, DCR=0.756, VIN=14.8, CSW=115e-12)
+P = dict(CT=820e-12, THOT=1.5, RSC=0.82 / 3, L=220e-6, DCR=0.756, VIN=14.8, CSW=40e-12, TFALL=0.2e-6, R9=2.2e3, R10=0.0)
 for kv in A.set:
     k, v = kv.split("=")
     if k not in P:
         ap.error(f"unknown value {k}: one of {', '.join(P)}")
     P[k] = num(v)
-    if k == "RON" and not any(x.startswith("RONMAX=") for x in A.set):
-        P["RONMAX"] = P[k] * 1.15
+FET = FETS[A.fet]
 
-HT = 251.0
+HT, HT_MAX = 251.0, 264.0
 FIG1 = [(0.1, 7.3, 2.05), (0.2, 10.2, 2.35), (0.3, 12.0, 2.7), (0.5, 14.5, 3.2), (1.0, 21.0, 4.4)]   # nF, us, us
 
 
@@ -69,11 +86,11 @@ def times(ct):
             return math.exp(p[1] + f * (q[1] - p[1])), math.exp(p[2] + f * (q[2] - p[2]))
 
 
-def load(ht):
+def load(ht, sinks=1.0):
     """What the board takes from HT, W."""
-    k = (ht / HT) ** 2
-    fixed = 4 * 2.56e-3 * ht                       # the deflection's four current sinks
-    rest = (4 * 126 ** 2 / 480e3 * 251 / 126       # followers' emitter resistors, from HT
+    k = (ht / 251) ** 2
+    fixed = 4 * 2.56e-3 * sinks * ht               # the deflection's four current sinks
+    rest = (4 * 126 / 480e3 * 251                  # followers' emitter resistors, from HT
             + 251 ** 2 / 200e3 + 251 ** 2 / 2.01e6   # HT / 2 divider, feedback
             + 255 ** 2 / 2e6                       # N1 bleeder
             + 0.75e-3 * 270                        # grid rail: K to N3
@@ -83,113 +100,172 @@ def load(ht):
     return fixed + rest * k
 
 
+SUBCKT = """.subckt FET d g s
+M1 d g s mos
+.model mos VDMOS(nchan Vto={VTO} Kp={KP} Rd={RD} Rs=0.01 Rg={RG} Cgs={CGS} Cgdmax={CGX} Cgdmin={CGN} a={CGA}
++ Cjo=1p Is=1e-12 Rb=0.05 TT=100n)
+Coss d s Q='{CO}*v(d,s) + {QO}*(1-exp(-max(v(d,s),-0.9)/{VO}))'
+.ends
+"""
+
+
+def fet(r):
+    """The FET with r ohm on-resistance: the channel's share comes from KP at ~10 V."""
+    return SUBCKT.format(**dict(FET, RD=round(r - 1 / (FET["KP"] * (10 - FET["VTO"])), 4)))
+
+
 NET = """HT boost
-Vin vin 0 {VIN}
+{FET}Vin vin 0 {VIN}
 Rsc vin s {RSC}
 L1 s a {L}
 Rdcr a sw {DCR}
-Rdamp s sw 15k
-S1 sw 0 g 0 fet
-.model fet sw(vt=0.5 vh=0.1 ron={R} roff=1e9)
-Dbody 0 sw d
+Rcore s sw 15k
+* the MC34063's follower: pulls SWE up to ~1.5 V below VSENSE, never down
+Vb b 0 pulse(0 1 0 50n {TFALL} {TON}u {T}u)
+Bsw c 0 V=v(b)*(v(s)-0.8)
+Rsw c c1 4
+Dsw c1 swe dj
+.model dj d(is=1e-14 cjo=5p)
+R9 swe 0 {R9}
+Cswe swe 0 10p
+{DRIVE}
+.model d4148 d(is=2.5n n=1.75 rs=0.6 cjo=2p tt=5n)
+Q1 0 swe gate q3906
+.model q3906 PNP(IS=1.41f BF=180 VAF=18.7 IKF=80m BR=5 RC=2.5 RB=10 CJE=8p CJC=9.7p TR=33n TF=0.18n)
+Vq sw dq 0
+X2 dq gate 0 FET
 Csw sw 0 {CSW}
 D3 sw ht d
-.model d d(is=1e-9 n=1.8 rs=0.3 cjo=20p)
-Vg g 0 pulse(0 1 0 50n 50n {TON}u {T}u)
+.model d d(is=1e-9 n=1.8 rs=0.3 cjo=20p tt=75n)
 Vht ht 0 {HT}
-.tran 20n 700u 400u 20n
+.options method=gear reltol=2e-3
+.tran 20n {STOP}u 0 20n
 .control
 run
-meas tran io avg i(Vht) from=400u to=700u
-meas tran ip min i(Vin) from=400u to=700u
-meas tran isq rms i(Vin) from=400u to=700u
+let pq = v(dq)*i(Vq)
+meas tran io avg i(Vht) from={FROM}u to={STOP}u
+meas tran ip min i(Vin) from={FROM}u to={STOP}u
+meas tran ii avg i(Vin) from={FROM}u to={STOP}u
+meas tran pfet avg pq from={FROM}u to={STOP}u
+meas tran vg max v(gate) from={FROM}u to={STOP}u
+let veb = v(swe)-v(gate)
+meas tran vr max veb from={FROM}u to={STOP}u
 quit
 .endc
 .end
 """
 
 
-def spice(c, ton, toff):
-    net = NET.format(**dict(c, TON=round(ton, 3), T=round(ton + toff, 3)))
+def ngspice(net, names):
     with tempfile.TemporaryDirectory() as d:
         f = os.path.join(d, "boost.cir")
         with open(f, "w") as fh:
             fh.write(net)
-        out = subprocess.run(["ngspice", "-b", f], capture_output=True, text=True).stdout
-
-    def get(n):
-        m = re.search(rf"^{n}\s*=\s*(\S+)", out, re.M)
+        r = subprocess.run(["ngspice", "-b", f], capture_output=True, text=True)
+    vals = []
+    for n in names:
+        m = re.search(rf"^{n}\s*=\s*(\S+)", r.stdout, re.M)
         if not m:
-            raise SystemExit(f"ngspice gave no {n}:\n{out}")
-        return float(m.group(1))
-    return get("io") * c["HT"], -get("ip"), get("isq"), net
+            raise SystemExit(f"ngspice gave no {n}:\n{r.stdout}\n{r.stderr}")
+        vals.append(float(m.group(1)))
+    return vals
+
+
+def spice(c, ton, toff):
+    """(W into HT, peak A, Q1's reverse V(EB), Q2's W, gate V, netlist) over cycles 5-14."""
+    t = round(ton + toff, 3)
+    drive = f"R10 swe gate {c['R10']}" if c["R10"] else "D20 swe gate d4148"
+    net = NET.format(**dict(c, DRIVE=drive, FET=fet(c["R"]), TON=round(ton, 3), T=t, FROM=round(4 * t, 3), STOP=round(14 * t, 3)))
+    io, ip, ii, pq, vg, vr = ngspice(net, ("io", "ip", "ii", "pfet", "vg", "vr"))
+    return io * c["HT"], -ip, vr, pq, vg, net
 
 
 def point(c, dt):
-    """Power into HT with the current limit ending the on-time."""
+    """With the current limit ending the on-time."""
     ton, toff = c["TON"], c["TOFF"] + dt
     lim = c["VSENSE"] / c["RSC"]
     w = spice(c, ton, toff)
     for _ in range(4):
-        if w[1] <= lim * 1.02:
+        if w[1] <= lim * 1.01:
             break
         ton *= lim / w[1]
         w = spice(c, ton, toff)
-    return w[0], w[1], w[2], ton, w[3]
+    return w + (ton,)
 
+
+if A.check_fet:
+    net = f"""charges
+{fet(FET['RON'])}Vd p 0 480
+Id 0 d 5
+D1 d p di
+.model di d(is=1e-9)
+Ig 0 g pulse(0 1m 100n 1n 1n 1 2)
+Rg g 0 1G
+X1 d g 0 FET
+.tran 5n 30u
+.control
+run
+meas tran t10 when v(g)=10 rise=1
+meas tran ta when v(d)=470 fall=1
+meas tran tb when v(d)=20 fall=1
+quit
+.endc
+.end
+"""
+    t10, ta, tb = ngspice(net, ("t10", "ta", "tb"))
+    q = lambda v: (FET["CO"] + 0) * v + FET["QO"] * (1 - math.exp(-v / FET["VO"]))
+    print(f"{A.fet}: gate charge to 10 V at 480 V, 5 A: {(t10 - 1e-7) * 1e6:.1f} nC, {(tb - ta) * 1e6:.1f} nC of it while the drain falls; "
+          f"output charge 0-480 V {q(480) * 1e9:.1f} nC = {q(480) / 480 * 1e12:.0f} pF equivalent; "
+          f"at 100 V {(FET['CO'] + FET['QO'] / FET['VO'] * math.exp(-100 / FET['VO'])) * 1e12 + num(FET['CGN']) * 1e12:.0f} pF")
+    raise SystemExit
 
 ton0, toff0 = times(P["CT"])
-BASE = dict(VIN=P["VIN"], RSC=P["RSC"], L=P["L"], DCR=P["DCR"], CSW=P["CSW"], R=P["RON"] * P["THOT"], HT=HT,
-            TON=ton0, TOFF=toff0, VSENSE=0.300)
-CASES = [("typical, Q2 warm", {}),
-         ("Q2 at 25 C", dict(R=P["RON"])),
-         ("Q2 the worst, warm", dict(R=P["RONMAX"] * P["THOT"])),
-         ("on-time -10 %", dict(TON=ton0 * 0.9)),
-         ("on-time +10 %", dict(TON=ton0 * 1.1)),
-         ("L1 -20 %", dict(L=P["L"] * 0.8)),
-         ("L1 +20 %", dict(L=P["L"] * 1.2)),
-         ("current limit at 250 mV", dict(VSENSE=0.250)),
-         ("VIN15 14.25 V (charger -5 %)", dict(VIN=14.05)),
-         ("all of them, the bad way", dict(R=P["RONMAX"] * P["THOT"], TON=ton0 * 0.9, L=P["L"] * 1.2,
-                                           VSENSE=0.250, VIN=14.05))]
-SAG = [(f"at HT {v}", dict(HT=float(v))) for v in (150, 170, 190, 210, 230)]
+BASE = dict(VIN=P["VIN"], RSC=P["RSC"], L=P["L"], DCR=P["DCR"], CSW=P["CSW"], TFALL=P["TFALL"], R9=P["R9"], R10=P["R10"], HT=HT,
+            R=FET["RON"] * P["THOT"], TON=ton0, TOFF=toff0, VSENSE=0.300)
+BAD = dict(R=FET["RONMAX"] * P["THOT"], TON=ton0 * 0.9, L=P["L"] * 1.2, VSENSE=0.250, VIN=14.05, TFALL=0.5e-6)
+CASES = [("typical, Q2 warm", {}, 1),                 # name, changes, the sinks' current
+         ("Q2 the worst, warm", dict(R=BAD["R"]), 1),
+         ("slow turn-off, 0.5 us", dict(TFALL=0.5e-6), 1),
+         ("on-time -10 %", dict(TON=BAD["TON"]), 1),
+         ("on-time +10 %", dict(TON=ton0 * 1.1), 1),
+         ("L1 -20 %", dict(L=P["L"] * 0.8), 1),
+         ("L1 +20 %", dict(L=BAD["L"]), 1),
+         ("current limit at 250 mV", dict(VSENSE=0.250), 1),
+         ("current limit at 350 mV", dict(VSENSE=0.350), 1),
+         ("VIN15 14.25 V (charger -5 %)", dict(VIN=BAD["VIN"]), 1),
+         ("HT set at most, 264 V", dict(HT=HT_MAX), 1),
+         ("HT 264 V, sinks +5 %", dict(HT=HT_MAX), 1.05),
+         ("HT 264 V, sinks, limit 250 mV", dict(HT=HT_MAX, VSENSE=0.250), 1.05),
+         ("all the bad way, HT 251 V", BAD, 1),
+         ("all the bad way, HT 264 V", dict(BAD, HT=HT_MAX), 1.05)]
+SAG_V = (150, 170, 190, 210, 230, 250, 264)
+SAG = [("", dict(over, HT=float(v)), 1) for over in ({}, BAD) for v in SAG_V]
 DT = (-0.4, -0.2, 0.0, 0.2, 0.4)
 
-jobs = [(dict(BASE, **over), dt) for _, over in CASES + SAG for dt in DT]
+jobs = [(dict(BASE, **over), dt) for _, over, _ in CASES + SAG for dt in DT]
 with ThreadPoolExecutor(min(8, os.cpu_count() or 4)) as pool:
     res = list(pool.map(lambda j: point(*j), jobs))
 if A.keep:
-    print(res[2][4])
+    print(res[2][5])
+rows = [res[i:i + len(DT)] for i in range(0, len(res), len(DT))]
 
-need = load(HT)
-print(f"Ct {P['CT'] * 1e12:.0f} pF: on {ton0:.1f} us, off {toff0:.1f} us, {1000 / (ton0 + toff0):.0f} kHz; "
-      f"L1 {P['L'] * 1e6:.0f} uH, Rsc {P['RSC']:.3f} ohm, Q2 {P['RON']:.2f} ohm typical, {P['RONMAX']:.2f} at most (25 C)")
-print(f"The board takes {need:.2f} W from HT at {HT:.0f} V\n")
-print(f"{'':32s}{'power, W':>14s}{'margin':>9s}{'peak':>8s}{'on-time':>10s}")
-print(f"{'':32s}{'lowest / mean':>14s}")
-for i, (name, _) in enumerate(CASES):
-    q = res[i * len(DT):(i + 1) * len(DT)]
-    lo, mean = min(x[0] for x in q), sum(x[0] for x in q) / len(q)
-    print(f"{name:32s}{lo:7.2f} /{mean:5.2f}{(mean / need - 1) * 100:+8.0f} %{max(x[1] for x in q):6.2f} A"
-          f"{q[2][3]:7.1f} us" + ("" if mean > need else "   too little"))
-
-pts = []
-for i, (_, over) in enumerate(SAG):
-    q = res[(len(CASES) + i) * len(DT):(len(CASES) + i + 1) * len(DT)]
-    pts.append((over["HT"], sum(x[0] for x in q) / len(q)))
-pts.append((HT, sum(x[0] for x in res[:len(DT)]) / len(DT)))
+print(f"{A.fet}, Ct {P['CT'] * 1e12:.0f} pF: on {ton0:.1f} us, off {toff0:.1f} us, {1000 / (ton0 + toff0):.0f} kHz; "
+      f"L1 {P['L'] * 1e6:.0f} uH, Rsc {P['RSC']:.3f} ohm; gate {rows[0][2][4]:.1f} V, "
+      f"Q1's reverse base-emitter voltage at most {max(x[2] for q in rows for x in q):.1f} V (5 V allowed)\n")
+print(f"{'':32s}{'W, lowest / mean':>17s}{'takes':>8s}{'margin':>9s}{'peak':>8s}{'on':>9s}{'Q2':>8s}")
+for (name, over, sinks), q in zip(CASES, rows):
+    lo, mean, need = min(x[0] for x in q), sum(x[0] for x in q) / len(q), load(over.get("HT", HT), sinks)
+    print(f"{name:32s}{lo:9.2f} /{mean:5.2f} {need:7.2f} W{(lo / need - 1) * 100:+6.0f} %{max(x[1] for x in q):6.2f} A"
+          f"{q[2][6]:6.1f} us{max(x[3] for x in q):6.2f} W" + ("" if lo > need else "   too little"))
 print()
-if pts[-1][1] >= need:
-    print(f"Typical: HT is regulated at {HT:.0f} V.")
-else:
-    for (v0, p0), (v1, p1) in reversed(list(zip(pts, pts[1:]))):
-        d0, d1 = p0 - load(v0), p1 - load(v1)
-        if d0 >= 0 > d1:
-            v = v0 + (v1 - v0) * d0 / (d0 - d1)
-            print(f"Typical: HT sinks to about {v:.0f} V, unregulated; the collectors at {v - 128:.0f} V, a1 at {v / 2:.0f} V.")
-            break
+for k, (name, sinks) in enumerate((("Typical", 1), ("All the bad way", 1.05))):
+    q = rows[len(CASES) + k * len(SAG_V):][:len(SAG_V)]
+    d = [min(x[0] for x in r) - load(v, sinks) for v, r in zip(SAG_V, q)]
+    if d[-1] >= 0:
+        print(f"{name}: HT is regulated at any set point up to {SAG_V[-1]} V.")
+    elif d[0] < 0:
+        print(f"{name}: HT sinks below {SAG_V[0]} V.")
     else:
-        print(f"Typical: HT sinks below {pts[0][0]:.0f} V.")
-r = BASE["R"]
-irms = res[2][2]
-print(f"Q2 dissipates about {irms ** 2 * r:.2f} W (conduction, warm; L1's RMS current {irms:.2f} A).")
+        i = max(j for j in range(len(d)) if d[j] >= 0)
+        v = SAG_V[i] + (SAG_V[i + 1] - SAG_V[i]) * d[i] / (d[i] - d[i + 1])
+        print(f"{name}: HT holds up to {v:.0f} V; set higher, it stays there, unregulated.")

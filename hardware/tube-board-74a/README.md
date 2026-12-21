@@ -38,7 +38,7 @@ Why the deflection gain is that high: the firmware draws from −1 to +1, and th
 
 ![From firmware coordinates to the screen: three choices of deflection gain](deflection-gain.png)
 
-Everything else (power in, HT +251 V, cathode −490 V, heater, focus) is the DG7-32 board's, except two values in the HT boost (see "The HT boost in ngspice"). The DG7-32 board has the same grid-rail fault and the same boost, and needs both fixed before it's built.
+Everything else (power in, HT +251 V, cathode −490 V, heater, focus) is the DG7-32 board's, except the HT boost's gate drive and values (see "The HT boost in ngspice"). The DG7-32 board has the same grid-rail fault and the same boost, and needs both fixed before it's built.
 
 ## Brightness over I2C
 
@@ -93,17 +93,23 @@ So, after every jump, each letter and shape would begin with a hook. With 8 pF w
 
 ## The HT boost in ngspice
 
-[tools/boost_spice.py](tools/boost_spice.py) compares the most power the MC34063 boost can deliver with the ~3.7 W the board takes from HT. The first version (Ct 220 pF, an FQD2N60C with 3.6–4.7 Ω) was too weak, so C7 is now 680 pF and Q2 an STD7N60M2 (0.86 Ω, the same DPAK). No copper changed.
+[tools/boost_spice.py](tools/boost_spice.py) compares the most power the MC34063 boost can deliver, with Q2's switching losses, with the ~3.7 W the board takes from HT (4.1 W with HT set at its highest, 264 V, and the current sinks 5 % high). The first version had two faults:
 
-| | First version | Now |
+- **Q2 didn't switch off.** The MC34063's output only pulls the gate up, so Q1 has to switch Q2 off. With 22 Ω between Q1's base and emitter, the 13 mA through R9 gave only 0.3 V there, and Q1 needs 0.65 V. Q2 stayed half on for over 1 µs in every cycle and turned most of the power into heat. Now a diode, D20 (1N4148WT), sits in place of the 22 Ω, and R9 is 2.2k (1k would take ~0.14 W, too much for an 0603).
+- **Too little power,** even with a clean switch-off. Now C7 is 820 pF, Q2 an STD7N60M2 (0.86 Ω), and R6–R8 are 0.82 Ω.
+
+| | Power, lowest | Margin |
 | --- | --- | --- |
-| Frequency, peak current | 77 kHz, 0.62 A | ~50 kHz, 0.92 A (the current limit; L1 saturates at 1.19 A) |
-| Power, typical | 3.0 W (−18 %) | 4.85 W (+32 %) |
-| Current limit at its lowest (250 mV) | 3.0 W | 3.9 W (+5 %) |
-| Every tolerance the bad way | 1.85 W | 3.74 W (+1 %) |
-| HT, typical | sinks to ~220 V, unregulated | 251 V |
+| Typical | 6.1 W | +66 % |
+| Current limit at its lowest (250 mV) | 4.9 W | +33 % |
+| HT set at 264 V, sinks 5 % high | 6.1 W | +49 % |
+| The same, current limit at its lowest | 4.9 W | +20 % |
+| Every tolerance the bad way, HT 251 V | 4.3 W | +16 % |
+| Every tolerance the bad way, HT 264 V | 4.2 W | +3 % |
 
-Neither change is enough alone: with the old FET, a low current limit or a few tolerances together take it below the load; with the old Ct, even the new FET gives only 3.1 W. The on and off times are read from TI's data sheet, and the switching losses are left out, so measure HT with the deflection running at the first power-on: 251 V, and steady.
+L1 peaks at 1.1 A, 1.19 A with the current limit at its highest: just at its rated saturation current. Q2 takes ~0.5 W. No track moved.
+
+This is a model: the MC34063's on and off times are read from TI's data sheet, and how fast its output lets go is assumed (0.2–0.5 µs). **To measure at the first power-on,** before the tube is connected: HT steady at 251 V with the deflection running, Q2's gate falling in well under 0.5 µs, Q2 only warm.
 
 ## The tube's limits
 
