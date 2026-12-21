@@ -221,7 +221,9 @@ Our own emulator loads the game on the Mac, without VICE, and runs it to its tit
 
 **How:** the main loop runs one C64 frame (19,656 cycles) per pass ([src/scenes/giana.c](src/scenes/giana.c), [../common/giana/giana_game.c](../common/giana/giana_game.c)). Each row of characters and each sprite is taken at the raster line where the VIC-II reads it. SID writes go out 25 ms later at their own times, as in SID TUNES. `s` on the console shows the time a frame takes.
 
-**Measured** (2026-12-16, with Wi-Fi and the pad on): a frame takes 8 to 9 ms of the 20, 6 of them the C64. In one minute 14 of 3,000 frames took longer than 17 ms, at most 25: an enemy sprite seen for the first time is traced then, later its strokes are kept. No SID write was lost, no output block late. RAM in use: 98.8 %, the tightest part.
+**Measured** (2026-12-16, with Wi-Fi and the pad on): a frame takes 8 to 9 ms of the 20, 6 of them the C64. In one minute 14 of 3,000 frames took longer than 17 ms, at most 25: an enemy sprite seen for the first time is traced then, later its strokes are kept. No SID write was lost, no output block late. RAM in use: 99.0 %, the tightest part.
+
+**Stack:** core 0 has 4 KB (0x20081000 to 0x20082000), its interrupts (BTstack, Wi-Fi) included; right below it is core 1's stack, and nothing guards the border. The picture's pixel buffers are therefore static in `scopegame.c`: on the stack they took it to 3.4 KB, a report from the pad on top ran into core 1's, and that crashed with a hard fault on core 1 (2026-12-22). Now it is 2.0 KB at most, without the interrupts.
 
 ## BUBBLE BOBBLE
 
