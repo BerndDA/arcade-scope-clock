@@ -44,6 +44,7 @@
 #include "hardware/gpio.h"
 #include "hardware/pwm.h"
 #include "hardware/spi.h"
+#include "hardware/irq.h"
 #include "hardware/sync.h"
 #include "hardware/timer.h"
 #include "pico/stdlib.h"
@@ -143,6 +144,16 @@ static volatile uint32_t q_head, q_tail;   /* head: next to send (the alarm); ta
 static volatile bool armed;                /* the alarm will come: it has writes to send */
 static int alarm = -1;
 static volatile struct sid_bus_stats stats;
+
+/* The queue and the bus under a spin lock, interrupts off on this core: the alarm's interrupt may run on
+ * the other core (sid_bus_irq_here; VECTREX gives it to core 1) */
+static spin_lock_t *bus_lock;
+static inline uint32_t lock(void)
+{
+	if (!bus_lock) bus_lock = spin_lock_init((uint)spin_lock_claim_unused(true));   /* (the first call: core 0, before the alarm) */
+	return spin_lock_blocking(bus_lock);
+}
+static inline void unlock(uint32_t irq) { spin_unlock(bus_lock, irq); }
 static volatile bool held;        /* the SIDKick applies a new model: nothing goes out until hold_us */
 static volatile uint64_t hold_us;
 #define MODEL_HOLD_US 10000       /* a guess: its source doesn't say how long applying takes */
@@ -216,8 +227,8 @@ static bool __not_in_flash_func(kick_up)(uint alarm_num)
 }
 #endif
 
-/* The alarm: send what is due, then wait for the next */
-static void __not_in_flash_func(on_alarm)(uint alarm_num)
+/* Send what is due, then wait for the next (locked) */
+static void __not_in_flash_func(send_due)(uint alarm_num)
 {
 #ifdef SID_KICK
 	if (!kick_up(alarm_num)) return;
@@ -249,15 +260,25 @@ static void __not_in_flash_func(on_alarm)(uint alarm_num)
 	}
 }
 
-/* With interrupts off for a moment: the alarm runs on this core too */
+/* The alarm */
+static void __not_in_flash_func(on_alarm)(uint alarm_num)
+{
+	uint32_t irq = lock();
+	send_due(alarm_num);
+	unlock(irq);
+}
+
+void sid_bus_irq_here(bool on) { irq_set_enabled(hardware_alarm_get_irq_num((uint)alarm), on); }
+
+/* Locked for a moment: the alarm may run on this core or the other */
 bool __not_in_flash_func(sid_bus_queue)(uint32_t due_us, uint8_t reg, uint8_t val)
 {
-	uint32_t irq = save_and_disable_interrupts();
+	uint32_t irq = lock();
 #ifdef SID_KICK
 	if (kick != UP) {
 		if (reg <= 0x18) image[reg] = val;
 		else if (reg == (SID_BUS_CMD | 0x1F) && val == 0xFC) image_dac = true;
-		restore_interrupts(irq);
+		unlock(irq);
 		return true;
 	}
 #endif
@@ -272,23 +293,23 @@ bool __not_in_flash_func(sid_bus_queue)(uint32_t due_us, uint8_t reg, uint8_t va
 		if (n + 1 > stats.queued_max) stats.queued_max = n + 1;
 		if (!armed) {   /* the alarm had nothing: start it */
 			armed = true;
-			if (hardware_alarm_set_target((uint)alarm, from_us_since_boot(time_us_64() + 2))) on_alarm((uint)alarm);
+			if (hardware_alarm_set_target((uint)alarm, from_us_since_boot(time_us_64() + 2))) send_due((uint)alarm);
 		}
 	} else {
 		stats.dropped++;
 	}
-	restore_interrupts(irq);
+	unlock(irq);
 	return ok;
 }
 
 void sid_bus_flush(void)
 {
-	uint32_t irq = save_and_disable_interrupts();
+	uint32_t irq = lock();
 #ifdef SID_KICK
 	if (kick != UP) {   /* still restarting: it comes up silent */
 		memset(image, 0, sizeof image);
 		image_dac = false;
-		restore_interrupts(irq);
+		unlock(irq);
 		return;
 	}
 #endif
@@ -298,7 +319,7 @@ void sid_bus_flush(void)
 #ifdef SID_KICK
 	if (in_dac) {
 		restart();
-		restore_interrupts(irq);
+		unlock(irq);
 		return;
 	}
 	for (uint8_t r = 0; r <= 0x18; r++) write_reg(r, 0);   /* no reset line: all registers 0, silent */
@@ -312,15 +333,15 @@ void sid_bus_flush(void)
 	ctl |= CTL_RES_N;
 	shift_out(ctl);
 #endif
-	restore_interrupts(irq);
+	unlock(irq);
 }
 
 void sid_bus_fade(void)
 {
-	uint32_t irq = save_and_disable_interrupts();
+	uint32_t irq = lock();
 #ifdef SID_KICK
 	if (kick != UP || in_dac) {   /* restarting, or a sample held: the flush knows those */
-		restore_interrupts(irq);
+		unlock(irq);
 		sid_bus_flush();
 		return;
 	}
@@ -336,7 +357,7 @@ void sid_bus_fade(void)
 		write_reg((uint8_t)(7 * v + 6), (uint8_t)((shadow[7 * v + 6] & 0xF0) | 0x01));
 		write_reg((uint8_t)(7 * v + 4), (uint8_t)(shadow[7 * v + 4] & 0xFE));
 	}
-	restore_interrupts(irq);
+	unlock(irq);
 }
 
 static bool chip8580;   /* the chip last asked for, for the viewer */
@@ -348,7 +369,7 @@ void sid_bus_model(bool is8580)
 	chip8580 = is8580;
 #ifdef SID_KICK
 	if (model == (int)is8580) return;
-	uint32_t irq = save_and_disable_interrupts();   /* the four together, before any queued write */
+	uint32_t irq = lock();   /* the four together, before any queued write */
 	model = is8580;
 	if (kick != UP) {
 		kick = RESTARTING;   /* sent when it is up, or once more if the other chip just was */
@@ -357,7 +378,7 @@ void sid_bus_model(bool is8580)
 		hold_us = time_us_64() + MODEL_HOLD_US;
 		held = true;
 	}
-	restore_interrupts(irq);
+	unlock(irq);
 #else
 	(void)is8580;
 #endif
@@ -365,7 +386,7 @@ void sid_bus_model(bool is8580)
 
 void sid_bus_get_stats(struct sid_bus_stats *st, bool reset)
 {
-	uint32_t irq = save_and_disable_interrupts();
+	uint32_t irq = lock();
 	st->writes = stats.writes;
 	st->dropped = stats.dropped;
 	st->late_max = stats.late_max;
@@ -373,7 +394,7 @@ void sid_bus_get_stats(struct sid_bus_stats *st, bool reset)
 	if (reset) {
 		stats.writes = stats.dropped = stats.late_max = stats.queued_max = 0;
 	}
-	restore_interrupts(irq);
+	unlock(irq);
 }
 
 void sid_bus_init(void)
@@ -455,9 +476,9 @@ void sid_bus_init(void)
 #ifdef SID_KICK
 	/* It has its own supply: it may still be in the DAC mode from before the clock's restart, or
 	 * starting right now. In the SID mode it ignores the command */
-	uint32_t irq = save_and_disable_interrupts();
+	uint32_t irq = lock();
 	restart();
-	restore_interrupts(irq);
+	unlock(irq);
 #endif
 }
 
@@ -466,7 +487,7 @@ void sid_bus_speaker(bool on)
 #ifdef SID_BUS_PARALLEL
 	(void)on;
 #else
-	uint32_t irq = save_and_disable_interrupts();   /* the alarm also sends ctl */
+	uint32_t irq = lock();   /* the alarm also sends ctl */
 	amp_off = !on;
 	if (!on) {
 		ctl &= (uint16_t)~CTL_AMP_EN;
@@ -477,6 +498,6 @@ void sid_bus_speaker(bool on)
 #else
 	else if (ctl & CTL_RES_N) ctl |= CTL_AMP_EN;   /* not before the start-up has set it */
 #endif
-	restore_interrupts(irq);
+	unlock(irq);
 #endif
 }

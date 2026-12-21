@@ -33,7 +33,7 @@ add_executable(scope_clock
     src/scenes/menu.c src/scenes/video.c
     src/scenes/giana.c ${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scopegame.c
     src/scenes/bubble.c ${COMMON}/bubble/bubble_game.c ${COMMON}/bubble/ember.c
-    src/scenes/vectrex_scene.c ${COMMON}/vectrex/vectrex.c ${COMMON}/vectrex/e6809.c
+    src/scenes/vectrex_scene.c ${COMMON}/vectrex/vectrex.c ${COMMON}/vectrex/e6809.c ${COMMON}/vectrex/ay2sid.c
     ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c ${COMMON}/sound/sid_driver.c ${COMMON}/sound/digi.c ${COMMON}/sound/digi_levels.c
     ${SCOPE_SRC})
 # @digi's test clip, in the flash as it is (tools/make_clip.py makes it): 474 KB, so only with

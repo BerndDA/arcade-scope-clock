@@ -17,6 +17,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "ay2sid.h"
 #include "vectrex.h"
 
 #define LINES_MAX 1500
@@ -76,6 +77,14 @@ static void *analog_thread(void *arg)
 	return NULL;
 }
 
+/* SIDOUT=file: the AY as SID writes (ay2sid), one a line: the cycle, the register, the value */
+static FILE *sidf;
+static void sid_emit(void *ctx, uint32_t at, uint8_t reg, uint8_t val)
+{
+	(void)ctx;
+	if (sidf) fprintf(sidf, "%u %02x %02x\n", at, reg, val);
+}
+
 int main(int argc, char **argv)
 {
 	if (argc < 2) {
@@ -101,6 +110,13 @@ int main(int argc, char **argv)
 	const bool async = as && *as && *as != '0';
 	struct vx_setup s = { bios, cart, cart_size, lines, LINES_MAX, 22050, async };
 	vx_init(&s);
+	static struct ay2sid sid;
+	const char *so = getenv("SIDOUT");
+	unsigned long dac_max = 0, dac_sum = 0;
+	if (so && *so) {
+		sidf = fopen(so, "w");
+		ay2sid_init(&sid, 985248u, sid_emit, NULL, vx_cycle());
+	}
 	pthread_t th;
 	if (async) pthread_create(&th, NULL, analog_thread, NULL);
 
@@ -112,6 +128,20 @@ int main(int argc, char **argv)
 		/* the buttons now and then, as a player would (Mine Storm starts on any; 4 fires) */
 		uint8_t b = (k > 300 && k % 100 < 5) ? 0x08 : (k % 150 == 0 ? 0x0f : 0);
 		uint8_t x = (uint8_t)((k / 50) % 4 == 1 ? 255 : (k / 50) % 4 == 3 ? 0 : 128);
+		{   /* PRESS=200,250: button 4 for 5 frames at those frames, nothing else */
+			static const char *pr;
+			if (!k) pr = getenv("PRESS");
+			if (pr && *pr) {
+				b = 0;
+				x = 128;
+				for (const char *q = pr; *q;) {
+					int f = atoi(q);
+					if (k >= f && k < f + 5) b = 0x08;
+					while (*q && *q != ',') q++;
+					if (*q) q++;
+				}
+			}
+		}
 		vx_input(b, x, 128, 128, 128);
 		double a = now();
 		vx_run(VX_FRAME);
@@ -121,6 +151,28 @@ int main(int argc, char **argv)
 		}
 		double d = now() - a;
 		if (d > worst && k > 5) worst = d;
+		{   /* PERSEC=1: each second's time a frame, the lines, the PC (to find the heavy parts) */
+			static double sec;
+			static const char *ps;
+			if (!k) ps = getenv("PERSEC");
+			sec += d;
+			if (ps && *ps == '1' && k % 50 == 49) {
+				int nl0;
+				vx_frame(&nl0);
+				printf("%3d s: %.3f ms a frame, %d lines, PC %04X\n", k / 50, sec * 1000.0 / 50, nl0, vx_pc());
+				sec = 0;
+			}
+		}
+		if (sidf) {
+			struct vx_psg_write pw[64];
+			int m;
+			while ((m = vx_psg_writes(pw, 64)) > 0)
+				for (int i = 0; i < m; i++) ay2sid_write(&sid, pw[i].reg, pw[i].val, pw[i].at);
+			ay2sid_tick(&sid, vx_cycle());
+			const unsigned long dc = vx_dac_changes();
+			dac_sum += dc;
+			if (dc > dac_max) dac_max = dc;
+		}
 		int n = vx_audio(snd, 4096);
 		uint64_t h = fnv(0xcbf29ce484222325ull, snd, (size_t)n * sizeof snd[0]);
 		for (int i = 0; i < n; i++) level += (double)(snd[i] * snd[i]);
@@ -190,6 +242,11 @@ int main(int argc, char **argv)
 	printf("lines a frame: %.1f on average, %ld at most (%.1f of them raster text, %.1f dots), %ld dropped; %lu unknown opcodes; PC %04X\n",
 	       (double)lines_sum / (double)frames, lines_max, (double)text / (double)frames, (double)dots / (double)frames, dropped, st.bad_ops, vx_pc());
 	printf("sound: %ld samples (%.0f a second), rms %.3f\n", nsnd, (double)nsnd / seconds, nsnd ? sqrt(level / (double)nsnd) : 0.0);
+	if (sidf) {
+		fclose(sidf);
+		printf("SID: %lu writes (%.0f a second); the DAC on the sound line changed %.1f times a frame, at most %lu\n", (unsigned long)sid.writes,
+		       (double)sid.writes / seconds, (double)dac_sum / ticks, dac_max);
+	}
 	if (dgf) fclose(dgf);
 	if (lnf) fclose(lnf);
 	if (lrf) {

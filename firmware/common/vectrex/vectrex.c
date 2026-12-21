@@ -44,12 +44,14 @@
 /* VX_TICKS_ADDR: a free-running cycle counter of the platform's, for the statistics (the 6809's share) */
 #ifdef VX_TICKS_ADDR
 #define VX_TICKS() (*(volatile uint32_t *) (VX_TICKS_ADDR))
-static uint32_t cpu_ticks, alg_ticks;
+static uint32_t cpu_ticks, alg_ticks, wait_ticks;
 #define CPU_TIMED(x) do { uint32_t t_ = VX_TICKS (); x; cpu_ticks += VX_TICKS () - t_; } while (0)
 #define ALG_TIMED(x) do { uint32_t t_ = VX_TICKS (); x; alg_ticks += VX_TICKS () - t_; } while (0)
+#define WAIT_TIMED(x) do { uint32_t t_ = VX_TICKS (); x; wait_ticks += VX_TICKS () - t_; } while (0)
 #else
 #define CPU_TIMED(x) x
 #define ALG_TIMED(x) x
+#define WAIT_TIMED(x) x
 #endif
 
 const unsigned char *vx_bios;
@@ -74,6 +76,11 @@ static float psg_hp_x, psg_hp_y, psg_lp, hp_k, lp_k;
 static int psg_dac;                     /* the DAC on the sound line (signed), held when the mux moves on */
 static int16_t audio[AUDIO_RING];
 static uint32_t audio_head, audio_tail;
+static bool psg_synth = true;           /* the samples: vx_audio_synth */
+static uint32_t dac_changes;            /* the DAC on the sound line, for vx_dac_changes */
+#define PSG_LOG 64                      /* a power of two: the AY's writes for vx_psg_writes */
+static struct vx_psg_write psg_log[PSG_LOG];
+static uint32_t psg_log_head, psg_log_tail;
 
 /* the AY's levels (logarithmic), normalised */
 static const float psg_vol[16] = { 0.0f, 0.0106f, 0.0150f, 0.0222f, 0.0320f, 0.0466f, 0.0665f, 0.1039f,
@@ -139,7 +146,7 @@ static inline uint32_t cnt_adv (int *t, int p, uint32_t q)
  * nothing heard and put out no sample go at once (their sum still tick by tick, as it was) */
 VX_RAM static void psg_advance (void)
 {
-	if (!audio_hz) { psg_t = cyc; return; }
+	if (!audio_hz || !psg_synth) { psg_t = cyc; return; }
 	if (psg_t + 8 > cyc) return;
 	uint32_t n = (uint32_t) ((cyc - psg_t) >> 3);
 	psg_t += (uint64_t) n * 8;
@@ -225,6 +232,12 @@ VX_RAM static void psg_advance (void)
 static void psg_write (int reg, int val)
 {
 	psg_advance ();
+	if (psg_log_head - psg_log_tail < PSG_LOG) {
+		struct vx_psg_write *w = &psg_log[psg_log_head++ & (PSG_LOG - 1)];
+		w->at = (uint32_t) cyc;
+		w->reg = (uint8_t) (reg & 15);
+		w->val = (uint8_t) val;
+	}
 	psg_r[reg & 15] = (uint8_t) val;
 	if ((reg & 15) == 13) psg_env_restart ();
 }
@@ -233,8 +246,33 @@ static void psg_dac_set (int v)
 {
 	if (v == psg_dac) return;
 	psg_advance ();
+	dac_changes++;
 	psg_dac = v;
 }
+
+void vx_audio_synth (bool on)
+{
+	if (on && !psg_synth) psg_t = cyc;
+	psg_synth = on;
+}
+
+int vx_psg_writes (struct vx_psg_write *buf, int max)
+{
+	int n = 0;
+	while (psg_log_tail != psg_log_head && n < max) buf[n++] = psg_log[psg_log_tail++ & (PSG_LOG - 1)];
+	return n;
+}
+
+uint32_t vx_dac_changes (void)
+{
+	const uint32_t n = dac_changes;
+	dac_changes = 0;
+	return n;
+}
+
+uint32_t vx_cycle (void) { return (uint32_t) cyc; }
+
+const uint8_t *vx_psg_regs (void) { return psg_r; }
 
 int vx_audio (float *buf, int max)
 {
@@ -940,7 +978,7 @@ VX_RAM static void ev_push (uint32_t at, int cut)
 		if (ev_head - __atomic_load_n (&ev_tail, __ATOMIC_ACQUIRE) >= EV_MAX) {
 			__atomic_store_n (&ev_pub, at, __ATOMIC_RELEASE);
 			VX_WAKE ();
-			while (ev_head - __atomic_load_n (&ev_tail, __ATOMIC_ACQUIRE) >= EV_MAX) {}
+			WAIT_TIMED (while (ev_head - __atomic_load_n (&ev_tail, __ATOMIC_ACQUIRE) >= EV_MAX) {});
 		}
 	} else {
 		if (ev_head - ev_tail >= EV_MAX) ALG_TIMED (alg_run_to (at));   /* full: the analog side catches up */
@@ -987,12 +1025,12 @@ VX_RAM static void via_skip (unsigned k)
 {
 	if (via_t1on) via_t1c -= k;
 	if (via_t2on && (via_acr & 0x20) == 0x00) via_t2c -= k;
-	for (unsigned left = k;;) {         /* the shift clock's divider: T2's low latch */
-		const unsigned d = (via_src & 0xff) + 1;
-		if (left < d) { via_src -= left; break; }
-		left -= d;
-		via_src = via_t2ll;
-		via_srclk = !via_srclk;
+	const unsigned d = (via_src & 0xff) + 1;   /* the shift clock's divider: T2's low latch, as via_sstep0 */
+	if (k < d) via_src -= k;
+	else {                              /* it runs out, then every p cycles */
+		const unsigned p = (via_t2ll & 0xff) + 1, m = (k - d) / p;
+		via_src = via_t2ll - (k - d - m * p);
+		via_srclk ^= (m + 1) & 1;
 	}
 	cyc += k;
 	since_cut += k;
@@ -1211,6 +1249,7 @@ void vx_init (const struct vx_setup *s)
 	}
 	psg_hp_x = psg_hp_y = psg_lp = psg_acc = 0.0f; psg_accn = 0; psg_frac = 0;
 	audio_head = audio_tail = 0;
+	psg_synth = true; dac_changes = 0; psg_log_head = psg_log_tail = 0;
 	cyc = 0; quiet_cycles = 0; frames = 0; e6809_bad = 0;
 	reset (false);
 }
@@ -1232,7 +1271,9 @@ void vx_get_stats (struct vx_stats *st)
 #ifdef VX_TICKS_ADDR
 	st->cpu_ticks = cpu_ticks;
 	st->alg_ticks = alg_ticks;
+	st->wait_ticks = wait_ticks;
 #else
+	st->wait_ticks = 0;
 	st->cpu_ticks = 0;
 	st->alg_ticks = 0;
 #endif

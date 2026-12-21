@@ -49,6 +49,10 @@ struct sid_bus_stats {
 };
 void sid_bus_get_stats(struct sid_bus_stats *st, bool reset);
 
+/* The alarm's interrupt, which sends the writes, on the calling core (on) or off there. VECTREX moves it to
+ * core 1 while it plays: a digi's 22,050 writes a second cost core 0, which runs the 6809, 3 ms a frame */
+void sid_bus_irq_here(bool on);
+
 /* The SID board's speaker: AMP_EN (bit 14 of the 595s) shuts its PAM8302 down; the line out
  * plays on. Off at once; on again with the next write (after the start-up's 10 ms, and with a
  * SIDKick after its restart). Nothing with SID_BUS_PARALLEL: no amplifier there. */

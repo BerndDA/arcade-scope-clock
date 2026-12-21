@@ -73,6 +73,17 @@ void vx_input (uint8_t buttons, uint8_t x1, uint8_t y1, uint8_t x2, uint8_t y2);
 /* The sound since the last call: up to max samples (-1..1) at audio_hz. The AY and the DAC as the console's
  * speaker gets them (its AC coupling, a little low-pass). Returns how many */
 int vx_audio (float *buf, int max);
+/* The samples computed (on, the default) or not: a player of the AY's registers (vx_psg_writes) needs none */
+void vx_audio_synth (bool on);
+/* The AY's register writes since the last call, with their cycle (vx_cycle's), up to max; the last 64 kept */
+struct vx_psg_write { uint32_t at; uint8_t reg, val; };
+int vx_psg_writes (struct vx_psg_write *buf, int max);
+/* How often the DAC changed on the sound line since the last call: a game playing samples through it */
+uint32_t vx_dac_changes (void);
+/* The AY's registers 0..15 now (for a player that starts late) */
+const uint8_t *vx_psg_regs (void);
+/* The cycle the 6809 has got to (its low 32 bits) */
+uint32_t vx_cycle (void);
 
 /* For the statistics: cycles run, of them with the analog side at rest (counted only), unknown opcodes */
 struct vx_stats {
@@ -81,6 +92,7 @@ struct vx_stats {
 	uint32_t frames;
 	uint32_t cpu_ticks;           /* the platform's VX_TICKS_ADDR counter's ticks spent in the 6809 (0 without) */
 	uint32_t alg_ticks;           /* the same, in the analog side */
+	uint32_t wait_ticks;          /* the same, the 6809 waiting for the analog side (apart: its log full) */
 };
 void vx_get_stats (struct vx_stats *st);
 unsigned vx_pc (void);
