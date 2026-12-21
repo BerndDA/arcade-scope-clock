@@ -1,0 +1,257 @@
+/* VECTREX, see vectrex_scene.h */
+#include "vectrex_scene.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "beam.h"
+#include "c64.h"
+#include "digi_play.h"
+#include "hardware/flash.h"
+#include "pico/stdlib.h"
+#include "vectrex.h"
+
+
+
+/* The C64 emulator's 64 KB, borrowed: the BIOS, the cartridge (up to 32 KB; a larger one is read from the
+ * flash), the sound's ring and the lines of two frames */
+#define RAM_BIOS 0
+#define RAM_CART 0x2000
+#define RAM_RING 0xA000
+#define RAM_LINES 0xB000
+#define LINES_MAX ((0x10000 - RAM_LINES) / 2 / (int)sizeof(struct vx_line))
+
+#define AUDIO_HZ 22050
+#define RING 2048                    /* samples, a power of two: 93 ms */
+#define LEAD 1323                    /* the sound starts 60 ms behind */
+#define BRIGHT 2.5f                  /* beam time per length against the clock's other shapes */
+
+static const struct vectrex_store *store(void) { return (const struct vectrex_store *)(XIP_BASE + VECTREX_OFFSET); }
+
+static int chosen;
+static bool entered, silent, sound_on, waiting;
+static int16_t *ring;                /* in the borrowed RAM */
+static volatile uint32_t r_head, r_tail;
+static struct { uint32_t n, sum, max, over, lines, lines_max, dropped; } took;
+
+bool vectrex_there(void)
+{
+	const struct vectrex_store *s = store();
+	return memcmp(s->magic, VECTREX_MAGIC, 8) == 0 && s->count >= 1 && s->count <= VECTREX_CARTS_MAX
+	       && s->bios + 0x2000 <= VECTREX_SIZE;
+}
+
+const char *vectrex_cart_name(void)
+{
+	if (!vectrex_there()) return "NO ROMS";
+	return store()->cart[chosen % store()->count].name;
+}
+
+void vectrex_cart_step(int dir)
+{
+	if (!vectrex_there()) return;
+	int n = (int)store()->count;
+	chosen = ((chosen + dir) % n + n) % n;
+}
+
+/* digi_play's source: the samples the frames left, from LEAD behind on */
+static int sound_read(float *buf, int max, uint32_t *hz)
+{
+	*hz = AUDIO_HZ;
+	if (!entered) return -1;
+	uint32_t have = r_head - r_tail;
+	if (waiting) {
+		if (have < LEAD) return 0;
+		waiting = false;
+	}
+	int n = 0;
+	for (; n < max && r_tail != r_head; n++) buf[n] = (float)ring[r_tail++ & (RING - 1)] * (1.0f / 32768.0f);
+	if (!n) waiting = true;              /* ran dry (a slow frame): wait for the lead again */
+	return n;
+}
+
+static void sound_stopped(void) { sound_on = false; }
+
+static void sound_start(void)
+{
+	if (sound_on) return;
+	struct digi_opts o;
+	digi_opts_parse(&o, "22");           /* as many writes as samples */
+	r_head = r_tail = 0;
+	waiting = true;
+	digi_play(sound_read, &o, sound_stopped);
+	sound_on = true;
+	printf("vectrex: sound on %s at %lu Hz\n", digi_opts_name(&o), (unsigned long)o.rate);
+}
+
+/* Core 1's job: the analog side as far as the 6809 has got (its own cycle counter on for the statistics) */
+static bool __not_in_flash_func(analog_job)(void)
+{
+	static bool dwt;
+	if (!dwt) {
+		*(volatile uint32_t *)0xE000EDFCu |= 1u << 24;
+		*(volatile uint32_t *)0xE0001000u |= 1u;
+		dwt = true;
+	}
+	return vx_analog();
+}
+
+void vectrex_enter(bool attract)
+{
+	if (!vectrex_there()) {
+		printf("vectrex: no ROMs in the flash (make vectrex)\n");
+		return;
+	}
+	const struct vectrex_store *s = store();
+	const int i = chosen % (int)s->count;
+	uint32_t size = s->cart[i].size;
+	if (s->cart[i].offset + size > VECTREX_SIZE || size > 0x10000) size = 0;
+
+	beam_core1_job(NULL);               /* (core 1 out of the analog side before vx_init) */
+	uint8_t *ram = c64_reset();
+	ring = (int16_t *)(ram + RAM_RING);
+	memcpy(ram + RAM_BIOS, (const uint8_t *)s + s->bios, 0x2000);
+	const uint8_t *cart = (const uint8_t *)s + s->cart[i].offset;
+	if (size && size <= 0x8000) {
+		memcpy(ram + RAM_CART, cart, size);
+		cart = ram + RAM_CART;
+	}
+	struct vx_setup su = {ram + RAM_BIOS, cart, size, (struct vx_line *)(ram + RAM_LINES), LINES_MAX, AUDIO_HZ, true};
+	vx_init(&su);
+	beam_core1_job(analog_job);         /* the analog side on core 1 */
+	*(volatile uint32_t *)0xE000EDFCu |= 1u << 24;   /* DEMCR.TRCENA, DWT.CYCCNTENA: the 6809's share in the statistics */
+	*(volatile uint32_t *)0xE0001000u |= 1u;
+	entered = true;
+	silent = attract;
+	memset(&took, 0, sizeof took);
+	if (!silent) sound_start();
+	printf("vectrex: %s (%lu bytes)\n", s->cart[i].name, (unsigned long)size);
+}
+
+void vectrex_leave(void)
+{
+	if (!entered) return;
+	beam_core1_job(NULL);
+	if (sound_on) digi_stop();          /* first: it reads the ring */
+	entered = false;
+	c64_reset();
+}
+
+void vectrex_update(bool paused, struct scope_input in, struct pad_state pad)
+{
+	if (!entered || paused) return;     /* the Vectrex waits behind the menu */
+
+	uint8_t b = 0;
+	if (pad.buttons & PAD_SELECT) b |= 0x01;
+	if (pad.buttons & PAD_VOLUME) b |= 0x02;
+	if (pad.buttons & PAD_B) b |= 0x04;
+	if ((pad.buttons & PAD_A) || (in.fire && !pad.up)) b |= 0x08;
+	const bool left = pad.left || in.left, right = pad.right || in.right;
+	const uint8_t x = left == right ? 128 : left ? 0 : 255;
+	const uint8_t y = pad.up == pad.down ? 128 : pad.up ? 255 : 0;
+	vx_input(b, x, y, 128, 128);
+	if (silent && b) {                  /* a player: the sound comes on */
+		silent = false;
+		sound_start();
+	}
+
+	const uint64_t t0 = time_us_64();
+	vx_run(VX_FRAME);
+	const uint32_t us = (uint32_t)(time_us_64() - t0);
+
+	float buf[256];
+	int n;
+	while ((n = vx_audio(buf, 256)) > 0)
+		if (sound_on)
+			for (int k = 0; k < n && r_head - r_tail < RING; k++) ring[r_head++ & (RING - 1)] = (int16_t)(buf[k] * 32767.0f);
+
+	int nl;
+	vx_frame_hold();
+	vx_frame(&nl);
+	took.dropped += (uint32_t)vx_frame_dropped();
+	vx_frame_release();
+	took.n++;
+	took.sum += us;
+	if (us > took.max) took.max = us;
+	if (us > 17000) took.over++;
+	took.lines += (uint32_t)nl;
+	if ((uint32_t)nl > took.lines_max) took.lines_max = (uint32_t)nl;
+}
+
+/* The Vectrex's brightness (its intensity 0..127): as Vectrex_EMU measured the tube's cutoff, dark up to 27 */
+static float level(unsigned z)
+{
+	if (z >= 63) return 0.55f + 0.45f * (float)z / 127.0f;
+	if (z <= 27) return 0.0f;
+	return powf(((float)z - 27.0f) / 36.5f, 1.7f);
+}
+
+/* A stroke p to q cut at +-m on the axis u (the other, v, follows): false if nothing is left */
+static bool cut(float *pu, float *pv, float *qu, float *qv, float m)
+{
+	for (int side = -1; side <= 1; side += 2) {
+		const float lim = (float)side * m;
+		const bool p_out = side < 0 ? *pu < lim : *pu > lim, q_out = side < 0 ? *qu < lim : *qu > lim;
+		if (p_out && q_out) return false;
+		if (p_out || q_out) {
+			const float t = (lim - *pu) / (*qu - *pu), v = *pv + (*qv - *pv) * t;
+			if (p_out) { *pu = lim; *pv = v; } else { *qu = lim; *qv = v; }
+		}
+	}
+	return true;
+}
+
+void vectrex_draw(struct scope_dl *dl)
+{
+	if (!entered) {
+		scope_text(dl, "NO ROMS", 0.0f, 0.12f, 0.12f);
+		scope_text(dl, "MAKE VECTREX", 0.0f, -0.12f, 0.09f);
+		return;
+	}
+	/* The Vectrex's screen, 33 x 41: on the tube its corners touch the round edge, on a scope it fills the height */
+	const bool tube = dl->round_r > 0.0f;
+	const float k = tube ? SCOPE_TUBE_R / 26315.0f : 0.95f / (float)VX_HALF_H;
+	const float mx = SCOPE_SIZE_FULL / (dl->gain_x > 0.0f ? dl->gain_x : 1.0f) - fabsf(dl->ox);
+	const float my = SCOPE_SIZE_FULL / (dl->gain_y > 0.0f ? dl->gain_y : 1.0f) - fabsf(dl->oy);
+	const float was = dl->bright;
+	int n;
+	vx_frame_hold();                    /* (core 1 waits with the next one meanwhile) */
+	const struct vx_line *l = vx_frame(&n);
+
+	for (int i = 0; i < n; i++) {
+		const float lv = level(l[i].z);
+		if (lv <= 0.0f) continue;
+		dl->bright = BRIGHT * lv;
+		float x0 = (float)l[i].x0 * k, y0 = (float)l[i].y0 * k, x1 = (float)l[i].x1 * k, y1 = (float)l[i].y1 * k;
+		if (l[i].x0 == l[i].x1 && l[i].y0 == l[i].y1) {   /* a dot: the beam rested there */
+			if (fabsf(x0) < mx && fabsf(y0) < my) scope_circle(dl, x0, y0, 0.004f, 0xFF);
+			continue;
+		}
+		if (!cut(&x0, &y0, &x1, &y1, mx) || !cut(&y0, &x0, &y1, &x1, my)) continue;
+		scope_line(dl, x0, y0, x1, y1);
+	}
+	vx_frame_release();
+	dl->bright = was;
+}
+
+
+const char *vectrex_stats(void)
+{
+	static char s[160];
+	struct vx_stats st;
+
+	vx_get_stats(&st);
+	static struct vx_stats last;
+	const uint32_t cpu_us = (st.cpu_ticks - last.cpu_ticks) / 150u, alg_us = (st.alg_ticks - last.alg_ticks) / 150u, frames = st.frames - last.frames;
+	const uint64_t q = st.quiet - last.quiet, c = st.cycles - last.cycles;
+	last = st;
+	printf("vectrex: the 6809 %lu us a frame, the analog side %lu us, at rest %lu %% of the cycles\n",
+	       (unsigned long)(frames ? cpu_us / frames : 0), (unsigned long)(frames ? alg_us / frames : 0), (unsigned long)(c ? q * 100 / c : 0));
+	snprintf(s, sizeof s, "a frame takes %lu us, at most %lu, %lu of %lu over 17 ms; %lu lines a frame, at most %lu, %lu dropped; %lu bad opcodes",
+	         (unsigned long)(took.n ? took.sum / took.n : 0), (unsigned long)took.max, (unsigned long)took.over, (unsigned long)took.n,
+	         (unsigned long)(took.n ? took.lines / took.n : 0), (unsigned long)took.lines_max, (unsigned long)took.dropped,
+	         st.bad_ops);
+	memset(&took, 0, sizeof took);
+	return s;
+}

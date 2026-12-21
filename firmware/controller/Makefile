@@ -13,6 +13,8 @@
 #   make giana D64=game.d64   The Great Giana Sisters from your own disk image to the flash, for
 #                 GIANA SISTERS. D64= only the first time, or for another image
 #   make bubble D64=game.d64  Bubble Bobble, level 1, the same way, for BUBBLE BOBBLE
+#   make vectrex  the Vectrex's BIOS and cartridges from build/vectrex/ (bios.bin, carts/*) to the flash, for
+#                 VECTREX (BIOS=..., CARTS="a.bin b.vec" for others)
 #   make monitor  the Pico's serial console here; Ctrl+C stops (PORT=/dev/cu.usbmodem... to pick one)
 #   make viewer   the picture and the sound in Chrome (simulator/pico.html on localhost); Ctrl+C stops
 #   make flash CLIP=1   with @digi's test clip (474 KB of flash; kept in the build folder, CLIP=0 goes back)
@@ -65,9 +67,9 @@ sidkick:
 	. ./env.sh && { [ -f build-sidkick/build.ninja ] && [ -z "$(TUBE)$(CLIP)$(WINDOW)$(WINDOW_BRIGHT)" ] || cmake -B build-sidkick -DSID_BUS=PARALLEL $(if $(TUBE),-DTUBE=$(TUBE)) $(if $(CLIP),-DCLIP=$(CLIP)) $(if $(WINDOW),-DWINDOW=$(WINDOW)) $(if $(WINDOW_BRIGHT),-DWINDOW_BRIGHT=$(WINDOW_BRIGHT)); } && ninja -C build-sidkick
 	@$(MAKE) --no-print-directory size BIN=build-sidkick/scope_clock.bin
 
-# The firmware ends below BUBBLE BOBBLE, the lowest of what is loaded apart (BUBBLE_OFFSET in src/scenes/bubble.h)
+# The firmware ends below VECTREX's ROMs, the lowest of what is loaded apart (VECTREX_OFFSET in src/scenes/vectrex_scene.h)
 size:
-	@n=$$(stat -f %z $(BIN)); if [ $$n -gt 1634304 ]; then echo "$(BIN): $$n bytes, over the 1634304 below BUBBLE BOBBLE"; exit 1; fi; echo "$(BIN): $$n bytes of 1634304"
+	@n=$$(stat -f %z $(BIN)); if [ $$n -gt 1376256 ]; then echo "$(BIN): $$n bytes, over the 1376256 below VECTREX's ROMs"; exit 1; fi; echo "$(BIN): $$n bytes of 1376256"
 
 flash-sidkick: sidkick
 	. ./env.sh && picotool load -x build-sidkick/scope_clock.uf2 -f
@@ -117,6 +119,16 @@ bubble-state:
 bubble: bubble-state
 	. ./env.sh && picotool load $(BUBBLE) -t bin -o 0x1018F000 -f
 
+# VECTREX: the BIOS and the cartridges (your own files, not in the repo) packed into the 252 KB below
+# BUBBLE BOBBLE (VECTREX_OFFSET in src/scenes/vectrex_scene.h)
+VXDIR = ../../build/vectrex
+BIOS ?= $(VXDIR)/bios.bin
+CARTS ?= $(sort $(wildcard $(VXDIR)/carts/*))
+vectrex:
+	@[ -f "$(BIOS)" ] || { echo 'the Vectrex BIOS first: build/vectrex/bios.bin (8 KB), cartridges in build/vectrex/carts/ (or BIOS=..., CARTS=...)'; exit 1; }
+	python3 tools/vectrex_pack.py $(VXDIR)/vectrex.bin "$(BIOS)" $(CARTS)
+	. ./env.sh && picotool load $(VXDIR)/vectrex.bin -t bin -o 0x10150000 -f
+
 # Comics: converted on this Mac (simulator/tools/comic.js, macOS's text recognition, autotrace if
 # there), packed into 256 KB at 1.75 MB (COMICS_OFFSET in src/scenes/comics.h, below the tunes)
 comics:
@@ -157,4 +169,4 @@ build-host/preview: test/preview.c src/scenes/menu.c src/scenes/menu.h src/outpu
 clean:
 	rm -rf build-host build build-sidkick
 
-.PHONY: ard zdf play check build flash sidkick flash-sidkick size comics giana giana-state bubble bubble-state clip tunes random-tunes top-tunes monitor viewer preview clean
+.PHONY: ard zdf play check build flash sidkick flash-sidkick size comics giana giana-state bubble bubble-state vectrex clip tunes random-tunes top-tunes monitor viewer preview clean

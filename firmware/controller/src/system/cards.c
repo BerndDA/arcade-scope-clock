@@ -13,6 +13,7 @@
 #include "pad.h"
 #include "settings.h"
 #include "timesync.h"
+#include "vectrex_scene.h"
 
 /* The pad's screen: what the scene is and how to play it (pad.h). SID TUNES
  * and WEB RADIO send their own, with the tune or the station. */
@@ -90,6 +91,14 @@ void card_scene(enum scene s, bool attract)
 		pad_card_line('X', bubble_there() ? "Level 1 of the C64 game. You are Fizz, a tiny dragon: catch the Jellies in bubbles, then burst them." : "No game in the flash: make bubble.");
 		pad_card_line('H', "LEFT / RIGHT: run   A or UP: jump   B: blow a bubble");
 		break;
+	case SCENE_VECTREX:
+		pad_card_line('K', "GAME");
+		pad_card_line('T', "VECTREX");
+		pad_card_line('X', vectrex_there() ? "%s on the clock's own Vectrex. Another cartridge: VECTREX in the menu, left / right." : "No ROMs in the flash: make vectrex.", vectrex_cart_name());
+		pad_card_line('H', "D-PAD: the joystick   SELECT VOLUME B A: buttons 1 2 3 4");
+		pad_card_line('H', "START: next scene   MENU: the menu");
+		pad_card_send();
+		return;
 	case SCENE_TRAILER:
 		pad_card_line('K', "CINEMA");
 		pad_card_line('T', "TRAILER");

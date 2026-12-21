@@ -37,6 +37,7 @@ void console_help(void)
 	       "     COMICS: left/right the comic, fire the next page (make comics loads them)\n"
 	       "     GIANA SISTERS: arrows left/right, space jumps (make giana loads it)\n"
 	       "     BUBBLE BOBBLE: arrows left/right, space jumps and blows (make bubble loads it)\n"
+	       "     VECTREX: arrows left/right the stick, space button 4 (make vectrex loads the ROMs; the cartridge in the menu)\n"
 	       "  Pad: Start = next clock face, game, SID TUNES or COMICS; left/right, A, B or up: play;\n"
 	       "       Menu or Select: the menu (d-pad, A picks, B back)\n"
 	       "  @  the clock, then enter: @ alone shows it, @18:30[:15] or @2026-12-24 [18:30] sets it\n"
@@ -95,19 +96,19 @@ static void command(const char *s)
 	if (!strcmp(s, "wifi")) { ask(LINE_SSID, "Wi-Fi network (SSID; empty forgets it): "); return; }
 	if (!strcmp(s, "forgetpad")) { pad_forget(); return; }
 	if (!strcmp(s, "sidtest")) {
-		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_RADIO || app_scene() == SCENE_GIANA || app_scene() == SCENE_BUBBLE || app_scene() == SCENE_TRAILER) printf("sidtest: not in SID TUNES, WEB RADIO, GIANA SISTERS, BUBBLE BOBBLE or TRAILER (they have the SID)\n");
+		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_RADIO || app_scene() == SCENE_GIANA || app_scene() == SCENE_BUBBLE || app_scene() == SCENE_VECTREX || app_scene() == SCENE_TRAILER) printf("sidtest: not in SID TUNES, WEB RADIO, GIANA SISTERS, BUBBLE BOBBLE, VECTREX or TRAILER (they have the SID)\n");
 		else sidtest_command();
 		return;
 	}
 	if (!strncmp(s, "digi", 4) && (!s[4] || s[4] == ' ')) {
 		sidtest_stop();
-		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_GIANA || app_scene() == SCENE_BUBBLE || app_scene() == SCENE_TRAILER) printf("digi: not in SID TUNES, GIANA SISTERS, BUBBLE BOBBLE or TRAILER (they have the SID)\n");
+		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_GIANA || app_scene() == SCENE_BUBBLE || app_scene() == SCENE_VECTREX || app_scene() == SCENE_TRAILER) printf("digi: not in SID TUNES, GIANA SISTERS, BUBBLE BOBBLE, VECTREX or TRAILER (they have the SID)\n");
 		else digi_command(s[4] ? s + 5 : "");
 		return;
 	}
 	if (!strncmp(s, "radio", 5) && (!s[5] || s[5] == ' ')) {
 		sidtest_stop();
-		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_GIANA || app_scene() == SCENE_BUBBLE || app_scene() == SCENE_TRAILER) printf("radio: not in SID TUNES, GIANA SISTERS, BUBBLE BOBBLE or TRAILER (they have the SID)\n");
+		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_GIANA || app_scene() == SCENE_BUBBLE || app_scene() == SCENE_VECTREX || app_scene() == SCENE_TRAILER) printf("radio: not in SID TUNES, GIANA SISTERS, BUBBLE BOBBLE, VECTREX or TRAILER (they have the SID)\n");
 		else {
 			uint8_t was = settings.station;
 			radio_command(s + 5);

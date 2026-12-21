@@ -10,6 +10,13 @@ set(COMMON ${CMAKE_CURRENT_LIST_DIR}/../common)
 file(GLOB SCOPE_SRC CONFIGURE_DEPENDS ${COMMON}/scope/*.c)   # a new file there joins at the next build
 # The C64 emulator: c64.c only (it includes cpu6502.c), always -O2: the hot path
 set_source_files_properties(${COMMON}/c64/c64.c PROPERTIES COMPILE_OPTIONS "-O2")
+# The Vectrex (VECTREX): its VIA, sound chip and analog side at -O2 and from RAM (VX_RAM), the 6809 at -O2 from the
+# flash (20 KB: in RAM it was no faster), its small helpers in RAM (VX_RAM_SMALL). Section anchors: one base address
+# for all of a file's state. VX_TICKS_ADDR: the M33's cycle counter, for the statistics; VX_WAKE_SEV: core 1's wake-up
+set_source_files_properties(${COMMON}/vectrex/vectrex.c PROPERTIES COMPILE_OPTIONS "-O2;-fno-data-sections;-fsection-anchors"
+    COMPILE_DEFINITIONS "VX_RAM=__attribute__((section(\".time_critical.vectrex\")));VX_TICKS_ADDR=0xE0001004u;VX_WAKE_SEV=1")
+set_source_files_properties(${COMMON}/vectrex/e6809.c PROPERTIES COMPILE_OPTIONS "-O2;-fno-data-sections;-fsection-anchors"
+    COMPILE_DEFINITIONS "VX_RAM_SMALL=__attribute__((section(\".time_critical.vectrex\")))")
 
 # GIANA SISTERS' picture: VICE's own file, from the submodule
 set(VICE_SRC ${CMAKE_CURRENT_LIST_DIR}/../../vice/vice/src)
@@ -26,6 +33,7 @@ add_executable(scope_clock
     src/scenes/menu.c src/scenes/video.c
     src/scenes/giana.c ${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scopegame.c
     src/scenes/bubble.c ${COMMON}/bubble/bubble_game.c ${COMMON}/bubble/ember.c
+    src/scenes/vectrex_scene.c ${COMMON}/vectrex/vectrex.c ${COMMON}/vectrex/e6809.c
     ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c ${COMMON}/sound/sid_driver.c ${COMMON}/sound/digi.c ${COMMON}/sound/digi_levels.c
     ${SCOPE_SRC})
 # @digi's test clip, in the flash as it is (tools/make_clip.py makes it): 474 KB, so only with
@@ -41,7 +49,7 @@ message(STATUS "@digi's clip: ${CLIP}")
 pico_generate_pio_header(scope_clock ${CMAKE_CURRENT_LIST_DIR}/src/output/beam.pio)
 # src/: the output to the circle generator, the sound, the scenes, the system (main loop, settings,
 # Wi-Fi, the pad); each folder searched for headers, so an #include needs no folder
-target_include_directories(scope_clock PRIVATE src/output src/sound src/scenes src/system ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/bubble ${COMMON}/sound ${COMMON}/vice third_party/minimp3)
+target_include_directories(scope_clock PRIVATE src/output src/sound src/scenes src/system ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/bubble ${COMMON}/vectrex ${COMMON}/sound ${COMMON}/vice third_party/minimp3)
 # minimp3 is compiled inside radio.c; its own code isn't written for -Wextra
 set_source_files_properties(src/sound/radio.c PROPERTIES COMPILE_OPTIONS "-O2")
 # The shared picture code is float only (the RP2350's FPU has no double)

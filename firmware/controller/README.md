@@ -14,6 +14,7 @@ make tunes                          # the .sid files in tunes/ to the flash, for
 make random-tunes                   # 20 random tunes from HVSC (N=40 FROM=GAMES ...), then make tunes
 make top-tunes                      # 100 hand-picked classics (tools/top_tunes.txt), then make tunes
 make comics                         # the xkcd comics in tools/comics.txt, converted on this Mac, to the flash, for COMICS
+make vectrex                        # the Vectrex's BIOS and cartridges from build/vectrex/ to the flash, for VECTREX (below)
 make monitor                        # the serial console below in this terminal; Ctrl+C stops it
 make viewer                         # the picture and the sound on the Mac, in Chrome (below); Ctrl+C stops it
 make flash-sidkick                  # the same for a bare Pico 2 W with a SIDKick pico wired to it (below), in build-sidkick/
@@ -30,7 +31,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `t` `d` `a` | test pattern, digital clock (the start), analog clock |
 | `m` | the menu; in it the arrow keys (or `w` `s` `a` `d`) choose and change, enter or space picks, `q`, `m` or backspace close it |
 | `r` | burn-in drift off and on (stored) |
-| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS, TRAILER, BUBBLE BOBBLE |
+| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS, TRAILER, BUBBLE BOBBLE, VECTREX |
 | `v` | VIDEO: TV or a video from the Mac over Wi-Fi ([below](#video)) |
 | arrow keys left/right, space or up | play without the pad (each key holds for 150 ms; the terminal's auto-repeat keeps it held) |
 | `k` | self-check of the output, see below |
@@ -50,7 +51,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@tilt` | tilted ellipses, an atom ([below](#tilted-ellipses)): left/right WAIT off/on for the cosine filter, up/down turning or standing; again: the test pattern |
 | `@strokes` | lines lit only near their middle, against OFF and THIN ([below](#strokes-lit-only-where-the-beam-is-fastest)): left/right the window, up/down WINDOW's brightness; again: the test pattern |
 | `?` | help |
-| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS if it is loaded, TRAILER, BUBBLE BOBBLE if it is loaded) |
+| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS if it is loaded, TRAILER, BUBBLE BOBBLE, VECTREX if they are loaded) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
 | Pad **Menu** or **Select** | the menu, see below |
 
@@ -96,12 +97,14 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [menu.c](src/scenes/menu.c), [menu.h](src/scenes/menu.h) | The menu's lines and what they do; the scenes (drawn by `scope_menu_draw` in [../common/scope](../common/scope/README.md)) |
 | [giana.c](src/scenes/giana.c), [giana.h](src/scenes/giana.h) | GIANA SISTERS: the C64 game on the shared emulator, from the flash (`make giana`) |
 | [bubble.c](src/scenes/bubble.c), [bubble.h](src/scenes/bubble.h) | BUBBLE BOBBLE, level 1: the same (`make bubble`) |
+| [vectrex_scene.c](src/scenes/vectrex_scene.c), [vectrex_scene.h](src/scenes/vectrex_scene.h) | VECTREX: the shared Vectrex ([../common/vectrex](../common/vectrex/README.md)) with the ROMs from the flash (`make vectrex`), its analog side on core 1, its lines and its sound |
 | [video.c](src/scenes/video.c), [video.h](src/scenes/video.h) | VIDEO: the frames over Wi-Fi (the packet format), their buffer, start and end |
 | [comics.h](src/scenes/comics.h) | COMICS: where the pack sits in the flash |
 | **Elsewhere** | |
 | [third_party/minimp3](third_party/minimp3/README.md) | The MP3 decoder (public domain), one change: its scratch is static |
 | [tools/pack_tunes.py](tools/pack_tunes.py) | Packs `tunes/*.sid` into one block for the flash (`make tunes`) |
 | [tools/pack_comics.js](tools/pack_comics.js), [tools/comics.txt](tools/comics.txt) | Converts and packs the comics in the list (`make comics`) |
+| [tools/vectrex_pack.py](tools/vectrex_pack.py) | Packs the Vectrex's BIOS and cartridges into one block for the flash (`make vectrex`) |
 | [test/stream_test.c](test/stream_test.c), [test/vfill_test.c](test/vfill_test.c) | Host tests (`make check`) |
 | [test/preview.c](test/preview.c) | The menu's, `@cal`'s and `@strokes'` pictures on the Mac (`make preview`) |
 
@@ -226,9 +229,25 @@ Level 1 of the C64 game, the same way: the original program on the shared C64 em
 make bubble D64=Bubble_Bobble.d64   # your own disk image; D64= only the first time
 ```
 
-That writes the state of a C64 at the start of level 1 (`build/orbit-game/bubble.c64`) to the flash at `0x18F000`, the 68 KB below GIANA SISTERS ([src/scenes/bubble.h](src/scenes/bubble.h)), so the firmware must end below that (`make build` checks; now 0.87 of 1.63 MB, 1.35 with `CLIP=1`). Without it the scene says "NO GAME: MAKE BUBBLE", and Start on the pad skips it.
+That writes the state of a C64 at the start of level 1 (`build/orbit-game/bubble.c64`) to the flash at `0x18F000`, the 68 KB below GIANA SISTERS ([src/scenes/bubble.h](src/scenes/bubble.h)); below it come [VECTREX's ROMs](#vectrex). Without it the scene says "NO GAME: MAKE BUBBLE", and Start on the pad skips it.
 
 **To play:** left and right run, A or up jumps, B blows a bubble (the serial console's space does both). Catch a monster in a bubble, then burst it with a touch; three make the level. Then, or after the last life, the score shows and level 1 starts again. The menu pauses it. Left alone for a minute it plays itself, silently, until A or B. `s` on the console shows the time a frame takes: on the clock 5.7 ms on average while playing with sound (SIDKick), 11.5 ms at most, of the 20 ms there are; none of 1,348 frames over 17 ms, the SID writes at most 18 µs late and none dropped, about 210 orbits a picture, 0 late blocks. With the traced sprites (2026-12-20): 3.7 ms on average, 5.8 ms at most, none of 1,249 frames over 17 ms, 0 late blocks.
+
+## VECTREX
+
+A Vectrex on the clock: the shared emulator ([../common/vectrex](../common/vectrex/README.md), after Vectrex_EMU, GPL-3.0) runs the BIOS and a cartridge, its beam's lines go to the tube as they were drawn, and its sound goes to the SID as samples, the way the radio's does.
+
+```
+make vectrex                        # build/vectrex/bios.bin and build/vectrex/carts/*; or BIOS=... CARTS="a.bin b.vec"
+```
+
+The ROMs are your own files and aren't in the repo. [tools/vectrex_pack.py](tools/vectrex_pack.py) packs the BIOS and up to 30 cartridges, each named by the title in its own header, into the 252 KB at `0x150000`, below BUBBLE BOBBLE ([src/scenes/vectrex_scene.h](src/scenes/vectrex_scene.h)). So the firmware must end below 1.38 MB (`make build` checks; now 0.96 MB). Without the ROMs the scene is skipped by Start on the pad, and its card says "make vectrex".
+
+**To play:** VECTREX in the menu, left/right choose the cartridge (the first is the BIOS alone: Mine Storm), A starts it. The d-pad is the joystick, and SELECT, VOLUME, B and A are the buttons 1 to 4; in this scene SELECT doesn't open the menu, MENU does. On the console, left/right is the stick and space is button 4. When the clock comes to it by itself, it plays in attract mode, silent until a button is pressed. The menu pauses it.
+
+**How:** one Vectrex frame (30,000 cycles) per pass of the main loop. It borrows the C64 emulator's 64 KB for the BIOS, a cartridge of up to 32 KB (a larger one is read from the flash), the sound's ring and the lines of two frames. Core 0 runs the 6809 and the VIA ([vectrex_scene.c](src/scenes/vectrex_scene.c)). Core 1 runs the analog side between the beam's refills (`beam_core1_job` in [beam.c](src/output/beam.c)). The lines are drawn with their brightness, and the BIOS's raster text as it is. `s` on the console shows the time a frame takes on each core.
+
+**Measured** (2026-12-22, Mine Storm, Wi-Fi and the pad on): 16.8 ms a frame on core 0 on average, 19.2 ms at most, of the 20 there are. Core 1 takes about 11 ms. About 370 lines a picture (at most 511, none dropped), no beam refill late. The margin is thin ([#16](https://github.com/BerndDA/arcade-scope-clock/issues/16)). Only the BIOS has run on the clock so far, not yet any cartridge ([#15](https://github.com/BerndDA/arcade-scope-clock/issues/15)). The sound hasn't been checked by ear yet ([#17](https://github.com/BerndDA/arcade-scope-clock/issues/17)).
 
 ## SID TUNES
 

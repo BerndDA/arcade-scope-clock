@@ -6,7 +6,9 @@
  * has two DMA channels chained into a ring (A starts B, B starts A); a block
  * holds BEAM_CHUNK orbits. When both streams are done with a block, core 1
  * refills it from the display list and points its channels back at its
- * start, 1 ms before they run again. Core 1 does nothing else.
+ * start, 1 ms before they run again. Between refills core 1 may run a job of
+ * core 0's (beam_core1_job: VECTREX's analog side), in RAM, which the refill
+ * interrupts.
  *
  * With video (vfill.c) the same, with eight times the steps: the orbit
  * program at 16 MHz (the divider 9 3/8 comes out even over an orbit: 4800
@@ -205,6 +207,27 @@ static void stop_output(void)
 	                          1u << PIN_CS_POS | 1u << PIN_CS_SIZE | 1u << PIN_SCK | 1u << PIN_MOSI);
 }
 
+/* Core 0's job for core 1 (beam_core1_job), and whether core 1 is in it */
+static bool (*volatile core1_job)(void);
+static volatile bool job_busy;
+
+static bool __not_in_flash_func(run_job)(void)
+{
+	__atomic_store_n(&job_busy, true, __ATOMIC_SEQ_CST);   /* before the job is looked at: see beam_core1_job */
+	bool (*job)(void) = __atomic_load_n(&core1_job, __ATOMIC_SEQ_CST);
+	const bool worked = job && job();
+	__atomic_store_n(&job_busy, false, __ATOMIC_SEQ_CST);
+	return worked;
+}
+
+void beam_core1_job(bool (*job)(void))
+{
+	__atomic_store_n(&core1_job, job, __ATOMIC_SEQ_CST);
+	__sev();
+	if (!job)   /* core 1 out of the old one: it took it before the store, or it sees NULL */
+		while (__atomic_load_n(&job_busy, __ATOMIC_SEQ_CST)) tight_loop_contents();
+}
+
 /* Core 1 while core 0 writes the flash: in RAM, interrupts off, no flash access */
 static void __not_in_flash_func(park)(void)
 {
@@ -304,7 +327,7 @@ static void core1_main(void)
 	start_output();
 	running = true;
 	for (;;) {
-		__wfe();   /* the DMA interrupt wakes it every 1 ms, beam_pause() with an event */
+		if (!run_job()) __wfe();   /* the DMA interrupt wakes it every 1 ms, beam_pause() and the job's owner with an event */
 		if (pause_req) {
 			stop_output();
 			park();

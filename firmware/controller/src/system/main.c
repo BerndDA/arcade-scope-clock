@@ -25,6 +25,7 @@
 #include "hardware/watchdog.h"
 #include "game.h"
 #include "bubble.h"
+#include "vectrex_scene.h"
 #include "giana.h"
 #include "led.h"
 #include "menu.h"
@@ -79,7 +80,7 @@ static void save_later(void)
 }
 
 /* Scenes that need the SID for themselves or the C64's RAM: not while VICE plays (vice.h) */
-static bool needs_sid(enum scene s) { return s == SCENE_TRAILER || s == SCENE_TUNES || s == SCENE_RADIO || s == SCENE_VIDEO || s == SCENE_GIANA || s == SCENE_BUBBLE; }
+static bool needs_sid(enum scene s) { return s == SCENE_TRAILER || s == SCENE_TUNES || s == SCENE_RADIO || s == SCENE_VIDEO || s == SCENE_GIANA || s == SCENE_BUBBLE || s == SCENE_VECTREX; }
 
 /* A new scene; a game starts in attract mode (it plays itself until fire),
  * or at once when picked in the menu. The scene comes back after a restart
@@ -100,13 +101,14 @@ static void set_scene(enum scene s, bool attract)
 	if (scene == SCENE_RADIO && s != SCENE_RADIO) radio_leave();
 	if (scene == SCENE_GIANA) giana_leave();
 	if (scene == SCENE_BUBBLE) bubble_leave();
+	if (scene == SCENE_VECTREX) vectrex_leave();
 	if (scene == SCENE_TRAILER) sound_stop();
 	else if (s == SCENE_TRAILER) before_trailer = scene == SCENE_TEST || scene == SCENE_VIDEO ? SCENE_DIGITAL : scene;
 	if (scene == SCENE_TUNES && s != SCENE_TUNES) {
 		tunes_leave();
 		sound_resume();
 	}
-	if ((s == SCENE_TUNES || s == SCENE_RADIO || s == SCENE_GIANA || s == SCENE_BUBBLE || s == SCENE_TRAILER) && s != scene) sidtest_stop();   /* they take the SID */
+	if ((s == SCENE_TUNES || s == SCENE_RADIO || s == SCENE_GIANA || s == SCENE_BUBBLE || s == SCENE_VECTREX || s == SCENE_TRAILER) && s != scene) sidtest_stop();   /* they take the SID */
 	if (s == SCENE_TUNES && scene != SCENE_TUNES) {
 		digi_stop();   /* SID TUNES takes the SID */
 		sound_pause();
@@ -120,6 +122,10 @@ static void set_scene(enum scene s, bool attract)
 	if (s == SCENE_BUBBLE) {
 		digi_stop();
 		bubble_enter(attract);
+	}
+	if (s == SCENE_VECTREX) {
+		digi_stop();   /* also @radio: it has the C64's RAM */
+		vectrex_enter(attract);
 	}
 	if (s == SCENE_TRAILER) {
 		digi_stop();   /* @digi, @radio in another scene */
@@ -146,7 +152,7 @@ static void next_scene(void)
 	enum scene s = scene;
 
 	do s = s == SCENE_TEST || s + 1 == SCENE_COUNT ? SCENE_DIGITAL : (enum scene)(s + 1);
-	while ((vice_active() && needs_sid(s)) || (s == SCENE_GIANA && !giana_there()) || (s == SCENE_BUBBLE && !bubble_there()));
+	while ((vice_active() && needs_sid(s)) || (s == SCENE_GIANA && !giana_there()) || (s == SCENE_BUBBLE && !bubble_there()) || (s == SCENE_VECTREX && !vectrex_there()));
 	set_scene(s, true);
 }
 
@@ -605,7 +611,7 @@ int main(void)
 			if (repeat(&rep_r, pad.right, now)) menu_input(MENU_RIGHT);
 			if (menu_open && now - menu_t > MENU_IDLE_MS) close_menu();
 		} else {
-			if (pressed & (PAD_MENU | PAD_SELECT)) open_menu();
+			if (pressed & (PAD_MENU | (scene == SCENE_VECTREX ? 0 : PAD_SELECT))) open_menu();   /* (a Vectrex button there) */
 			else if (pressed & PAD_START) next_scene();
 			if (cal) {   /* the d-pad changes the calibration, held: repeats */
 				if (repeat(&rep_u, pad.up, now)) cal_arrow('A');
@@ -657,6 +663,7 @@ int main(void)
 		}
 		if (scene == SCENE_GIANA) giana_update(menu_open, in, wait_release ? (struct pad_state){0} : pad);
 		if (scene == SCENE_BUBBLE) bubble_update(menu_open, in, wait_release ? (struct pad_state){0} : pad);
+		if (scene == SCENE_VECTREX) vectrex_update(menu_open, in, wait_release ? (struct pad_state){0} : pad);
 		/* A tune plays on behind the menu */
 		if (scene == SCENE_TUNES) tunes_update(menu_open ? (struct scope_input){0} : in);
 		if (scene == SCENE_RADIO && radio_update(menu_open ? (struct scope_input){0} : in)) save_later();
@@ -704,6 +711,7 @@ int main(void)
 			else if (scene == SCENE_VIDEO) video_draw(dl);
 			else if (scene == SCENE_GIANA) giana_draw(dl);
 			else if (scene == SCENE_BUBBLE) bubble_draw(dl);
+			else if (scene == SCENE_VECTREX) vectrex_draw(dl);
 			else if (scene == SCENE_TRAILER) trailer_draw(dl);
 			else tunes_draw(dl, dt);
 			if (!menu_open && pad_picture_due()) pad_picture_take(dl);   /* the pad's card */
@@ -724,6 +732,7 @@ int main(void)
 				       tunes_load(), (unsigned long)sb.writes, (unsigned long)sb.late_max, (unsigned long)sb.queued_max,
 				       (unsigned long)sb.dropped);
 			}
+			if (scene == SCENE_VECTREX) printf("vectrex: %s\n", vectrex_stats());
 			if (scene == SCENE_GIANA || scene == SCENE_BUBBLE) {
 				struct sid_bus_stats sb;
 				sid_bus_get_stats(&sb, true);

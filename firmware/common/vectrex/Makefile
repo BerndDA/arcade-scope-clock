@@ -1,0 +1,39 @@
+# The Vectrex core on the Mac.
+#   make check BIOS=bios.bin [CART=game.bin] [SECONDS=60]   with the sanitizers: the BIOS (Mine Storm without
+#                        a cartridge) for SECONDS, what it draws, the sound; SVG=dir: pictures of some frames
+#   make bench BIOS=bios.bin [CART=game.bin]                   the same at -O2: the time a frame takes
+#   DIGEST=file: a hash of every frame (lines, sound, PC) into it; REF=file: compared with it, the first frame that differs
+#   LINES=file: every line into it; LREF=file: compared with it, the sound and the PC exactly, the lines within TOL (8)
+#   ASYNC=1: the analog side in a thread of its own, as on the controller's core 1
+# The ROMs aren't in the repo (build/vectrex/ is a good place for yours).
+CFLAGS = -std=c11 -Wall -Wextra -Wdouble-promotion -Werror -I.
+SRC = vectrex.c e6809.c
+BIOS ?= ../../../build/vectrex/bios.bin
+CART ?=
+SECONDS ?= 60
+SVG ?=
+DIGEST ?=
+REF ?=
+LINES ?=
+LREF ?=
+TOL ?=
+ASYNC ?=
+
+build-host/vectrex_test: test/vectrex_test.c $(SRC) vectrex.h e6809.h
+	@mkdir -p build-host
+	cc -O1 -g -fsanitize=address,undefined -fno-sanitize-recover $(CFLAGS) -o $@ test/vectrex_test.c $(SRC) -lm
+
+build-host/vectrex_bench: test/vectrex_test.c $(SRC) vectrex.h e6809.h
+	@mkdir -p build-host
+	cc -O2 $(CFLAGS) -o $@ test/vectrex_test.c $(SRC) -lm
+
+check: build-host/vectrex_test
+	SVG="$(SVG)" DIGEST="$(DIGEST)" REF="$(REF)" LINES="$(LINES)" LREF="$(LREF)" TOL="$(TOL)" ASYNC="$(ASYNC)" build-host/vectrex_test "$(BIOS)" "$(CART)" $(SECONDS)
+
+bench: build-host/vectrex_bench
+	DIGEST="$(DIGEST)" REF="$(REF)" LINES="$(LINES)" LREF="$(LREF)" TOL="$(TOL)" ASYNC="$(ASYNC)" build-host/vectrex_bench "$(BIOS)" "$(CART)" $(SECONDS)
+
+clean:
+	rm -rf build-host
+
+.PHONY: check bench clean

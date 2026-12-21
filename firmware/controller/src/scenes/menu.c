@@ -6,12 +6,13 @@
 #include "settings.h"
 #include "sid_bus.h"
 #include "timesync.h"
+#include "vectrex_scene.h"
 
 const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "analog clock",
                                               "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO", "COMICS",
-                                              "KIWI DES SCHICKSALS", "VIDEO", "GIANA SISTERS", "TRAILER", "BUBBLE BOBBLE"};
+                                              "KIWI DES SCHICKSALS", "VIDEO", "GIANA SISTERS", "TRAILER", "BUBBLE BOBBLE", "VECTREX"};
 
-enum kind { SCENE, H12, DRIFT, SCREEN, SIDCHIP, SPEAKER, WIFI, CAL, SUB };
+enum kind { SCENE, VXCART, H12, DRIFT, SCREEN, SIDCHIP, SPEAKER, WIFI, CAL, SUB };
 struct item {
 	const char *label;
 	enum kind kind;
@@ -26,6 +27,7 @@ static const struct item main_items[] = {
 	{"RING DIVER", SCENE, SCENE_RING_DIVER},
 	{"GIANA SISTERS", SCENE, SCENE_GIANA},
 	{"BUBBLE BOBBLE", SCENE, SCENE_BUBBLE},
+	{"VECTREX", VXCART, SCENE_VECTREX},   /* the value: the cartridge */
 	{"KIWI DES SCHICKSALS", SCENE, SCENE_KIWI},
 	{"SID TUNES", SCENE, SCENE_TUNES},
 	{"WEB RADIO", SCENE, SCENE_RADIO},
@@ -98,9 +100,11 @@ enum menu_action menu_key(enum menu_key k)
 	switch (k) {
 	case MENU_UP: page->sel = (page->sel + page->n - 1) % page->n; return MENU_NONE;
 	case MENU_DOWN: page->sel = (page->sel + 1) % page->n; return MENU_NONE;
-	case MENU_LEFT: case MENU_RIGHT: return change(it->kind, k == MENU_RIGHT ? 1 : -1) ? MENU_SETTING : MENU_NONE;
+	case MENU_LEFT: case MENU_RIGHT:
+		if (it->kind == VXCART) { vectrex_cart_step(k == MENU_RIGHT ? 1 : -1); return MENU_NONE; }   /* (not stored) */
+		return change(it->kind, k == MENU_RIGHT ? 1 : -1) ? MENU_SETTING : MENU_NONE;
 	case MENU_OK:
-		if (it->kind == SCENE) { picked = it->scene; return MENU_SCENE; }
+		if (it->kind == SCENE || it->kind == VXCART) { picked = it->scene; return MENU_SCENE; }
 		if (it->kind == CAL) return MENU_CAL;
 		if (it->kind == SUB) {
 			page = &pages[1];
@@ -122,13 +126,14 @@ enum scene menu_scene(void) { return picked; }
 
 int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
 {
-	static char val[N_MAIN > N_SETTINGS ? N_MAIN : N_SETTINGS][16];
+	static char val[N_MAIN > N_SETTINGS ? N_MAIN : N_SETTINGS][24];
 
 	for (int i = 0; i < page->n; i++) {
 		char *v = val[i];
 		bool edit = true;
 
 		switch (page->items[i].kind) {
+		case VXCART: snprintf(v, 24, "%s", vectrex_cart_name()); break;
 		case H12: snprintf(v, 16, "%s", settings.h12 ? "ON" : "OFF"); break;
 		case DRIFT: snprintf(v, 16, "%s", settings.drift ? "ON" : "OFF"); break;
 		case SCREEN: snprintf(v, 16, "%s", settings.round ? "TUBE" : "SCOPE"); break;

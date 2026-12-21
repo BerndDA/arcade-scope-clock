@@ -36,6 +36,11 @@ void beam_frame_publish(struct scope_dl *dl);
 void beam_pause(void);
 void beam_resume(void);
 
+/* A job for core 1 between its refills (which interrupt it): called again and again while it returns true,
+ * after an event (__sev()) or the next refill when it returns false. In RAM, no flash. NULL: none, and
+ * core 1 is out of the last one when this returns */
+void beam_core1_job(bool (*job)(void));
+
 /* Core 0: video instead of the lists (vfill.h). From the start on until the stop the lists'
  * memory belongs to the caller (its size in *size), and beam_frame_begin() may not be called.
  * Both wait until core 1 has changed over (a few ms, the beam dark) */
