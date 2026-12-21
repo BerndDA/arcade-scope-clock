@@ -13,8 +13,12 @@ regulated; if not, HT sinks until both are equal, and nothing regulates it any m
 The boost: HT is held at a voltage and the current into it averaged over whole cycles.
 - On / off times over Ct: TI's data sheet (SLLS636N), figure 1, read by eye, +-10 %. At a
   small Ct they are longer than Ct x 0.5 V / 35 uA, because of the comparator's delay.
-- The current limit: the on-time ends when L1's current reaches Vsense / RSC (300 mV typical,
-  250-350 mV), without the delay that lets it go a little higher in reality.
+- The current limit: the on-time ends TDEL after L1's current crosses Vsense / RSC (300 mV typical,
+  250-350 mV); Q2's own turn-off comes on top. The data sheet gives no delay. Figure 1's
+  shortest on-time, ~2.3 us at 10 pF, is taken as the most it can be. The power cases have no
+  delay (the least power), the PEAK cases the full 2.3 us.
+- L1 saturates: its inductance is 30 % down at ISAT, which is how its maker defines the 1.19 A.
+  The curve beyond that is assumed (it goes on falling smoothly), and so is ISAT -20 % when hot.
 - Q2 with its switching losses: a VDMOS with the data sheet's on-resistance (times THOT for a warm
   chip), gate charge and output charge (--check-fet compares them). Its drive as on the board:
   the MC34063's follower (~1.5 V below VSENSE, only pulls up, TFALL to turn off: not in the data
@@ -30,7 +34,10 @@ The load: design.py's values. The current sinks draw a constant current; everyth
 with HT squared. The pumps only move charge, so their loads count with the voltage across them.
 HT's set point: 1.25 V x (1 + 2M / 10k) = 251 V; at most 264 V (1.29 V over temperature, 1 %
 resistors). A higher set point takes more power, so the bad case has it too, and the sinks
-5 % high (+12 V 4 % high, a warm Vbe).
+5 % high (+12 V 4 % high, a warm Vbe). RSC is 2 % off in the bad cases (1 %, and its drift).
+
+The PEAK cases combine what raises L1's current and only show the peak. Normal running reaches it
+too: the MC34063 regulates by leaving cycles out, not by shortening them.
 """
 import argparse
 import math
@@ -62,7 +69,7 @@ def num(s):
     return float(s[:-1]) * SUFFIX[s[-1]] if s[-1] in SUFFIX else float(s)
 
 
-P = dict(CT=820e-12, THOT=1.5, RSC=0.82 / 3, L=220e-6, DCR=0.756, VIN=14.8, CSW=40e-12, TFALL=0.2e-6, R9=2.2e3, R10=0.0)
+P = dict(CT=820e-12, THOT=1.5, RSC=0.91 / 3, L=220e-6, ISAT=1.19, DCR=0.756, VIN=14.8, CSW=40e-12, TFALL=0.2e-6, R9=2.2e3, R10=0.0)
 for kv in A.set:
     k, v = kv.split("=")
     if k not in P:
@@ -117,7 +124,11 @@ def fet(r):
 NET = """HT boost
 {FET}Vin vin 0 {VIN}
 Rsc vin s {RSC}
-L1 s a {L}
+* L1 from its flux (v(phi), uVs): the differential inductance is 30 % down at ISAT
+Bphi 0 phi I=v(s,a)
+Cphi phi 0 1u
+Rphi phi 0 1G
+BL1 s a I=v(phi)/{LU}*(1+0.1455*(abs(v(phi))/({LU}*{ISAT}))^3)
 Rdcr a sw {DCR}
 Rcore s sw 15k
 * the MC34063's follower: pulls SWE up to ~1.5 V below VSENSE, never down
@@ -150,13 +161,15 @@ meas tran pfet avg pq from={FROM}u to={STOP}u
 meas tran vg max v(gate) from={FROM}u to={STOP}u
 let veb = v(swe)-v(gate)
 meas tran vr max veb from={FROM}u to={STOP}u
+let il = -i(Vin)
+meas tran tlim when il={LIM} rise=1 td={FROM}u
 quit
 .endc
 .end
 """
 
 
-def ngspice(net, names):
+def ngspice(net, names, maybe=()):
     with tempfile.TemporaryDirectory() as d:
         f = os.path.join(d, "boost.cir")
         with open(f, "w") as fh:
@@ -168,29 +181,39 @@ def ngspice(net, names):
         if not m:
             raise SystemExit(f"ngspice gave no {n}:\n{r.stdout}\n{r.stderr}")
         vals.append(float(m.group(1)))
+    for n in maybe:
+        m = re.search(rf"^{n}\s*=\s*([-+.\deE]+)", r.stdout, re.M)
+        vals.append(float(m.group(1)) if m else None)
     return vals
 
 
-def spice(c, ton, toff):
-    """(W into HT, peak A, Q1's reverse V(EB), Q2's W, gate V, netlist) over cycles 5-14."""
+def spice(c, ton, toff, lim):
+    """(W into HT, peak A, Q1's reverse V(EB), Q2's W, gate V, netlist, when
+    L1's current reaches lim, us into the cycle, or None) over cycles 5-14."""
     t = round(ton + toff, 3)
     drive = f"R10 swe gate {c['R10']}" if c["R10"] else "D20 swe gate d4148"
-    net = NET.format(**dict(c, DRIVE=drive, FET=fet(c["R"]), TON=round(ton, 3), T=t, FROM=round(4 * t, 3), STOP=round(14 * t, 3)))
-    io, ip, ii, pq, vg, vr = ngspice(net, ("io", "ip", "ii", "pfet", "vg", "vr"))
-    return io * c["HT"], -ip, vr, pq, vg, net
+    net = NET.format(**dict(c, DRIVE=drive, FET=fet(c["R"]), TON=round(ton, 3), T=t, FROM=round(4 * t, 3), STOP=round(14 * t, 3), LIM=lim, LU=round(c["L"] * 1e6, 2)))
+    io, ip, ii, pq, vg, vr, tl = ngspice(net, ("io", "ip", "ii", "pfet", "vg", "vr"), ("tlim",))
+    tl = None if tl is None else (tl * 1e6) % t
+    return io * c["HT"], -ip, vr, pq, vg, net, tl
 
 
 def point(c, dt):
-    """With the current limit ending the on-time."""
+    """The current limit ends the on-time TDEL after L1's current reaches it (Q2's own turn-off
+    time comes on top, in the simulation)."""
     ton, toff = c["TON"], c["TOFF"] + dt
     lim = c["VSENSE"] / c["RSC"]
-    w = spice(c, ton, toff)
-    for _ in range(4):
-        if w[1] <= lim * 1.01:
+    w = spice(c, ton, toff, lim)
+    for _ in range(3):
+        if w[6] is None:                           # the limit isn't reached: the oscillator ends it
             break
-        ton *= lim / w[1]
-        w = spice(c, ton, toff)
-    return w + (ton,)
+        new = min(c["TON"], w[6] + c["TDEL"])
+        done = abs(new - ton) < 0.05
+        ton = new
+        if done:
+            break
+        w = spice(c, ton, toff, lim)
+    return w[:6] + (ton,)
 
 
 if A.check_fet:
@@ -220,9 +243,12 @@ quit
     raise SystemExit
 
 ton0, toff0 = times(P["CT"])
-BASE = dict(VIN=P["VIN"], RSC=P["RSC"], L=P["L"], DCR=P["DCR"], CSW=P["CSW"], TFALL=P["TFALL"], R9=P["R9"], R10=P["R10"], HT=HT,
-            R=FET["RON"] * P["THOT"], TON=ton0, TOFF=toff0, VSENSE=0.300)
-BAD = dict(R=FET["RONMAX"] * P["THOT"], TON=ton0 * 0.9, L=P["L"] * 1.2, VSENSE=0.250, VIN=14.05, TFALL=0.5e-6)
+BASE = dict(VIN=P["VIN"], RSC=P["RSC"], L=P["L"], ISAT=P["ISAT"], DCR=P["DCR"], CSW=P["CSW"], TFALL=P["TFALL"], R9=P["R9"], R10=P["R10"], HT=HT,
+            R=FET["RON"] * P["THOT"], TON=ton0, TOFF=toff0, VSENSE=0.300, TDEL=0.0)
+BAD = dict(RSC=P["RSC"] * 1.02, R=FET["RONMAX"] * P["THOT"], TON=ton0 * 0.9, L=P["L"] * 1.2, VSENSE=0.250, VIN=14.05, TFALL=0.5e-6)
+DELAY = 2.3                                             # us, the current limit's, at most
+PEAK = dict(VSENSE=0.350, TDEL=DELAY)
+WORST = dict(PEAK, RSC=P["RSC"] * 0.98, L=P["L"] * 0.8, TON=ton0 * 1.1, VIN=15.7, R=FET["RON"])
 CASES = [("typical, Q2 warm", {}, 1),                 # name, changes, the sinks' current
          ("Q2 the worst, warm", dict(R=BAD["R"]), 1),
          ("slow turn-off, 0.5 us", dict(TFALL=0.5e-6), 1),
@@ -236,8 +262,14 @@ CASES = [("typical, Q2 warm", {}, 1),                 # name, changes, the sinks
          ("HT set at most, 264 V", dict(HT=HT_MAX), 1),
          ("HT 264 V, sinks +5 %", dict(HT=HT_MAX), 1.05),
          ("HT 264 V, sinks, limit 250 mV", dict(HT=HT_MAX, VSENSE=0.250), 1.05),
+         ("L1 hot, Isat -20 %", dict(ISAT=P["ISAT"] * 0.8), 1),
          ("all the bad way, HT 251 V", BAD, 1),
-         ("all the bad way, HT 264 V", dict(BAD, HT=HT_MAX), 1.05)]
+         ("all the bad way, HT 264 V", dict(BAD, HT=HT_MAX), 1.05),
+         ("PEAK: typical, limit's delay", dict(TDEL=DELAY), 1),
+         ("PEAK: 350 mV", dict(PEAK), 1),
+         ("PEAK: 350 mV, L1 -20 %", dict(PEAK, L=P["L"] * 0.8), 1),
+         ("PEAK: and on-time, Rsc, 15.75 V", WORST, 1),
+         ("PEAK: and L1 hot, Isat -20 %", dict(WORST, ISAT=P["ISAT"] * 0.8), 1)]
 SAG_V = (150, 170, 190, 210, 230, 250, 264)
 SAG = [("", dict(over, HT=float(v)), 1) for over in ({}, BAD) for v in SAG_V]
 DT = (-0.4, -0.2, 0.0, 0.2, 0.4)
@@ -255,6 +287,9 @@ print(f"{A.fet}, Ct {P['CT'] * 1e12:.0f} pF: on {ton0:.1f} us, off {toff0:.1f} u
 print(f"{'':32s}{'W, lowest / mean':>17s}{'takes':>8s}{'margin':>9s}{'peak':>8s}{'on':>9s}{'Q2':>8s}")
 for (name, over, sinks), q in zip(CASES, rows):
     lo, mean, need = min(x[0] for x in q), sum(x[0] for x in q) / len(q), load(over.get("HT", HT), sinks)
+    if name.startswith("PEAK"):
+        print(f"{name:32s}{'':34s}{max(x[1] for x in q):6.2f} A{q[2][6]:6.1f} us{max(x[3] for x in q):6.2f} W")
+        continue
     print(f"{name:32s}{lo:9.2f} /{mean:5.2f} {need:7.2f} W{(lo / need - 1) * 100:+6.0f} %{max(x[1] for x in q):6.2f} A"
           f"{q[2][6]:6.1f} us{max(x[3] for x in q):6.2f} W" + ("" if lo > need else "   too little"))
 print()

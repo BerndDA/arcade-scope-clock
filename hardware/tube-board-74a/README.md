@@ -96,20 +96,33 @@ So, after every jump, each letter and shape would begin with a hook. With 8 pF w
 [tools/boost_spice.py](tools/boost_spice.py) compares the most power the MC34063 boost can deliver, with Q2's switching losses, with the ~3.7 W the board takes from HT (4.1 W with HT set at its highest, 264 V, and the current sinks 5 % high). The first version had two faults:
 
 - **Q2 didn't switch off.** The MC34063's output only pulls the gate up, so Q1 has to switch Q2 off. With 22 Ω between Q1's base and emitter, the 13 mA through R9 gave only 0.3 V there, and Q1 needs 0.65 V. Q2 stayed half on for over 1 µs in every cycle and turned most of the power into heat. Now a diode, D20 (1N4148WT), sits in place of the 22 Ω, and R9 is 2.2k (1k would take ~0.14 W, too much for an 0603).
-- **Too little power,** even with a clean switch-off. Now C7 is 820 pF, Q2 an STD7N60M2 (0.86 Ω), and R6–R8 are 0.82 Ω.
+- **Too little power,** even with a clean switch-off. Now C7 is 820 pF, Q2 an STD7N60M2 (0.86 Ω), and R6–R8 are 0.91 Ω (Rsc 0.30 Ω).
 
 | | Power, lowest | Margin |
 | --- | --- | --- |
-| Typical | 6.1 W | +66 % |
-| Current limit at its lowest (250 mV) | 4.9 W | +33 % |
-| HT set at 264 V, sinks 5 % high | 6.1 W | +49 % |
-| The same, current limit at its lowest | 4.9 W | +20 % |
-| Every tolerance the bad way, HT 251 V | 4.3 W | +16 % |
-| Every tolerance the bad way, HT 264 V | 4.2 W | +3 % |
+| Typical | 5.2 W | +41 % |
+| Current limit at its lowest (250 mV) | 4.2 W | +14 % |
+| HT set at 264 V, sinks 5 % high | 5.2 W | +27 % |
+| The same, current limit at its lowest | 4.2 W | +3 % |
+| Every tolerance the bad way, HT 251 V | 4.1 W | +12 % |
+| Every tolerance the bad way, HT 264 V | 4.1 W | 0 % |
 
-L1 peaks at 1.1 A, 1.19 A with the current limit at its highest: just at its rated saturation current. Q2 takes ~0.5 W. No track moved.
+The last case just meets the load. If it fell short, HT would settle a little below 264 V, still above the 251 V it is meant to be.
 
-This is a model: the MC34063's on and off times are read from TI's data sheet, and how fast its output lets go is assumed (0.2–0.5 µs). **To measure at the first power-on,** before the tube is connected: HT steady at 251 V with the deflection running, Q2's gate falling in well under 0.5 µs, Q2 only warm.
+**L1's peak current** goes above its 1.19 A rating with the tolerances the bad way. The current limit acts late, by a time the data sheet doesn't give; TI's shortest on-time, 2.3 µs, is taken as the most it can be:
+
+| | L1 peak |
+| --- | --- |
+| Typical, no delay | 1.0 A |
+| Typical, 2.3 µs delay | 1.2 A |
+| Limit at its highest (350 mV), with the delay | 1.35 A |
+| And L1 20 % low | 1.4 A |
+| And on-time 10 % long, Rsc 2 % low, 15.75 V in | 1.5 A |
+| And L1 hot (saturation current 20 % lower, assumed) | 1.55 A |
+
+The 1.19 A is where L1's inductance is 30 % down, not a cliff, and the oscillator ends every on-time, so the current can't run away; Q2 takes 5 A. How L1 behaves beyond 1.19 A is assumed, though: with a much sharper knee the hot case reaches ~2 A. A larger Rsc would lower the peak but leave too little power; a smaller one (0.82 Ω each) puts the typical peak with the delay at 1.3 A. R6–R8 are Yageo's ±200 ppm/°C type, because UNI-ROYAL's drifts up to 800 ppm/°C. Q2 takes 0.4 W, up to ~0.7 W.
+
+This is a model: the MC34063's on and off times are read from TI's data sheet, and how fast its output lets go is assumed (0.2–0.5 µs). **To measure at the first power-on,** before the tube is connected: HT steady at 251 V with the deflection running, Q2's gate falling in well under 0.5 µs, L1's current (the voltage across R6–R8 ÷ 0.30 Ω) at ~1.0–1.2 A with a straight ramp that doesn't bend up at its end, Q2 and L1 only warm.
 
 ## The tube's limits
 

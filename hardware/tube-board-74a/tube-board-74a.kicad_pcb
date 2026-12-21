@@ -15491,7 +15491,7 @@
 				)
 			)
 		)
-		(property "Value" "0.82R"
+		(property "Value" "0.91R"
 			(at 0 1.83 90)
 			(layer "F.Fab")
 			(uuid "a3ec3dd2-701f-4c30-8d50-772856ac6b1e")
@@ -15536,7 +15536,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C30568"
+		(property "LCSC" "C136987"
 			(at 0 0 90)
 			(layer "F.SilkS")
 			(hide yes)
@@ -15548,7 +15548,7 @@
 				)
 			)
 		)
-		(property "MPN" "1206W4F820LT5E"
+		(property "MPN" "RL1206FR-7W0R91L"
 			(at 0 0 90)
 			(layer "F.SilkS")
 			(hide yes)
@@ -31132,7 +31132,7 @@
 				)
 			)
 		)
-		(property "Value" "0.82R"
+		(property "Value" "0.91R"
 			(at 0 1.83 90)
 			(layer "F.Fab")
 			(uuid "fcc14dd2-a8fb-407f-9302-e5d18ad123d5")
@@ -31177,7 +31177,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C30568"
+		(property "LCSC" "C136987"
 			(at 0 0 90)
 			(layer "F.SilkS")
 			(hide yes)
@@ -31189,7 +31189,7 @@
 				)
 			)
 		)
-		(property "MPN" "1206W4F820LT5E"
+		(property "MPN" "RL1206FR-7W0R91L"
 			(at 0 0 90)
 			(layer "F.SilkS")
 			(hide yes)
@@ -34271,7 +34271,7 @@
 				)
 			)
 		)
-		(property "Value" "0.82R"
+		(property "Value" "0.91R"
 			(at 0 1.83 90)
 			(layer "F.Fab")
 			(uuid "3d41fdb5-2111-49e4-9593-9af0265fbc03")
@@ -34316,7 +34316,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C30568"
+		(property "LCSC" "C136987"
 			(at 0 0 90)
 			(layer "F.SilkS")
 			(hide yes)
@@ -34328,7 +34328,7 @@
 				)
 			)
 		)
-		(property "MPN" "1206W4F820LT5E"
+		(property "MPN" "RL1206FR-7W0R91L"
 			(at 0 0 90)
 			(layer "F.SilkS")
 			(hide yes)

@@ -55,7 +55,7 @@ Vz > dN - dP.
   reach 2 only if the negative side fell ~120 V further short than the positive side.
 - D15 or D16 open: a2 = HT through 3M, ratio ~1.2.
 Start, switch-off and hot restart: tools/hv_sim.py (the HV network as a transient model:
-pumps, zeners, bleeders, loads; the boost a 6 W source, ideal diodes; no beam current).
+pumps, zeners, bleeders, loads; the boost a 5.2 W source, ideal diodes; no beam current).
 - Start: a2 is the slowest rail (400k x 100 nF = 40 ms), so the ratio climbs to its final
   value from below. The heater is cold for the first seconds: no beam.
 - Switch-off: the boost stops, and within milliseconds so does the deflection's 12 mA load
@@ -93,13 +93,17 @@ other pole switches the power board's J3). The CH224D stays on VPD, so the charg
 its 15 V while the board is off; D2 shows VIN15.
 
 HT, +251 V (deflection amplifiers), MC34063 boost with an external 600 V MOSFET (the Clock II
-low-cost supply's approach): VSENSE = VIN15 through Rsc = 3 x 0.82R (Ipk limit ~1.1 A) feeds the
+low-cost supply's approach): VSENSE = VIN15 through Rsc = 3 x 0.91R (Ipk limit ~1 A) feeds the
 inductor and the chip's switch collector, so the current limit sees the inductor current.
 SwE drives the gate through D20, 2.2k pull-down, MMBT3906 for fast turn-off.
 - L 220 uH, Ct 820 pF (~45 kHz, on-time up to ~19 us), Q2 an STD7N60M2 (0.86 ohm). Discontinuous
-  mode: per cycle 1/2 L Ipk^2, Ipk ~1.1 A, where the current limit ends the on-time (L1
-  saturates at 1.19 A). ~6 W for the ~3.7 W load with the switching losses, and still enough
-  (+3 %) with every tolerance the bad way and HT set at its highest, 264 V (tools/boost_spice.py).
+  mode: per cycle 1/2 L Ipk^2, Ipk ~1 A, where the current limit ends the on-time. ~5.2 W for
+  the ~3.7 W load with the switching losses, and just enough with every tolerance the bad way
+  and HT set at its highest, 264 V (tools/boost_spice.py).
+- L1's peak: 1.0-1.2 A typical, depending on the limit's delay (not in the data sheet), ~1.5 A
+  with every tolerance the bad way. L1's 1.19 A is where its inductance is 30 % down, not a
+  cliff; Q2 takes 5 A. A larger Rsc would lower the peak but leave too little power, a smaller
+  one puts the typical peak above 1.19 A. Rsc's parts have +-200 ppm/C (the UNI-ROYAL ones 800).
 - Gate drive: the MC34063's output only pulls up, so Q1 has to switch Q2 off. D20 (SwE to gate)
   charges the gate; when SwE lets go, R9 pulls Q1's base down and Q1 empties the gate. Not a small
   resistor in D20's place (22R at first): R9's current through it stays below Q1's 0.65 V, Q1
@@ -118,7 +122,7 @@ caps are stacked (N1-GND, N2-N1, N3-N2), so each sees ~255 V.
   with it on, plus the grid's charge at each edge (see Blanking), so the zener keeps its
   current and the rail holds. (The DG7-32 board's 1M feed gives 150 uA against its 50k
   pull-down's 2.4 mA: there G_NEG rises to ~15 V below K whenever the beam is on.) Cost:
-  ~0.6 mA more from N3, ~0.2 W more from HT (~3.7 W of the boost's ~6 W).
+  ~0.6 mA more from N3, ~0.2 W more from HT (~3.7 W of the boost's ~5.2 W).
 - Focus g3: divider GND - 2 x 1M - 1M trimmer - K: 0 to ~160 V above the cathode
   (needed: 62-135 V).
 Positive pumps for a2, from the same switch node, stacked on HT: stage n has a pump cap from
@@ -367,8 +371,8 @@ part("U3", "Regulator_Switching:MC34063AD", "MC34063", FP_SOIC8, 62, 20, {
     "1": "VSENSE", "2": "SWE", "3": "TC", "4": "GND", "5": "FB_HT", "6": "VIN15", "7": "VSENSE",
     "8": "DRVC"})
 R("R5", "150R", 52, 12, "DRVC", "VSENSE")
-for i in range(3):                                          # Rsc = 0.27 R: Ipk limit ~1.1 A
-    R(f"R{6 + i}", "0.82R", 52 + 4 * i, 30, "VIN15", "VSENSE", fp=FP_R1206)
+for i in range(3):                                          # Rsc = 0.30 R: Ipk limit ~1 A
+    R(f"R{6 + i}", "0.91R", 52 + 4 * i, 30, "VIN15", "VSENSE", fp=FP_R1206)
 C("C7", "820pF", 58, 34, "TC")                             # ~45 kHz
 C("C8", "100nF", 66, 34, "VIN15")
 C("C9", "10uF 50V", 70, 34, "VIN15", fp=FP_C1206)
@@ -580,7 +584,7 @@ JLC = {
     ('2.7k', FP_R0603): ('C13167', '0603WAF2701T5E'),
     ('100R', FP_R0603): ('C22775', '0603WAF1000T5E'),
     ('3.9k', FP_R0603): ('C23018', '0603WAF3901T5E'),
-    ('0.82R', FP_R1206): ('C30568', '1206W4F820LT5E'),
+    ('0.91R', FP_R1206): ('C136987', 'RL1206FR-7W0R91L'),
     ('1M', FP_R1206): ('C17927', '1206W4F1004T5E'),
     ('100k', FP_R1206): ('C17900', '1206W4F1003T5E'),
     ('4.7k', FP_R1206): ('C17936', '1206W4F4701T5E'),
