@@ -3,7 +3,7 @@ pin -> net map and its place on the A3 sheet. hardware/tools/gen_schematic.py tu
 tube-board-74a.kicad_sch.
 
 Version 2 of hardware/tube-board-74a-old/: the same board with another HT boost, a UCC28C53
-peak-current controller in place of the MC34063, a 100 uH L1 and US1M pump diodes (see "HT").
+peak-current controller in place of the MC34063, a 120 uH L1 and US1M pump diodes (see "HT").
 Everything else is that board's, and so are its simulations of the deflection (xy_spice.py)
 and the grid driver (blank_spice.py).
 
@@ -102,15 +102,16 @@ frequency) and an external 600 V MOSFET. The MC34063 it replaces spreads too muc
 limit 250-350 mV, its oscillator 24-42 kHz, and no part around it can narrow that. The UCC28C53:
 limit 0.9-1.1 V, oscillator +-5 % (at 25 C) plus RT and CT, an output that pulls the gate both ways.
 Runs from VIN15 directly (30 V max; the UCC28C43 has the same pins, but only 20 V max).
-- R10 18k, C7 1 nF (C0G): ~96 kHz. L1 100 uH (saturates at 1.66 A). Discontinuous mode in
-  regulation, ~1.0-1.1 A peak.
-- Current limit: R6-R8, 3 x 2.2R from Q2's source to GND: 1.36 A, 1.62 A with every tolerance the
-  bad way, below L1's 1.66 A.
+- R10 18k, C7 1 nF (C0G): ~96 kHz. L1 120 uH: Wuerth 7687480121, 400 V operating
+  voltage (it sees ~240 V), 2.7 A at 10 % less inductance, hand-fitted. Discontinuous mode in
+  regulation, ~1.0 A peak.
+- Current limit: R6-R8, 3 x 2.2R from Q2's source to GND: 1.36 A, 1.58 A with every tolerance the
+  bad way, far below L1's 2.7 A.
 - The sense resistor carries the pumps' charging pulses too, when Q2 turns on: R96 + C71 (220 ns)
   hide them from the current sense.
 - Gate: R5 22R, both ways; R9 keeps Q2 off while U3 has no supply.
 - Loop: R97 + C73, C74 between COMP and FB. A large R97, so COMP leaves its upper end fast when HT
-  arrives: overshoot to ~258 V, below the PZTA42s' 300 V.
+  arrives: at most ~259 V (start-up without load; load steps 255 V), below the PZTA42s' 300 V.
 - Pump diodes US1M (75 ns), not RS1M (500 ns): the slow ones pull so much charge back in every
   cycle that the pumps can take all of the boost's power (tools/boost_spice.py).
 - Vout = 2.5 V x (1 + 2M / 20k) = 252 V, at most 264 V. 2 x 1M in 1206 (200 V each).
@@ -177,8 +178,9 @@ SIP pins 1 / 2 | 4 / 6, hand-fitted) makes V9K.
     the edge; arcs come on ~0.15 us late at every brightness, a 1-octant arc gets 91-98 %
     of its light, 0.25 us pulses 68-85 %.
   - The grid's own charge: each off edge moves g1's ~20 pF (tube and wire) and DRV through
-    ~115 V into the rail, ~3 nC, as before. About 200,000 on/off pairs per second (6 per
-    orbit on average) fit in its ~0.6 mA; a picture with many more (VIDEO) lets the rail sag.
+    ~115 V into the rail; with the driver's own pulses ~4.6 nC per on/off pair. About 100,000
+    pairs per second (3 per orbit on average) fit in the feed; more lets the rail sag: ~92 V
+    with 6 per orbit (tools/boost_spice.py --step), a picture with many more (VIDEO) further.
 
 Brightness: the controller sets it over I2C, one level for the whole picture (the per-shape
 brightness stays in the firmware). It sets REF, the clamp's base, a DC level with C43 100 nF
@@ -269,7 +271,7 @@ FP_SOT89 = "Package_TO_SOT_SMD:SOT-89-3"
 FP_SOT223 = "Package_TO_SOT_SMD:SOT-223-3_TabPin2"
 FP_DPAK = "Package_TO_SOT_SMD:TO-252-2"
 FP_TSOT6 = "Package_TO_SOT_SMD:TSOT-23-6"
-FP_L220 = "Inductor_SMD:L_10.4x10.4_H4.8"
+FP_L1 = "ScopeClock:L_Radial_D10.5mm_P5.00mm_Wuerth_WE-TI-HV_1014"
 FP_L15 = "Inductor_SMD:L_APV_ANR4020"
 FP_C1KV = "Capacitor_THT:C_Disc_D7.5mm_W5.0mm_P5.00mm"
 FP_CP400 = "Capacitor_THT:CP_Radial_D8.0mm_P3.50mm"
@@ -380,7 +382,9 @@ C("C9", "10uF 50V", 70, 34, "VIN15", fp=FP_C1206)
 R("R97", "510k", 48, 12, "COMP", "COMP_Z")                 # loop: type 2
 C("C73", "10nF", 52, 12, "COMP_Z", "FB_HT")
 C("C74", "220pF", 56, 12, "COMP", "FB_HT")
-L("L1", "100uH", 76, 12, "VIN15", "SW_HT", fp=FP_L220)
+L("L1", "120uH 400V", 76, 12, "VIN15", "SW_HT", fp=FP_L1)
+# a hole for the wire of a shield over L1, if it needs one (and a scope's ground clip)
+TP("TP5", "GND", 86, 12, fp="TestPoint:TestPoint_THTPad_D2.5mm_Drill1.2mm", value="GND / shield")
 R("R5", "22R", 70, 20, "OUT", "GATE")
 R("R9", "10k", 74, 24, "GATE", "GND")
 for i in range(3):                                          # 0.73 R: Ipk limit 1.36 A +-10 %
@@ -617,7 +621,7 @@ BY_REF = {
     'U2': ('C69601', 'L78L12ACUTR'),
     'U3': ('C20346032', 'UCC28C53DR'),
     'Q2': ('C222089', 'STD7N60M2'),   # 2,398 at LCSC on 2026-12-22
-    'L1': ('C10144', 'SMDRH104R-101MT'),
+    'L1': ('', 'Würth 7687480121, WE-TI HV, 120 uH 2.7 A 400 V radial (DigiKey 732-7687480121-ND)'),
     'D3': ('C412437', 'US1M'),
     'D10': ('C362293', 'BZD27C120P'),
     'D15': ('C2993048', 'BZT52C62'),

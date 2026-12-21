@@ -1,8 +1,8 @@
 """The HT boost (UCC28C53, Q2, L1) with the pump stages in ngspice: power, L1's peak, start-up.
 
-    <venv>/bin/python hardware/tube-board-74a/tools/boost_spice.py [--start] [--set RT=20e3 RS=0.667 ...]
+    <venv>/bin/python hardware/tube-board-74a/tools/boost_spice.py [--start | --step] [--set RT=20e3 RS=0.667 ...]
 
-Needs ngspice (brew install ngspice) and numpy. About half a minute; --start about a minute.
+Needs ngspice (brew install ngspice) and numpy. About half a minute; --start and --step a minute or two.
 The values are design.py's.
 
 1. Without pumps, HT held: the most power the boost can deliver at its current limit, and L1's
@@ -12,7 +12,10 @@ The values are design.py's.
    power left over once the pumps have settled is the real margin. (Smaller pump caps, 33 nF,
    to settle sooner: 100 nF gave the same.) The pump diodes' reverse recovery counts here: a
    transit time of 180 ns stands for 75 ns recovery (US1M), 1.2 us for 500 ns (RS1M).
+   The grid driver's current into G_NEG (blank_spice.py, at 120 V): 0.11 mA dark, 0.25 mA with
+   the beam on, 0.94 mA with 6 on/off pairs in every orbit; it falls as the rail sags.
 3. --start: from 0 V with the loop closed; then without the deflection's sinks (light load).
+4. --step: from regulation, the sinks and the beam (or only the beam) off and on again.
 
 UCC28C53 (SLUSER8C): a latch set by the clock, reset by the current sense (35-70 ns) or the
 maximum duty; the threshold (COMP - 1.15 V) / 3, at most 1 V +-10 %; error amplifier 1.5 MHz;
@@ -29,12 +32,14 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-P = dict(RT=18e3, CT=1e-9, RS=2.2 / 3, L=100e-6, ISAT=1.66, DCR=0.304, VIN=14.8, CSW=40e-12, RG=22.0, RF=1e3,
+P = dict(RT=18e3, CT=1e-9, RS=2.2 / 3, L=120e-6, ISAT=3.2, DCR=0.18, VIN=14.8, CSW=40e-12, RG=22.0, RF=1e3,
          CF=220e-12, R=0.86 * 1.5, VCS=1.0, TD=35e-9, KF=1.0, RZ=510e3, CZ=10e-9, CP=220e-12, DEAD=0.05,
          RBOT=20e3, VFB=2.5, TT3=180e-9, TTP=180e-9, IFB=1e-7, CHT=4.7e-6, ESR=1.0, SINK=1.0,
-         RFOL=251 / (4 * 126 / 480e3), CPU=100e-9, HT=251.0, LD="0 1", IC="", TEND="9m")
+         RFOL=251 / (4 * 126 / 480e3), CPU=100e-9, HT=251.0, LD="0 1", LB="0 1", IGD=0.11e-3, IGB=0.25e-3,
+         IC="", TEND="9m")
 ap = argparse.ArgumentParser()
 ap.add_argument("--start", action="store_true", help="cold start and light load with the loop closed")
+ap.add_argument("--step", action="store_true", help="the load off and on again, from regulation")
 ap.add_argument("--set", nargs="*", default=[], help="override values, e.g. RT=20e3 RS=0.667 L=80e-6")
 A = ap.parse_args()
 for kv in A.set:
@@ -43,6 +48,7 @@ for kv in A.set:
         ap.error(f"unknown value {k}: one of {', '.join(P)}")
     P[k] = float(v)
 
+VREF = 2.5
 STAGE = """HT boost, UCC28C53
 .subckt FET d g s
 M1 d g s mos
@@ -150,11 +156,13 @@ PUMPS += """Rn1 n1 0 2Meg
 Rk n2 k 4.7k
 Ck k 0 100n
 Rfoc k 0 3Meg
-Bbeam 0 k I=100u*v(ld)*(v(k)<-300 ? 1 : 0)
+Vlb lb 0 pwl({LB})
+Bbeam 0 k I=100u*v(lb)*(v(k)<-300 ? 1 : 0)
 Rg1 n3 gneg 200k
 Dz gneg k dz
 .model dz d(is=1e-12 n=1 bv=118 ibv=1m rs=100)
 Cg k gneg 100n
+Bgd k gneg I=({IGD}+({IGB}-{IGD})*v(lb))*(0.2+0.8*v(k,gneg)/120)*max(0,tanh(v(k,gneg)/5))
 """
 prev="ht"
 for n,h in ((1,"h5"),(2,"h7")):
@@ -238,8 +246,30 @@ def start(c):
             f"G_NEG - K {(gneg - k)[end].mean():.0f} V, a2 / a1 at most {((h7 - 120 - k)[on] / (an - k)[on]).max():.2f}")
 
 
+T0, T1, T2 = 40, 58, 75      # ms: the load goes, comes back, the end
+
+
+def step(c):
+    """A source keeps HT within 3 V of its set value until 24 ms (only upwards: the loop takes over by itself);
+    then the load off at T0 and on again at T1."""
+    h = VREF * (1 + 2e6 / c["RBOT"]) + c["IFB"] * 2e6
+    pwl = f"0 1 {T0}m 1 {T0 + .01}m 0 {T1}m 0 {T1 + .01}m 1"
+    c = dict(c, TEND=f"{T2}m", LB=pwl, LD=c["LD"] if c["LD"] == "0 1" and c.get("BEAM") else pwl,
+             IC=f"Vfix hx 0 pwl(0 0 0.5m {h - 3})\nVrel rel 0 pwl(0 1 24m 1 24.01m 0)\nBfix hx ht I=max(0,v(hx,ht))*2*v(rel)")
+    a = ngspice(c, FULL + PUMPS + TAIL)[1]
+    t, ht, comp, n3, k, gneg, h7, il, sw, an = a[:, 0] * 1e3, *(a[:, i] for i in (1, 2, 5, 6, 7, 9, 10, 14, 15))
+    reg, off, on = (t > T0 - 3) & (t < T0), (t > T0) & (t < T1), t > T1
+    if t[-1] < T2 - 0.1:
+        return f"ngspice stopped at {t[-1]:.1f} ms: change a value slightly (KF)"
+    late, cut, rat = t > 26, k - gneg, (h7 - 120 - k) / (an - k)
+    return (f"HT {ht[reg].mean():.0f} V, off: up to {ht[off].max():.0f}, on: down to {ht[on].min():.0f}, up to {ht[on].max():.0f}, end {ht[t > T2 - 2].mean():.0f} V; "
+            f"COMP {comp[reg].mean():.1f} V; K - G_NEG {cut[reg].mean():.0f} V, off at least {cut[off].min():.0f}, on at least {cut[on].min():.0f} V; "
+            f"K {k[reg].mean():.0f} V, off up to {k[off].max():.0f}; a2 / a1 at most {rat[late].max():.2f}; "
+            f"L1 {il[late].max():.2f} A, across it {(sw[late] - c['VIN']).max():.0f} / {(sw[late] - c['VIN']).min():.0f} V")
+
+
 def pool(fn, cases):
-    with ThreadPoolExecutor(min(8, os.cpu_count() or 4)) as ex:
+    with ThreadPoolExecutor(min(6, os.cpu_count() or 4)) as ex:
         return list(ex.map(lambda x: fn(dict(P, **x[1])), cases))
 
 
@@ -254,6 +284,15 @@ if A.start:
              ("light load, high current", dict(HIGH, L=LO, KF=1.1, LD="0 0", TEND="50m"))]
     for (n, _), r in zip(CASES, pool(start, CASES)):
         print(f"{n:26s} {r}")
+    raise SystemExit
+if A.step:
+    CASES = [("typical", {}), ("typical, only the beam", dict(BEAM=1)),
+             ("high current, HT cap -20 %", dict(HIGH, L=LO, KF=1.1, ISAT=P["ISAT"] * 0.8, CHT=P["CHT"] * 0.8)),
+             ("high current, set to 264 V", dict(HIGH, L=LO, KF=1.1, ISAT=P["ISAT"] * 0.8, CHT=P["CHT"] * 0.8, RBOT=19.1e3)),
+             ("all bad, low power", dict(LOW, L=LO, KF=0.905, SINK=1.05)),     # 0.9: ngspice gives up
+             ("blanking 6 x per orbit, bad corner", dict(LOW, L=LO, KF=0.9, SINK=1.05, IGB=0.94e-3))]
+    for (n, _), r in zip(CASES, pool(step, CASES)):
+        print(f"{n}\n   {r}")
     raise SystemExit
 CASES = [("typical", {})]
 CASES += [(f"low, L1 {'-+'[L == HI]}20 %, f {'-+'[kf > 1]}10 %", dict(LOW, L=L, KF=kf)) for L in (LO, HI) for kf in (0.9, 1.1)]

@@ -232,7 +232,7 @@ PLACE = {
     "C71": (25.4, 12.7, 180, "F"), "R96": (25.4, 14.4, 0, "F"),                               # current sense filter
     "C7": (28.6, 16.0, 180, "F"), "R10": (32.4, 16.0, 0, "F"),                                # CT, RT
     "C72": (32.6, 4.9, 0, "F"), "C8": (36.6, 10.0, 0, "F"), "C9": (36.6, 5.2, 90, "F"),
-    "L1": (44.0, 8.5, 0, "F"),
+    "L1": (43.5, 8.5, 0, "F"),     # final position below
     "Q2": (50.0, 19.0, 0, "F"),
     "D3": (57.0, 19.0, 90, "F"),
     "C10": (38.0, 31.0, 0, "F"), "C11": (47.0, 33.0, 0, "F"),
@@ -304,8 +304,9 @@ def _axis(prefix_u, refs, y):
 for _ref, (_x, _y, _r, _s) in list(PLACE.items()):
     if _x >= 43.5 and not _ref.startswith("H"):
         PLACE[_ref] = (_x + DX, _y, _r, _s)
-# the boost's gate and sense resistors, close to Q2 (final positions)
-PLACE.update({"R5": (46.5, 15.7, 0, "F"), "R9": (50.0, 15.7, 0, "F"),
+# the boost's L1, its SW_HT pin at 56.15, and the gate and sense resistors, close to Q2 (final positions)
+PLACE.update({"L1": (51.15, 8.5, 0, "F"), "TP5": (43.0, 5.0, 0, "F"),
+              "R5": (46.5, 15.7, 0, "F"), "R9": (50.0, 15.7, 0, "F"),
               "R6": (43.5, 21.5, 90, "F"), "R7": (46.3, 21.5, 90, "F"), "R8": (49.1, 21.5, 90, "F")})
 # plates connector, right of the deflection block: turned so pin 1 (D3, Y) is at the bottom, by
 # the Y band, and D1 / D2 (X) at the top; 3.5 mm right of where it was, for a column of the X
@@ -433,7 +434,7 @@ JLC_ROTATION = {"U6": 270, "Q2": 270, "U4": 270, "U5": 90}
 # the name, in the free area below the negative pumps, and next to it a unicorn (unicorn.py)
 SILK = [("tube-board-74a v0.2", 22.0, 69.0, 1.0, "B"),
         ("ARCADE SCOPE CLOCK", 123.6, 34.0, 1.3, "F"), ("tube-board-74a", 123.6, 37.3, 2.0, "F"),
-        ("v0.2", 123.6, 40.6, 1.3, "F"), ("Claude", 142.6, 41.8, 1.0, "F")]
+        ("v0.2", 123.6, 40.6, 1.3, "F"), ("GND", 43.0, 2.7, 1.0, "F"), ("Claude", 142.6, 41.8, 1.0, "F")]
 UNICORN_AT = (136.2, 31.9)
 
 
@@ -804,11 +805,11 @@ def customize(board, ctx):
             z.Outline().RemoveAllContours()
             for i in range(gnd.OutlineCount()):
                 z.Outline().AddOutline(gnd.Outline(i))
-    # VIN15 from L1 to the taken-over track to PS1, U2 and the rest (B.Cu under L1, as before)
+    # VIN15 from L1 to the taken-over track to PS1, U2 and the rest: B.Cu, round L1's SW_HT pin.
+    # That pin is where the first board's L1 had its SW_HT pad, so the SW_HT tracks fit
     lx, ly = ctx.pad("L1", "1")
-    ctx.track("/VIN15", [(lx, ly), (44.8, 10.19)], 0.4)
-    ctx.via(44.8, 10.19, "/VIN15")
-    ctx.track("/VIN15", [(44.8, 10.19), (62.2, 10.19)], 0.4, pcbnew.B_Cu)
+    ctx.track("/VIN15", [(lx, ly), (lx, 9.6), (lx + 2.05, 11.65), (60.74, 11.65), (62.2, 10.19)], 0.4, pcbnew.B_Cu)
+    ctx.track("/VIN15", [(lx, ly), (46.49, ly)], 0.4)
     reuse_routing(board, ctx)
     draw_unicorn(board, ctx)
 

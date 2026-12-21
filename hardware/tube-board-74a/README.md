@@ -17,7 +17,7 @@ The MC34063's own spread (current limit 250–350 mV, oscillator 24–42 kHz) le
 | Part | tube-board-74a-old | Here | Why |
 | --- | --- | --- | --- |
 | U3 | MC34063 | UCC28C53 (C20346032) | Limit ±10 %, oscillator ±5 %, drives the gate both ways. 30 V supply maximum; the UCC28C43 has the same pins, but 20 V |
-| L1 | 220 µH, 1.19 A | 100 µH, 1.66 A (C10144) | Same footprint, more current; possible at the higher frequency |
+| L1 | 220 µH, 1.19 A | 120 µH, 3.2 A, 400 V: Würth 7687480121, two leads, hand-fitted | More current, and rated for the ~240 V across it, which the SMD part (C10144) isn't |
 | R10, C7 | 820 pF | 18k, 1 nF C0G | ~96 kHz |
 | R6–R8 | 3 × 0.91 Ω, 15 V side | 3 × 2.2 Ω, Q2's source to GND | Limit 1.36 A |
 | R96, C71 | – | 1k, 220 pF | Hides the pumps' charging pulse, which now runs through the sense resistor |
@@ -26,23 +26,26 @@ The MC34063's own spread (current limit 250–350 mV, oscillator 24–42 kHz) le
 | R13 | 10k | 20k | 2.5 V reference: HT 252 V |
 | D4–D9, D11–D14 | RS1M | US1M | 75 ns; the same part as D3, a JLC basic part |
 
-JLCPCB: 23 extended parts, one more than before.
+JLCPCB: 22 extended parts, as before.
 
 ## The HT boost in ngspice
 
-[tools/boost_spice.py](tools/boost_spice.py) (`--start` for start-up and light load) models the controller, Q2, a saturating L1, all five pump stages and the loads. Power left over at HT, once the pumps have settled:
+[tools/boost_spice.py](tools/boost_spice.py) (`--start` for start-up and light load, `--step` for load steps) models the controller, Q2, a saturating L1, all five pump stages and the loads, the grid driver's on the cutoff rail included. Power left over at HT, once the pumps have settled:
 
 | | Left over |
 | --- | --- |
-| Typical, 251 V | +2.2 W (+60 % of the load) |
-| Every tolerance the bad way, L1 20 % low, 251 V | +0.3 W (+7 %) |
-| Every tolerance the bad way, L1 20 % high, 251 V | +0.8 W (+21 %) |
-| Every tolerance the bad way, set to 264 V | −0.1 W: HT stays a few volts below 264 V |
+| Typical, 251 V | +2.3 W (+63 % of the load) |
+| Every tolerance the bad way, L1 20 % low, 251 V | +1.2 W (+30 %) |
+| Every tolerance the bad way, L1 20 % high, 251 V | +1.3 W (+34 %) |
+| Every tolerance the bad way, set to 264 V | +0.6 W (+15 %) |
 | Typical, but with RS1M pump diodes at 500 ns | −3.2 W: doesn't work |
 
-- **L1's peak** is 1.41 A at the limit, 1.62 A with every tolerance the bad way: below its 1.66 A. In regulation it is ~1.0–1.1 A.
-- **Start-up:** the pumps rise with HT, and the current sense doesn't trip on their charging pulses. HT reaches 245 V in ~60 ms with the deflection's full load. In the worst case it was still rising (206 V) when the 60 ms run ended.
-- **Load steps:** with the deflection's load gone, HT overshoots to ~258 V (the PZTA42 take 300 V), and the pumps keep their voltages.
+- **L1's peak** is 1.4 A at the limit, 1.6 A with every tolerance the bad way (at start-up); in regulation ~1.0 A. It loses 10 % of its inductance at 2.7 A, 30 % at 3.2 A.
+- **L1's voltage:** ~240 V across it in every cycle (~250 V with HT at 264 V), before any ringing from the layout; its operating voltage is 400 V.
+- **L1 is unshielded,** and in the case its centre is 115 mm from the beam: a rough calculation (a dipole from its inductance) gives 0.15–0.2 mm of beam shift at the switching frequency, at 1.2 A. Look for a fuzzy trace at the first test. If it shows, a small copper cup over the coil helps at 96 kHz: open at the bottom, a gap of ~3 mm all round (closer, it lowers L1's inductance), insulated from the coil and the parts beside it. It must go to GND, or it floats at part of the switch node's 240 V: solder a short wire from it to TP5, the hole marked GND to the left of L1. Only this one connection. TP5 also takes a scope's ground clip.
+- **Start-up:** the pumps rise with HT, and the current sense doesn't trip on their charging pulses. HT reaches 245 V in ~50 ms with the deflection's full load. In the worst case it was still rising (226 V) when the 60 ms run ended.
+- **Load steps, from regulation:** the deflection's load and the beam off: HT rises to 254 V, 255 V in the worst case (266 V if set to 264 V; the PZTA42 take 300 V). On again: it dips to 249 V at worst. Start-up without the deflection's load goes highest, 259 V.
+- **Cutoff rail:** G_NEG stays 118 V below the cathode through these steps, with up to ~3 on/off pairs of the beam in every orbit. More pairs than that sustained, and the rail sags, because each takes ~4.6 nC: 92 V with 6 per orbit, still well past the tube's cut-off (31–44 V).
 - **a2 / a1** stays at 1.84 or less in all these runs, and [tools/hv_sim.py](tools/hv_sim.py) gives the same values as on the first board (1.90 with one zener shorted).
 
 Assumed, not measured: how L1 saturates, the diodes' recovery (from the data sheets' maximum), and no layout inductance. L1's current in the first 0.3 ms, as HT charges to 15 V through D3, isn't covered by any limit, as in every boost.
