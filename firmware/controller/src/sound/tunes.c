@@ -171,7 +171,6 @@ static bool start(int i, int song)
 	cur_song = song ? song : tune.start_song;
 	card(true);   /* sent with the picture, a second in */
 	c64_reset();
-	sid_bus_flush();
 	sid_bus_model(tune_8580());
 	viewer_sid_reset();
 	c64_load(tune.load, file + tune.data_offset, tune.data_len);
@@ -218,6 +217,7 @@ void tunes_enter(void)
 		order[j] = t;
 	}
 	cur = 0;
+	sid_bus_flush();   /* the SIDKick told its chip anew: it may have restarted meanwhile */
 	start(order[cur], 0);
 }
 
@@ -225,7 +225,7 @@ void tunes_leave(void)
 {
 	playing = false;
 	c64_reset();
-	sid_bus_flush();
+	sid_bus_fade();
 	viewer_sid_reset();
 }
 
@@ -234,9 +234,10 @@ void tunes_update(struct scope_input in)
 	static struct scope_input prev;
 
 	if (ntunes) {
-		if (in.left && !prev.left) { cur = (cur + ntunes - 1) % ntunes; start(order[cur], 0); }
-		if (in.right && !prev.right) { cur = (cur + 1) % ntunes; start(order[cur], 0); }
-		if (in.fire && !prev.fire && playing) start(order[cur], cur_song % tune.songs + 1);
+		/* A tune to the next: faded out, not flushed, which clicks (sid_bus.h) */
+		if (in.left && !prev.left) { cur = (cur + ntunes - 1) % ntunes; sid_bus_fade(); start(order[cur], 0); }
+		if (in.right && !prev.right) { cur = (cur + 1) % ntunes; sid_bus_fade(); start(order[cur], 0); }
+		if (in.fire && !prev.fire && playing) { sid_bus_fade(); start(order[cur], cur_song % tune.songs + 1); }
 	}
 	prev = in;
 	if (!playing) return;

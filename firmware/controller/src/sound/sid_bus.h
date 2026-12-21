@@ -24,6 +24,11 @@ bool sid_bus_queue(uint32_t due_us, uint8_t reg, uint8_t val);
  * its DAC mode, by a restart: for half a second what is queued only sets the
  * registers it starts with. */
 void sid_bus_flush(void);
+/* Between tunes, without the click of a flush: drop what is queued, the
+ * gates off with a short release (about 20 ms down), the volume and the
+ * SIDKick's chip as they are. Writes queued 25 ms on find the voices quiet.
+ * In the SIDKick's DAC mode, or while it restarts: sid_bus_flush. */
+void sid_bus_fade(void);
 
 /* With a SIDKick, registers above $18 don't reach it, so no tune reaches its
  * commands. Or'd into reg, this bit sends one ($1F: its DAC mode). */

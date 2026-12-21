@@ -58,11 +58,13 @@
 static const uint8_t PIN_D[8] = {0, 1, 9, 10, 11, 12, 13, 14};
 static const uint8_t PIN_A[5] = {15, 22, 26, 27, 28};
 static uint32_t d_bits[256], a_bits[32], bus_mask;
+static uint8_t shadow[0x19];   /* each register's last value sent (sid_bus_fade) */
 
 static void __not_in_flash_func(write_reg)(uint8_t reg, uint8_t val)
 {
 	if (reg > 0x18 && !(reg & SID_BUS_CMD)) return;   /* a tune's $D41F = $FF would open the config mode */
 	reg &= 0x1F;
+	if (reg <= 0x18) shadow[reg] = val;
 	gpio_put_masked(bus_mask, a_bits[reg] | d_bits[val]);
 	busy_wait_at_least_cycles(15);        /* 100 ns setup */
 	gpio_put(PIN_CS, 0);
@@ -85,6 +87,7 @@ static void __not_in_flash_func(write_reg)(uint8_t reg, uint8_t val)
 #define CTL_RES_N  (1u << 13)
 
 static uint16_t ctl;
+static uint8_t shadow[0x19];    /* each register's last value sent (sid_bus_fade) */
 static volatile bool amp_off;   /* the menu's SPEAKER OFF: AMP_EN stays low */
 
 static void __not_in_flash_func(shift_out)(uint16_t word)
@@ -117,6 +120,7 @@ static void __not_in_flash_func(write_reg)(uint8_t reg, uint8_t val)
 #ifdef SID_KICK
 	if (reg > 0x18 && !(reg & SID_BUS_CMD)) return;   /* no tune reaches the SIDKick's commands */
 #endif
+	if (reg <= 0x18) shadow[reg] = val;
 	shift_out((uint16_t)(ctl | (reg & 0x1Fu) << 8 | val));
 #ifdef SID_KICK_SOCKET
 	strobe();
@@ -308,6 +312,30 @@ void sid_bus_flush(void)
 	ctl |= CTL_RES_N;
 	shift_out(ctl);
 #endif
+	restore_interrupts(irq);
+}
+
+void sid_bus_fade(void)
+{
+	uint32_t irq = save_and_disable_interrupts();
+#ifdef SID_KICK
+	if (kick != UP || in_dac) {   /* restarting, or a sample held: the flush knows those */
+		restore_interrupts(irq);
+		sid_bus_flush();
+		return;
+	}
+#endif
+	hardware_alarm_cancel((uint)alarm);
+	armed = false;
+	q_head = q_tail;
+	/* Each voice: release 1 (24 ms from full), then the gate off with its waveform kept, so the
+	 * envelope runs down instead of the wave being cut. The volume stays: a step in $D418 is a
+	 * click of its own (the 6581's DC offset, which the SIDKick emulates), and the next tune
+	 * mostly sets the same. */
+	for (uint8_t v = 0; v < 3; v++) {
+		write_reg((uint8_t)(7 * v + 6), (uint8_t)((shadow[7 * v + 6] & 0xF0) | 0x01));
+		write_reg((uint8_t)(7 * v + 4), (uint8_t)(shadow[7 * v + 4] & 0xFE));
+	}
 	restore_interrupts(irq);
 }
 
