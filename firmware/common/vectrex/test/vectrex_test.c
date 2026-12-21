@@ -159,7 +159,12 @@ int main(int argc, char **argv)
 			if (ps && *ps == '1' && k % 50 == 49) {
 				int nl0;
 				vx_frame(&nl0);
-				printf("%3d s: %.3f ms a frame, %d lines, PC %04X\n", k / 50, sec * 1000.0 / 50, nl0, vx_pc());
+				static uint32_t fr_last;
+				struct vx_stats fs;
+				vx_get_stats(&fs);
+				printf("%3d s: %.3f ms a frame, %d lines, PC %04X, %u frames of its own\n", k / 50, sec * 1000.0 / 50, nl0, vx_pc(),
+				       (unsigned)(fs.frames - fr_last));
+				fr_last = fs.frames;
 				sec = 0;
 			}
 		}
