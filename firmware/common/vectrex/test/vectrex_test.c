@@ -260,7 +260,12 @@ int main(int argc, char **argv)
 		if (differ >= 0) { printf("FAIL: differs from %s from frame %d on\n", rf, differ); return 1; }
 		printf("the same as %s, all %d frames\n", rf, ticks);
 	}
-	if (st.frames < (uint32_t)ticks * 9 / 10) { printf("FAIL: too few frames\n"); return 1; }
+	/* the BIOS keeps to 50 frames a second; a game may take longer for one (Hyperchase: about 40 in play, as in
+	   Vectrex_EMU's own test) */
+	if (st.frames < (uint32_t)ticks * 9 / 10) {
+		if (!cart) { printf("FAIL: too few frames\n"); return 1; }
+		printf("the game: %.1f frames of its own a second\n", (double)st.frames / seconds);
+	}
 	if (lines_sum / frames < 5) { printf("FAIL: nothing drawn\n"); return 1; }
 	if (st.bad_ops) { printf("FAIL: the 6809 ran into unknown opcodes\n"); return 1; }
 	printf("ok\n");
