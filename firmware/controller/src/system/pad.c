@@ -24,7 +24,8 @@
  *
  * A card may carry the scene's picture after its text: a 0 byte, the number
  * of shapes (u16), then each shape as int16 cx, cy, rx, ry (picture units
- * times 8192) and u8 mux, mask (scope_orbit_shape in common/scope). The
+ * times 8192) and u8 mux, mask (scope_orbit_shape in common/scope; a
+ * windowed line, scope_dl_window, goes as the plain line it lights). The
  * picture is a snapshot of one frame's display list; while one is asked for
  * (pad_picture_later), the card waits for it, so text and picture arrive
  * together.
@@ -35,6 +36,7 @@
  */
 #include "pad.h"
 
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -638,14 +640,22 @@ void pad_picture_take(const struct scope_dl *dl)
 	for (int i = 0; i < n; i++) {
 		const struct scope_orbit *o = &dl->items[i];
 		float cx, cy, rx, ry;
+		uint8_t mask = o->mask;
 		scope_orbit_shape(dl, o, &cx, &cy, &rx, &ry);
+		if (SCOPE_MUX_SEL(o->mux) != SCOPE_MUX_COS && mask >= 1 && mask <= SCOPE_WIN_MAX) {
+			/* a windowed line (scope_dl_window): only its lit middle, as a plain line */
+			float k = sinf((float)mask * 3.14159265f / 32.0f);
+			rx *= k;
+			ry *= k;
+			mask = 0xFF;
+		}
 		uint8_t *p = pic + 3 + 10 * i;
 		put16(p, cx);
 		put16(p + 2, cy);
 		put16(p + 4, rx);
 		put16(p + 6, ry);
 		p[8] = o->mux;
-		p[9] = o->mask;
+		p[9] = mask;
 	}
 	pic_len = (uint16_t)(3 + 10 * n);
 	card_held = false;

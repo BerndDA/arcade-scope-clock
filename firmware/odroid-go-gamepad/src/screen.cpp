@@ -18,7 +18,8 @@
 //
 // After the text the card may carry the scene's picture: a 0 byte, the number of shapes (u16), then
 // each shape as int16 cx, cy, rx, ry (picture units times 8192) and u8 mux, mask: what one orbit of
-// the circle generator draws (firmware/common/scope, scope_orbit_shape). With a picture, the left
+// the circle generator draws (firmware/common/scope, scope_orbit_shape; the clock sends a windowed
+// line as the plain line it lights, mask 0xFF). With a picture, the left
 // of the screen is the tube (its edge at 1.3 picture units) and the card a column on the right.
 
 #include "screen.h"
