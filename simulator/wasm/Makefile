@@ -25,7 +25,7 @@ all: ../js/c64-wasm.js ../js/scope-wasm.js ../js/giana-wasm.js ../js/bubble-wasm
 
 # Needs the VICE submodule, for the game's picture (git submodule update --init vice)
 GIANA_SRC = $(GIANA)/giana_boot.c $(GIANA)/giana_game.c $(VICE)/video/scopegame.c $(C64)/c64.c $(C64)/d64.c $(SCOPE)/dlist.c
-../js/giana-wasm.js: giana-glue.c $(GIANA_SRC) $(wildcard $(GIANA)/*.h) $(VICE)/scopegame.h $(C64)/c64.h $(C64)/cpu6502.c $(C64)/cpu6502.h $(SCOPE)/scope.h pack.cjs
+../js/giana-wasm.js: giana-glue.c $(GIANA_SRC) $(wildcard $(GIANA)/*.h) $(VICE)/scopegame.h $(VICE)/video/scopegame-atlas.h $(C64)/c64.h $(C64)/cpu6502.c $(C64)/cpu6502.h $(SCOPE)/scope.h pack.cjs
 	$(EMCC) -DC64_RAW_SID -DC64_GAME -DC64_GAME_BOOT -I$(GIANA) -I$(VICE) -I$(C64) -I$(SCOPE) giana-glue.c $(GIANA_SRC) -o giana.wasm \
 		-sINITIAL_MEMORY=655360 -sSTACK_SIZE=65536
 	node pack.cjs giana.wasm $@ GIANA_WASM "GIANA SISTERS without the game: the C64 emulator, its start from a disk image, its picture (firmware/common/giana, VICE's video/scopegame.c, GPL 2 or later)"

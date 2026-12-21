@@ -11,7 +11,7 @@ build-host/giana_state: tools/giana_state.c giana_boot.c giana_boot.h ../c64/d64
 	@mkdir -p build-host
 	cc -O2 $(CFLAGS) -o $@ tools/giana_state.c giana_boot.c ../c64/d64.c ../c64/c64.c
 
-build-host/giana_test: test/giana_test.c giana_boot.c giana_game.c ../c64/d64.c ../c64/d64.h $(wildcard *.h ../scope/*.c ../scope/*.h) ../c64/c64.c ../c64/c64.h $(VICE)/video/scopegame.c
+build-host/giana_test: test/giana_test.c giana_boot.c giana_game.c ../c64/d64.c ../c64/d64.h $(wildcard *.h ../scope/*.c ../scope/*.h) ../c64/c64.c ../c64/c64.h $(VICE)/video/scopegame.c $(VICE)/video/scopegame-atlas.h
 	@mkdir -p build-host
 	cc -O1 -g -fsanitize=address,undefined -fno-sanitize-recover $(CFLAGS) -I$(VICE) -o $@ test/giana_test.c giana_boot.c giana_game.c ../c64/d64.c \
 		../c64/c64.c $(wildcard ../scope/*.c) $(VICE)/video/scopegame.c -lm
