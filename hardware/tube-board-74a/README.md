@@ -38,7 +38,7 @@ Why the deflection gain is that high: the firmware draws from −1 to +1, and th
 
 ![From firmware coordinates to the screen: three choices of deflection gain](deflection-gain.png)
 
-Everything else (power in, HT +251 V, cathode −490 V, heater, focus) is the DG7-32 board's. The DG7-32 board has the same grid-rail fault and needs the same fix before it's built.
+Everything else (power in, HT +251 V, cathode −490 V, heater, focus) is the DG7-32 board's, except two values in the HT boost (see "The HT boost in ngspice"). The DG7-32 board has the same grid-rail fault and the same boost, and needs both fixed before it's built.
 
 ## Brightness over I2C
 
@@ -90,6 +90,20 @@ The `@cal` PHASE takes up the 0.15 µs. **The grid's own charge:** every off edg
 So, after every jump, each letter and shape would begin with a hook. With 8 pF wires it is worse (1 V: 3.0 mm at 2 µs). A longer SETTLE costs drawing time on every shape, and SETTLE ends at 4 µs.
 
 **Emitter followers fix it** (`--follower 480k`), now in `design.py`: Q19–Q22, MMBTA42s between each collector and its 1k, each with two 240k in series from its emitter to GND (R88–R95). The 50k loads then see only the follower and the board. Jumps settle as fast as on the HM 412 (1 V: 1.2 µs to 0.1 mm), and the lag falls to 2° on both axes, 0.07° apart. The gain and the collectors' 127 V stay as they are. The cost is +1.0 mA on HT (+0.25 W), one new JLC extended part (240k 1206, Yageo RC1206FR-07240KL, C137351) and cents for the parts. Why in series: when the current sinks stop before HT has gone (every switch-off, as +12 V goes with the 15 V; or +12 V failing alone) the 50k loads pull the collectors to HT and each emitter follows to ~250 V. Two resistors in parallel would each see all of it, past a 1206's 200 V; in series each sees ~125 V (see "Start, switch-off, hot restart"). A single 1M is too weak: X's falling edges become slew-limited (2 V: 2.4 mm at 2 µs); 2 × 100k in series (200k, no new part) works too but takes 1.5 mA more from HT. On the board each follower sits under its loads, where the 1k used to be, so the 50k collector node stays short. Its collector faces the loads' HT pads, its base the PZTA42's collector tab; those short links are drawn in `placement.py`, as are the HT feeds to a B.Cu trunk per axis along the followers. The 1k and the 240k lie in one column per axis: X's between the loads and J4, Y's below J4. The upper follower's two 240k sit side by side above its 1k, the outer one turned round (the middles linked on the right, its GND pad 3 mm from the output pad below); the lower follower's outer 240k stands upright right of the column, by the inner one's middle pad, because below the column its GND pad would come within 0.8 mm of the follower's output track. To make room, J4 moved 3.5 mm right and is turned round (the Y pins now face the Y band); the plug is keyed, so the socket wires don't change. Where a plate pad meets a GND pad, the rows are 3 mm apart (up to 190 V in use, ~250 V with the sinks off: 1.25 mm either way). The clearance rules take the deflection nets up to 250 V against everything else (+0.3 mm to the cathode side and the negative pumps), and at most 130 V apart among themselves, since they rise together. The plate tracks into J4 are drawn too (the router took two of them 1.06 mm past a GND pad), and so is each PZTA42's collector pin straight under its body to the tab. The board was routed with 2 × 1M in parallel and a single 330k before; Freerouting joins a track to a pad only at its exact centre (see `customize` in [the hardware README](../README.md)). Lower loads also help, but they cost much more HT current: RL 25k (with RS and REE halved) about doubles the deflection's 10 mA, past the boost.
+
+## The HT boost in ngspice
+
+[tools/boost_spice.py](tools/boost_spice.py) compares the most power the MC34063 boost can deliver with the ~3.7 W the board takes from HT. The first version (Ct 220 pF, an FQD2N60C with 3.6–4.7 Ω) was too weak, so C7 is now 680 pF and Q2 an STD7N60M2 (0.86 Ω, the same DPAK). No copper changed.
+
+| | First version | Now |
+| --- | --- | --- |
+| Frequency, peak current | 77 kHz, 0.62 A | ~50 kHz, 0.92 A (the current limit; L1 saturates at 1.19 A) |
+| Power, typical | 3.0 W (−18 %) | 4.85 W (+32 %) |
+| Current limit at its lowest (250 mV) | 3.0 W | 3.9 W (+5 %) |
+| Every tolerance the bad way | 1.85 W | 3.74 W (+1 %) |
+| HT, typical | sinks to ~220 V, unregulated | 251 V |
+
+Neither change is enough alone: with the old FET, a low current limit or a few tolerances together take it below the load; with the old Ct, even the new FET gives only 3.1 W. The on and off times are read from TI's data sheet, and the switching losses are left out, so measure HT with the deflection running at the first power-on: 251 V, and steady.
 
 ## The tube's limits
 

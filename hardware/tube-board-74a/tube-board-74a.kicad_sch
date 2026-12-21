@@ -6566,7 +6566,7 @@
 		(dnp no)
 		(uuid "3672c0cf-0b15-5550-8732-9db4efc2df2d")
 		(property "Reference" "C7" (at 147.955 83.82 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Value" "220pF" (at 147.955 88.9 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Value" "680pF" (at 147.955 88.9 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
 			(at 148.2852 90.17 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
@@ -6576,8 +6576,11 @@
 			(at 147.32 86.36 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C1603" (at 147.32 86.36 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "CL10B221KB8NNNC" (at 147.32 86.36 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C107096" (at 147.32 86.36 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "CC0603KRX7R9BB681"
+			(at 147.32 86.36 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
 		(pin "1" (uuid "e86a4760-2d01-5f00-b263-634289350ad6"))
 		(pin "2" (uuid "a5e42b26-8bc1-523e-9ae7-8f634c95d433"))
 		(instances
@@ -6918,7 +6921,7 @@
 		(dnp no)
 		(uuid "2af610e5-eeab-5c09-bf4f-90d987628516")
 		(property "Reference" "Q2" (at 218.44 53.975 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Value" "FQD2N60C" (at 218.44 55.88 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Value" "STD7N60M2" (at 218.44 55.88 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Footprint" "Package_TO_SOT_SMD:TO-252-2"
 			(at 218.44 53.34 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
@@ -6928,8 +6931,8 @@
 			(at 213.36 55.88 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C5386" (at 213.36 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "FQD2N60CTM" (at 213.36 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C222089" (at 213.36 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "STD7N60M2" (at 213.36 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "79a4a2b0-bb97-5631-89f3-08cc43b17eba"))
 		(pin "2" (uuid "b3cc392a-5a34-5ed5-a259-135c6317c04d"))
 		(pin "3" (uuid "0fb224b4-da36-5dac-810c-532e1db64e90"))

@@ -10,8 +10,8 @@ clamp and transfer diodes, bleeders), the cathode filter and focus divider, the 
 (D10, its 200k feed from N3, C20), and a2 (D15 + D16 as one zener of --vz volts, the 3M zener
 current chain, the 400k arc limit, C34). Backward Euler, Newton per step; diodes and zeners
 piecewise linear (0.6 V, 20 / 200 ohm).
-- The switch node: a 70 kHz square wave from 0 to HT + 0.7 V while running, 0 when off.
-- The boost: a source into HT, regulated to 251 V, at most 5 W. While running, the deflection
+- The switch node: a 48 kHz square wave from 0 to HT + 0.7 V while running, 0 when off.
+- The boost: a source into HT, regulated to 251 V, at most 4.8 W (boost_spice.py). While running, the deflection
   amplifiers take 12 mA from HT; they stop with the 15 V (+12 V and their current sinks come
   from it), unless --load-after keeps them on (worst case for HT falling fast).
 - The deflection's emitter followers (#14): once the sinks stop, the 50k loads pull the
@@ -110,7 +110,7 @@ def currents(V, on):
             I[h] += 4 * (ht - 0.7) / (NF * RF)
             J[h, h] += 4 / (NF * RF)
     if on:
-        reg, cap = (251 - ht) * 0.05, 5.0 / max(ht, 15)
+        reg, cap = (251 - ht) * 0.05, 4.8 / max(ht, 15)
         I[h] -= min(max(reg, 0), cap)
         if 0 < reg < cap:
             J[h, h] += 0.05
@@ -126,7 +126,7 @@ def run(V, t0, t1, dt, on, every=None):
     while t < t1 - 1e-12:
         t += dt
         k += 1
-        vsw = V[ix["HT"]] + 0.7 if on and (t * 70e3) % 1.0 < 0.5 else 0.0
+        vsw = V[ix["HT"]] + 0.7 if on and (t * 48e3) % 1.0 < 0.5 else 0.0
         X = V.copy()
         for _ in range(30):
             I, J = currents(X, on)

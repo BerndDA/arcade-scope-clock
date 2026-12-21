@@ -22565,7 +22565,7 @@
 				)
 			)
 		)
-		(property "Value" "220pF"
+		(property "Value" "680pF"
 			(at 0 1.43 90)
 			(layer "F.Fab")
 			(uuid "cfb6ab3d-b2fb-41d6-b556-6f9662e1d022")
@@ -22610,7 +22610,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C1603"
+		(property "LCSC" "C107096"
 			(at 0 0 90)
 			(layer "F.SilkS")
 			(hide yes)
@@ -22622,7 +22622,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL10B221KB8NNNC"
+		(property "MPN" "CC0603KRX7R9BB681"
 			(at 0 0 90)
 			(layer "F.SilkS")
 			(hide yes)
@@ -25645,7 +25645,7 @@
 				)
 			)
 		)
-		(property "Value" "FQD2N60C"
+		(property "Value" "STD7N60M2"
 			(at 0 4.5 0)
 			(layer "F.Fab")
 			(uuid "6407e09e-cd5d-45f9-bd70-ef52ac7314d4")
@@ -25690,7 +25690,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C5386"
+		(property "LCSC" "C222089"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -25702,7 +25702,7 @@
 				)
 			)
 		)
-		(property "MPN" "FQD2N60CTM"
+		(property "MPN" "STD7N60M2"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)

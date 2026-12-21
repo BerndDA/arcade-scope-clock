@@ -55,7 +55,7 @@ Vz > dN - dP.
   reach 2 only if the negative side fell ~120 V further short than the positive side.
 - D15 or D16 open: a2 = HT through 3M, ratio ~1.2.
 Start, switch-off and hot restart: tools/hv_sim.py (the HV network as a transient model:
-pumps, zeners, bleeders, loads; the boost a 5 W source, ideal diodes; no beam current).
+pumps, zeners, bleeders, loads; the boost a 4.8 W source, ideal diodes; no beam current).
 - Start: a2 is the slowest rail (400k x 100 nF = 40 ms), so the ratio climbs to its final
   value from below. The heater is cold for the first seconds: no beam.
 - Switch-off: the boost stops, and within milliseconds so does the deflection's 12 mA load
@@ -96,8 +96,11 @@ HT, +251 V (deflection amplifiers), MC34063 boost with an external 600 V MOSFET 
 low-cost supply's approach): VSENSE = VIN15 through Rsc = 3 x 1R (Ipk limit ~1 A) feeds the
 inductor and the chip's switch collector, so the current limit sees the inductor current.
 SwE drives the gate through 22R, 1k pull-down, MMBT3906 for fast turn-off.
-- L 220 uH, Ct 220 pF (~70 kHz). Discontinuous mode: per cycle 1/2 L Ipk^2; the on-time
-  (up to 6/7 of the period, ~12 us) reaches Ipk ~0.8 A, ~5 W capacity for the ~3.4 W load.
+- L 220 uH, Ct 680 pF (~50 kHz, on-time up to ~17 us), Q2 an STD7N60M2 (0.86 ohm). Discontinuous
+  mode: per cycle 1/2 L Ipk^2, Ipk ~0.9 A, where the current limit ends the on-time (L1
+  saturates at 1.19 A). ~4.8 W for the ~3.7 W load, and still enough with every tolerance
+  the bad way (tools/boost_spice.py). Before: 220 pF and an FQD2N60C (3.6-4.7 ohm) gave only
+  ~3.0 W: HT would have sunk to ~220 V, unregulated. Neither change alone is enough.
 - Vout = 1.25 V x (1 + 2M / 10k) = 251 V. 2 x 1M in 1206 (200 V each).
 - a1 (pin 8) and the plates' centre: HT / 2 = 125.5 V (2 x 100k, also the bleeder).
 Negative pumps from the MOSFET drain (a 0 -> ~255 V square wave): three stages give about
@@ -110,7 +113,7 @@ caps are stacked (N1-GND, N2-N1, N3-N2), so each sees ~255 V.
   with it on, plus the grid's charge at each edge (see Blanking), so the zener keeps its
   current and the rail holds. (The DG7-32 board's 1M feed gives 150 uA against its 50k
   pull-down's 2.4 mA: there G_NEG rises to ~15 V below K whenever the beam is on.) Cost:
-  ~0.6 mA more from N3, ~0.45 W more from HT (~3.9 W of the boost's ~5 W).
+  ~0.6 mA more from N3, ~0.2 W more from HT (~3.7 W of the boost's ~4.8 W).
 - Focus g3: divider GND - 2 x 1M - 1M trimmer - K: 0 to ~160 V above the cathode
   (needed: 62-135 V).
 Positive pumps for a2, from the same switch node, stacked on HT: stage n has a pump cap from
@@ -123,7 +126,7 @@ in 1812 (SMD, placed by JLCPCB), smaller than the negative pumps' discs.
   ~1.81 (limit 2; one shorted: 1.90). 3 x 1M from A2Z to HT keep ~125 uA in them (and bleed
   a2); ~8 mW each.
 - a2 = A2Z through 4 x 100k (arc limit ~1.6 mA, ~160 V on each 1206) into 100 nF to HT:
-  4 Hz corner, so no 70 kHz ripple reaches a2 (ripple on a2 would make the picture size
+  4 Hz corner, so no switching ripple reaches a2 (ripple on a2 would make the picture size
   breathe). A beam current of 10 uA drops 4 V there: 0.4 % of Ua2.
 - Creepage: H750 to N3 is ~1510 V, a2 to N3 ~1390 V. The DRC rules keep at least 8 mm
   between any two nets more than 1300 V apart (IPC-2221B B2 would ask 6.5-7.6 mm).
@@ -360,14 +363,14 @@ part("U3", "Regulator_Switching:MC34063AD", "MC34063", FP_SOIC8, 62, 20, {
 R("R5", "150R", 52, 12, "DRVC", "VSENSE")
 for i in range(3):                                          # Rsc = 0.33 R: Ipk limit ~1 A
     R(f"R{6 + i}", "1R", 52 + 4 * i, 30, "VIN15", "VSENSE", fp=FP_R1206)
-C("C7", "220pF", 58, 34, "TC")
+C("C7", "680pF", 58, 34, "TC")                             # ~50 kHz
 C("C8", "100nF", 66, 34, "VIN15")
 C("C9", "10uF 50V", 70, 34, "VIN15", fp=FP_C1206)
 L("L1", "220uH", 76, 12, "VSENSE", "SW_HT", fp=FP_L220)
 R("R9", "1k", 70, 24, "SWE", "GND")
 R("R10", "22R", 74, 24, "SWE", "GATE")
 part("Q1", "Transistor_BJT:MMBT3906", "MMBT3906", FP_SOT23, 76, 30, {"1": "SWE", "2": "GATE", "3": "GND"})
-part("Q2", "Transistor_FET:Q_NMOS_GDS", "FQD2N60C", FP_DPAK, 84, 22, {"1": "GATE", "2": "SW_HT", "3": "GND"})
+part("Q2", "Transistor_FET:Q_NMOS_GDS", "STD7N60M2", FP_DPAK, 84, 22, {"1": "GATE", "2": "SW_HT", "3": "GND"})
 part("D3", "Device:D", "US1M", FP_SMA, 90, 12, {"1": "HT", "2": "SW_HT"})
 part("C10", "Device:C_Polarized", "4.7uF 400V", FP_CP400, 98, 16, {"1": "HT", "2": "GND"})
 C("C11", "100nF 1kV", 102, 16, "HT", fp=FP_C1KV)
@@ -580,6 +583,7 @@ JLC = {
     ('100nF', FP_C0603): ('C14663', 'CC0603KRX7R9BB104'),
     ('1uF 50V', FP_C0603): ('C15849', 'CL10A105KB8NNNC'),
     ('220pF', FP_C0603): ('C1603', 'CL10B221KB8NNNC'),
+    ('680pF', FP_C0603): ('C107096', 'CC0603KRX7R9BB681'),   # the boost's Ct
     ('22uF 25V', FP_C1206): ('C12891', 'CL31A226KAHNNNE'),
     ('10uF 50V', FP_C1206): ('C13585', 'CL31A106KBHNNNE'),
     ('4.7k', FP_R0603): ('C23162', '0603WAF4701T5E'),
@@ -593,7 +597,7 @@ BY_REF = {
     'U2': ('C69601', 'L78L12ACUTR'),
     'U3': ('C32078', 'MC34063ADR2G'),
     'Q1': ('C7420354', 'MMBT3906'),
-    'Q2': ('C5386', 'FQD2N60CTM'),
+    'Q2': ('C222089', 'STD7N60M2'),   # 2,398 at LCSC on 2026-12-22
     'L1': ('C10145', 'SMDRH104R-221MT'),
     'D3': ('C412437', 'US1M'),
     'D10': ('C362293', 'BZD27C120P'),
