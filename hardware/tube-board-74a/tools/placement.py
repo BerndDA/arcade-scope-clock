@@ -53,7 +53,8 @@ NET_CLASSES = [
     ("HVA", 0.4, 1.6, 0.8, 0.3),        # the a2 supply, up to +750 V
     ("HVF", 0.3, 1.3, 0.6, 0.3),       # focus divider and g3: up to ~330 V from the cathode side
     ("HVG", 0.3, 0.65, 0.6, 0.3),      # grid drive: ~120 V from the cathode
-]
+    ("HVD", 0.3, 0.7, 0.6, 0.3),       # deflection collectors, followers, plates: 60-190 V, at most
+]                                      # ~130 V apart (X1 / X2 64 V, a follower's base / output 0.7 V)
 # What Freerouting keeps between classes (class_class rules in its DSN): the largest IPC
 # spacing between the two classes' nets that the router can still meet, +0.1 mm. DRC checks
 # every pair exactly. No HVA-HVP pair: several a2 parts have an HT pad next to their a2 pad,
@@ -65,8 +66,10 @@ ROUTER_CLASS_CLEARANCE = [
     ("HVN", "Power", 1.6), ("HVG", "Default", 1.6), ("HVG", "Power", 1.6),
     ("HVN", "Default", 2.6),          # the I2C isolator: SDA/SCL and SDA_K/SCL_K meet across the slot
     ("HVF", "HVN", 1.35), ("HVF", "HVG", 1.35),   # g3 (up to ~160 V above K) past the grid driver
-]
-HVP = ["HT", "SW_HT", "ANODE", "FB_M", "X_C1", "X_C2", "Y_C1", "Y_C2", "X_F1", "X_F2", "Y_F1", "Y_F2",
+    ("HVD", "Default", 1.35), ("HVD", "Power", 1.35),   # deflection (up to 190 V) to GND and 0-15 V;
+]                                                       # to HT (HVP) the larger class clearance, 1.3
+HVP = ["HT", "SW_HT", "ANODE", "FB_M"]
+HVD = ["X_C1", "X_C2", "Y_C1", "Y_C2", "X_F1", "X_F2", "Y_F1", "Y_F2",
        "PLATE_X1", "PLATE_X2", "PLATE_Y1", "PLATE_Y2"]
 PUMP = ["P1", "P2", "P3", "N1", "N2", "N3", "N1_BL", "GN_M"]
 HVA = ["HP1", "HP2", "H500", "H750", "H500_BL", "H750_BL", "A2Z_M", "A2Z", "A2Z_1", "A2Z_2",
@@ -78,7 +81,8 @@ HVF = ["F_M", "F_TOP", "F_WIP", "G3_OUT"]
 NETCLASS_PATTERNS = ([("Power", f"/{n}") for n in ("VBUS", "VPD", "VSENSE")] + [("Power", "+12V")]
                      + [("HVP", f"/{n}") for n in HVP] + [("PUMP", f"/{n}") for n in PUMP]
                      + [("HVN", f"/{n}") for n in HVN] + [("HVA", f"/{n}") for n in HVA]
-                     + [("HVF", f"/{n}") for n in HVF] + [("HVG", f"/{n}") for n in HVG])
+                     + [("HVF", f"/{n}") for n in HVF] + [("HVG", f"/{n}") for n in HVG]
+                     + [("HVD", f"/{n}") for n in HVD])
 FULL_GND_PREFIXES = ("U", "J", "C")
 FULL_GND_REFS = ("R3",)        # its GND pad sits among the CH224D's tracks: spokes get starved
 
@@ -195,7 +199,7 @@ KEEPOUTS = [(94.5, 8.5, 100.5, 44.0, "a2 | negative pumps"),
 # there, so nothing in the corridor comes nearer than its 3.8 mm
 H750_X = 85.0
 CORRIDOR_F_KEEPOUTS = [(68.0, 43.3, H750_X - 0.3, 49.2), (H750_X + 0.3, 43.3, 95.5, 49.2)]
-STITCH_CLEAR = {f"/{n}": ipc_b2(delta_v(n, "GND")) + 0.1 for n in HVP + PUMP + HVN + HVF + HVG + HVA}   # stitch.py: GND vias keep the IPC spacing
+STITCH_CLEAR = {f"/{n}": ipc_b2(delta_v(n, "GND")) + 0.1 for n in HVP + HVD + PUMP + HVN + HVF + HVG + HVA}   # stitch.py: GND vias keep the IPC spacing
 # the K pour gets stitched too (its pieces between the grid driver's tracks), with K's own spacing
 STITCH_NETS = {"/K": K_AREA, "GND": None}
 STITCH_CLEAR_NET = {"/K": {f"/{n}": ipc_b2(delta_v(n, "K")) + 0.1 for n in set(NET_V) | set(NET_SW) if n != "K"}}
@@ -307,16 +311,17 @@ for (qa, qb, sa, sb), y in ((("Q6", "Q7", "Q8", "Q9"), 41.0), (("Q10", "Q11", "Q
 # the emitter followers (#14): each right under its loads, where the 1k to the plate was, so the
 # 50k collector node stays short. Turned so the collector (HT) faces the loads' HT pads, the base
 # the PZTA42's collector tab on the left, and the output the column on the right.
-# Their 1k and 2 x 1M to GND hang on the follower's output, so their tracks may be longer: one
-# column of them per axis between the loads and J4 (X) and below J4 (Y), all lying down, the
-# output on the left, plate or GND on the right (3 mm apart where a plate pad meets a GND pad:
-# up to 190 V). The 1k come in the order of J4's pins, so the plate tracks don't cross: X2 (D2,
-# the top pin) above X1, Y2 above Y1; the outputs cross once per axis instead.
+# Their 1k and 330k to GND hang on the follower's output: one column of them per axis between
+# the loads and J4 (X) and below J4 (Y), all lying down, the output on the left, plate or GND on
+# the right (3 mm apart where a plate pad meets a GND pad: up to 190 V). Each follower's two sit
+# next to it, so the outputs don't cross; the two 1k of an axis are neighbours in the middle, and
+# one plate track per axis crosses the other at J4 instead (on B.Cu into its THT pin). The lower
+# follower's group ends low enough that its output track keeps clear of the loads' HT pads.
 for q, y in (("Q19", 41.0), ("Q20", 50.0), ("Q21", 60.0), ("Q22", 69.0)):
     PLACE[q] = (39.5, y + 6.0, 90, "F")
-for refs, y0 in ((("R51", "R90", "R91", "R48", "R88", "R89"), 41.9),      # X2: 1k, 1M, 1M; X1
-                 (("R66", "R94", "R95", "R63", "R92", "R93"), 59.5)):     # Y2; Y1
-    for ref, dy in zip(refs, (0.0, 3.0, 5.5, 8.5, 11.5, 14.0)):
+for refs, y0 in ((("R88", "R48", "R51", "R89"), 46.4),      # X1: 330k, 1k; X2: 1k, 330k
+                 (("R90", "R63", "R66", "R91"), 64.5)):     # Y1; Y2
+    for ref, dy in zip(refs, (0.0, 3.0, 5.5, 8.5)):
         PLACE[ref] = (45.6, y0 + dy, 0, "F")
 
 # the bottom row: everything below y 42 moves down into place, leaving the corridor free
@@ -523,10 +528,91 @@ def customize(board, ctx):
     ctx.track("GND", [(px, py), (px + 1.9, py - 0.6)], 0.4)
     ctx.via(px + 1.9, py - 0.6, "GND")
     # PLATE_X1 from R48 into J4 pin 4 from the left, between the anode and D2 pins; its
-    # vertical leg 2.5 mm left of the pins: 1.7 mm from R91's GND pad, 1.5 mm from the anode pin
+    # vertical leg 2.5 mm left of the pins: 1.7 mm from R88's GND pad, 1.5 mm from the anode pin
     rx, ry = ctx.pad("R48", "2")
     jx, jy = ctx.pad("J4", "4")
     ctx.track("/PLATE_X1", [(rx, ry), (jx - 2.5, ry), (jx - 2.5, jy), (jx, jy)], 0.3)
+    # The other plates too: the router took them past the 330k's GND pads (1.06 mm, 1.25 needed).
+    # PLATE_X2 on B.Cu from J4 pin 5 down past PLATE_X1, a via level with R51, straight in.
+    rx, ry = ctx.pad("R51", "2")
+    jx, jy = ctx.pad("J4", "5")
+    ctx.track("/PLATE_X2", [(jx, jy), (jx - 1.83, jy), (jx - 2.5, jy + 0.67), (jx - 2.5, ry)], 0.3, pcbnew.B_Cu)
+    ctx.via(jx - 2.5, ry, "/PLATE_X2")
+    ctx.track("/PLATE_X2", [(jx - 2.5, ry), (rx, ry)], 0.3)
+    # PLATE_Y1 down from J4 pin 1, 45 deg into R63 (2 mm from R90's GND pad); PLATE_Y2 outside it,
+    # between it and the Y trunk's HT via, into R66.
+    rx, ry = ctx.pad("R63", "2")
+    jx, jy = ctx.pad("J4", "1")
+    ctx.track("/PLATE_Y1", [(jx, jy), (jx, ry - 3.5), (rx + 1.44, ry), (rx, ry)], 0.3)
+    rx, ry = ctx.pad("R66", "2")
+    jx, jy = ctx.pad("J4", "2")
+    ctx.track("/PLATE_Y2", [(jx, jy), (jx + 1.92, jy), (jx + 1.92, ry - 2.4), (jx - 0.48, ry), (rx, ry)], 0.3)
+    # The deflection followers (SOT-23): the collector pad is ~0.5 mm from the base and output
+    # pads. DRC allows it (HV_PARTS: the MMBTA42 is rated for it), the router doesn't, and then
+    # reaches none of the three. So each pin gets a stub, from its pad's far end: the collector straight up into an HT
+    # link between its two loads' HT pads, the base 2 mm left (to the PZTA42's collector tab),
+    # the output 1.7 mm right (to its column). The router goes on from the stubs' ends.
+    # HT reaches the links on B.Cu under the loads (on F.Cu the followers and the column leave no
+    # way between the pairs), a via at each link: one trunk per axis, so signals (X_IN, Y_IN, VB)
+    # can still cross between the X and Y bands. The router feeds each from HT.
+    # The followers' base and output connections are drawn whole: the router didn't finish them.
+    # So are the trunks' HT feeds: X's from R14's HT pad and C10, down on B.Cu (as the router had it before
+    # the followers); Y's from C34's HT via along y 74.9 below J2 to x 56, then on B.Cu along the bottom
+    # edge into the trunk's lower end (the Y column and its plate tracks are in the way above).
+    # Base: from its stub at 45 deg up into the PZTA42's collector tab. Output: from its stub up
+    # to the nearest pad of its group (clear of the HT pads and the other group), and the group's two output pads (1k, 330k) linked on the left.
+    trunks = {"X": [], "Y": []}
+    for q, (la, lb), net, pair, group in (
+            ("Q19", ("R46", "R47"), "X_%s1", "Q6", ("R88", "R48")),
+            ("Q20", ("R49", "R50"), "X_%s2", "Q7", ("R51", "R89")),
+            ("Q21", ("R61", "R62"), "Y_%s1", "Q10", ("R90", "R63")),
+            ("Q22", ("R64", "R65"), "Y_%s2", "Q11", ("R66", "R91"))):
+        ax_, ay_ = ctx.pad(la, "1")
+        bx_, by_ = ctx.pad(lb, "1")
+        cx, cy = ctx.pad(q, "3")
+        ctx.track("/HT", [(ax_, ay_), (cx, ay_), (bx_, by_)], 0.4)  # Freerouting joins tracks only
+        ctx.via(cx, ay_, "/HT", 0.8, 0.3)                             # at end points: one at the stub
+        trunks[net[0]].append((cx, ay_))
+        ctx.track("/HT", [(cx, cy - 0.5), (cx, ay_)], 0.4)          # from the pad's far end:
+        bx, by = ctx.pad(q, "1")                                      # ~1.5 mm from the other pins
+        sx, sy = bx - 2.0, by + 0.5
+        fp = board.FindFootprintByReference(pair)
+        tab = max((p for p in fp.Pads() if p.GetNumber() == "2"), key=lambda p: p.GetPosition().x)
+        p1 = fp.FindPadByNumber("1").GetPosition()                    # board coordinates, as ctx.pad
+        ox, oy = pcbnew.ToMM(p1.x) - ctx.pad(pair, "1")[0], pcbnew.ToMM(p1.y) - ctx.pad(pair, "1")[1]
+        tx, ty = pcbnew.ToMM(tab.GetPosition().x) - ox, pcbnew.ToMM(tab.GetPosition().y) - oy + 1.0
+        ctx.track("/" + net % "C", [(bx, sy), (sx, sy), (sx - (sy - ty), ty), (tx, ty), (tx, ty - 1.0)], 0.3)
+        # the PZTA42's collector pin straight under its body to the tab (1.4 mm from base and
+        # emitter): left to the router, it went round and came within 0.76 mm of the base
+        pin = min((p for p in fp.Pads() if p.GetNumber() == "2"), key=lambda p: p.GetPosition().x)
+        ctx.track("/" + net % "C", [(pcbnew.ToMM(pin.GetPosition().x) - ox, ty - 1.0), (tx, ty - 1.0)], 0.3)
+        ex, ey = ctx.pad(q, "2")
+        g = [ctx.pad(r, "1") for r in group]                         # the 1k is the one nearest the stub
+        near = min(g, key=lambda p: abs(p[1] - ey))
+        vx = ex + 2.2                                                 # up, then 45 deg into the pad
+        if abs(near[1] - (ey + 0.5)) < 1.2:                           # (or straight, if level)
+            pts = [(ex, ey + 0.5), (vx, ey + 0.5), near]
+        else:
+            pts = [(ex, ey + 0.5), (vx, ey + 0.5), (vx, near[1] + 1.0), (vx + 1.0, near[1]), near]
+        ctx.track("/" + net % "F", [p for i, p in enumerate(pts) if i == 0 or p != pts[i - 1]], 0.3)
+        ctx.track("/" + net % "F", sorted(g, key=lambda p: p[1]), 0.3)
+    for t in trunks.values():
+        ctx.track("/HT", t, 0.4, pcbnew.B_Cu)
+    hx, hy = ctx.pad("R14", "1")
+    tx, ty = trunks["X"][0]
+    ctx.track("/HT", [(hx, hy), (hx - 0.8, hy - 0.8), (hx - 4.3, hy - 0.8)], 0.4)
+    ctx.via(hx - 4.3, hy - 0.8, "/HT", 0.8, 0.3)
+    ctx.track("/HT", [(hx - 4.3, hy - 0.8), (hx - 6.3, hy - 0.8), (hx - 6.3, ty - 4.7), (tx, ty)], 0.4, pcbnew.B_Cu)
+    cx, cy = ctx.pad("C10", "1")                                    # and on to C10, at 45 deg (the router
+    ctx.track("/HT", [(cx, cy), (cx + 5.7, cy + 5.7), (hx - 6.3, hy - 0.8)], 0.4, pcbnew.B_Cu)  # didn't always)
+    cx, cy = ctx.pad("C34", "2")
+    vx, vy = cx - 12.94, cy - 7.18                                  # C34's HT via (below)
+    bx, by = trunks["Y"][-1]
+    ex_ = vx - 11.06                                                # x 56: the plates pass on its left
+    ctx.track("/HT", [(vx, vy), (ex_, vy)], 0.4)
+    ctx.via(ex_, vy, "/HT", 0.8, 0.3)
+    ctx.track("/HT", [(ex_, vy), (ex_, by + 2.0), (ex_ - 2.5, by + 4.5), (bx + 2.5, by + 4.5), (bx, by + 2.0), (bx, by)],
+              0.4, pcbnew.B_Cu)
     # a2 from C34 straight to J6 on F.Cu: no a2 via near the corridor's low-voltage tracks
     ax, ay = ctx.pad("C34", "1")
     jx, jy = ctx.pad("J6", "1")

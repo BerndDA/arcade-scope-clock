@@ -9,7 +9,11 @@ Exports the board as Specctra DSN, runs Freerouting headless (the jar is
 downloaded once to ~/.cache/freerouting), imports the session, refills the
 zones and saves. Tracks and vias that are locked (paths drawn by gen_pcb.py or
 the board's customize() hook) are passed as fixed wiring, so Freerouting routes
-around them. The board is backed up to <board>.kicad_pcb.pre-autoroute first.
+around them. Freerouting joins a track to a pad only where the track ends at the pad's
+centre, to the 0.1 um; so each fixed wire end that lies in a pad of its net (drawn to the
+centre, which the DSN rounds, or elsewhere in the pad, for example a stub kept away from a
+high-voltage pad next to it) gets a short fixed wire to the exact centre, in the DSN only:
+the session brings back only new wiring. The board is backed up to <board>.kicad_pcb.pre-autoroute first.
 
 Board options (placement.py): PLANE_LAYERS, inner layers kept free of signal tracks
 (e.g. "In1|In2"; default none, env PLANE_LAYERS overrides); ROUTER_SKIP_VIAS, via
@@ -33,6 +37,40 @@ import board as boardlib
 VERSION = "2.5.0"
 JAR = os.path.expanduser(f"~/.cache/freerouting/freerouting-{VERSION}.jar")
 URL = f"https://github.com/freerouting/freerouting/releases/download/v{VERSION}/freerouting-{VERSION}.jar"
+
+
+def fmt(v):
+    """A DSN coordinate in um, to 0.1 um (KiCad writes pins to 0.5 um)."""
+    return f"{v:.1f}".rstrip("0").rstrip(".")
+
+
+def pad_links(board, text):
+    """Short fixed wires, for the DSN only, from each fixed wire end that lies in a pad of
+    its net to that pad's exact centre. Freerouting joins a wire to a pad only at the centre,
+    and KiCad writes wire ends to 1 um but pin positions to 0.5 um, so even a track drawn to
+    the centre misses it by half a micron in the DSN."""
+    pads = {}
+    for fp in board.GetFootprints():
+        for p in fp.Pads():
+            pads.setdefault(p.GetNetname(), []).append(p)
+    out, seen = [], set()
+    wire = re.compile(r'\(wire \(path (\S+) (\S+)((?:\s+-?[\d.]+)+)\)\(net ("[^"]*"|[^\s()]+)\)\(type fix\)\)')
+    for m in wire.finditer(text):
+        layer, width, net = m.group(1), m.group(2), m.group(4).strip('"')
+        lid = board.GetLayerID(layer)
+        c = [float(v) for v in m.group(3).split()]
+        for x, y in ((c[0], c[1]), (c[-2], c[-1])):
+            pt = pcbnew.VECTOR2I(int(round(x * 1000)), int(round(-y * 1000)))
+            for p in pads.get(net, ()):
+                if not p.IsOnLayer(lid) or not p.HitTest(pt):
+                    continue
+                cx, cy = p.GetPosition().x / 1000, -p.GetPosition().y / 1000
+                if (cx, cy) == (x, y) or (layer, x, y, cx, cy) in seen:
+                    continue
+                seen.add((layer, x, y, cx, cy))
+                out.append(f"\n    (wire (path {layer} {width}  {fmt(x)} {fmt(y)}  {fmt(cx)} {fmt(cy)})"
+                           f"(net {m.group(4)})(type fix))")
+    return out
 
 
 def main():
@@ -84,6 +122,12 @@ def main():
             if depth == 0:
                 break
         text = text[:i] + rules + text[i:]
+    # locked track ends inside a pad of their net but off its centre: link them to the
+    # centre for Freerouting (see above)
+    links = pad_links(board, text)
+    if links:
+        text = text.replace("(wiring", "(wiring" + "".join(links), 1)
+        print(f"{len(links)} links from fixed wire ends to pad centres (DSN only)")
     # plane layers become "power" layers in the DSN: Freerouting puts no tracks there
     if plane_layers:
         text = re.sub(r"(\(layer (?:%s)\.Cu\s*\(type )signal\)" % plane_layers, r"\1power)", text)
@@ -103,8 +147,14 @@ def main():
     if not pcbnew.ImportSpecctraSES(board, ses):
         sys.exit("SES import failed")
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    # the router's leftovers under 1 um (it bridges half-micron gaps): DRC calls them
+    # dangling. Last: after board.Remove(), the board's track list can't be read again here
+    tracks = list(board.GetTracks())
+    tiny = [t for t in tracks if t.GetClass() == "PCB_TRACK" and not t.IsLocked() and t.GetLength() < 1000]
+    for t in tiny:
+        board.Remove(t)
     pcbnew.SaveBoard(PCB, board)
-    print(f"tracks/vias: {before} -> {len(board.GetTracks())}; saved {os.path.basename(PCB)}")
+    print(f"tracks/vias: {before} -> {len(tracks) - len(tiny)} ({len(tiny)} under 1 um dropped); saved {os.path.basename(PCB)}")
 
 
 if __name__ == "__main__":
