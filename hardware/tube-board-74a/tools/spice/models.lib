@@ -1,4 +1,4 @@
-* SPICE models for blank_spice.py. Source: NXP/Philips discrete models (ph_bjt.lib, as collected in
+* SPICE models for blank_spice.py and xy_spice.py. Source: NXP/Philips discrete models (ph_bjt.lib, as collected in
 * github.com/kicad-spice-library/KiCad-Spice-Library, Models/uncategorized/spice_complete/ph_bjt.lib).
 * Subcircuit pins: 1 collector, 2 base, 3 emitter. BAS21: generic, from its datasheet (250 V, 5 pF, 50 ns).
 .SUBCKT MMBTA42_PH 1 2 3
@@ -106,3 +106,7 @@ Q1 11 22 33 QMMBTA92
 +    FC = 0.999)
 .ENDS
 .MODEL BAS21 D(IS=2.6e-9 N=1.8 RS=0.5 BV=250 IBV=1e-7 CJO=5e-12 M=0.33 TT=50e-9)
+* MMBT3904 (the deflection's current sinks): the widely used generic 2N3904 model, same die.
+.MODEL Q3904 NPN(IS=6.734f XTI=3 EG=1.11 VAF=74.03 BF=416.4 NE=1.259 ISE=6.734f IKF=66.78m XTB=1.5
++    BR=.7371 NC=2 ISC=0 IKR=0 RC=1 CJC=3.638p MJC=.3085 VJC=.75 FC=.5 CJE=4.493p MJE=.2593 VJE=.75
++    TR=239.5n TF=301.2p ITF=.4 VTF=4 XTF=2 RB=10)

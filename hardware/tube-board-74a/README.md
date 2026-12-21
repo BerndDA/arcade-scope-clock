@@ -72,6 +72,25 @@ In ngspice with NXP's transistor models ([tools/blank_spice.py](tools/blank_spic
 
 The `@cal` PHASE takes up the 0.15 µs. **The grid's own charge:** every off edge moves g1's capacitance (~20 pF, tube and wire) through ~115 V into the grid rail, ~3 nC, in both versions. About 200,000 on/off pairs per second (6 per orbit on average) fit in the rail's ~0.6 mA. A picture with many more, such as a busy VIDEO frame, lets the rail sag, and the beam-off level comes up toward the cut-off. Keep the g1 wire short.
 
+## The deflection amplifiers in ngspice
+
+[tools/xy_spice.py](tools/xy_spice.py) simulates both axes as `design.py` has them. It uses NXP's model for the PZTA42 (the MMBTA42, the same die) and the plate capacitances from the 3ARP1 sheet: D1–D2 2.0 pF and D3–D4 1.8 pF; each plate to all other electrodes 5.7, 5.7, 4.6 and 3.8 pF. Each socket wire adds an assumed 4 pF (`--wire`), and each collector 2 pF of board. Two tests: the largest circle, and jumps at the position DAC's slew (1.1 V/µs at J6), when the beam comes on after SETTLE.
+
+**The circle is fine.** X lags 8.2°, Y 7.2° (the Y plates have less capacitance); the distortion is 0.02 %. The 1° between the axes would make a circle 1.7 % flat at 45°: the circle generator's filter trimmers take that up. The common lag moves the blanking about 1.4 PHASE steps later than on the HM 412; `@cal` sets it.
+
+**Jumps are slow.** 50k into about 14 pF is a 0.7 µs time constant. On the HM 412 (assumed: one pole at 1 MHz), SETTLE 2 µs was enough. On this board, the spot is still this far (mm) from where it is going when the beam comes on:
+
+| Jump at J6 (on X) | SETTLE 2 µs | 3 µs | 4 µs | Within 0.1 mm after | HM 412 (assumed) |
+| --- | --- | --- | --- | --- | --- |
+| 0.1 V (1.5 mm) | 0.10 | 0.03 | 0.01 | 2.0 µs | 0.5 µs |
+| 0.5 V (7.5 mm) | 0.66 | 0.16 | 0.04 | 3.4 µs | 0.9 µs |
+| 1 V (15 mm) | 1.92 | 0.47 | 0.12 | 4.1 µs | 1.4 µs |
+| 2 V (30 mm) | 8.8 | 2.2 | 0.54 | 5.2 µs | 2.3 µs |
+
+So, after every jump, each letter and shape would begin with a hook. With 8 pF wires it is worse (1 V: 3.0 mm at 2 µs). A longer SETTLE costs drawing time on every shape, and SETTLE ends at 4 µs.
+
+**Emitter followers would fix it** (`--follower 500k`). Add an MMBTA42 between each collector and its 1k, with two 1M in parallel from its emitter to GND. The 50k loads then see only the follower and the board. Jumps settle as fast as on the HM 412 (1 V: 1.2 µs to 0.1 mm), and the lag falls to 2° on both axes, 0.07° apart. The gain and the collectors' 124 V stay as they are. Both parts are already on the board (MMBTA42 C20069138, 1M 1206 C17927), so there's no new JLC part fee, only cents for the parts themselves. The cost is +1.0 mA on HT (+0.25 W). A single 1M is too weak: X's falling edges become slew-limited (2 V: 2.4 mm at 2 µs). The board would need routing again ([#14](https://github.com/BerndDA/arcade-scope-clock/issues/14)). Lower loads also help, but they cost much more HT current: RL 25k (with RS and REE halved) about doubles the deflection's 10 mA, past the boost.
+
 ## The tube's limits
 
 From Telefunken's export data sheet for the same tube, the [3ARP1](https://frank.pocnet.net/sheets/201/3/3ARP1.pdf) (1959). These are design-centre maximum values:
