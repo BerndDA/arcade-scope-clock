@@ -16,6 +16,10 @@
 #include "settings.h"
 #include "sidtest.h"
 #include "timesync.h"
+#include "vectrex_scene.h"
+
+#include <ctype.h>
+#include <stdlib.h>
 
 #ifdef SID_KICK
 #define DIGI_DAC " [dac|sid]"   /* the SIDKick's DAC mode (the default) or its SID */
@@ -44,6 +48,8 @@ void console_help(void)
 	       "     @wifi  store a Wi-Fi network (the time comes from NTP, every hour)\n"
 	       "     @sync  connect again now     @tz [POSIX TZ]  show or set the time zone\n"
 	       "     @forgetpad  forget the paired pad and search again\n"
+	       "     @scene [NAME|N]  the scenes, or straight into one (a game at once)\n"
+	       "     @vectrex [NAME|N]  the Vectrex's cartridges, or VECTREX with one at once\n"
 #ifdef WITH_CLIP
 	       "     @digi [6581|8580] [16|22|32|44] [s0|s1|s2]" DIGI_DAC "  a sampled clip on the SID (again: stop)\n"
 #endif
@@ -91,8 +97,54 @@ static void ask(enum line_kind k, const char *prompt)
 	line_len = 0;
 }
 
+/* name starts with what (case ignored, at least one letter) */
+static bool starts(const char *name, const char *what)
+{
+	if (!*what) return false;
+	for (; *what; name++, what++)
+		if (tolower((unsigned char)*name) != tolower((unsigned char)*what)) return false;
+	return true;
+}
+
+/* @scene [NAME|N]: the scenes, or straight into one (a game at once, not in attract mode) */
+static void scene_command(const char *a)
+{
+	if (!*a) {
+		for (int i = 0; i < SCENE_COUNT; i++) printf("  %2d %s%s\n", i, scene_names[i], i == (int)app_scene() ? "  (now)" : "");
+		return;
+	}
+	char *end;
+	long n = strtol(a, &end, 10);
+	int s = -1;
+	if (end != a && !*end) s = n >= 0 && n < SCENE_COUNT ? (int)n : -1;
+	else for (int i = 0; i < SCENE_COUNT && s < 0; i++) if (starts(scene_names[i], a)) s = i;
+	if (s < 0) { printf("scene: no %s (@scene lists them)\n", a); return; }
+	app_set_scene((enum scene)s, false);
+}
+
+/* @vectrex [NAME|N]: the cartridges, or the Vectrex with one at once */
+static void vectrex_command(const char *a)
+{
+	const int count = vectrex_cart_count();
+	if (!count) { printf("vectrex: no ROMs in the flash (make vectrex)\n"); return; }
+	if (!*a) {
+		for (int i = 0; i < count; i++) printf("  %2d %s%s\n", i, vectrex_cart_name_at(i), !strcmp(vectrex_cart_name_at(i), vectrex_cart_name()) ? "  (chosen)" : "");
+		return;
+	}
+	char *end;
+	long n = strtol(a, &end, 10);
+	int c = -1;
+	if (end != a && !*end) c = n >= 0 && n < count ? (int)n : -1;
+	else for (int i = 0; i < count && c < 0; i++) if (starts(vectrex_cart_name_at(i), a)) c = i;
+	if (c < 0) { printf("vectrex: no %s (@vectrex lists them)\n", a); return; }
+	vectrex_cart_set(c);
+	app_set_scene(SCENE_VECTREX, false);
+}
+
 static void command(const char *s)
 {
+	if (!strncmp(s, "scene", 5) && (!s[5] || s[5] == ' ')) { scene_command(s[5] ? s + 6 : ""); return; }
+	if (!strncmp(s, "vectrex", 7) && (!s[7] || s[7] == ' ')) { vectrex_command(s[7] ? s + 8 : ""); return; }
 	if (!strcmp(s, "wifi")) { ask(LINE_SSID, "Wi-Fi network (SSID; empty forgets it): "); return; }
 	if (!strcmp(s, "forgetpad")) { pad_forget(); return; }
 	if (!strcmp(s, "sidtest")) {

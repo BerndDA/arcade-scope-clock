@@ -19,7 +19,7 @@ HEAD = 16 + CARTS_MAX * 32
 def title(rom, path):
     """The title in a cartridge's header: 'g GCE yyyy' and $80, the music, height, width, y, x, then text to $80"""
     if rom[:5] == b"g GCE" and len(rom) > 20:
-        end = rom.find(b"\x80", 11)
+        end = rom.find(b"\x80", 5)    # (the copyright: "g GCE 1982" and $80 at 10)
         if 0 < end < 20:
             t = rom[end + 7:end + 7 + 40]
             stop = t.find(b"\x80")

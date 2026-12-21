@@ -67,6 +67,15 @@ const char *vectrex_cart_name(void)
 	return store()->cart[chosen % store()->count].name;
 }
 
+int vectrex_cart_count(void) { return vectrex_there() ? (int)store()->count : 0; }
+
+const char *vectrex_cart_name_at(int i) { return i >= 0 && i < vectrex_cart_count() ? store()->cart[i].name : ""; }
+
+void vectrex_cart_set(int i)
+{
+	if (i >= 0 && i < vectrex_cart_count()) chosen = i;
+}
+
 void vectrex_cart_step(int dir)
 {
 	if (!vectrex_there()) return;

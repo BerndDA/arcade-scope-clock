@@ -34,6 +34,10 @@ bool vectrex_there(void);
 /* The cartridge chosen in the menu: its name, and the next or the one before (dir) */
 const char *vectrex_cart_name(void);
 void vectrex_cart_step(int dir);
+/* The cartridges in the flash (0: the BIOS alone, Mine Storm): how many, one's name, choose one */
+int vectrex_cart_count(void);
+const char *vectrex_cart_name_at(int i);
+void vectrex_cart_set(int i);
 /* Power on with the chosen cartridge. attract: silent until a button. The C64 emulator's RAM is the
    Vectrex's until vectrex_leave() */
 void vectrex_enter(bool attract);
