@@ -104,6 +104,7 @@ void card_scene(enum scene s, bool attract)
 		pad_card_line('T', "BOULDER DASH");
 		pad_card_line('X', boulder_there() ? "The C64 game, on the clock's own C64. Dig for enough diamonds, then find the exit. Boulders fall. At the title: left / right the cave, up / down the level, A starts." : "No game in the flash: make boulder.");
 		pad_card_line('H', "D-PAD: dig   A + D-PAD: grab   B for a second: give up a life");
+		pad_card_line('H', "VOLUME: zoom");
 		break;
 	case SCENE_VECTREX:
 		pad_card_line('K', "GAME");

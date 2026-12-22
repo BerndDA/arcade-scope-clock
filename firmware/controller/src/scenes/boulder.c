@@ -21,6 +21,7 @@
 
 static bool entered, stopped, demo, quiet;
 static int held_b;
+static bool was_zoom;
 static uint64_t start_us;    /* when this frame's SID writes begin */
 
 static struct { uint32_t n, sum, max, over; } took;
@@ -106,6 +107,10 @@ void boulder_update(bool paused, struct scope_input in, struct pad_state pad)
 		if (!demo) for (int i = 0; i <= 0x18; i++) boulder_sid((uint8_t)i, c64_sid_regs()[i], 0);
 	}
 
+	const bool z = pad.buttons & PAD_VOLUME;
+
+	if (z && !was_zoom) boulder_game_zoom();
+	was_zoom = z;
 	if (demo && in.fire) {
 		begin(false);
 		return;

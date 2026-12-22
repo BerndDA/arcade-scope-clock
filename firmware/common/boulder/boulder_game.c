@@ -10,11 +10,14 @@
 #define IDLE_FRAMES 3000     /* a minute without a button */
 #define DEMO_FRAMES 12000
 
-#define TILE 0.155f          /* picture units: 17 tiles across the round screen */
 #define EDGE_Y 0.94f         /* the cave above and below it is cut: the text's place */
 #define GRAINS_TO 540        /* orbits, of the 625 a picture may have */
-#define MIN_X 7.0f           /* the view's middle stays so far from the cave's edge */
-#define MIN_Y 5.6f
+
+/* A tile's size in picture units: 17, 12 or 9 of them across the round screen */
+static const float zooms[] = {0.155f, 0.21f, 0.29f};
+#define ZOOMS ((int)(sizeof zooms / sizeof zooms[0]))
+static int zoom;             /* kept from game to game */
+static float size = 0.155f;  /* on its way to that */
 
 static uint8_t *mem;
 static uint32_t frame;
@@ -39,13 +42,13 @@ bool boulder_game_start(const struct c64_state *st)
 	text = 0;
 	cave = man = man_moves = false;
 	man_face = 1.0f;
-	cam_x = MIN_X;
-	cam_y = MIN_Y;
+	cam_x = cam_y = 0.0f;
 	c64_on_line(NULL);
 	c64_game_port_1();
 	return c64_game_start(st);
 }
 
+int boulder_game_zoom(void) { return zoom = (zoom + 1) % ZOOMS; }
 bool boulder_game_idle(void) { return still >= IDLE_FRAMES; }
 bool boulder_game_demo_over(void) { return shown >= DEMO_FRAMES; }
 uint8_t *boulder_game_ram(void) { return mem; }
@@ -115,13 +118,17 @@ static float toward(float at, float to, float slack, float lo, float hi)
 {
 	const float d = to - at;
 
-	if (d > slack) at += 0.09f * (d - slack);
-	if (d < -slack) at += 0.09f * (d + slack);
+	if (d > slack) at += 0.14f * (d - slack);
+	if (d < -slack) at += 0.14f * (d + slack);
 	return at < lo ? lo : at > hi ? hi : at;
 }
 
 static void look(bool jump)
 {
+	size += 0.12f * (zooms[zoom] - size);
+
+	/* The view's middle stays so far from the cave's edge that little of what is outside shows; and Rockford so near it */
+	const float half = SCOPE_TUBE_R / size, min_x = half - 1.4f, min_y = EDGE_Y / size - 0.45f;
 	int at = -1;
 
 	for (int i = 0; i < BD_W * BD_H && at < 0; i++) {
@@ -136,8 +143,8 @@ static void look(bool jump)
 		place(at, &man_x, &man_y);
 		man_moves = mem[BD_OURS_MOVE + at] & 63 || fabsf(man_x - x) + fabsf(man_y - y) > 0.01f;
 	}
-	cam_x = toward(jump && man ? man_x : cam_x, man_x, 2.0f, MIN_X, (float)BD_W - MIN_X);
-	cam_y = toward(jump && man ? man_y : cam_y, man_y, 1.2f, MIN_Y, (float)BD_H - MIN_Y);
+	cam_x = toward(jump && man ? man_x : cam_x, man_x, 0.24f * half, min_x, (float)BD_W - min_x);
+	cam_y = toward(jump && man ? man_y : cam_y, man_y, 0.14f * half, min_y, (float)BD_H - min_y);
 }
 
 bool boulder_game_play(bool left, bool right, bool up, bool down, bool grab, bool give_up)
@@ -169,8 +176,7 @@ bool boulder_game_play(bool left, bool right, bool up, bool down, bool grab, boo
 	if (!was) {                   /* a new one: nothing in it has moved */
 		memcpy(mem + BD_OURS_WAS, mem + BD_CAVE, BD_W * BD_H);
 		memset(mem + BD_OURS_MOVE, 0, BD_W * BD_H);
-		man_x = MIN_X;
-		man_y = MIN_Y;
+		man_x = man_y = 0.0f;
 	}
 	watch();
 	look(!cave_age || !man);
@@ -187,8 +193,8 @@ enum { ALL = 0xff };
 
 static float reach;          /* no centre can be further out (+-2.5 V): on the DG7-32 that is before the screen's edge */
 
-static float px(float x) { return (x - cam_x) * TILE; }
-static float py(float y) { return (cam_y - y) * TILE; }
+static float px(float x) { return (x - cam_x) * size; }
+static float py(float y) { return (cam_y - y) * size; }
 
 /* In tiles, cut above and below at the text's place */
 static void stroke(struct scope_dl *dl, float x1, float y1, float x2, float y2)
@@ -206,7 +212,7 @@ static void stroke(struct scope_dl *dl, float x1, float y1, float x2, float y2)
 }
 static void arc(struct scope_dl *dl, float x, float y, float rx, float ry, uint8_t mask)
 {
-	if (fabsf(py(y)) <= EDGE_Y - 0.3f * TILE && fabsf(px(x)) <= reach) scope_ellipse(dl, px(x), py(y), rx * TILE, ry * TILE, mask);
+	if (fabsf(py(y)) <= EDGE_Y - 0.3f * size && fabsf(px(x)) <= reach) scope_ellipse(dl, px(x), py(y), rx * size, ry * size, mask);
 }
 
 static void a_boulder(struct scope_dl *dl, float x, float y)
@@ -339,7 +345,7 @@ static void edges(struct scope_dl *dl, bool upright, int a0, int a1, int b0, int
 
 static void a_cave(struct scope_dl *dl)
 {
-	const float half = SCOPE_TUBE_R / TILE, high = EDGE_Y / TILE;
+	const float half = SCOPE_TUBE_R / size, high = EDGE_Y / size;
 	int x0 = (int)floorf(cam_x - half), x1 = (int)(cam_x + half), y0 = (int)floorf(cam_y - high), y1 = (int)(cam_y + high);
 
 	if (x0 < 0) x0 = 0;
@@ -355,7 +361,7 @@ static void a_cave(struct scope_dl *dl)
 		const float cx = (float)x + 0.5f, cy = (float)y + 0.5f;
 		float mx, my;
 
-		if (px(cx) * px(cx) + py(cy) * py(cy) > (SCOPE_TUBE_R + 0.5f * TILE) * (SCOPE_TUBE_R + 0.5f * TILE)) continue;
+		if (px(cx) * px(cx) + py(cy) * py(cy) > (SCOPE_TUBE_R + 0.5f * size) * (SCOPE_TUBE_R + 0.5f * size)) continue;
 		if (cave_age < 200 && (i * 37) % 101 > cave_age / 2) continue;   /* a new cave comes bit by bit */
 		place(i, &mx, &my);
 		switch (k) {
@@ -419,6 +425,9 @@ static void a_title(struct scope_dl *dl, bool demo, const char *press)
 {
 	char s[32];
 
+	const float was = size;
+
+	size = zooms[0];
 	cam_x = cam_y = 0.0f;
 	scope_text(dl, "BOULDER", 0.0f, 0.62f, 0.26f);
 	scope_text(dl, "DASH", 0.0f, 0.22f, 0.26f);
@@ -433,8 +442,7 @@ static void a_title(struct scope_dl *dl, bool demo, const char *press)
 	}
 	dl->bright = 1.0f;
 	scope_text(dl, press, 0.0f, -0.52f, 0.09f);
-	cam_x = MIN_X;
-	cam_y = MIN_Y;
+	size = was;
 }
 
 void boulder_game_draw(struct scope_dl *dl, bool demo, const char *press)

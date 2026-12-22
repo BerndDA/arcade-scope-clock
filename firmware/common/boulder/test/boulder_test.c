@@ -130,7 +130,7 @@ int main(int argc, char **argv)
 	printf("the demo: %d orbits, at most %d; %d SID writes\n", sum / count, most, writes);
 	expect("in time", most <= SCOPE_ORBITS_PER_FRAME, 1);
 
-	/* All caves, at the first and the last level, with random hands */
+	/* All caves, zoomed in and out on the way, at the first and the last level, with random hands */
 	for (int cave = 1; cave <= 16; cave++) {
 		most = sum = count = 0;
 		for (int level = 0; level < 5; level += 4) {
@@ -144,8 +144,9 @@ int main(int argc, char **argv)
 			for (int i = 0; i < 3000; i++) {
 				if (i % 15 == 0) j = i < 300 ? 0 : way[rand() % 7];
 				if (!boulder_game_play(j & 1, j & 2, j & 4, j & 8, i > 5 && i < 20, i == 2500)) expect("it runs on", 0, 1);
+				if (i % 700 == 650) boulder_game_zoom();
 				picture(i & 1, false);
-				if (dir && *dir && level == 0 && i == 900) svg(&dl, dir, 100000 + cave);
+				if (dir && *dir && level == 0 && i % 700 == 600) svg(&dl, dir, 100000 + 10 * cave + i / 700);
 				men |= 1 << (ram[BD_MEN] & 15);
 			}
 			if (!(men & 7)) expect("a life is lost", 0, 1);
