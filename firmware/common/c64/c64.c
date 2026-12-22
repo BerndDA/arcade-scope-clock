@@ -152,6 +152,7 @@ static bool game;
 static uint8_t vic_reg[0x30];
 static uint8_t cia1_pra, cia1_ddra, cia2_pra;
 static uint8_t joy;             /* pressed: 1 */
+static bool joy_1;              /* it is in port 1, not 2 */
 static uint8_t colour_ram[0x400]; /* $D800 */
 static void (*on_line)(int line);
 static uint32_t beam_next;      /* the beam's next stop: a line's start, or its 12th cycle */
@@ -693,7 +694,10 @@ static uint8_t cia_read(struct cia *c, uint8_t r)
 
 #ifdef C64_GAME
 	if (game && r == 0x00) {
-		return c == &cia1 ? (uint8_t)((cia1_pra | ~cia1_ddra) & ~joy) : cia2_pra | 0xc0;
+		return c == &cia1 ? (uint8_t)((cia1_pra | ~cia1_ddra) & ~(joy_1 ? 0 : joy)) : cia2_pra | 0xc0;
+	}
+	if (game && joy_1 && r == 0x01 && c == &cia1) {
+		return (uint8_t)~joy;
 	}
 	if (game && keys && r == 0x01 && c == &cia1 && ((cia1_ddra & ~cia1_pra) & 0x80)) {
 		return (uint8_t)~keys; /* their rows, as their column is asked */
@@ -1214,6 +1218,7 @@ uint8_t *c64_reset(void)
 #ifdef C64_GAME
 	game = false;
 	roms = NULL;
+	joy_1 = false;
 #endif
 	/* Memory as the KERNAL leaves it after boot; the tune may load over it */
 	ram_wr(0, 0x2f);
@@ -1352,6 +1357,11 @@ static void cia_state(struct cia *c, const struct c64_cia_state *st)
 			timer_start(t);
 		}
 	}
+}
+
+void c64_game_port_1(void)
+{
+	joy_1 = true;
 }
 
 void c64_game_roms(const uint8_t *basic_kernal)

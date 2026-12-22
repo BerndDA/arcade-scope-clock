@@ -11,7 +11,7 @@
 
 const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "analog clock",
                                               "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO", "COMICS",
-                                              "KIWI DES SCHICKSALS", "VIDEO", "GIANA SISTERS", "TRAILER", "BUBBLE BOBBLE", "VECTREX", "GAME BOY", "FROGGER"};
+                                              "KIWI DES SCHICKSALS", "VIDEO", "GIANA SISTERS", "TRAILER", "BUBBLE BOBBLE", "VECTREX", "GAME BOY", "FROGGER", "BOULDER DASH"};
 
 enum kind { SCENE, C64GAME, VXCART, GBCART, H12, DRIFT, SCREEN, SIDCHIP, SPEAKER, WIFI, CAL, SUB };
 struct item {
@@ -52,6 +52,7 @@ static const struct { const char *name; enum scene scene; } c64_games[] = {
 	{"GIANA SISTERS", SCENE_GIANA},
 	{"BUBBLE BOBBLE", SCENE_BUBBLE},
 	{"FROGGER", SCENE_FROGGER},
+	{"BOULDER DASH", SCENE_BOULDER},
 };
 static int c64_game;
 

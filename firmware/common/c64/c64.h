@@ -104,6 +104,8 @@ bool c64_game_start(const struct c64_state *st);
  */
 #define C64_ROMS_SIZE 0x4000
 void c64_game_roms(const uint8_t *basic_kernal);
+/* The joystick in port 1 (BOULDER DASH), not 2; the keys c64_keys() presses aren't seen then. Until c64_reset() */
+void c64_game_port_1(void);
 /* One frame's time with the joystick so; false if the CPU has stopped */
 bool c64_game_frame(uint8_t joystick);
 void c64_on_line(void (*fn)(int line));

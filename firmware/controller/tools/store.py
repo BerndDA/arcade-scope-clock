@@ -3,7 +3,7 @@
 
     store.py ls
     store.py put FILE [FILE ...]        the kind from the file: .sid, .gb, .vec, bios.bin, comics.bin, giana.c64, bubble.c64,
-                                        frogger.c64
+                                        frogger.c64, boulder.c64
     store.py put --as KIND/NAME FILE    or said so
     store.py rm NAME [NAME ...]         as ls shows it; "tunes/*" for all of a kind
     store.py sync KINDS [FILE ...]      exactly these files of these kinds ("vectrex,bios"): new ones there, others gone;
@@ -91,7 +91,7 @@ def name_of(path, data, kinds=()):
             raise Failed("not a comics pack")
         return "comics/comics"
     if ext == ".c64":
-        for game in ("giana", "bubble", "frogger"):
+        for game in ("giana", "bubble", "frogger", "boulder"):
             if base.startswith(game):
                 if data[:8] != b"C64GAME2":
                     raise Failed("not a C64's state")
