@@ -9,6 +9,11 @@
 
 #include "doomlines.h"
 
+/* How long after it was made a frame is shown, 40 ms: as VICE, for games. Shorter: less lag, but a late packet's
+   frame is lost. Set before clock_start */
+extern int clock_delay;
+/* The clock's own statistics once a second, as text (NULL: none) */
+extern void (*clock_says)(const char *text);
 /* address: the clock's, or NULL: found by broadcast */
 int clock_start(const char *address);
 /* Often: hears and asks the clock. 1: its scene is open, frames are wanted */

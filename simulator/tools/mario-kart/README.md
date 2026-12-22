@@ -1,11 +1,12 @@
 # Super Mario Kart as lines
 
-Super Mario Kart (SNES, 1992) as a vector game: the track's edges in perspective, the karts with their eight drivers, the map above the horizon. A first step: the game runs on the Mac in a window, its strokes go to the simulator's viewer page. Not on the clock yet, neither over Wi-Fi nor on the Pico.
+Super Mario Kart (SNES, 1992) as a vector game: the track's edges in perspective, the karts with their eight drivers, the map above the horizon. The game runs on the Mac in a window, its strokes go to the simulator's viewer page, or over Wi-Fi to the clock's VIDEO scene.
 
 ```
 make get                 # once: the emulator and the maths chip's emulation, to build/snes
 make play                # the game in a window, straight to the first race; its strokes in Chrome
 make play MENUS=1        # from the title on (the menus are only in the window)
+make play CLOCK=1        # on the clock, too, found by broadcast (or CLOCK=<its address>); it switches to VIDEO by itself
 make stills              # stills beside the game's own picture: build/snes/still
 node still.js 2280 2700  # other frames; 2480:BrL presses buttons from a frame on, 2300@80,215,32768 puts the kart elsewhere, 2316=d70,4 writes a byte to the RAM; --scope: for a scope's 10 x 8 cm
 node drivers.js          # all eight drivers from five sides: build/snes/still/drivers.png
@@ -23,6 +24,7 @@ node drivers.js          # all eight drivers from five sides: build/snes/still/d
 | [smk.h](smk.h), [dsp1.cpp](dsp1.cpp), [cart1.c](cart1.c) | The DSP-1 in LakeSnes' cartridge, and what the game asks it |
 | [smk_play.c](smk_play.c), [play.js](play.js) | The game in a window (SDL2); the page and the strokes on localhost |
 | [smk_host.c](smk_host.c), [still_host.c](still_host.c), [still.js](still.js) | Without a window: frames, RAM, the camera's log, stills |
+| [../doom/clock.c](../doom/clock.c) | To the clock (GPL-2.0-or-later) |
 | [build.js](build.js) | Build |
 
 ## How it is drawn
@@ -37,6 +39,12 @@ node drivers.js          # all eight drivers from five sides: build/snes/still/d
 - **Thrown items** are objects of the same kind at `$7E1A00` (code `$F243`; `+12` is 0 once gone). `+7C`, the picture, tells them apart: `8000` a banana, `8280` and `8500` a turning shell (`+14` with `0600`: a red one), `8780` a poison mushroom. Any other is a ring. In the air, a small ring on the road shows where it is.
 - **Hiding:** the karts and pipes are drawn from the nearest on, those well behind the player left out (they would cover the player; in the game the picture ends there), and each leaves two boxes (kart, driver) that cut the lines and the eighths of the ellipses of everything behind it.
 - **The page:** `pico.html?live` reads the packets the clock sends over USB ([viewer.h](../../../firmware/controller/src/system/viewer.h)) from the server it came from. The strokes are made into orbits by the firmware's own [dlist.c](../../../firmware/common/scope/dlist.c), so what is seen is what the clock would draw.
+
+## On the clock
+
+The sender is Doom's ([clock.c](../doom/clock.c)), with a frame's orbits limited to 490 for 60 frames a second. The race goes as shapes, in the round version: the VIDEO scene cuts shapes to the tube's edge, on a scope, too. The menus go as a picture in lines, 30 a second. The keys are the Mac's: the clock's gamepad sleeps during VIDEO.
+
+**Measured** on the clock (2026-12-23, about 11 s each, standing at the start): all 60 frames a second arrive and are shown. `SMK_DELAY` is how long after the fastest packet a frame is shown: with 40 ms (the default) 3 of 660 frames were skipped, all in one second, with 25 ms 14, with 15 ms 28. The game itself takes a frame or two from a key to the kart's heading, and six to its own picture turning. `SMK_STATS=1` prints the clock's statistics, `SMK_SECONDS=12` ends after so long.
 
 ## State (2026-12-23)
 

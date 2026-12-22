@@ -13,15 +13,18 @@
 #include "clock.h"
 
 #define PORT     5004
-#define DELAY_MS 40             /* a frame is shown that long after it was made: as VICE, for games */
 #define ASK_MS   500
 #define LOST_MS  5000
 #define BRIGHT   48             /* beam time per length, 1/16 (VICE's) */
-#define ORBITS   850            /* a frame of Doom's 35 a second has 892; some for the moves between */
+#ifndef CLOCK_ORBITS            /* Super Mario Kart's sender is this one, too: 60 a second */
+#define CLOCK_ORBITS 850        /* a frame of Doom's 35 a second has 892; some for the moves between */
+#endif
 #define W        320
 #define H        200
 #define STEPS    512
 
+int clock_delay = 40;
+void (*clock_says)(const char *text);
 static int sock = -1, known, open_, fixed;
 static struct sockaddr_in at, want;
 static uint32_t heard, asked, frame;
@@ -62,24 +65,28 @@ static void ask_all(void)
 
 int clock_poll(uint32_t ms)
 {
-    char m[256];
+    char m[512];
     struct sockaddr_in from;
     socklen_t len = sizeof from;
     ssize_t n;
 
     if (sock < 0) return 0;
-    while ((n = recvfrom(sock, m, sizeof m, 0, (struct sockaddr *)&from, &len)) >= 0) {
+    while ((n = recvfrom(sock, m, sizeof m - 1, 0, (struct sockaddr *)&from, &len)) >= 0) {
         len = sizeof from;
         if (known && from.sin_addr.s_addr != at.sin_addr.s_addr) continue;
         if (n >= 4 && (!memcmp(m, "SVU!", 4) || !memcmp(m, "SVU-", 4))) {
             const int o = m[3] == '!';
 
-            if (!known || o != open_) printf("clock: %s, %s\n", inet_ntoa(from.sin_addr), o ? "shows Doom" : "in another scene: it switches to VIDEO");
+            if (!known || o != open_) printf("clock: %s, %s\n", inet_ntoa(from.sin_addr), o ? "its VIDEO scene is open" : "in another scene: it switches to VIDEO");
             at = from;
             known = 1;
             open_ = o;
             heard = ms;
-        } else if (known) heard = ms;                           /* its statistics, once a second */
+        } else if (known) {                                     /* its statistics, once a second */
+            heard = ms;
+            m[n] = 0;
+            if (clock_says) clock_says(m);
+        }
     }
     if (known && ms - heard > LOST_MS) {
         printf("clock: no answer any more\n");
@@ -114,11 +121,11 @@ void clock_shapes(uint32_t ms, const doomlines_shape_t *s, int n)
     int bright = BRIGHT;
 
     if (!open_) return;
-    while (bright > 8 && orbits(s, n, bright) > ORBITS) bright -= 2;    /* full of strokes: each a little darker */
+    while (bright > 8 && orbits(s, n, bright) > CLOCK_ORBITS) bright -= 2;    /* full of strokes: each a little darker */
     put32(p + 4, frame++);
-    put32(p + 8, ms + DELAY_MS);
+    put32(p + 8, ms + clock_delay);
     put16(p + 12, (unsigned)n);
-    put16(p + 18, DELAY_MS);
+    put16(p + 18, clock_delay);
     put16(p + 20, (unsigned)bright);
     for (int i = 0; i < n; i += 144) {
         const int m = n - i < 144 ? n - i : 144;
@@ -188,11 +195,11 @@ void clock_picture(uint32_t ms, const uint8_t *grey)
         run = err[k] = g - (on ? 1.0f : 0.0f);
     }
     put32(p + 4, frame++);
-    put32(p + 8, ms + DELAY_MS);
+    put32(p + 8, ms + clock_delay);
     put16(p + 12, H);
     put16(p + 14, STEPS);
     put16(p + 20, 1);
-    put16(p + 22, DELAY_MS);
+    put16(p + 22, clock_delay);
     put_float(p + 24, a);
     put_float(p + 28, b);
     put_float(p + 32, 2.0f * e / H * b);

@@ -25,7 +25,7 @@ node still.js --demo=3 --tics=900,1400 # stills of a demo; more options at the t
 | [doommap.c](doommap.c) | The map as strokes |
 | [doomtext.c](doomtext.c) | Text in the clock's own font, from its one copy ([dlist.c](../../../firmware/common/scope/dlist.c)) |
 | [doom_play.c](doom_play.c) | The game in a window (SDL2) |
-| [clock.h](clock.h), [clock.c](clock.c) | To the clock: strokes, or the screen as a picture in lines |
+| [clock.h](clock.h), [clock.c](clock.c) | To the clock: strokes, or the screen as a picture in lines; [Mario Kart](../mario-kart/README.md) uses it, too |
 | [doom_host.c](doom_host.c), [still.js](still.js) | Without a window: stills and statistics |
 | [build.js](build.js), [check.js](check.js) | Build; the check of the sender |
 

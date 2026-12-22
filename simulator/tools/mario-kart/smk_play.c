@@ -1,6 +1,8 @@
 /*
  * Super Mario Kart to play on the Mac: the game in a window, with its sound; its race as strokes to stdout, in the
  * packets the clock sends its viewer page (firmware/controller/src/system/viewer.h), for play.js.
+ * SMK_CLOCK: also to the clock's VIDEO scene over Wi-Fi, by Doom's sender (../doom/clock.c): its address, or 1: found
+ * by broadcast; SMK_DELAY: the delay in ms; SMK_STATS=1: the clock's statistics; SMK_SECONDS: ends after so many.
  * smk_play ROM SRAM [--menus]: SRAM, the cartridge's battery memory, kept there; --menus: not straight to a race.
  */
 #include <fcntl.h>
@@ -11,6 +13,7 @@
 
 #include <SDL.h>
 
+#include "clock.h"
 #include "scope.h"
 #include "smk.h"
 #include "smklines.h"
@@ -65,7 +68,23 @@ static bool racing(uint32_t cameras)
 	return cameras && snes->ppu->mode == 7;
 }
 
-static void strokes(bool race)
+/* The game's screen for the clock, 320 x 200 greys: the menus */
+static void screen(uint32_t ms)
+{
+	static uint8_t grey[320 * 200];
+	for (int y = 0; y < 200; y++) for (int x = 0; x < 320; x++) {
+		const uint8_t *p = pix + 4 * (512 * (16 + 2 * (y * 224 / 200)) + 2 * (x * 256 / 320));   /* (bgrx) */
+		grey[320 * y + x] = (uint8_t)((29 * p[0] + 150 * p[1] + 77 * p[2]) >> 8);
+	}
+	clock_picture(ms, grey);
+}
+
+_Static_assert(sizeof(struct smk_shape) == sizeof(doomlines_shape_t) && (int)SMK_BACK == (int)DOOMLINES_DIM, "the shapes are laid out alike");
+
+static void clock_text(const char *text) { fprintf(stderr, "clock: %s\n", text); }
+
+/* ms: this frame's time; clock: its scene wants frames */
+static void strokes(bool race, uint32_t ms, bool clock)
 {
 	scope_dl_begin(&dl, 0.0f, 0.0f);
 	scope_dl_round(&dl, 0.0f);
@@ -100,6 +119,7 @@ static void strokes(bool race)
 	static struct smk_shape s[SMK_SHAPES];
 	struct smk_status st;
 	smk_status(&st, k, ram);
+	if (clock) clock_shapes(ms, (const doomlines_shape_t *)s, smk_draw(&track, &v, k, nk, &st, false, s, SMK_SHAPES));   /* round: the VIDEO scene cuts to the tube's edge */
 	const int n = smk_draw(&track, &v, k, nk, &st, true, s, SMK_SHAPES);
 	for (int i = 0; i < n; i++) {
 		dl.bright = s[i].part != SMK_BACK ? 3.0f : s[i].kind == SMK_LINE ? 1.0f : 2.0f;   /* as the clock's VIDEO scene */
@@ -157,6 +177,13 @@ int main(int argc, char **argv)
 	if (snd) SDL_PauseAudioDevice(snd, 0);
 
 	if (!(argc > 3 && !strcmp(argv[3], "--menus"))) to_race();
+	const char *where = getenv("SMK_CLOCK"), *late = getenv("SMK_DELAY"), *secs = getenv("SMK_SECONDS");
+	if (late) clock_delay = atoi(late);
+	if (getenv("SMK_STATS")) clock_says = clock_text;
+	const bool wifi = where && *where && !clock_start(strcmp(where, "1") ? where : NULL);
+	if (where && *where && !wifi) fprintf(stderr, "clock: no network, or a bad address\n");
+	unsigned pictures = 0;
+	const uint32_t end = secs ? SDL_GetTicks() + 1000u * (uint32_t)atoi(secs) : 0;
 	const double tick = (double)SDL_GetPerformanceFrequency() / FPS;
 	double next = (double)SDL_GetPerformanceCounter();
 	for (bool run = true; run;) {
@@ -168,6 +195,7 @@ int main(int argc, char **argv)
 					if (keys[i].key == e.key.keysym.sym) snes_setButtonState(snes, 1, keys[i].button, e.type == SDL_KEYDOWN);
 			}
 		}
+		if (end && SDL_GetTicks() > end) run = false;
 		const uint32_t cameras = smk_dsp()->cameras;
 		snes_runFrame(snes);
 		static int16_t pcm[2 * (RATE / 60 + 1)];
@@ -175,10 +203,13 @@ int main(int argc, char **argv)
 		snes_setSamples(snes, pcm, ns);
 		if (snd && SDL_GetQueuedAudioSize(snd) < 4u * RATE / 8) SDL_QueueAudio(snd, pcm, (Uint32)ns * 4);
 
-		strokes(racing(smk_dsp()->cameras - cameras));
+		snes_setPixels(snes, pix);
+		const uint32_t ms = (uint32_t)(next * 1000.0 / (double)SDL_GetPerformanceFrequency());   /* even, not when it was ready */
+		const bool race = racing(smk_dsp()->cameras - cameras), open = wifi && clock_poll(ms);
+		strokes(race, ms, open);
+		if (open && !race && !(++pictures & 1)) screen(ms);
 		send((uint32_t)(SDL_GetPerformanceCounter() * 1000000 / SDL_GetPerformanceFrequency()));
 
-		snes_setPixels(snes, pix);
 		SDL_UpdateTexture(tex, NULL, pix, 512 * 4);
 		SDL_RenderClear(ren);
 		SDL_RenderCopy(ren, tex, &(SDL_Rect){0, 16, 512, 448}, NULL);
@@ -189,6 +220,7 @@ int main(int argc, char **argv)
 		if (now - next > 10 * tick) next = now;   /* the Mac was busy or asleep */
 		else if (next > now) SDL_Delay((Uint32)((next - now) * 1000.0 / (double)SDL_GetPerformanceFrequency()));
 	}
+	if (wifi) clock_stop();
 	const int n = snes_saveBattery(snes, sram);
 	if (n > 0 && (f = fopen(argv[2], "wb"))) { fwrite(sram, 1, (size_t)n, f); fclose(f); }
 	SDL_Quit();

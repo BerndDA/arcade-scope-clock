@@ -678,11 +678,11 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 		out[n_out++] = (struct smk_shape){SMK_ELLIPSE, 0xFF, karts[k].hero ? SMK_HERO : SMK_OTHERS, {mx + ms * karts[k].x, my - ms * karts[k].y, r, r}};
 	}
 	if (status) {   /* beside the map: the place and below it the lap of five; the item in its box */
-		const float x = 0.92f, y = hz + 0.40f, b = 0.19f;
-		strokes(smk_digits[status->place], -x, hz + 0.29f, 0.015f, 1.0f, true, SMK_OTHERS);
-		strokes(smk_digits[status->lap], -x - 0.09f, hz + 0.09f, 0.006f, 1.0f, true, SMK_FIELD);
-		line(-x - 0.03f, hz + 0.08f, -x + 0.03f, hz + 0.22f, SMK_BACK);
-		strokes(smk_digits[5], -x + 0.09f, hz + 0.09f, 0.006f, 1.0f, true, SMK_BACK);
+		const float x = wide ? 0.92f : 0.80f, y = hz + (wide ? 0.40f : 0.26f), b = 0.19f;   /* (the round screen's edge) */
+		strokes(smk_digits[status->place], -x, hz + (wide ? 0.29f : 0.24f), 0.015f, 1.0f, true, SMK_OTHERS);
+		strokes(smk_digits[status->lap], -x - 0.09f, hz + 0.07f, 0.006f, 1.0f, true, SMK_FIELD);
+		line(-x - 0.03f, hz + 0.06f, -x + 0.03f, hz + 0.20f, SMK_BACK);
+		strokes(smk_digits[5], -x + 0.09f, hz + 0.07f, 0.006f, 1.0f, true, SMK_BACK);
 		for (int k = -1; k <= 1; k += 2) {
 			line(x - b, y + (float)k * b, x + b, y + (float)k * b, SMK_BACK);
 			line(x + (float)k * b, y - b, x + (float)k * b, y + b, SMK_BACK);

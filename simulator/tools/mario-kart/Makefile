@@ -1,16 +1,18 @@
 # Super Mario Kart as strokes: README.md
 #   make get      the emulator (LakeSnes) and the DSP-1's emulation (bsnes), to build/snes (once)
-#   make play     the game in a window, its race in the viewer page (Chrome); MENUS=1: from the title on
+#   make play     the game in a window, its race in the viewer page (Chrome); MENUS=1: from the title on;
+#                 CLOCK=1 or its address: on the clock over Wi-Fi
 #   make stills   a race in the first track beside the game's own picture: build/snes/still; SCOPE=1: 10 x 8 cm
 SNES = $(abspath ../../../build/snes)
 LAKE = 048a0d72568668f74e0cdf371dcd9e8efd614965
 BSNES = 11fa5e7608b6cc887d900541feef38a5947a8c6f
 DSP1 = https://raw.githubusercontent.com/bsnes-emu/bsnes/$(BSNES)/bsnes/sfc/coprocessor/dsp1
 MENUS ?=
+CLOCK ?=
 SCOPE ?=
 
 play:
-	node play.js $(if $(MENUS),--menus)
+	$(if $(CLOCK),SMK_CLOCK=$(CLOCK)) node play.js $(if $(MENUS),--menus)
 
 get:
 	mkdir -p $(SNES)/dsp1

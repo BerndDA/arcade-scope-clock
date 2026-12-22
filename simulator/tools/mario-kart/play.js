@@ -1,10 +1,11 @@
 // Super Mario Kart in a window, its race as strokes in the viewer page: node play.js [--menus] [--no-open]
+// SMK_CLOCK=1 (or the clock's address): also on the clock, in its VIDEO scene; then the page isn't opened by itself.
 // Serves the simulator on localhost and at /live the strokes, as the clock would send them over USB (pico.html?live)
 const http = require('http'), fs = require('fs'), path = require('path'), { execFileSync, spawn } = require('child_process');
 const { build, SNES, ROM } = require('./build');
 const SIM = path.join(__dirname, '..', '..'), SCOPE = path.join(SIM, '..', 'firmware', 'common', 'scope'), PORT = +process.env.PORT || 8766;
 const sdl = c => execFileSync('sdl2-config', [c]).toString().trim().split(/\s+/);
-const exe = build('smk_play', ['smk_play.c', 'smklines.c', 'smkdrivers.c'], ['-I', SCOPE, path.join(SCOPE, 'dlist.c'), ...sdl('--cflags'), ...sdl('--libs')]);
+const exe = build('smk_play', ['smk_play.c', 'smklines.c', 'smkdrivers.c', '../doom/clock.c'], ['-DCLOCK_ORBITS=490', '-I', path.join(__dirname, '..', 'doom'), '-I', SCOPE, path.join(SCOPE, 'dlist.c'), ...sdl('--cflags'), ...sdl('--libs')]);
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const pages = new Set();
 const server = http.createServer((q, r) => {
@@ -24,7 +25,7 @@ server.on('error', e => { console.error(e.message); process.exit(1); });
 server.listen(PORT, '127.0.0.1', () => {
   const page = `http://localhost:${PORT}/pico.html?live`;
   console.log(`${page}\nThe window: arrows steer, X accelerates, Y brakes, Space or A hops and drifts, C the item, Enter start, Esc quits`);
-  if (!process.argv.includes('--no-open')) spawn('open', ['-a', 'Google Chrome', page]);
+  if (!process.argv.includes('--no-open') && !process.env.SMK_CLOCK) spawn('open', ['-a', 'Google Chrome', page]);
   const game = spawn(exe, [ROM, path.join(SNES, 'kart.srm'), ...(process.argv.includes('--menus') ? ['--menus'] : [])], { stdio: ['ignore', 'pipe', 'inherit'] });
   game.stdout.on('data', b => { for (const p of pages) if (p.writableLength < 1 << 18) p.write(b); });   // a page that sleeps gets less
   game.on('exit', c => process.exit(c || 0));
