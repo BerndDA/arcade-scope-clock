@@ -245,45 +245,77 @@ static struct {
 	struct scope_sprite_shape s[SCOPE_SPRITE_MAX];
 } kept[KEPT];
 
+/* The k-th kept: free for these pixels, traced coarser until it fits. min: smaller regions go to a neighbour */
+static void fill(int k, uint32_t key, int min)
+{
+	static int8_t was[H][W];
+
+	memcpy(was, px, sizeof was);
+	for (float eps = 0.9f;; eps += 0.4f) {
+		memcpy(px, was, sizeof px);
+		out = kept[k].s;
+		out_n = 0;
+		out_max = SCOPE_SPRITE_MAX;
+		despeckle(min);
+		spots(6);
+		trace(eps);
+		if (out_n <= SCOPE_SPRITE_MAX || eps > 3.0f) break;
+	}
+	kept[k].n = (uint8_t)(out_n < SCOPE_SPRITE_MAX ? out_n : SCOPE_SPRITE_MAX);
+	kept[k].key = key;
+}
+
+/* Where it is kept, or -1 - the one to give up for it */
+static int look(uint32_t key)
+{
+	int old = 0;
+
+	for (int k = 0; k < KEPT; k++) {
+		if (kept[k].used && kept[k].key == key) return k;
+		if (kept[k].used < kept[old].used) old = k;
+	}
+	return -1 - old;
+}
+
+static uint32_t now;
+
+int scope_sprite_trace_pixels(const int8_t *pixels, const struct scope_sprite_shape **shapes)
+{
+	uint32_t key = 84696351u;
+
+	for (int i = 0; i < W * H; i++) key = (key ^ (uint8_t)pixels[i]) * 16777619u;
+	int k = look(key);
+	if (k < 0) {
+		k = -1 - k;
+		memcpy(px, pixels, sizeof px);
+		fill(k, key, 2);
+	}
+	kept[k].used = ++now;
+	*shapes = kept[k].s;
+	return kept[k].n;
+}
+
 int scope_sprite_trace(const uint8_t *data, bool multi, uint8_t colour, uint8_t mc1, uint8_t mc2, const struct scope_sprite_shape **shapes)
 {
-	static uint32_t now;
 	uint32_t key = 2166136261u;
-	int k, old = 0;
 
 	for (int i = 0; i < 63; i++) key = (key ^ data[i]) * 16777619u;
 	/* the shapes depend on which pixels share a colour, not on the colours: the same for a figure that blinks black */
 	colour &= 15; mc1 &= 15; mc2 &= 15;
 	key = (key ^ (uint32_t)(multi | (colour == mc1) << 1 | (colour == mc2) << 2 | (mc1 == mc2) << 3)) * 16777619u;
-	for (k = 0; k < KEPT && !(kept[k].used && kept[k].key == key); k++) {
-		if (kept[k].used < kept[old].used) old = k;
-	}
-	if (k == KEPT) {
-		static int8_t was[H][W];
-
-		k = old;
+	int k = look(key);
+	if (k < 0) {
+		k = -1 - k;
 		for (int y = 0; y < H; y++) {
 			const uint32_t v = (uint32_t)data[3 * y] << 16 | (uint32_t)data[3 * y + 1] << 8 | data[3 * y + 2];
 
 			for (int x = 0; x < W; x++) {
 				const uint32_t b = multi ? v >> (22 - (x & ~1)) & 3 : (v >> (23 - x) & 1) * 2;
 
-				was[y][x] = (int8_t)(!b ? -1 : b == 1 ? mc1 : b == 3 ? mc2 : colour);
+				px[y][x] = (int8_t)(!b ? -1 : b == 1 ? mc1 : b == 3 ? mc2 : colour);
 			}
 		}
-		/* coarser until it fits */
-		for (float eps = 0.9f;; eps += 0.4f) {
-			memcpy(px, was, sizeof px);
-			out = kept[k].s;
-			out_n = 0;
-			out_max = SCOPE_SPRITE_MAX;
-			despeckle(multi ? 3 : 2);
-			spots(6);
-			trace(eps);
-			if (out_n <= SCOPE_SPRITE_MAX || eps > 3.0f) break;
-		}
-		kept[k].n = (uint8_t)(out_n < SCOPE_SPRITE_MAX ? out_n : SCOPE_SPRITE_MAX);
-		kept[k].key = key;
+		fill(k, key, multi ? 3 : 2);
 	}
 	kept[k].used = ++now;
 	*shapes = kept[k].s;

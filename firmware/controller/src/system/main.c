@@ -777,7 +777,13 @@ int main(void)
 		}
 		if (gameboy_playing()) {   /* its frames come at their own times, 59.7 a second; at least one look a pass */
 			do {
-				gameboy_poll();
+				if (gameboy_poll()) {   /* strokes: an ordinary list */
+					struct scope_dl *dl = list_begin();
+					gameboy_strokes_draw(dl);
+					if (pad_picture_due()) pad_picture_take(dl);
+					if (pad.connected) ble_mark(dl);
+					list_end(dl);
+				}
 				sleep_us(200);
 			} while (gameboy_playing() && !time_reached(next));
 			if (absolute_time_diff_us(next, get_absolute_time()) > 100000) next = get_absolute_time();   /* nothing to catch up on */

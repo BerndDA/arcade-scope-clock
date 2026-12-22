@@ -56,6 +56,7 @@ void console_help(void)
 	       "     @files  the tunes, ROMs, games and comics in the flash (make put, make rm on the Mac)\n"
 	       "     @vectrex [NAME|N]  the Vectrex's cartridges, or VECTREX with one at once\n"
 	       "     @gameboy [NAME|N]  the Game Boy's cartridges, or GAME BOY with one at once; @gameboy phase D: a double picture\n"
+	       "     @gameboy strokes|picture  SUPER MARIO LAND drawn as strokes, or its screen as the other games'\n"
 #ifdef WITH_CLIP
 	       "     @digi [6581|8580] [16|22|32|44] [s0|s1|s2]" DIGI_DAC "  a sampled clip on the SID (again: stop)\n"
 #endif
@@ -147,9 +148,15 @@ static void vectrex_command(const char *a)
 	app_set_scene(SCENE_VECTREX, false);
 }
 
-/* @gameboy [NAME|N]: the same for the Game Boy; @gameboy phase D: its lines' two ways over each other */
+/* @gameboy [NAME|N]: the same for the Game Boy; @gameboy phase D: its lines' two ways over each other;
+ * @gameboy strokes|picture: SUPER MARIO LAND's two ways */
 static void gameboy_command(const char *a)
 {
+	if (!strcmp(a, "strokes") || !strcmp(a, "picture")) {
+		gameboy_set_strokes(a[0] == 's');
+		printf("gameboy: SUPER MARIO LAND %s (not stored)\n", a[0] == 's' ? "as strokes" : "as a picture, like the others");
+		return;
+	}
 	if (!strncmp(a, "phase", 5) && (!a[5] || a[5] == ' ')) {
 		if (a[5]) {   /* (by hand: strtof takes 4 KB of RAM) */
 			char *end;

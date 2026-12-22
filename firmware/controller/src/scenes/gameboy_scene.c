@@ -8,6 +8,7 @@
 #include "beam.h"
 #include "c64.h"
 #include "gameboy.h"
+#include "marioland.h"
 #include "pico/stdlib.h"
 #include "settings.h"
 #include "store.h"
@@ -21,6 +22,10 @@ _Static_assert(GBR_STEPS == VF_STEPS && GAMEBOY_H <= VF_ORBIT_MAX, "the picture 
 
 static int chosen;
 static bool loaded, on;              /* a cartridge runs; its picture is on */
+static bool strokes = true;          /* the games that can: drawn as strokes, in ordinary lists */
+static bool can, listed;             /* this one can; it is drawn so now */
+static uint8_t *spare;               /* the C64's memory behind the machine */
+static size_t spare_size;
 static const char *why;              /* it doesn't */
 static const uint8_t *rom;
 static uint32_t rom_size;
@@ -35,7 +40,7 @@ static float phase = PHASE;
 static uint64_t due;                 /* the next frame's time */
 static int skipped;                  /* pictures left out in a row */
 static uint32_t held[8];             /* the console's keys: until when, by the button's bit */
-static struct { uint32_t n, sum, max, drawn, slips; } took;
+static struct { uint32_t n, sum, max, drawn, slips, list_sum, list_max; } took;
 
 int gameboy_cart_count(void) { return store_count("gameboy/"); }
 
@@ -76,6 +81,18 @@ static void line(const uint8_t *shades, int y)
 static void picture_on(void)
 {
 	size_t size;
+
+	last = drawing = NULL;
+	skipped = 0;
+	due = time_us_64();
+	on = true;
+	listed = can && strokes;
+	if (listed) {                        /* the lists stay; the ROM's start in what the C64's memory has left */
+		const uint32_t n = spare_size < rom_size ? (uint32_t)spare_size : rom_size;
+		memcpy(spare, rom, n);
+		gameboy_rom_copy(spare, n);
+		return;
+	}
 	uint8_t *mem = beam_video_start(&size);
 
 	memset(mem, 0, FRAMES * GBR_BYTES);
@@ -90,10 +107,7 @@ static void picture_on(void)
 	const uint32_t n = size < rom_size ? (uint32_t)size : rom_size;
 	memcpy(mem, rom, n);
 	gameboy_rom_copy(mem, n);
-	last = drawing = NULL;
-	skipped = 0;
 	due = time_us_64();
-	on = true;
 }
 
 static void picture_off(void)
@@ -101,7 +115,7 @@ static void picture_off(void)
 	if (!on) return;
 	on = false;
 	gameboy_rom_copy(NULL, 0);
-	beam_video_stop();
+	if (!listed) beam_video_stop();
 }
 
 void gameboy_enter(void)
@@ -118,8 +132,19 @@ void gameboy_enter(void)
 	const struct store_file *f = store_nth("gameboy/", chosen % n);
 	rom = store_data(f);
 	rom_size = f->size;
-	why = gameboy_init(c64_reset(), 0x10000, rom, rom_size, line);
+	uint8_t *mem = c64_reset();
+	why = gameboy_init(mem, 0x10000, rom, rom_size, line);
 	loaded = !why;
+	can = false;
+	if (loaded && marioland_is(rom, rom_size)) {
+		const size_t at = (gameboy_used() + 7) & ~(size_t)7, need = (marioland_size() + 7) & ~(size_t)7;
+		if (at + need <= 0x10000) {
+			can = true;
+			marioland_start(mem + at);
+			spare = mem + at + need;
+			spare_size = 0x10000 - at - need;
+		}
+	}
 	printf("gameboy: %s (%lu bytes)%s%s\n", store_label(f), (unsigned long)rom_size, why ? ": " : "", why ? why : "");
 }
 
@@ -179,11 +204,11 @@ static void place(struct vframe *f)
 	f->oy = settings.drift ? 0.03f * gy * sinf((float)(ms % 823097u) * (6.2831853f / 823097.0f) + 1.0f) : 0.0f;
 }
 
-void gameboy_poll(void)
+bool gameboy_poll(void)
 {
-	if (!on) return;
+	if (!on) return false;
 	const uint64_t t0 = time_us_64();
-	if (t0 < due) return;
+	if (t0 < due) return false;
 	if (t0 - due > 4 * GAMEBOY_FRAME_US) {   /* far behind (a flash write, a heavy stretch): from here on */
 		due = t0;
 		took.slips++;
@@ -193,19 +218,20 @@ void gameboy_poll(void)
 	due += GAMEBOY_FRAME_US;
 
 	drawing = NULL;
-	if (draw)
+	if (draw && !listed)
 		for (int i = 0; i < FRAMES && !drawing; i++)
 			if (&frames[i] != last && !beam_video_busy(&frames[i])) drawing = &frames[i];
-	skipped = drawing ? 0 : skipped + 1;
+	skipped = drawing || (listed && draw) ? 0 : skipped + 1;
 	memset(got, 0, sizeof got);
 	nlines = 0;
 	frame_no++;
+	if (can) marioland_before();
 	if (!gameboy_frame(drawing != NULL)) {
 		picture_off();
 		loaded = false;
 		why = "THE GAME CRASHED";
 		printf("gameboy: the game crashed\n");
-		return;
+		return false;
 	}
 	if (drawing && nlines) {             /* (none: its screen is off, the last picture stays) */
 		if (last)
@@ -222,6 +248,24 @@ void gameboy_poll(void)
 	took.n++;
 	took.sum += us;
 	if (us > took.max) took.max = us;
+	return listed && draw;
+}
+
+void gameboy_strokes_draw(struct scope_dl *dl)
+{
+	const uint64_t t0 = time_us_64();
+	marioland_draw(dl);
+	const uint32_t us = (uint32_t)(time_us_64() - t0);
+	took.drawn++;
+	took.list_sum += us;
+	if (us > took.list_max) took.list_max = us;
+}
+
+void gameboy_set_strokes(bool s)
+{
+	if (s == strokes) return;
+	picture_off();                       /* the next update starts it the other way */
+	strokes = s;
 }
 
 void gameboy_draw(struct scope_dl *dl)
@@ -247,15 +291,17 @@ float gameboy_phase(void) { return phase; }
 void gameboy_set_phase(float deg)
 {
 	phase = deg;
-	if (on) gbr_init(tables, phase);
+	if (on && !listed) gbr_init(tables, phase);
 }
 
 const char *gameboy_stats(void)
 {
-	static char s[120];
-	snprintf(s, sizeof s, "a frame takes %lu us, at most %lu, of 16743; %lu of %lu drawn, %lu times fell behind",
+	static char s[180];
+	int n = snprintf(s, sizeof s, "a frame takes %lu us, at most %lu, of 16743; %lu of %lu drawn, %lu times fell behind",
 	         (unsigned long)(took.n ? took.sum / took.n : 0), (unsigned long)took.max, (unsigned long)took.drawn,
 	         (unsigned long)took.n, (unsigned long)took.slips);
+	if (listed && took.drawn && n < (int)sizeof s)
+		snprintf(s + n, sizeof s - (size_t)n, "; its strokes %lu us, at most %lu", (unsigned long)(took.list_sum / took.drawn), (unsigned long)took.list_max);
 	memset(&took, 0, sizeof took);
 	return s;
 }

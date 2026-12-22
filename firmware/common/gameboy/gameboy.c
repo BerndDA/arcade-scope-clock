@@ -81,6 +81,9 @@ void gameboy_rom_copy(const uint8_t *c, uint32_t n)
 	copied = c ? n : 0;
 }
 
+struct gameboy_view gameboy_look(void) { return (struct gameboy_view){gb->vram, gb->oam, gb->wram, gb->hram_io}; }
+size_t gameboy_used(void) { return (sizeof *gb + cram_size + 7) & ~(size_t)7; }
+
 void gameboy_buttons(uint8_t pressed) { gb->direct.joypad = (uint8_t)~pressed; }
 
 bool gameboy_frame(bool draw)

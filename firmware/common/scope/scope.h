@@ -308,6 +308,10 @@ struct scope_sprite_shape {
  * ellipses. Kept for the last 16 sprites (by their pixels, not their colours). Returns how many; *shapes points into what is kept */
 int scope_sprite_trace(const uint8_t *data, bool multi, uint8_t colour, uint8_t mc1, uint8_t mc2,
                        const struct scope_sprite_shape **shapes);
+/* The same for any picture of SCOPE_SPRITE_W x SCOPE_SPRITE_H pixels: a colour from 0 to 15 each, -1: nothing */
+#define SCOPE_SPRITE_W 24
+#define SCOPE_SPRITE_H 21
+int scope_sprite_trace_pixels(const int8_t *pixels, const struct scope_sprite_shape **shapes);
 /* Draws them with the sprite's top left at x, y, size picture units a pixel; the borders inside at inner times
  * the brightness */
 void scope_sprite_draw(struct scope_dl *dl, const struct scope_sprite_shape *s, int n, float x, float y, float size, float inner);

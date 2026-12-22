@@ -47,7 +47,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@scene [NAME\|N]` | the scenes with their numbers, or straight into one by name (its start, case ignored) or number; a game starts at once, not in attract mode |
 | `@files` | the tunes, ROMs, games and comics in the flash, and the room left ([below](#the-files-in-the-flash)) |
 | `@vectrex [NAME\|N]` | the Vectrex's cartridges in the flash, or VECTREX with one at once, e.g. `@vectrex clean` |
-| `@gameboy [NAME\|N]` | the Game Boy's cartridges in the flash, or GAME BOY with one at once; `@gameboy phase D`: its picture's phase, if it is double ([below](#game-boy)) |
+| `@gameboy [NAME\|N]` | the Game Boy's cartridges in the flash, or GAME BOY with one at once; `@gameboy phase D`: its picture's phase, if it is double; `@gameboy strokes` or `picture`: how Super Mario Land is drawn ([below](#game-boy)) |
 | `@digi [6581\|8580] [16\|22\|32\|44] [s0\|s1\|s2] [dac\|sid]` | a sampled test clip on the SID (below; only in a build with `CLIP=1`; `dac`/`sid` only with a SIDKick: `SID=SIDKICK` or `make sidkick`); again: stop |
 | `@radio`, `@radio N [options]`, `@radio http://...`, `@radio off` | web radio on the SID (below): the stations, play one, stop |
 | `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
@@ -105,7 +105,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [giana.c](src/scenes/giana.c), [giana.h](src/scenes/giana.h) | GIANA SISTERS: the C64 game on the shared emulator, from the flash (`make giana`) |
 | [bubble.c](src/scenes/bubble.c), [bubble.h](src/scenes/bubble.h) | BUBBLE BOBBLE, level 1: the same (`make bubble`) |
 | [vectrex_scene.c](src/scenes/vectrex_scene.c), [vectrex_scene.h](src/scenes/vectrex_scene.h) | VECTREX: the shared Vectrex ([../common/vectrex](../common/vectrex/README.md)) with the ROMs from the flash (`make vectrex`), its analog side on core 1, its lines and its sound |
-| [gameboy_scene.c](src/scenes/gameboy_scene.c), [gameboy_scene.h](src/scenes/gameboy_scene.h) | GAME BOY: the shared Game Boy ([../common/gameboy](../common/gameboy/README.md)) with the ROMs from the flash (`make gameboy`), its screen as lines (vfill.c) |
+| [gameboy_scene.c](src/scenes/gameboy_scene.c), [gameboy_scene.h](src/scenes/gameboy_scene.h) | GAME BOY: the shared Game Boy ([../common/gameboy](../common/gameboy/README.md)) with the ROMs from the flash (`make gameboy`), its screen as lines (vfill.c), or Super Mario Land as strokes ([../common/marioland](../common/marioland/README.md)) |
 | [video.c](src/scenes/video.c), [video.h](src/scenes/video.h) | VIDEO: the frames over Wi-Fi (the packet format), their buffer, start and end |
 | **Elsewhere** | |
 | [third_party/minimp3](third_party/minimp3/README.md) | The MP3 decoder (public domain), one change: its scratch is static |
@@ -290,9 +290,11 @@ The ROMs are your own files and aren't in the repo. `make gameboy` puts exactly 
 
 **The picture:** 144 lines, 108 sweeps a second. On the tube its corners reach the round edge; it wanders with the burn-in drift. If upright edges are double, the timing is off, as with `play.js --lines`: `@gameboy phase -2.0` and so on until they are single, then set `PHASE` in [gameboy_scene.c](src/scenes/gameboy_scene.c) to it (-1.2, VIDEO's value on the HM 412). The viewer and the pad's card don't show it, as VIDEO's.
 
-**How:** while it plays, the frames, the dither tables and the first 68 KB of the ROM are in the display lists' memory, and the Game Boy in the C64 emulator's 64 KB; behind the menu the lists have theirs back. The main loop runs a frame when it is due, 59.7 a second; when it falls behind, the game keeps its speed and up to two pictures in a row are left out. The clock's chimes go on.
+**SUPER MARIO LAND is drawn as strokes** instead, like the clock's own games, from the game's tile map and sprites ([../common/marioland](../common/marioland/README.md)); the viewer and the card show it too. `@gameboy picture` shows its screen as the other games', `@gameboy strokes` draws it again (not stored).
 
-**Not yet measured on the clock.** Counted from the compiled code (two homebrew games, without the flash's waits and the radio): about 8 to 11 ms a frame on average, 16 at most, of the 16.7 there are. `s` on the console shows the real numbers.
+**How:** while it plays, the frames, the dither tables and the first 68 KB of the ROM are in the display lists' memory, and the Game Boy in the C64 emulator's 64 KB; behind the menu the lists have theirs back. Drawn as strokes, a game leaves the lists alone, and the ROM's start is in the rest of the 64 KB. The main loop runs a frame when it is due, 59.7 a second; when it falls behind, the game keeps its speed and up to two pictures in a row are left out. The clock's chimes go on.
+
+**Measured** (2026-12-23, Super Mario Land in play), of the 16.7 ms there are: as a picture 7 to 10 ms a frame on average, 13 ms at most, up to 5 % of the pictures left out; as strokes 4 ms for the game and 4.5 ms for the drawing on average (12 ms at most, when a level starts and its tiles are new), none left out in play. It never fell behind. `s` on the console shows the numbers.
 
 ## SID TUNES
 

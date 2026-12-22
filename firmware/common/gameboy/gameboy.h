@@ -27,6 +27,12 @@ void gameboy_buttons(uint8_t pressed);   /* GAMEBOY_* */
 /* One frame; draw false: without its picture. False: the game ran into an opcode there is none for, over */
 bool gameboy_frame(bool draw);
 
+/* Its memory between two frames, for a scene that draws the game its own way (../marioland): the tiles and maps, the
+ * sprites' list, the work RAM, $FF00 on. */
+struct gameboy_view { const uint8_t *vram, *oam, *wram, *high; };
+struct gameboy_view gameboy_look(void);
+size_t gameboy_used(void);               /* bytes of mem the machine has */
+
 /* ---- the picture as lines (gbraster.c): one orbit a line, out a little above its middle and back a little below,
  * 512 steps an orbit. Greys: a step lit or not by a threshold that changes along the line and from line to line
  * and frame to frame; the light evened out along the line (the beam slows down towards its ends) */
