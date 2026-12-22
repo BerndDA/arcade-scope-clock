@@ -57,7 +57,7 @@ static void begin(bool as_demo)
 	stopped = !bubble_game_start(state());
 }
 
-void bubble_enter(bool attract)
+static void enter(bool attract)
 {
 	if (!bubble_there()) {
 		printf("bubble: no game in the flash (make bubble)\n");
@@ -69,7 +69,7 @@ void bubble_enter(bool attract)
 	begin(attract);
 }
 
-void bubble_leave(void)
+static void leave(void)
 {
 	if (!entered) return;
 	entered = false;
@@ -80,7 +80,7 @@ void bubble_leave(void)
 	}
 }
 
-bool bubble_sid(uint8_t reg, uint8_t val, uint32_t cycle)
+static bool sid(uint8_t reg, uint8_t val, uint32_t cycle)
 {
 	if (!entered) return false;
 	if (demo) return true;
@@ -90,7 +90,7 @@ bool bubble_sid(uint8_t reg, uint8_t val, uint32_t cycle)
 	return true;
 }
 
-void bubble_update(bool paused, struct scope_input in, struct pad_state pad)
+static void update(bool paused, struct scope_input in, struct pad_state pad)
 {
 	if (!entered || stopped) return;
 	if (paused) {
@@ -102,7 +102,7 @@ void bubble_update(bool paused, struct scope_input in, struct pad_state pad)
 		quiet = false;
 		start_us = time_us_64() + LEAD_US;
 		if (!demo) sid_bus_model(settings.sid_auto ? false : settings.sid8580);   /* the menu may have changed it */
-		if (!demo) for (int i = 0; i <= 0x18; i++) bubble_sid((uint8_t)i, c64_sid_regs()[i], 0);
+		if (!demo) for (int i = 0; i <= 0x18; i++) sid((uint8_t)i, c64_sid_regs()[i], 0);
 	}
 
 	/* The serial console has one key for both: it jumps and blows */
@@ -132,7 +132,7 @@ void bubble_update(bool paused, struct scope_input in, struct pad_state pad)
 	if (us > 17000) took.over++;
 }
 
-void bubble_draw(struct scope_dl *dl)
+static void draw(struct scope_dl *dl)
 {
 	if (!entered || stopped) {
 		scope_text(dl, "NO GAME", 0.0f, 0.12f, 0.12f);
@@ -142,7 +142,7 @@ void bubble_draw(struct scope_dl *dl)
 	bubble_game_draw(dl, demo, "PRESS A");
 }
 
-const char *bubble_stats(void)
+static const char *stats(void)
 {
 	static char s[100];
 
@@ -152,3 +152,14 @@ const char *bubble_stats(void)
 	memset(&took, 0, sizeof took);
 	return s;
 }
+
+const struct mode bubble_mode = {
+	.parts = MODE_SPRITES | MODE_BUBBLE,
+	.there = bubble_there,
+	.enter = enter,
+	.leave = leave,
+	.update = update,
+	.draw = draw,
+	.sid = sid,
+	.stats = stats,
+};

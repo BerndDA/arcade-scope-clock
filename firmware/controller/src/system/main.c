@@ -23,14 +23,11 @@
 #include "hardware/structs/watchdog.h"
 #include "hardware/watchdog.h"
 #include "game.h"
-#include "boulder.h"
-#include "bubble.h"
-#include "frogger.h"
 #include "vectrex_scene.h"
 #include "gameboy_scene.h"
-#include "giana.h"
 #include "led.h"
 #include "menu.h"
+#include "mode.h"
 #include "pad.h"
 #include "pico/rand.h"
 #include "pico/stdlib.h"
@@ -82,7 +79,7 @@ static void save_later(void)
 }
 
 /* Scenes that need the SID for themselves or the C64's RAM: not while VICE plays (vice.h) */
-static bool needs_sid(enum scene s) { return s == SCENE_TRAILER || s == SCENE_TUNES || s == SCENE_RADIO || s == SCENE_VIDEO || s == SCENE_GIANA || s == SCENE_BUBBLE || s == SCENE_FROGGER || s == SCENE_BOULDER || s == SCENE_VECTREX || s == SCENE_GAMEBOY; }
+static bool needs_sid(enum scene s) { return s == SCENE_TRAILER || s == SCENE_TUNES || s == SCENE_RADIO || s == SCENE_VIDEO || mode_of(s) || s == SCENE_VECTREX || s == SCENE_GAMEBOY; }
 
 /* A new scene; a game starts in attract mode (it plays itself until fire),
  * or at once when picked in the menu. The scene comes back after a restart
@@ -102,10 +99,7 @@ static void set_scene(enum scene s, bool attract)
 	if (scene == SCENE_VIDEO) video_leave();   /* first: it gives back the memory of the lists and SID TUNES */
 	else if (s == SCENE_VIDEO) before_video = scene;
 	if (scene == SCENE_RADIO && s != SCENE_RADIO) radio_leave();
-	if (scene == SCENE_GIANA) giana_leave();
-	if (scene == SCENE_BUBBLE) bubble_leave();
-	if (scene == SCENE_FROGGER) frogger_leave();
-	if (scene == SCENE_BOULDER) boulder_leave();
+	mode_leave();
 	if (scene == SCENE_VECTREX) vectrex_leave();
 	if (scene == SCENE_GAMEBOY) gameboy_leave();   /* it gives back the memory of the lists and the C64 */
 	if (scene == SCENE_TRAILER) sound_stop();
@@ -114,28 +108,16 @@ static void set_scene(enum scene s, bool attract)
 		tunes_leave();
 		sound_resume();
 	}
-	if ((s == SCENE_TUNES || s == SCENE_RADIO || s == SCENE_GIANA || s == SCENE_BUBBLE || s == SCENE_FROGGER || s == SCENE_BOULDER || s == SCENE_VECTREX || s == SCENE_GAMEBOY || s == SCENE_TRAILER) && s != scene) sidtest_stop();   /* they take the SID */
+	if ((s == SCENE_TUNES || s == SCENE_RADIO || mode_of(s) || s == SCENE_VECTREX || s == SCENE_GAMEBOY || s == SCENE_TRAILER) && s != scene) sidtest_stop();   /* they take the SID */
 	if (s == SCENE_TUNES && scene != SCENE_TUNES) {
 		digi_stop();   /* SID TUNES takes the SID */
 		sound_pause();
 		tunes_enter();
 	}
 	if (s == SCENE_RADIO && scene != SCENE_RADIO) radio_enter();
-	if (s == SCENE_GIANA) {
+	if (mode_of(s)) {
 		digi_stop();   /* also @radio: it has the C64's RAM */
-		giana_enter(attract);
-	}
-	if (s == SCENE_BUBBLE) {
-		digi_stop();
-		bubble_enter(attract);
-	}
-	if (s == SCENE_FROGGER) {
-		digi_stop();
-		frogger_enter(attract);
-	}
-	if (s == SCENE_BOULDER) {
-		digi_stop();
-		boulder_enter(attract);
+		mode_enter(s, attract);
 	}
 	if (s == SCENE_VECTREX) {
 		digi_stop();   /* also @radio: it has the C64's RAM */
@@ -171,7 +153,7 @@ static void next_scene(void)
 	enum scene s = scene;
 
 	do s = s == SCENE_TEST || s + 1 == SCENE_COUNT ? SCENE_DIGITAL : (enum scene)(s + 1);
-	while (s == SCENE_GAMEBOY || (vice_active() && needs_sid(s)) || (s == SCENE_GIANA && !giana_there()) || (s == SCENE_BUBBLE && !bubble_there()) || (s == SCENE_FROGGER && !frogger_there()) || (s == SCENE_BOULDER && !boulder_there()) || (s == SCENE_VECTREX && !vectrex_there()));
+	while (s == SCENE_GAMEBOY || (vice_active() && needs_sid(s)) || (mode_of(s) && !mode_of(s)->there()) || (s == SCENE_VECTREX && !vectrex_there()));
 	set_scene(s, true);
 }
 
@@ -683,10 +665,7 @@ int main(void)
 			else if (scene == SCENE_COMICS) comic_update(dt, in);
 			else if (scene == SCENE_KIWI) kiwi_update(dt, in);
 		}
-		if (scene == SCENE_GIANA) giana_update(menu_open, in, wait_release ? (struct pad_state){0} : pad);
-		if (scene == SCENE_BUBBLE) bubble_update(menu_open, in, wait_release ? (struct pad_state){0} : pad);
-		if (scene == SCENE_FROGGER) frogger_update(menu_open, in, wait_release ? (struct pad_state){0} : pad);
-		if (scene == SCENE_BOULDER) boulder_update(menu_open, in, wait_release ? (struct pad_state){0} : pad);
+		if (mode_now()) mode_now()->update(menu_open, in, wait_release ? (struct pad_state){0} : pad);
 		if (scene == SCENE_VECTREX) vectrex_update(menu_open, in, wait_release ? (struct pad_state){0} : pad);
 		if (scene == SCENE_GAMEBOY) gameboy_update(menu_open, wait_release ? (struct pad_state){0} : pad);
 		/* A tune plays on behind the menu */
@@ -734,10 +713,7 @@ int main(void)
 			else if (scene == SCENE_COMICS) comic_draw(dl);
 			else if (scene == SCENE_KIWI) kiwi_draw(dl);
 			else if (scene == SCENE_VIDEO) video_draw(dl);
-			else if (scene == SCENE_GIANA) giana_draw(dl);
-			else if (scene == SCENE_BUBBLE) bubble_draw(dl);
-			else if (scene == SCENE_FROGGER) frogger_draw(dl);
-			else if (scene == SCENE_BOULDER) boulder_draw(dl);
+			else if (mode_now()) mode_now()->draw(dl);
 			else if (scene == SCENE_VECTREX) vectrex_draw(dl);
 			else if (scene == SCENE_GAMEBOY) gameboy_draw(dl);   /* (no ROM: why) */
 			else if (scene == SCENE_TRAILER) trailer_draw(dl);
@@ -762,10 +738,10 @@ int main(void)
 			}
 			if (scene == SCENE_VECTREX) printf("vectrex: %s\n", vectrex_stats());
 			if (gameboy_playing()) printf("gameboy: %s\n", gameboy_stats());
-			if (scene == SCENE_GIANA || scene == SCENE_BUBBLE || scene == SCENE_FROGGER || scene == SCENE_BOULDER) {
+			if (mode_now()) {
 				struct sid_bus_stats sb;
 				sid_bus_get_stats(&sb, true);
-				printf("game: %s; SID bus: %lu writes, latest %lu us late, %lu dropped\n", scene == SCENE_GIANA ? giana_stats() : scene == SCENE_BUBBLE ? bubble_stats() : scene == SCENE_FROGGER ? frogger_stats() : boulder_stats(), (unsigned long)sb.writes,
+				printf("game: %s; SID bus: %lu writes, latest %lu us late, %lu dropped\n", mode_now()->stats(), (unsigned long)sb.writes,
 				       (unsigned long)sb.late_max, (unsigned long)sb.dropped);
 			}
 			if (video_playing()) printf("video: %s\n", video_stats());

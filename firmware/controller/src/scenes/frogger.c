@@ -57,7 +57,7 @@ static void begin(bool as_demo)
 	stopped = !frogger_game_start(state());
 }
 
-void frogger_enter(bool attract)
+static void enter(bool attract)
 {
 	if (!frogger_there()) {
 		printf("frogger: no game in the flash (make frogger)\n");
@@ -69,7 +69,7 @@ void frogger_enter(bool attract)
 	begin(attract);
 }
 
-void frogger_leave(void)
+static void leave(void)
 {
 	if (!entered) return;
 	entered = false;
@@ -80,7 +80,7 @@ void frogger_leave(void)
 	}
 }
 
-bool frogger_sid(uint8_t reg, uint8_t val, uint32_t cycle)
+static bool sid(uint8_t reg, uint8_t val, uint32_t cycle)
 {
 	if (!entered) return false;
 	if (demo) return true;
@@ -90,7 +90,7 @@ bool frogger_sid(uint8_t reg, uint8_t val, uint32_t cycle)
 	return true;
 }
 
-void frogger_update(bool paused, struct scope_input in, struct pad_state pad)
+static void update(bool paused, struct scope_input in, struct pad_state pad)
 {
 	if (!entered || stopped) return;
 	if (paused) {
@@ -102,7 +102,7 @@ void frogger_update(bool paused, struct scope_input in, struct pad_state pad)
 		quiet = false;
 		start_us = time_us_64() + LEAD_US;
 		if (!demo) sid_bus_model(settings.sid_auto ? false : settings.sid8580);   /* the menu may have changed it */
-		if (!demo) for (int i = 0; i <= 0x18; i++) frogger_sid((uint8_t)i, c64_sid_regs()[i], 0);
+		if (!demo) for (int i = 0; i <= 0x18; i++) sid((uint8_t)i, c64_sid_regs()[i], 0);
 	}
 
 	if (demo && in.fire) {
@@ -129,7 +129,7 @@ void frogger_update(bool paused, struct scope_input in, struct pad_state pad)
 	if (us > 17000) took.over++;
 }
 
-void frogger_draw(struct scope_dl *dl)
+static void draw(struct scope_dl *dl)
 {
 	if (!entered || stopped) {
 		scope_text(dl, "NO GAME", 0.0f, 0.12f, 0.12f);
@@ -139,7 +139,7 @@ void frogger_draw(struct scope_dl *dl)
 	frogger_game_draw(dl, demo, "PRESS A");
 }
 
-const char *frogger_stats(void)
+static const char *stats(void)
 {
 	static char s[100];
 
@@ -149,3 +149,14 @@ const char *frogger_stats(void)
 	memset(&took, 0, sizeof took);
 	return s;
 }
+
+const struct mode frogger_mode = {
+	.parts = MODE_FROGGER,
+	.there = frogger_there,
+	.enter = enter,
+	.leave = leave,
+	.update = update,
+	.draw = draw,
+	.sid = sid,
+	.stats = stats,
+};

@@ -22,6 +22,7 @@
 static bool entered, stopped, demo, quiet;
 static int held_b;
 static bool was_zoom;
+static int zoom;             /* kept from game to game; the game's own is in the modes' shared RAM */
 static uint64_t start_us;    /* when this frame's SID writes begin */
 
 static struct { uint32_t n, sum, max, over; } took;
@@ -59,7 +60,7 @@ static void begin(bool as_demo)
 	stopped = !boulder_game_start(state());
 }
 
-void boulder_enter(bool attract)
+static void enter(bool attract)
 {
 	if (!boulder_there()) {
 		printf("boulder: no game in the flash (make boulder)\n");
@@ -68,10 +69,11 @@ void boulder_enter(bool attract)
 	entered = true;
 	demo = true;   /* (the clock has the SID so far) */
 	memset(&took, 0, sizeof took);
+	while (boulder_game_zoom() != zoom) {}
 	begin(attract);
 }
 
-void boulder_leave(void)
+static void leave(void)
 {
 	if (!entered) return;
 	entered = false;
@@ -82,7 +84,7 @@ void boulder_leave(void)
 	}
 }
 
-bool boulder_sid(uint8_t reg, uint8_t val, uint32_t cycle)
+static bool sid(uint8_t reg, uint8_t val, uint32_t cycle)
 {
 	if (!entered) return false;
 	if (demo) return true;
@@ -92,7 +94,7 @@ bool boulder_sid(uint8_t reg, uint8_t val, uint32_t cycle)
 	return true;
 }
 
-void boulder_update(bool paused, struct scope_input in, struct pad_state pad)
+static void update(bool paused, struct scope_input in, struct pad_state pad)
 {
 	if (!entered || stopped) return;
 	if (paused) {
@@ -104,12 +106,12 @@ void boulder_update(bool paused, struct scope_input in, struct pad_state pad)
 		quiet = false;
 		start_us = time_us_64() + LEAD_US;
 		if (!demo) sid_bus_model(settings.sid_auto ? false : settings.sid8580);   /* the menu may have changed it */
-		if (!demo) for (int i = 0; i <= 0x18; i++) boulder_sid((uint8_t)i, c64_sid_regs()[i], 0);
+		if (!demo) for (int i = 0; i <= 0x18; i++) sid((uint8_t)i, c64_sid_regs()[i], 0);
 	}
 
 	const bool z = pad.buttons & PAD_VOLUME;
 
-	if (z && !was_zoom && !demo) boulder_game_zoom();
+	if (z && !was_zoom && !demo) zoom = boulder_game_zoom();
 	was_zoom = z;
 	if (demo && in.fire) {
 		begin(false);
@@ -140,7 +142,7 @@ void boulder_update(bool paused, struct scope_input in, struct pad_state pad)
 	if (us > 17000) took.over++;
 }
 
-void boulder_draw(struct scope_dl *dl)
+static void draw(struct scope_dl *dl)
 {
 	if (!entered || stopped) {
 		scope_text(dl, "NO GAME", 0.0f, 0.12f, 0.12f);
@@ -150,7 +152,7 @@ void boulder_draw(struct scope_dl *dl)
 	boulder_game_draw(dl, demo, "PRESS A");
 }
 
-const char *boulder_stats(void)
+static const char *stats(void)
 {
 	static char s[100];
 
@@ -160,3 +162,14 @@ const char *boulder_stats(void)
 	memset(&took, 0, sizeof took);
 	return s;
 }
+
+const struct mode boulder_mode = {
+	.parts = MODE_BOULDER,
+	.there = boulder_there,
+	.enter = enter,
+	.leave = leave,
+	.update = update,
+	.draw = draw,
+	.sid = sid,
+	.stats = stats,
+};

@@ -71,6 +71,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | --- | --- |
 | **[src/system/](src/system)** | **the main loop, the settings, Wi-Fi, the pad** |
 | [main.c](src/system/main.c), [app.h](src/system/app.h) | Core 0: the scenes, the menu, the keys and the pad's buttons; draws the scene at 50 Hz into a free display list and hands it over. `app.h`: what the console may see and do |
+| [mode.c](src/system/mode.c), [mode.h](src/system/mode.h), [link/](link) | The modes: scenes with a machine of their own behind one interface, their variables in the same RAM ([below](#the-modes-shared-ram)) |
 | [cards.c](src/system/cards.c), [cards.h](src/system/cards.h) | The pad's cards: each scene's, the menu's, `@cal`'s, `@letters'`, `@strokes'`, `@tilt`'s and `@spiral`'s |
 | [console.c](src/system/console.c), [console.h](src/system/console.h) | The serial console's line after `@` (`@wifi`, `@tz`, `@cal`, `@radio`, ...) and the help |
 | [files.c](src/system/files.c), [files.h](src/system/files.h) | The files in the flash ([../common/store](../common/store/README.md)): where they lie, and the upload from the Mac |
@@ -112,6 +113,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | **Elsewhere** | |
 | [third_party/minimp3](third_party/minimp3/README.md) | The MP3 decoder (public domain), one change: its scratch is static |
 | [tools/store.py](tools/store.py) | Lists, sends and removes the files in the flash over USB (`make ls`, `put`, `rm`, `tunes`, `giana`, ...) |
+| [tools/mode_ram.py](tools/mode_ram.py) | How much of the shared RAM each mode takes, after every build |
 | [tools/pack_comics.js](tools/pack_comics.js), [tools/comics.txt](tools/comics.txt) | Converts and packs the comics in the list (`make comics`) |
 | [test/stream_test.c](test/stream_test.c), [test/vfill_test.c](test/vfill_test.c) | Host tests (`make check`) |
 | [test/preview.c](test/preview.c) | The menu's, `@cal`'s and `@strokes'` pictures on the Mac (`make preview`) |
@@ -228,6 +230,19 @@ make rm NAME="gameboy/TETRIS"       # as make ls shows it; NAME="tunes/*" for al
 Meanwhile the clock shows the digital face, flickering: the beam is dark for about 50 ms for each 4 KB, as nothing may read the flash while it is written. Then it goes back to its scene. If the USB cable comes out or the power goes, the files from before are still there; the one on its way isn't.
 
 `make flash` leaves the files alone. Until 2026-12-23 each kind had its own place, written by picotool: the store doesn't read those, so after the first `make flash` with it, load everything once again (`make tunes giana bubble vectrex comics`, and `make gameboy`).
+
+## The modes' shared RAM
+
+The code runs from the flash and takes no RAM, but every scene's variables did, all the time: 99.65 % of the 512 KB were in use. Only one scene runs at a time, so the variables of the big ones can lie at the same addresses.
+
+- **A mode** ([mode.h](src/system/mode.h)) is a scene behind a small interface: there, enter, leave, update, draw, its SID writes, its statistics. The main loop knows only the table in [mode.c](src/system/mode.c). So far the four C64 games are modes.
+- **The linker** ([link/modes.incl](link/modes.incl)) puts the variables of whole source files into parts of the shared RAM, so the files themselves (one is VICE's) need no change. The parts start at the same address; the sprite tracer lies below BUBBLE BOBBLE's, because GAME BOY uses it too, for Super Mario Land.
+- **On entry** a mode's parts get their initial values: the initialised variables from the flash, the rest 0. So a mode starts as after a restart, and nothing in there outlasts it. What should (BOULDER DASH's zoom) belongs into the scene's own file in `src/scenes/`, which isn't shared.
+- **`make build`** prints the parts' sizes: 48.8 KB shared, 60.8 KB apart (2026-12-23). RAM in use went from 522,440 to 510,504 bytes; the next mode that moves in takes nothing more, up to GIANA SISTERS' 48.8 KB. The C64's 64 KB are still the emulator's own and lent to others, as are the display lists'.
+
+**A new mode:** its two sections in `link/modes.incl` (always with an address, and its name in `__modes_end`), its part and its row in `mode.h` and `mode.c`. Nothing outside the mode may use its files: they hold another mode's data then. The link fails if the shared RAM and the ordinary variables overlap.
+
+**Measured** (2026-12-23, old and new firmware one after the other, 8 s of each game's title or start): the frame times are the same within 2 %, the SID writes too. Games, Super Mario Land and the other scenes in turn, some 25 changes: no fault, no late block, no SID write dropped.
 
 ## GIANA SISTERS
 

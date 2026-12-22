@@ -57,7 +57,7 @@ static void begin(bool as_demo, bool go)
 	stopped = !giana_game_start(state(), go);
 }
 
-void giana_enter(bool attract)
+static void enter(bool attract)
 {
 	if (!giana_there()) {
 		printf("giana: no game in the flash (make giana)\n");
@@ -69,7 +69,7 @@ void giana_enter(bool attract)
 	begin(attract, false);
 }
 
-void giana_leave(void)
+static void leave(void)
 {
 	if (!entered) return;
 	entered = false;
@@ -80,7 +80,7 @@ void giana_leave(void)
 	}
 }
 
-bool giana_sid(uint8_t reg, uint8_t val, uint32_t cycle)
+static bool sid(uint8_t reg, uint8_t val, uint32_t cycle)
 {
 	if (!entered) return false;
 	if (demo) return true;
@@ -90,7 +90,7 @@ bool giana_sid(uint8_t reg, uint8_t val, uint32_t cycle)
 	return true;
 }
 
-void giana_update(bool paused, struct scope_input in, struct pad_state pad)
+static void update(bool paused, struct scope_input in, struct pad_state pad)
 {
 	if (!entered || stopped) return;
 	if (paused) {
@@ -102,7 +102,7 @@ void giana_update(bool paused, struct scope_input in, struct pad_state pad)
 		quiet = false;
 		start_us = time_us_64() + LEAD_US;
 		if (!demo) sid_bus_model(settings.sid_auto ? false : settings.sid8580);   /* the menu may have changed it */
-		if (!demo) for (int i = 0; i <= 0x18; i++) giana_sid((uint8_t)i, c64_sid_regs()[i], 0);
+		if (!demo) for (int i = 0; i <= 0x18; i++) sid((uint8_t)i, c64_sid_regs()[i], 0);
 	}
 
 	const bool b = pad.buttons & PAD_B, jump = in.fire && (!b || pad.up || (pad.buttons & PAD_A));
@@ -134,7 +134,7 @@ void giana_update(bool paused, struct scope_input in, struct pad_state pad)
 	if (giana_game_shapes() > (int)took.shapes_max) took.shapes_max = (uint32_t)giana_game_shapes();
 }
 
-void giana_draw(struct scope_dl *dl)
+static void draw(struct scope_dl *dl)
 {
 	if (!entered || stopped) {
 		scope_text(dl, "NO GAME", 0.0f, 0.12f, 0.12f);
@@ -144,7 +144,7 @@ void giana_draw(struct scope_dl *dl)
 	giana_game_draw(dl, demo, "A", "B");
 }
 
-const char *giana_stats(void)
+static const char *stats(void)
 {
 	static char s[120];
 
@@ -154,3 +154,14 @@ const char *giana_stats(void)
 	memset(&took, 0, sizeof took);
 	return s;
 }
+
+const struct mode giana_mode = {
+	.parts = MODE_GIANA,
+	.there = giana_there,
+	.enter = enter,
+	.leave = leave,
+	.update = update,
+	.draw = draw,
+	.sid = sid,
+	.stats = stats,
+};

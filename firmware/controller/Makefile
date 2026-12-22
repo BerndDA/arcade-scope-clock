@@ -76,6 +76,7 @@ sidkick:
 # The firmware ends below the files (STORE_OFFSET in src/system/files.h)
 size:
 	@n=$$(stat -f %z $(BIN)); if [ $$n -gt 1376256 ]; then echo "$(BIN): $$n bytes, over the 1376256 below the files"; exit 1; fi; echo "$(BIN): $$n bytes of 1376256"
+	@python3 tools/mode_ram.py $(BIN:.bin=.elf.map)
 
 flash-sidkick: sidkick
 	. ./env.sh && picotool load -x build-sidkick/scope_clock.uf2 -f

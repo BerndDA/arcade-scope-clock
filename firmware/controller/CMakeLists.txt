@@ -30,7 +30,7 @@ set_source_files_properties(${VICE_SRC}/video/scopegame.c PROPERTIES COMPILE_OPT
 set_source_files_properties(${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scopegame.c PROPERTIES INCLUDE_DIRECTORIES ${VICE_SRC})
 
 add_executable(scope_clock
-    src/system/main.c src/system/cards.c src/system/console.c src/system/settings.c src/system/timesync.c src/system/pad.c src/system/led.c src/system/viewer.c
+    src/system/main.c src/system/mode.c src/system/cards.c src/system/console.c src/system/settings.c src/system/timesync.c src/system/pad.c src/system/led.c src/system/viewer.c
     src/output/beam.c src/output/stream.c src/output/vfill.c src/output/selfcheck.c src/output/calib.c src/output/letters.c src/output/strokes.c src/output/tilted.c src/output/spirals.c
     src/sound/sound.c src/sound/sid_bus.c src/sound/sidtest.c src/sound/digi_play.c src/sound/tunes.c src/sound/radio.c src/sound/vice.c ${COMMON}/vice/vice_link.c
     src/scenes/menu.c src/scenes/video.c
@@ -67,6 +67,8 @@ target_link_libraries(scope_clock pico_stdlib pico_rand pico_multicore hardware_
     pico_btstack_ble pico_btstack_cyw43)
 # The clock's GATT database (clock_gatt.h) for BTstack's ATT server
 pico_btstack_make_gatt_header(scope_clock PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src/system/clock_gatt.gatt)
+# The modes' shared RAM (src/system/mode.h): link/modes.incl puts their variables at the same addresses
+pico_add_linker_script_override_path(scope_clock ${CMAKE_CURRENT_LIST_DIR}/link GLOB_FILES)
 # Flash and RAM in use, printed at every link
 target_link_options(scope_clock PRIVATE -Wl,--print-memory-usage)
 pico_enable_stdio_usb(scope_clock 1)

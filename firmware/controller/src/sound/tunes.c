@@ -10,10 +10,6 @@
  */
 #include "tunes.h"
 
-#include "boulder.h"
-#include "bubble.h"
-#include "frogger.h"
-#include "giana.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -23,6 +19,7 @@
 #include "pico/rand.h"
 #include "pico/stdlib.h"
 #include "settings.h"
+#include "mode.h"
 #include "sid_bus.h"
 #include "sid_env.h"
 #include "store.h"
@@ -56,7 +53,9 @@ static int digi_n;
 /* A SID write: to the bus at its time, and to the picture's models */
 void sid_out(uint8_t reg, uint8_t val, uint32_t cycle)
 {
-	if (giana_sid(reg, val, cycle) || bubble_sid(reg, val, cycle) || frogger_sid(reg, val, cycle) || boulder_sid(reg, val, cycle)) return;
+	const struct mode *m = mode_now();
+
+	if (m && m->sid(reg, val, cycle)) return;
 	uint32_t due = (uint32_t)(period_start + (uint64_t)cycle * 1000000u / clock_hz);
 	sid_bus_queue(due, reg, val);
 	viewer_sid(due, reg, val, clock_hz);

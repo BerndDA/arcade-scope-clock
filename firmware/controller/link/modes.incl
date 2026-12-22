@@ -1,0 +1,89 @@
+/* The modes' shared RAM (src/system/mode.h): the variables of parts that never run together, at the same addresses.
+   Each part has its initialised variables (their values wait in the flash) and behind them the ones that start as 0;
+   mode_ram() sets both up. A new part: its two sections here, its name in the last line and in mode.c, and its
+   files' variables must not be used by anything outside the mode. */
+
+SECTIONS
+{
+    . = ALIGN(8);
+    __modes_start = .;
+
+    /* the sprite tracer: BUBBLE BOBBLE, and GAME BOY's Super Mario Land */
+    .mode_sprites_data __modes_start : {
+        */scope/sprite.c.o(.data .data.*)
+        . = ALIGN(8);
+    } > RAM AT> RAM_STORE
+    .mode_sprites ADDR(.mode_sprites_data) + SIZEOF(.mode_sprites_data) (NOLOAD) : {
+        */scope/sprite.c.o(.bss .bss.* COMMON)
+        . = ALIGN(8);
+    } > RAM
+    __mode_sprites_data = ADDR(.mode_sprites_data);
+    __mode_sprites_load = LOADADDR(.mode_sprites_data);
+    __mode_sprites_zero = ADDR(.mode_sprites);
+    __mode_sprites_end = ADDR(.mode_sprites) + SIZEOF(.mode_sprites);
+
+    /* BUBBLE BOBBLE, above the sprite tracer */
+    .mode_bubble_data __mode_sprites_end : {
+        */bubble/bubble_game.c.o(.data .data.*)
+        */bubble/ember.c.o(.data .data.*)
+        . = ALIGN(8);
+    } > RAM AT> RAM_STORE
+    .mode_bubble ADDR(.mode_bubble_data) + SIZEOF(.mode_bubble_data) (NOLOAD) : {
+        */bubble/bubble_game.c.o(.bss .bss.* COMMON)
+        */bubble/ember.c.o(.bss .bss.* COMMON)
+        . = ALIGN(8);
+    } > RAM
+    __mode_bubble_data = ADDR(.mode_bubble_data);
+    __mode_bubble_load = LOADADDR(.mode_bubble_data);
+    __mode_bubble_zero = ADDR(.mode_bubble);
+    __mode_bubble_end = ADDR(.mode_bubble) + SIZEOF(.mode_bubble);
+
+    /* GIANA SISTERS */
+    .mode_giana_data __modes_start : {
+        */giana/giana_game.c.o(.data .data.*)
+        */video/scopegame.c.o(.data .data.*)
+        . = ALIGN(8);
+    } > RAM AT> RAM_STORE
+    .mode_giana ADDR(.mode_giana_data) + SIZEOF(.mode_giana_data) (NOLOAD) : {
+        */giana/giana_game.c.o(.bss .bss.* COMMON)
+        */video/scopegame.c.o(.bss .bss.* COMMON)
+        . = ALIGN(8);
+    } > RAM
+    __mode_giana_data = ADDR(.mode_giana_data);
+    __mode_giana_load = LOADADDR(.mode_giana_data);
+    __mode_giana_zero = ADDR(.mode_giana);
+    __mode_giana_end = ADDR(.mode_giana) + SIZEOF(.mode_giana);
+
+    /* FROGGER */
+    .mode_frogger_data __modes_start : {
+        */frogger/frogger_game.c.o(.data .data.*)
+        . = ALIGN(8);
+    } > RAM AT> RAM_STORE
+    .mode_frogger ADDR(.mode_frogger_data) + SIZEOF(.mode_frogger_data) (NOLOAD) : {
+        */frogger/frogger_game.c.o(.bss .bss.* COMMON)
+        . = ALIGN(8);
+    } > RAM
+    __mode_frogger_data = ADDR(.mode_frogger_data);
+    __mode_frogger_load = LOADADDR(.mode_frogger_data);
+    __mode_frogger_zero = ADDR(.mode_frogger);
+    __mode_frogger_end = ADDR(.mode_frogger) + SIZEOF(.mode_frogger);
+
+    /* BOULDER DASH */
+    .mode_boulder_data __modes_start : {
+        */boulder/boulder_game.c.o(.data .data.*)
+        . = ALIGN(8);
+    } > RAM AT> RAM_STORE
+    .mode_boulder ADDR(.mode_boulder_data) + SIZEOF(.mode_boulder_data) (NOLOAD) : {
+        */boulder/boulder_game.c.o(.bss .bss.* COMMON)
+        . = ALIGN(8);
+    } > RAM
+    __mode_boulder_data = ADDR(.mode_boulder_data);
+    __mode_boulder_load = LOADADDR(.mode_boulder_data);
+    __mode_boulder_zero = ADDR(.mode_boulder);
+    __mode_boulder_end = ADDR(.mode_boulder) + SIZEOF(.mode_boulder);
+
+    __modes_end = MAX(MAX(MAX(MAX(__mode_sprites_end, __mode_bubble_end), __mode_giana_end), __mode_frogger_end), __mode_boulder_end);
+    .modes_end __modes_end (NOLOAD) : {
+        . = . + 8;   /* not empty: only a section with something in it moves the linker on, past all the parts */
+    } > RAM
+}

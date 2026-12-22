@@ -9,6 +9,7 @@
 #include "c64.h"
 #include "gameboy.h"
 #include "marioland.h"
+#include "mode.h"
 #include "pico/stdlib.h"
 #include "settings.h"
 #include "sid_bus.h"
@@ -198,6 +199,7 @@ void gameboy_enter(void)
 		const size_t at = (gameboy_used() + 7) & ~(size_t)7, need = (marioland_size() + 7) & ~(size_t)7;
 		if (at + need <= 0x10000) {
 			can = true;
+			mode_ram(MODE_SPRITES);   /* it traces its sprites there */
 			marioland_start(mem + at);
 			spare = mem + at + need;
 			spare_size = 0x10000 - at - need;

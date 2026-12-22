@@ -1,0 +1,11 @@
+/* The SDK's list (pico_standard_link/script_include), with the modes' shared RAM before .data and .bss: the first
+   match takes a section, so what modes.incl names doesn't reach them */
+
+INCLUDE "section_ram_vector_table.incl"
+INCLUDE "section_uninitialized_data.incl"
+INCLUDE "modes.incl"
+INCLUDE "section_default_data.incl"
+INCLUDE "section_tls.incl"
+INCLUDE "section_persistent_data.incl"
+
+ASSERT(__data_start__ >= __modes_end && __bss_start__ >= __modes_end, "the modes' shared RAM overlaps .data or .bss (link/modes.incl)")
