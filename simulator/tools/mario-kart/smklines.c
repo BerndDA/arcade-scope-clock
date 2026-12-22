@@ -361,6 +361,20 @@ int smk_karts(struct smk_kart k[SMK_KARTS], const uint8_t *ram, const int16_t in
 	return n;
 }
 
+void smk_status(struct smk_status *s, const struct smk_kart *karts, const uint8_t *ram)
+{
+	int h = 0;
+	while (h < 7 && !karts[h].hero) h++;
+	const uint8_t *p = ram + 0x1000 + 0x100 * h;   /* + 40 the place from 0, doubled; C1 the lap: 7F before the line, 80 the first */
+	const int lap = p[0xC1] - 0x7F;
+	s->place = (uint8_t)((p[0x40] >> 1 & 7) + 1);
+	s->lap = (uint8_t)(lap < 1 ? 1 : lap > 5 ? 5 : lap);
+	/* 0D70 the item, 0D71 its state: A0 the box still rolls, 80 it blinks (0D78 counts down), C0 it can be used */
+	const uint8_t state = ram[0xD71];
+	const bool dark = !(state & 0x80) || (!(state & 0x60) && ram[0xD78] & 8);
+	s->item = dark || ram[0xD70] >= SMK_ITEMS ? -1 : (int8_t)ram[0xD70];
+}
+
 static struct smk_shape *out;
 static int n_out, max_out;
 static float SX, X_MAX, Y_LOW, Y_HIGH, Y0;   /* picture units per screen pixel, the picture's edges, the look-at's height */
@@ -431,6 +445,31 @@ static void seg3(const struct smk_view *w, struct cam a, struct cam b, int part)
 	}
 	const float ka = w->les * SX / a.d, kb = w->les * SX / b.d;
 	line(ka * a.h, Y0 - ka * a.v, kb * b.h, Y0 - kb * b.v, part);
+}
+
+/* Strokes drawn by hand (smkdrivers.h) at cx, cy, a unit h large; flip -1: mirrored; near: with the details */
+static void strokes(const int8_t *q, float cx, float cy, float h, float flip, bool near, int part)
+{
+	while (*q) {
+		const int8_t op = *q++;
+		if (op == SMK_D) {
+			if (!near) break;
+		} else if (op == SMK_P) {
+			const int n = *q++;
+			for (int j = 1; j < n; j++)
+				line(cx + flip * h * (float)q[2 * j - 2], cy + h * (float)q[2 * j - 1], cx + flip * h * (float)q[2 * j], cy + h * (float)q[2 * j + 1], part);
+			q += 2 * n;
+		} else {
+			uint8_t m = (uint8_t)q[4];
+			if (flip < 0.0f) {   /* mirrored: eighth k becomes 3 - k */
+				uint8_t t = 0;
+				for (int j = 0; j < 8; j++) if (m >> j & 1) t |= (uint8_t)(1u << ((11 - j) & 7));
+				m = t;
+			}
+			ellipse(cx + flip * h * (float)q[0], cy + h * (float)q[1], h * (float)q[2], h * (float)q[3], m, part);
+			q += 5;
+		}
+	}
 }
 
 /* A circle lying flat at height z, or an arc of it */
@@ -528,26 +567,7 @@ static void kart(const struct smk_view *w, const struct smk_kart *k)
 #undef AT
 	/* the driver */
 	const float h = 0.5f * unit;
-	for (const int8_t *q = who->view[view]; *q;) {
-		const int8_t op = *q++;
-		if (op == SMK_D) {
-			if (px30 < 19.0f) break;
-		} else if (op == SMK_P) {
-			const int n = *q++;
-			for (int j = 1; j < n; j++)
-				line(cx + flip * h * (float)q[2 * j - 2], cy + h * (float)q[2 * j - 1], cx + flip * h * (float)q[2 * j], cy + h * (float)q[2 * j + 1], part);
-			q += 2 * n;
-		} else {
-			uint8_t m = (uint8_t)q[4];
-			if (flip < 0.0f) {   /* mirrored: eighth k becomes 3 - k */
-				uint8_t t = 0;
-				for (int j = 0; j < 8; j++) if (m >> j & 1) t |= (uint8_t)(1u << ((11 - j) & 7));
-				m = t;
-			}
-			ellipse(cx + flip * h * (float)q[0], cy + h * (float)q[1], h * (float)q[2], h * (float)q[3], m, part);
-			q += 5;
-		}
-	}
+	strokes(who->view[view], cx, cy, h, flip, px30 >= 19.0f, part);
 	/* and what is behind it is hidden */
 	if (n_box + 2 > BOXES) return;
 	const float half = view == SMK_SIDE ? 15.0f : 13.0f;
@@ -557,8 +577,8 @@ static void kart(const struct smk_view *w, const struct smk_kart *k)
 	box[n_box].y0 = cy + 13.0f * unit; box[n_box++].y1 = cy + h * (float)who->top;
 }
 
-int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct smk_kart *karts, int n, bool wide,
-             struct smk_shape *o, int max)
+int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct smk_kart *karts, int n,
+             const struct smk_status *status, bool wide, struct smk_shape *o, int max)
 {
 	out = o;
 	n_out = 0;
@@ -601,7 +621,7 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 		}
 		if (kind == SMK_PANEL || kind == SMK_GLYPH) {   /* the frame from far away, the sign only near */
 			const float u = 4.0f * w->les * SX / a.d;
-			if (a.d < NEAR || u * 15.0f < (kind == SMK_PANEL ? 0.03f : 0.2f)) continue;
+			if (a.d < NEAR || u * 15.0f < (kind == SMK_PANEL ? 0.03f : 0.3f)) continue;
 			if (u * 15.0f < 0.16f) part = SMK_BACK;
 		}
 		for (int j = 1; j < t->line[i].n; j++) {
@@ -629,6 +649,18 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 		if (karts[k].driver == SMK_PIPE) continue;
 		const float r = karts[k].hero ? 0.022f : 0.01f;
 		out[n_out++] = (struct smk_shape){SMK_ELLIPSE, 0xFF, karts[k].hero ? SMK_HERO : SMK_OTHERS, {mx + ms * karts[k].x, my - ms * karts[k].y, r, r}};
+	}
+	if (status) {   /* beside the map: the place and below it the lap of five; the item in its box */
+		const float x = 0.92f, y = hz + 0.40f, b = 0.19f;
+		strokes(smk_digits[status->place], -x, hz + 0.29f, 0.015f, 1.0f, true, SMK_OTHERS);
+		strokes(smk_digits[status->lap], -x - 0.09f, hz + 0.09f, 0.006f, 1.0f, true, SMK_FIELD);
+		line(-x - 0.03f, hz + 0.08f, -x + 0.03f, hz + 0.22f, SMK_BACK);
+		strokes(smk_digits[5], -x + 0.09f, hz + 0.09f, 0.006f, 1.0f, true, SMK_BACK);
+		for (int k = -1; k <= 1; k += 2) {
+			line(x - b, y + (float)k * b, x + b, y + (float)k * b, SMK_BACK);
+			line(x + (float)k * b, y - b, x + (float)k * b, y + b, SMK_BACK);
+		}
+		if (status->item >= 0) strokes(smk_items[status->item], x, y, 0.0105f, 1.0f, true, SMK_FIELD);
 	}
 	return n_out;
 }

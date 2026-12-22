@@ -31,7 +31,9 @@ int main(int argc, char **argv)
 	const int nk = smk_karts(k, ram, cam);
 	struct smk_view v;
 	smk_look(&v, cam);
-	int32_t n = smk_draw(&t, &v, k, nk, atoi(argv[2]) != 0, s, SMK_SHAPES);
+	struct smk_status st;
+	smk_status(&st, k, ram);
+	int32_t n = smk_draw(&t, &v, k, nk, &st, atoi(argv[2]) != 0, s, SMK_SHAPES);
 	fprintf(stderr, "track: %d lines, %d points%s; ", t.n, t.verts, ok ? "" : ", too much");
 	fwrite(&n, 4, 1, stdout);
 	fwrite(s, sizeof *s, (size_t)n, stdout);

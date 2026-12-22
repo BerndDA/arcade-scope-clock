@@ -41,6 +41,9 @@ struct smk_kart { float x, y, z, turn; uint8_t driver; bool hero; };   /* turn: 
 /* The eight karts from the game's RAM ($7E0000 on) and the pipes near the player, returns how many; the hero: the
  * kart the camera looks at */
 int smk_karts(struct smk_kart k[SMK_KARTS], const uint8_t *ram, const int16_t in[7]);
-/* wide: for a scope's 10 x 8 cm (+-1.3 x +-1.04) instead of the round screen */
-int smk_draw(const struct smk_track *t, const struct smk_view *v, const struct smk_kart *karts, int n, bool wide,
-             struct smk_shape *out, int max);
+/* What the game writes on its picture: the item in the box (smkdrivers.h; -1: empty), the place 1 to 8, the lap 1 to 5 */
+struct smk_status { int8_t item; uint8_t place, lap; };
+void smk_status(struct smk_status *s, const struct smk_kart *karts, const uint8_t *ram);
+/* status: NULL, none. wide: for a scope's 10 x 8 cm (+-1.3 x +-1.04) instead of the round screen */
+int smk_draw(const struct smk_track *t, const struct smk_view *v, const struct smk_kart *karts, int n,
+             const struct smk_status *status, bool wide, struct smk_shape *out, int max);

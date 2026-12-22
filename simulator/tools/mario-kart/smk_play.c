@@ -98,7 +98,9 @@ static void strokes(bool race)
 	struct smk_kart k[SMK_KARTS];
 	const int nk = smk_karts(k, ram, c->in);
 	static struct smk_shape s[SMK_SHAPES];
-	const int n = smk_draw(&track, &v, k, nk, true, s, SMK_SHAPES);
+	struct smk_status st;
+	smk_status(&st, k, ram);
+	const int n = smk_draw(&track, &v, k, nk, &st, true, s, SMK_SHAPES);
 	for (int i = 0; i < n; i++) {
 		dl.bright = s[i].part != SMK_BACK ? 3.0f : s[i].kind == SMK_LINE ? 1.0f : 2.0f;   /* as the clock's VIDEO scene */
 		if (s[i].kind == SMK_LINE) scope_line(&dl, s[i].v[0], s[i].v[1], s[i].v[2], s[i].v[3]);

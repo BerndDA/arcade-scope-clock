@@ -13,7 +13,7 @@ int main(int argc, char **argv)
 	smk_look(&v, in);
 	for (int d = 0; d < 8; d++) for (int a = 0; a < 5; a++) {
 		const struct smk_kart k = {512.0f, 512.0f, 0.0f, (float)a * 0.78539816f, (uint8_t)d, true};
-		int32_t n = smk_draw(&none, &v, &k, 1, false, s, SMK_SHAPES);
+		int32_t n = smk_draw(&none, &v, &k, 1, NULL, false, s, SMK_SHAPES);
 		fwrite(&n, 4, 1, stdout);
 		fwrite(s, sizeof *s, (size_t)n, stdout);
 	}

@@ -14,3 +14,8 @@ enum { SMK_BEHIND, SMK_SIDE, SMK_FRONT };
 enum { SMK_MARIO, SMK_LUIGI, SMK_BOWSER, SMK_PEACH, SMK_DK, SMK_KOOPA, SMK_TOAD, SMK_YOSHI };
 struct smk_driver { const int8_t *view[3]; int8_t half, top; };   /* half: the head's half width, top: its height */
 extern const struct smk_driver smk_drivers[8];
+
+/* In the same strokes: the digits 1 to 8 (0..20 high, 12 wide) and the items by the game's number, around 0, 0:
+ * mushroom, feather, star, banana, green shell, red shell, ghost, coin, lightning */
+#define SMK_ITEMS 9
+extern const int8_t *const smk_digits[9], *const smk_items[SMK_ITEMS];
