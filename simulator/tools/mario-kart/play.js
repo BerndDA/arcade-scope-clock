@@ -5,7 +5,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), { exec
 const { build, SNES, ROM } = require('./build');
 const SIM = path.join(__dirname, '..', '..'), SCOPE = path.join(SIM, '..', 'firmware', 'common', 'scope'), PORT = +process.env.PORT || 8766;
 const sdl = c => execFileSync('sdl2-config', [c]).toString().trim().split(/\s+/);
-const exe = build('smk_play', ['smk_play.c', 'smklines.c', 'smkdrivers.c', '../doom/clock.c'], ['-DCLOCK_ORBITS=490', '-I', path.join(__dirname, '..', 'doom'), '-I', SCOPE, path.join(SCOPE, 'dlist.c'), ...sdl('--cflags'), ...sdl('--libs')]);
+const exe = build('smk_play', ['smk_play.c', 'smklines.c', 'smkdrivers.c', 'smksid.c', '../doom/clock.c'], ['-DCLOCK_ORBITS=490', '-I', path.join(__dirname, '..', 'doom'), '-I', SCOPE, path.join(SCOPE, 'dlist.c'), ...sdl('--cflags'), ...sdl('--libs')]);
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const pages = new Set();
 const server = http.createServer((q, r) => {

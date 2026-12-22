@@ -16,7 +16,11 @@
 #include "pico/cyw43_arch.h"
 #include "pico/time.h"
 #include "settings.h"
+#include "sid_bus.h"
+#include "sound.h"
+#include "c64.h"
 #include "vfill.h"
+#include "viewer.h"
 
 #define HEAD      36
 #define S_HEAD    22     /* shapes: the header, a shape, shapes per frame */
@@ -29,6 +33,9 @@
 #define A_HEAD    20     /* sound: the header */
 #define A_RING    0x4000 /* samples, a power of two: 370 ms at 44.1 kHz */
 #define A_JUMP_MS 60     /* the sound further off the picture than that: it jumps */
+#define R_HEAD    20     /* SID writes: the header; how many wait here for the main loop, a power of two */
+#define R_QUEUE   256
+#define R_QUIET_MS 400   /* no packet of them that long: silence until one comes */
 
 enum use { FREE, FILLING, SHOWN };   /* SHOWN: handed to the output, free again when it's done with it */
 struct slot {
@@ -37,6 +44,7 @@ struct slot {
 	int got;                              /* orbits (or shapes) here so far */
 	uint32_t have[S_MAX / 32];
 	float bright;                         /* shapes */
+	bool wide;                            /* made for a scope's 10 x 8 cm, not for the round tube */
 	struct vframe f;
 	uint8_t *bits;
 };
@@ -76,8 +84,19 @@ static bool a_anchored, a_reading;
 static uint32_t a_pos, a_show, a_hz;   /* the anchor, the stream's rate */
 static uint32_t a_read;        /* the next sample to play */
 static struct { uint32_t packets, jumps; int32_t off_us; } ast;
+
+/* Writes to the SID instead: from the packets to the main loop, which gives them to the bus with their time */
+static struct { uint32_t due; uint8_t reg, val; } r_queue[R_QUEUE] MODE_VAR(video);
+static uint32_t r_head, r_tail;   /* free-running */
+static bool r_any;             /* r_next is set: the number of the next write to come */
+static uint32_t r_next, r_heard_ms;
+static bool r_8580;            /* the chip they are made for */
+static bool r_on, r_muted;     /* we have the SID; volume 0 as nothing comes. The main loop's, as: */
+static uint32_t r_last;        /* the last one's time: they must not go backwards */
+static uint8_t r_volume, r_freq[3][2];
+static struct { uint32_t packets, writes, lost, late, full; } rst;
 static struct { uint32_t packets, bytes, shown, whole, lost, late, skipped, full; int32_t slack; } st;
-static char stats[280];
+static char stats[340];
 
 static uint32_t now_ms(void) { return to_ms_since_boot(get_absolute_time()); }
 
@@ -157,7 +176,7 @@ static void frame_packet(const struct pbuf *p, const ip_addr_t *addr, u16_t port
 	if (first || !same || d != delay || now - heard_ms >= AGAIN_MS) {
 		for (int i = 0; i < nslots; i++)
 			if (slots[i].use == FILLING) slots[i].use = FREE;
-		first = any_shown = false;
+		first = any_shown = r_any = false;
 		offset = off;
 		delay = d;
 		creep_ms = now;
@@ -183,7 +202,8 @@ static void frame_packet(const struct pbuf *p, const ip_addr_t *addr, u16_t port
 		s->f.n = n;
 		s->f.steps = steps;
 		if (s_kind) {
-			s->bright = h[4] / 16.0f;
+			s->bright = (h[4] & 0x7FFF) / 16.0f;
+			s->wide = h[4] >> 15;
 		} else {
 			s->f.lines = h[4] == 1;
 			memcpy(&s->f.a, head + 24, 4);
@@ -268,6 +288,110 @@ static int __not_in_flash_func(sound_read)(float *buf, int max, uint32_t *hz)
 
 static void sound_stopped(void) { a_on = false; }
 
+/* "SVR1": writes to the SID, see video.h. A packet brings the last ones again: those are known by their number */
+static void sid_packet(const struct pbuf *p, const ip_addr_t *addr, u16_t port)
+{
+	uint8_t head[R_HEAD], w[4];
+	uint32_t no, show;
+	uint16_t count;
+
+	if (!playing || first || a_on || !ip_addr_cmp(addr, &peer) || port != peer_port) return;
+	if (pbuf_copy_partial(p, head, R_HEAD, 0) != R_HEAD) return;
+	memcpy(&no, head + 4, 4);
+	memcpy(&show, head + 8, 4);
+	memcpy(&count, head + 12, 2);
+	if (p->tot_len != R_HEAD + 4 * count) return;
+	r_8580 = head[14] != 0;
+	r_heard_ms = now_ms();
+	rst.packets++;
+	const uint32_t base = (show + (uint32_t)(offset + delay)) * 1000u;
+	if (r_any && (int32_t)(no - r_next) > 0) rst.lost += no - r_next;
+	for (int k = 0; k < count; k++) {
+		if (r_any && (int32_t)(no + (uint32_t)k - r_next) < 0) continue;
+		if (r_tail - r_head >= R_QUEUE) {
+			rst.full++;
+			return;   /* the next packet has the rest */
+		}
+		pbuf_copy_partial(p, w, 4, (u16_t)(R_HEAD + 4 * k));
+		r_any = true;
+		r_next = no + (uint32_t)k + 1;
+		if (w[2] > 0x18) continue;
+		r_queue[r_tail % R_QUEUE].due = base + 10u * (uint32_t)(w[0] | w[1] << 8);
+		r_queue[r_tail % R_QUEUE].reg = w[2];
+		r_queue[r_tail % R_QUEUE].val = w[3];
+		r_tail++;
+	}
+}
+
+static void sid_write(uint32_t due, uint8_t reg, uint8_t val)
+{
+	if ((int32_t)(due - r_last) < 0) due = r_last;
+	r_last = due;
+	sid_bus_queue(due, reg, val);
+	viewer_sid(due, reg, val, C64_OUT_CLOCK_HZ);
+}
+
+/* The stream's frequencies are for 1 MHz: scaled to our PHI2 (vice_link.c does it, too) */
+static void sid_scaled(uint32_t due, uint8_t reg, uint8_t val)
+{
+	const int base = reg / 7 * 7;
+
+	if (reg >= 21 || reg - base > 1) {
+		sid_write(due, reg, val);
+		return;
+	}
+	r_freq[reg / 7][reg - base] = val;
+	uint32_t f = (uint32_t)(((uint64_t)(r_freq[reg / 7][0] | r_freq[reg / 7][1] << 8) * 1000000u + C64_OUT_CLOCK_HZ / 2) / C64_OUT_CLOCK_HZ);
+	if (f > 0xFFFF) f = 0xFFFF;
+	sid_write(due, (uint8_t)base, (uint8_t)f);
+	sid_write(due, (uint8_t)(base + 1), (uint8_t)(f >> 8));
+}
+
+static void sid_hush(void)
+{
+	sid_bus_flush();
+	viewer_sid_reset();
+}
+
+/* Often, in the main loop: the writes that came go to the bus, which waits for their time */
+static void sid_poll(void)
+{
+	if (r_head == __atomic_load_n(&r_tail, __ATOMIC_ACQUIRE)) {
+		if (r_on && !r_muted && now_ms() - r_heard_ms > R_QUIET_MS) {
+			r_muted = true;
+			sid_write(time_us_32(), 0x18, 0);
+		}
+		return;
+	}
+	if (!r_on) {   /* the clock's own sounds give the SID away */
+		r_on = true;
+		r_muted = false;
+		sound_pause();
+		sid_hush();
+		sid_bus_model(settings.sid_auto ? r_8580 : settings.sid8580);
+		r_last = time_us_32();
+		r_volume = 0;
+		memset(r_freq, 0, sizeof r_freq);
+		printf("video: its sound on the SID\n");
+	}
+	if (r_muted) {
+		r_muted = false;
+		sid_write(time_us_32(), 0x18, r_volume);
+	}
+	cyw43_arch_lwip_begin();
+	for (; r_head != r_tail; r_head++) {
+		const uint32_t due = r_queue[r_head % R_QUEUE].due, now = time_us_32();
+		const uint8_t reg = r_queue[r_head % R_QUEUE].reg, val = r_queue[r_head % R_QUEUE].val;
+		const bool late = (int32_t)(due - now) < 0;
+
+		if (late) rst.late++;
+		if (reg == 0x18) r_volume = val;
+		rst.writes++;
+		sid_scaled(late ? now : due, reg, val);
+	}
+	cyw43_arch_lwip_end();
+}
+
 static void on_udp(void *arg, struct udp_pcb *u, struct pbuf *p, const ip_addr_t *addr, u16_t port)
 {
 	(void)arg;
@@ -287,10 +411,14 @@ static void on_udp(void *arg, struct udp_pcb *u, struct pbuf *p, const ip_addr_t
 		if (open) frame_packet(p, addr, port, false);
 	} else if (!memcmp(m, "SVA1", 4)) {
 		if (open) sound_packet(p, addr, port);
+	} else if (!memcmp(m, "SVR1", 4)) {
+		if (open) sid_packet(p, addr, port);
 	} else if (!memcmp(m, "SVS1", 4)) {
 		if (open) frame_packet(p, addr, port, true);
 	} else if (!memcmp(m, "SVU?", 4)) {
-		reply(addr, port, open ? "SVU! scope clock" : "SVU- scope clock");
+		char text[40];   /* what it can do: SVR1; wide shapes, as it is a scope */
+		snprintf(text, sizeof text, "SVU%c scope clock, sid%s", open ? '!' : '-', settings.round ? "" : ", wide");
+		reply(addr, port, text);
 	} else if (!memcmp(m, "SVU.", 4) && playing && ip_addr_cmp(addr, &peer) && port == peer_port) {
 		bye = true;
 	}
@@ -343,7 +471,10 @@ static void start(void)
 	first = true;
 	bye = wanted = any_shown = false;
 	a_heard = a_anchored = a_reading = false;
+	r_any = false;
+	r_head = r_tail = 0;
 	memset(&ast, 0, sizeof ast);
+	memset(&rst, 0, sizeof rst);
 	memset(&st, 0, sizeof st);
 	st.slack = INT32_MAX;
 	heard_ms = stat_ms = now_ms();
@@ -363,7 +494,12 @@ static void stop(bool again)
 	cyw43_wifi_pm(&cyw43_state, CYW43_DEFAULT_PM);
 	cyw43_arch_lwip_end();
 	if (!shapes) beam_video_stop();
-	if (again) return;
+	if (again) return;   /* (the SID stays the video's) */
+	if (r_on) {
+		r_on = false;
+		sid_hush();
+		sound_resume();
+	}
 	pad_sleep(false);
 	printf("video: stopped\n");
 }
@@ -425,7 +561,7 @@ static void update(bool paused, struct scope_input in, struct pad_state pad)
 		ended = true;
 		return;
 	}
-	if (a_heard && !a_on && !shapes) {   /* sound came: on the SID (the SIDKick's DAC), as the radio */
+	if (a_heard && !a_on && !r_on && !shapes) {   /* sound came: on the SID (the SIDKick's DAC), as the radio */
 		struct digi_opts o;
 		digi_opts_parse(&o, a_hz <= 22050 ? "22" : "");   /* as many writes as samples */
 		digi_play(sound_read, &o, sound_stopped);
@@ -449,6 +585,12 @@ static void update(bool paused, struct scope_input in, struct pad_state pad)
 			         (unsigned long)ast.packets, (long)ast.off_us, (unsigned long)ast.jumps);
 			ast.packets = ast.jumps = 0;
 		}
+		if (rst.packets) {
+			size_t len = strlen(stats);
+			snprintf(stats + len, sizeof stats - len, "; SID: %lu writes, %lu lost, %lu late, %lu full", (unsigned long)rst.writes,
+			         (unsigned long)rst.lost, (unsigned long)rst.late, (unsigned long)rst.full);
+			memset(&rst, 0, sizeof rst);
+		}
 		reply(&peer, peer_port, stats);
 		memset(&st, 0, sizeof st);
 		st.slack = INT32_MAX;
@@ -461,6 +603,7 @@ static void update(bool paused, struct scope_input in, struct pad_state pad)
 bool video_show(void)
 {
 	if (!playing) return false;
+	sid_poll();
 	bool draw = false;
 	cyw43_arch_lwip_begin();
 	uint32_t now = now_ms();
@@ -516,8 +659,8 @@ bool video_show(void)
 void video_shapes_draw(struct scope_dl *dl)
 {
 	if (!playing || !shapes || !last) return;
-	if (!(dl->round_r > 0.0f)) {   /* a scope: the round picture made to fit its +-1 */
-		scope_dl_round(dl, SCOPE_TUBE_R);
+	if (!(dl->round_r > 0.0f)) {   /* a scope: the round picture made to fit its +-1; a wide one fills it */
+		if (!last->wide) scope_dl_round(dl, SCOPE_TUBE_R);
 		scope_dl_gain(dl, SCOPE_SIZE_FULL / SCOPE_TUBE_R, SCOPE_SIZE_FULL / SCOPE_TUBE_R);
 	}
 	for (int i = 0; i < last->f.n; i++) {

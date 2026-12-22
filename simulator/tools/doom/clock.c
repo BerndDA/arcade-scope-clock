@@ -25,7 +25,7 @@
 
 int clock_delay = 40;
 void (*clock_says)(const char *text);
-static int sock = -1, known, open_, fixed;
+static int sock = -1, known, open_, fixed, sid, wide;
 static struct sockaddr_in at, want;
 static uint32_t heard, asked, frame;
 
@@ -81,6 +81,9 @@ int clock_poll(uint32_t ms)
             at = from;
             known = 1;
             open_ = o;
+            m[n] = 0;
+            sid = strstr(m, ", sid") != NULL;
+            wide = strstr(m, ", wide") != NULL;
             heard = ms;
         } else if (known) {                                     /* its statistics, once a second */
             heard = ms;
@@ -115,7 +118,10 @@ static int orbits(const doomlines_shape_t *s, int n, int bright)
     return sum;
 }
 
-void clock_shapes(uint32_t ms, const doomlines_shape_t *s, int n)
+int clock_sid(void) { return open_ && sid; }
+int clock_wide(void) { return open_ && wide; }
+
+static void shapes(uint32_t ms, const doomlines_shape_t *s, int n, unsigned flags)
 {
     uint8_t p[22 + 144 * 10] = "SVS1";
     int bright = BRIGHT;
@@ -126,7 +132,7 @@ void clock_shapes(uint32_t ms, const doomlines_shape_t *s, int n)
     put32(p + 8, ms + clock_delay);
     put16(p + 12, (unsigned)n);
     put16(p + 18, clock_delay);
-    put16(p + 20, (unsigned)bright);
+    put16(p + 20, (unsigned)bright | flags);
     for (int i = 0; i < n; i += 144) {
         const int m = n - i < 144 ? n - i : 144;
 
@@ -142,6 +148,48 @@ void clock_shapes(uint32_t ms, const doomlines_shape_t *s, int n)
         }
         to(&at, p, (size_t)(22 + 10 * m));
     }
+}
+
+void clock_shapes(uint32_t ms, const doomlines_shape_t *s, int n) { shapes(ms, s, n, 0); }
+void clock_shapes_wide(uint32_t ms, const doomlines_shape_t *s, int n) { shapes(ms, s, n, 0x8000); }
+
+/* The SID's writes: a packet a frame, with those of the last three again: one lost, or two, isn't heard */
+#define KEEP 1024
+#define AGAIN 3
+static struct { uint32_t ms, us; uint8_t reg, val; } writes[KEEP];
+static uint32_t nwrites, sent[AGAIN + 1];              /* free-running; where the last packets' new ones began */
+
+void clock_write(uint32_t ms, uint32_t us, uint8_t reg, uint8_t val)
+{
+    writes[nwrites % KEEP].ms = ms;
+    writes[nwrites % KEEP].us = us;
+    writes[nwrites % KEEP].reg = reg;
+    writes[nwrites++ % KEEP].val = val;
+}
+
+void clock_sound(uint32_t ms, int chip)
+{
+    uint8_t p[20 + 4 * 340] = "SVR1";
+    uint32_t from = sent[0], base;
+    unsigned n = 0;
+
+    if (!open_) return;
+    if (nwrites - from > 340) from = nwrites - 340;
+    base = from != nwrites ? writes[from % KEEP].ms : ms;
+    for (uint32_t i = from; i != nwrites; i++, n++) {
+        const uint32_t at_ = ((writes[i % KEEP].ms - base) * 1000 + writes[i % KEEP].us) / 10;
+
+        put16(p + 20 + 4 * n, at_ > 65535 ? 65535 : at_);
+        p[22 + 4 * n] = writes[i % KEEP].reg;
+        p[23 + 4 * n] = writes[i % KEEP].val;
+    }
+    put32(p + 4, from);
+    put32(p + 8, base + (uint32_t)clock_delay);
+    put16(p + 12, n);
+    p[14] = chip == 8580;
+    to(&at, p, 20 + 4 * n);
+    memmove(sent, sent + 1, AGAIN * sizeof sent[0]);
+    sent[AGAIN] = nwrites;
 }
 
 /* The picture: an orbit a line, out a quarter of a line above its middle and back as much below, dithered with the

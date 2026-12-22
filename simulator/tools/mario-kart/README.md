@@ -7,12 +7,13 @@ make get                 # once: the emulator and the maths chip's emulation, to
 make play                # the game in a window, straight to the first race; its strokes in Chrome
 make play MENUS=1        # from the title on (the menus are only in the window)
 make play CLOCK=1        # on the clock, too, found by broadcast (or CLOCK=<its address>); it switches to VIDEO by itself
+make sound               # the first race's sound as WAVs, the game's own and the SID's: build/snes/sound
 make stills              # stills beside the game's own picture: build/snes/still
 node still.js 2280 2700  # other frames; 2480:BrL presses buttons from a frame on, 2300@80,215,32768 puts the kart elsewhere, 2316=d70,4 writes a byte to the RAM; --scope: for a scope's 10 x 8 cm
 node drivers.js          # all eight drivers from five sides: build/snes/still/drivers.png
 ```
 
-**Keys** (in the game's window): arrows steer, X accelerates, Y brakes, Space or A hops and drifts, C the item, S X on the pad, Enter start, Esc quits. The sound comes from the window. Needs `sdl2` from Homebrew.
+**Keys** (in the game's window): arrows steer, X accelerates, Y brakes, Space or A hops and drifts, C the item, S X on the pad, Enter start, Esc quits. The sound comes from the Mac, or with `CLOCK` from the clock's SID. Needs `sdl2` from Homebrew.
 
 **The game** is yours to bring: `build/snes/Super Mario Kart (USA).sfc` (512 KB, no copier header). The emulator is [LakeSnes](https://github.com/dinkc64/LakeSnes) (MIT), the cartridge's maths chip [bsnes](https://github.com/bsnes-emu/bsnes)' DSP-1, both unchanged at fixed commits in `build/snes`, never in the repo. bsnes is GPL-3.0, so a program built with it is, too; `smklines.c` doesn't use it.
 
@@ -24,6 +25,9 @@ node drivers.js          # all eight drivers from five sides: build/snes/still/d
 | [smk.h](smk.h), [dsp1.cpp](dsp1.cpp), [cart1.c](cart1.c) | The DSP-1 in LakeSnes' cartridge, and what the game asks it |
 | [smk_play.c](smk_play.c), [play.js](play.js) | The game in a window (SDL2); the page and the strokes on localhost |
 | [smk_host.c](smk_host.c), [still_host.c](still_host.c), [still.js](still.js) | Without a window: frames, RAM, the camera's log, stills |
+| [smksid.h](smksid.h), [smksid.c](smksid.c) | The sound for a SID: plain C, float |
+| [sound1.c](sound1.c) | The tap at LakeSnes' sound chip |
+| [sound_host.c](sound_host.c), [sound.js](sound.js) | The sound as WAVs, without a window |
 | [../doom/clock.c](../doom/clock.c) | To the clock (GPL-2.0-or-later) |
 | [build.js](build.js) | Build |
 
@@ -40,12 +44,23 @@ node drivers.js          # all eight drivers from five sides: build/snes/still/d
 - **Hiding:** the karts and pipes are drawn from the nearest on, those well behind the player left out (they would cover the player; in the game the picture ends there), and each leaves two boxes (kart, driver) that cut the lines and the eighths of the ellipses of everything behind it.
 - **The page:** `pico.html?live` reads the packets the clock sends over USB ([viewer.h](../../../firmware/controller/src/system/viewer.h)) from the server it came from. The strokes are made into orbits by the firmware's own [dlist.c](../../../firmware/common/scope/dlist.c), so what is seen is what the clock would draw.
 
+## The sound
+
+The SNES plays eight voices of samples, the SID three of its own. The loudest three of the eight carry over 80 % of the energy, and the title, the menus and the first race use one bank of samples, so each has its fixed counterpart: a waveform and a pitch (`bank` in [smksid.c](smksid.c); the pitches measured from the samples' loops). 200 times a second:
+
+- **Voice 1: the bass** (always sample 12), or without one the lowest of the other notes.
+- **Voice 2: the melody**, the highest of the loud notes, until another is struck above it.
+- **Voice 3: all the rest.** A drum goes first (five of them, each a short table of frequencies), then the tyres (a hop, a drift, off the road: noise), else up to two or three more notes and the engine in turn, 20 ms each. The engine is a sawtooth an octave above the original, for a small speaker; its pitch follows the speed.
+- **Loudness** follows the samples' envelopes: down by the sustain level, up by a new attack. The release is 0, too: with 2, the SID's ADSR bug held up two thirds of the notes for up to 33 ms, garbled on the clock (the SIDKick's reSID has the bug, the simulator, and so `make sound`, doesn't). With 0, reSID starts all 1185 notes of the test race in time.
+
+About 300 to 520 writes a second, two thirds of them pitch and level. Samples the bank doesn't know are silent. The first race against the original (`make sound`; the simulator's 8580): the same balance within 4 dB from 125 Hz to 4 kHz, brighter above. Written for the 8580; the clock's SID setting AUTO takes it.
+
 ## On the clock
 
-The sender is Doom's ([clock.c](../doom/clock.c)), with a frame's orbits limited to 490 for 60 frames a second. The race goes as shapes, in the round version: the VIDEO scene cuts shapes to the tube's edge, on a scope, too. The menus go as a picture in lines, 30 a second. The keys are the Mac's: the clock's gamepad sleeps during VIDEO.
+The sender is Doom's ([clock.c](../doom/clock.c)), with a frame's orbits limited to 490 for 60 frames a second. The race goes as shapes: wide, filling the scope's 10 x 8 cm, or round if the clock is set to the tube (its answer to the search says so; an older firmware gets the round ones). The menus go as a picture in lines, 30 a second. The sound goes as writes to the SID, a packet a frame with those of the last three again, and plays in step with the picture; the Mac is silent then. With an older firmware the sound stays on the Mac. The keys are the Mac's: the clock's gamepad sleeps during VIDEO.
 
-**Measured** on the clock (2026-12-23, about 11 s each, standing at the start): all 60 frames a second arrive and are shown. `SMK_DELAY` is how long after the fastest packet a frame is shown: with 40 ms (the default) 3 of 660 frames were skipped, all in one second, with 25 ms 14, with 15 ms 28. The game itself takes a frame or two from a key to the kart's heading, and six to its own picture turning. `SMK_STATS=1` prints the clock's statistics, `SMK_SECONDS=12` ends after so long.
+**Measured** on the clock (2026-12-23, about 11 s each, standing at the start): all 60 frames a second arrive and are shown. `SMK_DELAY` is how long after the fastest packet a frame is shown: with 40 ms (the default) 3 of 660 frames were skipped, all in one second, with 25 ms 14, with 15 ms 28. The game itself takes a frame or two from a key to the kart's heading, and six to its own picture turning. With the sound (a 15 s race): 903 frames shown, one skipped, no write lost, 17 of 5900 late, together with that frame. The menus (21 s) need five times the data: 30 pictures a second, no write lost, but in 3 of the seconds the Wi-Fi held packets back by up to 60 ms more than the delay, and 165 of about 8600 writes were late. `SMK_STATS=1` prints the clock's statistics, `SMK_SECONDS=12` ends after so long.
 
 ## State (2026-12-23)
 
-The first track, one player: 150 to 470 orbits a frame (the most on the item panels) of the 520 there are at 60 Hz. Missing: coins flying off after a bump, hills, the time and the number of coins. Other tracks and two players are not looked at.
+The first track, one player: 150 to 470 orbits a frame (the most on the item panels) of the 520 there are at 60 Hz. Of the sound, effects not heard yet in the first track may be missing or odd. Missing: coins flying off after a bump, hills, the time and the number of coins. Other tracks and two players are not looked at.

@@ -3,6 +3,7 @@
 #   make play     the game in a window, its race in the viewer page (Chrome); MENUS=1: from the title on;
 #                 CLOCK=1 or its address: on the clock over Wi-Fi
 #   make stills   a race in the first track beside the game's own picture: build/snes/still; SCOPE=1: 10 x 8 cm
+#   make sound    its sound, the game's own and the SID's, as WAVs: build/snes/sound
 SNES = $(abspath ../../../build/snes)
 LAKE = 048a0d72568668f74e0cdf371dcd9e8efd614965
 BSNES = 11fa5e7608b6cc887d900541feef38a5947a8c6f
@@ -23,4 +24,7 @@ get:
 stills:
 	node still.js $(if $(SCOPE),--scope)
 
-.PHONY: play get stills
+sound:
+	node sound.js
+
+.PHONY: play get stills sound

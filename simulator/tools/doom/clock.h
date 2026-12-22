@@ -19,6 +19,14 @@ int clock_start(const char *address);
 /* Often: hears and asks the clock. 1: its scene is open, frames are wanted */
 int clock_poll(uint32_t ms);
 void clock_shapes(uint32_t ms, const doomlines_shape_t *s, int n);
+/* What its firmware takes besides, by its answers: writes to its SID; shapes for a scope's 10 x 8 cm (it is set to one) */
+int clock_sid(void);
+int clock_wide(void);
+void clock_shapes_wide(uint32_t ms, const doomlines_shape_t *s, int n);
+/* A write to its SID (at 1 MHz), us after ms, a frame's time; in order. clock_sound: they go out, every frame, also
+   without one (the clock is silent when none come). chip: 6581 or 8580 */
+void clock_write(uint32_t ms, uint32_t us, uint8_t reg, uint8_t val);
+void clock_sound(uint32_t ms, int chip);
 /* 320 x 200 greys, shown 4:3 */
 void clock_picture(uint32_t ms, const uint8_t *grey);
 /* The clock goes back to its scene */

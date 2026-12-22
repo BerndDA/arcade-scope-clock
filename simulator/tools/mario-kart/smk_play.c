@@ -2,7 +2,7 @@
  * Super Mario Kart to play on the Mac: the game in a window, with its sound; its race as strokes to stdout, in the
  * packets the clock sends its viewer page (firmware/controller/src/system/viewer.h), for play.js.
  * SMK_CLOCK: also to the clock's VIDEO scene over Wi-Fi, by Doom's sender (../doom/clock.c): its address, or 1: found
- * by broadcast; SMK_DELAY: the delay in ms; SMK_STATS=1: the clock's statistics; SMK_SECONDS: ends after so many.
+ * by broadcast; its SID plays the sound then, if its firmware can; SMK_DELAY: the delay in ms; SMK_STATS=1: the clock's statistics; SMK_SECONDS: ends after so many.
  * smk_play ROM SRAM [--menus]: SRAM, the cartridge's battery memory, kept there; --menus: not straight to a race.
  */
 #include <fcntl.h>
@@ -17,6 +17,7 @@
 #include "scope.h"
 #include "smk.h"
 #include "smklines.h"
+#include "smksid.h"
 #include "snes.h"
 
 #define FPS 60.0988
@@ -119,13 +120,53 @@ static void strokes(bool race, uint32_t ms, bool clock)
 	static struct smk_shape s[SMK_SHAPES];
 	struct smk_status st;
 	smk_status(&st, k, ram);
-	if (clock) clock_shapes(ms, (const doomlines_shape_t *)s, smk_draw(&track, &v, k, nk, &st, false, s, SMK_SHAPES));   /* round: the VIDEO scene cuts to the tube's edge */
+	if (clock && !clock_wide()) clock_shapes(ms, (const doomlines_shape_t *)s, smk_draw(&track, &v, k, nk, &st, false, s, SMK_SHAPES));   /* the round tube */
 	const int n = smk_draw(&track, &v, k, nk, &st, true, s, SMK_SHAPES);
+	if (clock && clock_wide()) clock_shapes_wide(ms, (const doomlines_shape_t *)s, n);
 	for (int i = 0; i < n; i++) {
 		dl.bright = s[i].part != SMK_BACK ? 3.0f : s[i].kind == SMK_LINE ? 1.0f : 2.0f;   /* as the clock's VIDEO scene */
 		if (s[i].kind == SMK_LINE) scope_line(&dl, s[i].v[0], s[i].v[1], s[i].v[2], s[i].v[3]);
 		else scope_ellipse(&dl, s[i].v[0], s[i].v[1], s[i].v[2], s[i].v[3], s[i].mask);
 	}
+}
+
+/* ---- The sound on the clock's SID: the frame's ticks, at their time in it */
+static uint32_t frame_ms, tick_us;
+static void to_clock(void *ctx, uint32_t us, uint8_t reg, uint8_t val)
+{
+	(void)ctx;
+	clock_write(frame_ms, tick_us + us, reg, val);
+}
+
+/* true: the clock plays it */
+static bool sound(uint32_t ms, bool clock)
+{
+	static bool on;
+	static uint32_t last;
+	struct smk_sound t[16];
+	uint32_t now;
+	int n = smk_sound_take(t, 16, &now);
+
+	if (n == 16) {   /* the menus went by at full speed: that is over */
+		while (smk_sound_take(t, 16, &now)) {}
+		n = 0;
+	}
+	clock = clock && clock_sid();
+	if (clock && !on) {
+		smk_sid_reset();
+		fprintf(stderr, "sound: on the clock's SID\n");
+	}
+	on = clock;
+	if (clock) {
+		frame_ms = ms;
+		for (int i = 0; i < n; i++) {
+			tick_us = (uint32_t)((float)(t[i].at - last) / (float)(now - last) * (float)(1e6 / FPS));
+			smk_sid_tick(&t[i], to_clock, NULL);
+		}
+		clock_sound(ms, 8580);
+	}
+	last = now;
+	return clock;
 }
 
 /* ---- The keys */
@@ -186,6 +227,7 @@ int main(int argc, char **argv)
 	const uint32_t end = secs ? SDL_GetTicks() + 1000u * (uint32_t)atoi(secs) : 0;
 	const double tick = (double)SDL_GetPerformanceFrequency() / FPS;
 	double next = (double)SDL_GetPerformanceCounter();
+	bool quiet = false;   /* the clock has the sound */
 	for (bool run = true; run;) {
 		SDL_Event e;
 		while (SDL_PollEvent(&e)) {
@@ -201,11 +243,12 @@ int main(int argc, char **argv)
 		static int16_t pcm[2 * (RATE / 60 + 1)];
 		const int ns = (int)(RATE / FPS + 0.5);
 		snes_setSamples(snes, pcm, ns);
-		if (snd && SDL_GetQueuedAudioSize(snd) < 4u * RATE / 8) SDL_QueueAudio(snd, pcm, (Uint32)ns * 4);
+		if (snd && !quiet && SDL_GetQueuedAudioSize(snd) < 4u * RATE / 8) SDL_QueueAudio(snd, pcm, (Uint32)ns * 4);
 
 		snes_setPixels(snes, pix);
 		const uint32_t ms = (uint32_t)(next * 1000.0 / (double)SDL_GetPerformanceFrequency());   /* even, not when it was ready */
 		const bool race = racing(smk_dsp()->cameras - cameras), open = wifi && clock_poll(ms);
+		quiet = sound(ms, open);
 		strokes(race, ms, open);
 		if (open && !race && !(++pictures & 1)) screen(ms);
 		send((uint32_t)(SDL_GetPerformanceCounter() * 1000000 / SDL_GetPerformanceFrequency()));
