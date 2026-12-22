@@ -109,7 +109,7 @@ void boulder_update(bool paused, struct scope_input in, struct pad_state pad)
 
 	const bool z = pad.buttons & PAD_VOLUME;
 
-	if (z && !was_zoom) boulder_game_zoom();
+	if (z && !was_zoom && !demo) boulder_game_zoom();
 	was_zoom = z;
 	if (demo && in.fire) {
 		begin(false);
@@ -127,7 +127,7 @@ void boulder_update(bool paused, struct scope_input in, struct pad_state pad)
 	const bool b = pad.buttons & PAD_B, grab = pad.buttons & PAD_A || (in.fire && !pad.up && !b);
 
 	held_b = b && !demo ? held_b + 1 : 0;
-	if (!(demo ? boulder_game_play(false, false, false, false, false, false)
+	if (!(demo ? boulder_game_demo()
 	           : boulder_game_play(in.left, in.right, pad.up, pad.down, grab, held_b == GIVE_UP_FRAMES))) {
 		printf("boulder: the C64 stopped at $%04x; from the start\n", c64_pc());
 		begin(demo);

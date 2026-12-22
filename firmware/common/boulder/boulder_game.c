@@ -18,6 +18,9 @@ static const float zooms[] = {0.155f, 0.21f, 0.29f};
 #define ZOOMS ((int)(sizeof zooms / sizeof zooms[0]))
 static int zoom;             /* kept from game to game */
 static float size = 0.155f;  /* on its way to that */
+static bool directed;        /* the demo: its zoom changes by itself */
+#define SHOT_FIRST 260       /* frames: the cave is there and he steps out */
+#define SHOT_FRAMES 300      /* 6 s each */
 
 static uint8_t *mem;
 static uint32_t frame;
@@ -123,9 +126,20 @@ static float toward(float at, float to, float slack, float lo, float hi)
 	return at < lo ? lo : at > hi ? hi : at;
 }
 
+/* The demo's camera: all of it while the cave comes, then near him and further off in turn; far again without him */
+static int director(void)
+{
+	static const uint8_t shots[] = {2, 1, 2, 0, 1, 2, 0};
+
+	if (cave_age < SHOT_FIRST || !man) return 0;
+	return shots[(cave_age - SHOT_FIRST) / SHOT_FRAMES % (int)sizeof shots];
+}
+
 static void look(bool jump)
 {
-	size += 0.12f * (zooms[zoom] - size);
+	const float slack = directed ? 0.3f : 1.0f;   /* the demo keeps him in the middle */
+
+	size += (directed ? 0.04f : 0.12f) * (zooms[directed ? director() : zoom] - size);
 
 	/* The view's middle stays so far from the cave's edge that little of what is outside shows; and Rockford so near it */
 	const float half = SCOPE_TUBE_R / size, min_x = half - 1.4f, min_y = EDGE_Y / size - 0.45f;
@@ -143,11 +157,11 @@ static void look(bool jump)
 		place(at, &man_x, &man_y);
 		man_moves = mem[BD_OURS_MOVE + at] & 63 || fabsf(man_x - x) + fabsf(man_y - y) > 0.01f;
 	}
-	cam_x = toward(jump && man ? man_x : cam_x, man_x, 0.24f * half, min_x, (float)BD_W - min_x);
-	cam_y = toward(jump && man ? man_y : cam_y, man_y, 0.14f * half, min_y, (float)BD_H - min_y);
+	cam_x = toward(jump && man ? man_x : cam_x, man_x, 0.24f * half * slack, min_x, (float)BD_W - min_x);
+	cam_y = toward(jump && man ? man_y : cam_y, man_y, 0.14f * half * slack, min_y, (float)BD_H - min_y);
 }
 
-bool boulder_game_play(bool left, bool right, bool up, bool down, bool grab, bool give_up)
+static bool run(bool left, bool right, bool up, bool down, bool grab, bool give_up)
 {
 	frame++;
 	shown++;
@@ -182,6 +196,18 @@ bool boulder_game_play(bool left, bool right, bool up, bool down, bool grab, boo
 	look(!cave_age || !man);
 	cave_age++;
 	return true;
+}
+
+bool boulder_game_play(bool left, bool right, bool up, bool down, bool grab, bool give_up)
+{
+	directed = false;
+	return run(left, right, up, down, grab, give_up);
+}
+
+bool boulder_game_demo(void)
+{
+	directed = true;
+	return run(false, false, false, false, false, false);
 }
 
 /* ---------------------------------------------------------------- the picture */

@@ -18,7 +18,7 @@ RUN/STOP, which gives up a life, is put there the same way, with the joystick re
 
 ## The picture
 
-The cave stands in memory as 40 x 22 tiles, a byte each (`$0850`). The game's scrolling and its characters aren't looked at. The view is round and follows Rockford, 17 tiles across, or zoomed in 12 or 9 (`boulder_game_zoom()`).
+The cave stands in memory as 40 x 22 tiles, a byte each (`$0850`). The game's scrolling and its characters aren't looked at. The view is round and follows Rockford, 17 tiles across, or zoomed in 12 or 9 (`boulder_game_zoom()`). In the demo (`boulder_game_demo()`) it keeps him in the middle and changes the zoom by itself: wide while the cave comes, then near and far in turn, 6 s each.
 
 | In the game | Here |
 | --- | --- |

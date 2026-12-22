@@ -19,7 +19,10 @@ bool boulder_game_start(const struct c64_state *st);
 bool boulder_game_play(bool left, bool right, bool up, bool down, bool grab, bool give_up);
 /* The next of three zooms, 0 the widest: 17, 12 or 9 tiles across; returns it */
 int boulder_game_zoom(void);
-/* Nobody plays: a minute without a button. Then begin again without buttons: the game shows its own demo */
+/* The same without a hand: the game shows its title and its own demo; the view keeps Rockford in the middle and changes
+   its zoom by itself (the player's stays as it was) */
+bool boulder_game_demo(void);
+/* Nobody plays: a minute without a button. Then the demo, from the start */
 bool boulder_game_idle(void);
 /* The demo has shown enough: start it anew */
 bool boulder_game_demo_over(void);

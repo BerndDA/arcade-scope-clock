@@ -121,7 +121,7 @@ int main(int argc, char **argv)
 	uint8_t *ram = boulder_game_ram();
 	int exits = 0;
 	for (int i = 0; i < 6000; i++) {
-		if (!boulder_game_play(false, false, false, false, false, false)) expect("the demo runs on", 0, 1);
+		if (!boulder_game_demo()) expect("the demo runs on", 0, 1);
 		picture(i & 1, true);
 		if (dir && *dir && i % 250 == 120 && !(i & 1)) svg(&dl, dir, i);
 		if (boulder_in_cave(ram)) for (int k = 0; k < BD_W * BD_H; k++) exits += ram[BD_CAVE + k] == BD_EXIT;
