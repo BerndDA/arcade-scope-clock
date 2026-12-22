@@ -23,10 +23,11 @@ struct smk_track {
 	struct { uint16_t from, n; uint8_t kind; } line[SMK_LINES];
 	float x[SMK_VERTS], y[SMK_VERTS];
 };
-enum { SMK_ROAD, SMK_WALL, SMK_MARK };   /* MARK: item panels, arrows, jumps, oil, coins */
+enum { SMK_ROAD, SMK_WALL, SMK_MARK, SMK_PAINT, SMK_START };   /* MARK: item panels, arrows, jumps, oil, coins; PAINT: white lines on the road */
 /* map: 128 x 128 tiles (RAM $7F0000); surface: what each of the 256 tiles is to the karts (RAM $7E0B00).
- * False: it didn't fit */
-bool smk_trace(struct smk_track *t, const uint8_t *map, const uint8_t *surface);
+ * vram: the tiles' pixels (mode 7: the high bytes); color: the 256 colours, for what is white on the road (both or
+ * neither NULL). False: it didn't fit */
+bool smk_trace(struct smk_track *t, const uint8_t *map, const uint8_t *surface, const uint16_t *vram, const uint16_t *color);
 
 /* The camera as the game gives it to its maths chip (smk.h, struct smk_camera's in) */
 struct smk_view { float ex, ey, ez, nx, ny, nz, hx, hy, vx, vy, vz, les; };

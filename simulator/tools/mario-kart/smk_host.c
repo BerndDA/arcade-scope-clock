@@ -81,6 +81,7 @@ int main(int argc, char **argv)
 		fclose(o);
 		dump(dir, n, "ram", snes->ram, sizeof snes->ram);
 		dump(dir, n, "vram", snes->ppu->vram, sizeof snes->ppu->vram);
+		dump(dir, n, "cgram", snes->ppu->cgram, sizeof snes->ppu->cgram);
 	}
 	return 0;
 }

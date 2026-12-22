@@ -17,8 +17,16 @@ int main(int argc, char **argv)
 	FILE *f = argc == 10 ? fopen(argv[1], "rb") : NULL;
 	if (!f || fread(ram, 1, sizeof ram, f) != sizeof ram) return 1;
 	fclose(f);
+	static uint16_t vram[0x8000], color[256];   /* beside the RAM: .vram, .cgram */
+	char name[1024];
+	snprintf(name, sizeof name, "%.*s.vram", (int)strlen(argv[1]) - 4, argv[1]);
+	if (!(f = fopen(name, "rb")) || fread(vram, 1, sizeof vram, f) != sizeof vram) return 1;
+	fclose(f);
+	snprintf(name, sizeof name, "%.*s.cgram", (int)strlen(argv[1]) - 4, argv[1]);
+	if (!(f = fopen(name, "rb")) || fread(color, 1, sizeof color, f) != sizeof color) return 1;
+	fclose(f);
 	for (int k = 0; k < 7; k++) cam[k] = (int16_t)atoi(argv[3 + k]);
-	const bool ok = smk_trace(&t, ram + 0x10000, ram + 0xB00);
+	const bool ok = smk_trace(&t, ram + 0x10000, ram + 0xB00, vram, color);
 	struct smk_kart k[8];
 	smk_karts(k, ram, cam);
 	struct smk_view v;

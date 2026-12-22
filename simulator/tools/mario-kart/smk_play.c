@@ -75,13 +75,21 @@ static void strokes(bool race)
 		scope_text(&dl, "MENUS: IN THE WINDOW", 0.0f, -0.15f, 0.08f);
 		return;
 	}
-	/* The map changes as coins are taken: traced again then */
-	static uint8_t map[0x4000], surf[0x100];
+	/* The map changes as coins are taken: traced again then. The tiles' pixels and colours come with a new track */
+	static uint8_t map[0x4000], surf[0x100], seen[0x4000];
+	static uint16_t color[0x100];
 	const uint8_t *ram = snes->ram;
-	if (memcmp(map, ram + 0x10000, sizeof map) || memcmp(surf, ram + 0xB00, sizeof surf)) {
+	bool fresh = memcmp(color, snes->ppu->cgram, sizeof color) != 0;
+	for (int i = 0; i < 0x4000; i++) {
+		const uint8_t p = (uint8_t)(snes->ppu->vram[i] >> 8);
+		fresh |= seen[i] != p;
+		seen[i] = p;
+	}
+	if (fresh || memcmp(map, ram + 0x10000, sizeof map) || memcmp(surf, ram + 0xB00, sizeof surf)) {
+		memcpy(color, snes->ppu->cgram, sizeof color);
 		memcpy(map, ram + 0x10000, sizeof map);
 		memcpy(surf, ram + 0xB00, sizeof surf);
-		if (!smk_trace(&track, map, surf)) fprintf(stderr, "a track with more edges than there is room for\n");
+		if (!smk_trace(&track, map, surf, snes->ppu->vram, color)) fprintf(stderr, "a track with more edges than there is room for\n");
 	}
 	const struct smk_dsp *d = smk_dsp();
 	const struct smk_camera *c = &d->camera[(d->cameras - 1) % SMK_CAMERAS];   /* the lower half's, player 1's in a one-player game */

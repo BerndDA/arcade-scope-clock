@@ -145,7 +145,118 @@ static bool contours(struct smk_track *t, int kind)
 	return ok;
 }
 
-bool smk_trace(struct smk_track *t, const uint8_t *m, const uint8_t *surface)
+/* ---- What is painted on the road in white: from the tiles' pixels. Small shapes only, made strokes; the long
+ * lines along the road are its edges, and already there */
+static const uint16_t *tiles;
+static bool bright[256];
+static uint8_t check[256];   /* by tile: the chequered start line */
+
+static uint8_t pixel(int tile, int x, int y) { return (uint8_t)(tiles[64 * tile + 8 * y + x] >> 8); }
+static bool white(int x, int y)
+{
+	if (x < 0 || y < 0 || x >= 8 * N || y >= 8 * N) return false;
+	const uint8_t m = map[N * (y >> 3) + (x >> 3)];
+	return surf[m] >= 0x40 && surf[m] < 0x50 && !check[m] && bright[pixel(m, x & 7, y & 7)];
+}
+
+static bool chequered(int m)
+{
+	for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) {
+		const bool b = bright[pixel(m, x, y)];
+		if ((x < 6 && bright[pixel(m, x + 2, y)] == b) || (y < 6 && bright[pixel(m, x, y + 2)] == b)) return false;
+	}
+	return true;
+}
+
+#define SHAPE 48                          /* pixels: what is larger is no marking */
+static uint8_t blob[SHAPE][2 * SHAPE];    /* around its first pixel, which is at 0, SHAPE; 1: in it, 2: in a stroke, too */
+
+static bool stroke(struct smk_track *t, int kind, float x1, float y1, float x2, float y2)
+{
+	px[0] = x1; py[0] = y1; px[1] = x2; py[1] = y2;
+	return add(t, kind, 2);
+}
+
+/* The shape whose first pixel, row by row, is x0, y0; its bars become strokes */
+static bool marking(struct smk_track *t, int x0, int y0)
+{
+	static uint8_t sx[2 * SHAPE * SHAPE], sy[2 * SHAPE * SHAPE];
+	int n = 1, total = 0;
+	bool ok = true;
+
+	memset(blob, 0, sizeof blob);
+	blob[0][SHAPE] = 1;
+	sx[0] = SHAPE; sy[0] = 0;
+	while (n) {
+		const int x = sx[--n], y = sy[n];
+		total++;
+		for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+			const int u = x + i, v = y + j;
+			if (!white(x0 + u - SHAPE, y0 + v)) continue;
+			if (v < 0 || (v == 0 && u < SHAPE) || v >= SHAPE || u < 0 || u >= 2 * SHAPE) return true;   /* not its first pixel, or too large */
+			if (blob[v][u]) continue;
+			blob[v][u] = 1;
+			sx[n] = (uint8_t)u;
+			sy[n++] = (uint8_t)v;
+		}
+	}
+	if (total < 8) return true;
+	/* bars: at least 5 long and twice as long as wide; across, then down */
+#define IN(d, a, b) ((d) ? blob[a][b] : blob[b][a])
+	for (int d = 0; d < 2; d++) {
+		const int A = d ? SHAPE : 2 * SHAPE, B = d ? 2 * SHAPE : SHAPE;
+		for (int b = 0; b < B; b++) for (int a = 0; a < A; a++) {
+			if (!IN(d, a, b)) continue;
+			int e = a, w = 1, fresh = 0;
+			while (e < A && IN(d, e, b)) fresh += IN(d, e++, b) == 1;
+			const int len = e - a;
+			if (len >= 5 && 2 * fresh > len) {
+				for (; b + w < B; w++) {
+					int in = 0;
+					for (int k = a; k < e; k++) in += IN(d, k, b + w) != 0;
+					if (in < len - 1) break;
+				}
+				if (2 * w <= len) {
+					for (int j = 0; j < w; j++) for (int k = a; k < e; k++) if (IN(d, k, b + j)) { if (d) blob[k][b + j] = 2; else blob[b + j][k] = 2; }
+					const float m = (float)b + 0.5f * (float)w, p = (float)a + 0.5f, q = (float)e - 0.5f;
+					const float ox = (float)(x0 - SHAPE), oy = (float)y0;
+					ok &= d ? stroke(t, SMK_PAINT, ox + m, oy + p, ox + m, oy + q) : stroke(t, SMK_PAINT, ox + p, oy + m, ox + q, oy + m);
+				}
+			}
+			a = e;
+		}
+	}
+#undef IN
+	return ok;
+}
+
+static bool paint(struct smk_track *t, const uint16_t *vram, const uint16_t *color)
+{
+	bool ok = true;
+	tiles = vram;
+	for (int c = 0; c < 256; c++) bright[c] = c && (color[c] & 31) >= 22 && (color[c] >> 5 & 31) >= 22 && (color[c] >> 10 & 31) >= 22;
+	for (int m = 0; m < 256; m++) check[m] = chequered(m);
+	for (int y = 0; y < 8 * N; y++) for (int x = 0; x < 8 * N; x++) {
+		if (!(x & 7) && (surf[map[N * (y >> 3) + (x >> 3)]] & 0xF0) != 0x40) { x += 7; continue; }
+		if (white(x, y) && !white(x - 1, y) && !white(x - 1, y - 1) && !white(x, y - 1) && !white(x + 1, y - 1)) ok &= marking(t, x, y);
+	}
+	/* The start line: a ladder over the chequered tiles, side by side in a row */
+	for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) {
+		int e = x;
+		while (e < N && check[map[N * y + e]]) e++;
+		if (e - x >= 3) {
+			const float l = TILE * (float)x, r = TILE * (float)e, u = TILE * (float)y;
+			ok &= stroke(t, SMK_START, l, u + 0.5f * TILE, r, u + 0.5f * TILE);   /* for the map */
+			ok &= stroke(t, SMK_PAINT, l, u, r, u);
+			ok &= stroke(t, SMK_PAINT, l, u + TILE, r, u + TILE);
+			for (int k = x + 1; k < e; k++) ok &= stroke(t, SMK_PAINT, TILE * (float)k, u, TILE * (float)k, u + TILE);
+		}
+		if (e > x) x = e;
+	}
+	return ok;
+}
+
+bool smk_trace(struct smk_track *t, const uint8_t *m, const uint8_t *surface, const uint16_t *vram, const uint16_t *color)
 {
 	map = m;
 	surf = surface;
@@ -153,6 +264,7 @@ bool smk_trace(struct smk_track *t, const uint8_t *m, const uint8_t *surface)
 	bool ok = contours(t, SMK_ROAD);
 	ok &= contours(t, SMK_WALL);
 	ok &= contours(t, SMK_MARK);
+	if (vram) ok &= paint(t, vram, color);
 	return ok;
 }
 
@@ -377,12 +489,17 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 	}
 
 	/* The road first: if there is too much, walls and marks are left out */
-	for (int kind = SMK_ROAD; kind <= SMK_MARK; kind++) for (int i = 0; i < t->n; i++) {
+	for (int kind = SMK_ROAD; kind <= SMK_PAINT; kind++) for (int i = 0; i < t->n; i++) {
 		if (t->line[i].kind != kind) continue;
 		const float *x = t->x + t->line[i].from, *y = t->y + t->line[i].from;
 		struct cam a = to_cam(w, x[0], y[0], 0.0f);
 		for (int j = 1; j < t->line[i].n; j++) {
 			const struct cam b = to_cam(w, x[j], y[j], 0.0f);
+			if (kind == SMK_PAINT) {   /* too small to see: left out */
+				if (a.d < NEAR || b.d < NEAR) break;
+				const float ka = w->les * SX / a.d, kb = w->les * SX / b.d;
+				if (fabsf(ka * a.h - kb * b.h) + fabsf(ka * a.v - kb * b.v) < 0.03f) break;
+			}
 			seg3(w, a, b, kind == SMK_ROAD ? SMK_FIELD : SMK_BACK);
 			a = b;
 		}
@@ -393,7 +510,7 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 	line(-X_MAX, hz, X_MAX, hz, SMK_BACK);
 	const float ms = 0.62f / 1024.0f, mx = -0.31f, my = hz + 0.03f + 0.62f;
 	for (int i = 0; i < t->n; i++) {
-		if (t->line[i].kind != SMK_ROAD) continue;
+		if (t->line[i].kind != SMK_ROAD && t->line[i].kind != SMK_START) continue;
 		const float *x = t->x + t->line[i].from, *y = t->y + t->line[i].from;
 		for (int j = 1; j < t->line[i].n; j++) line(mx + ms * x[j - 1], my - ms * y[j - 1], mx + ms * x[j], my - ms * y[j], SMK_BACK);
 	}
