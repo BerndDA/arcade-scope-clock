@@ -13,7 +13,7 @@ const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "
                                               "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO", "COMICS",
                                               "KIWI DES SCHICKSALS", "VIDEO", "GIANA SISTERS", "TRAILER", "BUBBLE BOBBLE", "VECTREX", "GAME BOY"};
 
-enum kind { SCENE, VXCART, GBCART, H12, DRIFT, SCREEN, SIDCHIP, SPEAKER, WIFI, CAL, SUB };
+enum kind { SCENE, C64GAME, VXCART, GBCART, H12, DRIFT, SCREEN, SIDCHIP, SPEAKER, WIFI, CAL, SUB };
 struct item {
 	const char *label;
 	enum kind kind;
@@ -26,8 +26,7 @@ static const struct item main_items[] = {
 	{"CORE GUARD", SCENE, SCENE_CORE_GUARD},
 	{"BEAM RUNNER", SCENE, SCENE_RUNNER},
 	{"RING DIVER", SCENE, SCENE_RING_DIVER},
-	{"GIANA SISTERS", SCENE, SCENE_GIANA},
-	{"BUBBLE BOBBLE", SCENE, SCENE_BUBBLE},
+	{"C64", C64GAME, 0},                  /* the value: the game */
 	{"VECTREX", VXCART, SCENE_VECTREX},   /* the value: the cartridge */
 	{"GAME BOY", GBCART, SCENE_GAMEBOY},
 	{"KIWI DES SCHICKSALS", SCENE, SCENE_KIWI},
@@ -48,6 +47,13 @@ static const struct item settings_items[] = {
 	{"SCREEN", SCREEN, 0},
 	{"WI-FI", WIFI, 0},
 };
+/* The C64's games, each a scene of its own */
+static const struct { const char *name; enum scene scene; } c64_games[] = {
+	{"GIANA SISTERS", SCENE_GIANA},
+	{"BUBBLE BOBBLE", SCENE_BUBBLE},
+};
+static int c64_game;
+
 #define COUNT(a) ((int)(sizeof a / sizeof a[0]))
 #define N_MAIN COUNT(main_items)
 #define N_SETTINGS COUNT(settings_items)
@@ -103,10 +109,15 @@ enum menu_action menu_key(enum menu_key k)
 	case MENU_UP: page->sel = (page->sel + page->n - 1) % page->n; return MENU_NONE;
 	case MENU_DOWN: page->sel = (page->sel + 1) % page->n; return MENU_NONE;
 	case MENU_LEFT: case MENU_RIGHT:
+		if (it->kind == C64GAME) {   /* (not stored) */
+			c64_game = (c64_game + (k == MENU_RIGHT ? 1 : COUNT(c64_games) - 1)) % COUNT(c64_games);
+			return MENU_NONE;
+		}
 		if (it->kind == VXCART) { vectrex_cart_step(k == MENU_RIGHT ? 1 : -1); return MENU_NONE; }   /* (not stored) */
 		if (it->kind == GBCART) { gameboy_cart_step(k == MENU_RIGHT ? 1 : -1); return MENU_NONE; }
 		return change(it->kind, k == MENU_RIGHT ? 1 : -1) ? MENU_SETTING : MENU_NONE;
 	case MENU_OK:
+		if (it->kind == C64GAME) { picked = c64_games[c64_game].scene; return MENU_SCENE; }
 		if (it->kind == SCENE || it->kind == VXCART || it->kind == GBCART) { picked = it->scene; return MENU_SCENE; }
 		if (it->kind == CAL) return MENU_CAL;
 		if (it->kind == SUB) {
@@ -136,6 +147,7 @@ int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
 		bool edit = true;
 
 		switch (page->items[i].kind) {
+		case C64GAME: snprintf(v, 24, "%s", c64_games[c64_game].name); break;
 		case VXCART: snprintf(v, 24, "%s", vectrex_cart_name()); break;
 		case GBCART: snprintf(v, 24, "%s", gameboy_cart_name()); break;
 		case H12: snprintf(v, 16, "%s", settings.h12 ? "ON" : "OFF"); break;
