@@ -8,12 +8,12 @@
 #include "beam.h"
 #include "c64.h"
 #include "digi_play.h"
-#include "hardware/flash.h"
 #include "hardware/sync.h"
 #include "pico/stdlib.h"
 #include "settings.h"
 #include "sid_bus.h"
 #include "sound.h"
+#include "store.h"
 #include "ay2sid.h"
 #include "vectrex.h"
 #include "viewer.h"
@@ -35,8 +35,6 @@
 #define DAC_DIGI 40                  /* the DAC changes on the sound line in a frame: the game plays samples */
 #define BRIGHT 2.5f                  /* beam time per length against the clock's other shapes */
 
-static const struct vectrex_store *store(void) { return (const struct vectrex_store *)(XIP_BASE + VECTREX_OFFSET); }
-
 /* The sound: the AY's register writes as SID writes (ay2sid), or, once a game plays samples through the DAC,
  * the samples (the AY and the DAC) as a digi, as the radio's */
 enum snd { SND_OFF, SND_SID, SND_DIGI };
@@ -54,22 +52,30 @@ static int16_t *ring;                /* in the borrowed RAM */
 static volatile uint32_t r_head, r_tail;
 static struct { uint32_t n, sum, max, over, lines, lines_max, dropped, held; } took;
 
-bool vectrex_there(void)
+#define BIOS_SIZE 0x2000
+
+static const uint8_t *bios(void)
 {
-	const struct vectrex_store *s = store();
-	return memcmp(s->magic, VECTREX_MAGIC, 8) == 0 && s->count >= 1 && s->count <= VECTREX_CARTS_MAX
-	       && s->bios + 0x2000 <= VECTREX_SIZE;
+	const struct store_file *f = store_find("bios/vectrex");
+	return f && f->size == BIOS_SIZE ? store_data(f) : NULL;
+}
+
+bool vectrex_there(void) { return bios() != NULL; }
+
+/* 0: the BIOS alone */
+int vectrex_cart_count(void) { return vectrex_there() ? 1 + store_count("vectrex/") : 0; }
+
+const char *vectrex_cart_name_at(int i)
+{
+	if (i < 0 || i >= vectrex_cart_count()) return "";
+	return i ? store_label(store_nth("vectrex/", i - 1)) : "MINE STORM";
 }
 
 const char *vectrex_cart_name(void)
 {
-	if (!vectrex_there()) return "NO ROMS";
-	return store()->cart[chosen % store()->count].name;
+	const int n = vectrex_cart_count();
+	return n ? vectrex_cart_name_at(chosen % n) : "NO ROMS";
 }
-
-int vectrex_cart_count(void) { return vectrex_there() ? (int)store()->count : 0; }
-
-const char *vectrex_cart_name_at(int i) { return i >= 0 && i < vectrex_cart_count() ? store()->cart[i].name : ""; }
 
 void vectrex_cart_set(int i)
 {
@@ -78,9 +84,8 @@ void vectrex_cart_set(int i)
 
 void vectrex_cart_step(int dir)
 {
-	if (!vectrex_there()) return;
-	int n = (int)store()->count;
-	chosen = ((chosen + dir) % n + n) % n;
+	const int n = vectrex_cart_count();
+	if (n) chosen = ((chosen + dir) % n + n) % n;
 }
 
 /* digi_play's source: the samples the frames left, from LEAD behind on */
@@ -206,16 +211,15 @@ void vectrex_enter(bool attract)
 		printf("vectrex: no ROMs in the flash (make vectrex)\n");
 		return;
 	}
-	const struct vectrex_store *s = store();
-	const int i = chosen % (int)s->count;
-	uint32_t size = s->cart[i].size;
-	if (s->cart[i].offset + size > VECTREX_SIZE || size > 0x10000) size = 0;
+	const int i = chosen % vectrex_cart_count();
+	const struct store_file *f = i ? store_nth("vectrex/", i - 1) : NULL;
+	const uint32_t size = f && f->size <= 0x10000 ? f->size : 0;
 
 	beam_core1_job(NULL);               /* (core 1 out of the analog side before vx_init) */
 	uint8_t *ram = c64_reset();
 	ring = (int16_t *)(ram + RAM_RING);
-	memcpy(ram + RAM_BIOS, (const uint8_t *)s + s->bios, 0x2000);
-	const uint8_t *cart = (const uint8_t *)s + s->cart[i].offset;
+	memcpy(ram + RAM_BIOS, bios(), BIOS_SIZE);
+	const uint8_t *cart = store_data(f);
 	if (size && size <= 0x8000) {
 		memcpy(ram + RAM_CART, cart, size);
 		cart = ram + RAM_CART;
@@ -233,7 +237,7 @@ void vectrex_enter(bool attract)
 	silent = attract;
 	memset(&took, 0, sizeof took);
 	if (!silent) sound_start();
-	printf("vectrex: %s (%lu bytes)\n", s->cart[i].name, (unsigned long)size);
+	printf("vectrex: %s (%lu bytes)\n", vectrex_cart_name_at(i), (unsigned long)size);
 }
 
 void vectrex_leave(void)

@@ -13,9 +13,6 @@
 #include "game.h"
 #include "scope.h"
 
-/* Where make giana puts it: the 128 KB below the comics. So the firmware must end below it (make build checks) */
-#define GIANA_OFFSET (0x1A0000u)
-
 bool giana_there(void);
 /* The title, with its music; A or B starts the game. attract: silent, and after the title it plays itself, until A or B. The emulator's RAM is the game's until giana_leave() */
 void giana_enter(bool attract);

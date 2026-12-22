@@ -12,6 +12,7 @@
 #include "app.h"
 #include "calib.h"
 #include "digi_play.h"
+#include "files.h"
 #include "gameboy_scene.h"
 #include "pad.h"
 #include "radio.h"
@@ -52,6 +53,7 @@ void console_help(void)
 	       "     @sync  connect again now     @tz [POSIX TZ]  show or set the time zone\n"
 	       "     @forgetpad  forget the paired pad and search again\n"
 	       "     @scene [NAME|N]  the scenes, or straight into one (a game at once)\n"
+	       "     @files  the tunes, ROMs, games and comics in the flash (make put, make rm on the Mac)\n"
 	       "     @vectrex [NAME|N]  the Vectrex's cartridges, or VECTREX with one at once\n"
 	       "     @gameboy [NAME|N]  the Game Boy's cartridges, or GAME BOY with one at once; @gameboy phase D: a double picture\n"
 #ifdef WITH_CLIP
@@ -182,6 +184,8 @@ static void command(const char *s)
 	if (!strncmp(s, "gameboy", 7) && (!s[7] || s[7] == ' ')) { gameboy_command(s[7] ? s + 8 : ""); return; }
 	if (!strncmp(s, "scene", 5) && (!s[5] || s[5] == ' ')) { scene_command(s[5] ? s + 6 : ""); return; }
 	if (!strncmp(s, "vectrex", 7) && (!s[7] || s[7] == ' ')) { vectrex_command(s[7] ? s + 8 : ""); return; }
+	if (!strcmp(s, "files")) { files_list(); return; }
+	if (!strcmp(s, "upload")) { files_upload(); return; }
 	if (!strcmp(s, "wifi")) { ask(LINE_SSID, "Wi-Fi network (SSID; empty forgets it): "); return; }
 	if (!strcmp(s, "forgetpad")) { pad_forget(); return; }
 	if (!strcmp(s, "sidtest")) {

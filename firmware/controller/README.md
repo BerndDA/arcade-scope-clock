@@ -10,6 +10,7 @@ make flash CLIP=1                   # with @digi's test clip (below), 474 KB of 
 make flash TUBE=DG7-32              # for the DG7-32 instead of the DG7-74A (hardware/tube-board-74a, the default); the build folder keeps it, TUBE=DG7-74A goes back
 make flash WINDOW=5                 # text lit only near its lines' middles, in the scenes and the menu (below, @strokes); the build folder keeps it, WINDOW=0 (the default) goes back
 make flash WINDOW_BRIGHT=1.5        # windowed text brighter by that factor (1, the default; judge it on @strokes, up/down)
+make ls                             # the files on the clock: tunes, ROMs, games, comics (below); make put FILE=..., make rm NAME=...
 make tunes                          # the .sid files in tunes/ to the flash, for SID TUNES
 make random-tunes                   # 20 random tunes from HVSC (N=40 FROM=GAMES ...), then make tunes
 make top-tunes                      # 100 hand-picked classics (tools/top_tunes.txt), then make tunes
@@ -44,6 +45,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `b` | show the pad's reports (again: hide them) |
 | `@forgetpad` | forget the paired pad and search again |
 | `@scene [NAME\|N]` | the scenes with their numbers, or straight into one by name (its start, case ignored) or number; a game starts at once, not in attract mode |
+| `@files` | the tunes, ROMs, games and comics in the flash, and the room left ([below](#the-files-in-the-flash)) |
 | `@vectrex [NAME\|N]` | the Vectrex's cartridges in the flash, or VECTREX with one at once, e.g. `@vectrex clean` |
 | `@gameboy [NAME\|N]` | the Game Boy's cartridges in the flash, or GAME BOY with one at once; `@gameboy phase D`: its picture's phase, if it is double ([below](#game-boy)) |
 | `@digi [6581\|8580] [16\|22\|32\|44] [s0\|s1\|s2] [dac\|sid]` | a sampled test clip on the SID (below; only in a build with `CLIP=1`; `dac`/`sid` only with a SIDKick: `SID=SIDKICK` or `make sidkick`); again: stop |
@@ -71,6 +73,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [main.c](src/system/main.c), [app.h](src/system/app.h) | Core 0: the scenes, the menu, the keys and the pad's buttons; draws the scene at 50 Hz into a free display list and hands it over. `app.h`: what the console may see and do |
 | [cards.c](src/system/cards.c), [cards.h](src/system/cards.h) | The pad's cards: each scene's, the menu's, `@cal`'s, `@letters'`, `@strokes'`, `@tilt`'s and `@spiral`'s |
 | [console.c](src/system/console.c), [console.h](src/system/console.h) | The serial console's line after `@` (`@wifi`, `@tz`, `@cal`, `@radio`, ...) and the help |
+| [files.c](src/system/files.c), [files.h](src/system/files.h) | The files in the flash ([../common/store](../common/store/README.md)): where they lie, and the upload from the Mac |
 | [settings.c](src/system/settings.c), [settings.h](src/system/settings.h) | The settings in the flash: the Wi-Fi network, the time zone, the scene and the rest |
 | [timesync.c](src/system/timesync.c), [timesync.h](src/system/timesync.h) | Wi-Fi, NTP and the clock |
 | [pad.c](src/system/pad.c), [pad.h](src/system/pad.h) | The gamepad: search, pairing, HID over GATT (BTstack), the cards for its screen |
@@ -104,13 +107,10 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [vectrex_scene.c](src/scenes/vectrex_scene.c), [vectrex_scene.h](src/scenes/vectrex_scene.h) | VECTREX: the shared Vectrex ([../common/vectrex](../common/vectrex/README.md)) with the ROMs from the flash (`make vectrex`), its analog side on core 1, its lines and its sound |
 | [gameboy_scene.c](src/scenes/gameboy_scene.c), [gameboy_scene.h](src/scenes/gameboy_scene.h) | GAME BOY: the shared Game Boy ([../common/gameboy](../common/gameboy/README.md)) with the ROMs from the flash (`make gameboy`), its screen as lines (vfill.c) |
 | [video.c](src/scenes/video.c), [video.h](src/scenes/video.h) | VIDEO: the frames over Wi-Fi (the packet format), their buffer, start and end |
-| [comics.h](src/scenes/comics.h) | COMICS: where the pack sits in the flash |
 | **Elsewhere** | |
 | [third_party/minimp3](third_party/minimp3/README.md) | The MP3 decoder (public domain), one change: its scratch is static |
-| [tools/pack_tunes.py](tools/pack_tunes.py) | Packs `tunes/*.sid` into one block for the flash (`make tunes`) |
+| [tools/store.py](tools/store.py) | Lists, sends and removes the files in the flash over USB (`make ls`, `put`, `rm`, `tunes`, `giana`, ...) |
 | [tools/pack_comics.js](tools/pack_comics.js), [tools/comics.txt](tools/comics.txt) | Converts and packs the comics in the list (`make comics`) |
-| [tools/vectrex_pack.py](tools/vectrex_pack.py) | Packs the Vectrex's BIOS and cartridges into one block for the flash (`make vectrex`) |
-| [tools/gameboy_pack.py](tools/gameboy_pack.py) | Packs the Game Boy's cartridges into one block for the flash (`make gameboy`) |
 | [test/stream_test.c](test/stream_test.c), [test/vfill_test.c](test/vfill_test.c) | Host tests (`make check`) |
 | [test/preview.c](test/preview.c) | The menu's, `@cal`'s and `@strokes'` pictures on the Mac (`make preview`) |
 
@@ -210,6 +210,22 @@ The whole picture wanders slowly, so the tube doesn't burn the digits in: by up 
 
 The three games from [../common/scope](../common/scope/README.md) run as scenes: each starts in attract mode (it plays itself) until fire. The main loop updates the game at a steady 50 Hz (dt 0.02 s) and draws it; their lists are small (13 to 142 orbits per frame, 625 fit in 20 ms). The sound effects they queue are dropped until the SID board is there.
 
+## The files in the flash
+
+Tunes, ROMs, games and comics share one area: 2.67 MB from `0x150000` up to the settings ([src/system/files.h](src/system/files.h)), each in one piece, so the emulators read it in place ([../common/store](../common/store/README.md) has the reasons and the format). The firmware ends below it (`make build` checks; now 0.95 MB of 1.31).
+
+```
+make ls                             # what is there, and the room left
+make put FILE=tetris.gb             # one more, or several: FILE="a.gb b.sid c.vec"
+make rm NAME="gameboy/TETRIS"       # as make ls shows it; NAME="tunes/*" for all of a kind
+```
+
+`make tunes`, `make gameboy` and `make vectrex` make a kind exactly what is in their folders; `make giana`, `make bubble` and `make comics` replace their one file. All go over USB to the running clock ([tools/store.py](tools/store.py)): no restart, and a file that is there already isn't sent again. Close `make monitor`, the viewer and VICE first, they have the serial port; `PORT=/dev/cu.usbmodem...` picks the clock if something else is connected too.
+
+Meanwhile the clock shows the digital face, flickering: the beam is dark for about 50 ms for each 4 KB, as nothing may read the flash while it is written. Then it goes back to its scene. If the USB cable comes out or the power goes, the files from before are still there; the one on its way isn't.
+
+`make flash` leaves the files alone. Until 2026-12-23 each kind had its own place, written by picotool: the store doesn't read those, so after the first `make flash` with it, load everything once again (`make tunes giana bubble vectrex comics`, and `make gameboy`).
+
 ## GIANA SISTERS
 
 The C64 game itself, without VICE or the Mac: the shared C64 emulator ([../common/c64](../common/c64/README.md), `C64_GAME`) runs the original program, [scopegame.c](../../vice/vice/src/video/scopegame.c) from the VICE submodule turns its screen into lines and circles ([how it is drawn](../../simulator/tools/orbit-game/README.md)), and its sound goes to the SID board. The simulator has it too, with the same code ([../common/giana](../common/giana/README.md)).
@@ -220,7 +236,7 @@ The C64 game itself, without VICE or the Mac: the shared C64 emulator ([../commo
 make giana D64="GIANA SISTERS.D64"   # D64= only the first time
 ```
 
-Our own emulator loads the game on the Mac, without VICE, and runs it to its title (and on to stage 1, to see that it plays) in a fraction of a second ([how](../common/giana/README.md#from-the-disk-to-the-title)); the state of that C64 (registers and 64 KB of RAM, `build/orbit-game/giana.c64`) is written to the flash at 1.625 MB ([src/scenes/giana.h](src/scenes/giana.h)), below it comes [BUBBLE BOBBLE](#bubble-bobble). `make flash`, `make tunes` and `make comics` leave it alone. Without it the scene says "NO GAME: MAKE GIANA", and Start on the pad skips it.
+Our own emulator loads the game on the Mac, without VICE, and runs it to its title (and on to stage 1, to see that it plays) in a fraction of a second ([how](../common/giana/README.md#from-the-disk-to-the-title)); the state of that C64 (registers and 64 KB of RAM, `build/orbit-game/giana.c64`) goes to the clock as `games/giana` ([the files](#the-files-in-the-flash)). Without it the scene says "NO GAME: MAKE GIANA", and Start on the pad skips it.
 
 **To play:** chosen in the menu it shows the title, THE GREAT GIANA SISTERS rolling by, with its music; A starts the game, B one for two players. Left and right run, A or up jumps, B fires. The menu pauses it. Left alone it plays itself, silently, after a minute without a button, or at the title when its song has played twice (2:26): the title once, a minute of the game, the title again; A or B then goes straight to stage 1. When the clock comes to it by itself, it starts that way. (Game data from before the title was drawn starts at stage 1: run `make giana D64=...` again.) A high score gets the name CLOCK, as there is no keyboard; high scores last until the game starts anew. The status line isn't drawn; the stage stands below GET READY, the score comes at GAME OVER.
 
@@ -240,7 +256,7 @@ Level 1 of the C64 game, the same way: the original program on the shared C64 em
 make bubble D64=Bubble_Bobble.d64   # your own disk image; D64= only the first time
 ```
 
-That writes the state of a C64 at the start of level 1 (`build/orbit-game/bubble.c64`) to the flash at `0x18F000`, the 68 KB below GIANA SISTERS ([src/scenes/bubble.h](src/scenes/bubble.h)); below it come [VECTREX's ROMs](#vectrex). Without it the scene says "NO GAME: MAKE BUBBLE", and Start on the pad skips it.
+That writes the state of a C64 at the start of level 1 (`build/orbit-game/bubble.c64`) to the clock as `games/bubble` ([the files](#the-files-in-the-flash)). Without it the scene says "NO GAME: MAKE BUBBLE", and Start on the pad skips it.
 
 **To play:** left and right run, A or up jumps, B blows a bubble (the serial console's space does both). Catch a monster in a bubble, then burst it with a touch; three make the level. Then, or after the last life, the score shows and level 1 starts again. The menu pauses it. Left alone for a minute it plays itself, silently, until A or B. `s` on the console shows the time a frame takes: on the clock 5.7 ms on average while playing with sound (SIDKick), 11.5 ms at most, of the 20 ms there are; none of 1,348 frames over 17 ms, the SID writes at most 18 µs late and none dropped, about 210 orbits a picture, 0 late blocks. With the traced sprites (2026-12-20): 3.7 ms on average, 5.8 ms at most, none of 1,249 frames over 17 ms, 0 late blocks.
 
@@ -252,7 +268,7 @@ A Vectrex on the clock: the shared emulator ([../common/vectrex](../common/vectr
 make vectrex                        # build/vectrex/bios.bin and build/vectrex/carts/*; or BIOS=... CARTS="a.bin b.vec"
 ```
 
-The ROMs are your own files and aren't in the repo. [tools/vectrex_pack.py](tools/vectrex_pack.py) packs the BIOS and up to 30 cartridges, each named by the title in its own header, into the 252 KB at `0x150000`, below BUBBLE BOBBLE ([src/scenes/vectrex_scene.h](src/scenes/vectrex_scene.h)). So the firmware must end below 1.38 MB (`make build` checks; now 0.96 MB). Without the ROMs the scene is skipped by Start on the pad, and its card says "make vectrex".
+The ROMs are your own files and aren't in the repo. `make vectrex` puts the BIOS and exactly these cartridges on the clock ([the files](#the-files-in-the-flash)), each named by the title in its own header; `make put FILE=game.vec` adds one. Without the ROMs the scene is skipped by Start on the pad, and its card says "make vectrex".
 
 **To play:** VECTREX in the menu, left/right choose the cartridge (the first is the BIOS alone: Mine Storm), A starts it. The d-pad is the joystick, and SELECT, VOLUME, B and A are the buttons 1 to 4; in this scene SELECT doesn't open the menu, MENU does. On the console, left/right is the stick and space is button 4; `@vectrex` lists the cartridges and `@vectrex NAME` starts one. When the clock comes to it by itself, it plays in attract mode, silent until a button is pressed. The menu pauses it.
 
@@ -268,7 +284,7 @@ An ordinary Game Boy emulator, without sound: [Peanut-GB](../common/gameboy/READ
 make gameboy                        # build/gameboy/*.gb; or CARTS="a.gb b.gb"
 ```
 
-The ROMs are your own files and aren't in the repo. [tools/gameboy_pack.py](tools/gameboy_pack.py) packs up to 31, each named by the title in its own header, into the 1072 KB at `0x2F0000`, above the tunes ([src/scenes/gameboy_scene.h](src/scenes/gameboy_scene.h)): one cartridge of 1 MB, or several smaller ones. That space was SID TUNES' before: if its tunes take more than 960 KB (`make tunes` prints it), `make gameboy` overwrites the last of them, and SID TUNES shows none until `make tunes` has run with fewer.
+The ROMs are your own files and aren't in the repo. `make gameboy` puts exactly these on the clock ([the files](#the-files-in-the-flash)), each named by the title in its own header; `make put FILE=game.gb` adds one. A cartridge of 1 MB fits beside the usual tunes and games.
 
 **To play:** GAME BOY in the menu, left/right choose the cartridge, A starts it. The pad is the Game Boy's: d-pad, A, B, SELECT and START; only MENU opens the menu, and the game waits behind it. So Start doesn't lead to this scene from the others, nor out of it. On the console: the arrows, `x` or space for A, `z` for B, enter for Start, backspace for Select. **Saved games are lost** when the scene is left or the clock restarts: the cartridge's RAM isn't written to the flash. The clock doesn't come back to this scene after a restart.
 
@@ -282,7 +298,7 @@ The ROMs are your own files and aren't in the repo. [tools/gameboy_pack.py](tool
 
 Plays `.sid` files with the shared C64 emulator ([../common/c64](../common/c64/README.md)) on the SID board's bus and shows the clock's Sound scene with them: per voice the waveform, note and envelope, the filter, and a digi's samples. Left/right (pad or arrow keys) pick the tune, fire the next song in it. The tunes come in a random order, new each time the scene starts (left goes back to the one before); the log shows the place in that order, "tune 5/99". The picture needs no SID board: it comes from the register writes and an envelope model ([../common/sound/sid_env.c](../common/sound/sid_env.c)).
 
-**Tunes:** put `.sid` files in `tunes/` here (it stays out of git: HVSC tunes belong to their composers) and run `make tunes`. [tools/pack_tunes.py](tools/pack_tunes.py) packs them, in name order, into one block that picotool writes at 2 MB in the flash; the firmware reads them there in place. Up to 983,040 bytes (to [GAME BOY](#game-boy)'s cartridges at `0x2F0000`; until 2026-12-22 up to 2,080,768, and a larger block from then still plays while there are no cartridges), and the firmware ends below BUBBLE BOBBLE at 1.56 MiB (now 0.83 MiB, 1.29 with the `@digi` clip). `make tunes` replaces the tunes there; `make flash` leaves them alone. With none, the scene says "NO TUNES: MAKE TUNES".
+**Tunes:** put `.sid` files in `tunes/` here (it stays out of git: HVSC tunes belong to their composers) and run `make tunes`. It sends the new and changed ones and removes those that are no longer in the folder ([the files](#the-files-in-the-flash)); `make put FILE=tune.sid` adds one. Up to 255 files of all kinds. With none, the scene says "NO TUNES: MAKE TUNES".
 
 **Random tunes:** `make random-tunes` ([tools/random_tunes.py](tools/random_tunes.py)) picks 20 tunes at random from the High Voltage SID Collection, downloads them from a mirror ([hafnium.prg.dtu.dk](https://hafnium.prg.dtu.dk/HVSC/C64Music/); `HVSC_MIRROR=...` for another) into `tunes/random/` (replacing the last ones), keeps only those the simulator's copy of the C64 emulator plays ([sid-check.js](../../simulator/tools/sid-check.js): not silent, not stuck; a warning such as "loads below $07E8" doesn't count), and runs `make tunes`: they join the ones in `tunes/` itself. `N=40` for more, `FROM=GAMES`, `DEMOS` or `ALL` instead of `MUSICIANS`. HVSC has no API: the list of every tune (`DOCUMENTS/Songlengths.md5`, 52,327 tunes, kept in `tunes/` after the first run) gives the paths. Each run brings a new set.
 
@@ -295,7 +311,7 @@ Plays `.sid` files with the shared C64 emulator ([../common/c64](../common/c64/R
 
 xkcd comics on the tube ([../common/scope/comic.c](../common/scope/comic.c)): for each a title page with the number, the title and the credit the licence asks for ("by Randall Munroe, xkcd.com, CC BY-NC 2.5"), then its pages, each the whole picture (of a strip: the panel) with the next speeches in the clock's font, at most 625 orbits, so 50 Hz. A page stays 4 s and 0.06 s more for each character on it (at most 15 s), then the next; after the last comic the first again. Left/right (pad or arrow keys) go to the comic before or after, fire to the next page. With none in the flash, the scene says "NO COMICS: MAKE COMICS".
 
-**Comics:** list them in [tools/comics.txt](tools/comics.txt), one a line, the number and options for the converter if a comic needs any, and run `make comics`. [tools/pack_comics.js](tools/pack_comics.js) converts each on this Mac with [simulator/tools/comic.js](../../simulator/tools/comic.js) (`--trace --pages --font`: autotrace's centre lines, the text apart from the picture with macOS's text recognition, see [../common/scope](../common/scope/README.md)), prints the pages and their orbits, packs them in the format comic.c describes (lines and ellipses as 16-bit coordinates, the text as strings: about 1 to 4 KB a comic) and picotool writes it at 1.75 MB, the 256 KB below the tunes ([src/scenes/comics.h](src/scenes/comics.h)). `make flash` and `make tunes` leave it alone. The conversions stay in `build/comics/xkcd-N/` with their preview pictures (`pages.png`); delete one to convert it again. A strip of several panels, each with its own border (2219), comes panel by panel: each without its border, as large as the round screen allows, with its own speeches on its own pages; the title page comes once, before the first panel. (The whole strip at once would get too small to read; `--panels whole` in the list keeps it whole anyway.) The pack is now `CMX2` (panels); comic.c still reads a `CMX1` pack already in the flash. The text recognition can misread a word (2347's "A PROJECT" comes out "A PROTECT").
+**Comics:** list them in [tools/comics.txt](tools/comics.txt), one a line, the number and options for the converter if a comic needs any, and run `make comics`. [tools/pack_comics.js](tools/pack_comics.js) converts each on this Mac with [simulator/tools/comic.js](../../simulator/tools/comic.js) (`--trace --pages --font`: autotrace's centre lines, the text apart from the picture with macOS's text recognition, see [../common/scope](../common/scope/README.md)), prints the pages and their orbits, packs them in the format comic.c describes (lines and ellipses as 16-bit coordinates, the text as strings: about 1 to 4 KB a comic) and it goes to the clock as `comics/comics` ([the files](#the-files-in-the-flash)). The conversions stay in `build/comics/xkcd-N/` with their preview pictures (`pages.png`); delete one to convert it again. A strip of several panels, each with its own border (2219), comes panel by panel: each without its border, as large as the round screen allows, with its own speeches on its own pages; the title page comes once, before the first panel. (The whole strip at once would get too small to read; `--panels whole` in the list keeps it whole anyway.) The pack is now `CMX2` (panels); comic.c still reads a `CMX1` pack already in the flash. The text recognition can misread a word (2347's "A PROJECT" comes out "A PROTECT").
 
 The firmware ends below the comics, [GIANA SISTERS](#giana-sisters) and [BUBBLE BOBBLE](#bubble-bobble): `make build` checks. The simulator plays the same pack: its Comics scene, `build/comics.bin` loaded or dropped on the page.
 

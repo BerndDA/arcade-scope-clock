@@ -19,8 +19,7 @@
 #include "strokes.h"
 #include "tilted.h"
 #include "spirals.h"
-#include "comics.h"
-#include "hardware/flash.h"
+#include "files.h"
 #include "hardware/structs/watchdog.h"
 #include "hardware/watchdog.h"
 #include "game.h"
@@ -568,7 +567,7 @@ int main(void)
 	sid_bus_speaker(!settings.speaker_off);   /* before the start-up enables the amplifier */
 	sid_bus_init();
 	sound_init();
-	comic_pack((const uint8_t *)(XIP_BASE + COMICS_OFFSET), COMICS_SIZE);   /* make comics; none: erased flash */
+	files_init();
 	bool wifi = timesync_init();
 	sleep_ms(1500);     /* time for a serial monitor to attach after the USB reset */
 	console_help();
@@ -787,6 +786,7 @@ int main(void)
 			vice_poll();
 			sleep_us(500);
 		}
+		if (absolute_time_diff_us(next, get_absolute_time()) > 1000000) next = get_absolute_time();   /* an upload (files.c): nothing to catch up on */
 		sleep_until(next);
 	}
 }

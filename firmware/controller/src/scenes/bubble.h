@@ -12,9 +12,6 @@
 #include "pad.h"
 #include "scope.h"
 
-/* Where make bubble puts it: the 68 KB below GIANA SISTERS. So the firmware must end below it (make build checks) */
-#define BUBBLE_OFFSET (0x18F000u)
-
 bool bubble_there(void);
 /* Level 1, with its music. attract: silent, it plays itself until A or B. The emulator's RAM is the game's until
    bubble_leave() */

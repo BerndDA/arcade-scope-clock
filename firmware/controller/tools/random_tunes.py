@@ -27,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TUNES = os.path.join(HERE, '..', 'tunes')
 LIST = os.path.join(TUNES, 'Songlengths.md5')
 CHECK = os.path.join(HERE, '..', '..', '..', 'simulator', 'tools', 'sid-check.js')
-ROOM = 900_000   # of the 983,040 bytes for tunes in the flash, with some left for tunes/ itself
+ROOM = 900_000   # bytes: of the 2.6 MB for all files in the flash
 
 
 def fetch(path):

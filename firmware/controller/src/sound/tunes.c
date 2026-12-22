@@ -11,41 +11,30 @@
 #include "tunes.h"
 
 #include "bubble.h"
-#include "gameboy_scene.h"
 #include "giana.h"
 
 #include <stdio.h>
 #include <string.h>
 
 #include "c64.h"
-#include "hardware/flash.h"
 #include "pad.h"
 #include "pico/rand.h"
 #include "pico/stdlib.h"
 #include "settings.h"
 #include "sid_bus.h"
 #include "sid_env.h"
+#include "store.h"
 #include "viewer.h"
 
 #define MAX_VOL      512   /* volume writes per period kept for the digi picture */
 #define MAX_PER_CALL 16    /* play calls in one frame at most (a 16x multi-speed tune at 50 Hz frames) */
 #define LEAD_US      25000 /* the emulator runs this far ahead of the sound */
 
-/* The block from tools/pack_tunes.py, read in place */
-struct bank_entry {
-	uint32_t offset, len;
-	char file[24];
-};
-struct bank {
-	char magic[8];
-	uint32_t count, total;
-	struct bank_entry e[];
-};
-static const struct bank *bank;
+/* The files "tunes/..." (store.h), read in place */
 static int ntunes;
 
 static int cur, cur_song = 1;   /* cur: the place in order[] */
-static uint8_t order[255];        /* the tunes in a shuffled order, new each time the scene starts */
+static uint8_t order[STORE_FILES_MAX];   /* the tunes in a shuffled order, new each time the scene starts */
 static bool playing;
 static struct sid_tune tune;
 static char err[40];             /* shown instead of the author when it won't play */
@@ -61,20 +50,6 @@ static struct { uint16_t cycle; uint8_t v; } vols[MAX_VOL];
 static int nvol, vol_start;      /* writes to $D418 in this period; the volume before it */
 static uint8_t digi[256];
 static int digi_n;
-
-static void find_bank(void)
-{
-	const struct bank *b = (const struct bank *)(XIP_BASE + TUNES_OFFSET);
-	const uint32_t room = (gameboy_cart_count() ? GAMEBOY_OFFSET : PICO_FLASH_SIZE_BYTES) - TUNES_OFFSET;
-
-	ntunes = 0;
-	bank = NULL;
-	if (memcmp(b->magic, "SCTUNES1", 8) || b->count > 255 || b->total > room) return;
-	for (uint32_t i = 0; i < b->count; i++)
-		if (b->e[i].offset + b->e[i].len > b->total) return;
-	bank = b;
-	ntunes = (int)b->count;
-}
 
 /* A SID write: to the bus at its time, and to the picture's models */
 void sid_out(uint8_t reg, uint8_t val, uint32_t cycle)
@@ -156,16 +131,16 @@ static void card(bool ok)
 /* Load tune i and start song (0: its start song); false with err set */
 static bool start(int i, int song)
 {
-	const struct bank_entry *e = &bank->e[i];
-	const uint8_t *file = (const uint8_t *)bank + e->offset;
+	const struct store_file *f = store_nth("tunes/", i);
+	const uint8_t *file = store_data(f);
 
 	playing = false;
 	err[0] = 0;
-	int r = sid_parse(file, e->len < C64_HEADER_MAX ? e->len : C64_HEADER_MAX, e->len, &tune);
+	int r = sid_parse(file, f->size < C64_HEADER_MAX ? f->size : C64_HEADER_MAX, f->size, &tune);
 	if (r) {
 		snprintf(err, sizeof err, "%s", sid_strerror(r));
-		snprintf(tune.name, sizeof tune.name, "%s", e->file);
-		printf("tune %d/%d: %s: %s\n", cur + 1, ntunes, e->file, err);
+		snprintf(tune.name, sizeof tune.name, "%s", store_label(f));
+		printf("tune %d/%d: %s: %s\n", cur + 1, ntunes, store_label(f), err);
 		card(false);
 		return false;
 	}
@@ -197,7 +172,7 @@ static bool start(int i, int song)
 
 void tunes_enter(void)
 {
-	find_bank();
+	ntunes = store_count("tunes/");
 	if (!ntunes) {
 		printf("tunes: none in the flash (make tunes)\n");
 		pad_picture_none();

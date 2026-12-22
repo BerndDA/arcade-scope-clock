@@ -11,24 +11,7 @@
 #include "pad.h"
 #include "scope.h"
 
-/* Where make gameboy puts them: the upper part of what SID TUNES had, up to the settings' sector. Room for one
- * cartridge of 1 MB or several smaller ones; 960 KB stay for the tunes */
-#define GAMEBOY_OFFSET (0x2F0000u)
-#define GAMEBOY_SIZE (0x10C000u)
-
-/* The store (tools/gameboy_pack.py writes it): this header, then the cartridges */
-#define GAMEBOY_MAGIC "GAMEBOY1"
-#define GAMEBOY_CARTS_MAX 31
-struct gameboy_store {
-	char magic[8];
-	uint32_t count, total;        /* cartridges; bytes, with this header */
-	struct {
-		char name[24];            /* for the menu, upper case, 0-terminated */
-		uint32_t offset, size;
-	} cart[GAMEBOY_CARTS_MAX];
-};
-
-/* The cartridges in the flash: how many, one's name, the chosen one */
+/* The cartridges in the flash (store.h: "gameboy/..."): how many, one's name, the chosen one */
 int gameboy_cart_count(void);
 const char *gameboy_cart_name_at(int i);
 const char *gameboy_cart_name(void);

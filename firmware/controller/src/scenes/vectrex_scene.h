@@ -13,23 +13,7 @@
 #include "pad.h"
 #include "scope.h"
 
-/* Where make vectrex puts them: 252 KB below BUBBLE BOBBLE. So the firmware must end below it (make build checks) */
-#define VECTREX_OFFSET (0x150000u)
-#define VECTREX_SIZE (0x3F000u)
-
-/* The store (tools/vectrex_pack.py writes it): this header, then the BIOS and the cartridges */
-#define VECTREX_MAGIC "VECTREX1"
-#define VECTREX_CARTS_MAX 31
-struct vectrex_store {
-	char magic[8];
-	uint32_t count;               /* entries: the first is the BIOS alone (Mine Storm) */
-	uint32_t bios;                /* its offset from the store's start; 8 KB */
-	struct {
-		char name[24];            /* for the menu, upper case, 0-terminated */
-		uint32_t offset, size;    /* size 0: no cartridge */
-	} cart[VECTREX_CARTS_MAX];
-};
-
+/* The files (store.h): "bios/vectrex" (8 KB, with Mine Storm in it) and the cartridges, "vectrex/..." */
 bool vectrex_there(void);
 /* The cartridge chosen in the menu: its name, and the next or the one before (dir) */
 const char *vectrex_cart_name(void);

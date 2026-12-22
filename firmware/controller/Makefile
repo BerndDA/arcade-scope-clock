@@ -6,6 +6,8 @@
 #                 a real SID there). Kept in the build folder, as TUBE=
 #   make sidkick  the same firmware for a bare Pico 2 W with a SIDKick pico wired straight to it
 #                 (build-sidkick/scope_clock.uf2; make flash-sidkick loads it). TUBE= as for build
+#   make ls       the files on the clock (tunes, ROMs, games, comics), over USB while it runs, as all these:
+#   make put FILE=game.gb   one more; make rm NAME="gameboy/TETRIS" takes it away
 #   make tunes    the .sid files in tunes/ to the flash, for SID TUNES (replaces the ones there)
 #   make random-tunes  N random tunes from HVSC into tunes/random/, then make tunes (N=20, FROM=MUSICIANS)
 #   make top-tunes     the 100 classics in tools/top_tunes.txt into tunes/top/, then make tunes
@@ -68,9 +70,9 @@ sidkick:
 	. ./env.sh && { [ -f build-sidkick/build.ninja ] && [ -z "$(TUBE)$(CLIP)$(WINDOW)$(WINDOW_BRIGHT)" ] || cmake -B build-sidkick -DSID_BUS=PARALLEL $(if $(TUBE),-DTUBE=$(TUBE)) $(if $(CLIP),-DCLIP=$(CLIP)) $(if $(WINDOW),-DWINDOW=$(WINDOW)) $(if $(WINDOW_BRIGHT),-DWINDOW_BRIGHT=$(WINDOW_BRIGHT)); } && ninja -C build-sidkick
 	@$(MAKE) --no-print-directory size BIN=build-sidkick/scope_clock.bin
 
-# The firmware ends below VECTREX's ROMs, the lowest of what is loaded apart (VECTREX_OFFSET in src/scenes/vectrex_scene.h)
+# The firmware ends below the files (STORE_OFFSET in src/system/files.h)
 size:
-	@n=$$(stat -f %z $(BIN)); if [ $$n -gt 1376256 ]; then echo "$(BIN): $$n bytes, over the 1376256 below VECTREX's ROMs"; exit 1; fi; echo "$(BIN): $$n bytes of 1376256"
+	@n=$$(stat -f %z $(BIN)); if [ $$n -gt 1376256 ]; then echo "$(BIN): $$n bytes, over the 1376256 below the files"; exit 1; fi; echo "$(BIN): $$n bytes of 1376256"
 
 flash-sidkick: sidkick
 	. ./env.sh && picotool load -x build-sidkick/scope_clock.uf2 -f
@@ -94,14 +96,28 @@ viewer:
 	@(sleep 1; open -a "Google Chrome" http://localhost:$(VIEWER_PORT)/pico.html) &
 	python3 -m http.server $(VIEWER_PORT) --bind 127.0.0.1 --directory ../../simulator
 
-# Tunes: from 2 MB (TUNES_OFFSET in src/sound/tunes.h) up to GAME BOY's cartridges, 0xF0000 bytes
+# The files in the flash (src/system/files.h): over USB while the clock runs, only what is new or changed.
+# make monitor and the viewer must be closed
+STORE = python3 tools/store.py $(if $(PORT),--port $(PORT))
+ls:
+	$(STORE) ls
+
+FILE ?=
+put:
+	@[ -n "$(FILE)" ] || { echo 'make put FILE=game.gb (or .sid, .vec, ...); several: FILE="a.gb b.sid"'; exit 1; }
+	$(STORE) put $(FILE)
+
+NAME ?=
+rm:
+	@[ -n "$(NAME)" ] || { echo 'make rm NAME="gameboy/TETRIS", as make ls shows it; NAME="tunes/*" for all of a kind'; exit 1; }
+	$(STORE) rm "$(NAME)"
+
 tunes:
-	@mkdir -p build
-	python3 tools/pack_tunes.py tunes build/tunes.bin 0xF0000
-	. ./env.sh && picotool load build/tunes.bin -t bin -o 0x10200000 -f
+	@[ -d tunes ] || { echo '.sid files in tunes/ first'; exit 1; }
+	$(STORE) sync tunes tunes
 
 # GIANA SISTERS: the state of a C64 that has loaded the game and reached stage 1, taken from our own emulator
-# (../common/giana), at 1.625 MB (GIANA_OFFSET in src/scenes/giana.h)
+# (../common/giana)
 GIANA = ../../build/orbit-game/giana.c64
 D64 ?=
 giana-state:
@@ -109,43 +125,40 @@ giana-state:
 	@[ -z "$(D64)" ] || { $(MAKE) --no-print-directory -C ../common/giana && mkdir -p $(dir $(GIANA)) && ../common/giana/build-host/giana_state "$(D64)" $(GIANA); }
 
 giana: giana-state
-	. ./env.sh && picotool load $(GIANA) -t bin -o 0x101A0000 -f
+	$(STORE) put $(GIANA)
 
-# BUBBLE BOBBLE: the same for level 1 (../common/bubble), in the 68 KB below (BUBBLE_OFFSET in src/scenes/bubble.h)
+# BUBBLE BOBBLE: the same for level 1 (../common/bubble)
 BUBBLE = ../../build/orbit-game/bubble.c64
 bubble-state:
 	@[ -n "$(D64)" ] || [ -f $(BUBBLE) ] || { echo 'the first time it needs your disk image: make bubble D64=Bubble_Bobble.d64'; exit 1; }
 	@[ -z "$(D64)" ] || { $(MAKE) --no-print-directory -C ../common/bubble && mkdir -p $(dir $(BUBBLE)) && ../common/bubble/build-host/bubble_state "$(D64)" $(BUBBLE); }
 
 bubble: bubble-state
-	. ./env.sh && picotool load $(BUBBLE) -t bin -o 0x1018F000 -f
+	$(STORE) put $(BUBBLE)
 
-# VECTREX: the BIOS and the cartridges (your own files, not in the repo) packed into the 252 KB below
-# BUBBLE BOBBLE (VECTREX_OFFSET in src/scenes/vectrex_scene.h)
+# VECTREX: the BIOS and the cartridges (your own files, not in the repo) exactly
+# these on the clock
 VXDIR = ../../build/vectrex
 BIOS ?= $(VXDIR)/bios.bin
 CARTS ?= $(sort $(wildcard $(VXDIR)/carts/*))
 vectrex:
 	@[ -f "$(BIOS)" ] || { echo 'the Vectrex BIOS first: build/vectrex/bios.bin (8 KB), cartridges in build/vectrex/carts/ (or BIOS=..., CARTS=...)'; exit 1; }
-	python3 tools/vectrex_pack.py $(VXDIR)/vectrex.bin "$(BIOS)" $(CARTS)
-	. ./env.sh && picotool load $(VXDIR)/vectrex.bin -t bin -o 0x10150000 -f
+	$(STORE) sync vectrex,bios "$(BIOS)" $(CARTS)
 
-# GAME BOY: the cartridges (your own files, not in the repo) packed into the 1072 KB above the tunes
-# (GAMEBOY_OFFSET in src/scenes/gameboy_scene.h)
+# GAME BOY: the cartridges (your own files, not in the repo) exactly these
+# on the clock (make put FILE=... adds one)
 GBDIR = ../../build/gameboy
 gameboy: CARTS = $(sort $(wildcard $(GBDIR)/*.gb $(GBDIR)/*.gbc))
 gameboy:
 	@[ -n "$(CARTS)" ] || { echo 'cartridges (*.gb) in build/gameboy/ first (or CARTS="a.gb b.gb")'; exit 1; }
-	@mkdir -p $(GBDIR)
-	python3 tools/gameboy_pack.py $(GBDIR)/gameboy.bin $(CARTS)
-	. ./env.sh && picotool load $(GBDIR)/gameboy.bin -t bin -o 0x102F0000 -f
+	$(STORE) sync gameboy $(CARTS)
 
 # Comics: converted on this Mac (simulator/tools/comic.js, macOS's text recognition, autotrace if
-# there), packed into 256 KB at 1.75 MB (COMICS_OFFSET in src/scenes/comics.h, below the tunes)
+# there), packed into one file
 comics:
 	@mkdir -p build
-	node tools/pack_comics.js tools/comics.txt build/comics.bin 0x40000
-	. ./env.sh && picotool load build/comics.bin -t bin -o 0x101C0000 -f
+	node tools/pack_comics.js tools/comics.txt build/comics.bin
+	$(STORE) put build/comics.bin
 
 clip:
 	python3 tools/make_clip.py
@@ -180,4 +193,4 @@ build-host/preview: test/preview.c src/scenes/menu.c src/scenes/menu.h src/outpu
 clean:
 	rm -rf build-host build build-sidkick
 
-.PHONY: ard zdf play check build flash sidkick flash-sidkick size comics giana giana-state bubble bubble-state vectrex gameboy clip tunes random-tunes top-tunes monitor viewer preview clean
+.PHONY: ls put rm ard zdf play check build flash sidkick flash-sidkick size comics giana giana-state bubble bubble-state vectrex gameboy clip tunes random-tunes top-tunes monitor viewer preview clean

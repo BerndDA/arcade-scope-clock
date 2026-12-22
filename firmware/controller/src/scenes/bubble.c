@@ -6,12 +6,12 @@
 
 #include "bubble_game.h"
 #include "c64.h"
-#include "hardware/flash.h"
 #include "pico/rand.h"
 #include "pico/stdlib.h"
 #include "settings.h"
 #include "sid_bus.h"
 #include "sound.h"
+#include "store.h"
 #include "viewer.h"
 
 #define LEAD_US 25000        /* the sound is so far behind the emulator, as in SID TUNES */
@@ -24,9 +24,15 @@ static uint64_t start_us;    /* when this frame's SID writes begin */
 
 static struct { uint32_t n, sum, max, over; } took;
 
-static const struct c64_state *state(void) { return (const struct c64_state *)(XIP_BASE + BUBBLE_OFFSET); }
+/* In the flash, where it is read; NULL: none */
+static const struct c64_state *state(void)
+{
+	const struct store_file *f = store_find("games/bubble");
+	const struct c64_state *s = (const struct c64_state *)(const void *)store_data(f);
+	return s && f->size >= sizeof *s + 0x10000 && !memcmp(s->magic, "C64GAME2", 8) ? s : NULL;
+}
 
-bool bubble_there(void) { return memcmp(state()->magic, "C64GAME2", 8) == 0; }
+bool bubble_there(void) { return state() != NULL; }
 
 static void hush(void)
 {

@@ -12,10 +12,6 @@
 #include "game.h"
 #include "scope.h"
 
-/* Where make tunes puts them: from 2 MB, up to GAME BOY's cartridges (make tunes checks). More, from before
- * there were any, still plays while there are none */
-#define TUNES_OFFSET (2u * 1024 * 1024)
-
 void tunes_enter(void);    /* the scene starts: the current tune from its start */
 void tunes_leave(void);    /* silent, the emulator stopped */
 /* Every frame: the input, then the play calls that are due by now */

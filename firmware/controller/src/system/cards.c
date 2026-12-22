@@ -8,7 +8,6 @@
 #include <stdio.h>
 
 #include "bubble.h"
-#include "comics.h"
 #include "gameboy_scene.h"
 #include "giana.h"
 #include "pad.h"

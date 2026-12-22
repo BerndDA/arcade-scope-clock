@@ -8,9 +8,9 @@
 #include "beam.h"
 #include "c64.h"
 #include "gameboy.h"
-#include "hardware/flash.h"
 #include "pico/stdlib.h"
 #include "settings.h"
+#include "store.h"
 #include "vfill.h"
 
 _Static_assert(GBR_STEPS == VF_STEPS && GAMEBOY_H <= VF_ORBIT_MAX, "the picture as a video frame");
@@ -37,20 +37,18 @@ static int skipped;                  /* pictures left out in a row */
 static uint32_t held[8];             /* the console's keys: until when, by the button's bit */
 static struct { uint32_t n, sum, max, drawn, slips; } took;
 
-static const struct gameboy_store *store(void) { return (const struct gameboy_store *)(XIP_BASE + GAMEBOY_OFFSET); }
+int gameboy_cart_count(void) { return store_count("gameboy/"); }
 
-int gameboy_cart_count(void)
+const char *gameboy_cart_name_at(int i)
 {
-	const struct gameboy_store *s = store();
-	return memcmp(s->magic, GAMEBOY_MAGIC, 8) == 0 && s->count <= GAMEBOY_CARTS_MAX && s->total <= GAMEBOY_SIZE ? (int)s->count : 0;
+	const struct store_file *f = store_nth("gameboy/", i);
+	return f ? store_label(f) : "";
 }
-
-const char *gameboy_cart_name_at(int i) { return i >= 0 && i < gameboy_cart_count() ? store()->cart[i].name : ""; }
 
 const char *gameboy_cart_name(void)
 {
 	const int n = gameboy_cart_count();
-	return n ? store()->cart[chosen % n].name : "NO ROMS";
+	return n ? gameboy_cart_name_at(chosen % n) : "NO ROMS";
 }
 
 void gameboy_cart_set(int i)
@@ -117,17 +115,12 @@ void gameboy_enter(void)
 		printf("gameboy: no ROMs in the flash (make gameboy)\n");
 		return;
 	}
-	const struct gameboy_store *s = store();
-	const int i = chosen % n;
-	if (s->cart[i].offset > GAMEBOY_SIZE || s->cart[i].size > GAMEBOY_SIZE - s->cart[i].offset) {
-		why = "BAD ROM STORE";
-		return;
-	}
-	rom = (const uint8_t *)s + s->cart[i].offset;
-	rom_size = s->cart[i].size;
+	const struct store_file *f = store_nth("gameboy/", chosen % n);
+	rom = store_data(f);
+	rom_size = f->size;
 	why = gameboy_init(c64_reset(), 0x10000, rom, rom_size, line);
 	loaded = !why;
-	printf("gameboy: %s (%lu bytes)%s%s\n", s->cart[i].name, (unsigned long)rom_size, why ? ": " : "", why ? why : "");
+	printf("gameboy: %s (%lu bytes)%s%s\n", store_label(f), (unsigned long)rom_size, why ? ": " : "", why ? why : "");
 }
 
 void gameboy_leave(void)
