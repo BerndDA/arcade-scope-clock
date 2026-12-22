@@ -10,6 +10,7 @@
 #include "games.h"
 #include "giana.h"
 #include "hardware/sync.h"
+#include "thrust.h"
 #include "vectrex_scene.h"
 #include "video.h"
 
@@ -23,6 +24,7 @@ static const struct mode *const modes[SCENE_COUNT] = {
 	[SCENE_BUBBLE] = &bubble_mode,
 	[SCENE_FROGGER] = &frogger_mode,
 	[SCENE_BOULDER] = &boulder_mode,
+	[SCENE_THRUST] = &thrust_mode,
 	[SCENE_VECTREX] = &vectrex_mode,
 	[SCENE_GAMEBOY] = &gameboy_mode,
 	[SCENE_VIDEO] = &video_mode,

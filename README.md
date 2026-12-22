@@ -39,6 +39,7 @@ The 3D model [hardware/arcade-scope-clock.glb](hardware/arcade-scope-clock.glb) 
 | [firmware/common/bubble/](firmware/common/bubble/) | BUBBLE BOBBLE: level 1 of the C64 game the same way, with a picture of the clock's own |
 | [firmware/common/frogger/](firmware/common/frogger/) | FROGGER: the C64 game the same way, controller only |
 | [firmware/common/boulder/](firmware/common/boulder/) | BOULDER DASH: the C64 game the same way, controller only |
+| [firmware/common/thrust/](firmware/common/thrust/) | THRUST: the C64 game as it is, its own screen as lines, controller only |
 | [firmware/common/vectrex/](firmware/common/vectrex/) | VECTREX: a Vectrex (after Vectrex_EMU, its timings measured on a real one) with your own ROMs, its beam's lines on the clock; GPL-3.0 |
 | [firmware/common/gameboy/](firmware/common/gameboy/) | GAME BOY: an ordinary Game Boy emulator (Peanut-GB) with your own ROMs, its screen drawn as lines, its sound on the SID |
 | [firmware/common/marioland/](firmware/common/marioland/) | Super Mario Land in GAME BOY, drawn as strokes instead, from the running game's tiles and sprites |

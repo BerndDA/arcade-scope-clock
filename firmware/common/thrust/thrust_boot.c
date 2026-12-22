@@ -1,0 +1,74 @@
+/* See thrust_boot.h */
+#include "thrust_boot.h"
+
+#include <stdbool.h>
+#include <string.h>
+
+#include "d64.h"
+#include "thrust_game.h"
+#include "thrust_mem.h"
+
+#define READY_FRAMES 420     /* from power on to BASIC's READY. (it tests the memory first) */
+#define TITLE_FRAMES 1500    /* half a minute from RUN to the title */
+#define GAME_FRAMES 250      /* and 5 s from space to the game */
+
+/* A C64 switched on, until it waits for a line of BASIC */
+static uint8_t *power_on(const uint8_t *roms)
+{
+	struct c64_state off = {.pc = (uint16_t)(roms[0x3ffc] | roms[0x3ffd] << 8), .sp = 0xff, .p = 0x24};
+	uint8_t *mem = c64_reset();
+
+	memcpy(off.magic, "C64GAME2", 8);
+	c64_game_roms(roms);
+	if (!c64_game_start(&off)) return NULL;
+	for (int i = 0; i < READY_FRAMES; i++) if (!c64_game_frame(0)) return NULL;
+	return mem[0x2c] == 0x08 && mem[0x38] == 0xa0 ? mem : NULL;   /* BASIC's program starts at $0801, its memory ends at $A000 */
+}
+
+/* LOAD and RUN, until its own interrupt runs and the title is up */
+static bool to_title(uint8_t *mem, const uint8_t *prg, uint32_t n)
+{
+	const unsigned end = 0x0801 + n - 2;
+	int there = 0;
+
+	if (n < 100 || prg[0] != 0x01 || prg[1] != 0x08 || end > 0xd000) return false;
+	memcpy(mem + 0x0801, prg + 2, n - 2);
+	for (int i = 0x2d; i <= 0x31; i += 2) { mem[i] = (uint8_t)end; mem[i + 1] = (uint8_t)(end >> 8); }   /* the variables behind it */
+	memcpy(mem + 0x0277, "RUN\r", 4);   /* typed */
+	mem[0xc6] = 4;
+	for (int f = 0; f < TITLE_FRAMES && there < 50; f++) {
+		if (!c64_game_frame(0)) return false;
+		there = (mem[0x0314] | mem[0x0315] << 8) == TH_IRQ && mem[TH_DEMO] ? there + 1 : 0;
+	}
+	return there >= 50;
+}
+
+/* The state plays without the ROMs: space starts a game */
+static bool plays(const uint8_t *state)
+{
+	if (!thrust_game_start((const struct c64_state *)(const void *)state, NULL)) return false;
+	for (int f = 0; f < GAME_FRAMES; f++) {
+		if (!thrust_game_frame((struct thrust_keys){.start = f % 20 < 10})) return false;
+		if (!thrust_game_title()) return true;
+	}
+	return false;
+}
+
+enum thrust_boot_result thrust_boot(const uint8_t *d64, size_t len, const uint8_t *roms, uint8_t *state)
+{
+	struct d64_dir dir;
+	uint32_t n;
+
+	c64_on_line(NULL);
+	if (!power_on(roms)) return THRUST_NO_ROMS;
+	if (!d64_open(&dir, d64, len)) return THRUST_NO_IMAGE;
+	while (d64_next(&dir, state, (uint32_t)THRUST_STATE_SIZE, &n)) {
+		uint8_t *mem = power_on(roms);
+
+		if (!mem || !to_title(mem, state, n)) continue;
+		c64_game_save((struct c64_state *)(void *)state);
+		memcpy(state + sizeof(struct c64_state), mem, 65536);
+		if (plays(state)) return THRUST_OK;
+	}
+	return THRUST_NO_GAME;
+}

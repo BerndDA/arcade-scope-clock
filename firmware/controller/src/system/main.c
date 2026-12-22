@@ -37,6 +37,7 @@
 #include "sid_bus.h"
 #include "sound.h"
 #include "timesync.h"
+#include "thrust.h"
 #include "tunes.h"
 #include "vice.h"
 #include "video.h"
@@ -415,7 +416,7 @@ static void key(int c)
 		break;
 	case ' ': hold_fire = ms_now() + KEY_HOLD_MS; break;
 	case 'k':
-		if (video_playing() || gameboy_playing()) printf("selfcheck: not while a video or the Game Boy plays\n");
+		if (video_playing() || gameboy_playing() || thrust_playing()) printf("selfcheck: not while a video, the Game Boy or THRUST plays\n");
 		else selfcheck_run(&cfg);
 		break;
 	case 's': stat_now = true; break;
@@ -666,7 +667,7 @@ int main(void)
 		clock_now(&t);
 		sound_frame(scene == SCENE_RUNNER, scene == SCENE_TRAILER && trailer_playing(), &t);   /* the effects of this frame's update start now */
 		if (wifi && !video_playing()) led_poll(t.set, settings.ssid[0] != 0, pad.connected, pressed != 0);
-		if (!video_playing() && !gameboy_playing()) {   /* they draw themselves, and have the lists' memory */
+		if (!video_playing() && !gameboy_playing() && !thrust_playing()) {   /* they draw themselves, and have the lists' memory */
 			struct scope_dl *dl = list_begin();
 			if (menu_open) {
 				menu_draw(dl);

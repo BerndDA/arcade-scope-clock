@@ -160,7 +160,9 @@ static int beam_line;
 static bool beam_mid;
 static uint8_t spr_on, spr_row[8];  /* being drawn, and which of its rows (doubled height: half rows) */
 static uint8_t spr_hit;         /* $D01E */
-static uint8_t keys;            /* which of the keyboard's column 7 are down */
+static uint8_t keys[8];         /* the keyboard's columns: which keys are down, bit = row */
+static bool ground;             /* sprites touching the background are looked for */
+static uint8_t spr_ground;      /* $D01F */
 #endif
 
 static uint8_t sid_regs[32];
@@ -590,6 +592,64 @@ static void sprites_touch(void)
 	spr_hit |= hit;
 }
 
+/* 48 dots of the background from sprite position x on, the first in bit 47: 1 where it is foreground */
+static uint64_t ground_row(int x)
+{
+	const uint8_t d011 = vic_reg[0x11], d016 = vic_reg[0x16], d018 = vic_reg[0x18];
+	const int y = beam_line - 0x30 - (d011 & 7);
+	const uint32_t bank = (uint32_t)(~cia2_pra & 3) << 14;
+	const int first = x - 24 - (d016 & 7), col0 = (first + 64) / 8 - 8, shift = first - 8 * col0;
+	uint64_t row = 0;
+
+	if (!(d011 & 0x10) || beam_line < 0x33 || beam_line > 0xfa || y < 0 || y >= 200) {
+		return 0;
+	}
+	for (int i = 0; i < 7; i++) {
+		const int col = col0 + i, at = y / 8 * 40 + col;
+		uint32_t d = 0;
+
+		if (col >= 0 && col < 40) {
+			const uint8_t ch = ram_rd((uint16_t)(bank | (uint32_t)(d018 & 0xf0) << 6 | (uint32_t)at));
+			bool pairs = d016 & 0x10;
+
+			if (d011 & 0x20) {
+				d = ram_rd((uint16_t)(bank | (uint32_t)(d018 & 0x08) << 10 | (uint32_t)(8 * at + (y & 7))));
+			} else {
+				d = ram_rd((uint16_t)((bank | (uint32_t)(d018 & 0x0e) << 10) + 8u * (d011 & 0x40 ? ch & 0x3f : ch) + (uint32_t)(y & 7)));
+				pairs = pairs && colour_ram[at] & 8;
+			}
+			if (pairs) { /* of the four colours the upper two */
+				d &= 0xaa;
+				d |= d >> 1;
+			}
+		}
+		row = row << 8 | d;
+	}
+	return row >> (8 - shift) & 0xffffffffffff;
+}
+
+/* The beam draws a line: which sprites touch the background */
+static void sprites_ground(void)
+{
+	uint8_t hit = 0;
+
+	for (int i = 0; i < 8; i++) {
+		int w;
+
+		if ((spr_on & ~spr_ground) >> i & 1) {
+			const uint64_t dots = sprite_row(i, &w);
+
+			if (dots && dots & ground_row(vic_reg[2 * i] | (vic_reg[0x10] >> i & 1) << 8)) {
+				hit |= (uint8_t)(1 << i);
+			}
+		}
+	}
+	if (hit && !spr_ground) {
+		vic_flags |= 0x02;
+	}
+	spr_ground |= hit;
+}
+
 static int bits(uint8_t v)
 {
 	int n = 0;
@@ -628,6 +688,9 @@ static void beam(void)
 	}
 	if (spr_on & (spr_on - 1)) {
 		sprites_touch();
+	}
+	if (ground && spr_on) {
+		sprites_ground();
 	}
 	for (int i = 0; i < 8; i++) {
 		uint8_t bit = (uint8_t)(1 << i);
@@ -699,8 +762,16 @@ static uint8_t cia_read(struct cia *c, uint8_t r)
 	if (game && joy_1 && r == 0x01 && c == &cia1) {
 		return (uint8_t)~joy;
 	}
-	if (game && keys && r == 0x01 && c == &cia1 && ((cia1_ddra & ~cia1_pra) & 0x80)) {
-		return (uint8_t)~keys; /* their rows, as their column is asked */
+	if (game && r == 0x01 && c == &cia1) {
+		const uint8_t asked = cia1_ddra & ~cia1_pra;
+		uint8_t down = 0;
+
+		for (int i = 0; i < 8; i++) {
+			if (asked >> i & 1) {
+				down |= keys[i];
+			}
+		}
+		return (uint8_t)~down; /* the rows of the columns that are asked */
 	}
 #endif
 	switch (r) {
@@ -809,7 +880,12 @@ static uint8_t io_read(uint16_t a)
 			spr_hit = 0;
 			return v;
 		}
-		case 0x1f: return 0;
+		case 0x1f: {
+			uint8_t v = spr_ground;
+
+			spr_ground = 0;
+			return v;
+		}
 		case 0x16: return vic_reg[0x16] | 0xc0;
 		case 0x18: return vic_reg[0x18] | 0x01;
 		default:
@@ -1219,6 +1295,7 @@ uint8_t *c64_reset(void)
 	game = false;
 	roms = NULL;
 	joy_1 = false;
+	ground = false;
 #endif
 	/* Memory as the KERNAL leaves it after boot; the tune may load over it */
 	ram_wr(0, 0x2f);
@@ -1364,6 +1441,11 @@ void c64_game_port_1(void)
 	joy_1 = true;
 }
 
+void c64_game_ground(void)
+{
+	ground = true;
+}
+
 void c64_game_roms(const uint8_t *basic_kernal)
 {
 	roms = basic_kernal;
@@ -1420,7 +1502,7 @@ bool c64_game_start(const struct c64_state *st)
 	}
 
 	joy = 0;
-	spr_on = spr_hit = 0;
+	spr_on = spr_hit = spr_ground = 0;
 	beam_line = st->line + 1; /* (what is being drawn just now is missed) */
 	beam_mid = false;
 	beam_next = (uint32_t)beam_line * cycles_per_line;
@@ -1456,7 +1538,18 @@ bool c64_game_frame(uint8_t joystick)
 
 void c64_keys(uint8_t down)
 {
-	keys = down;
+	keys[7] = down;
+}
+
+void c64_key_down(int key, bool down)
+{
+	const uint8_t bit = (uint8_t)(1 << (key & 7));
+
+	if (down) {
+		keys[key >> 3 & 7] |= bit;
+	} else {
+		keys[key >> 3 & 7] &= (uint8_t)~bit;
+	}
 }
 
 void c64_key(uint8_t petscii)
@@ -1478,6 +1571,16 @@ uint8_t c64_vic(int reg)
 uint8_t c64_vic_bank(void)
 {
 	return cia2_pra & 3;
+}
+
+const uint8_t *c64_colours(void)
+{
+	return colour_ram;
+}
+
+int c64_sprite(int i)
+{
+	return spr_on >> i & 1 ? (vic_reg[0x17] >> i & 1 ? spr_row[i] / 2 : spr_row[i]) : -1;
 }
 
 #ifdef C64_GAME_BOOT
@@ -1518,13 +1621,13 @@ bool c64_game_boot(const uint8_t *prg, uint32_t len)
 	memset(st.colour, 14, sizeof(st.colour));
 	st.cia[0] = (struct c64_cia_state){.timer = {0x4025}, .latch = {0x4025}, .pra = 0x7f, .ddra = 0xff, .mask = 1, .cr = {1}};
 	st.cia[1] = (struct c64_cia_state){.pra = 0x97, .ddra = 0x3f};
-	keys = 0;
+	memset(keys, 0, sizeof(keys));
 	return c64_game_start(&st) && basic_run();
 }
 
 void c64_space(bool down)
 {
-	keys = down ? C64_KEY_SPACE : 0;
+	keys[7] = down ? C64_KEY_SPACE : 0;
 }
 
 static void cia_save(const struct cia *c, struct c64_cia_state *st)

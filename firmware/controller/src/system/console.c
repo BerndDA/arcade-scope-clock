@@ -47,6 +47,7 @@ void console_help(void)
 	       "     BUBBLE BOBBLE: arrows left/right, space jumps and blows (make bubble loads it)\n"
 	       "     FROGGER: arrows left/right, space hops up (make frogger loads it; down only on the pad)\n"
 	       "     BOULDER DASH: arrows left/right, space starts; the rest only on the pad (make boulder loads it)\n"
+	       "     THRUST: arrows left/right turn, space starts and thrusts; fire and shield only on the pad (make thrust loads it)\n"
 	       "     VECTREX: arrows left/right the stick, space button 4 (make vectrex loads the ROMs; the cartridge in the menu)\n"
 	       "     GAME BOY: arrows, x or space A, z B, enter Start, backspace Select (make gameboy loads the ROMs)\n"
 	       "  Pad: Start = next clock face, game, SID TUNES or COMICS; left/right, A, B or up: play;\n"

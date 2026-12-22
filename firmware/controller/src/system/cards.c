@@ -8,6 +8,7 @@
 #include <stdio.h>
 
 #include "boulder.h"
+#include "thrust.h"
 #include "bubble.h"
 #include "frogger.h"
 #include "gameboy_scene.h"
@@ -27,7 +28,7 @@ void card_scene(enum scene s, bool attract)
 	const char *nav = "START: next scene   MENU or SELECT: the menu";
 
 	if (s == SCENE_TUNES || s == SCENE_RADIO) return;   /* their picture a second in, when it plays */
-	if (s == SCENE_DIGITAL || s == SCENE_ANALOG || s == SCENE_TRAILER || s == SCENE_GAMEBOY) pad_picture_none();   /* the time would stand still; GAME BOY has no strokes */
+	if (s == SCENE_DIGITAL || s == SCENE_ANALOG || s == SCENE_TRAILER || s == SCENE_GAMEBOY || s == SCENE_THRUST) pad_picture_none();   /* the time would stand still; GAME BOY and THRUST have no strokes */
 	else pad_picture_later(0);   /* this frame's */
 	pad_card_begin();
 	switch (s) {
@@ -105,6 +106,13 @@ void card_scene(enum scene s, bool attract)
 		pad_card_line('X', boulder_there() ? "The C64 game, on the clock's own C64. Dig for enough diamonds, then find the exit. Boulders fall. At the title: left / right the cave, up / down the level, A starts." : "No game in the flash: make boulder.");
 		pad_card_line('H', "D-PAD: dig   A + D-PAD: grab   B for a second: give up a life");
 		pad_card_line('H', "VOLUME: zoom");
+		break;
+	case SCENE_THRUST:
+		pad_card_line('K', "GAME");
+		pad_card_line('T', "THRUST");
+		pad_card_line('X', thrust_there() ? "The C64 game, on the clock's own C64. Fly down, take fuel with the shield, lift the pod and carry it up into space. Mind the rock." : "No game in the flash: make thrust.");
+		pad_card_line('H', "LEFT / RIGHT: turn   A or UP: thrust   B: fire");
+		pad_card_line('H', "DOWN: shield and beam   A: start");
 		break;
 	case SCENE_VECTREX:
 		pad_card_line('K', "GAME");

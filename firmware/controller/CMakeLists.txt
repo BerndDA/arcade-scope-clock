@@ -8,8 +8,10 @@ pico_sdk_init()
 
 set(COMMON ${CMAKE_CURRENT_LIST_DIR}/../common)
 file(GLOB SCOPE_SRC CONFIGURE_DEPENDS ${COMMON}/scope/*.c)   # a new file there joins at the next build
-# The C64 emulator: c64.c only (it includes cpu6502.c), always -O2: the hot path
-set_source_files_properties(${COMMON}/c64/c64.c PROPERTIES COMPILE_OPTIONS "-O2")
+# The C64 emulator: c64.c (it includes cpu6502.c), and THRUST's picture of its screen, always -O2: the hot path
+set_source_files_properties(${COMMON}/c64/c64.c ${COMMON}/c64/c64pic.c PROPERTIES COMPILE_OPTIONS "-O2")
+# (the picture from RAM: the two would push each other out of the flash's cache)
+set_property(SOURCE ${COMMON}/c64/c64pic.c PROPERTY COMPILE_DEFINITIONS "C64PIC_RAM=__attribute__((section(\".time_critical.c64pic\")))")
 # The Vectrex (VECTREX): its VIA, sound chip and analog side at -O2 and from RAM (VX_RAM), the 6809 at -O2 from the
 # flash (20 KB: in RAM it was no faster), its small helpers in RAM (VX_RAM_SMALL). Section anchors: one base address
 # for all of a file's state. VX_TICKS_ADDR: the M33's cycle counter, for the statistics; VX_WAKE_SEV: core 1's wake-up
@@ -38,6 +40,7 @@ add_executable(scope_clock
     src/scenes/bubble.c ${COMMON}/bubble/bubble_game.c ${COMMON}/bubble/ember.c
     src/scenes/frogger.c ${COMMON}/frogger/frogger_game.c
     src/scenes/boulder.c ${COMMON}/boulder/boulder_game.c
+    src/scenes/thrust.c ${COMMON}/thrust/thrust_game.c ${COMMON}/c64/c64pic.c
     src/scenes/vectrex_scene.c ${COMMON}/vectrex/vectrex.c ${COMMON}/vectrex/e6809.c ${COMMON}/vectrex/ay2sid.c
     src/system/files.c ${COMMON}/store/store.c ${COMMON}/store/store_link.c
     src/scenes/gameboy_scene.c ${COMMON}/gameboy/gameboy.c ${COMMON}/gameboy/gb2sid.c ${COMMON}/gameboy/gbraster.c ${COMMON}/marioland/marioland.c
@@ -56,7 +59,7 @@ message(STATUS "@digi's clip: ${CLIP}")
 pico_generate_pio_header(scope_clock ${CMAKE_CURRENT_LIST_DIR}/src/output/beam.pio)
 # src/: the output to the circle generator, the sound, the scenes, the system (main loop, settings,
 # Wi-Fi, the pad); each folder searched for headers, so an #include needs no folder
-target_include_directories(scope_clock PRIVATE src/output src/sound src/scenes src/system ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/bubble ${COMMON}/frogger ${COMMON}/boulder ${COMMON}/vectrex ${COMMON}/gameboy ${COMMON}/marioland ${COMMON}/store ${COMMON}/sound ${COMMON}/vice third_party/minimp3)
+target_include_directories(scope_clock PRIVATE src/output src/sound src/scenes src/system ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/bubble ${COMMON}/frogger ${COMMON}/boulder ${COMMON}/thrust ${COMMON}/vectrex ${COMMON}/gameboy ${COMMON}/marioland ${COMMON}/store ${COMMON}/sound ${COMMON}/vice third_party/minimp3)
 # minimp3 is compiled inside radio.c; its own code isn't written for -Wextra
 set_source_files_properties(src/sound/radio.c PROPERTIES COMPILE_OPTIONS "-O2")
 # The shared picture code is float only (the RP2350's FPU has no double)
@@ -77,7 +80,7 @@ pico_enable_stdio_usb(scope_clock 1)
 target_compile_definitions(scope_clock PRIVATE CFG_TUD_CDC_TX_BUFSIZE=16384 CFG_TUD_CDC_EP_BUFSIZE=4096
     USBD_PRODUCT="Arcade Scope Clock"   # VICE finds the port by this name
     CFG_TUD_CDC_RX_BUFSIZE=4096)   # the receive side arms a transfer only with room for a whole one
-# GIANA SISTERS, BUBBLE BOBBLE, FROGGER, BOULDER DASH: the C64 emulator with the VIC-II's part of a game
+# GIANA SISTERS, BUBBLE BOBBLE, FROGGER, BOULDER DASH, THRUST: the C64 emulator with the VIC-II's part of a game
 target_compile_definitions(scope_clock PRIVATE C64_GAME)
 # The tube (DG7-74A, option C, unless make build TUBE=DG7-32; kept in the build folder until changed): its screen's edge and gain
 set(TUBE "DG7-74A" CACHE STRING "The tube: DG7-74A or DG7-32")

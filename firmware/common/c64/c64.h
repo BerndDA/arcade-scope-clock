@@ -78,7 +78,7 @@ uint16_t c64_pc(void);
  * reference.py takes one from VICE). On top of what the music needs: the VIC-II's registers, the cycles it
  * takes from the CPU (characters, sprites), sprites touching each other ($D01E), a joystick in port 2.
  * No picture: c64_on_line() tells the caller when the beam starts a line, to look at the memory and the
- * registers as the VIC-II would. Not there: sprites touching the background ($D01F), the disk
+ * registers as the VIC-II would. Not there: the disk
  * and the KERNAL's routines (each returns at once) but GETIN, unless c64_game_roms() has them.
  */
 struct c64_cia_state {
@@ -106,6 +106,9 @@ bool c64_game_start(const struct c64_state *st);
 void c64_game_roms(const uint8_t *basic_kernal);
 /* The joystick in port 1 (BOULDER DASH), not 2; the keys c64_keys() presses aren't seen then. Until c64_reset() */
 void c64_game_port_1(void);
+/* Look for sprites touching the background, too ($D01F: THRUST's ship and the rock); without it that reads 0. It
+   takes time only a game that reads it should pay. Until c64_reset() */
+void c64_game_ground(void);
 /* One frame's time with the joystick so; false if the CPU has stopped */
 bool c64_game_frame(uint8_t joystick);
 void c64_on_line(void (*fn)(int line));
@@ -113,8 +116,12 @@ void c64_key(uint8_t petscii); /* typed: what GETIN gets next */
 /* Keys of the keyboard's column 7, for a program that reads the keyboard itself: those down now */
 enum { C64_KEY_1 = 0x01, C64_KEY_2 = 0x08, C64_KEY_SPACE = 0x10, C64_KEY_RUN_STOP = 0x80 };
 void c64_keys(uint8_t down);
+/* Any key: its column * 8 + its row in the keyboard's matrix, as the KERNAL numbers them ($CB) */
+void c64_key_down(int key, bool down);
 uint8_t c64_vic(int reg);     /* as the program wrote it, no side effects */
 uint8_t c64_vic_bank(void);   /* $DD00, bits 0 and 1 */
+const uint8_t *c64_colours(void);   /* $D800: 1,000 characters' colours */
+int c64_sprite(int i);        /* in c64_on_line(): which of its rows, 0..20, this line shows of sprite i; -1: none */
 
 #ifdef C64_GAME_BOOT
 /*
