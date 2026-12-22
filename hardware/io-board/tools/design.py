@@ -20,19 +20,32 @@ an RTC (a DS3231 module: 0x68, its EEPROM 0x57), a light sensor behind a window 
 0x76), later the tube board's brightness. Most breakouts bring their own pull-ups: with
 three of them and the controller's 4.7k the bus is at ~1.5k (2.2 mA at 3.3 V, within
 I2C's 3 mA); remove some if more modules come. All four have the controller J3's pin order: 1 GND, 2 +3V3, 3 SDA, 4 SCL.
-Power: the Pico's 3.3 V through the cable, a few mA (K1's LED 5 mA at most).
+Power: the Pico's 3.3 V through the cable, a few mA.
 
-Tube board on/off: K1, a photo relay (Toshiba TLP241A: 40 V, 2 A, 0.15 ohm, contact isolated
-from its LED), in series with the tube board's +15 V. J3's two wires go where the jumper on
-the tube board's J5 sits today; in the case, in series with the front switch's tube pole,
-so that switch stays the hard off. 15 V x ~0.5 A: 40 mW in the contact. Isolated, so it
-can sit in the + line (a low-side switch would be bridged by the ribbon's ground).
-- PCA9536 IO0 (TUBE_ON) high -> R2 -> K1's LED: (3.3 V - 1.3 V) / 390 = 5 mA (TLP241A
-  trigger current 3 mA max; the PCA9536 drives 10 mA).
-- R1 100k pulls TUBE_ON low: the PCA9536's pins are inputs after power-up, so the tube
+Tube board on/off: Q5, a P-MOSFET (AO3401A: 30 V, 60 mOhm at -4.5 V) in the tube board's +15 V.
+J3's two wires go where the jumper on the tube board's J5 sits today, pin for pin: J3.1
+TUBE_IN = J5.1 (VPD, from its fuse), J3.2 TUBE_OUT = J5.2 (VIN15). In the case, in series with the
+front switch's tube pole, so that switch stays the hard off. 15 V x ~0.5 A: 15 mW in Q5.
+It replaces a TLP241A photo relay ($1.57 and JLC's $3.07 loading fee): all basic parts, but
+- not isolated: Q5's gate is pulled to this board's GND, which is the tube board's through the
+  controller and the ribbon. With the ribbon unplugged Q5 just stays off.
+- polarised: swapped wires put Q5's body diode in the forward direction, and the tube board
+  is always on. J3's pins are marked IN and OUT on the board.
+- TUBE_ON high -> Q6 (2N7002) pulls Q5's gate down through R2 against R3 (100k each): Vgs =
+  half the 15 V, -7.5 V. The AO3401A takes 12 V: the divider holds it below that up to 24 V,
+  where the tube board's TVS clamps.
+- Soft start: C4 10 nF gate-drain sets the slope (~13 V/ms) into the tube board's ~36 uF: about
+  1 A at most (a simple model, 2026-12-23, load included), 1.1 A polyfuse and charger are fine with
+  it. C3 1 uF gate-source keeps Q5 off when the 15 V arrives suddenly (charger plugged in, front
+  switch): C3/C4 leave 0.15 V at the gate; with 100 nF it would turn on for a moment.
+  So on takes ~15 ms, off ~0.15-0.2 s: blank first, then switch off.
+- R1 4.7k pulls TUBE_ON low (R7 the same for SID_ON). Not 100k: the PCA9536's inputs have pull-ups
+  of their own (100k typical, 100 uA at most), and 100k against them left 1.65 V, enough to turn
+  on a 2N7002 (threshold 1-2.5 V). With 4.7k: 0.15 V, 0.47 V at worst.
+  The PCA9536's pins are inputs after power-up, so the tube
   board stays off until the firmware switches it on, also with the cable unplugged or the
   controller off or booting.
-- JP1, a solder jumper across K1's contact: closed, the tube board is always on (bring-up,
+- JP1, a solder jumper across Q5: closed, the tube board is always on (bring-up,
   or without the firmware for it).
 - IO2 and IO3 come out on J4 for later (buttons, a fan), with GND and +3V3.
 
@@ -40,7 +53,7 @@ SID board on/off: IO1 (SID_ON) switches the +5 V to J7 with a P-MOSFET (AO3401A,
 at -4.5 V: ~30 mV at the SID board's 0.5 A). Muted with AMP_EN, the SID board still draws
 ~0.25 A (the SID, its 12 V boost); off, nothing.
 - SID_ON high -> Q1 (2N7002) pulls Q2's gate down through R8 10k against R9 100k:
-  Vgs = -4.5 V, on. R7 100k holds SID_ON low after power-up: the SID board stays off until
+  Vgs = -4.5 V, on. R7 4.7k holds SID_ON low after power-up: the SID board stays off until
   the firmware switches it on (as the tube board). C17 100 nF gate-source with R8: the
   turn-on takes ~1 ms, so the SID board's input caps don't pull the +5 V down.
 - JP2, a solder jumper across Q2: closed, the SID board is always powered (bring-up, or
@@ -69,9 +82,14 @@ controls. Left channel only; RIN to GND through C10, ROUT open.
 - No zero-crossing detection (the DS1882 had it): a volume step while sound plays can click
   a little; steps of 1 dB keep it small. Power-up: C9 charges to VDD/2 through the SID board's
   47k: keep the amplifier off (AMP_EN low) for the first second.
-- I2C: VIH 3.5 V, so it sits on the PCA9306's 5 V side (VREF1 = +3V3, VREF2 = EN through 200k
-  from +5V, 4.7k pull-ups to +5V on the 5 V side). Max clock 100 kHz: the whole bus runs at
-  100 kHz. With the 5 V off, the PCA9306 isolates the 5 V side, so the rest of the bus works on.
+- I2C: VIH 3.5 V, so it sits on the 5 V side of the level shifter: Q3 (SDA) and Q4 (SCL), a
+  BSS138 each (gate +3V3, source on the 3.3 V bus, drain on the 5 V side with R4/R5 4.7k to +5V).
+  Max clock 100 kHz: the whole bus runs at 100 kHz. Two BSS138 instead of a PCA9306: a JLC
+  "preferred" part, no loading fee ($3.07) and $0.05 instead of $0.72. BSS138, not the 2N7002 of
+  Q1: its threshold can be 2.5 V, too close to the 3.3 V on the gate.
+- The price for it: with +3V3 on but the +5 V off (the Pico on USB alone, or J6 unplugged), the
+  MOSFETs pull the 3.3 V bus down through R4/R5 to the dead +5 V, so the whole I2C bus is out,
+  not only the 5 V side. In the clock both supplies come from the same +5 V.
 - J8, J11, J12 (the same) bring the 5 V side out for extensions: GND, +5V (straight from J6, not
   switched), SDA5, SCL5 (with R4/R5's 4.7k to +5V). 5 V parts go there without a level shifter
   of their own; 3.3 V parts on J2, J9, J10. Current for extensions: what the power board's
@@ -104,12 +122,13 @@ FP_SJ2 = "Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm"
 
 GROUPS = [
     ("I2C from the controller's J3, and on to three breakouts", 4, 6, 40, 50),
-    ("PCA9536: tube board on/off (K1), SID board on/off (Q2), spare I/O", 42, 6, 114, 50),
-    ("I2C at 5 V and +5 V for extensions: the PCA9306's 5 V side", 4, 52, 40, 76),
+    ("PCA9536: SID board on/off (Q2), spare I/O", 42, 6, 114, 50),
+    ("Tube board on/off: its +15 V through Q5", 118, 6, 158, 50),
+    ("I2C at 5 V and +5 V for extensions: the level shifter's 5 V side", 4, 52, 40, 76),
     ("Volume: PT2259 in place of the SID board's RV1; +5 V in, I2C 3.3 <-> 5 V", 2, 80, 76, 108),
 ]
 NOTES = [("No pull-ups here: the controller's 4.7k are the bus's", 6, 48),
-         ("TUBE_ON low after power-up: tube board off. JP1 closed: always on", 44, 48)]
+         ("TUBE_ON low after power-up: tube board off. JP1 closed: always on", 120, 48)]
 
 # ================================================================ I2C in and out
 part("J1", "Connector_Generic:Conn_01x04", "I2C from controller J3", FP_HDR4, 12, 16,
@@ -124,14 +143,19 @@ part("U1", "ScopeClock:PCA9536", "PCA9536", FP_MSOP8, 56, 20, {
     "7": "SDA", "6": "SCL", "1": "TUBE_ON", "2": "SID_ON", "3": "IO2", "5": "IO3",
     "8": "+3V3", "4": "GND"})
 C("C2", "100nF", 56, 10, "+3V3")
-R("R1", "100k", 70, 26, "TUBE_ON", "GND")
-R("R2", "390", 76, 18, "TUBE_ON", "K1_A")
-part("K1", "ScopeClock:PHOTOMOS_1A", "TLP241A", "Package_DIP:SMDIP-4_W9.53mm", 88, 20, {
-    "1": "K1_A", "2": "GND", "4": "TUBE_SW_A", "3": "TUBE_SW_B"})
-part("J3", "Connector_Generic:Conn_01x02", "To tube board J5 (15 V)", FP_JST2, 104, 20,
-     {"1": "TUBE_SW_A", "2": "TUBE_SW_B"})
-part("JP1", "Jumper:SolderJumper_2_Open", "Tube always on", FP_SJ2, 96, 32,
-     {"1": "TUBE_SW_A", "2": "TUBE_SW_B"})
+R("R1", "4.7k", 70, 26, "TUBE_ON", "GND")
+part("Q6", "Transistor_FET:2N7002", "2N7002", "Package_TO_SOT_SMD:SOT-23", 126, 34,
+     {"1": "TUBE_ON", "2": "GND", "3": "TUBE_GN"})
+R("R2", "100k", 134, 34, "TUBE_G", "TUBE_GN")
+R("R3", "100k", 126, 18, "TUBE_IN", "TUBE_G")
+C("C3", "1uF", 134, 18, "TUBE_IN", "TUBE_G")                    # off while the 15 V arrives
+C("C4", "10nF", 142, 34, "TUBE_OUT", "TUBE_G")                  # slope at turn-on
+part("Q5", "Transistor_FET:AO3401A", "AO3401A", "Package_TO_SOT_SMD:SOT-23", 144, 18,
+     {"1": "TUBE_G", "2": "TUBE_IN", "3": "TUBE_OUT"})
+part("J3", "Connector_Generic:Conn_01x02", "To tube board J5 (15 V)", FP_JST2, 154, 28,
+     {"1": "TUBE_IN", "2": "TUBE_OUT"})
+part("JP1", "Jumper:SolderJumper_2_Open", "Tube always on", FP_SJ2, 150, 40,
+     {"1": "TUBE_IN", "2": "TUBE_OUT"})
 part("J4", "Connector_Generic:Conn_01x04", "Spare I/O", FP_HDR4, 64, 40,
      {"1": "+3V3", "2": "IO2", "3": "IO3", "4": "GND"})
 
@@ -149,11 +173,11 @@ C("C10", "100nF", 24, 94, "RIN")                               # right channel u
 R("R11", "100", 58, 84, "+5V", "VDD_VOL")                      # supply filter (datasheet)
 C("C11", "100uF", 64, 90, "VDD_VOL", fp=FP_C1206)
 C("C13", "100nF", 68, 90, "VDD_VOL")
-part("U6", "ScopeClock:PCA9306", "PCA9306", "Package_SO:VSSOP-8_2.3x2mm_P0.5mm", 12, 102, {
-    "2": "+3V3", "3": "SCL", "4": "SDA", "1": "GND", "7": "VREF2", "8": "VREF2",
-    "6": "SCL5", "5": "SDA5"})
-R("R6", "200k", 22, 98, "+5V", "VREF2")
-C("C12", "100nF", 22, 104, "VREF2")
+# I2C 3.3 <-> 5 V: gate +3V3, source 3.3 V side, drain 5 V side
+part("Q3", "Transistor_FET:BSS138", "BSS138", "Package_TO_SOT_SMD:SOT-23", 10, 100,
+     {"1": "+3V3", "2": "SDA", "3": "SDA5"})
+part("Q4", "Transistor_FET:BSS138", "BSS138", "Package_TO_SOT_SMD:SOT-23", 20, 100,
+     {"1": "+3V3", "2": "SCL", "3": "SCL5"})
 R("R4", "4.7k", 26, 98, "+5V", "SDA5")
 R("R5", "4.7k", 30, 98, "+5V", "SCL5")
 # I2C 5 V for extensions: three headers, all the same
@@ -166,7 +190,7 @@ C("C16", "10uF", 66, 98, "+5V", fp=FP_C0805)
 part("J7", "Connector_Generic:Conn_01x02", "+5 V on to the SID board's J2", FP_JST2, 72, 98,
      {"1": "+5V_SID", "2": "GND"})
 # SID board's +5 V on/off (PCA9536 IO1)
-R("R7", "100k", 70, 34, "SID_ON", "GND")
+R("R7", "4.7k", 70, 34, "SID_ON", "GND")
 part("Q1", "Transistor_FET:2N7002", "2N7002", "Package_TO_SOT_SMD:SOT-23", 78, 36,
      {"1": "SID_ON", "2": "GND", "3": "SID_GN"})
 R("R8", "10k", 84, 32, "SID_GN", "SID_G")
@@ -191,21 +215,19 @@ PWR_FLAGS = {
 # datasheets before ordering.
 JLC = {
     ('100k', FP_R0603): ('C25803', '0603WAF1003T5E'),
-    ('390', FP_R0603): ('C23151', '0603WAF3900T5E'),
     ('100nF', FP_C0603): ('C14663', 'CC0603KRX7R9BB104'),
+    ('1uF', FP_C0603): ('C15849', 'CL10A105KB8NNNC'),      # 50 V
+    ('10nF', FP_C0603): ('C57112', '0603B103K500NT'),      # 50 V
     ('10uF', FP_C0805): ('C15850', 'CL21A106KAYNNNE'),
     ('10k', FP_R0603): ('C25804', '0603WAF1002T5E'),
     ('4.7k', FP_R0603): ('C23162', '0603WAF4701T5E'),
-    ('200k', FP_R0603): ('C25811', '0603WAF2003T5E'),
     ('2k', FP_R0603): ('C22975', '0603WAF2001T5E'),
     ('100', FP_R0603): ('C22775', '0603WAF1000T5E'),
     ('100uF', FP_C1206): ('C15008', 'CL31A107MQHNNNE'),
 }
 BY_REF = {
     'U1': ('C2649389', 'PCA9536DGKR'),
-    'K1': ('C2152214', 'TLP241A(TP1,F)'),
     'U5': ('C83945', 'PT2259-S'),
-    'U6': ('C33196', 'PCA9306DCUR'),
     'J6': ('', 'JST B2B-XH-A (LCSC C158012)'),
     'J7': ('', 'JST B2B-XH-A (LCSC C158012)'),
     'J8': ('', '2.54 mm pin header 1x04 (only if used)'),
@@ -220,6 +242,10 @@ BY_REF = {
     'J4': ('', '2.54 mm pin header 1x04 (only if used)'),
     'Q1': ('C8545', '2N7002'),
     'Q2': ('C15127', 'AO3401A'),
+    'Q5': ('C15127', 'AO3401A'),
+    'Q6': ('C8545', '2N7002'),
+    'Q3': ('C7420339', 'BSS138'),        # preferred: no loading fee (2026-12-23)
+    'Q4': ('C7420339', 'BSS138'),
 }
 finish(jlc=JLC, by_ref=BY_REF, not_in_bom={"JP1", "JP2"})
 
@@ -229,7 +255,7 @@ ORDER_EXTRAS = [
     (1, "JST XH housing, 2-pin", "JST XHP-2", "J3 to the tube board's J5"),
     (2, "JST XH crimp contact", "JST SXH-001T-P0.6", "J3's cable"),
     (1, "Dupont housing 2-pin with 2 contacts", "", "On the tube board's J5, instead of its jumper"),
-    ("~40 cm", "Stranded wire, 0.25 mm², two colours", "", "J3 to the tube board's J5 (15 V, 0.5 A)"),
+    ("~40 cm", "Stranded wire, 0.25 mm², two colours", "", "J3 to the tube board's J5 (15 V, 0.5 A), pin for pin: 1 IN, 2 OUT"),
     (4, "M3 nylon standoff and screws", "", "Mounting"),
     (3, "Dupont cable, 4 wires, female-female", "", "J2, J9, J10 to the RTC, light and temperature breakouts"),
     (1, "RTC breakout, DS3231 (ZS-042 or similar)", "with a CR2032: remove its charging resistor or diode", "J2"),

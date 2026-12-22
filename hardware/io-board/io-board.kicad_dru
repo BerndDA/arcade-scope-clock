@@ -1,4 +1,0 @@
-(version 1)
-(rule "pins of the fine-pitch PCA9306"
-  (constraint clearance (min 0.127mm))
-  (condition "A.memberOfFootprint('U6') && B.memberOfFootprint('U6')"))

@@ -345,11 +345,11 @@
       },
       {
         "netclass": "Power",
-        "pattern": "/TUBE_SW_A"
+        "pattern": "/TUBE_IN"
       },
       {
         "netclass": "Power",
-        "pattern": "/TUBE_SW_B"
+        "pattern": "/TUBE_OUT"
       }
     ]
   },

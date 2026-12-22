@@ -2,7 +2,7 @@
 
 Written by `hardware/tools/order_list.py` from `tools/design.py`; don't edit, change the design and rerun.
 
-**JLCPCB** makes the board and places 26 parts: upload `io-board-gerbers.zip`, `io-board-bom.csv` and `io-board-cpl.csv` from this folder. Everything below is ordered separately.
+**JLCPCB** makes the board and places 29 parts: upload `io-board-gerbers.zip`, `io-board-bom.csv` and `io-board-cpl.csv` from this folder. Everything below is ordered separately.
 
 ## Hand-fitted parts on the board
 
@@ -21,7 +21,7 @@ Written by `hardware/tools/order_list.py` from `tools/design.py`; don't edit, ch
 | 1 | JST XH housing, 2-pin | JST XHP-2 | J3 to the tube board's J5 |
 | 2 | JST XH crimp contact | JST SXH-001T-P0.6 | J3's cable |
 | 1 | Dupont housing 2-pin with 2 contacts |  | On the tube board's J5, instead of its jumper |
-| ~40 cm | Stranded wire, 0.25 mm², two colours |  | J3 to the tube board's J5 (15 V, 0.5 A) |
+| ~40 cm | Stranded wire, 0.25 mm², two colours |  | J3 to the tube board's J5 (15 V, 0.5 A), pin for pin: 1 IN, 2 OUT |
 | 4 | M3 nylon standoff and screws |  | Mounting |
 | 3 | Dupont cable, 4 wires, female-female |  | J2, J9, J10 to the RTC, light and temperature breakouts |
 | 1 | RTC breakout, DS3231 (ZS-042 or similar) | with a CR2032: remove its charging resistor or diode | J2 |
