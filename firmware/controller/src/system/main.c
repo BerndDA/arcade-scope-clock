@@ -227,11 +227,16 @@ static bool stat_now = true;
 /* ---- The menu (menu.c): opened with Menu or Select on the pad, or m */
 #define MENU_IDLE_MS 30000   /* closes after 30 s without a key */
 static bool menu_open, wait_release;
+/* The menu is drawn when it changes, else on one pass in MENU_EVERY (the drift, the Wi-Fi state): its
+ * 400 shapes and the pad's card on every pass took the time the radio's sound needs, most of all with
+ * the viewer on. Core 1 repeats the picture meanwhile */
+#define MENU_EVERY 5
+static bool menu_new;
 static uint32_t menu_t;
 
 static void open_menu(void)
 {
-	menu_open = true;
+	menu_open = menu_new = true;
 	menu_reset();   /* opens on the first page */
 	menu_t = ms_now();
 	printf("menu\n");
@@ -254,6 +259,7 @@ static void cal_enter(void);
 static void menu_input(enum menu_key k)
 {
 	menu_t = ms_now();
+	menu_new = true;
 	switch (menu_key(k)) {
 	case MENU_CLOSE: close_menu(); break;
 	case MENU_SCENE: set_scene(menu_scene(), false); close_menu(); break;
@@ -667,7 +673,14 @@ int main(void)
 		clock_now(&t);
 		sound_frame(scene == SCENE_RUNNER, scene == SCENE_TRAILER && trailer_playing(), &t);   /* the effects of this frame's update start now */
 		if (wifi && !video_playing()) led_poll(t.set, settings.ssid[0] != 0, pad.connected, pressed != 0);
-		if (!video_playing() && !gameboy_playing() && !thrust_playing()) {   /* they draw themselves, and have the lists' memory */
+		static int menu_pass;
+		const bool menu_still = menu_open && !menu_new && ++menu_pass < MENU_EVERY;
+		if (!menu_still) {
+			menu_new = false;
+			menu_pass = 0;
+		}
+		if (menu_still) viewer_frame(NULL, 0);
+		else if (!video_playing() && !gameboy_playing() && !thrust_playing()) {   /* they draw themselves, and have the lists' memory */
 			struct scope_dl *dl = list_begin();
 			if (menu_open) {
 				menu_draw(dl);

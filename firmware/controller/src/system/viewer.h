@@ -50,6 +50,7 @@ bool viewer_on(void);
 
 /* From the main loop, once a frame: the display list with its flags, then
  * the SID writes collected since the last frame */
+/* dl NULL: no new picture, only the SID writes */
 void viewer_frame(const struct scope_dl *dl, uint8_t flags);
 /* A SID write as it goes to the bus (tunes.c, sound.c), the SID's reset */
 void viewer_sid(uint32_t due_us, uint8_t reg, uint8_t val, uint32_t clock_hz);

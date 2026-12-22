@@ -28,6 +28,8 @@ struct digi_opts {
 	uint32_t rate;   /* writes per second */
 	int order;       /* noise shaping */
 	bool dac;        /* the SIDKick's DAC mode (make sidkick only) */
+	uint32_t lead_us;   /* queued ahead: longer than the slowest pass of the main loop, or the sound has
+	                     * gaps; the bus's queue holds 46 ms at 44.1 kHz */
 };
 /* The defaults (the menu's SID chip, 32 kHz, second order), or changed by
  * words in args: "6581" "8580" "16" "22" "32" "s0" "s1" "s2", and with make
@@ -41,8 +43,12 @@ const char *digi_opts_name(const struct digi_opts *o);
 void digi_play(digi_source src, const struct digi_opts *o, void (*on_stop)(void));
 void digi_stop(void);
 bool digi_playing(void);
-/* Every frame: the samples due in the next 25 ms */
+/* Every frame: the samples due in the next lead_us */
 void digi_update(void);
+/* Since the last call: how often the queue had run dry before digi_update came (a gap in the sound),
+ * those gaps' length together, and the longest time from one update to the next */
+struct digi_stats { uint32_t gaps, gap_us, apart_max; };
+void digi_get_stats(struct digi_stats *st);
 /* For a source, while it is asked for samples: when (time_us_32) the write that takes the next
  * one goes out, so it can keep its samples in step with something else (VIDEO's picture) */
 uint32_t digi_due_us(void);

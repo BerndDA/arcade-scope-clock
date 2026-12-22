@@ -151,6 +151,7 @@ void viewer_frame(const struct scope_dl *dl, uint8_t flags)
 		}
 		if (send('S', (uint32_t)(p - pay))) nsid = 0;   /* or they wait for the next frame */
 	}
+	if (!dl) return;
 	int n = dl->n < VIEW_MAX ? dl->n : VIEW_MAX;
 	put32(pay, t0);
 	put16(pay + 4, (uint32_t)n);

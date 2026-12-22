@@ -535,7 +535,8 @@ Measured (2026-12-16, one minute of stage 1 with four lives lost): 49 to 50 fram
 - **Buffer:** 64 KB, 4 s at 128 kbit/s: in the [shared RAM](#the-modes-shared-ram), idle while the radio plays. TCP data is acknowledged only while the ring has room for a whole window more, so the station sends no faster than the ring empties. Playback starts at 1 s of stream; when it runs dry the SID is silent until 1 s is back.
 - **Sound:** [minimp3](third_party/minimp3/README.md) decodes a frame at a time in the main loop, mixed to mono, through a compressor (instant attack, about 0.5 s release: loud and even, as the SID's few levels want it, up to 18 times; on the SIDKick's 8-bit DAC at most 2 times, as more pumps and lifts the stream's own noise), resampled to the write rate (linear), then the digi encoder as for `@digi`.
 - **Song:** the stream's ICY metadata (`icy-metaint`): taken out before the ring, `StreamTitle` as the title (Latin-1 made UTF-8), and a `radio: now ...` line in the log when it changes.
-- **Status:** every 10 s a line: the state, the bitrate, the buffer, how much of core 0 the decoding takes, underruns.
+- **Status:** every 10 s a line: the state, the bitrate, the buffer, how much of core 0 the decoding takes, underruns, and the sound's gaps: how often the SID's queue had run dry, and the longest time between two passes that fill it.
+- **Behind the menu** it plays on. The main loop fills the queue once a pass, 40 ms ahead (the other digis 25), as a pass with the menu takes up to 28 ms. And the menu is drawn only when it changes, else ten times a second: its 400 shapes and the pad's card on every pass, with the viewer on, left the radio too little of core 0 (2026-12-23: 316 gaps in 10 s, a fifth of the sound; now none).
 
 ## Time
 

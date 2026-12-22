@@ -51,6 +51,7 @@
 #define REDIRECTS  5
 #define URL_MAX    512
 #define STATUS_MS  10000
+#define LEAD_US    40000      /* queued ahead: with a frame to decode and the menu to draw, a pass takes up to 28 ms */
 
 static const struct { const char *name, *url; } stations[] = {
 	{"80s80s", "http://streams.80s80s.de/web/mp3-128/streams.80s80s.de/"},
@@ -534,6 +535,7 @@ static bool play(int idx, const char *u)
 	start();
 	cyw43_arch_lwip_end();
 	if (st == OFF) return true;
+	opts.lead_us = LEAD_US;
 	digi_play(radio_read, &opts, on_digi_stop);
 	printf("radio: %s at %lu Hz, %s, noise shaping %d\n", idx >= 0 ? stations[idx].name : u,
 	       (unsigned long)opts.rate, digi_opts_name(&opts), opts.order);
@@ -695,10 +697,13 @@ void radio_poll(void)
 	if ((int32_t)(now - status_at) >= 0) {
 		uint32_t span = STATUS_MS + now - status_at;
 		float buf_s = kbps ? (float)ring_used() * 8.0f / ((float)kbps * 1000.0f) : 0.0f;
-		printf("radio: %s, %d kbit/s %lu Hz, buffer %.1f s, decoding %lu %% of core 0 (%lu us a frame), %lu underruns\n",
+		struct digi_stats ds;
+		digi_get_stats(&ds);
+		printf("radio: %s, %d kbit/s %lu Hz, buffer %.1f s, decoding %lu %% of core 0 (%lu us a frame), %lu underruns, %lu gaps (%lu ms), updates %lu ms apart at most\n",
 		       st_name[st], kbps, (unsigned long)hz, (double)buf_s,
 		       (unsigned long)(dec_us / 10u / span), (unsigned long)(dec_frames ? dec_us / dec_frames : 0),
-		       (unsigned long)underruns);
+		       (unsigned long)underruns, (unsigned long)ds.gaps, (unsigned long)(ds.gap_us / 1000u),
+		       (unsigned long)(ds.apart_max / 1000u));
 		dec_us = dec_frames = underruns = 0;
 		status_at = now + STATUS_MS;
 	}

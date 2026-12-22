@@ -1,6 +1,6 @@
 /*
  * Sampled sound on the SID, see digi_play.h. As SID TUNES does it (tunes.c):
- * the main loop works 25 ms ahead and queues each write with its due time;
+ * the main loop works 25 ms ahead (the radio 40) and queues each write with its due time;
  * the bus's alarm sends it at its moment (sid_bus.c). The source's samples
  * are resampled to the write rate by linear interpolation.
  *
@@ -20,7 +20,7 @@
 #include "viewer.h"
 
 #define PAL_HZ    985248
-#define LEAD_US   25000   /* the samples queued ahead */
+#define LEAD_US   25000   /* the samples queued ahead, unless the source asks for more */
 #define SETTLE_US 30000   /* after the setup: the envelopes at their sustain */
 #define BEHIND_US 10000   /* further behind (a slow frame): skip ahead */
 #define SRC_MAX   512     /* source samples fetched at a time */
@@ -30,8 +30,10 @@ static struct digi enc, venc;   /* venc: the viewer's, in the DAC mode */
 static struct digi_chip dac_chip;
 static digi_source src;
 static void (*stop_cb)(void);
-static uint32_t rate, t0, i;   /* writes since t0 */
+static uint32_t rate, lead, t0, i;   /* writes since t0 */
 static uint32_t wdue;
+static struct digi_stats stats;
+static uint32_t last_update;
 
 /* The resampler: the source between s0 and s1, at phase 0..1 */
 static float sbuf[SRC_MAX];
@@ -79,6 +81,7 @@ bool digi_opts_parse(struct digi_opts *o, const char *args)
 	char buf[48];
 	int khz = -1, order = -1;
 
+	o->lead_us = LEAD_US;
 	o->chip = settings.sid8580 ? &digi_sim8580 : &digi_sim6581;
 #ifdef SID_KICK
 	o->dac = true;   /* the SIDKick: its DAC by default, far less noise ("sid" for the SID's digis) */
@@ -141,13 +144,22 @@ void digi_play(digi_source source, const struct digi_opts *o, void (*on_stop)(vo
 	src = source;
 	stop_cb = on_stop;
 	rate = o->rate;
+	lead = o->lead_us;
 	t0 = wdue + SETTLE_US;
 	i = 0;
+	stats = (struct digi_stats){0};
+	last_update = wdue;
 	s_n = s_at = 0;
 	s_hz = 0;
 	s0 = s1 = phase = step = 0.0f;
 	s_end = false;
 	on = true;
+}
+
+void digi_get_stats(struct digi_stats *st)
+{
+	*st = stats;
+	stats = (struct digi_stats){0};
 }
 
 /* The next source sample; silence while it has none */
@@ -170,9 +182,17 @@ static float __not_in_flash_func(next_src)(void)
 void __not_in_flash_func(digi_update)(void)
 {
 	if (!on) return;
-	uint32_t now = time_us_32(), until = now + LEAD_US;
+	uint32_t now = time_us_32(), until = now + lead;
+	int32_t dry = (int32_t)(now - due_of(i));
 
-	if ((int32_t)(now - due_of(i)) > BEHIND_US) {   /* behind: on from now, not a burst */
+	if (now - last_update > stats.apart_max) stats.apart_max = now - last_update;
+	last_update = now;
+	if (dry > 0) {
+		stats.gaps++;
+		stats.gap_us += (uint32_t)dry;
+	}
+
+	if (dry > BEHIND_US) {   /* behind: on from now, not a burst */
 		uint32_t us = now - t0, k = us / 1000000u * rate + (uint32_t)((float)(us % 1000000u) * ((float)rate / 1e6f));
 		i = k > i ? k : i;
 	}
