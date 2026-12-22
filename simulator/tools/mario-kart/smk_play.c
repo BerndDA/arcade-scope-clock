@@ -1,0 +1,186 @@
+/*
+ * Super Mario Kart to play on the Mac: the game in a window, with its sound; its race as strokes to stdout, in the
+ * packets the clock sends its viewer page (firmware/controller/src/system/viewer.h), for play.js.
+ * smk_play ROM SRAM [--menus]: SRAM, the cartridge's battery memory, kept there; --menus: not straight to a race.
+ */
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#include <SDL.h>
+
+#include "scope.h"
+#include "smk.h"
+#include "smklines.h"
+#include "snes.h"
+
+#define FPS 60.0988
+#define RATE 48000
+
+static uint8_t rom[1 << 20], pix[512 * 480 * 4], sram[0x2000];
+static Snes *snes;
+static struct smk_track track;
+static struct scope_dl dl;
+
+/* ---- To the page: a packet, its bytes escaped as viewer.c does; dropped if nobody takes them */
+static uint8_t pkt[2 * (16 * SCOPE_DL_MAX + 32)];
+static size_t np;
+static void esc(uint8_t b)
+{
+	if (b >= 0xFD) { pkt[np++] = 0xFD; b = (uint8_t)(b - 0xFD); }
+	pkt[np++] = b;
+}
+
+static void send(uint32_t us)
+{
+	static uint8_t pay[16 * SCOPE_DL_MAX + 16];
+	static size_t left, at;
+	const uint16_t n = (uint16_t)dl.n, orbits = (uint16_t)scope_dl_orbits(&dl);
+	uint8_t sum = 0;
+
+	if (!left) {   /* else the last one is still on its way: this frame is left out */
+		memcpy(pay, &us, 4);
+		memcpy(pay + 4, &n, 2);
+		memcpy(pay + 6, &orbits, 2);
+		memcpy(pay + 8, dl.items, n * sizeof dl.items[0]);
+		size_t len = 8 + n * sizeof dl.items[0];
+		pay[len++] = 0x02;   /* VIEWER_SCREEN, a scope */
+		np = 0;
+		pkt[np++] = 0xFE; pkt[np++] = 'V'; pkt[np++] = 'F';
+		esc((uint8_t)len); esc((uint8_t)(len >> 8));
+		for (size_t i = 0; i < len; i++) { sum = (uint8_t)(sum + pay[i]); esc(pay[i]); }
+		esc(sum);
+		at = 0;
+		left = np;
+	}
+	const ssize_t w = write(STDOUT_FILENO, pkt + at, left);
+	if (w > 0) { at += (size_t)w; left -= (size_t)w; }
+}
+
+/* ---- The picture */
+static bool racing(uint32_t cameras)
+{
+	return cameras && snes->ppu->mode == 7;
+}
+
+static void strokes(bool race)
+{
+	scope_dl_begin(&dl, 0.0f, 0.0f);
+	scope_dl_round(&dl, 0.0f);
+	scope_dl_gain(&dl, SCOPE_SIZE_FULL / SCOPE_TUBE_R, SCOPE_SIZE_FULL / SCOPE_TUBE_R);
+	if (!race) {
+		scope_text(&dl, "SUPER MARIO KART", 0.0f, 0.15f, 0.16f);
+		scope_text(&dl, "MENUS: IN THE WINDOW", 0.0f, -0.15f, 0.08f);
+		return;
+	}
+	/* The map changes as coins are taken: traced again then */
+	static uint8_t map[0x4000], surf[0x100];
+	const uint8_t *ram = snes->ram;
+	if (memcmp(map, ram + 0x10000, sizeof map) || memcmp(surf, ram + 0xB00, sizeof surf)) {
+		memcpy(map, ram + 0x10000, sizeof map);
+		memcpy(surf, ram + 0xB00, sizeof surf);
+		if (!smk_trace(&track, map, surf)) fprintf(stderr, "a track with more edges than there is room for\n");
+	}
+	const struct smk_dsp *d = smk_dsp();
+	const struct smk_camera *c = &d->camera[(d->cameras - 1) % SMK_CAMERAS];   /* the lower half's, player 1's in a one-player game */
+	struct smk_view v;
+	smk_look(&v, c->in);
+	struct smk_kart k[8];
+	smk_karts(k, ram, c->in);
+	static struct smk_shape s[SMK_SHAPES];
+	const int n = smk_draw(&track, &v, k, 8, true, s, SMK_SHAPES);
+	for (int i = 0; i < n; i++) {
+		dl.bright = s[i].part != SMK_BACK ? 3.0f : s[i].kind == SMK_LINE ? 1.0f : 2.0f;   /* as the clock's VIDEO scene */
+		if (s[i].kind == SMK_LINE) scope_line(&dl, s[i].v[0], s[i].v[1], s[i].v[2], s[i].v[3]);
+		else scope_ellipse(&dl, s[i].v[0], s[i].v[1], s[i].v[2], s[i].v[3], s[i].mask);
+	}
+}
+
+/* ---- The keys */
+static const struct { SDL_Keycode key; int button; } keys[] = {   /* B Y Select Start up down left right A X L R */
+	{SDLK_x, 0}, {SDLK_y, 1}, {SDLK_z, 1}, {SDLK_BACKSPACE, 2}, {SDLK_RETURN, 3}, {SDLK_UP, 4}, {SDLK_DOWN, 5},
+	{SDLK_LEFT, 6}, {SDLK_RIGHT, 7}, {SDLK_c, 8}, {SDLK_s, 9}, {SDLK_a, 10}, {SDLK_SPACE, 11},
+};
+
+/* Through the menus at full speed: one player, GP, 50cc, Mario, the Mushroom Cup */
+static void to_race(void)
+{
+	for (int n = 1; n <= 1640; n++) {
+		const bool b = n >= 420 && n < 1560 && (n - 420) % 90 < 8;
+		snes_setButtonState(snes, 1, 0, b);
+		snes_setButtonState(snes, 1, 4, n >= 485 && n < 490);
+		snes_runFrame(snes);
+	}
+}
+
+int main(int argc, char **argv)
+{
+	FILE *f = argc >= 3 ? fopen(argv[1], "rb") : NULL;
+	if (!f) { fprintf(stderr, "smk_play ROM SRAM [--menus]\n"); return 1; }
+	const int len = (int)fread(rom, 1, sizeof rom, f);
+	fclose(f);
+	/* LakeSnes talks on stdout: that goes to stderr, the packets have the real one */
+	const int packets = dup(STDOUT_FILENO);
+	dup2(STDERR_FILENO, STDOUT_FILENO);
+	snes = snes_init();
+	smk_dsp_reset();
+	if (!snes_loadRom(snes, rom, len)) return 1;
+	if ((f = fopen(argv[2], "rb"))) {
+		const int n = (int)fread(sram, 1, sizeof sram, f);
+		fclose(f);
+		if (!snes_loadBattery(snes, sram, n)) fprintf(stderr, "%s doesn't fit: not used\n", argv[2]);
+	}
+	fflush(stdout);
+	dup2(packets, STDOUT_FILENO);
+	signal(SIGPIPE, SIG_IGN);
+	fcntl(STDOUT_FILENO, F_SETFL, fcntl(STDOUT_FILENO, F_GETFL) | O_NONBLOCK);
+
+	if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) < 0) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); return 1; }
+	SDL_Window *win = SDL_CreateWindow("Super Mario Kart", 40, 80, 768, 672, SDL_WINDOW_RESIZABLE);
+	SDL_Renderer *ren = SDL_CreateRenderer(win, -1, 0);
+	SDL_RenderSetLogicalSize(ren, 512, 448);
+	SDL_Texture *tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGB888, SDL_TEXTUREACCESS_STREAMING, 512, 480);
+	const SDL_AudioSpec want = {.freq = RATE, .format = AUDIO_S16SYS, .channels = 2, .samples = 1024};
+	const SDL_AudioDeviceID snd = SDL_OpenAudioDevice(NULL, 0, &want, NULL, 0);
+	if (snd) SDL_PauseAudioDevice(snd, 0);
+
+	if (!(argc > 3 && !strcmp(argv[3], "--menus"))) to_race();
+	const double tick = (double)SDL_GetPerformanceFrequency() / FPS;
+	double next = (double)SDL_GetPerformanceCounter();
+	for (bool run = true; run;) {
+		SDL_Event e;
+		while (SDL_PollEvent(&e)) {
+			if (e.type == SDL_QUIT || (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE)) run = false;
+			else if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) {
+				for (unsigned i = 0; i < sizeof keys / sizeof keys[0]; i++)
+					if (keys[i].key == e.key.keysym.sym) snes_setButtonState(snes, 1, keys[i].button, e.type == SDL_KEYDOWN);
+			}
+		}
+		const uint32_t cameras = smk_dsp()->cameras;
+		snes_runFrame(snes);
+		static int16_t pcm[2 * (RATE / 60 + 1)];
+		const int ns = (int)(RATE / FPS + 0.5);
+		snes_setSamples(snes, pcm, ns);
+		if (snd && SDL_GetQueuedAudioSize(snd) < 4u * RATE / 8) SDL_QueueAudio(snd, pcm, (Uint32)ns * 4);
+
+		strokes(racing(smk_dsp()->cameras - cameras));
+		send((uint32_t)(SDL_GetPerformanceCounter() * 1000000 / SDL_GetPerformanceFrequency()));
+
+		snes_setPixels(snes, pix);
+		SDL_UpdateTexture(tex, NULL, pix, 512 * 4);
+		SDL_RenderClear(ren);
+		SDL_RenderCopy(ren, tex, &(SDL_Rect){0, 16, 512, 448}, NULL);
+		SDL_RenderPresent(ren);
+
+		next += tick;
+		const double now = (double)SDL_GetPerformanceCounter();
+		if (now - next > 10 * tick) next = now;   /* the Mac was busy or asleep */
+		else if (next > now) SDL_Delay((Uint32)((next - now) * 1000.0 / (double)SDL_GetPerformanceFrequency()));
+	}
+	const int n = snes_saveBattery(snes, sram);
+	if (n > 0 && (f = fopen(argv[2], "wb"))) { fwrite(sram, 1, (size_t)n, f); fclose(f); }
+	SDL_Quit();
+	return 0;
+}

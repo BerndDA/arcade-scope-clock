@@ -1,0 +1,40 @@
+/*
+ * Super Mario Kart's race as strokes for the clock: the track's edges, traced once from the map in the game's own
+ * RAM, seen through the game's own camera, and the karts. Picture units: 0, 0 the middle, the round screen's
+ * radius 1.3. Plain C, single-precision float, no platform code: for the Pico later.
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/* The same layout as GTA's and Giana's shapes, so the tools read all alike */
+enum { SMK_LINE = 0, SMK_ELLIPSE = 1 };
+enum { SMK_HERO = 0, SMK_OTHERS = 1, SMK_FIELD = 2, SMK_BACK = 3 };   /* BACK: dim */
+struct smk_shape { uint8_t kind, mask, part; float v[4]; };
+#define SMK_SHAPES 1024   /* the clock's VIDEO scene takes as many a frame */
+
+/* The track: polylines in the map's pixels (1024 a side, y down). dim: the edge of what can be driven on at all
+ * (walls, the end of the world); else the road's edge */
+#define SMK_LINES 400
+#define SMK_VERTS 4000
+struct smk_track {
+	uint16_t n, verts;
+	struct { uint16_t from, n; uint8_t kind; } line[SMK_LINES];
+	float x[SMK_VERTS], y[SMK_VERTS];
+};
+enum { SMK_ROAD, SMK_WALL, SMK_MARK };   /* MARK: item panels, arrows, jumps, oil, coins */
+/* map: 128 x 128 tiles (RAM $7F0000); surface: what each of the 256 tiles is to the karts (RAM $7E0B00).
+ * False: it didn't fit */
+bool smk_trace(struct smk_track *t, const uint8_t *map, const uint8_t *surface);
+
+/* The camera as the game gives it to its maths chip (smk.h, struct smk_camera's in) */
+struct smk_view { float ex, ey, ez, nx, ny, nz, hx, hy, vx, vy, vz, les; };
+void smk_look(struct smk_view *v, const int16_t in[7]);
+
+struct smk_kart { float x, y, z, turn; uint8_t driver; bool hero; };   /* turn: radians clockwise from north; driver: smkdrivers.h */
+/* The eight karts from the game's RAM ($7E0000 on); the hero: the one the camera looks at */
+void smk_karts(struct smk_kart k[8], const uint8_t *ram, const int16_t in[7]);
+/* wide: for a scope's 10 x 8 cm (+-1.3 x +-1.04) instead of the round screen */
+int smk_draw(const struct smk_track *t, const struct smk_view *v, const struct smk_kart *karts, int n, bool wide,
+             struct smk_shape *out, int max);

@@ -1,0 +1,38 @@
+# Super Mario Kart as lines
+
+Super Mario Kart (SNES, 1992) as a vector game: the track's edges in perspective, the karts with their eight drivers, the map above the horizon. A first step: the game runs on the Mac in a window, its strokes go to the simulator's viewer page. Not on the clock yet, neither over Wi-Fi nor on the Pico.
+
+```
+make get                 # once: the emulator and the maths chip's emulation, to build/snes
+make play                # the game in a window, straight to the first race; its strokes in Chrome
+make play MENUS=1        # from the title on (the menus are only in the window)
+make stills              # stills beside the game's own picture: build/snes/still
+node still.js 2280 2700  # other frames; 2480:BrL presses buttons from a frame on; --scope: for a scope's 10 x 8 cm
+node drivers.js          # all eight drivers from five sides: build/snes/still/drivers.png
+```
+
+**Keys** (in the game's window): arrows steer, X accelerates, Y brakes, Space or A hops and drifts, C the item, S X on the pad, Enter start, Esc quits. The sound comes from the window. Needs `sdl2` from Homebrew.
+
+**The game** is yours to bring: `build/snes/Super Mario Kart (USA).sfc` (512 KB, no copier header). The emulator is [LakeSnes](https://github.com/dinkc64/LakeSnes) (MIT), the cartridge's maths chip [bsnes](https://github.com/bsnes-emu/bsnes)' DSP-1, both unchanged at fixed commits in `build/snes`, never in the repo. bsnes is GPL-3.0, so a program built with it is, too; `smklines.c` doesn't use it.
+
+| File | What |
+| --- | --- |
+| [smklines.h](smklines.h), [smklines.c](smklines.c) | The track traced to lines, the view, the karts: plain C, float |
+| [smkdrivers.h](smkdrivers.h), [smkdrivers.c](smkdrivers.c) | The eight drivers' strokes, drawn by hand |
+| [drivers_host.c](drivers_host.c), [drivers.js](drivers.js) | The sheet of all drivers |
+| [smk.h](smk.h), [dsp1.cpp](dsp1.cpp), [cart1.c](cart1.c) | The DSP-1 in LakeSnes' cartridge, and what the game asks it |
+| [smk_play.c](smk_play.c), [play.js](play.js) | The game in a window (SDL2); the page and the strokes on localhost |
+| [smk_host.c](smk_host.c), [still_host.c](still_host.c), [still.js](still.js) | Without a window: frames, RAM, the camera's log, stills |
+| [build.js](build.js) | Build |
+
+## How it is drawn
+
+- **The track** is a map of 128 x 128 tiles (RAM `$7F0000`), and the game has a table of what each tile is to the karts (`$7E0B00`: road, slow ground, wall, end of the world, things on the road). So its edges come from the driving physics, not from colours: marching squares between the tiles, the road smoothed so its diagonals are straight, thinned (Ramer-Douglas-Peucker). Once a track, and again when a coin is taken. The first track: 48 lines, 322 points.
+- **The camera** is the game's own. For the perspective it gives the DSP-1 the point looked at, the distances, the azimuth and the tilt ("parameter", command 2), once for each half of the screen; the view uses the last one, player 1's in a one-player race.
+- **The karts:** place, height, heading and driver from their 256 bytes each at `$7E1000` (`+18`, `+1C`, `+20`, `+2A`, `+12`). The kart is a small solid in the track's perspective, only the sides that face the eye. The driver stands upright on it, drawn from behind, from the side (mirrored for the left) or from the front, whichever is closest. Farther away the details go, then the kart, and at last a small ring is left.
+- **Hiding:** the karts are drawn from the nearest on, and each leaves two boxes (kart, driver) that cut the lines and the eighths of the ellipses of everything behind it.
+- **The page:** `pico.html?live` reads the packets the clock sends over USB ([viewer.h](../../../firmware/controller/src/system/viewer.h)) from the server it came from. The strokes are made into orbits by the firmware's own [dlist.c](../../../firmware/common/scope/dlist.c), so what is seen is what the clock would draw.
+
+## State (2026-12-23)
+
+The first track, one player: 130 to 340 orbits a frame (the most with all eight karts at the start) of the 520 there are at 60 Hz. Missing: the white lines on the road, items, obstacles, hills, lap, time and place. Other tracks and two players are not looked at.

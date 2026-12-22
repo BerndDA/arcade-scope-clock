@@ -218,7 +218,7 @@ function layout() {
   if (tube) {
     const mm = view.w / 2 / T.r_mm;   // px per mm
     view.unit = T.x_mm * mm; view.unitY = T.y_mm * mm; view.spot = 25 * mm;   // the beam as wide as on the DG7-32
-  } else view.unit = view.unitY = view.spot = view.h * .4;
+  } else { view.spot = view.h * .4; view.unit = view.unitY = view.spot * (view.zoom || 1); }   // zoom: the scope's V/div (pico.js, ?live)
   for (const c of [glCanvas, ovCanvas]) { c.width = view.w; c.height = view.h; }
   accum = makeFBO(view.w, view.h);
   bloomA = makeFBO(Math.ceil(view.w / 4), Math.ceil(view.h / 4));

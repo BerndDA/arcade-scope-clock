@@ -316,7 +316,24 @@ function closed() {
   connectBtn.textContent = 'Connect to the Pico'; connectBtn.classList.remove('on');
   note('disconnected');
 }
-if (!navigator.serial) { $('noSerial').hidden = false; connectBtn.disabled = true; }
+// pico.html?live: no Pico, but a program on this Mac that sends the same packets, from the server the page came
+// from (tools/mario-kart/play.js). It plays its own sound, has its own keys, and uses the scope's whole 10 x 8 cm
+const LIVE = new URLSearchParams(location.search).has('live');
+async function fromServer() {
+  connectBtn.hidden = soundBtn.hidden = true;
+  view.zoom = 1.5625;   // +-1 over 10 divisions instead of 6.4
+  for (;;) {
+    try {
+      const rd = (await fetch('/live')).body.getReader();
+      port.p = 'live';
+      for (;;) { const { value, done } = await rd.read(); if (done) break; onBytes(value); }
+    } catch (err) {}
+    if (port.p) closed();
+    await new Promise(r => setTimeout(r, 1000));
+  }
+}
+if (LIVE) fromServer();
+else if (!navigator.serial) { $('noSerial').hidden = false; connectBtn.disabled = true; }
 else {
   navigator.serial.addEventListener('disconnect', e => { if (e.target === port.p) { port.p = null; closed(); note('the Pico went away (a restart?): waiting for it'); } });
   navigator.serial.addEventListener('connect', e => { if (wanted && !port.p && e.target.getInfo().usbVendorId === 0x2E8A) setTimeout(() => openPort(e.target), 300); });
