@@ -8,11 +8,15 @@
 
 #include <stdint.h>
 
+/* 0: for the round screen. 1: for a scope's, 10 x 8 cm: 1.3 to the sides, 1.04 up and down, nothing cut off */
+extern int doomlines_wide;
+#define DOOMLINES_HIGH 1.04f
+
 /* The same layout as VICE's scopegame_shape_t and gtacity_shape_t, so the tools read them alike */
 enum { DOOMLINES_LINE = 0, DOOMLINES_ELLIPSE = 1 };
 enum { DOOMLINES_OWN = 0, DOOMLINES_THINGS = 1, DOOMLINES_WALLS = 2, DOOMLINES_DIM = 3 };
 typedef struct doomlines_shape_s {
-    uint8_t kind, mask, part;
+    uint8_t kind, mask, part, light;        /* light: of a bright one, in 16ths (doomlines_light) */
     float v[4];
 } doomlines_shape_t;
 
@@ -25,6 +29,9 @@ int doomlines_shapes(doomlines_shape_t *out, int max);
 int doomlines_frame(doomlines_shape_t *out, int max);
 /* How many the last frame had before any were left out */
 int doomlines_wanted(void);
+
+/* What doomlines_put gives its shapes: 16, less for walls farther away */
+extern uint8_t doomlines_light;
 
 /* For doomscreen.c: a picture's parts */
 void doomlines_begin(doomlines_shape_t *out, int max);

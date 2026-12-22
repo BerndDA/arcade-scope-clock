@@ -25,22 +25,22 @@ static void begin(void)
 {
     dl = beam_frame_begin();
     scope_dl_begin(dl, 0.0f, 0.0f);
-    scope_dl_round(dl, SCOPE_TUBE_R);
+    scope_dl_round(dl, doomlines_wide ? 0.0f : SCOPE_TUBE_R);
     if (settings.round) scope_dl_gain(dl, SCOPE_TUBE_GAIN_X, SCOPE_TUBE_GAIN_Y);
-    else scope_dl_gain(dl, SCOPE_SIZE_FULL / SCOPE_TUBE_R, SCOPE_SIZE_FULL / SCOPE_TUBE_R);     /* a scope: the round picture fits its +-1 */
+    else scope_dl_gain(dl, SCOPE_SIZE_FULL / SCOPE_TUBE_R, SCOPE_SIZE_FULL / SCOPE_TUBE_R);     /* a scope: its 10 cm are the output's +-1, its 8 cm +-0.8 */
     strokes = 0;
 }
 
-/* For doomlines.c and its companions. An item's every: 0 a dim one, 1 a bright one (the output takes both alike) */
+/* For doomlines.c and its companions. An item's every: 0 a dim one, else its light in 16ths, until fit() is done */
 void doomlines_put(int kind, int mask, int part, float a, float b, float c, float d)
 {
     const int n = dl->n;
 
     strokes++;
-    dl->bright = part == DOOMLINES_DIM ? 1.0f : BRIGHT;
+    dl->bright = part == DOOMLINES_DIM ? 1.0f : BRIGHT * (float)doomlines_light / 16.0f;
     if (kind == DOOMLINES_LINE) scope_line(dl, a, b, c, d);
     else if (c > 0.0f && d > 0.0f) scope_ellipse(dl, a, b, c, d, (uint8_t)mask);
-    for (int i = n; i < dl->n; i++) dl->items[i].every = part != DOOMLINES_DIM;
+    for (int i = n; i < dl->n; i++) dl->items[i].every = part == DOOMLINES_DIM ? 0 : doomlines_light;
 }
 
 /* Full of strokes: the bright ones a little darker, until the frame fits into Doom's 35 a second */
@@ -54,13 +54,14 @@ static void fit(void)
             struct scope_orbit *o = &dl->items[i];
 
             if (o->every) {
-                const float r = o->path_len / SCOPE_LREF * bright + 0.5f;
+                const float r = o->path_len / SCOPE_LREF * bright * (float)o->every / 16.0f + 0.5f;
 
                 o->orbits = (uint8_t)(r < 1.0f ? 1.0f : r > 16.0f ? 16.0f : r);
             }
             orbits += o->orbits;
         }
     }
+    for (int i = 0; i < dl->n; i++) dl->items[i].every = dl->items[i].every > 0;     /* for the output: 1, on each pass */
 }
 
 int picture_frame(void)

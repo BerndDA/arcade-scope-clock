@@ -67,6 +67,7 @@ int main(int argc, char **argv)
         return 2;
     }
     argv[own] = argv[0];
+    doomlines_wide = getenv("DOOMLINES_WIDE") != NULL;
     singletics = true;
     doomgeneric_Create(argc - own, argv + own);
     screenblocks = 11;                          /* the whole screen, no status bar */

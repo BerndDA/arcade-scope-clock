@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Doom's numbers from the Pico over USB, its checksums beside the Mac's: measure.py measure_host cut.bin"""
+"""Doom's numbers from the Pico over USB, its checksums beside the Mac's: measure.py measure_host cut.bin [wide]
+wide: the picture for a scope, else the round one, whatever the clock is set to"""
 import os
 import re
 import select
@@ -10,9 +11,11 @@ import time
 from say import port
 
 LINE = re.compile(r"^(\w+ \d) .*\| (\d+) strokes \| sum (\w+)", re.M)
-mac = {n: (int(k), s) for n, k, s in LINE.findall(subprocess.run(sys.argv[1:3], capture_output=True, text=True, check=True).stdout)}
+wide = sys.argv[3:] == ["wide"]
+env = dict(os.environ, DOOMLINES_WIDE="1") if wide else os.environ
+mac = {n: (int(k), s) for n, k, s in LINE.findall(subprocess.run(sys.argv[1:3], env=env, capture_output=True, text=True, check=True).stdout)}
 fd = port()
-os.write(fd, b"m")
+os.write(fd, b"Wm" if wide else b"Rm")
 line, seen, bad, last = b"", 0, 0, time.time()
 while time.time() - last < 60:
     if not select.select([fd], [], [], 1)[0]: continue

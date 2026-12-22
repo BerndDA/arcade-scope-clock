@@ -14,6 +14,7 @@
 #include "sid_bus.h"
 
 #include "hardware/clocks.h"
+#include "hardware/irq.h"
 #include "hardware/watchdog.h"
 #include "pico/cyw43_arch.h"
 #include "pico/stdlib.h"
@@ -25,6 +26,7 @@
 #include "g_game.h"
 
 #include "keys.h"
+#include "doomlines.h"
 #include "lite.h"
 #include "measure.h"
 #include "picture.h"
@@ -49,18 +51,21 @@ int _unlink(const char *a) { (void)a; return -1; }
 
 #define LEAD_US 15000           /* mixed ahead */
 
-/* Often: what is due in the next LEAD_US, to the queue of the SID's bus */
-static void sound_poll(void)
+/* Every 5 ms, by an interrupt of its own below all others, so music goes on while a frame or a level takes its time:
+   what is due in the next LEAD_US, to the queue of the SID's bus */
+static uint32_t mix_most, mix_sum, mix_since;
+static void sound_mix(void)
 {
     static uint32_t due, part;                  /* the next sample's time, and 1/11025 us of it */
     static bool on;
+    const uint32_t a = time_us_32();
     uint8_t s[32];
 
     if (!on) due = time_us_32() + 1000;         /* silence: nothing is sent, the DAC keeps its middle */
     if ((int32_t)(due - time_us_32()) < 0) due = time_us_32();      /* behind: a level was loaded */
     while ((int32_t)(due - time_us_32()) < LEAD_US) {
         on = lite_sound_mix(s, sizeof s);
-        if (!on) return;
+        if (!on) break;
         for (size_t i = 0; i < sizeof s; i++) {
             sid_bus_queue(due, 0x18, s[i]);
             part += 1000000;
@@ -68,7 +73,12 @@ static void sound_poll(void)
             part %= LITE_SOUND_HZ;
         }
     }
+    const uint32_t us = time_us_32() - a;
+    if (us > mix_most) mix_most = us;
+    mix_sum += us;
 }
+static uint mix_irq;
+static bool sound_tick(repeating_timer_t *t) { (void)t; irq_set_pending(mix_irq); return true; }
 
 static void sound_start(void)
 {
@@ -76,6 +86,13 @@ static void sound_start(void)
     sid_bus_init();
     sid_bus_queue(time_us_32(), SID_BUS_CMD | 0x1F, 0xFC);      /* the DAC mode: $D418 is the sample */
     sid_bus_queue(time_us_32(), 0x18, 128);
+    static repeating_timer_t timer;
+    mix_irq = (uint)user_irq_claim_unused(true);
+    irq_set_exclusive_handler(mix_irq, sound_mix);
+    irq_set_priority(mix_irq, PICO_LOWEST_IRQ_PRIORITY);
+    irq_set_enabled(mix_irq, true);
+    mix_since = time_us_32();
+    add_repeating_timer_ms(-5, sound_tick, NULL, &timer);
 }
 
 /* ------------------------------------------------------------------- Doom */
@@ -86,7 +103,6 @@ void DG_SleepMs(uint32_t ms)
 {
     const uint32_t a = time_us_32();
 
-    sound_poll();
     sleep_ms(ms);
     slept += time_us_32() - a;
 }
@@ -158,6 +174,10 @@ static void stats(void)
     printf("frames %u, %.1f ms each, most %.1f | orbits %d, frames made darker %d | refill %u us, late %u | sound late %u us, dropped %u | stack %u of %u | pad %s\n",
            (unsigned)work.frames, (double)((float)work.us / (float)n / 1000.0f), (double)((float)work.most / 1000.0f), picture_orbits(), picture_crowded(),
            (unsigned)b.fill_us, (unsigned)b.late, (unsigned)s.late_max, (unsigned)s.dropped, (unsigned)(sizeof stack - 4 * i), (unsigned)sizeof stack, pad_get().connected ? "there" : "not there");
+    printf("sound: %.1f %% of the time, most %u us at once, queued at most %u\n", (double)(100.0f * (float)mix_sum / (float)(time_us_32() - mix_since)), (unsigned)mix_most, (unsigned)s.queued_max);
+    mix_most = mix_sum = 0;
+    mix_since = time_us_32();
+    printf("picture for %s, the clock is set to %s\n", doomlines_wide ? "a scope" : "the tube", settings.round ? "TUBE" : "SCOPE");
     printf("most: strokes %d, wall pieces %d, posts %d, covers %d, things %d\n", doomlines_most[0], doomlines_most[1], doomlines_most[2], doomlines_most[3], doomlines_most[4]);
     memset(&work, 0, sizeof work);
 }
@@ -169,6 +189,7 @@ static void measure(void)
     for (int m = 1; m <= 9; m++) measure_level(m, 140);
     singletics = false;
     D_StartTitle();
+    doomlines_wide = !settings.round;
     stats();
     printf("done\n");
 }
@@ -190,6 +211,7 @@ static void console(void)
     }
     if (before == 'l' && c >= '1' && c <= '9') G_DeferedInitNew(sk_hard, 1, c - '0');
     before = (char)c;
+    if (c == 'R' || c == 'W') doomlines_wide = c == 'W';        /* the round picture, a scope's: until the next start */
     if (c == 's') stats();
     if (c == 'm') measure();
     if (c == 'p') picture_print();
@@ -220,7 +242,6 @@ static void play(void)
         keys_poll();
         doomgeneric_Tick();                     /* waits for the next tic */
         picture_frame();
-        sound_poll();
         const uint32_t us = work_us();
         work.frames++;
         work.us += us;
@@ -253,6 +274,7 @@ int main(void)
     stdio_init_all();
     const bool stored = settings_load();        /* the clock's: only read */
     calib_cfg(&cfg);
+    doomlines_wide = !settings.round;           /* the menu's SCREEN: TUBE or SCOPE */
     beam_start(&cfg);
     picture_text("DOOM", "LOADING");
     sound_start();

@@ -11,7 +11,8 @@
 extern char *mapnames[];
 
 #define EDGE   1.28f            /* the round screen */
-#define FOOT   (-0.98f)         /* below: the level's name */
+#define FOOT   (doomlines_wide ? -0.88f : -0.98f)       /* below: the level's name */
+#define HIGH   (DOOMLINES_HIGH - 0.02f)                 /* a scope's upper edge */
 
 static float mid_x, mid_y, per_unit;
 static float ring[32][2];               /* the key doors' letters: no line runs through them */
@@ -20,6 +21,11 @@ static int rings;
 
 static float map_x(fixed_t x) { return ((float)x / 65536.0f - mid_x) * per_unit; }
 static float map_y(fixed_t y) { return ((float)y / 65536.0f - mid_y) * per_unit; }
+
+static int inside(float x, float y)     /* with room for a letter */
+{
+    return y > FOOT + 0.06f && (doomlines_wide ? fabsf(x) < EDGE - 0.08f && y < HIGH - 0.08f : hypotf(x, y) < EDGE - 0.08f);
+}
 
 /* What of a line lies outside the rings from the k-th on */
 static void around(float x1, float y1, float x2, float y2, int part, int k)
@@ -38,20 +44,32 @@ static void around(float x1, float y1, float x2, float y2, int part, int k)
     doomlines_put(DOOMLINES_LINE, 0xff, part, x1, y1, x2, y2);
 }
 
-/* A line within the round screen and above its foot; those shorter than least not at all */
+/* What of from to to, along a line that starts at p and goes on by d, lies above the limit */
+static void above(float p, float d, float limit, float *from, float *to)
+{
+    if (fabsf(d) < 1e-6f) { if (p < limit) *to = *from; return; }
+    const float at = (limit - p) / d;
+
+    if (d > 0.0f) *from = fmaxf(*from, at); else *to = fminf(*to, at);
+}
+
+/* A line within the screen and above its foot; those shorter than least not at all */
 static void draw(float x1, float y1, float x2, float y2, int part, float least)
 {
     const float dx = x2 - x1, dy = y2 - y1, a = dx * dx + dy * dy, b = x1 * dx + y1 * dy, d = b * b - a * (x1 * x1 + y1 * y1 - EDGE * EDGE);
-    float from, to;
+    float from = 0.0f, to = 1.0f;
 
-    if (a < least * least || a <= 0.0f || d <= 0.0f) return;
-    from = fmaxf(0.0f, (-b - sqrtf(d)) / a);
-    to = fminf(1.0f, (-b + sqrtf(d)) / a);
-    if (fabsf(dy) > 1e-6f) {
-        const float at = (FOOT - y1) / dy;
-
-        if (dy > 0.0f) from = fmaxf(from, at); else to = fminf(to, at);
-    } else if (y1 < FOOT) return;
+    if (a < least * least || a <= 0.0f) return;
+    if (doomlines_wide) {
+        above(x1, dx, -EDGE, &from, &to);
+        above(-x1, -dx, -EDGE, &from, &to);
+        above(-y1, -dy, -HIGH, &from, &to);
+    } else {
+        if (d <= 0.0f) return;
+        from = fmaxf(0.0f, (-b - sqrtf(d)) / a);
+        to = fminf(1.0f, (-b + sqrtf(d)) / a);
+    }
+    above(y1, dy, FOOT, &from, &to);
     if (to <= from) return;
     around(x1 + dx * from, y1 + dy * from, x1 + dx * to, y1 + dy * to, part, part == DOOMLINES_OWN ? rings : 0);
 }
@@ -90,12 +108,12 @@ void doomlines_map(void)
 
     /* what matters most first, in case it gets too many */
     figure(player_arrow, arrlen(player_arrow), (float)((8 * PLAYERRADIUS) / 7), 18.0f, plr->mo, DOOMLINES_OWN);
-    doomlines_text(name, -doomlines_text_width(name, 0.075f) / 2.0f, -1.10f, 0.075f, DOOMLINES_OWN);
+    doomlines_text(name, -doomlines_text_width(name, 0.075f) / 2.0f, doomlines_wide ? -0.99f : -1.10f, 0.075f, DOOMLINES_OWN);
     for (int i = 0; i < AM_NUMMARKPOINTS; i++) {                /* the marks (M sets one, C clears them) */
         const float x = map_x(markpoints[i].x), y = map_y(markpoints[i].y);
         const char s[2] = { (char)('0' + i), 0 };
 
-        if (markpoints[i].x != -1 && hypotf(x, y) < EDGE - 0.08f && y > FOOT) doomlines_text(s, x, y, 0.07f, DOOMLINES_OWN);
+        if (markpoints[i].x != -1 && inside(x, y)) doomlines_text(s, x, y, 0.07f, DOOMLINES_OWN);
     }
     for (int i = 0; i < numlines && rings < 32; i++) {              /* the doors that need a key: its letter in a ring, one a door */
         const line_t *l = &lines[i];
@@ -103,7 +121,7 @@ void doomlines_map(void)
         const float x = (map_x(l->v1->x) + map_x(l->v2->x)) / 2.0f, y = (map_y(l->v1->y) + map_y(l->v2->y)) / 2.0f;
         int k = 0;
 
-        if (!s[0] || kind(l) < 0 || hypotf(x, y) > EDGE - 0.08f || y < FOOT + 0.06f) continue;
+        if (!s[0] || kind(l) < 0 || !inside(x, y)) continue;
         while (k < rings && hypotf(x - ring[k][0], y - ring[k][1]) > 0.13f) k++;
         if (k < rings) continue;
         ring[rings][0] = x; ring[rings++][1] = y;

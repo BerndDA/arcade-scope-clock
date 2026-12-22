@@ -1,4 +1,5 @@
 /* src/measure.c on the Mac: its checksums are what the Pico's must be. GPL-2.0-or-later */
+#include <math.h>
 #include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -45,7 +46,13 @@ int measure_strokes(int *orbits)
     static doomlines_shape_t s[DOOMLINES_MAX];
 
     (void)orbits;
-    return doomlines_frame(s, DOOMLINES_MAX);
+    const int n = doomlines_frame(s, DOOMLINES_MAX);
+    for (int i = 0; i < n && doomlines_wide; i++) {     /* (what leaves the round screen is cut off later) */
+        const float *v = s[i].v, x = s[i].kind ? fabsf(v[0]) + v[2] : fmaxf(fabsf(v[0]), fabsf(v[2])), y = s[i].kind ? fabsf(v[1]) + v[3] : fmaxf(fabsf(v[1]), fabsf(v[3]));
+
+        if (x > 1.31f || y > DOOMLINES_HIGH + 0.01f) { fprintf(stderr, "E%dM%d, state %d: %.3f, %.3f\n", gameepisode, gamemap, (int)gamestate, (double)x, (double)y); lite_fail("outside a scope's screen"); }
+    }
+    return n;
 }
 
 /* Every screen once, to see that none of the dropped drawing code is still used: each level with its map, its end, all
@@ -73,7 +80,7 @@ static void screens(void)
     for (int i = 0; i < 20; i++) measure_frame();
     gameaction = ga_victory;
     for (int i = 0; i < 60 * 35; i++) { measure_frame(); if (i == 100 && (gamestate != GS_FINALE || measure_strokes(&(int){ 0 }) < 20)) lite_fail("no finale"); }
-    printf("screens: 9 levels, maps, menus, ends: all there\n");
+    printf("screens: 9 levels, maps, menus, ends: all there%s\n", doomlines_wide ? ", on a scope too" : "");
 }
 
 int main(int argc, char **argv)
@@ -84,6 +91,7 @@ int main(int argc, char **argv)
     if (!f || !fread(wad, 1, sizeof wad, f)) lite_fail("usage: measure_host cut.bin");
     fclose(f);
     lite_wad = wad;
+    doomlines_wide = getenv("DOOMLINES_WIDE") != NULL;
     measure_start();
     if (argc > 2) { screens(); return 0; }
     for (int d = 1; d <= 3; d++) measure_demo(d);

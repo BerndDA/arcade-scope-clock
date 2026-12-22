@@ -13,7 +13,7 @@ const GX = SCOPE ? .74 : W.tube_gain(1, 0), GY = SCOPE ? .74 : W.tube_gain(1, 1)
 const TUBE = 1.3, SETTLE = 4, SLEW = 450, BRIGHT = 3;
 function orbits(shapes, round = TUBE, bright = BRIGHT) {   // counts: Giana, enemies, playfield, background (dim); bright: the packet's beam time per length, /16 (VICE: 48)
   W.dl_begin(0, 0, 1); W.dl_round(round); W.dl_gain(GX, GY);
-  const part = [], counts = [0, 0, 0, 0];
+  const part = [], light = [], counts = [0, 0, 0, 0];
   const read = () => {
     const n = W.dl_count(), sz = W.dl_item_size(), v = new DataView(W.memory.buffer, W.dl_items(), n * sz), it = [];
     for (let i = 0; i < n; i++) { const o = i * sz; it.push({ mux: v.getUint8(o + 8), mask: v.getUint8(o + 9), rep: v.getUint8(o + 10), len: v.getFloat32(o + 12, true), ax: v.getUint16(o, true) / 65535 * .96 / GX, ay: v.getUint16(o + 2, true) / 65535 * .96 / GY, px: v.getUint16(o + 4, true), py: v.getUint16(o + 6, true) }); }
@@ -21,9 +21,9 @@ function orbits(shapes, round = TUBE, bright = BRIGHT) {   // counts: Giana, ene
   };
   for (const s of shapes) {
     if (s.t === 'e') W.dl_ellipse(...s.v, s.mask); else W.dl_line(...s.v);
-    while (part.length < W.dl_count()) part.push(s.part);
+    while (part.length < W.dl_count()) { part.push(s.part); light.push(s.light ?? 1); }
   }
-  const items = read(); items.forEach((i, n) => { i.rep = Math.max(1, Math.min(16, Math.round(i.len / .45 * (part[n] !== 3 ? bright : i.mux ? 1 : 2)))); counts[part[n]] += i.rep; });   // scope_dl.bright
+  const items = read(); items.forEach((i, n) => { i.rep = Math.max(1, Math.min(16, Math.round(i.len / .45 * (part[n] !== 3 ? bright * light[n] : i.mux ? 1 : 2)))); counts[part[n]] += i.rep; });   // scope_dl.bright
   let dark = 0, last = items[items.length - 1];
   for (const i of items) { if (last && Math.max(Math.abs(i.px - last.px), Math.abs(i.py - last.py)) > (SETTLE + 1) * SLEW) dark++; last = i; }   // stream.c, long_jump
   return { items, counts, dark, lit: items.reduce((s, i) => s + i.rep, 0) };

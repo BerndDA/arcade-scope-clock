@@ -104,6 +104,7 @@ int main(int argc, char **argv)
     if (!f || !fread(wad, 1, sizeof wad, f) || !(out = fopen(argv[2], "wb"))) lite_fail("usage: film_host sounds.bin OUT STEP ...");
     fclose(f);
     lite_wad = wad;
+    doomlines_wide = getenv("DOOMLINES_WIDE") != NULL;
     on = false;
     measure_start();
     MainMenu[2].status = MainMenu[3].status = NewGameMenu[4].status = -1;       /* as on the Pico (src/main.c) */

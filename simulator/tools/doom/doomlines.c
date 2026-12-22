@@ -19,14 +19,16 @@
 /*
  * Screen coordinates here: u to the right, v up, both in units of half the view's width (Doom's 90 degrees reach
  * from u -1 to 1). The round screen's edge is at 1, so above Doom's picture there is more of the world than the
- * game shows; below it the status goes. Doom's pixels are 1.2 times as high as wide.
+ * game shows; below it the status goes. On a scope (doomlines_wide) it is at 0.8 above and below, and the status in
+ * the lower corners. Doom's pixels are 1.2 times as high as wide.
  */
 #define TALL    1.2f
 #define COLS    320             /* Doom's columns: how finely walls hide each other */
 #define BOTTOM  (-0.75f)        /* Doom's picture ends here (100 of 160 pixels, 1.2 high): the weapon's lower end */
 #define RADIUS  1.3f
 #define NEAR    1.0f
-#define FAR     1100.0f         /* map units: walls beyond are dim */
+#define FAR     700.0f          /* map units: walls beyond are dim */
+#define FULL    100.0f          /* up to here they are bright, then less and less */
 /* Room for a frame, kept small for the Pico (the most in the game's demos: doomlines_most). What doesn't fit is left out */
 #define SEGS    128             /* wall pieces */
 #define STROKES 720             /* the walls' strokes */
@@ -57,6 +59,34 @@ static void add(float u1, float v1, float w1, float u2, float v2, float w2)
 }
 
 /* ------------------------------------------------------------------ walls */
+
+int doomlines_wide;
+uint8_t doomlines_light = 16;
+
+/* A wall's light at a distance: evenly less for each doubling, at FAR a third, which is a dim one's */
+static uint8_t light(float z)
+{
+    const float x = 16.0f - 10.7f * log2f(maxf(z, FULL) / FULL) / log2f(FAR / FULL);
+
+    return (uint8_t)(maxf(x, 5.3f) + 0.5f);
+}
+
+static boolean has_keys(void)
+{
+    const player_t *p = &players[displayplayer];
+
+    for (int i = 0; i < NUMCARDS; i++) if (p->cards[i]) return true;
+    return false;
+}
+/* The picture's upper and lower edge in a column */
+static void edges(float u, float *hi, float *lo)
+{
+    const float r = doomlines_wide ? DOOMLINES_HIGH / RADIUS : sqrtf(maxf(0.0f, 1.0f - u * u));
+
+    *hi = r;
+    *lo = maxf(BOTTOM, -r);
+    if (doomlines_wide && (u > 0.70f || u < (has_keys() ? -0.48f : -0.67f))) *lo = -0.665f;     /* over the status */
+}
 
 /* A visible wall piece: where it lies on the screen, the heights on both its sides */
 typedef struct {
@@ -448,6 +478,24 @@ static boolean flip;
 static int part, c1, c2;
 static float open_hi[COLS], open_lo[COLS], fill_hi[COLS], fill_lo[COLS];
 
+/* To the picture; on a scope cut at its upper and lower edge, which a steep line may pass between two columns (the round
+   screen's is cut by the clock's own list) */
+static void line(int kind, float ua, float va, float ub, float vb)
+{
+    const float e = DOOMLINES_HIGH / RADIUS;
+
+    if (doomlines_wide && maxf(fabsf(va), fabsf(vb)) > e) {
+        const float k = vb != va ? (ub - ua) / (vb - va) : 0.0f, a = maxf(-e, minf(e, va)), b = maxf(-e, minf(e, vb));
+
+        if (a == b) return;
+        ub = ua + (b - va) * k;
+        ua += (a - va) * k;
+        va = a;
+        vb = b;
+    }
+    doomlines_put(DOOMLINES_LINE, 0xff, kind, RADIUS * ua, RADIUS * va, RADIUS * ub, RADIUS * vb);
+}
+
 /* A stroke of depth w1 to w2 without what the sprites so far hide of it; own: a part of the present sprite */
 static void draw(float ua, float va, float w1, float ub, float vb, float w2, int kind, boolean own)
 {
@@ -462,7 +510,7 @@ static void draw(float ua, float va, float w1, float ub, float vb, float w2, int
     for (int i = 0; i < n_things; i++)                          /* those that can hide any of it */
         if (things[i].w > farthest * 1.0001f && things[i].c1 <= b && things[i].c2 >= a) front[n_front++] = (uint8_t)i;
     if (!n_front && !own && a >= 0 && b < COLS) {
-        doomlines_put(DOOMLINES_LINE, 0xff, kind, RADIUS * ua, RADIUS * va, RADIUS * ub, RADIUS * vb);
+        line(kind, ua, va, ub, vb);
         return;
     }
     const int n = 1 + (int)(len / 0.006f);
@@ -486,7 +534,7 @@ static void draw(float ua, float va, float w1, float ub, float vb, float w2, int
         if (!open && from >= 0) {
             const float p = (float)from * step, q = (float)i * step;
 
-            if ((q - p) * len * RADIUS > least) doomlines_put(DOOMLINES_LINE, 0xff, kind, RADIUS * (ua + x * p), RADIUS * (va + y * p), RADIUS * (ua + x * q), RADIUS * (va + y * q));
+            if ((q - p) * len * RADIUS > least) line(kind, ua + x * p, va + y * p, ua + x * q, va + y * q);
             from = -1;
         }
     }
@@ -504,10 +552,7 @@ static boolean behind(const vissprite_t *s, const wall_t *a, float scale)
 static void window(const vissprite_t *s)
 {
     for (int c = c1; c <= c2; c++) {
-        const float u = col_u(c), r = sqrtf(maxf(0.0f, 1.0f - u * u));
-
-        open_hi[c] = r;
-        open_lo[c] = maxf(BOTTOM, -r);
+        edges(col_u(c), &open_hi[c], &open_lo[c]);
     }
     if (!s) return;
     const float gz = f(s->gz), gzt = f(s->gzt), scale = f(s->scale);
@@ -698,7 +743,7 @@ static int n_out, max_out;
 void doomlines_put(int kind, int mask, int part, float a, float b, float c, float d)
 {
     wanted++;
-    if (n_out < max_out) out[n_out++] = (doomlines_shape_t){ (uint8_t)kind, (uint8_t)mask, (uint8_t)part, { a, b, c, d } };
+    if (n_out < max_out) out[n_out++] = (doomlines_shape_t){ (uint8_t)kind, (uint8_t)mask, (uint8_t)part, doomlines_light, { a, b, c, d } };
 }
 #endif
 
@@ -750,26 +795,34 @@ static void number(int n, float x, float y, float h, int part)
                 doomlines_put(DOOMLINES_LINE, 0xff, part, x + at[i][0] * h * 0.5f, y + at[i][1] * h * 0.5f, x + at[i][2] * h * 0.5f, y + at[i][3] * h * 0.5f);
 }
 
-/* Below Doom's picture: health behind a cross, ammunition behind a cartridge; a ring round it all when hit */
+/* Below Doom's picture: health behind a cross, ammunition behind a cartridge; a ring round it all when hit. On a scope in
+   the lower corners, the keys beside the health */
 static void status(void)
 {
     const player_t *p = &players[displayplayer];
     const ammotype_t a = weaponinfo[p->readyweapon].ammo;
-    const float y = -1.13f, h = 0.09f;
+    const float y = doomlines_wide ? -0.99f : -1.13f, h = 0.09f, left = doomlines_wide ? -1.22f : -0.46f, right = doomlines_wide ? 0.98f : 0.164f;
 
-    doomlines_put(DOOMLINES_LINE, 0xff, DOOMLINES_OWN, -0.46f, y + h / 2, -0.38f, y + h / 2);
-    doomlines_put(DOOMLINES_LINE, 0xff, DOOMLINES_OWN, -0.42f, y + h / 2 - 0.04f, -0.42f, y + h / 2 + 0.04f);
-    number(p->health, -0.34f, y, h, DOOMLINES_OWN);
+    doomlines_put(DOOMLINES_LINE, 0xff, DOOMLINES_OWN, left, y + h / 2, left + 0.08f, y + h / 2);
+    doomlines_put(DOOMLINES_LINE, 0xff, DOOMLINES_OWN, left + 0.04f, y + h / 2 - 0.04f, left + 0.04f, y + h / 2 + 0.04f);
+    number(p->health, left + 0.12f, y, h, DOOMLINES_OWN);
     if (a != am_noammo) {
-        doomlines_put(DOOMLINES_ELLIPSE, 0xff, DOOMLINES_OWN, 0.18f, y + h / 2, 0.016f, 0.045f);
-        number(p->ammo[a], 0.23f, y, h, DOOMLINES_OWN);
+        doomlines_put(DOOMLINES_ELLIPSE, 0xff, DOOMLINES_OWN, right + 0.016f, y + h / 2, 0.016f, 0.045f);
+        number(p->ammo[a], right + 0.066f, y, h, DOOMLINES_OWN);
     }
     char keys[4] = "";                                          /* the keys one has, in the middle */
     int n = 0;
     for (int i = 0; i < 3; i++) if (p->cards[i] || p->cards[i + 3]) keys[n++] = "BYR"[i];
     keys[n] = 0;
-    doomlines_text(keys, 0.02f - doomlines_text_width(keys, 0.075f) / 2.0f, y, 0.075f, DOOMLINES_OWN);
-    if (p->damagecount > 0) doomlines_put(DOOMLINES_ELLIPSE, 0xff, DOOMLINES_OWN, 0.0f, 0.0f, 1.28f, 1.28f);
+    doomlines_text(keys, doomlines_wide ? left + 0.36f : 0.02f - doomlines_text_width(keys, 0.075f) / 2.0f, y, 0.075f, DOOMLINES_OWN);
+    if (p->damagecount > 0 && doomlines_wide) {
+        const float x = RADIUS - 0.02f, e = DOOMLINES_HIGH - 0.02f;
+
+        doomlines_put(DOOMLINES_LINE, 0xff, DOOMLINES_OWN, -x, -e, x, -e);
+        doomlines_put(DOOMLINES_LINE, 0xff, DOOMLINES_OWN, x, -e, x, e);
+        doomlines_put(DOOMLINES_LINE, 0xff, DOOMLINES_OWN, x, e, -x, e);
+        doomlines_put(DOOMLINES_LINE, 0xff, DOOMLINES_OWN, -x, e, -x, -e);
+    } else if (p->damagecount > 0) doomlines_put(DOOMLINES_ELLIPSE, 0xff, DOOMLINES_OWN, 0.0f, 0.0f, 1.28f, 1.28f);
 }
 
 int doomlines_wanted(void) { return wanted; }
@@ -788,10 +841,7 @@ int doomlines_shapes(doomlines_shape_t *o, int max)
     n_strokes = n_walls = n_things = n_posts = n_covers = 0;
     vx = f(viewx); vy = f(viewy); vz = f(viewz); vc = f(viewcos); vs = f(viewsin);
     for (int c = 0; c < COLS; c++) {
-        const float u = col_u(c), r = sqrtf(1.0f - u * u);
-
-        wtop[c] = r;
-        wbot[c] = maxf(BOTTOM, -r);
+        edges(col_u(c), &wtop[c], &wbot[c]);
     }
     doomlines_links(&first, &link);
     for (const drawseg_t *d = drawsegs; d < ds_p; d++) wall(d);
@@ -802,8 +852,12 @@ int doomlines_shapes(doomlines_shape_t *o, int max)
     for (int i = 0; i < n_strokes; i++) {       /* the walls: last, as they are the first to go if it gets too much */
         const stroke_t *s = &strokes[i];
 
-        if (s->w1 >= 0.0f) draw(s->u1, s->v1, s->w1, s->u2, s->v2, s->w2, 2.0f / (s->w1 + s->w2) > FAR ? DOOMLINES_DIM : DOOMLINES_WALLS, false);
+        if (s->w1 < 0.0f) continue;
+        const float z = 2.0f / (s->w1 + s->w2);
+        doomlines_light = light(z);
+        draw(s->u1, s->v1, s->w1, s->u2, s->v2, s->w2, z > FAR ? DOOMLINES_DIM : DOOMLINES_WALLS, false);
     }
+    doomlines_light = 16;
     const int now[5] = { n_strokes, n_walls, n_posts, n_covers, n_things };
     for (int i = 0; i < 5; i++) if (now[i] > doomlines_most[i]) doomlines_most[i] = now[i];
     return n_out;

@@ -208,7 +208,7 @@ static int menu(void)
         drawing(logo, COUNT_OF(logo), 161.5f, 6.0f, 0.0f, 0.98f, 0.0050f, 0, DOOMLINES_THINGS);
         y = 0.12f;
     } else {
-        y = pitch * (float)(m->numitems - 1) / 2.0f - 0.12f;
+        y = pitch * (float)(m->numitems - 1) / 2.0f - (doomlines_wide ? 0.20f : 0.12f);
         centred(title, y + 0.36f, 0.13f);
     }
     for (int i = 0; i < m->numitems; i++, y -= pitch) {
@@ -246,13 +246,14 @@ static void intermission(void)
     const int got[] = { p->skills, p->sitems, p->ssecret }, all[] = { wminfo.maxkills, wminfo.maxitems, wminfo.maxsecret };
     char s[48];
     float y = 0.36f;
+    const float side = doomlines_wide ? 0.95f : 0.72f;
 
     centred(level_name(wminfo.last), 0.80f, 0.13f);
     centred("FINISHED", 0.62f, 0.075f);
     for (int i = 0; i < 3; i++, y -= 0.20f) {
-        doomlines_text(what[i], -0.72f, y, 0.095f, DOOMLINES_THINGS);
+        doomlines_text(what[i], -side, y, 0.095f, DOOMLINES_THINGS);
         snprintf(s, sizeof s, "%d/%d", got[i], all[i]);
-        doomlines_text(s, 0.72f - doomlines_text_width(s, 0.095f), y, 0.095f, DOOMLINES_OWN);
+        doomlines_text(s, side - doomlines_text_width(s, 0.095f), y, 0.095f, DOOMLINES_OWN);
     }
     const int t = p->stime / TICRATE, par = wminfo.partime / TICRATE;
     snprintf(s, sizeof s, "TIME %d:%02d   PAR %d:%02d", t / 60, t % 60, par / 60, par % 60);
@@ -296,8 +297,11 @@ static void help(void)
 
 static void title(void)
 {
-    drawing(marine, COUNT_OF(marine), 161.5f, 6.0f, 0.0f, 0.74f, 0.0083f, 0, DOOMLINES_THINGS);
-    drawing(logo, COUNT_OF(logo), 161.5f, 6.0f, 0.0f, 0.74f, 0.0083f, 1, DOOMLINES_WALLS);
+    /* (on a scope as large as it gets, down to its lower edge) */
+    const float x0 = doomlines_wide ? 176.0f : 161.5f, y = doomlines_wide ? 0.93f : 0.74f, size = doomlines_wide ? 0.0090f : 0.0083f;
+
+    drawing(marine, COUNT_OF(marine), x0, 6.0f, 0.0f, y, size, 0, DOOMLINES_THINGS);
+    drawing(logo, COUNT_OF(logo), x0, 6.0f, 0.0f, y, size, 1, DOOMLINES_WALLS);
 }
 
 int doomlines_frame(doomlines_shape_t *out, int max)

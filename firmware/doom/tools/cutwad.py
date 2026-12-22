@@ -3,10 +3,10 @@
 Every lump keeps its number and name, but what the strokes never need loses its data: the floors' pictures, full-screen
 pictures, the walls' pictures except those of switches, sampled sounds, music. The directory is laid out as Doom's own
 lumpinfo_t on the Pico (28 bytes, names, position, size), with a hash table, so neither takes RAM.
-Without the last arguments (sounds: with the sampled sounds): for the lean engine on the Mac, which traces the sprites and switches (tools/pack.c). With
+Without the last arguments (sounds: with the sampled sounds and the music): for the lean engine on the Mac, which traces the sprites and switches (tools/pack.c). With
 them, for the flash at address: tools/pack.c's sprites and switches as polylines instead of pictures, the levels' fixed
-parts as the engine has them in memory (engine/lite.h, lite_level_t), pointing into lite_pool at pool; and the sampled
-sounds."""
+parts as the engine has them in memory (engine/lite.h, lite_level_t), pointing into lite_pool at pool; the sampled
+sounds, and the songs, slimmer."""
 import struct
 import sys
 
@@ -42,6 +42,46 @@ for i in range(struct.unpack_from("<i", t1)[0]):
         for k in range(struct.unpack_from("<h", t1, o + 20)[0]):
             keep.add(pnames[struct.unpack_from("<h", t1, o + 22 + 10 * k + 4)[0]])
 
+
+
+def slim(b):
+    """A song without what engine/lite_music.c doesn't hear (the place, reverb ...), its volume in steps of 4: E1M8 has
+    15,000 of them"""
+    out, p, wait, last, at_last = bytearray(), struct.unpack_from("<H", b, 6)[0], 0, {}, None
+    head = b[:6] + struct.pack("<H", 16) + b[8:16]
+
+    def flush():            # the ticks since the last event kept, behind it
+        nonlocal wait
+        if not wait: return
+        if at_last is None: out.extend(b"\x30\x00")           # none yet: a system event without effect
+        out[at_last or 0] |= 128
+        v = [wait & 127]
+        while wait := wait >> 7: v.append(wait & 127 | 128)
+        out.extend(reversed(v))
+        wait = 0
+    while True:
+        e, a = b[p], p + 1
+        kind, ch = e >> 4 & 7, e & 15
+        size = {0: 1, 1: 2 if b[a:a + 1] >= b"\x80" else 1, 2: 1, 3: 1, 4: 2}.get(kind, 0)
+        body = bytes(b[a:a + size])
+        p = a + size
+        keep = kind in (0, 1, 2, 6) or kind == 3 and body[0] in (10, 11) or kind == 4 and body[0] in (0, 3)
+        if kind == 4 and body[0] == 3:
+            v = body[1] // 4 * 4 if body[1] != 127 else 127
+            keep, last[ch], body = last.get(ch) != v, v, bytes((3, v))
+        if keep:
+            flush()
+            at_last = len(out)
+            out.append(e & 127)
+            out += body
+        if kind == 6: return head + bytes(out)
+        if e & 128:
+            t = 0
+            while True:
+                t = t << 7 | b[p] & 127
+                p += 1
+                if not b[p - 1] & 128: break
+            wait += t
 
 
 def level(m, at):
@@ -113,12 +153,13 @@ for number, (name, b) in enumerate(lumps):
     elif not section and name[:2] == "DS" and not FLASH and not SOUNDS: why = "sampled sounds"
     elif not section and name[:2] == "DP": why = "the PC speaker's sounds"
     elif FLASH and name in ("VERTEXES", "SEGS", "SSECTORS", "NODES"): why = "levels"
-    elif not section and name[:2] == "D_": why = "music"
+    elif not section and name[:2] == "D_" and (not (FLASH or SOUNDS) or name == "D_INTROA"): why = "music"     # (INTROA: for other sound cards)
     elif not section and len(b) > 30000 and struct.unpack_from("<hh", b) == (320, 200): why = "full screens"
     if name in ("F_END", "P_END", "S_END"): section = ""
     if why:
         dropped[why] = dropped.get(why, 0) + len(b)
         b = b""
+    if name[:2] == "D_" and b: b = slim(b)
     if FLASH and ("S", number) in packed: b = packed["S", number]
     out.append((name, b))
 
