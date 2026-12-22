@@ -12,6 +12,7 @@
 #include "settings.h"
 
 #include "doomlines.h"
+#include "usbview.h"
 
 #define BRIGHT 3.0f             /* the strokes' repeats, times the usual; the dim ones 1: as on the Mac (clock.c there) */
 #define LEAST  0.5f
@@ -24,6 +25,7 @@ static const struct scope_dl *last;
 static void begin(void)
 {
     dl = beam_frame_begin();
+    usbview_reuse(dl);
     scope_dl_begin(dl, 0.0f, 0.0f);
     scope_dl_round(dl, doomlines_wide ? 0.0f : SCOPE_TUBE_R);
     if (settings.round) scope_dl_gain(dl, SCOPE_TUBE_GAIN_X, SCOPE_TUBE_GAIN_Y);
@@ -72,6 +74,7 @@ int picture_frame(void)
     if (shown < 0) return -1;       /* nothing of it: the last one stays */
     fit();
     beam_frame_publish(dl);
+    usbview_frame(dl);
     last = dl;
     return strokes;
 }

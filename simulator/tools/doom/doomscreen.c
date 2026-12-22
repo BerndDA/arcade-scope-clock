@@ -29,8 +29,11 @@ static const char *const words[][2] = {
     { "M_MSENS", "MOUSE SENSITIVITY" }, { "M_SVOL", "SOUND VOLUME" }, { "M_SFXVOL", "SFX VOLUME" }, { "M_MUSVOL", "MUSIC VOLUME" },
 };
 
+int doomlines_speaker = -1;
+
 static const char *word(const char *lump)
 {
+    if (doomlines_speaker >= 0 && !strcasecmp(lump, "M_DETAIL")) return "SPEAKER:";
     for (size_t i = 0; i < sizeof words / sizeof words[0]; i++) if (!strcasecmp(words[i][0], lump)) return words[i][1];
     return "";
 }
@@ -228,7 +231,7 @@ static int menu(void)
         if (!files && it->status < 0 && *it->name)              /* not on the Pico: crossed out */
             doomlines_put(DOOMLINES_LINE, 0xff, DOOMLINES_DIM, x - 0.03f, y + h / 2.0f, x + doomlines_text_width(word(it->name), h) + 0.03f, y + h / 2.0f);
         if (m == &OptionsDef && i == 1) doomlines_text(showMessages ? "ON" : "OFF", x + wide - 0.33f, y, h, DOOMLINES_OWN);
-        if (m == &OptionsDef && i == 2) doomlines_text(detailLevel ? "LOW" : "HIGH", x + wide - 0.33f, y, h, DOOMLINES_OWN);
+        if (m == &OptionsDef && i == 2) doomlines_text(doomlines_speaker >= 0 ? doomlines_speaker ? "ON" : "OFF" : detailLevel ? "LOW" : "HIGH", x + wide - 0.33f, y, h, DOOMLINES_OWN);
         if (m == &OptionsDef && i == 4) slider(x, y + 0.06f, 0.9f, screenSize, 8);
         if (m == &OptionsDef && i == 6) slider(x, y + 0.06f, 0.9f, mouseSensitivity, 9);
         if (m == &SoundDef && i == 1) slider(x, y + 0.06f, 0.9f, sfxVolume, 15);

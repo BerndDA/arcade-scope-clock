@@ -9,10 +9,11 @@ make restore   # the clock as it was
 make check     # on the Mac: the lean engine draws what the original draws; every screen once
 make measure   # its times over USB, beside the Mac's checksums (2 min); WIDE=1: with the picture for a scope
 make song      # SONG=E1M1 LENGTH=100: a song as a WAV in build/doom/music (also INTER, INTRO, VICTOR)
+make viewer    # the picture live on the Mac, over USB, in Chrome: the clock's viewer page (no sound)
 make film      # a demo video in build/doom/film: the strokes and sounds above, drawn as on the tube, on the Mac; WIDE=1: as on a scope
 ```
 
-Needs `make get` in [simulator/tools/doom](../../simulator/tools/doom/README.md) (Doom's source and WAD, never in the repo) and the Pico SDK ([../controller/env.sh](../controller/env.sh)). **The backup holds the Wi-Fi password**, so it stays in `build/`. An existing backup is never written over: after changing settings or files on the clock, move the old one away and make a new one. Doom uses the clock's settings (calibration, tube or scope, speaker) and the pad's pairing, above 0x3FC000 in the flash, and leaves the settings as they are.
+Needs `make get` in [simulator/tools/doom](../../simulator/tools/doom/README.md) (Doom's source and WAD, never in the repo) and the Pico SDK ([../controller/env.sh](../controller/env.sh)). **The backup holds the Wi-Fi password**, so it stays in `build/`. An existing backup is never written over: after changing settings or files on the clock, move the old one away and make a new one. Doom uses the clock's settings (calibration, tube or scope, speaker) and the pad's pairing, above 0x3FC000 in the flash, and changes only one of the settings: SPEAKER, in Doom's options.
 
 | Button | In the game | In a menu |
 | --- | --- | --- |
@@ -30,6 +31,7 @@ Not there: loading and saving (no files); Nightmare (it writes to the monsters' 
 | --- | --- |
 | [src/main.c](src/main.c) | The firmware: main loop, sound to the SID's bus, console |
 | [src/picture.c](src/picture.c), [src/keys.c](src/keys.c) | Strokes to the clock's display lists; the pad as Doom's keys |
+| [src/usbview.c](src/usbview.c) | The picture over USB, while Doom waits for its next tic |
 | [src/measure.c](src/measure.c) | What it measures |
 | [engine.txt](engine.txt) | The files taken from doomgeneric, unchanged; a few of their functions are renamed in the build and so dropped |
 | [engine/lite_render.c](engine/lite_render.c) | The renderer without pixels: what is visible, nothing painted |
@@ -44,7 +46,7 @@ Not there: loading and saving (no files); Nightmare (it writes to the monsters' 
 | [tools/film.js](tools/film.js), [test/film_host.c](test/film_host.c) | The demo video: its script (keys, stretches of the game's demos), the phosphor |
 | [tools/measure.py](tools/measure.py), [test/](test) | The numbers over USB beside the Mac's; the checks on the Mac |
 
-The beam, the pad, the settings and the SID's bus are the clock's own files, from [../controller/src](../controller/src). The console, by `python3 tools/say.py SECONDS TEXT ...`: `s` statistics, `l3` level 3, `kE` a key (E Esc, N Enter, U D L R arrows, T map, F fire, S use), `x` the level's end, `v` the episode's, `p` the picture as text (`python3 tools/say.py 2 p | node tools/shot.js out.png`), `m` measure. After a crash it starts again by itself, and `s` says where it was.
+The beam, the pad, the settings and the SID's bus are the clock's own files, from [../controller/src](../controller/src). The console, by `python3 tools/say.py SECONDS TEXT ...`: `s` statistics, `l3` level 3, `d3` the game's demo 3, `kE` a key (E Esc, N Enter, U D L R arrows, T map, F fire, S use), `x` the level's end, `v` the episode's, `p` the picture as text (`python3 tools/say.py 2 p | node tools/shot.js out.png`), `m` measure. After a crash it starts again by itself, and `s` says where it was.
 
 GPL-2.0-or-later, as Doom: these files are built into it, or come from it.
 
@@ -66,4 +68,6 @@ A frame has at most 850 orbits (892 fit): fuller ones are drawn a little darker.
 
 **Music:** mixed into the samples for the DAC, because the SIDKick's SID is off in that mode. An interrupt below all others mixes every 5 ms, 15 ms ahead, so a slow frame or a level's loading leaves no hole. Mixing takes 7 to 9 % of the time. `cutwad.py` thins the songs from 245 to 201 KB: E1M8 alone has 15,000 volume steps.
 
-**Memory:** 521 of the 524 KB. The two large parts are the level's walls, sides and sectors (146 KB, for E1M6) and Doom's zone (148 KB, of which E1M6 uses 105). `cutwad.py` writes the walls' address into the flash's data, so the WAD belongs to one build: `make flash` always makes both, and Doom refuses another's.
+**The picture over USB** goes out in the format of the clock's viewer, in small pieces straight from the display list, as there is no RAM for a copy: 35 frames a second; in the fullest fights (over 600 shapes) one is left out now and then.
+
+**Memory:** 522 of the 524 KB. The two large parts are the level's walls, sides and sectors (146 KB, for E1M6) and Doom's zone (148 KB, of which E1M6 uses 105). `cutwad.py` writes the walls' address into the flash's data, so the WAD belongs to one build: `make flash` always makes both, and Doom refuses another's.

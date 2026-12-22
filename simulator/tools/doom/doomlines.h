@@ -11,6 +11,8 @@
 /* 0: for the round screen. 1: for a scope's, 10 x 8 cm: 1.3 to the sides, 1.04 up and down, nothing cut off */
 extern int doomlines_wide;
 #define DOOMLINES_HIGH 1.04f
+/* -1; on the Pico the speaker, 0 off or 1 on: in the options instead of the graphic detail */
+extern int doomlines_speaker;
 
 /* The same layout as VICE's scopegame_shape_t and gtacity_shape_t, so the tools read them alike */
 enum { DOOMLINES_LINE = 0, DOOMLINES_ELLIPSE = 1 };

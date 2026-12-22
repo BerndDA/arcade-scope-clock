@@ -7,6 +7,7 @@
 #                  kept: move it away for a new one
 #   make flash     Doom instead of the clock's firmware and files (needs the backup)
 #   make measure   its numbers over USB, beside the Mac's checksums; WIDE=1: with the picture for a scope
+#   make viewer    the picture live over USB, in Chrome (../controller's viewer page); Ctrl+C stops it
 #   make film      a film of it (build/doom/film/doom.mp4), rendered on the Mac; WIDE=1: as on a scope
 #   make song SONG=E1M1 LENGTH=100   a song as a WAV (build/doom/music), as the Pico plays it
 #   make restore   the clock as it was, from the backup
@@ -48,6 +49,9 @@ flash: wad
 restore:
 	@[ -f $(BACKUP) ] || { echo "no $(BACKUP)"; exit 1; }
 	$(PICO) picotool load $(BACKUP) -t bin -o 0x10000000 -v -F && picotool reboot
+
+viewer:
+	$(MAKE) -C ../controller viewer
 
 measure: $(H)/measure_host $(CUT)
 	python3 tools/measure.py $(H)/measure_host $(CUT) $(if $(WIDE),wide)
@@ -123,4 +127,4 @@ check1 check2 check3: check%:
 	@cd $(H)/demo$* && LITE_WAD=$(CUT) ../lite_host lean all -- -iwad doom1.wad -playdemo demo$* > lean.log
 	@printf 'demo $*: '; python3 test/compare.py $(H)/demo$*/original $(H)/demo$*/lean
 
-.PHONY: film song songs screens screens_wide demos_wide build wad backup flash restore measure check check1 check2 check3
+.PHONY: viewer film song songs screens screens_wide demos_wide build wad backup flash restore measure check check1 check2 check3

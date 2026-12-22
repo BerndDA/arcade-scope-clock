@@ -34,7 +34,7 @@ add_custom_command(OUTPUT ${ANGLES} COMMAND python3 ${CMAKE_CURRENT_LIST_DIR}/to
 set(SIM ${CMAKE_CURRENT_LIST_DIR}/../../simulator/tools/doom)
 set(CLOCK ${CMAKE_CURRENT_LIST_DIR}/../controller/src)
 set(COMMON ${CMAKE_CURRENT_LIST_DIR}/../common)
-set(OURS src/main.c src/measure.c src/picture.c src/keys.c ${LITE} ${SIM}/doomlines.c ${SIM}/doomscreen.c ${SIM}/doomtext.c)
+set(OURS src/main.c src/measure.c src/picture.c src/keys.c src/usbview.c ${LITE} ${SIM}/doomlines.c ${SIM}/doomscreen.c ${SIM}/doomtext.c)
 set(CLOCKS ${CLOCK}/output/beam.c ${CLOCK}/output/stream.c ${CLOCK}/output/vfill.c ${CLOCK}/output/calib.c ${CLOCK}/output/spirals.c
     ${CLOCK}/system/settings.c ${CLOCK}/system/pad.c ${CLOCK}/sound/sid_bus.c)
 list(REMOVE_ITEM NAMES ${DOOM}/am_map.c)     # doommap.c includes it
@@ -47,7 +47,7 @@ target_include_directories(scope_doom SYSTEM PRIVATE ${DOOM})
 # about 900 orbits. No video, no picture on the pad: their buffers small
 target_compile_definitions(scope_doom PRIVATE NORMALUNIX _DEFAULT_SOURCE WAD_OFFSET=${WAD_OFFSET} ZONE_KB=${ZONE_KB} STACK_KB=6 LITE_POOL=146048
     PICO_USE_STACK_GUARDS=0 USBD_PRODUCT="Arcade Scope Doom" DOOMLINES_DIRECT
-    SCOPE_DL_MAX=1100 VIDEO_CHUNK=4 PIC_SHAPES=1 QSIZE=512)
+    SCOPE_DL_MAX=1100 VIDEO_CHUNK=4 PIC_SHAPES=1 QSIZE=512 CFG_TUD_CDC_TX_BUFSIZE=1024)
 # The clock's hardware, as it is built: see ../controller/CMakeLists.txt
 set(TUBE "DG7-74A" CACHE STRING "The tube: DG7-74A or DG7-32")
 if(TUBE STREQUAL "DG7-74A")

@@ -30,6 +30,7 @@
 #include "lite.h"
 #include "measure.h"
 #include "picture.h"
+#include "usbview.h"
 
 const uint8_t *lite_wad = (const uint8_t *)(XIP_BASE + WAD_OFFSET);
 extern boolean singletics;
@@ -103,7 +104,7 @@ void DG_SleepMs(uint32_t ms)
 {
     const uint32_t a = time_us_32();
 
-    sleep_ms(ms);
+    usbview_idle(ms * 1000);
     slept += time_us_32() - a;
 }
 /* The time since the last call without the sleep in it */
@@ -127,6 +128,16 @@ int measure_strokes(int *orbits)
     return n < 0 ? 0 : n;
 }
 
+/* The SID board's speaker, in the options instead of the graphic detail: the clock's own setting, kept */
+static void speaker(int choice)
+{
+    (void)choice;
+    settings.speaker_off = !settings.speaker_off;
+    doomlines_speaker = !settings.speaker_off;
+    sid_bus_speaker(!settings.speaker_off);
+    settings_save();
+}
+
 /* What we can't do: files; Nightmare, which writes into tables that are in the flash; the view's settings */
 static void menus(void)
 {
@@ -135,7 +146,9 @@ static void menus(void)
 
     MainMenu[2].status = MainMenu[3].status = -1;
     NewGameMenu[4].status = -1;
-    OptionsMenu[2].status = OptionsMenu[3].status = OptionsMenu[5].status = -1;
+    OptionsMenu[3].status = OptionsMenu[5].status = -1;
+    OptionsMenu[2].routine = speaker;
+    doomlines_speaker = !settings.speaker_off;
 }
 
 /* A crash: where, into the watchdog's registers, and start again (as ../controller/src/system/main.c); so does a game
@@ -178,6 +191,9 @@ static void stats(void)
     mix_most = mix_sum = 0;
     mix_since = time_us_32();
     printf("picture for %s, the clock is set to %s\n", doomlines_wide ? "a scope" : "the tube", settings.round ? "TUBE" : "SCOPE");
+    uint32_t sent, skipped, cut;
+    usbview_stats(&sent, &skipped, &cut);
+    printf("viewer: frames sent %u, skipped %u, hurried %u\n", (unsigned)sent, (unsigned)skipped, (unsigned)cut);
     printf("most: strokes %d, wall pieces %d, posts %d, covers %d, things %d\n", doomlines_most[0], doomlines_most[1], doomlines_most[2], doomlines_most[3], doomlines_most[4]);
     memset(&work, 0, sizeof work);
 }
@@ -199,7 +215,8 @@ static void console(void)
     static char before;
     const int c = getchar_timeout_us(0);
 
-    if (c == PICO_ERROR_TIMEOUT) return;
+    if (c == PICO_ERROR_TIMEOUT || usbview_key(c)) return;
+    usbview_idle(0);                            /* no line inside a packet */
     if (before == 'k') {                        /* a key, down and up */
         const unsigned char k = c == 'E' ? KEY_ESCAPE : c == 'N' ? KEY_ENTER : c == 'U' ? KEY_UPARROW : c == 'D' ? KEY_DOWNARROW : c == 'L' ? KEY_LEFTARROW : c == 'R' ? KEY_RIGHTARROW
             : c == 'T' ? KEY_TAB : c == 'F' ? KEY_FIRE : c == 'S' ? KEY_USE : (unsigned char)c;
@@ -210,6 +227,7 @@ static void console(void)
         return;
     }
     if (before == 'l' && c >= '1' && c <= '9') G_DeferedInitNew(sk_hard, 1, c - '0');
+    if (before == 'd' && c >= '1' && c <= '3') { static char name[] = "demo1"; name[4] = (char)c; G_DeferedPlayDemo(name); }
     before = (char)c;
     if (c == 'R' || c == 'W') doomlines_wide = c == 'W';        /* the round picture, a scope's: until the next start */
     if (c == 's') stats();
