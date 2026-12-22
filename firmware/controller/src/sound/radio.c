@@ -3,10 +3,9 @@
  *
  * The network side runs in lwIP's callbacks (the CYW43 driver's background
  * context); the main loop takes the bytes and decodes. Between them a ring
- * of 64 KB: 2.5 s at 192 kbit/s, 4 s at 128. It is the C64 emulator's RAM,
- * idle while the radio plays: SID TUNES and the radio never run together
- * (entering SID TUNES stops the radio, and it loads its tune after a
- * c64_reset() of its own). Received bytes are acknowledged
+ * of 64 KB: 2.5 s at 192 kbit/s, 4 s at 128. It is in the modes' shared RAM
+ * (mode.h), idle while the radio plays: whatever else uses that stops the
+ * radio first. Received bytes are acknowledged
  * to TCP only while the ring has room for a whole window more, so the
  * station sends no faster than the ring empties and nothing is dropped.
  *
@@ -30,10 +29,10 @@
 #include <string.h>
 #include <strings.h>
 
-#include "c64.h"
 #include "digi_play.h"
 #include "lwip/dns.h"
 #include "lwip/tcp.h"
+#include "mode.h"
 #include "pico/cyw43_arch.h"
 #include "pico/stdlib.h"
 #include "pad.h"
@@ -45,7 +44,7 @@
 #define MINIMP3_IMPLEMENTATION
 #include "minimp3.h"
 
-#define RING_SIZE  0x10000   /* the C64's RAM; a power of two: the counters wrap cleanly */
+#define RING_SIZE  0x10000   /* a power of two: the counters wrap cleanly */
 #define PREBUF_S   1          /* seconds of stream before it plays */
 #define RETRY_MS   3000
 #define REDIRECTS  5
@@ -84,7 +83,7 @@ static uint32_t meta_len;
 static char title[128];
 static volatile uint32_t title_seq;
 
-static uint8_t *ring;   /* the C64 emulator's RAM, from c64_reset() */
+static uint8_t ring[RING_SIZE] MODE_VAR(radio);   /* in the modes' shared RAM: only while it plays */
 static volatile uint32_t r_in, r_out;   /* bytes in, bytes out, counting on */
 static uint32_t unacked;                /* received, not yet acknowledged to TCP */
 
@@ -516,7 +515,7 @@ static bool play(int idx, const char *u)
 	if (strcmp(timesync_state(), "CONNECTED")) return false;
 	digi_stop();   /* calls on_digi_stop if the radio played */
 	station = idx;
-	ring = c64_reset();   /* borrowed: SID TUNES isn't on (main.c refuses @radio there) */
+	mode_ram(MODE_RADIO);   /* no mode is on, nor SID TUNES (console.c refuses @radio there) */
 	snprintf(start_url, sizeof start_url, "%s", u);
 	snprintf(url, sizeof url, "%s", u);
 	r_in = r_out = 0;

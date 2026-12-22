@@ -11,6 +11,5 @@
 #include "mode.h"
 
 bool giana_there(void);
-/* The title, with its music; A or B starts the game. As a demo, after the title it plays itself, until A or B. The pad's A or up jumps, B fires. The emulator's RAM is the
-   game's until it is left */
+/* The title, with its music; A or B starts the game. As a demo, after the title it plays itself, until A or B. The pad's A or up jumps, B fires */
 extern const struct mode giana_mode;

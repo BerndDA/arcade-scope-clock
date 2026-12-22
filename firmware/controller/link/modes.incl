@@ -1,20 +1,37 @@
 /* The modes' shared RAM (src/system/mode.h): the variables of parts that never run together, at the same addresses.
    Each part has its initialised variables (their values wait in the flash) and behind them the ones that start as 0;
-   mode_ram() sets both up. A new part: its two sections here, its name in the last line and in mode.c, and its
-   files' variables must not be used by anything outside the mode. */
+   mode_ram() sets both up. What is in a part: whole files' variables, named here, and single ones marked MODE_VAR.
+   A new part: its two sections here, its name in __modes_end and in mode.c, and nothing outside the mode may use its
+   files' variables. Every section needs its address: an empty one would move the next behind the wrong part. */
 
 SECTIONS
 {
     . = ALIGN(8);
     __modes_start = .;
 
+    /* the C64 emulator with its 64 KB: its games, SID TUNES */
+    .mode_c64_data __modes_start : {
+        */c64/c64.c.o(.data .data.*)
+        . = ALIGN(8);
+    } > RAM AT> RAM_STORE
+    .mode_c64 ADDR(.mode_c64_data) + SIZEOF(.mode_c64_data) (NOLOAD) : {
+        */c64/c64.c.o(.bss .bss.* COMMON)
+        *(.bss.mode_c64)
+        . = ALIGN(8);
+    } > RAM
+    __mode_c64_data = ADDR(.mode_c64_data);
+    __mode_c64_load = LOADADDR(.mode_c64_data);
+    __mode_c64_zero = ADDR(.mode_c64);
+    __mode_c64_end = ADDR(.mode_c64) + SIZEOF(.mode_c64);
+
     /* the sprite tracer: BUBBLE BOBBLE, and GAME BOY's Super Mario Land */
-    .mode_sprites_data __modes_start : {
+    .mode_sprites_data __mode_c64_end : {
         */scope/sprite.c.o(.data .data.*)
         . = ALIGN(8);
     } > RAM AT> RAM_STORE
     .mode_sprites ADDR(.mode_sprites_data) + SIZEOF(.mode_sprites_data) (NOLOAD) : {
         */scope/sprite.c.o(.bss .bss.* COMMON)
+        *(.bss.mode_sprites)
         . = ALIGN(8);
     } > RAM
     __mode_sprites_data = ADDR(.mode_sprites_data);
@@ -22,7 +39,24 @@ SECTIONS
     __mode_sprites_zero = ADDR(.mode_sprites);
     __mode_sprites_end = ADDR(.mode_sprites) + SIZEOF(.mode_sprites);
 
-    /* BUBBLE BOBBLE, above the sprite tracer */
+    /* GIANA SISTERS */
+    .mode_giana_data __mode_c64_end : {
+        */giana/giana_game.c.o(.data .data.*)
+        */video/scopegame.c.o(.data .data.*)
+        . = ALIGN(8);
+    } > RAM AT> RAM_STORE
+    .mode_giana ADDR(.mode_giana_data) + SIZEOF(.mode_giana_data) (NOLOAD) : {
+        */giana/giana_game.c.o(.bss .bss.* COMMON)
+        */video/scopegame.c.o(.bss .bss.* COMMON)
+        *(.bss.mode_giana)
+        . = ALIGN(8);
+    } > RAM
+    __mode_giana_data = ADDR(.mode_giana_data);
+    __mode_giana_load = LOADADDR(.mode_giana_data);
+    __mode_giana_zero = ADDR(.mode_giana);
+    __mode_giana_end = ADDR(.mode_giana) + SIZEOF(.mode_giana);
+
+    /* BUBBLE BOBBLE */
     .mode_bubble_data __mode_sprites_end : {
         */bubble/bubble_game.c.o(.data .data.*)
         */bubble/ember.c.o(.data .data.*)
@@ -31,6 +65,7 @@ SECTIONS
     .mode_bubble ADDR(.mode_bubble_data) + SIZEOF(.mode_bubble_data) (NOLOAD) : {
         */bubble/bubble_game.c.o(.bss .bss.* COMMON)
         */bubble/ember.c.o(.bss .bss.* COMMON)
+        *(.bss.mode_bubble)
         . = ALIGN(8);
     } > RAM
     __mode_bubble_data = ADDR(.mode_bubble_data);
@@ -38,29 +73,14 @@ SECTIONS
     __mode_bubble_zero = ADDR(.mode_bubble);
     __mode_bubble_end = ADDR(.mode_bubble) + SIZEOF(.mode_bubble);
 
-    /* GIANA SISTERS */
-    .mode_giana_data __modes_start : {
-        */giana/giana_game.c.o(.data .data.*)
-        */video/scopegame.c.o(.data .data.*)
-        . = ALIGN(8);
-    } > RAM AT> RAM_STORE
-    .mode_giana ADDR(.mode_giana_data) + SIZEOF(.mode_giana_data) (NOLOAD) : {
-        */giana/giana_game.c.o(.bss .bss.* COMMON)
-        */video/scopegame.c.o(.bss .bss.* COMMON)
-        . = ALIGN(8);
-    } > RAM
-    __mode_giana_data = ADDR(.mode_giana_data);
-    __mode_giana_load = LOADADDR(.mode_giana_data);
-    __mode_giana_zero = ADDR(.mode_giana);
-    __mode_giana_end = ADDR(.mode_giana) + SIZEOF(.mode_giana);
-
     /* FROGGER */
-    .mode_frogger_data __modes_start : {
+    .mode_frogger_data __mode_c64_end : {
         */frogger/frogger_game.c.o(.data .data.*)
         . = ALIGN(8);
     } > RAM AT> RAM_STORE
     .mode_frogger ADDR(.mode_frogger_data) + SIZEOF(.mode_frogger_data) (NOLOAD) : {
         */frogger/frogger_game.c.o(.bss .bss.* COMMON)
+        *(.bss.mode_frogger)
         . = ALIGN(8);
     } > RAM
     __mode_frogger_data = ADDR(.mode_frogger_data);
@@ -69,12 +89,13 @@ SECTIONS
     __mode_frogger_end = ADDR(.mode_frogger) + SIZEOF(.mode_frogger);
 
     /* BOULDER DASH */
-    .mode_boulder_data __modes_start : {
+    .mode_boulder_data __mode_c64_end : {
         */boulder/boulder_game.c.o(.data .data.*)
         . = ALIGN(8);
     } > RAM AT> RAM_STORE
     .mode_boulder ADDR(.mode_boulder_data) + SIZEOF(.mode_boulder_data) (NOLOAD) : {
         */boulder/boulder_game.c.o(.bss .bss.* COMMON)
+        *(.bss.mode_boulder)
         . = ALIGN(8);
     } > RAM
     __mode_boulder_data = ADDR(.mode_boulder_data);
@@ -82,8 +103,97 @@ SECTIONS
     __mode_boulder_zero = ADDR(.mode_boulder);
     __mode_boulder_end = ADDR(.mode_boulder) + SIZEOF(.mode_boulder);
 
-    __modes_end = MAX(MAX(MAX(MAX(__mode_sprites_end, __mode_bubble_end), __mode_giana_end), __mode_frogger_end), __mode_boulder_end);
+    /* VECTREX, also its code that runs from RAM */
+    .mode_vectrex_data __modes_start : {
+        *(.time_critical.vectrex*)
+        . = ALIGN(4);
+        */vectrex/vectrex.c.o(.data .data.*)
+        */vectrex/e6809.c.o(.data .data.*)
+        . = ALIGN(8);
+    } > RAM AT> RAM_STORE
+    .mode_vectrex ADDR(.mode_vectrex_data) + SIZEOF(.mode_vectrex_data) (NOLOAD) : {
+        */vectrex/vectrex.c.o(.bss .bss.* COMMON)
+        */vectrex/e6809.c.o(.bss .bss.* COMMON)
+        *(.bss.mode_vectrex)
+        . = ALIGN(8);
+    } > RAM
+    __mode_vectrex_data = ADDR(.mode_vectrex_data);
+    __mode_vectrex_load = LOADADDR(.mode_vectrex_data);
+    __mode_vectrex_zero = ADDR(.mode_vectrex);
+    __mode_vectrex_end = ADDR(.mode_vectrex) + SIZEOF(.mode_vectrex);
+
+    /* GAME BOY, below the sprite tracer */
+    .mode_gameboy_data __modes_start : {
+        */gameboy/gameboy.c.o(.data .data.*)
+        */marioland/marioland.c.o(.data .data.*)
+        . = ALIGN(8);
+    } > RAM AT> RAM_STORE
+    .mode_gameboy ADDR(.mode_gameboy_data) + SIZEOF(.mode_gameboy_data) (NOLOAD) : {
+        */gameboy/gameboy.c.o(.bss .bss.* COMMON)
+        */marioland/marioland.c.o(.bss .bss.* COMMON)
+        *(.bss.mode_gameboy)
+        . = ALIGN(8);
+    } > RAM
+    __mode_gameboy_data = ADDR(.mode_gameboy_data);
+    __mode_gameboy_load = LOADADDR(.mode_gameboy_data);
+    __mode_gameboy_zero = ADDR(.mode_gameboy);
+    __mode_gameboy_end = ADDR(.mode_gameboy) + SIZEOF(.mode_gameboy);
+
+    /* VIDEO; its frames take the rest of the area */
+    .mode_video_data __modes_start : {
+        . = ALIGN(8);
+    } > RAM AT> RAM_STORE
+    .mode_video ADDR(.mode_video_data) + SIZEOF(.mode_video_data) (NOLOAD) : {
+        *(.bss.mode_video)
+        . = ALIGN(8);
+    } > RAM
+    __mode_video_data = ADDR(.mode_video_data);
+    __mode_video_load = LOADADDR(.mode_video_data);
+    __mode_video_zero = ADDR(.mode_video);
+    __mode_video_end = ADDR(.mode_video) + SIZEOF(.mode_video);
+
+    /* the radio's stream */
+    .mode_radio_data __modes_start : {
+        . = ALIGN(8);
+    } > RAM AT> RAM_STORE
+    .mode_radio ADDR(.mode_radio_data) + SIZEOF(.mode_radio_data) (NOLOAD) : {
+        *(.bss.mode_radio)
+        . = ALIGN(8);
+    } > RAM
+    __mode_radio_data = ADDR(.mode_radio_data);
+    __mode_radio_load = LOADADDR(.mode_radio_data);
+    __mode_radio_zero = ADDR(.mode_radio);
+    __mode_radio_end = ADDR(.mode_radio) + SIZEOF(.mode_radio);
+
+    /* VICE's SID writes */
+    .mode_vice_data __modes_start : {
+        . = ALIGN(8);
+    } > RAM AT> RAM_STORE
+    .mode_vice ADDR(.mode_vice_data) + SIZEOF(.mode_vice_data) (NOLOAD) : {
+        *(.bss.mode_vice)
+        . = ALIGN(8);
+    } > RAM
+    __mode_vice_data = ADDR(.mode_vice_data);
+    __mode_vice_load = LOADADDR(.mode_vice_data);
+    __mode_vice_zero = ADDR(.mode_vice);
+    __mode_vice_end = ADDR(.mode_vice) + SIZEOF(.mode_vice);
+
+    /* an upload to the flash */
+    .mode_store_data __modes_start : {
+        . = ALIGN(8);
+    } > RAM AT> RAM_STORE
+    .mode_store ADDR(.mode_store_data) + SIZEOF(.mode_store_data) (NOLOAD) : {
+        *(.bss.mode_store)
+        . = ALIGN(8);
+    } > RAM
+    __mode_store_data = ADDR(.mode_store_data);
+    __mode_store_load = LOADADDR(.mode_store_data);
+    __mode_store_zero = ADDR(.mode_store);
+    __mode_store_end = ADDR(.mode_store) + SIZEOF(.mode_store);
+
+    __modes_end = MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(__mode_c64_end, __mode_sprites_end), __mode_giana_end), __mode_bubble_end), __mode_frogger_end), __mode_boulder_end), __mode_vectrex_end), __mode_gameboy_end), __mode_video_end), __mode_radio_end), __mode_vice_end), __mode_store_end);
     .modes_end __modes_end (NOLOAD) : {
         . = . + 8;   /* not empty: only a section with something in it moves the linker on, past all the parts */
     } > RAM
+    ASSERT(__mode_gameboy_end <= __mode_sprites_data, "GAME BOY's part reaches into the sprite tracer's")
 }

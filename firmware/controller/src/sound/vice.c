@@ -5,6 +5,7 @@
 
 #include "c64.h"
 #include "hardware/sync.h"
+#include "mode.h"
 #include "pico/stdio/driver.h"
 #include "pico/stdio_usb.h"
 #include "pico/stdlib.h"
@@ -16,6 +17,7 @@
 #define QUEUE     4096    /* 93 ms of 44.1 kHz digis, 32 KB; when it is full USB holds VICE back */
 #define REPORT_US 5000000
 
+static struct vl_write writes[QUEUE] MODE_VAR(vice);
 static void (*on_take)(void), (*on_give)(void);
 static bool active, armed;
 static bool stale;   /* a session is over, but its sender may go on: no keys until the port closes */
@@ -40,8 +42,8 @@ static void begin(void)
 	uint32_t now;
 
 	on_take();
-	uintptr_t mem = ((uintptr_t)c64_reset() + 7) & ~(uintptr_t)7;
-	vl_init(&ops, C64_OUT_CLOCK_HZ, LEAD_US, (struct vl_write *)mem, QUEUE);
+	mode_ram(MODE_VICE);   /* (on_take has ended whatever used it) */
+	vl_init(&ops, C64_OUT_CLOCK_HZ, LEAD_US, writes, QUEUE);
 	sid_bus_get_stats(&bus, true);
 	now = time_us_32();
 	polled = report_t = now;

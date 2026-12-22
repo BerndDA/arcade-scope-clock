@@ -4,11 +4,11 @@
 #include <stdio.h>
 
 #include "app.h"
-#include "c64.h"
 #include "digi_play.h"
 #include "game.h"
 #include "hardware/flash.h"
 #include "hardware/watchdog.h"
+#include "mode.h"
 #include "pico/btstack_flash_bank.h"
 #include "pico/flash.h"
 #include "pico/stdio/driver.h"
@@ -21,7 +21,8 @@
 #define QUIET_US 5000000     /* the Mac is gone */
 
 _Static_assert(STORE_OFFSET + STORE_SIZE == PICO_FLASH_BANK_STORAGE_OFFSET - FLASH_SECTOR_SIZE, "up to the settings' sector (settings.c)");
-_Static_assert(sizeof(struct store_link_work) <= 0x10000, "in the C64's RAM");
+
+static struct store_link_work work MODE_VAR(store);   /* in the modes' shared RAM: at the start and for an upload */
 
 struct op { uint32_t at, n; const uint8_t *data; };
 
@@ -63,8 +64,8 @@ static void changed(void)
 
 void files_init(void)
 {
-	store_open(&flash, (struct store_work *)(void *)c64_reset());
-	c64_reset();
+	mode_ram(MODE_STORE);
+	store_open(&flash, &work.store);
 	changed();
 }
 
@@ -108,7 +109,7 @@ static void usb_drain(void)
 
 static void usb_line(const char *s) { printf("%s\n", s); }
 
-/* As VICE takes the SID (main.c): no scene that reads a file or needs the C64's RAM, which is the upload's now */
+/* As VICE takes the SID (main.c): no scene that reads a file or needs the shared RAM, which is the upload's now */
 void files_upload(void)
 {
 	static const struct store_link_io io = {usb_read, usb_line};
@@ -118,9 +119,10 @@ void files_upload(void)
 	sidtest_stop();
 	digi_stop();   /* @digi, @radio in another scene */
 	sound_pause();
-	const bool ended = store_link_run(&io, (struct store_link_work *)(void *)c64_reset());
-	store_open(&flash, (struct store_work *)(void *)c64_reset());   /* (what was committed) */
-	c64_reset();
+	mode_ram(MODE_STORE);
+	const bool ended = store_link_run(&io, &work);
+	mode_ram(MODE_STORE);
+	store_open(&flash, &work.store);   /* (what was committed) */
 	changed();
 	sound_resume();
 	if (!ended) {

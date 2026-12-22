@@ -151,7 +151,7 @@ static const char *stats(void)
 }
 
 const struct mode frogger_mode = {
-	.parts = MODE_FROGGER,
+	.parts = MODE_C64 | MODE_FROGGER,
 	.there = frogger_there,
 	.enter = enter,
 	.leave = leave,

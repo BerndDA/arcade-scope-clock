@@ -13,6 +13,6 @@
 #define STORE_OFFSET (0x150000u)
 #define STORE_SIZE (0x2AC000u)
 
-void files_init(void);     /* first at the start, before anything looks for a file. Uses the C64 emulator's RAM */
+void files_init(void);     /* first at the start, before anything looks for a file. Uses the modes' shared RAM */
 void files_list(void);     /* @files */
 void files_upload(void);   /* @upload, from tools/store.py: returns when it is over. The scene waits meanwhile */

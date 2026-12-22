@@ -8,10 +8,10 @@
 #include <string.h>
 
 #include "beam.h"
-#include "c64.h"
 #include "digi_play.h"
 #include "lwip/netif.h"
 #include "lwip/udp.h"
+#include "mode.h"
 #include "pad.h"
 #include "pico/cyw43_arch.h"
 #include "pico/time.h"
@@ -21,7 +21,7 @@
 #define HEAD      36
 #define S_HEAD    22     /* shapes: the header, a shape, shapes per frame */
 #define S_BYTES   10
-#define S_MAX     1024   /* a frame of shapes: 10 KB, so 6 of them in the C64's 64 KB (lend) */
+#define S_MAX     1024   /* a frame of shapes: 10 KB, so 9 of them in the modes' shared RAM (lend) */
 #define SLOTS_MAX 10
 #define QUIET_MS  8000   /* no packets that long: the stream has ended (Wi-Fi may drop out for a few seconds) */
 #define CALL_MS   3000   /* a sender quiet that long that asks again calls the scene again */
@@ -40,13 +40,14 @@ struct slot {
 	struct vframe f;
 	uint8_t *bits;
 };
-static struct slot slots[SLOTS_MAX];
+static struct slot slots[SLOTS_MAX] MODE_VAR(video);   /* touched only while it plays */
 static int nslots;
 static struct slot *last;      /* the last one shown: lost rings come from it */
 _Static_assert(VF_ORBIT_MAX <= S_MAX, "have[]");
 
 static struct udp_pcb *pcb;
-static bool open, playing;     /* the scene is there and visible; the memory is ours */
+static bool open, playing;     /* the scene is there and visible; packets go into the memory */
+static bool ended;             /* the stream is over: video_over() */
 static bool shapes, want_shapes;   /* what plays, or should: shapes instead of a picture */
 static volatile bool wanted;   /* frames come, but it doesn't play yet (or the other kind) */
 static volatile bool bye;
@@ -67,7 +68,7 @@ static uint32_t creep_ms, stat_ms;
 
 /* The sound: samples by their number in the stream; anchor: a sample's number and when the sender
  * shows it. The ring's samples are cleared as they are read, so a lost packet is silence */
-static uint8_t a_ring_mem[A_RING];   /* its own: the frames need all ten slots for 150 ms at 50 a second */
+static uint8_t a_ring_mem[A_RING] MODE_VAR(video);   /* its own: the frames need all ten slots for 150 ms at 50 a second */
 static uint8_t *a_ring;
 static volatile bool a_heard;  /* sound came: the main loop starts it (digi_play) */
 static bool a_on;              /* we play it */
@@ -304,7 +305,7 @@ void video_init(void)
 	cyw43_arch_lwip_end();
 }
 
-/* The memory: as many frames as fit into what the others lend */
+/* The memory: as many frames as fit */
 static void lend(uint8_t *mem, size_t size)
 {
 	size_t each = shapes ? S_MAX * S_BYTES : VF_BYTES;
@@ -326,12 +327,14 @@ static void start(void)
 	cyw43_arch_lwip_end();
 
 	nslots = 0;
+	size_t size;
+	uint8_t *mem;
 	if (!shapes) {
-		size_t size;
-		uint8_t *mem = beam_video_start(&size);   /* from here on nobody draws a list */
+		mem = beam_video_start(&size);   /* the lists': from here on nobody draws one */
 		lend(mem, size);
 	}
-	lend(c64_reset(), 0x10000);   /* SID TUNES resets it again before it loads a tune */
+	mem = mode_ram_rest(MODE_VIDEO, &size);
+	lend(mem, size);
 	a_ring = shapes ? NULL : a_ring_mem;   /* a picture may come with sound */
 	if (a_ring) memset(a_ring, 128, A_RING);
 
@@ -365,13 +368,14 @@ static void stop(bool again)
 	printf("video: stopped\n");
 }
 
-void video_enter(void)
+static void enter(bool attract)
 {
-	wanted = false;
+	(void)attract;
+	wanted = ended = false;
 	open = true;
 }
 
-void video_leave(void)
+static void leave(void)
 {
 	open = false;
 	stop(false);
@@ -387,27 +391,39 @@ bool video_called(void)
 	return c;
 }
 
-bool video_update(bool visible)
+bool video_over(void)
 {
-	open = visible;
-	if (!visible) {
+	bool e = ended;
+
+	ended = false;
+	return e;
+}
+
+/* Every 20 ms in the scene: starts and stops the video */
+static void update(bool paused, struct scope_input in, struct pad_state pad)
+{
+	(void)in;
+	(void)pad;
+	open = !paused;
+	if (paused) {
 		stop(false);
-		return false;
+		return;
 	}
 	if (!playing) {
 		if (wanted) start();
-		return false;
+		return;
 	}
 	if (wanted) {   /* the other kind */
 		stop(true);
 		start();
-		return false;
+		return;
 	}
 	uint32_t now = now_ms();
 	if (bye || now - heard_ms > QUIET_MS) {
 		printf("video: %s\n", bye ? "the Mac ended it" : "no more data");
 		stop(false);
-		return true;
+		ended = true;
+		return;
 	}
 	if (a_heard && !a_on && !shapes) {   /* sound came: on the SID (the SIDKick's DAC), as the radio */
 		struct digi_opts o;
@@ -439,7 +455,6 @@ bool video_update(bool visible)
 		stat_ms = now;
 		cyw43_arch_lwip_end();
 	}
-	return false;
 }
 
 /* The newest frame whose time has come */
@@ -518,7 +533,7 @@ void video_shapes_draw(struct scope_dl *dl)
 	}
 }
 
-void video_draw(struct scope_dl *dl)
+static void draw(struct scope_dl *dl)
 {
 	bool up = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) == CYW43_LINK_UP;
 
@@ -534,4 +549,13 @@ void video_draw(struct scope_dl *dl)
 	}
 }
 
-const char *video_stats(void) { return stats; }
+static const char *get_stats(void) { return playing ? stats : ""; }
+
+const struct mode video_mode = {
+	.parts = MODE_VIDEO,
+	.enter = enter,
+	.leave = leave,
+	.update = update,
+	.draw = draw,
+	.stats = get_stats,
+};

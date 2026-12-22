@@ -10,6 +10,5 @@
 #include "mode.h"
 
 bool bubble_there(void);
-/* Level 1, with its music; as a demo it plays itself until A or B. The pad's A or up jumps, B blows a bubble. The emulator's RAM is the
-   game's until it is left */
+/* Level 1, with its music; as a demo it plays itself until A or B. The pad's A or up jumps, B blows a bubble */
 extern const struct mode bubble_mode;

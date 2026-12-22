@@ -11,6 +11,5 @@
 
 bool boulder_there(void);
 /* The title, with its music; as a demo the game shows its own until A or B. The d-pad digs, A grabs without a step,
-   B for a second gives up a life, VOLUME zooms in, twice, and out again. The emulator's RAM is the
-   game's until it is left */
+   B for a second gives up a life, VOLUME zooms in, twice, and out again */
 extern const struct mode boulder_mode;

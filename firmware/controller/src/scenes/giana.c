@@ -156,7 +156,7 @@ static const char *stats(void)
 }
 
 const struct mode giana_mode = {
-	.parts = MODE_GIANA,
+	.parts = MODE_C64 | MODE_GIANA,
 	.there = giana_there,
 	.enter = enter,
 	.leave = leave,

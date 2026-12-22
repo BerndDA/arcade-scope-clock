@@ -6,7 +6,7 @@
 #include <string.h>
 
 #include "beam.h"
-#include "c64.h"
+#include "c64.h"   /* C64_OUT_CLOCK_HZ */
 #include "gameboy.h"
 #include "marioland.h"
 #include "mode.h"
@@ -32,7 +32,8 @@ static bool loaded, on;              /* a cartridge runs; its picture is on */
 static bool sounds;                  /* it has the SID, the clock's own sounds are off */
 static bool strokes = true;          /* the games that can: drawn as strokes, in ordinary lists */
 static bool can, listed;             /* this one can; it is drawn so now */
-static uint8_t *spare;               /* the C64's memory behind the machine */
+static uint8_t mem[0x10000] MODE_VAR(gameboy);   /* the machine, with the cartridge's RAM */
+static uint8_t *spare;               /* what the shared RAM has left */
 static size_t spare_size;
 static const char *why;              /* it doesn't */
 static const uint8_t *rom;
@@ -136,26 +137,26 @@ static void picture_on(void)
 	on = true;
 	listed = can && strokes;
 	sid_on();
-	if (listed) {                        /* the lists stay; the ROM's start in what the C64's memory has left */
+	if (listed) {                        /* the lists stay; the ROM's start in what the shared RAM has left */
 		const uint32_t n = spare_size < rom_size ? (uint32_t)spare_size : rom_size;
 		memcpy(spare, rom, n);
 		gameboy_rom_copy(spare, n);
 		return;
 	}
-	uint8_t *mem = beam_video_start(&size);
+	uint8_t *at = beam_video_start(&size);
 
-	memset(mem, 0, FRAMES * GBR_BYTES);
+	memset(at, 0, FRAMES * GBR_BYTES);
 	for (int i = 0; i < FRAMES; i++) {
-		frames[i] = (struct vframe){.n = GAMEBOY_H, .steps = VF_STEPS, .lines = true, .bits = mem};
-		mem += GBR_BYTES;
+		frames[i] = (struct vframe){.n = GAMEBOY_H, .steps = VF_STEPS, .lines = true, .bits = at};
+		at += GBR_BYTES;
 	}
-	tables = (struct gbr_tables *)mem;
-	mem += sizeof *tables;
+	tables = (struct gbr_tables *)at;
+	at += sizeof *tables;
 	size -= FRAMES * GBR_BYTES + sizeof *tables;
 	gbr_init(tables, phase);
 	const uint32_t n = size < rom_size ? (uint32_t)size : rom_size;
-	memcpy(mem, rom, n);
-	gameboy_rom_copy(mem, n);
+	memcpy(at, rom, n);
+	gameboy_rom_copy(at, n);
 	due = time_us_64();
 }
 
@@ -168,8 +169,9 @@ static void picture_off(void)
 	if (!listed) beam_video_stop();
 }
 
-void gameboy_enter(void)
+static void enter(bool attract)
 {
+	(void)attract;                       /* (only from the menu) */
 	loaded = false;
 	memset(&took, 0, sizeof took);
 	memset(held, 0, sizeof held);
@@ -182,8 +184,7 @@ void gameboy_enter(void)
 	const struct store_file *f = store_nth("gameboy/", chosen % n);
 	rom = store_data(f);
 	rom_size = f->size;
-	uint8_t *mem = c64_reset();
-	why = gameboy_init(mem, 0x10000, rom, rom_size, line);
+	why = gameboy_init(mem, sizeof mem, rom, rom_size, line);
 	loaded = !why;
 	can = false;
 	if (loaded) {
@@ -197,18 +198,20 @@ void gameboy_enter(void)
 	}
 	if (loaded && marioland_is(rom, rom_size)) {
 		const size_t at = (gameboy_used() + 7) & ~(size_t)7, need = (marioland_size() + 7) & ~(size_t)7;
-		if (at + need <= 0x10000) {
+		if (at + need <= sizeof mem) {
 			can = true;
-			mode_ram(MODE_SPRITES);   /* it traces its sprites there */
 			marioland_start(mem + at);
-			spare = mem + at + need;
-			spare_size = 0x10000 - at - need;
+			spare = mode_ram_rest(MODE_GAMEBOY | MODE_SPRITES, &spare_size);
+			if (spare_size < sizeof mem - at - need) {
+				spare = mem + at + need;
+				spare_size = sizeof mem - at - need;
+			}
 		}
 	}
 	printf("gameboy: %s (%lu bytes)%s%s\n", store_label(f), (unsigned long)rom_size, why ? ": " : "", why ? why : "");
 }
 
-void gameboy_leave(void)
+static void leave(void)
 {
 	picture_off();
 	loaded = false;
@@ -217,13 +220,13 @@ void gameboy_leave(void)
 		sound_resume();
 		sounds = false;
 	}
-	c64_reset();
 }
 
 bool gameboy_playing(void) { return on; }
 
-void gameboy_update(bool paused, struct pad_state pad)
+static void update(bool paused, struct scope_input in, struct pad_state pad)
 {
+	(void)in;                            /* (the console's keys: gameboy_key) */
 	if (!loaded) return;
 	if (paused) {
 		picture_off();
@@ -334,7 +337,7 @@ void gameboy_set_strokes(bool s)
 	strokes = s;
 }
 
-void gameboy_draw(struct scope_dl *dl)
+static void draw(struct scope_dl *dl)
 {
 	scope_text(dl, "GAME BOY", 0.0f, 0.12f, 0.12f);
 	if (why) scope_text(dl, why, 0.0f, -0.12f, 0.07f);
@@ -360,9 +363,11 @@ void gameboy_set_phase(float deg)
 	if (on && !listed) gbr_init(tables, phase);
 }
 
-const char *gameboy_stats(void)
+static const char *stats(void)
 {
 	static char s[320];
+
+	if (!on) return "";
 	int n = snprintf(s, sizeof s, "a frame takes %lu us, at most %lu, of 16743; %lu of %lu drawn, %lu times fell behind",
 	         (unsigned long)(took.n ? took.sum / took.n : 0), (unsigned long)took.max, (unsigned long)took.drawn,
 	         (unsigned long)took.n, (unsigned long)took.slips);
@@ -377,3 +382,15 @@ const char *gameboy_stats(void)
 	memset(&took, 0, sizeof took);
 	return s;
 }
+
+static bool there(void) { return gameboy_cart_count() > 0; }
+
+const struct mode gameboy_mode = {
+	.parts = MODE_GAMEBOY | MODE_SPRITES,
+	.there = there,
+	.enter = enter,
+	.leave = leave,
+	.update = update,
+	.draw = draw,   /* no picture: why not */
+	.stats = stats,
+};

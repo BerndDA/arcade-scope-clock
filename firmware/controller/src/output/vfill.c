@@ -23,6 +23,7 @@ static const uint32_t RAM_DATA spread[16] = {
 	0x10000000, 0x10000010, 0x10001000, 0x10001010, 0x10100000, 0x10100010, 0x10101000, 0x10101010,
 };
 static const uint8_t RAM_DATA twice[4] = {0, 3, 12, 15};
+static const struct stream_orbit RAM_DATA dark = {0, 0, 2048, 2048, SCOPE_MUX_COS, 0xFF, 0};
 
 void vfill_init(struct vfill *v, vfill_frame_fn frame, void *ctx)
 {
@@ -57,7 +58,7 @@ static uint16_t RAM_FUNC(centre_code)(float v)   /* as the display list's positi
 
 static void RAM_FUNC(orbit_spi)(const struct stream_cfg *cfg, const struct vframe *f, int i, uint32_t *spi)
 {
-	struct stream_orbit o = {0, 0, 2048, 2048, SCOPE_MUX_COS, 0xFF, 0};
+	struct stream_orbit o = dark;
 
 	if (f && f->lines) {
 		float y = f->b * (1.0f - (2.0f * (float)i + 1.0f) / (float)f->n);
@@ -80,8 +81,8 @@ static void RAM_FUNC(orbit_pins)(const struct vfill *v, const struct stream_cfg 
 {
 	const struct vframe *f = v->cur_f;
 
-	if (!f) {
-		memcpy(pins, v->base_w, sizeof v->base_w);
+	if (!f) {   /* (not memcpy: that is in the flash, which core 0 may be reading for ms at the switch to video) */
+		for (int w = 0; w < VF_PIN_WORDS; w++) pins[w] = v->base_w[w] & ~0x10101010u;   /* BLANK off, as it is: else the compiler makes it memcpy */
 		return;
 	}
 	/* Bit k goes out at step k + SUB blank_phase: word w holds steps 4w .. 4w + 3 */

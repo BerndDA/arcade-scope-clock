@@ -78,8 +78,8 @@ static void save_later(void)
 	save_at = ms_now() + SAVE_DELAY_MS;
 }
 
-/* Scenes that need the SID for themselves or the C64's RAM: not while VICE plays (vice.h) */
-static bool needs_sid(enum scene s) { return s == SCENE_TRAILER || s == SCENE_TUNES || s == SCENE_RADIO || s == SCENE_VIDEO || mode_of(s) || s == SCENE_VECTREX || s == SCENE_GAMEBOY; }
+/* Scenes that need the SID for themselves or the modes' shared RAM: not while VICE plays (vice.h) */
+static bool needs_sid(enum scene s) { return s == SCENE_TRAILER || s == SCENE_TUNES || s == SCENE_RADIO || mode_of(s); }
 
 /* A new scene; a game starts in attract mode (it plays itself until fire),
  * or at once when picked in the menu. The scene comes back after a restart
@@ -96,19 +96,16 @@ static void set_scene(enum scene s, bool attract)
 	strokes = false;
 	tilted = false;
 	spirals = false;
-	if (scene == SCENE_VIDEO) video_leave();   /* first: it gives back the memory of the lists and SID TUNES */
-	else if (s == SCENE_VIDEO) before_video = scene;
+	mode_leave();   /* first: the lists have their memory back, if it had that */
+	if (s == SCENE_VIDEO && scene != SCENE_VIDEO) before_video = scene;
 	if (scene == SCENE_RADIO && s != SCENE_RADIO) radio_leave();
-	mode_leave();
-	if (scene == SCENE_VECTREX) vectrex_leave();
-	if (scene == SCENE_GAMEBOY) gameboy_leave();   /* it gives back the memory of the lists and the C64 */
 	if (scene == SCENE_TRAILER) sound_stop();
 	else if (s == SCENE_TRAILER) before_trailer = scene == SCENE_TEST || scene == SCENE_VIDEO ? SCENE_DIGITAL : scene;
 	if (scene == SCENE_TUNES && s != SCENE_TUNES) {
 		tunes_leave();
 		sound_resume();
 	}
-	if ((s == SCENE_TUNES || s == SCENE_RADIO || mode_of(s) || s == SCENE_VECTREX || s == SCENE_GAMEBOY || s == SCENE_TRAILER) && s != scene) sidtest_stop();   /* they take the SID */
+	if ((s == SCENE_TUNES || s == SCENE_RADIO || mode_of(s) || s == SCENE_TRAILER) && s != scene) sidtest_stop();   /* they take the SID */
 	if (s == SCENE_TUNES && scene != SCENE_TUNES) {
 		digi_stop();   /* SID TUNES takes the SID */
 		sound_pause();
@@ -116,16 +113,8 @@ static void set_scene(enum scene s, bool attract)
 	}
 	if (s == SCENE_RADIO && scene != SCENE_RADIO) radio_enter();
 	if (mode_of(s)) {
-		digi_stop();   /* also @radio: it has the C64's RAM */
+		digi_stop();   /* also @radio: its stream is in the shared RAM */
 		mode_enter(s, attract);
-	}
-	if (s == SCENE_VECTREX) {
-		digi_stop();   /* also @radio: it has the C64's RAM */
-		vectrex_enter(attract);
-	}
-	if (s == SCENE_GAMEBOY) {
-		digi_stop();   /* @radio: it has the C64's RAM */
-		gameboy_enter();
 	}
 	if (s == SCENE_TRAILER) {
 		digi_stop();   /* @digi, @radio in another scene */
@@ -137,7 +126,6 @@ static void set_scene(enum scene s, bool attract)
 	else if (s == SCENE_RING_DIVER) ring_diver_reset(attract);
 	else if (s == SCENE_COMICS) comic_reset();
 	else if (s == SCENE_KIWI) kiwi_reset(attract);
-	else if (s == SCENE_VIDEO) video_enter();
 	printf("scene: %s\n", scene_names[s]);
 	card_scene(s, attract);
 	if (s != SCENE_TEST && s != SCENE_VIDEO && s != SCENE_TRAILER && s != SCENE_GAMEBOY && settings.scene != s) {
@@ -153,7 +141,7 @@ static void next_scene(void)
 	enum scene s = scene;
 
 	do s = s == SCENE_TEST || s + 1 == SCENE_COUNT ? SCENE_DIGITAL : (enum scene)(s + 1);
-	while (s == SCENE_GAMEBOY || (vice_active() && needs_sid(s)) || (mode_of(s) && !mode_of(s)->there()) || (s == SCENE_VECTREX && !vectrex_there()));
+	while (s == SCENE_GAMEBOY || (vice_active() && needs_sid(s)) || !mode_there(s));
 	set_scene(s, true);
 }
 
@@ -666,8 +654,6 @@ int main(void)
 			else if (scene == SCENE_KIWI) kiwi_update(dt, in);
 		}
 		if (mode_now()) mode_now()->update(menu_open, in, wait_release ? (struct pad_state){0} : pad);
-		if (scene == SCENE_VECTREX) vectrex_update(menu_open, in, wait_release ? (struct pad_state){0} : pad);
-		if (scene == SCENE_GAMEBOY) gameboy_update(menu_open, wait_release ? (struct pad_state){0} : pad);
 		/* A tune plays on behind the menu */
 		if (scene == SCENE_TUNES) tunes_update(menu_open ? (struct scope_input){0} : in);
 		if (scene == SCENE_RADIO && radio_update(menu_open ? (struct scope_input){0} : in)) save_later();
@@ -675,7 +661,7 @@ int main(void)
 			trailer_update(dt, menu_open ? (struct scope_input){0} : in);
 			if (trailer_done() && !menu_open) set_scene(before_trailer, true);   /* and now the main feature */
 		}
-		if (scene == SCENE_VIDEO && video_update(!menu_open)) set_scene(before_video, true);
+		if (scene == SCENE_VIDEO && video_over()) set_scene(before_video, true);
 		if (!menu_open && video_called() && scene != SCENE_VIDEO) {   /* the Mac or VICE sends a picture */
 			printf("video: asked for by the Mac\n");
 			set_scene(SCENE_VIDEO, true);
@@ -712,10 +698,7 @@ int main(void)
 			else if (scene == SCENE_RADIO) radio_draw(dl, dt);
 			else if (scene == SCENE_COMICS) comic_draw(dl);
 			else if (scene == SCENE_KIWI) kiwi_draw(dl);
-			else if (scene == SCENE_VIDEO) video_draw(dl);
 			else if (mode_now()) mode_now()->draw(dl);
-			else if (scene == SCENE_VECTREX) vectrex_draw(dl);
-			else if (scene == SCENE_GAMEBOY) gameboy_draw(dl);   /* (no ROM: why) */
 			else if (scene == SCENE_TRAILER) trailer_draw(dl);
 			else tunes_draw(dl, dt);
 			if (!menu_open && pad_picture_due()) pad_picture_take(dl);   /* the pad's card */
@@ -736,15 +719,15 @@ int main(void)
 				       tunes_load(), (unsigned long)sb.writes, (unsigned long)sb.late_max, (unsigned long)sb.queued_max,
 				       (unsigned long)sb.dropped);
 			}
-			if (scene == SCENE_VECTREX) printf("vectrex: %s\n", vectrex_stats());
-			if (gameboy_playing()) printf("gameboy: %s\n", gameboy_stats());
-			if (mode_now()) {
+			if (mode_now() && !mode_now()->sid) {
+				const char *s = mode_now()->stats();
+				if (*s) printf("%s: %s\n", scene_names[scene], s);
+			} else if (mode_now()) {
 				struct sid_bus_stats sb;
 				sid_bus_get_stats(&sb, true);
 				printf("game: %s; SID bus: %lu writes, latest %lu us late, %lu dropped\n", mode_now()->stats(), (unsigned long)sb.writes,
 				       (unsigned long)sb.late_max, (unsigned long)sb.dropped);
 			}
-			if (video_playing()) printf("video: %s\n", video_stats());
 			if (vice_active()) printf("SID: %s\n", vice_stats());
 			if (viewer_on()) {
 				uint32_t sk, lost;

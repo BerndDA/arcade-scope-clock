@@ -164,7 +164,7 @@ static const char *stats(void)
 }
 
 const struct mode boulder_mode = {
-	.parts = MODE_BOULDER,
+	.parts = MODE_C64 | MODE_BOULDER,
 	.there = boulder_there,
 	.enter = enter,
 	.leave = leave,

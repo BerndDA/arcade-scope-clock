@@ -6,36 +6,59 @@
 #include "boulder.h"
 #include "bubble.h"
 #include "frogger.h"
+#include "gameboy_scene.h"
 #include "giana.h"
+#include "hardware/sync.h"
+#include "vectrex_scene.h"
+#include "video.h"
 
 static const struct mode *const modes[SCENE_COUNT] = {
 	[SCENE_GIANA] = &giana_mode,
 	[SCENE_BUBBLE] = &bubble_mode,
 	[SCENE_FROGGER] = &frogger_mode,
 	[SCENE_BOULDER] = &boulder_mode,
+	[SCENE_VECTREX] = &vectrex_mode,
+	[SCENE_GAMEBOY] = &gameboy_mode,
+	[SCENE_VIDEO] = &video_mode,
 };
 
 /* From link/modes.incl: where a part's variables are, and their initial values in the flash */
 #define PART(n) extern uint8_t __mode_##n##_data[], __mode_##n##_load[], __mode_##n##_zero[], __mode_##n##_end[]
+PART(c64);
 PART(sprites);
 PART(giana);
 PART(bubble);
 PART(frogger);
 PART(boulder);
+PART(vectrex);
+PART(gameboy);
+PART(video);
+PART(radio);
+PART(vice);
+PART(store);
+extern uint8_t __modes_end[];
 
 #define ROW(bit, n) {bit, __mode_##n##_data, __mode_##n##_load, __mode_##n##_zero, __mode_##n##_end}
 static const struct { unsigned part; uint8_t *data; const uint8_t *load; uint8_t *zero, *end; } ram[] = {
+	ROW(MODE_C64, c64),
 	ROW(MODE_SPRITES, sprites),
 	ROW(MODE_GIANA, giana),
 	ROW(MODE_BUBBLE, bubble),
 	ROW(MODE_FROGGER, frogger),
 	ROW(MODE_BOULDER, boulder),
+	ROW(MODE_VECTREX, vectrex),
+	ROW(MODE_GAMEBOY, gameboy),
+	ROW(MODE_VIDEO, video),
+	ROW(MODE_RADIO, radio),
+	ROW(MODE_VICE, vice),
+	ROW(MODE_STORE, store),
 };
 
 static const struct mode *now;
 
 const struct mode *mode_of(enum scene s) { return (unsigned)s < SCENE_COUNT ? modes[s] : NULL; }
 const struct mode *mode_now(void) { return now; }
+bool mode_there(enum scene s) { return !mode_of(s) || !mode_of(s)->there || mode_of(s)->there(); }
 
 void mode_ram(unsigned parts)
 {
@@ -44,6 +67,18 @@ void mode_ram(unsigned parts)
 		memcpy(ram[i].data, ram[i].load, (size_t)(ram[i].zero - ram[i].data));
 		memset(ram[i].zero, 0, (size_t)(ram[i].end - ram[i].zero));
 	}
+	__dsb();   /* there may be code among it (VECTREX's) */
+	__isb();
+}
+
+void *mode_ram_rest(unsigned parts, size_t *size)
+{
+	uint8_t *at = ram[0].data;
+
+	for (unsigned i = 0; i < sizeof ram / sizeof ram[0]; i++)
+		if ((parts & ram[i].part) && ram[i].end > at) at = ram[i].end;
+	*size = (size_t)(__modes_end - at);
+	return at;
 }
 
 void mode_enter(enum scene s, bool attract)

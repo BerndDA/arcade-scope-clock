@@ -55,7 +55,7 @@ void sid_out(uint8_t reg, uint8_t val, uint32_t cycle)
 {
 	const struct mode *m = mode_now();
 
-	if (m && m->sid(reg, val, cycle)) return;
+	if (m && m->sid && m->sid(reg, val, cycle)) return;
 	uint32_t due = (uint32_t)(period_start + (uint64_t)cycle * 1000000u / clock_hz);
 	sid_bus_queue(due, reg, val);
 	viewer_sid(due, reg, val, clock_hz);
@@ -173,6 +173,7 @@ static bool start(int i, int song)
 
 void tunes_enter(void)
 {
+	mode_ram(MODE_C64);
 	ntunes = store_count("tunes/");
 	if (!ntunes) {
 		printf("tunes: none in the flash (make tunes)\n");

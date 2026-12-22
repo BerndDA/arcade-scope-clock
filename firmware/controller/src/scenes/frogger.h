@@ -10,6 +10,5 @@
 #include "mode.h"
 
 bool frogger_there(void);
-/* A game; as a demo it plays itself until A or B. A press is a hop; A and B hop up, too. The emulator's RAM is the
-   game's until it is left */
+/* A game; as a demo it plays itself until A or B. A press is a hop; A and B hop up, too */
 extern const struct mode frogger_mode;

@@ -6,9 +6,10 @@
 #include <string.h>
 
 #include "beam.h"
-#include "c64.h"
+#include "c64.h"   /* C64_OUT_CLOCK_HZ */
 #include "digi_play.h"
 #include "hardware/sync.h"
+#include "mode.h"
 #include "pico/stdlib.h"
 #include "settings.h"
 #include "sid_bus.h"
@@ -18,13 +19,9 @@
 #include "vectrex.h"
 #include "viewer.h"
 
-/* The C64 emulator's 64 KB, borrowed: the BIOS, the cartridge (up to 32 KB; a larger one is read from the
- * flash), the samples' ring (a game with samples) and the lines of two frames */
-#define RAM_BIOS 0
-#define RAM_CART 0x2000
-#define RAM_RING 0xA000
-#define RAM_LINES 0xC000
-#define LINES_MAX ((0x10000 - RAM_LINES) / 2 / (int)sizeof(struct vx_line))
+#define BIOS_SIZE 0x2000
+#define CART_MAX 0x8000              /* a larger one is read from the flash */
+#define LINES_MAX (0x4000 / 2 / (int)sizeof(struct vx_line))   /* a frame's */
 
 #define AUDIO_HZ 22050
 #define RING 4096                    /* samples, a power of two: 186 ms */
@@ -46,13 +43,17 @@ static uint32_t frame_c0;            /* the cycle it begins with */
 static bool hushed;                  /* the SID quiet behind the menu */
 
 static int chosen;
+static struct vx_stats last;          /* as of the last statistics */
 static bool entered, silent, sound_on, waiting;
 static volatile uint32_t gaps, full;   /* the sound ran dry / found the ring full, for the statistics */
-static int16_t *ring;                /* in the borrowed RAM */
+
+/* In the modes' shared RAM */
+static uint8_t bios_ram[BIOS_SIZE] MODE_VAR(vectrex), cart_ram[CART_MAX] MODE_VAR(vectrex);
+static struct vx_line lines[2 * LINES_MAX] MODE_VAR(vectrex);
+static int16_t ring[RING] MODE_VAR(vectrex);   /* the samples: only for a game with some */
+
 static volatile uint32_t r_head, r_tail;
 static struct { uint32_t n, sum, max, over, lines, lines_max, dropped, held; } took;
-
-#define BIOS_SIZE 0x2000
 
 static const uint8_t *bios(void)
 {
@@ -205,7 +206,7 @@ static void sid_irq_back(void)
 	sid_bus_irq_here(true);
 }
 
-void vectrex_enter(bool attract)
+static void enter(bool attract)
 {
 	if (!vectrex_there()) {
 		printf("vectrex: no ROMs in the flash (make vectrex)\n");
@@ -215,16 +216,13 @@ void vectrex_enter(bool attract)
 	const struct store_file *f = i ? store_nth("vectrex/", i - 1) : NULL;
 	const uint32_t size = f && f->size <= 0x10000 ? f->size : 0;
 
-	beam_core1_job(NULL);               /* (core 1 out of the analog side before vx_init) */
-	uint8_t *ram = c64_reset();
-	ring = (int16_t *)(ram + RAM_RING);
-	memcpy(ram + RAM_BIOS, bios(), BIOS_SIZE);
+	memcpy(bios_ram, bios(), BIOS_SIZE);
 	const uint8_t *cart = store_data(f);
-	if (size && size <= 0x8000) {
-		memcpy(ram + RAM_CART, cart, size);
-		cart = ram + RAM_CART;
+	if (size && size <= CART_MAX) {
+		memcpy(cart_ram, cart, size);
+		cart = cart_ram;
 	}
-	struct vx_setup su = {ram + RAM_BIOS, cart, size, (struct vx_line *)(ram + RAM_LINES), LINES_MAX, AUDIO_HZ, true};
+	struct vx_setup su = {bios_ram, cart, size, lines, LINES_MAX, AUDIO_HZ, true};
 	vx_init(&su);
 	vx_audio_synth(false);              /* (the samples only for a game that plays some) */
 	snd = SND_OFF;
@@ -236,23 +234,23 @@ void vectrex_enter(bool attract)
 	entered = true;
 	silent = attract;
 	memset(&took, 0, sizeof took);
+	memset(&last, 0, sizeof last);      /* (the Vectrex counts anew, too) */
 	if (!silent) sound_start();
 	printf("vectrex: %s (%lu bytes)\n", vectrex_cart_name_at(i), (unsigned long)size);
 }
 
-void vectrex_leave(void)
+static void leave(void)
 {
 	if (!entered) return;
 	sid_irq_back();
-	beam_core1_job(NULL);
+	beam_core1_job(NULL);               /* core 1 is out of the analog side: its code and variables may go */
 	if (sound_on) digi_stop();          /* first: it reads the ring */
 	sid_stop();
 	snd = SND_OFF;
 	entered = false;
-	c64_reset();
 }
 
-void vectrex_update(bool paused, struct scope_input in, struct pad_state pad)
+static void update(bool paused, struct scope_input in, struct pad_state pad)
 {
 	if (!entered) return;
 	if (paused) {                       /* the Vectrex waits behind the menu, the SID quiet */
@@ -361,7 +359,7 @@ static bool cut(float *pu, float *pv, float *qu, float *qv, float m)
 	return true;
 }
 
-void vectrex_draw(struct scope_dl *dl)
+static void draw(struct scope_dl *dl)
 {
 	if (!entered) {
 		scope_text(dl, "NO ROMS", 0.0f, 0.12f, 0.12f);
@@ -394,16 +392,12 @@ void vectrex_draw(struct scope_dl *dl)
 	dl->bright = was;
 }
 
-
-
-
-const char *vectrex_stats(void)
+static const char *stats(void)
 {
 	static char s[160];
 	struct vx_stats st;
 
 	vx_get_stats(&st);
-	static struct vx_stats last;
 	const uint32_t cpu_us = (st.cpu_ticks - last.cpu_ticks) / 150u, alg_us = (st.alg_ticks - last.alg_ticks) / 150u, wait_us = (st.wait_ticks - last.wait_ticks) / 150u, frames = st.frames - last.frames;
 	const uint64_t q = st.quiet - last.quiet, c = st.cycles - last.cycles;
 	last = st;
@@ -433,3 +427,13 @@ const char *vectrex_stats(void)
 	memset(&took, 0, sizeof took);
 	return s;
 }
+
+const struct mode vectrex_mode = {
+	.parts = MODE_VECTREX,
+	.there = vectrex_there,
+	.enter = enter,
+	.leave = leave,
+	.update = update,
+	.draw = draw,
+	.stats = stats,
+};

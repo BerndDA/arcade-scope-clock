@@ -7,11 +7,8 @@
 #pragma once
 
 #include <stdbool.h>
-#include <stdint.h>
 
-#include "game.h"
-#include "pad.h"
-#include "scope.h"
+#include "mode.h"
 
 /* The files (store.h): "bios/vectrex" (8 KB, with Mine Storm in it) and the cartridges, "vectrex/..." */
 bool vectrex_there(void);
@@ -22,13 +19,6 @@ void vectrex_cart_step(int dir);
 int vectrex_cart_count(void);
 const char *vectrex_cart_name_at(int i);
 void vectrex_cart_set(int i);
-/* Power on with the chosen cartridge. attract: silent until a button. The C64 emulator's RAM is the
-   Vectrex's until vectrex_leave() */
-void vectrex_enter(bool attract);
-void vectrex_leave(void);
-/* Every frame (50 Hz, a Vectrex frame). paused: behind the menu, silent. The pad: the d-pad is the stick,
+/* Power on with the chosen cartridge; as a demo silent until a button. The pad: the d-pad is the stick,
    SELECT, VOLUME, B and A the buttons 1 to 4; the keys: left/right the stick, space button 4 */
-void vectrex_update(bool paused, struct scope_input in, struct pad_state pad);
-void vectrex_draw(struct scope_dl *dl);
-/* Since the last call, for the log */
-const char *vectrex_stats(void);
+extern const struct mode vectrex_mode;

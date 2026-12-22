@@ -154,7 +154,7 @@ static const char *stats(void)
 }
 
 const struct mode bubble_mode = {
-	.parts = MODE_SPRITES | MODE_BUBBLE,
+	.parts = MODE_C64 | MODE_SPRITES | MODE_BUBBLE,
 	.there = bubble_there,
 	.enter = enter,
 	.leave = leave,

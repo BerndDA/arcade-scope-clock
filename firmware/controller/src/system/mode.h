@@ -2,11 +2,13 @@
  * Modes: the scenes that bring a machine of their own, behind one interface, so the main loop needs to know only the
  * table in mode.c. Only one runs at a time, so their variables share the same RAM (link/modes.incl): each part of it
  * gets its initial values when its mode is entered, and is another's afterwards. What has to outlast that (settings,
- * the chosen zoom) belongs into the scene's own file, which isn't in there.
+ * the chosen zoom) belongs into the scene's own file, which isn't in there. Some that aren't modes have a part, too:
+ * SID TUNES, the radio's stream, VICE's writes, an upload; none of them runs beside a mode or another of them.
  */
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "game.h"
@@ -15,17 +17,23 @@
 #include "scope.h"
 
 /* The parts of the shared RAM, as in link/modes.incl */
-enum mode_part { MODE_SPRITES = 1, MODE_GIANA = 2, MODE_BUBBLE = 4, MODE_FROGGER = 8, MODE_BOULDER = 16 };
+enum mode_part {
+	MODE_C64 = 1, MODE_SPRITES = 2, MODE_GIANA = 4, MODE_BUBBLE = 8, MODE_FROGGER = 0x10, MODE_BOULDER = 0x20,
+	MODE_VECTREX = 0x40, MODE_GAMEBOY = 0x80, MODE_VIDEO = 0x100, MODE_RADIO = 0x200, MODE_VICE = 0x400, MODE_STORE = 0x800,
+};
+
+/* A variable in a part of it, starting as 0: static uint8_t buf[1000] MODE_VAR(video); */
+#define MODE_VAR(part) __attribute__((section(".bss.mode_" #part), aligned(8)))
 
 struct mode {
 	unsigned parts;                       /* its parts of the shared RAM */
-	bool (*there)(void);                  /* its game is in the flash */
+	bool (*there)(void);                  /* its game is in the flash; NULL: nothing needed */
 	void (*enter)(bool attract);          /* attract: silent, it plays itself. Its variables are fresh */
 	void (*leave)(void);
 	void (*update)(bool paused, struct scope_input in, struct pad_state pad);   /* every 20 ms; paused: behind the menu */
 	void (*draw)(struct scope_dl *dl);
-	bool (*sid)(uint8_t reg, uint8_t val, uint32_t cycle);   /* the C64's SID writes: true if this one was its own */
-	const char *(*stats)(void);           /* since the last call, for the log */
+	bool (*sid)(uint8_t reg, uint8_t val, uint32_t cycle);   /* the C64's SID writes: true if this one was its own; NULL: no C64 */
+	const char *(*stats)(void);           /* since the last call, for the log; "": nothing to say */
 };
 
 /* The scene's mode; NULL: it isn't one */
@@ -34,6 +42,9 @@ void mode_enter(enum scene s, bool attract);
 void mode_leave(void);
 /* The one that runs, NULL: none */
 const struct mode *mode_now(void);
-/* These parts of the shared RAM with their initial values, for a scene that isn't a mode yet (GAME BOY); it must not
-   be one that runs beside a mode */
+bool mode_there(enum scene s);            /* false: a mode without its game */
+/* These parts of the shared RAM with their initial values, for the ones that aren't modes. Whoever had it must have
+   stopped */
 void mode_ram(unsigned parts);
+/* The rest of it, behind the highest of these parts */
+void *mode_ram_rest(unsigned parts, size_t *size);
