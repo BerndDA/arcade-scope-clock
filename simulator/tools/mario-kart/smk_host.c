@@ -2,6 +2,7 @@
  * Super Mario Kart without a window: smk_host ROM FRAMES [keys ...] [--shot=N,N,...] [--dir=DIR] [--log]
  * keys: FRAME:BUTTONS (held from that frame on; "-" none), of B Y s(elect) S(tart) u d l r A X L R.
  *       FRAME@X,Y,HEADING puts the player's kart there (map pixels; 65536 a turn, clockwise from north).
+ *       FRAME=ADDRESS,BYTE (hex) writes a byte to the RAM, $7E0000 on.
  * --shot: those frames as DIR/N.ppm, the RAM and the video RAM beside them.
  */
 #include <stdio.h>
@@ -51,6 +52,9 @@ int main(int argc, char **argv)
 					snes->ram[0x1001 + put[k].at] = (uint8_t)(v >> 8);
 				}
 			}
+			const char *w = strchr(argv[i], '=');
+			unsigned to, val;
+			if (argv[i][0] != '-' && w && atoi(argv[i]) == n && sscanf(w + 1, "%x,%x", &to, &val) == 2 && to < sizeof snes->ram) snes->ram[to] = (uint8_t)val;
 			if (argv[i][0] == '-' || !c || atoi(argv[i]) != n) continue;
 			for (int b = 0; b < 12; b++) snes_setButtonState(snes, 1, b, strchr(c + 1, KEYS[b]) != NULL);
 		}

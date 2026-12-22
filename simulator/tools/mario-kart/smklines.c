@@ -358,6 +358,16 @@ int smk_karts(struct smk_kart k[SMK_KARTS], const uint8_t *ram, const int16_t in
 		const uint8_t *p = ram + 0x1800 + 0x80 * i;
 		if (p[4] == 0xE7 && p[5] == 0xE4) k[n++] = (struct smk_kart){(float)(p[0x18] | p[0x19] << 8), (float)(p[0x1C] | p[0x1D] << 8), 0.0f, 0.0f, SMK_PIPE, false};
 	}
+	/* Thrown or dropped: the same again, 12: 0 when gone, 7C its picture, 14: 0600 a red shell */
+	for (int i = 0; i < 4; i++) {
+		const uint8_t *p = ram + 0x1A00 + 0x80 * i;
+#define W(o) (p[o] | p[(o) + 1] << 8)
+		if (W(0x04) != 0xF243 || !W(0x12)) continue;
+		const int pic = W(0x7C);
+		const uint8_t what = pic == 0x8000 ? 3 : pic == 0x8280 || pic == 0x8500 ? (W(0x14) & 0x600 ? 5 : 4) : pic == 0x8780 ? 0 : SMK_ITEMS;
+		k[n++] = (struct smk_kart){(float)W(0x18), (float)W(0x1C), (float)(int16_t)W(0x20) + (float)p[0x1F] / 256.0f, 0.0f, (uint8_t)(SMK_THROWN + what), false};
+#undef W
+	}
 	return n;
 }
 
@@ -577,6 +587,22 @@ static void kart(const struct smk_view *w, const struct smk_kart *k)
 	box[n_box].y0 = cy + 13.0f * unit; box[n_box++].y1 = cy + h * (float)who->top;
 }
 
+/* A thrown or dropped item: 16 of the game's pixels large, upright; a kind not known: a ring */
+static void thrown(const struct smk_view *w, const struct smk_kart *k)
+{
+	const struct cam m = to_cam(w, k->x, k->y, k->z), foot = to_cam(w, k->x, k->y, 0.0f);
+	if (m.d < NEAR || foot.d < NEAR) return;
+	const float unit = w->les * SX / m.d, x = unit * m.h, y = Y0 - unit * m.v + 8.0f * unit, px16 = 16.0f * w->les / m.d;
+	const int what = k->driver - SMK_THROWN;
+	if (px16 < 4.0f || what >= SMK_ITEMS) ellipse(x, y, 5.0f * unit + 0.004f, 5.0f * unit + 0.004f, 0xFF, SMK_OTHERS);
+	else strokes(smk_items[what], x, y, 0.62f * unit, 1.0f, px16 > 9.0f, SMK_OTHERS);
+	if (n_box < BOXES && px16 >= 4.0f) {
+		box[n_box].x0 = x - 6.0f * unit; box[n_box].x1 = x + 6.0f * unit;
+		box[n_box].y0 = y - 6.0f * unit; box[n_box++].y1 = y + 6.0f * unit;
+	}
+	if (k->z > 2.0f) flat(w, k->x, k->y, 0.0f, 1.5f, 0xFF, SMK_BACK);   /* in the air: where it is on the road */
+}
+
 int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct smk_kart *karts, int n,
              const struct smk_status *status, bool wide, struct smk_shape *o, int max)
 {
@@ -606,6 +632,7 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 		}
 		left &= ~(1u << near);
 		if (karts[near].driver == SMK_PIPE) pipe(w, &karts[near]);
+		else if (karts[near].driver >= SMK_THROWN) thrown(w, &karts[near]);
 		else kart(w, &karts[near]);
 	}
 
@@ -646,7 +673,7 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 		for (int j = 1; j < t->line[i].n; j++) line(mx + ms * x[j - 1], my - ms * y[j - 1], mx + ms * x[j], my - ms * y[j], SMK_BACK);
 	}
 	for (int k = 0; k < n && n_out < max_out; k++) {
-		if (karts[k].driver == SMK_PIPE) continue;
+		if (karts[k].driver >= SMK_THROWN) continue;
 		const float r = karts[k].hero ? 0.022f : 0.01f;
 		out[n_out++] = (struct smk_shape){SMK_ELLIPSE, 0xFF, karts[k].hero ? SMK_HERO : SMK_OTHERS, {mx + ms * karts[k].x, my - ms * karts[k].y, r, r}};
 	}
