@@ -2,9 +2,9 @@
 // drawn by the simulator's renderer and played by its SID. The packets: firmware/controller/src/system/viewer.h
 'use strict';
 
-// Sharper and with less glow than index.html's defaults (focus 1.3, glow 0.7)
-const BEAM_DEFAULTS = { bright: 1, focus: .8, bloom: .3, persist: .025, quad: 0, dxy: 0, h3db: -44, blank: 0, leak: 0 };
-const S = { display: 'tube', phos: 'green', vol: .7, chip: '6581', ...BEAM_DEFAULTS };
+// This page's own defaults (index.html has others: js/ui.js), set by eye with the scope as the screen
+const BEAM_DEFAULTS = { bright: .28, focus: .8, bloom: .19, persist: .025, quad: 0, dxy: 0, h3db: -44, blank: 0, leak: 0 };
+const S = { display: 'scope', phos: 'green', vol: .7, chip: '6581', ...BEAM_DEFAULTS };
 const S_DEFAULTS = { ...S };
 for (const [k, v] of new URLSearchParams(location.hash.slice(1))) if (k in S && v !== '') S[k] = typeof S[k] === 'number' ? +v : v;
 function saveHash() {   // what differs from the defaults, as index.html keeps its settings
