@@ -20,8 +20,8 @@ typedef struct doomlines_shape_s {
 
 /* The frame Doom has just drawn (in a level, not the automap), at most max shapes */
 int doomlines_shapes(doomlines_shape_t *out, int max);
-/* Whatever Doom shows now: a level, the title or a menu as strokes (doomscreen.c). -1: something else (the
-   end of a level, the help and credits), for which there are no strokes */
+/* Whatever Doom shows now: a level, its end, the title or a menu as strokes (doomscreen.c). -1: something else (the
+   help and credits), for which there are no strokes (built with DOOMLINES_DIRECT, for the Pico: never) */
 int doomlines_frame(doomlines_shape_t *out, int max);
 /* How many the last frame had before any were left out */
 int doomlines_wanted(void);

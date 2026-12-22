@@ -134,7 +134,9 @@ static void __not_in_flash_func(write_reg)(uint8_t reg, uint8_t val)
 
 #endif
 
+#ifndef QSIZE
 #define QSIZE 2048   /* a power of two; a digi tune queues a few hundred in 25 ms, @digi 800 (32 kHz) */
+#endif
 
 static struct {
 	uint32_t due;

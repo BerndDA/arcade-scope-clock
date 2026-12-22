@@ -1,6 +1,6 @@
 /*
  * Doom to play on the Mac, its view as strokes on the clock: a window with the game, the sound from the Mac.
- * DOOM_CLOCK: the clock's address (else it is found by broadcast). What has no strokes (the end of a level, the
+ * DOOM_CLOCK: the clock's address (else it is found by broadcast). What has no strokes (the credits, the
  * help) comes as a picture; DOOM_PICTURE set: everything. GPL-2.0-or-later, as Doom.
  */
 #include <ctype.h>

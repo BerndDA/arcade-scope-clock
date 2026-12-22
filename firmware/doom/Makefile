@@ -7,6 +7,7 @@
 #                  kept: move it away for a new one
 #   make flash     Doom instead of the clock's firmware and files (needs the backup)
 #   make measure   its numbers over USB, beside the Mac's checksums
+#   make film      a film of it (build/doom/film/doom.mp4), rendered on the Mac
 #   make restore   the clock as it was, from the backup
 DOOM = $(abspath ../../build/doom)
 SRC = $(DOOM)/doomgeneric/doomgeneric
@@ -14,13 +15,15 @@ SIM = ../../simulator/tools/doom
 BACKUP = $(DOOM)/clock.bin
 WAD = $(DOOM)/wad/doom1.wad
 CUT = $(DOOM)/wad/cut.bin
-WAD_AT = 0x10080000
-ZONE_KB ?= 380
+FLASH = $(DOOM)/wad/flash.bin
+WAD_OFFSET = 0x100000
+WAD_AT = 0x10100000
+ZONE_KB ?= 148
 PICO = . ../controller/env.sh &&
 H = build-host
 
 build:
-	$(PICO) cmake -S . -B build -DZONE_KB=$(ZONE_KB) > /dev/null && ninja -C build
+	$(PICO) cmake -S . -B build -DZONE_KB=$(ZONE_KB) -DWAD_OFFSET=$(WAD_OFFSET) > /dev/null && ninja -C build
 
 $(CUT): $(WAD) tools/cutwad.py
 	python3 tools/cutwad.py $(WAD) $(CUT)
@@ -30,9 +33,15 @@ backup:
 	$(PICO) umask 077 && picotool save -a $(BACKUP).new -t bin -f && sleep 4 && \
 	picotool verify $(BACKUP).new -t bin -o 0x10000000 -f && mv $(BACKUP).new $(BACKUP); fi
 
-flash: build $(CUT)
+# The WAD for the flash points into the firmware's lite_pool: made anew after each build
+wad: build $(H)/packed.bin
+	@$(PICO) set -- $$(arm-none-eabi-nm -S build/scope_doom.elf | awk '$$4 == "lite_pool" { print "0x" $$1, "0x" $$2 }') && \
+	python3 tools/cutwad.py $(WAD) $(FLASH) $(H)/packed.bin $(WAD_AT) $$1 $$2 && \
+	[ $$(($(WAD_OFFSET) + $$(stat -f %z $(FLASH)))) -le $$((0x3fc000)) ] || { echo "too large for the flash: the clock's settings begin at 0x3FC000"; exit 1; }
+
+flash: wad
 	@[ -f $(BACKUP) ] || { echo "make backup first: this writes over the clock's firmware and files"; exit 1; }
-	$(PICO) picotool load $(CUT) -t bin -o $(WAD_AT) -v -F && picotool load build/scope_doom.uf2 -v -x
+	$(PICO) picotool load $(FLASH) -t bin -o $(WAD_AT) -u -v -F && picotool load build/scope_doom.uf2 -u -v -x
 
 restore:
 	@[ -f $(BACKUP) ] || { echo "no $(BACKUP)"; exit 1; }
@@ -44,21 +53,50 @@ measure: $(H)/measure_host $(CUT)
 # The lean engine on the Mac
 NAMES = $(shell cat engine.txt)
 FLAGS = -O2 -DNORMALUNIX -D_DEFAULT_SOURCE -DLITE_HOST
-OURS = -std=gnu99 -Wall -Wextra -Wno-unused-parameter -isystem $(SRC) -I engine -I src -I $(SIM) -I ../common/scope
-$(H)/%.o: $(SRC)/%.c
+LINES = $(addprefix $(SIM)/,doomlines.c doomtrace.c doomscreen.c doomtext.c) $(H)/doommap.o
+OURS = -std=gnu99 -Wall -Wextra -Wno-unused-parameter -isystem $(SRC) -I $(H) -I engine -I src -I $(SIM) -I ../common/scope
+# (r_main.c without its tables: engine/lite_render.c)
+R_MAIN = -DR_DrawMasked=R_DrawNothing $(foreach n,R_Init R_ExecuteSetViewSize viewangletox xtoviewangle scalelight zlight,-D$(n)=dropped_$(n))
+$(H)/angles.h: tools/angles.py
 	@mkdir -p $(H)
-	cc $(FLAGS) -w $(if $(filter r_main,$*),-DR_DrawMasked=R_DrawNothing) $(if $(filter d_iwad,$*),-DM_FileExists=lite_file_exists) -c $< -o $@
+	python3 tools/angles.py $(SRC)/tables.c $@
+$(H)/%.o: $(SRC)/%.c Makefile
+	@mkdir -p $(H)
+	cc $(FLAGS) -w $(if $(filter r_main,$*),$(R_MAIN)) $(if $(filter d_iwad,$*),-DM_FileExists=lite_file_exists) $(if $(filter st_stuff,$*),-DZ_Malloc=lite_no_malloc) $(if $(filter f_finale,$*),-DF_Drawer=dropped_F_Drawer) -c $< -o $@
 
-$(H)/lite_host: $(patsubst %,$(H)/%.o,$(filter-out am_map,$(NAMES))) $(wildcard engine/*.c engine/*.h) test/lite_host.c $(wildcard $(SIM)/*.c $(SIM)/*.h)
-	cc $(FLAGS) $(OURS) $(filter %.o,$^) engine/*.c test/lite_host.c $(addprefix $(SIM)/,doom_host.c doomlines.c doommap.c doomscreen.c doomtext.c) -lm -o $@
+$(H)/doommap.o: $(SIM)/doommap.c $(SIM)/doomlines.h Makefile
+	@mkdir -p $(H)
+	cc $(FLAGS) -w -DAM_Drawer=dropped_AM_Drawer -I $(SRC) -I $(SIM) -c $< -o $@
 
-$(H)/measure_host: $(patsubst %,$(H)/%.o,$(NAMES)) $(wildcard engine/*.c engine/*.h) test/measure_host.c src/measure.c src/measure.h
-	cc $(FLAGS) $(OURS) $(filter %.o,$^) engine/*.c test/measure_host.c src/measure.c -lm -o $@
+$(H)/lite_host: $(patsubst %,$(H)/%.o,$(filter-out am_map,$(NAMES))) $(H)/angles.h $(wildcard engine/*.c engine/*.h) test/lite_host.c $(wildcard $(SIM)/*.c $(SIM)/*.h) $(H)/doommap.o
+	cc $(FLAGS) $(OURS) $(filter-out $(H)/doommap.o,$(filter %.o,$^)) engine/*.c test/lite_host.c $(SIM)/doom_host.c $(LINES) -lm -o $@
+
+$(H)/measure_host: $(patsubst %,$(H)/%.o,$(filter-out am_map,$(NAMES))) $(H)/angles.h $(wildcard engine/*.c engine/*.h) test/measure_host.c src/measure.c src/measure.h $(LINES)
+	cc $(FLAGS) $(OURS) $(filter-out $(H)/doommap.o,$(filter %.o,$^)) engine/*.c test/measure_host.c src/measure.c $(LINES) -lm -o $@
+
+$(H)/pack: $(patsubst %,$(H)/%.o,$(filter-out am_map,$(NAMES))) $(H)/angles.h $(wildcard engine/*.c engine/*.h) tools/pack.c src/measure.c src/measure.h $(LINES)
+	cc $(FLAGS) $(OURS) $(filter-out $(H)/doommap.o,$(filter %.o,$^)) engine/*.c tools/pack.c src/measure.c $(LINES) -lm -o $@
+$(H)/packed.bin: $(H)/pack $(CUT)
+	$(H)/pack $(CUT) $@ > /dev/null
 
 # (the original crashes at a demo's end, in its own I_Quit: compare.py wants enough frames instead)
 check: $(H)/lite_host $(CUT)
 	@node -e "require('$(abspath $(SIM))/build.js').build('doom_host', ['doom_host.c'])"
-	@$(MAKE) --no-print-directory -j3 check1 check2 check3
+	@$(MAKE) --no-print-directory -j4 check1 check2 check3 screens
+
+# (memory checked: the drawing code we dropped would write to address 0)
+screens: $(H)/screens_host $(CUT)
+	@$(H)/screens_host $(CUT) screens | tail -1
+$(H)/screens_host: $(H)/measure_host
+	@cc -g -fsanitize=address $(FLAGS) $(OURS) $(filter-out $(H)/doommap.o,$(patsubst %,$(H)/%.o,$(filter-out am_map,$(NAMES)))) engine/*.c test/measure_host.c src/measure.c $(LINES) -lm -o $@
+
+# A film of it, rendered on the Mac as on the tube, with the sounds: title, menu, a new game, scenes of the game's demos
+film: $(H)/film_host $(H)/sounds.bin
+	node tools/film.js $(H)/film_host $(H)/sounds.bin $(DOOM)/film/doom.mp4
+$(H)/sounds.bin: $(WAD) tools/cutwad.py
+	python3 tools/cutwad.py $(WAD) $@ sounds
+$(H)/film_host: $(H)/measure_host test/film_host.c
+	cc $(FLAGS) $(OURS) $(filter-out $(H)/doommap.o,$(patsubst %,$(H)/%.o,$(filter-out am_map,$(NAMES)))) engine/*.c test/film_host.c src/measure.c $(LINES) -lm -o $@
 
 check1 check2 check3: check%:
 	@mkdir -p $(H)/demo$*
@@ -66,4 +104,4 @@ check1 check2 check3: check%:
 	@cd $(H)/demo$* && LITE_WAD=$(CUT) ../lite_host lean all -- -iwad doom1.wad -playdemo demo$* > lean.log
 	@printf 'demo $*: '; python3 test/compare.py $(H)/demo$*/original $(H)/demo$*/lean
 
-.PHONY: build backup flash restore measure check check1 check2 check3
+.PHONY: film screens build wad backup flash restore measure check check1 check2 check3

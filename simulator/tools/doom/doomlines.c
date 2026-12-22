@@ -14,6 +14,7 @@
 #include "z_zone.h"
 
 #include "doomlines.h"
+#include "doomtrace.h"
 
 /*
  * Screen coordinates here: u to the right, v up, both in units of half the view's width (Doom's 90 degrees reach
@@ -26,28 +27,33 @@
 #define RADIUS  1.3f
 #define NEAR    1.0f
 #define FAR     1100.0f         /* map units: walls beyond are dim */
-#define SEGS    256             /* Doom's own MAXDRAWSEGS */
-#define STROKES 3000
+/* Room for a frame, kept small for the Pico (the most in the game's demos: doomlines_most). What doesn't fit is left out */
+#define SEGS    128             /* wall pieces */
+#define STROKES 720             /* the walls' strokes */
 #define THINGS  130             /* Doom's 128 sprites, the weapon and its flash */
+#define COVERS  4096            /* columns covered by all the sprites together */
+#define POSTS   256
 
-typedef struct { float u1, v1, u2, v2, w1, w2; uint8_t part; int16_t thing; } stroke_t;   /* w: 1 / depth */
+typedef struct { float u1, v1, u2, v2, w1, w2; } stroke_t;    /* w: 1 / depth */
 static stroke_t strokes[STROKES];
 static int n_strokes, wanted;
+int doomlines_most[5];          /* strokes, wall pieces, posts, covers, things: the fullest frame so far */
 
 static float wtop[COLS], wbot[COLS];      /* what is still open in a column */
 static float vx, vy, vz, vc, vs;        /* the camera */
 
-extern int switchlist[], numswitches, *texturewidthmask;
+extern int *texturewidthmask;
+extern fixed_t *textureheight;
 
 static float f(fixed_t a) { return (float)a / 65536.0f; }
 static float minf(float a, float b) { return a < b ? a : b; }
 static float maxf(float a, float b) { return a > b ? a : b; }
 static float col_u(int c) { return ((float)c + 0.5f) * 2.0f / COLS - 1.0f; }
 
-static void add(float u1, float v1, float w1, float u2, float v2, float w2, int part, int thing)
+static void add(float u1, float v1, float w1, float u2, float v2, float w2)
 {
     if (n_strokes < STROKES)
-        strokes[n_strokes++] = (stroke_t){ u1, v1, u2, v2, w1, w2, (uint8_t)part, (int16_t)thing };
+        strokes[n_strokes++] = (stroke_t){ u1, v1, u2, v2, w1, w2 };
 }
 
 /* ------------------------------------------------------------------ walls */
@@ -103,42 +109,16 @@ static void edge(const wall_t *a, float h)
             x = g0 + g1 < 0.05f && g0 + g1 > 0.0f ? last_u + (u - last_u) * g0 / (g0 + g1) : (last_u + u) / 2.0f;
         }
         if (open && !on) from = x;
-        if (!open && on) add(from, v_at(a, h, from), w_at(a, from), x, v_at(a, h, x), w_at(a, x), DOOMLINES_WALLS, -1);
+        if (!open && on) add(from, v_at(a, h, from), w_at(a, from), x, v_at(a, h, x), w_at(a, x));
         on = open;
         last_gap = gap;
         last_u = u;
     }
-    if (on) add(from, v_at(a, h, from), w_at(a, from), ub, v_at(a, h, ub), w_at(a, ub), DOOMLINES_WALLS, -1);
+    if (on) add(from, v_at(a, h, from), w_at(a, from), ub, v_at(a, h, ub), w_at(a, ub));
 }
 
-/* The lines that meet at a vertex, from the map */
-#define VERTS 4096
-#define LINKS 8192
-static uint16_t first[VERTS + 1], link[LINKS];
-static int known_map = -1, known_lines;
-
-static void index_map(void)
-{
-    const int id = gameepisode * 100 + gamemap;
-
-    if (id == known_map && numlines == known_lines) return;
-    known_map = id;
-    known_lines = numlines;
-    memset(first, 0, sizeof first);
-    if (numlines * 2 > LINKS) { known_lines = 0; return; }
-    for (int pass = 0; pass < 2; pass++) {
-        for (int i = 0; i < numlines; i++) {
-            const int e[2] = { (int)(lines[i].v1 - vertexes), (int)(lines[i].v2 - vertexes) };
-
-            for (int k = 0; k < 2; k++) {
-                if (e[k] >= VERTS) continue;
-                if (pass) link[--first[e[k]]] = (uint16_t)i;
-                else first[e[k]]++;
-            }
-        }
-        if (!pass) for (int i = 1; i <= VERTS; i++) first[i] = (uint16_t)(first[i] + first[i - 1]);
-    }
-}
+/* The lines that meet at a vertex: first[i] to first[i + 1] in link (doomtrace.c; the Pico has them in its flash) */
+static const uint16_t *first, *link;
 
 /* The heights a wall fills, seen from sector a (b behind it, or nothing): up to two spans */
 static int spans(const sector_t *a, const sector_t *b, float s[2][2])
@@ -159,7 +139,7 @@ static int spans(const sector_t *a, const sector_t *b, float s[2][2])
 
 /* Upright strokes that are there: one a vertex and height */
 typedef struct { const vertex_t *p; float lo, hi; } upright_t;
-static upright_t posts[1024];
+static upright_t posts[POSTS];
 static int n_posts;
 
 static void post(const vertex_t *p, float u, float w, float lo, float hi, int c)
@@ -173,7 +153,7 @@ static void post(const vertex_t *p, float u, float w, float lo, float hi, int c)
     }
     if (v2 - v1 < 0.004f || n_posts == (int)(sizeof posts / sizeof posts[0])) return;
     posts[n_posts++] = (upright_t){ p, v1, v2 };
-    add(u, v1, w, u, v2, w, DOOMLINES_WALLS, -1);
+    add(u, v1, w, u, v2, w);
 }
 
 /* The upright edge at a seg's end, if the wall really has one there: not where the BSP cut it, nor where the
@@ -188,7 +168,7 @@ static void corner(const wall_t *a, const vertex_t *p, float u, float w, int c)
     boolean straight = false;
     int others = 0;
 
-    if ((p != l->v1 && p != l->v2) || i >= VERTS || u < -1.0f || u > 1.0f) return;
+    if ((p != l->v1 && p != l->v2) || u < -1.0f || u > 1.0f) return;
     for (int k = first[i]; k < first[i + 1]; k++) {
         const line_t *o = &lines[link[k]];
 
@@ -280,207 +260,14 @@ static void wall(const drawseg_t *d)
     }
 }
 
-/* ---------------------------------------------------------------- sprites */
-
-#define SW 324                  /* a weapon can be wide; a pixel's margin */
-#define SH 204
-static uint8_t opaque[SH][SW], light[SH][SW], inner[SH][SW], seen[SH][SW];
-static int sw, sh;
-static float px[4096], py[4096];
-static uint8_t brk[4096], keep[4096];
-
-/* A sprite on the screen: where its pixel x, y is, and what it hides */
-typedef struct { const wall_t *on; float s0, h0, lo_h, hi_h; float u0, v0, du, dv, w; boolean flip, glass; int c1, c2, part; float hi[COLS], lo[COLS]; } thing_t;
-static thing_t things[THINGS];
-static void mark(const thing_t *t, float s1, float h1, float s2, float h2);
-static int n_things;
-
-static void load(const patch_t *p, const byte *pal)
-{
-    sw = SHORT(p->width) + 2;
-    sh = SHORT(p->height) + 2;
-    if (sw > SW) sw = SW;
-    if (sh > SH) sh = SH;
-    memset(opaque, 0, sizeof opaque);
-    memset(light, 0, sizeof light);
-    for (int x = 0; x < sw - 2; x++) {
-        const column_t *c = (const column_t *)((const byte *)p + LONG(p->columnofs[x]));
-
-        while (c->topdelta != 0xff) {
-            const byte *s = (const byte *)c + 3;
-
-            for (int i = 0; i < c->length; i++) {
-                const int y = c->topdelta + i;
-                const byte *rgb = pal + 3 * s[i];
-
-                if (y >= sh - 2) break;
-                opaque[y + 1][x + 1] = 1;
-                light[y + 1][x + 1] = (uint8_t)((rgb[0] * 77 + rgb[1] * 150 + rgb[2] * 29) >> 8);
-            }
-            c = (const column_t *)((const byte *)c + c->length + 4);
-        }
-    }
-}
-
-/* Patches of m that are smaller than least change sides (both the specks and the holes) */
-static void despeckle(uint8_t m[SH][SW], int least, boolean inside)
-{
-    static uint32_t q[SW * SH];
-
-    memset(seen, 0, sizeof seen);
-    for (int y = 0; y < sh; y++) for (int x = 0; x < sw; x++) {
-        if (seen[y][x] || (inside && !opaque[y][x])) continue;
-        const uint8_t v = m[y][x];
-        int n = 1;
-        boolean border = false;
-
-        q[0] = (uint32_t)(y * SW + x);
-        seen[y][x] = 1;
-        for (int j = 0; j < n; j++) for (int k = 0; k < 4; k++) {
-            const int a = (int)(q[j] % SW) + (k == 0) - (k == 1), b = (int)(q[j] / SW) + (k == 2) - (k == 3);
-
-            if (a < 0 || b < 0 || a >= sw || b >= sh) { border = true; continue; }
-            if (seen[b][a] || m[b][a] != v || (inside && !opaque[b][a])) continue;
-            seen[b][a] = 1;
-            q[n++] = (uint32_t)(b * SW + a);
-        }
-        if (n < least && !border) for (int j = 0; j < n; j++) m[q[j] / SW][q[j] % SW] = !v;
-    }
-}
-
-/* The light parts: smoothed over r pixels, brighter than the middle light (Otsu) of what is lighter than from.
-   Returns that cut */
-static int lighter(int r, int from)
-{
-    static uint16_t mean[SH][SW];
-    int h[256] = { 0 }, all = 0;
-    float sum = 0.0f, sb = 0.0f, best = -1.0f;
-    int nb = 0, cut = 255;
-
-    for (int y = 0; y < sh; y++) for (int x = 0; x < sw; x++) {
-        int n = 0, s = 0;
-
-        inner[y][x] = 0;
-        if (!opaque[y][x]) continue;
-        for (int b = y - r; b <= y + r; b++) for (int a = x - r; a <= x + r; a++)
-            if (a >= 0 && b >= 0 && a < sw && b < sh && opaque[b][a]) { n++; s += light[b][a]; }
-        mean[y][x] = (uint16_t)(s / n);
-        if (mean[y][x] <= from) continue;
-        h[mean[y][x]]++;
-        all++;
-    }
-    for (int i = 0; i < 256; i++) sum += (float)i * (float)h[i];
-    for (int i = 0; i < 256; i++) {
-        nb += h[i];
-        sb += (float)i * (float)h[i];
-        if (!nb || nb == all) continue;
-        const float d = sb / (float)nb - (sum - sb) / (float)(all - nb), g = d * d * (float)nb * (float)(all - nb);
-
-        if (g > best) { best = g; cut = i; }
-    }
-    for (int y = 0; y < sh; y++) for (int x = 0; x < sw; x++) inner[y][x] = opaque[y][x] && mean[y][x] > cut;
-    return cut;
-}
-
-static void thin(int a, int b, float tol)
-{
-    float far = tol;
-    int at = -1;
-    const float dx = px[b] - px[a], dy = py[b] - py[a], len = sqrtf(dx * dx + dy * dy);
-
-    for (int i = a + 1; i < b; i++) {
-        const float ex = px[i] - px[a], ey = py[i] - py[a], d = len < 0.01f ? sqrtf(ex * ex + ey * ey) : fabsf(ex * dy - ey * dx) / len;
-
-        if (d > far) { far = d; at = i; }
-    }
-    if (at < 0) return;
-    keep[at] = 1;
-    thin(a, at, tol);
-    thin(at, b, tol);
-}
-
-static void pixel_line(const thing_t *t, int id, int a, int b, int part)
-{
-    /* the margin's pixel off; flipped sprites count from the right */
-    const float xa = t->flip ? (float)(sw - 1) - px[a] : px[a] - 1.0f, xb = t->flip ? (float)(sw - 1) - px[b] : px[b] - 1.0f;
-
-    if (t->on) { mark(t, xa, py[a] - 1.0f, xb, py[b] - 1.0f); return; }
-    add(t->u0 + xa * t->du, t->v0 - (py[a] - 1.0f) * t->dv, t->w, t->u0 + xb * t->du, t->v0 - (py[b] - 1.0f) * t->dv, t->w, part, id);
-}
-
-/* The borders of a mask as strokes: round each region along the pixels' edges, through their middles, thinned.
-   A border inside (of) ends where it meets the outline */
-static void outline(uint8_t m[SH][SW], boolean inside, const thing_t *t, int id, float tol, int part)
-{
-    static const int8_t dx[4] = { 1, 0, -1, 0 }, dy[4] = { 0, 1, 0, -1 };
-
-    memset(seen, 0, sizeof seen);
-    for (int y0 = 1; y0 < sh - 1; y0++) for (int x0 = 1; x0 < sw - 1; x0++) {
-        if (!m[y0][x0] || m[y0 - 1][x0] || (seen[y0][x0] & 1)) continue;
-        int x = x0, y = y0, d = 0, n = 0;       /* along the pixel's upper edge to the right, the region on the right hand */
-
-        do {
-            /* the pixel on the right hand and the one outside, for the edge that starts at corner x, y going d */
-            const int ix = d == 0 || d == 3 ? x : x - 1, iy = d == 0 || d == 1 ? y : y - 1;
-            const int ox = ix + dy[d], oy = iy - dx[d];
-
-            if (d == 0) seen[iy][ix] |= 1;
-            px[n] = (float)x + 0.5f * (float)dx[d];
-            py[n] = (float)y + 0.5f * (float)dy[d];
-            brk[n] = inside && !opaque[oy][ox];
-            keep[n] = 0;
-            n++;
-            x += dx[d];
-            y += dy[d];
-            /* next: turn left if the pixel ahead on the left is in, else straight on, else right */
-            for (int k = 3; k < 6; k++) {
-                const int e = (d + k) & 3, ax = e == 0 || e == 3 ? x : x - 1, ay = e == 0 || e == 1 ? y : y - 1;
-
-                if (m[ay][ax] && !m[ay - dx[e]][ax + dy[e]]) { d = e; break; }
-            }
-        } while ((x != x0 || y != y0 || d != 0) && n < 4094);
-        if (n < 4) continue;
-        /* start a border inside at a break, if it has one */
-        int start = 0;
-        for (int i = 0; i < n; i++) if (brk[i]) { start = i; break; }
-        if (start) {
-            static float tx[4096], ty[4096];
-            static uint8_t tb[4096];
-
-            for (int i = 0; i < n; i++) { tx[i] = px[(i + start) % n]; ty[i] = py[(i + start) % n]; tb[i] = brk[(i + start) % n]; }
-            memcpy(px, tx, sizeof px); memcpy(py, ty, sizeof py); memcpy(brk, tb, sizeof brk);
-        }
-        px[n] = px[0]; py[n] = py[0]; brk[n] = brk[0]; keep[n] = 0;
-        for (int a = 0; a < n;) {
-            if (brk[a]) { a++; continue; }
-            int b = a;
-            while (b < n && !brk[b + 1]) b++;
-            if (b - a >= 2) {
-                keep[a] = keep[b] = 1;
-                if (px[a] == px[b] && py[a] == py[b]) {         /* a ring: its farthest point splits it */
-                    int far = a;
-                    float most = 0.0f;
-
-                    for (int i = a; i < b; i++) {
-                        const float q = (px[i] - px[a]) * (px[i] - px[a]) + (py[i] - py[a]) * (py[i] - py[a]);
-                        if (q > most) { most = q; far = i; }
-                    }
-                    keep[far] = 1;
-                    thin(a, far, tol);
-                    thin(far, b, tol);
-                } else thin(a, b, tol);
-                for (int i = a, j = a + 1; j <= b; j++) if (keep[j]) { pixel_line(t, id, i, j, part); i = j; }
-            }
-            a = b + 1;
-        }
-    }
-}
-
 /* ---------------------------------------------------------------- switches */
+
+/* What is drawn on a wall: its top left corner s0 along the seg, h0 high; only between lo and hi */
+typedef struct { const wall_t *on; float s0, h0, lo, hi; } spot_t;
 
 /* A stroke on a wall from x1, y1 to x2, y2: units to the right and down from the panel's top left corner at s0 along
    the seg, h0 high. Only where the wall is there and its columns still open */
-static void mark(const thing_t *t, float x1, float y1, float x2, float y2)
+static void mark(const spot_t *t, float x1, float y1, float x2, float y2)
 {
     const wall_t *a = t->on;
     const seg_t *s = a->seg;
@@ -502,45 +289,13 @@ static void mark(const thing_t *t, float x1, float y1, float x2, float y2)
         const int c = (int)floorf((p[0] + 1.0f) * COLS / 2.0f);
         const float h = p[1] / p[2] / TALL, d = p[0] - ax * p[2], along = fabsf(bx) > fabsf(bz) ? d / (p[2] * bx) : (1.0f / p[2] - az) / bz;
         const boolean open = i <= n && c >= a->x1 && c <= a->x2 && p[1] < wtop[c] && p[1] > wbot[c]
-            && h > t->lo_h - 0.1f && h < t->hi_h + 0.1f && along > -0.1f && along < len + 0.1f;
+            && h > t->lo - 0.1f && h < t->hi + 0.1f && along > -0.1f && along < len + 0.1f;
 
         if (open && !on) memcpy(from, p, sizeof from);
-        if (!open && on) add(from[0], from[1], from[2], last[0], last[1], last[2], DOOMLINES_WALLS, -1);
+        if (!open && on) add(from[0], from[1], from[2], last[0], last[1], last[2]);
         on = open;
         memcpy(last, p, sizeof last);
     }
-}
-
-/* A switch's panel in its texture: round what differs between its two pictures */
-typedef struct { short x, y, w, h; } panel_t;
-static panel_t panels[MAXSWITCHES];
-
-static const byte *texel_column(int tex, int x) { return R_GetColumn(tex, x); }
-
-static const panel_t *panel(int k)
-{
-    panel_t *p = &panels[k];
-    const int one = switchlist[2 * k], two = switchlist[2 * k + 1], w = texturewidthmask[one] + 1, h = textureheight[one] >> FRACBITS;
-    int x1 = w, y1 = h, x2 = -1, y2 = -1;
-
-    if (p->w) return p;
-    for (int x = 0; x < w; x++) {
-        byte c[256];
-
-        memcpy(c, texel_column(one, x), (size_t)h);             /* (the next call may free it) */
-        const byte *d = texel_column(two, x);
-        for (int y = 0; y < h; y++) if (c[y] != d[y]) {
-            if (x < x1) x1 = x;
-            if (x > x2) x2 = x;
-            if (y < y1) y1 = y;
-            if (y > y2) y2 = y;
-        }
-    }
-    if (x2 - x1 >= 32) { x1 = w / 2 - 10; x2 = w / 2 + 10; y1 = 25; y2 = 45; }  /* SW1DIRT's wall differs too */
-    x1 = x1 > 6 ? x1 - 6 : 0; y1 = y1 > 6 ? y1 - 6 : 0;
-    x2 = x2 + 6 < w ? x2 + 6 : w - 1; y2 = y2 + 6 < h ? y2 + 6 : h - 1;
-    *p = (panel_t){ (short)x1, (short)y1, (short)(x2 - x1 + 1), (short)(y2 - y1 + 1) };
-    return p;
 }
 
 /* ------------------------------------------------------- keys, exit signs */
@@ -582,14 +337,14 @@ static void key_door(const wall_t *a, float lo, float hi)
     float v[CARD_LINES][4];
 
     if (!key || hi - lo < 8.0f) return;
-    const thing_t t = { .on = a, .s0 = hypotf(f(l->dx), f(l->dy)) / 2.0f - CARD_W * big / 2.0f - f(a->seg->offset), .h0 = a->bc + 64.0f, .lo_h = lo, .hi_h = hi };
+    const spot_t t = { .on = a, .s0 = hypotf(f(l->dx), f(l->dy)) / 2.0f - CARD_W * big / 2.0f - f(a->seg->offset), .h0 = a->bc + 64.0f, .lo = lo, .hi = hi };
     const int n = maxf(a->w1, a->w2) * CARD_H * big * RADIUS < 0.05f ? 5 : card(key, v);
     if (n == 5) card(key, v);                                   /* far: the card alone */
     for (int i = 0; i < n; i++) mark(&t, v[i][0] * big, v[i][1] * big, v[i][2] * big, v[i][3] * big);
 }
 
 /* The lit EXIT on the signs' texture: pixels 2 to 29 across, 3 to 13 down */
-static void exit_sign(const thing_t *t)
+static void exit_sign(const spot_t *t)
 {
     float x = 2.5f;
 
@@ -602,36 +357,42 @@ static void exit_sign(const thing_t *t)
     }
 }
 
-static int lighter(int r, int from);
-static void despeckle(uint8_t m[SH][SW], int least, boolean inside);
-static void outline(uint8_t m[SH][SW], boolean inside, const thing_t *t, int id, float tol, int part);
+/* The next point of a polyline (doomtrace.h): true at its last one */
+static boolean point(const uint8_t **p, float *x, float *y)
+{
+    const uint8_t *b = *p;
+
+    *x = (float)((b[0] | (b[2] & 3) << 8) - 2) / 2.0f;
+    *y = (float)((b[1] | (b[2] & 12) << 6) - 2) / 2.0f;
+    *p += 3;
+    return (b[2] & DOOMTRACE_LAST) != 0;
+}
+static int i16(const uint8_t *p) { return (int16_t)(p[0] | p[1] << 8); }
 
 /* The switches of texture tex on a wall from height lo to hi, the texture's top row at height at */
 static void on_wall(const wall_t *a, int tex, float lo, float hi, float at)
 {
-    const byte *pal = W_CacheLumpName("PLAYPAL", PU_CACHE);
     const side_t *side = a->seg->sidedef;
-    static const panel_t sign = { 0, 0, 32, 16 };
     static int exits = -2;
-    int k = 0;
 
     if (exits == -2) exits = R_CheckTextureNumForName("EXITSIGN");
-    while (k < 2 * numswitches && switchlist[k] != tex) k++;
-    if (!tex || (k == 2 * numswitches && tex != exits) || hi <= lo) return;
-    const panel_t *p = tex == exits ? &sign : panel(k / 2);
+    if (!tex || hi <= lo) return;
+    const uint8_t *panel = tex == exits ? NULL : doomtrace_panel(tex);
+    if (!panel && tex != exits) return;
+    const float px = panel ? (float)i16(panel) : 0.0f, py = panel ? (float)i16(panel + 2) : 0.0f, pw = panel ? (float)i16(panel + 4) : 32.0f, ph = panel ? (float)i16(panel + 6) : 16.0f;
+    const uint8_t *end = panel ? panel + 10 + (panel[8] | panel[9] << 8) : NULL;
     const float w = (float)(texturewidthmask[tex] + 1), off = f(a->seg->offset) + f(side->textureoffset);
     const float len = hypotf(f(a->seg->v2->x) - f(a->seg->v1->x), f(a->seg->v2->y) - f(a->seg->v1->y));
     const boolean tiles = textureheight[tex] == 128 * FRACUNIT;
 
     at += f(side->rowoffset);
     if (tiles) at -= 128.0f * floorf((at - hi) / 128.0f);        /* the topmost tile that reaches in */
-    for (float h0 = at - (float)p->y; h0 > lo; h0 -= 128.0f) {
-        for (float s0 = floorf(off / w) * w + (float)p->x - off; s0 < len; s0 += w) {
-            const thing_t t = { .on = a, .s0 = s0, .h0 = h0, .lo_h = lo, .hi_h = hi };
-            const float pw = (float)p->w, ph = (float)p->h;
+    for (float h0 = at - py; h0 > lo; h0 -= 128.0f) {
+        for (float s0 = floorf(off / w) * w + px - off; s0 < len; s0 += w) {
+            const spot_t t = { .on = a, .s0 = s0, .h0 = h0, .lo = lo, .hi = hi };
 
             if (s0 + pw <= 0.0f || h0 - ph >= hi) continue;
-            if (p == &sign) {
+            if (!panel) {
                 if (maxf(a->w1, a->w2) * 10.0f * RADIUS > 0.012f) exit_sign(&t);
                 continue;
             }
@@ -640,25 +401,15 @@ static void on_wall(const wall_t *a, int tex, float lo, float hi, float at)
             mark(&t, pw, ph, 0.0f, ph);
             mark(&t, 0.0f, ph, 0.0f, 0.0f);
             if (maxf(a->w1, a->w2) * ph * RADIUS < 0.10f) continue;     /* far: the panel alone */
-            /* what is on it: its two lights or its lever, traced as a sprite is */
-            sw = p->w + 2;
-            sh = p->h + 2;
-            memset(opaque, 0, sizeof opaque);
-            memset(light, 0, sizeof light);
-            for (int x = 2; x < p->w - 2; x++) {
-                const byte *c = texel_column(tex, p->x + x);
+            for (const uint8_t *p = panel + 10; p < end;) {     /* what is on it */
+                float x1, y1, x2, y2;
 
-                for (int y = 2; y < p->h - 2; y++) {
-                    const byte *rgb = pal + 3 * c[p->y + y];
-
-                    opaque[y + 1][x + 1] = 1;
-                    light[y + 1][x + 1] = (uint8_t)((rgb[0] * 77 + rgb[1] * 150 + rgb[2] * 29) >> 8);
+                point(&p, &x1, &y1);
+                for (boolean last = false; !last; x1 = x2, y1 = y2) {
+                    last = point(&p, &x2, &y2);
+                    mark(&t, x1, y1, x2, y2);
                 }
             }
-            lighter(0, -1);
-            for (int y = 0; y < sh; y++) for (int x = 0; x < sw; x++) inner[y][x] = opaque[y][x] && !inner[y][x];     /* what is dark on the grey plate */
-            despeckle(inner, 6, true);
-            outline(inner, true, &t, -1, 1.0f, DOOMLINES_WALLS);
         }
         if (!tiles) break;
     }
@@ -681,29 +432,66 @@ static void switches(const wall_t *a)
         on_wall(a, side->bottomtexture, a->ff, minf(a->bf, a->fc), flags & ML_DONTPEGBOTTOM ? a->fc : a->bf);
 }
 
-/* What a sprite fills in each column, for what it hides */
-static void cover(thing_t *t)
-{
-    t->c1 = COLS; t->c2 = -1;
-    for (int c = 0; c < COLS; c++) {
-        const float x = (col_u(c) - t->u0) / t->du;
-        const int i = t->flip ? sw - 2 - (int)floorf(x) : 1 + (int)floorf(x);
+/* ---------------------------------------------------------------- sprites */
 
-        t->hi[c] = t->lo[c] = 0.0f;
-        if (x < 0.0f || i < 1 || i > sw - 2) continue;
-        int a = 1, b = sh - 2;
-        while (a <= b && !opaque[a][i]) a++;
-        while (b >= a && !opaque[b][i]) b--;
-        if (a > b) continue;
-        t->hi[c] = t->v0 - (float)(a - 1) * t->dv;
-        t->lo[c] = t->v0 - (float)b * t->dv;
-        if (c < t->c1) t->c1 = c;
-        t->c2 = c;
+/* From the nearest to the farthest, so what hides a sprite is there before it, and all of them before the walls. A
+   sprite covers columns c1 to c2, in each from lo to hi (in covers, from at on; v * 16384) */
+typedef struct { float w; int16_t c1, c2; uint16_t at; } thing_t;
+static thing_t things[THINGS];
+static int n_things, n_covers;
+static struct { int16_t hi, lo; } covers[COVERS];
+
+/* The one being drawn: where its pixel 0, 0 is and how large one is; its columns, what is open of them (by Doom's own
+   rules, R_DrawSprite), what it fills */
+static float u0, v0, du, dv, depth;
+static boolean flip;
+static int part, c1, c2;
+static float open_hi[COLS], open_lo[COLS], fill_hi[COLS], fill_lo[COLS];
+
+/* A stroke of depth w1 to w2 without what the sprites so far hide of it; own: a part of the present sprite */
+static void draw(float ua, float va, float w1, float ub, float vb, float w2, int kind, boolean own)
+{
+    const float x = ub - ua, y = vb - va, len = sqrtf(x * x + y * y);
+    const float farthest = minf(w1, w2);
+    const int a = (int)((minf(ua, ub) + 1.0f) * (COLS / 2)), b = (int)((maxf(ua, ub) + 1.0f) * (COLS / 2));
+    const float least = own ? 0.008f : 0.012f;
+    uint8_t front[THINGS];
+    int n_front = 0, from = -1;
+
+    if (len * RADIUS <= least) return;
+    for (int i = 0; i < n_things; i++)                          /* those that can hide any of it */
+        if (things[i].w > farthest * 1.0001f && things[i].c1 <= b && things[i].c2 >= a) front[n_front++] = (uint8_t)i;
+    if (!n_front && !own && a >= 0 && b < COLS) {
+        doomlines_put(DOOMLINES_LINE, 0xff, kind, RADIUS * ua, RADIUS * va, RADIUS * ub, RADIUS * vb);
+        return;
+    }
+    const int n = 1 + (int)(len / 0.006f);
+    const float step = 1.0f / (float)n;
+    for (int i = 0; i <= n; i++) {
+        boolean open = i < n;
+
+        if (open) {
+            const float m = ((float)i + 0.5f) * step, u = ua + x * m, v = va + y * m, w = (w1 + (w2 - w1) * m) * 1.0001f;
+            const int c = (int)((u + 1.0f) * (COLS / 2));
+
+            if (u < -1.0f || c >= COLS || (own && (v > open_hi[c] || v < open_lo[c]))) open = false;
+            const int h = (int)(v * 16384.0f);
+            for (int k = 0; k < n_front && open; k++) {
+                const thing_t *t = &things[front[k]];
+
+                if (c >= t->c1 && c <= t->c2 && t->w > w && h < covers[t->at + c - t->c1].hi && h > covers[t->at + c - t->c1].lo) open = false;
+            }
+        }
+        if (open && from < 0) from = i;
+        if (!open && from >= 0) {
+            const float p = (float)from * step, q = (float)i * step;
+
+            if ((q - p) * len * RADIUS > least) doomlines_put(DOOMLINES_LINE, 0xff, kind, RADIUS * (ua + x * p), RADIUS * (va + y * p), RADIUS * (ua + x * q), RADIUS * (va + y * q));
+            from = -1;
+        }
     }
 }
-
-/* What the walls in front leave of a sprite: its columns' open part, by Doom's own rules (R_DrawSprite) */
-static float open_hi[THINGS][COLS], open_lo[THINGS][COLS];
+static void stroke(float ua, float va, float ub, float vb) { draw(ua, va, depth, ub, vb, depth, part, true); }
 
 static boolean behind(const vissprite_t *s, const wall_t *a, float scale)
 {
@@ -712,48 +500,93 @@ static boolean behind(const vissprite_t *s, const wall_t *a, float scale)
     return hi < scale || (lo < scale && !R_PointOnSegSide(s->gx, s->gy, (seg_t *)a->seg));   /* the wall is behind it */
 }
 
-static void window(int id, const vissprite_t *s)
+/* What the walls in front leave of columns c1 to c2; s NULL: the weapon */
+static void window(const vissprite_t *s)
 {
-    for (int c = 0; c < COLS; c++) {
+    for (int c = c1; c <= c2; c++) {
         const float u = col_u(c), r = sqrtf(maxf(0.0f, 1.0f - u * u));
 
-        open_hi[id][c] = r;
-        open_lo[id][c] = maxf(BOTTOM, -r);
+        open_hi[c] = r;
+        open_lo[c] = maxf(BOTTOM, -r);
     }
     if (!s) return;
+    const float gz = f(s->gz), gzt = f(s->gzt), scale = f(s->scale);
     for (int i = 0; i < n_walls; i++) {
         const wall_t *a = &walls[i];
 
-        if ((!a->solid && !a->sil) || behind(s, a, f(s->scale))) continue;
-        for (int c = a->x1; c <= a->x2; c++) {
+        if (a->x1 > c2 || a->x2 < c1 || (!a->solid && !a->sil) || behind(s, a, scale)) continue;
+        for (int c = a->x1 > c1 ? a->x1 : c1; c <= a->x2 && c <= c2; c++) {
             const float u = maxf(a->u1, minf(a->u2, col_u(c)));
 
-            if (a->solid) { open_hi[id][c] = open_lo[id][c] = 0.0f; continue; }
-            if ((a->sil & SIL_BOTTOM) && f(s->gz) < a->bsil) open_lo[id][c] = maxf(open_lo[id][c], v_at(a, maxf(a->ff, a->bf), u));
-            if ((a->sil & SIL_TOP) && f(s->gzt) > a->tsil && !a->sky) open_hi[id][c] = minf(open_hi[id][c], v_at(a, minf(a->fc, a->bc), u));
+            if (a->solid) { open_hi[c] = open_lo[c] = 0.0f; continue; }
+            if ((a->sil & SIL_BOTTOM) && gz < a->bsil) open_lo[c] = maxf(open_lo[c], v_at(a, maxf(a->ff, a->bf), u));
+            if ((a->sil & SIL_TOP) && gzt > a->tsil && !a->sky) open_hi[c] = minf(open_hi[c], v_at(a, minf(a->fc, a->bc), u));
         }
     }
 }
 
-static void sprite(thing_t *t, int id, const vissprite_t *s, const patch_t *p, const byte *pal, float unit, boolean plain)
+/* What a sprite of w pixels fills in each column; rows NULL: a card, h high */
+static void fill(int w, int h, const uint8_t *rows)
 {
-    const float size = unit * RADIUS;           /* a pixel, in picture units */
-    const boolean own = s == NULL;
-    const float tol = maxf(0.75f, (own ? 0.0075f : 0.010f) / size);
-    const int least = (int)(0.0016f / (size * size)) + 6;
+    c1 = (int)ceilf((u0 + 1.0f) * (COLS / 2) - 0.5f);
+    c2 = (int)floorf((u0 + (float)w * du + 1.0f) * (COLS / 2) - 0.5f);
+    if (c1 < 0) c1 = 0;
+    if (c2 > COLS - 1) c2 = COLS - 1;
+    for (int c = c1; c <= c2; c++) {
+        int i = (int)floorf((col_u(c) - u0) / du);
 
-    load(p, pal);
-    window(id, s);
-    cover(t);
-    despeckle(opaque, least / 2, false);
-    outline(opaque, false, t, id, tol, t->part);
-    if (plain || (float)(sh - 2) * size < 0.16f) return;        /* small: its outline tells enough */
-    int cut = -1;
-    for (int k = 0; k < (!own && (float)(sh - 2) * size > 0.45f ? 2 : 1); k++) {     /* large: its lightest parts too */
-        cut = lighter(size < 0.012f ? 1 : 2, cut);
-        despeckle(inner, own ? least / 2 : least, true);
-        outline(inner, true, t, id, tol * (own ? 1.0f : 1.3f), t->part);
+        fill_hi[c] = fill_lo[c] = 0.0f;
+        if (i < 0 || i >= w) continue;
+        if (flip) i = w - 1 - i;
+        if (rows && !rows[2 * i + 1]) continue;
+        fill_hi[c] = v0 - (rows ? (float)rows[2 * i] : 0.0f) * dv;
+        fill_lo[c] = v0 - (rows ? (float)rows[2 * i + 1] : (float)h) * dv;
     }
+}
+
+/* It is drawn: from now on it hides what is behind it */
+static void hide(void)
+{
+    if (c2 < c1 || n_things == THINGS || n_covers + c2 - c1 >= COVERS) return;
+    things[n_things++] = (thing_t){ depth, (int16_t)c1, (int16_t)c2, (uint16_t)n_covers };
+    for (int c = c1; c <= c2; c++) {
+        const float hi = minf(fill_hi[c], open_hi[c]), lo = maxf(fill_lo[c], open_lo[c]);
+
+        covers[n_covers].hi = (int16_t)(hi * 16384.0f);
+        covers[n_covers++].lo = (int16_t)(hi > lo ? lo * 16384.0f : hi * 16384.0f);
+    }
+}
+
+static void outline(const uint8_t *p, const uint8_t *end, int w)
+{
+    while (p < end) {
+        float x1, y1, x2, y2;
+
+        point(&p, &x1, &y1);
+        for (boolean last = false; !last; x1 = x2, y1 = y2) {
+            last = point(&p, &x2, &y2);
+            stroke(u0 + (flip ? (float)w - x1 : x1) * du, v0 - y1 * dv, u0 + (flip ? (float)w - x2 : x2) * du, v0 - y2 * dv);
+        }
+    }
+}
+
+static void sprite(const vissprite_t *s, const uint8_t *t, boolean plain)
+{
+    static const float sizes[DOOMTRACE_LEVELS] = DOOMTRACE_SIZES;
+    const int w = i16(t), h = i16(t + 2);
+    const float size = du * RADIUS;             /* a pixel, in picture units */
+    int k = 0;
+
+    fill(w, h, t + 8 + 2 * (DOOMTRACE_LEVELS + 1));
+    if (c2 < c1) return;
+    window(s);
+    while (k < DOOMTRACE_LEVELS - 1 && size * size < sizes[k] * sizes[k + 1]) k++;      /* the nearest */
+    const uint8_t *from = t + (t[8 + 2 * k] | t[9 + 2 * k] << 8), *p = from + (from[0] | from[1] << 8), *q = from + (from[2] | from[3] << 8);
+    const uint8_t *end = t + (s ? t[10 + 2 * k] | t[11 + 2 * k] << 8 : i16(t + 8) + (from[2] | from[3] << 8));
+    outline(from + 4, p, w);
+    if (plain || (float)h * size < 0.16f) return;               /* small: its outline tells enough */
+    outline(p, q, w);
+    if (s && (float)h * size > 0.45f) outline(q, end, w);         /* large: its lightest parts too */
 }
 
 /* The letter of a key lying there, by its picture; else 0 */
@@ -770,83 +603,89 @@ static char key_sprite(int lump)
 }
 
 /* A key: a card, and its letter above it, never smaller than can be read; the weapon would hide it on the card */
-static void key_item(thing_t *t, int id, const vissprite_t *s, char letter)
+static void key_item(const vissprite_t *s, const uint8_t *t, char letter)
 {
-    const float foot = t->v0 - (float)(sh - 2) * t->dv, mid = t->u0 + (float)(sw - 2) * t->du / 2.0f;
-    const float half = maxf(0.045f / RADIUS, 4.0f * t->dv);     /* the letter's, in screen units */
+    const float foot = v0 - (float)i16(t + 2) * dv, mid = u0 + (float)i16(t) * du / 2.0f;
+    const float half = maxf(0.045f / RADIUS, 4.0f * dv);        /* the letter's, in screen units */
     float v[CARD_LINES][4], w;
     int n = card(letter, v);
 
-    t->u0 = mid - CARD_W * t->du / 2.0f;
-    t->v0 = foot + CARD_H * t->dv;
-    sw = (int)CARD_W + 2;
-    sh = (int)CARD_H + 2;
-    memset(opaque, 1, sizeof opaque);
-    window(id, s);
-    cover(t);
-    for (int i = 0; i < 5; i++)
-        add(t->u0 + v[i][0] * t->du, t->v0 - v[i][1] * t->dv, t->w, t->u0 + v[i][2] * t->du, t->v0 - v[i][3] * t->dv, t->w, t->part, id);
-    n = doomlines_letter(letter, v, CARD_LINES, &w);
-    for (int c = 0; c < COLS; c++) {                            /* it hides what is behind it, too */
-        if (fabsf(col_u(c) - mid) > (w / 2.0f + 0.4f) * half) continue;
-        if (c < t->c1 || c > t->c2 || t->hi[c] <= t->lo[c]) t->lo[c] = t->v0;
-        t->hi[c] = t->v0 + 2.9f * half;
-        if (c < t->c1) t->c1 = c;
-        if (c > t->c2) t->c2 = c;
+    u0 = mid - CARD_W * du / 2.0f;
+    v0 = foot + CARD_H * dv;
+    doomlines_letter(letter, v + 5, 0, &w);
+    const float reach = (w / 2.0f + 0.4f) * half;
+    fill((int)CARD_W, (int)CARD_H, NULL);
+    const int a = c1, b = c2;                                   /* the card's columns; its letter's may be more */
+    for (int c = 0; c < COLS; c++) if (fabsf(col_u(c) - mid) <= reach) { if (c < c1 || c2 < c1) c1 = c; if (c > c2) c2 = c; }
+    if (c2 < c1) return;
+    window(s);
+    for (int c = c1; c <= c2; c++) {                            /* it hides what is behind it, too */
+        if (c < a || c > b) fill_lo[c] = fill_hi[c] = v0;
+        if (fabsf(col_u(c) - mid) <= reach) fill_hi[c] = v0 + 2.9f * half;
     }
+    for (int i = 0; i < 5; i++) stroke(u0 + v[i][0] * du, v0 - v[i][1] * dv, u0 + v[i][2] * du, v0 - v[i][3] * dv);
+    n = doomlines_letter(letter, v, CARD_LINES, &w);
     for (int i = 0; i < n; i++)
-        add(mid + (v[i][0] - w / 2.0f) * half, t->v0 + (v[i][1] + 0.5f) * half, t->w, mid + (v[i][2] - w / 2.0f) * half, t->v0 + (v[i][3] + 0.5f) * half, t->w, t->part, id);
+        stroke(mid + (v[i][0] - w / 2.0f) * half, v0 + (v[i][1] + 0.5f) * half, mid + (v[i][2] - w / 2.0f) * half, v0 + (v[i][3] + 0.5f) * half);
 }
 
-static void sprites_seen(const byte *pal)
+static void sprites_seen(void)
 {
-    for (const vissprite_t *s = vissprites; s < vissprite_p && n_things < THINGS - 2; s++) {
-        const patch_t *p = W_CacheLumpNum(firstspritelump + s->patch, PU_CACHE);
-        const float dx = f(s->gx) - vx, dy = f(s->gy) - vy, z = dx * vc + dy * vs, x = dx * vs - dy * vc;
-        thing_t *t = &things[n_things];
+    static uint8_t order[MAXVISSPRITES];
+    static float w_of[MAXVISSPRITES];
+    int n = 0;
+
+    for (int i = 0; i < vissprite_p - vissprites; i++) {        /* the nearest first */
+        const vissprite_t *s = &vissprites[i];
+        const float z = (f(s->gx) - vx) * vc + (f(s->gy) - vy) * vs;
+        int k = n;
 
         if (z < NEAR) continue;
-        t->w = 1.0f / z;
-        t->flip = s->xiscale < 0;
-        t->du = t->w;
-        t->dv = TALL * t->w;
-        t->u0 = (x - f(spriteoffset[s->patch])) * t->w;
-        t->v0 = TALL * (f(s->gzt) - vz) * t->w;
-        /* spectres, the dead and what splashes (blood, puffs, fog) hide nothing: close up they would fill the view */
-        t->glass = (s->mobjflags & (MF_SHADOW | MF_CORPSE)) || (s->mobjflags & (MF_NOBLOCKMAP | MF_MISSILE)) == MF_NOBLOCKMAP;
-        /* the dead are dim once they lie there, spectres always */
-        t->part = (s->mobjflags & MF_SHADOW) || ((s->mobjflags & MF_CORPSE) && SHORT(p->height) < 32) ? DOOMLINES_DIM : DOOMLINES_THINGS;
+        w_of[i] = 1.0f / z;
+        for (; k && w_of[order[k - 1]] < w_of[i]; k--) order[k] = order[k - 1];
+        order[k] = (uint8_t)i;
+        n++;
+    }
+    for (int i = 0; i < n; i++) {
+        const vissprite_t *s = &vissprites[order[i]];
+        const uint8_t *t = doomtrace_sprite(s->patch);
         const char key = key_sprite(s->patch);
-        if (key) {
-            load(p, pal);
-            key_item(t, n_things, s, key);
-        } else sprite(t, n_things, s, p, pal, t->w, t->part == DOOMLINES_DIM);
-        n_things++;
+
+        depth = w_of[order[i]];
+        flip = s->xiscale < 0;
+        du = depth;
+        dv = TALL * depth;
+        u0 = ((f(s->gx) - vx) * vs - (f(s->gy) - vy) * vc - f(spriteoffset[s->patch])) * depth;
+        v0 = TALL * (f(s->gzt) - vz) * depth;
+        /* the dead are dim once they lie there, spectres always */
+        part = (s->mobjflags & MF_SHADOW) || ((s->mobjflags & MF_CORPSE) && i16(t + 2) < 32) ? DOOMLINES_DIM : DOOMLINES_THINGS;
+        if (key) key_item(s, t, key);
+        else sprite(s, t, part == DOOMLINES_DIM);
+        /* spectres, the dead and what splashes (blood, puffs, fog) hide nothing: close up they would fill the view */
+        if (!((s->mobjflags & (MF_SHADOW | MF_CORPSE)) || (s->mobjflags & (MF_NOBLOCKMAP | MF_MISSILE)) == MF_NOBLOCKMAP)) hide();
     }
 }
 
-static void weapon(const byte *pal)
+static void weapon(void)
 {
     const player_t *pl = &players[displayplayer];
 
     for (int i = 0; i < NUMPSPRITES; i++) {
         const pspdef_t *w = &pl->psprites[i];
 
-        if (!w->state || n_things == THINGS) continue;
+        if (!w->state) continue;
         const spriteframe_t *fr = &sprites[w->state->sprite].spriteframes[w->state->frame & FF_FRAMEMASK];
         const int lump = fr->lump[0];
-        thing_t *t = &things[n_things];
 
-        t->w = i ? 10.0f : 11.0f;               /* nearer than all else, the weapon before its flash */
-        t->flip = fr->flip[0];
-        t->du = 1.0f / 160.0f;
-        t->dv = TALL / 160.0f;
-        t->u0 = (f(w->sx) - 160.0f - f(spriteoffset[lump])) / 160.0f;
-        t->v0 = TALL * (100.0f - (f(w->sy) - f(spritetopoffset[lump]))) / 160.0f;
-        t->part = DOOMLINES_OWN;
-        t->glass = false;
-        sprite(t, n_things, NULL, W_CacheLumpNum(firstspritelump + lump, PU_CACHE), pal, t->du, i > 0);
-        n_things++;
+        depth = i ? 10.0f : 11.0f;              /* nearer than all else, the weapon before its flash */
+        flip = fr->flip[0];
+        du = 1.0f / 160.0f;
+        dv = TALL / 160.0f;
+        u0 = (f(w->sx) - 160.0f - f(spriteoffset[lump])) / 160.0f;
+        v0 = TALL * (100.0f - (f(w->sy) - f(spritetopoffset[lump]))) / 160.0f;
+        part = DOOMLINES_OWN;
+        sprite(NULL, doomtrace_sprite(lump), i > 0);
+        hide();
     }
 }
 
@@ -855,67 +694,41 @@ static void weapon(const byte *pal)
 static doomlines_shape_t *out;
 static int n_out, max_out;
 
+#ifndef DOOMLINES_DIRECT                /* (the Pico's goes straight into the clock's display list) */
 void doomlines_put(int kind, int mask, int part, float a, float b, float c, float d)
 {
     wanted++;
     if (n_out < max_out) out[n_out++] = (doomlines_shape_t){ (uint8_t)kind, (uint8_t)mask, (uint8_t)part, { a, b, c, d } };
 }
+#endif
 
-static boolean hidden(const stroke_t *s, float u, float v, float w)
-{
-    const int c = (int)((u + 1.0f) * (COLS / 2));
-
-    if (c < 0 || c >= COLS) return true;
-    if (s->thing >= 0 && (v > open_hi[s->thing][c] || v < open_lo[s->thing][c])) return true;
-    for (int i = 0; i < n_things; i++) {
-        const thing_t *t = &things[i];
-
-        if (i == s->thing || t->glass || t->w <= w * 1.0001f || c < t->c1 || c > t->c2) continue;
-        if (v < minf(t->hi[c], open_hi[i][c]) && v > maxf(t->lo[c], open_lo[i][c])) return true;
-    }
-    return false;
-}
-
-/* A stroke without what the sprites in front of it hide */
-static void draw(const stroke_t *s)
-{
-    const float du = s->u2 - s->u1, dv = s->v2 - s->v1, len = sqrtf(du * du + dv * dv);
-    const int n = 1 + (int)(len / 0.006f);
-    const int part = s->part == DOOMLINES_WALLS && 2.0f / (s->w1 + s->w2) > FAR ? DOOMLINES_DIM : s->part;
-    int from = -1;
-
-    for (int i = 0; i <= n; i++) {
-        const float m = ((float)i + 0.5f) / (float)n;
-        const boolean open = i < n && !hidden(s, s->u1 + du * m, s->v1 + dv * m, s->w1 + (s->w2 - s->w1) * m);
-
-        if (open && from < 0) from = i;
-        if (!open && from >= 0) {
-            const float a = (float)from / (float)n, b = (float)i / (float)n;
-
-            if ((b - a) * len * RADIUS > (s->thing >= 0 ? 0.008f : 0.012f))
-                doomlines_put(DOOMLINES_LINE, 0xff, part, RADIUS * (s->u1 + du * a), RADIUS * (s->v1 + dv * a), RADIUS * (s->u1 + du * b), RADIUS * (s->v1 + dv * b));
-            from = -1;
-        }
-    }
-}
-
-/* Level strokes that go on where another ends become one: walls are cut by the BSP and by their textures */
+/* Level strokes that go on where another ends become one: walls are cut by the BSP and by their textures. Found by
+   where they start, in slices across the screen */
+#define SLICES 128
+static int slice(float u) { const int i = (int)((u + 1.0f) * (SLICES / 2)); return i < 0 ? 0 : i >= SLICES ? SLICES - 1 : i; }
 static void join(void)
 {
+    static int16_t top[SLICES], next[STROKES];
+
+    memset(top, 0xff, sizeof top);
+    for (int i = n_strokes - 1; i >= 0; i--) { const int k = slice(strokes[i].u1); next[i] = top[k]; top[k] = (int16_t)i; }
     for (int i = 0; i < n_strokes; i++) {
         stroke_t *a = &strokes[i];
 
-        for (int j = 0; j < n_strokes; j++) {
-            stroke_t *b = &strokes[j];
+        if (a->w1 < 0.0f) continue;                             /* gone into another */
+        for (boolean found = true; found;) {
+            found = false;
+            for (int k = slice(a->u2 - 0.004f); k <= slice(a->u2 + 0.004f) && !found; k++) for (int j = top[k]; j >= 0; j = next[j]) {
+                stroke_t *b = &strokes[j];
 
-            if (i == j || a->part != b->part || a->thing >= 0 || b->thing >= 0) continue;
-            if (fabsf(a->u2 - b->u1) > 0.004f || fabsf(a->v2 - b->v1) > 0.004f) continue;
-            const float ax = a->u2 - a->u1, ay = a->v2 - a->v1, bx = b->u2 - b->u1, by = b->v2 - b->v1;
-            if (ax * bx + ay * by <= 0.0f || fabsf(ax * by - ay * bx) > 0.004f * sqrtf((ax + bx) * (ax + bx) + (ay + by) * (ay + by))) continue;
-            a->u2 = b->u2; a->v2 = b->v2; a->w2 = b->w2;
-            *b = strokes[--n_strokes];
-            if (i == n_strokes) { i = j; a = &strokes[i]; }     /* a itself moved */
-            j = -1;
+                if (i == j || b->w1 < 0.0f || fabsf(a->u2 - b->u1) > 0.004f || fabsf(a->v2 - b->v1) > 0.004f) continue;
+                const float ax = a->u2 - a->u1, ay = a->v2 - a->v1, bx = b->u2 - b->u1, by = b->v2 - b->v1;
+                if (ax * bx + ay * by <= 0.0f || fabsf(ax * by - ay * bx) > 0.004f * sqrtf((ax + bx) * (ax + bx) + (ay + by) * (ay + by))) continue;
+                a->u2 = b->u2; a->v2 = b->v2; a->w2 = b->w2;
+                b->w1 = -1.0f;
+                found = true;
+                break;
+            }
         }
     }
 }
@@ -971,10 +784,8 @@ int doomlines_count(void) { return n_out; }
 
 int doomlines_shapes(doomlines_shape_t *o, int max)
 {
-    const byte *pal = W_CacheLumpName("PLAYPAL", PU_CACHE);
-
     doomlines_begin(o, max);
-    n_strokes = n_walls = n_things = n_posts = 0;
+    n_strokes = n_walls = n_things = n_posts = n_covers = 0;
     vx = f(viewx); vy = f(viewy); vz = f(viewz); vc = f(viewcos); vs = f(viewsin);
     for (int c = 0; c < COLS; c++) {
         const float u = col_u(c), r = sqrtf(1.0f - u * u);
@@ -982,14 +793,18 @@ int doomlines_shapes(doomlines_shape_t *o, int max)
         wtop[c] = r;
         wbot[c] = maxf(BOTTOM, -r);
     }
-    index_map();
+    doomlines_links(&first, &link);
     for (const drawseg_t *d = drawsegs; d < ds_p; d++) wall(d);
     join();
-    const int n = n_strokes;                    /* the walls: last, as they are the first to go if it gets too much */
-    weapon(pal);
-    sprites_seen(pal);
+    weapon();
+    sprites_seen();
     status();
-    for (int i = n; i < n_strokes; i++) draw(&strokes[i]);
-    for (int i = 0; i < n; i++) draw(&strokes[i]);
+    for (int i = 0; i < n_strokes; i++) {       /* the walls: last, as they are the first to go if it gets too much */
+        const stroke_t *s = &strokes[i];
+
+        if (s->w1 >= 0.0f) draw(s->u1, s->v1, s->w1, s->u2, s->v2, s->w2, 2.0f / (s->w1 + s->w2) > FAR ? DOOMLINES_DIM : DOOMLINES_WALLS, false);
+    }
+    const int now[5] = { n_strokes, n_walls, n_posts, n_covers, n_things };
+    for (int i = 0; i < 5; i++) if (now[i] > doomlines_most[i]) doomlines_most[i] = now[i];
     return n_out;
 }

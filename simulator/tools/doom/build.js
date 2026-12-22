@@ -15,7 +15,7 @@ function build(name, files, sound = false) {   // sound: Doom's own, by SDL2 and
     execFileSync('xargs', ['-n', '4', '-P', String(Math.max(2, os.cpus().length >> 1)), 'cc', ...FLAGS, ...flags, '-c'], { cwd: OBJ, input: list.map(f => path.join(SRC, f)).join('\n'), stdio: ['pipe', 'inherit', 'inherit'] });
     execFileSync('ar', ['rcs', LIB, ...list.map(f => path.join(OBJ, f.replace(/\.c$/, '.o')))]);
   }
-  execFileSync('cc', ['-std=gnu99', '-O2', '-Wall', '-Wextra', '-Wdouble-promotion', '-Wno-unused-parameter', '-DNORMALUNIX', '-isystem', SRC, '-I', SCOPE, ...flags, ...[...files, 'doomlines.c', 'doommap.c', 'doomscreen.c', 'doomtext.c'].map(f => path.join(__dirname, f)), LIB, ...(sound ? [...sdl('--libs'), '-lSDL2_mixer'] : []), '-lm', '-o', `${exe}.${process.pid}`], { stdio: 'inherit' });
+  execFileSync('cc', ['-std=gnu99', '-O2', '-Wall', '-Wextra', '-Wdouble-promotion', '-Wno-unused-parameter', '-DNORMALUNIX', '-isystem', SRC, '-I', SCOPE, ...flags, ...[...files, 'doomlines.c', 'doomtrace.c', 'doommap.c', 'doomscreen.c', 'doomtext.c'].map(f => path.join(__dirname, f)), LIB, ...(sound ? [...sdl('--libs'), '-lSDL2_mixer'] : []), '-lm', '-o', `${exe}.${process.pid}`], { stdio: 'inherit' });
   fs.renameSync(`${exe}.${process.pid}`, exe);   // whole, also when two run at once
   return exe;
 }

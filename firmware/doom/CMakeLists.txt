@@ -16,17 +16,50 @@ list(TRANSFORM NAMES PREPEND ${DOOM}/)
 list(TRANSFORM NAMES APPEND .c)
 file(GLOB LITE CONFIGURE_DEPENDS engine/*.c)
 set_source_files_properties(${NAMES} PROPERTIES COMPILE_OPTIONS "-O2;-w;-std=gnu99")
-set_property(SOURCE ${DOOM}/r_main.c APPEND PROPERTY COMPILE_DEFINITIONS R_DrawMasked=R_DrawNothing)
+# r_main.c without its tables: engine/lite_render.c
+set(DROP R_DrawMasked=R_DrawNothing)
+foreach(n R_Init R_ExecuteSetViewSize viewangletox xtoviewangle scalelight zlight)
+    list(APPEND DROP ${n}=dropped_${n})
+endforeach()
+set_property(SOURCE ${DOOM}/r_main.c APPEND PROPERTY COMPILE_DEFINITIONS ${DROP})
 set_property(SOURCE ${DOOM}/d_iwad.c APPEND PROPERTY COMPILE_DEFINITIONS M_FileExists=lite_file_exists)
+set_property(SOURCE ${DOOM}/f_finale.c APPEND PROPERTY COMPILE_DEFINITIONS F_Drawer=dropped_F_Drawer)
+set_property(SOURCE ${DOOM}/st_stuff.c APPEND PROPERTY COMPILE_DEFINITIONS Z_Malloc=lite_no_malloc)
+set_property(SOURCE ${DOOM}/p_setup.c APPEND PROPERTY COMPILE_DEFINITIONS "Z_Malloc=lite_level_malloc;P_SetupLevel=dropped_P_SetupLevel")
 set_property(SOURCE ${DOOM}/info.c APPEND PROPERTY COMPILE_OPTIONS -include ${CMAKE_CURRENT_LIST_DIR}/engine/flash_tables.h)
+set(ANGLES ${CMAKE_CURRENT_BINARY_DIR}/angles.h)
+add_custom_command(OUTPUT ${ANGLES} COMMAND python3 ${CMAKE_CURRENT_LIST_DIR}/tools/angles.py ${DOOM}/tables.c ${ANGLES} DEPENDS tools/angles.py)
 
-add_executable(scope_doom src/main.c src/measure.c ${LITE} ${NAMES})
-target_include_directories(scope_doom PRIVATE engine src)
+# The strokes (simulator/tools/doom), the clock's own output, pad, settings, SID bus (firmware/controller)
+set(SIM ${CMAKE_CURRENT_LIST_DIR}/../../simulator/tools/doom)
+set(CLOCK ${CMAKE_CURRENT_LIST_DIR}/../controller/src)
+set(COMMON ${CMAKE_CURRENT_LIST_DIR}/../common)
+set(OURS src/main.c src/measure.c src/picture.c src/keys.c ${LITE} ${SIM}/doomlines.c ${SIM}/doomscreen.c ${SIM}/doomtext.c)
+set(CLOCKS ${CLOCK}/output/beam.c ${CLOCK}/output/stream.c ${CLOCK}/output/vfill.c ${CLOCK}/output/calib.c ${CLOCK}/output/spirals.c
+    ${CLOCK}/system/settings.c ${CLOCK}/system/pad.c ${CLOCK}/sound/sid_bus.c)
+list(REMOVE_ITEM NAMES ${DOOM}/am_map.c)     # doommap.c includes it
+add_executable(scope_doom ${OURS} ${CLOCKS} ${SIM}/doommap.c ${NAMES} ${ANGLES})
+pico_generate_pio_header(scope_doom ${CLOCK}/output/beam.pio)
+pico_btstack_make_gatt_header(scope_doom PRIVATE ${CLOCK}/system/clock_gatt.gatt)
+target_include_directories(scope_doom PRIVATE engine src ${CMAKE_CURRENT_BINARY_DIR} ${SIM} ${CLOCK}/output ${CLOCK}/system ${CLOCK}/sound ${COMMON}/scope)
 target_include_directories(scope_doom SYSTEM PRIVATE ${DOOM})
-# WAD_OFFSET: where the WAD lies in the flash (Makefile: make wad), below the clock's settings, which stay
-target_compile_definitions(scope_doom PRIVATE NORMALUNIX _DEFAULT_SOURCE WAD_OFFSET=0x80000 ZONE_KB=${ZONE_KB} PICO_USE_STACK_GUARDS=0 USBD_PRODUCT="Arcade Scope Doom")
-set_source_files_properties(src/main.c src/measure.c ${LITE} PROPERTIES COMPILE_OPTIONS "-O2;-Wall;-Wextra;-Wno-unused-parameter")
-target_link_libraries(scope_doom pico_stdlib)
+# WAD_OFFSET: where the WAD lies in the flash, below the clock's settings, which stay. The lists: a frame has at most
+# about 900 orbits. No video, no picture on the pad: their buffers small
+target_compile_definitions(scope_doom PRIVATE NORMALUNIX _DEFAULT_SOURCE WAD_OFFSET=${WAD_OFFSET} ZONE_KB=${ZONE_KB} STACK_KB=6 LITE_POOL=146048
+    PICO_USE_STACK_GUARDS=0 USBD_PRODUCT="Arcade Scope Doom" DOOMLINES_DIRECT
+    SCOPE_DL_MAX=1100 VIDEO_CHUNK=4 PIC_SHAPES=1 QSIZE=512)
+# The clock's hardware, as it is built: see ../controller/CMakeLists.txt
+set(TUBE "DG7-74A" CACHE STRING "The tube: DG7-74A or DG7-32")
+if(TUBE STREQUAL "DG7-74A")
+    target_compile_definitions(scope_doom PRIVATE SCOPE_TUBE_DG7_74A)
+endif()
+target_compile_definitions(scope_doom PRIVATE SID_KICK SID_KICK_SOCKET)
+set_source_files_properties(${OURS} PROPERTIES COMPILE_OPTIONS "-O2;-Wall;-Wextra;-Wno-unused-parameter;-Wdouble-promotion")
+set_source_files_properties(${SIM}/doommap.c PROPERTIES COMPILE_OPTIONS "-O2;-w" COMPILE_DEFINITIONS AM_Drawer=dropped_AM_Drawer)
+set_source_files_properties(engine/lite_render.c PROPERTIES OBJECT_DEPENDS ${ANGLES})
+# The radio for the pad only: Bluetooth without Wi-Fi's network
+target_link_libraries(scope_doom pico_stdlib pico_multicore hardware_pio hardware_dma hardware_flash hardware_spi hardware_pwm hardware_watchdog
+    pico_cyw43_arch_none pico_btstack_ble pico_btstack_cyw43)
 target_link_options(scope_doom PRIVATE -Wl,--print-memory-usage)
 pico_enable_stdio_usb(scope_doom 1)
 pico_enable_stdio_uart(scope_doom 0)

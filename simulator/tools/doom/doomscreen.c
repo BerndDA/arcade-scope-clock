@@ -1,5 +1,6 @@
 /* The title and Doom's menus as strokes, see doomlines.h (doomlines_frame). GPL-2.0-or-later, as Doom. */
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "doomstat.h"
@@ -13,7 +14,9 @@ typedef struct menu { short numitems; struct menu *prev; item_t *items; void (*d
 extern menu_t *currentMenu, MainDef, EpiDef, NewDef, OptionsDef, SoundDef, LoadDef, SaveDef;
 extern short itemOn, whichSkull;
 extern int messageToPrint, showMessages, detailLevel, screenSize, mouseSensitivity, saveStringEnter, saveSlot;
-extern char *messageString, savegamestrings[10][24], *pagename;
+extern char *messageString, savegamestrings[10][24], *pagename, *mapnames[], *finaletext;
+extern unsigned int finalecount;
+extern enum { STAGE_TEXT, STAGE_ART, STAGE_CAST } finalestage;      /* (as f_finale.c's: an enum has one byte on the Pico) */
 
 /* The menus' words are pictures in the WAD */
 static const char *const words[][2] = {
@@ -30,6 +33,14 @@ static const char *word(const char *lump)
 {
     for (size_t i = 0; i < sizeof words / sizeof words[0]; i++) if (!strcasecmp(words[i][0], lump)) return words[i][1];
     return "";
+}
+
+/* "E1M1: Hangar", without its number */
+static const char *level_name(int i)
+{
+    const char *s = mapnames[wminfo.epsd * 9 + i], *colon = strchr(s, ':');
+
+    return colon ? colon + 2 : s;
 }
 
 static void centred(const char *s, float y, float h) { doomlines_text(s, -doomlines_text_width(s, h) / 2.0f, y, h, DOOMLINES_OWN); }
@@ -214,6 +225,8 @@ static int menu(void)
                 doomlines_put(DOOMLINES_LINE, 0xff, DOOMLINES_OWN, e, y, e + 0.05f, y);
             }
         } else doomlines_text(word(it->name), x, y, h, DOOMLINES_THINGS);
+        if (!files && it->status < 0 && *it->name)              /* not on the Pico: crossed out */
+            doomlines_put(DOOMLINES_LINE, 0xff, DOOMLINES_DIM, x - 0.03f, y + h / 2.0f, x + doomlines_text_width(word(it->name), h) + 0.03f, y + h / 2.0f);
         if (m == &OptionsDef && i == 1) doomlines_text(showMessages ? "ON" : "OFF", x + wide - 0.33f, y, h, DOOMLINES_OWN);
         if (m == &OptionsDef && i == 2) doomlines_text(detailLevel ? "LOW" : "HIGH", x + wide - 0.33f, y, h, DOOMLINES_OWN);
         if (m == &OptionsDef && i == 4) slider(x, y + 0.06f, 0.9f, screenSize, 8);
@@ -225,6 +238,68 @@ static int menu(void)
     return 0;
 }
 
+/* After a level: what was found, and where it goes on. (Doom counts the numbers up; here they are there at once) */
+static void intermission(void)
+{
+    static const char *const what[] = { "KILLS", "ITEMS", "SECRETS" };
+    const wbplayerstruct_t *p = &wminfo.plyr[wminfo.pnum];
+    const int got[] = { p->skills, p->sitems, p->ssecret }, all[] = { wminfo.maxkills, wminfo.maxitems, wminfo.maxsecret };
+    char s[48];
+    float y = 0.36f;
+
+    centred(level_name(wminfo.last), 0.80f, 0.13f);
+    centred("FINISHED", 0.62f, 0.075f);
+    for (int i = 0; i < 3; i++, y -= 0.20f) {
+        doomlines_text(what[i], -0.72f, y, 0.095f, DOOMLINES_THINGS);
+        snprintf(s, sizeof s, "%d/%d", got[i], all[i]);
+        doomlines_text(s, 0.72f - doomlines_text_width(s, 0.095f), y, 0.095f, DOOMLINES_OWN);
+    }
+    const int t = p->stime / TICRATE, par = wminfo.partime / TICRATE;
+    snprintf(s, sizeof s, "TIME %d:%02d   PAR %d:%02d", t / 60, t % 60, par / 60, par % 60);
+    centred(s, y - 0.02f, 0.085f);
+    centred("NEXT", -0.66f, 0.07f);
+    centred(level_name(wminfo.next), -0.84f, 0.10f);
+}
+
+/* The episode's end: its text as it is typed, the last five lines; then the logo */
+static void finale(void)
+{
+    char line[5][48];
+    int n = 0, at = 0, left = ((int)finalecount - 10) / 3;      /* f_finale.c's TEXTSPEED */
+
+    if (finalestage != STAGE_TEXT || !finaletext) {
+        drawing(logo, COUNT_OF(logo), 161.5f, 6.0f, 0.0f, 0.60f, 0.0075f, 0, DOOMLINES_THINGS);
+        centred("THE END", -0.55f, 0.13f);
+        return;
+    }
+    memset(line, 0, sizeof line);
+    for (const char *s = finaletext; *s && left > 0; s++, left--) {
+        if (*s == '\n') { n++; at = 0; memset(line[n % 5], 0, sizeof line[0]); }
+        else if (at < (int)sizeof line[0] - 1) line[n % 5][at++] = *s;
+    }
+    for (int i = n < 4 ? 0 : n - 4; i <= n; i++) centred(line[i % 5], 0.17f * (float)((n < 4 ? 0 : n - 4) + 2 - i), 0.072f);
+}
+
+#ifdef DOOMLINES_DIRECT
+/* On the Pico there is no picture to show instead of these two: the help, with its pad's buttons, and the credits */
+static void help(void)
+{
+    static const char *const pad[][2] = { { "A", "FIRE, CHOOSE" }, { "B", "OPEN, BACK" }, { "B HELD", "SIDEWAYS" }, { "SELECT", "NEXT WEAPON" }, { "START", "MAP" }, { "VOLUME", "RUN, WALK" }, { "MENU", "MENU" } };
+
+    centred("HELP", 0.80f, 0.13f);
+    for (int i = 0; i < (int)COUNT_OF(pad); i++) {
+        doomlines_text(pad[i][0], -0.85f, 0.48f - 0.18f * (float)i, 0.08f, DOOMLINES_OWN);
+        doomlines_text(pad[i][1], -0.18f, 0.48f - 0.18f * (float)i, 0.08f, DOOMLINES_THINGS);
+    }
+}
+#endif
+
+static void title(void)
+{
+    drawing(marine, COUNT_OF(marine), 161.5f, 6.0f, 0.0f, 0.74f, 0.0083f, 0, DOOMLINES_THINGS);
+    drawing(logo, COUNT_OF(logo), 161.5f, 6.0f, 0.0f, 0.74f, 0.0083f, 1, DOOMLINES_WALLS);
+}
+
 int doomlines_frame(doomlines_shape_t *out, int max)
 {
     if (messageToPrint) {
@@ -234,17 +309,31 @@ int doomlines_frame(doomlines_shape_t *out, int max)
     }
     if (menuactive) {
         doomlines_begin(out, max);
+#ifdef DOOMLINES_DIRECT
+        if (menu() < 0) help();
+        return doomlines_count();
+#else
         return menu() < 0 ? -1 : doomlines_count();
+#endif
     }
     if (gamestate == GS_LEVEL && automapactive) {
         doomlines_begin(out, max);
         doomlines_map();
         return doomlines_count();
     }
-    if (gamestate == GS_DEMOSCREEN && pagename && !strcasecmp(pagename, "TITLEPIC")) {
+    if (gamestate == GS_INTERMISSION || gamestate == GS_FINALE) {
         doomlines_begin(out, max);
-        drawing(marine, COUNT_OF(marine), 161.5f, 6.0f, 0.0f, 0.74f, 0.0083f, 0, DOOMLINES_THINGS);
-        drawing(logo, COUNT_OF(logo), 161.5f, 6.0f, 0.0f, 0.74f, 0.0083f, 1, DOOMLINES_WALLS);
+        if (gamestate == GS_FINALE) finale();
+        else intermission();
+        return doomlines_count();
+    }
+#ifdef DOOMLINES_DIRECT
+    if (gamestate == GS_DEMOSCREEN) {
+#else
+    if (gamestate == GS_DEMOSCREEN && pagename && !strcasecmp(pagename, "TITLEPIC")) {
+#endif
+        doomlines_begin(out, max);
+        title();
         return doomlines_count();
     }
     /* the engine's lists are those of the picture just drawn; strokes need its full width */

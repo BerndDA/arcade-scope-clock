@@ -36,7 +36,9 @@ static PIO const pio = pio0;
 static struct stream_cfg config;
 static struct stream stream;
 
+#ifndef VIDEO_CHUNK   /* (firmware/doom has no video: 4, the room for the lists alone) */
 #define VIDEO_CHUNK 16
+#endif
 
 static uint32_t pin_buf[2][VIDEO_CHUNK * VF_PIN_WORDS];   /* with lists only the first quarter */
 _Static_assert(VIDEO_CHUNK * VF_PIN_WORDS >= BEAM_CHUNK * STREAM_PIN_WORDS, "room for both");

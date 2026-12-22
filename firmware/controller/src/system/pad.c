@@ -83,7 +83,9 @@ static bool card_force;    /* the picture changed: send even the same text */
 static bool overlay;       /* the menu's card is out: no picture, no waiting for one */
 static char scene_card[PAD_CARD_MAX];   /* main loop's: the scene's card while the menu's is out */
 static uint16_t scene_len;
+#ifndef PIC_SHAPES         /* (firmware/doom sends no picture) */
 #define PIC_SHAPES 1024    /* a frame within its 625 orbits has fewer; the rest is left out */
+#endif
 #define PIC_BYTES (3 + 10 * PIC_SHAPES)
 static uint8_t pic[PIC_BYTES];   /* the picture part, sent after the text */
 static uint16_t pic_len;

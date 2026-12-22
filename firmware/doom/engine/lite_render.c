@@ -15,6 +15,44 @@
 #include "r_sky.h"
 #include "v_video.h"
 
+/* ---------------------------------------------------------------- r_main.c
+ * The original is compiled with these names of its own changed (in the build), so the linker drops them: the view is
+ * always 320 wide, so the two tables between columns and angles are ready in the flash; no light tables (27 KB) */
+
+#include "angles.h"             /* tools/angles.py */
+
+#ifdef LITE_HOST
+#define IN_FLASH
+#else
+#define IN_FLASH __attribute__((section(".flashdata.view")))
+#endif
+int viewangletox[FINEANGLES / 2] IN_FLASH = { VIEWANGLETOX };
+angle_t xtoviewangle[SCREENWIDTH + 1] IN_FLASH = { XTOVIEWANGLE };
+lighttable_t *scalelight[LIGHTLEVELS][MAXLIGHTSCALE] IN_FLASH = { { NULL } };    /* r_things.c takes a sprite's from it */
+extern boolean setsizeneeded;
+
+void R_ExecuteSetViewSize(void)
+{
+    setsizeneeded = false;
+    detailshift = 0;
+    viewwidth = scaledviewwidth = SCREENWIDTH;
+    viewheight = SCREENHEIGHT;
+    centerx = viewwidth / 2;
+    centery = viewheight / 2;
+    centerxfrac = projection = centerx << FRACBITS;
+    centeryfrac = centery << FRACBITS;
+    clipangle = xtoviewangle[0];
+    pspritescale = pspriteiscale = FRACUNIT;
+    R_InitBuffer(scaledviewwidth, viewheight);
+}
+
+void R_Init(void)
+{
+    R_InitData();
+    R_SetViewSize(11, 0);
+    R_InitSkyMap();
+}
+
 /* ---------------------------------------------------------------- r_segs.c */
 
 boolean segtextured, markfloor, markceiling, maskedtexture;
@@ -87,13 +125,13 @@ void R_RenderMaskedSegRange(drawseg_t *ds, int x1, int x2) { (void)ds; (void)x1;
 visplane_t *floorplane, *ceilingplane;
 short floorclip[SCREENWIDTH], ceilingclip[SCREENWIDTH];     /* only r_things.c's pointers to them */
 short *lastopening;
-fixed_t yslope[SCREENHEIGHT], distscale[SCREENWIDTH];       /* r_main.c fills them */
+fixed_t yslope[SCREENHEIGHT], distscale[SCREENWIDTH];       /* only r_main.c's dropped functions want them */
 
 void R_InitPlanes(void) {}
 void R_ClearPlanes(void) {}
 visplane_t *R_FindPlane(fixed_t height, int picnum, int lightlevel) { (void)height; (void)picnum; (void)lightlevel; return NULL; }
 void R_DrawPlanes(void) {}
-void R_DrawNothing(void) {}                                 /* R_DrawMasked, by CFLAGS_R_MAIN in the build */
+void R_DrawNothing(void) {}                                 /* R_DrawMasked in r_main.c, by the build */
 
 /* ---------------------------------------------------------------- r_draw.c */
 
@@ -125,6 +163,7 @@ void R_InitBuffer(int width, int height)
 /* --------------------------------------------------------------- v_video.c */
 
 int dirtybox[4];
+void *lite_no_malloc(int size, int tag, void *user) { (void)size; (void)tag; (void)user; return NULL; }   /* st_stuff.c's: the status bar's 10 KB */
 void V_Init(void) {}
 void V_CopyRect(int sx, int sy, byte *s, int w, int h, int dx, int dy) { (void)sx; (void)sy; (void)s; (void)w; (void)h; (void)dx; (void)dy; }
 void V_DrawPatch(int x, int y, patch_t *p) { (void)x; (void)y; (void)p; }
@@ -140,6 +179,12 @@ void V_UseBuffer(byte *b) { (void)b; }
 void V_RestoreBuffer(void) {}
 void V_ScreenShot(char *f) { (void)f; }
 void V_DrawMouseSpeedBox(int speed) { (void)speed; }
+
+/* ----------------------------------------------------- am_map.c, f_finale.c
+ * Their drawing goes straight into the picture's memory: doomscreen.c and doommap.c draw these screens (the originals
+ * are renamed in the build) */
+void AM_Drawer(void) {}
+void F_Drawer(void) {}
 
 /* ---------------------------------------------------------------- f_wipe.c */
 

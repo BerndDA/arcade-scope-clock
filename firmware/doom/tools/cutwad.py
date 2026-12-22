@@ -1,12 +1,27 @@
 #!/usr/bin/env python3
-"""The shareware WAD for the Pico's flash: cutwad.py doom1.wad out.bin
+"""The shareware WAD, smaller: cutwad.py doom1.wad out.bin [packed address pool pool_size | sounds]
 Every lump keeps its number and name, but what the strokes never need loses its data: the floors' pictures, full-screen
 pictures, the walls' pictures except those of switches, sampled sounds, music. The directory is laid out as Doom's own
-lumpinfo_t on the Pico (28 bytes, names, position, size), with a hash table, so neither takes RAM."""
+lumpinfo_t on the Pico (28 bytes, names, position, size), with a hash table, so neither takes RAM.
+Without the last arguments (sounds: with the sampled sounds): for the lean engine on the Mac, which traces the sprites and switches (tools/pack.c). With
+them, for the flash at address: tools/pack.c's sprites and switches as polylines instead of pictures, the levels' fixed
+parts as the engine has them in memory (engine/lite.h, lite_level_t), pointing into lite_pool at pool; and the sampled
+sounds."""
 import struct
 import sys
 
 d = open(sys.argv[1], "rb").read()
+SOUNDS = sys.argv[3:] == ["sounds"]     # for the film on the Mac (test/film_host.c)
+FLASH = len(sys.argv) > 4
+packed = {}
+if FLASH:
+    base, pool, pool_size = (int(a, 0) for a in sys.argv[4:7])
+    p = open(sys.argv[3], "rb").read()
+    at = 0
+    while at < len(p):
+        kind, number, size = struct.unpack_from("<iii", p, at)
+        packed[chr(kind), number] = p[at + 12:at + 12 + size]
+        at += 12 + size
 magic, n, at = struct.unpack_from("<4sii", d)
 assert magic == b"IWAD"
 lumps = []
@@ -27,19 +42,84 @@ for i in range(struct.unpack_from("<i", t1)[0]):
         for k in range(struct.unpack_from("<h", t1, o + 20)[0]):
             keep.add(pnames[struct.unpack_from("<h", t1, o + 22 + 10 * k + 4)[0]])
 
+
+
+def level(m, at):
+    """lite_level_t and its parts, at address at"""
+    v = struct.unpack("<%di" % (len(packed["L", m]) // 4), packed["L", m])
+    nv, ns, nss, nn, nl, nsd, nse = v[:7]
+    p = 7
+
+    def take(n, each):
+        nonlocal p
+        r = [v[p + i * each:p + (i + 1) * each] for i in range(n)]
+        p += n * each
+        return r
+    vertexes, segs, subsectors, nodes = take(nv, 2), take(ns, 8), take(nss, 3), take(nn, 14)
+    first, link = v[p:p + nv + 1], v[p + nv + 1:p + nv + 1 + 2 * nl]
+    p += nv + 1 + 2 * nl
+    sectors = []
+    for i in range(nse):
+        n = v[p + 6]
+        sectors.append((v[p:p + 6], v[p + 7:p + 7 + n]))
+        p += 7 + n
+    assert p == len(v)
+    # the pool, in lite_level.c's order
+    sector, side = lambda i: pool + 88 * i, lambda i: pool + 88 * nse + 20 * i
+    line = lambda i: pool + 88 * nse + 20 * nsd + 64 * i
+    need = 88 * nse + 20 * nsd + 64 * nl
+    assert need <= pool_size, "E1M%d needs a pool of %d bytes, not %d" % (m, need, pool_size)
+    head = 4 * 16
+    body, where = b"", []
+
+    def part(b):
+        nonlocal body
+        where.append(head + len(body))
+        body += b + bytes(-len(b) % 4)
+    part(b"".join(struct.pack("<2i", *x) for x in vertexes))
+    corner = lambda i: at + where[0] + 8 * i
+    part(b"".join(struct.pack("<IIiiIIII", corner(a), corner(b), off, ang, side(sd), line(li), sector(f), 0 if k < 0 else sector(k)) for a, b, off, ang, sd, li, f, k in segs))
+    part(b"".join(struct.pack("<Ihh", sector(s), n, f) for s, n, f in subsectors))
+    part(b"".join(struct.pack("<12i2H", *x) for x in nodes))
+    part(struct.pack("<%dH" % len(first), *first))
+    part(struct.pack("<%dH" % len(link), *link))
+    lists, starts = b"", []
+    for _, li in sectors:
+        starts.append(len(lists))
+        lists += struct.pack("<%dI" % len(li), *map(line, li))
+    lists_at = at + head + len(body) + 32 * nse
+    part(b"".join(struct.pack("<Ii6i", lists_at + a, len(li), *x) for a, (x, li) in zip(starts, sectors)) + lists)
+    return struct.pack("<16I", 0x4c564c31, pool, nv, ns, nss, nn, nl, nsd, nse, *where) + body
+
+
+def panels():
+    t = {k[1]: b for k, b in packed.items() if k[0] == "P"}
+    n = struct.unpack_from("<i", t1)[0]
+    body, at = b"", []
+    for i in range(n):
+        at.append(4 * n + len(body) if i in t else 0)
+        body += t.get(i, b"") + bytes(-len(t.get(i, b"")) % 4)
+    return struct.pack("<%dI" % n, *at) + body
+
+
+if FLASH: lumps.append(("PANELS", panels()))
+n = len(lumps)
 section, out, dropped = "", [], {}
-for name, b in lumps:
+for number, (name, b) in enumerate(lumps):
     if name.endswith("_START"): section = name[0]
     why = None
     if section == "F": why = "floors"
-    elif section == "P" and name not in keep: why = "walls"
-    elif not section and name[:2] == "DS": why = "sampled sounds"
+    elif section == "P" and (FLASH or name not in keep): why = "walls"
+    elif not section and name[:2] == "DS" and not FLASH and not SOUNDS: why = "sampled sounds"
+    elif not section and name[:2] == "DP": why = "the PC speaker's sounds"
+    elif FLASH and name in ("VERTEXES", "SEGS", "SSECTORS", "NODES"): why = "levels"
     elif not section and name[:2] == "D_": why = "music"
     elif not section and len(b) > 30000 and struct.unpack_from("<hh", b) == (320, 200): why = "full screens"
     if name in ("F_END", "P_END", "S_END"): section = ""
     if why:
         dropped[why] = dropped.get(why, 0) + len(b)
         b = b""
+    if FLASH and ("S", number) in packed: b = packed["S", number]
     out.append((name, b))
 
 
@@ -60,6 +140,7 @@ chain_at = hash_at + 2 * BUCKETS
 pos = (chain_at + 2 * n + 3) & ~3
 directory, body, seen = b"", b"", {}
 for name, b in out:
+    if FLASH and name[:3] == "E1M": b = level(int(name[3]), base + pos)
     if b in seen: p = seen[b]
     else:
         p = seen[b] = pos

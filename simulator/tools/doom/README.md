@@ -1,6 +1,6 @@
 # Doom as lines
 
-Doom (1993) on the clock as a vector game: the edges of its rooms, its monsters, things and the weapon as strokes for the circle generator. The game runs on the Mac and sends each frame to the clock's VIDEO scene over Wi-Fi, as [GTA](../gta-city/README.md) and [Giana Sisters](../orbit-game/README.md) do, so the firmware doesn't change. The strokes are plain C, single-precision float, to go onto the Pico later if the engine fits there.
+Doom (1993) on the clock as a vector game: the edges of its rooms, its monsters, things and the weapon as strokes for the circle generator. The game runs on the Mac and sends each frame to the clock's VIDEO scene over Wi-Fi, as [GTA](../gta-city/README.md) and [Giana Sisters](../orbit-game/README.md) do, so the firmware doesn't change. The strokes are plain C, single-precision float, so they also run on the Pico itself, with the engine: [firmware/doom](../../../firmware/doom/README.md).
 
 ```
 make get                               # once: Doom's source and the shareware episode, to build/doom
@@ -20,7 +20,8 @@ node still.js --demo=3 --tics=900,1400 # stills of a demo; more options at the t
 | File | What |
 | --- | --- |
 | [doomlines.h](doomlines.h), [doomlines.c](doomlines.c) | The frame Doom has just drawn as strokes |
-| [doomscreen.c](doomscreen.c) | The title and the menus as strokes, and what to draw when |
+| [doomtrace.h](doomtrace.h), [doomtrace.c](doomtrace.c) | Sprites and switches traced to polylines, here when first seen, for the Pico beforehand |
+| [doomscreen.c](doomscreen.c) | The title, the menus and the ends of a level and the episode as strokes, and what to draw when |
 | [doommap.c](doommap.c) | The map as strokes |
 | [doomtext.c](doomtext.c) | Text in the clock's own font, from its one copy ([dlist.c](../../../firmware/common/scope/dlist.c)) |
 | [doom_play.c](doom_play.c) | The game in a window (SDL2) |
@@ -44,7 +45,7 @@ After a frame, the engine's own lists still hold what was visible: the pieces of
 - **The map** (Tab): Doom's own window on it, so following, panning, zooming (`-`, `=`, `0`), the marks (`m`, `c`) and the cheat work. Its width fills the round screen; above and below there is more. Walls, teleporters and key doors are bright, steps in the floor or ceiling dim; the level's name stands below. The window is private to Doom's `am_map.c`, so [doommap.c](doommap.c) includes that file, unchanged, and is linked in its place.
 - **The menus:** all of them, with the skull (its eyes glow in turn), the sliders, the saved games' names while you type, and the questions, their lines broken for the round screen. In the clock's font, alone on the screen.
 - **Not there:** the walls' other textures, so also the look of doors (they are plain panels in their frames), the messages ("You need a blue key"), and the floors' kinds (nukage looks like any floor).
-- **The end of a level, the help and the credits** come as a picture in lines, dithered as VICE's and DOSBox's.
+- **The help and the credits** come as a picture in lines, dithered as VICE's and DOSBox's.
 
 ## Result (2026-12-23)
 

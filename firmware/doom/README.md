@@ -1,56 +1,63 @@
 # Doom on the clock
 
-A firmware of its own for the clock's Pico 2 W: Doom's engine there, its view as strokes ([how it is drawn](../../simulator/tools/doom/README.md)). **So far without a picture:** the engine runs and is measured, the beam stays dark. Not a mode of the clock's firmware, because the flash is too small for both: the shareware WAD alone (4,196,020 bytes) is larger than the Pico's 4 MB, and cut it is 2.2 MB beside 2.7 MB for the clock's tunes, ROMs and games.
+Doom (the shareware episode) played on the clock's own Pico 2 W: the engine and [its view as strokes](../../simulator/tools/doom/README.md) on core 0, the beam on core 1, the ODROID-GO gamepad over Bluetooth, Doom's sampled sounds through the SIDKick's DAC mode. A firmware of its own, because the flash is too small for both: the WAD, even cut, takes 3.1 of the 4 MB. No Wi-Fi: it would take RAM that Doom needs. **Picture, sound and pad are still to be judged on the real hardware.**
 
 ```
 make backup    # the clock's whole flash (firmware, settings, pairing, files) to build/doom/clock.bin, checked
 make flash     # Doom instead; refuses without the backup
-make measure   # its numbers over USB, 3 min
 make restore   # the clock as it was
-make check     # on the Mac: the lean engine draws what the original draws
+make check     # on the Mac: the lean engine draws what the original draws; every screen once
+make measure   # its times over USB, beside the Mac's checksums (2 min)
+make film      # a demo video in build/doom/film: the strokes and sounds above, drawn as on the tube, on the Mac
 ```
 
-Needs `make get` in [simulator/tools/doom](../../simulator/tools/doom/README.md) (Doom's source and WAD, never in the repo) and the Pico SDK ([../controller/env.sh](../controller/env.sh)). **The backup holds the Wi-Fi password**, so it stays in `build/`. An existing backup is never written over: after changing settings or files on the clock, move the old one away and make a new one. Doom writes only up to 0x2A4000 in the flash; the clock's settings and pairing keys above 0x3FC000 stay where they are.
+Needs `make get` in [simulator/tools/doom](../../simulator/tools/doom/README.md) (Doom's source and WAD, never in the repo) and the Pico SDK ([../controller/env.sh](../controller/env.sh)). **The backup holds the Wi-Fi password**, so it stays in `build/`. An existing backup is never written over: after changing settings or files on the clock, move the old one away and make a new one. Doom uses the clock's settings (calibration, tube or scope, speaker) and the pad's pairing, above 0x3FC000 in the flash, and leaves the settings as they are.
+
+| Button | In the game | In a menu |
+| --- | --- | --- |
+| D-pad | walk, turn | choose |
+| A | fire | OK, yes |
+| B | open, use; held: sideways | back, no |
+| SELECT | next weapon | |
+| START | map | OK |
+| VOLUME | run on, off | |
+| MENU | menu | close |
+
+Not there: music; loading and saving (no files); Nightmare (it writes to the monsters' tables, which are in the flash). Those are crossed out in the menu.
 
 | File | What |
 | --- | --- |
-| [engine.txt](engine.txt) | The files taken from doomgeneric, unchanged: all of the game, the BSP, the sprites' list |
+| [src/main.c](src/main.c) | The firmware: main loop, sound to the SID's bus, console |
+| [src/picture.c](src/picture.c), [src/keys.c](src/keys.c) | Strokes to the clock's display lists; the pad as Doom's keys |
+| [src/measure.c](src/measure.c) | What it measures |
+| [engine.txt](engine.txt) | The files taken from doomgeneric, unchanged; a few of their functions are renamed in the build and so dropped |
 | [engine/lite_render.c](engine/lite_render.c) | The renderer without pixels: what is visible, nothing painted |
 | [engine/lite_data.c](engine/lite_data.c) | The WAD and the textures, read in place in the flash |
+| [engine/lite_level.c](engine/lite_level.c) | A level: what never changes stays in the flash |
+| [engine/lite_loop.c](engine/lite_loop.c), [engine/lite_sound.c](engine/lite_sound.c) | The loop for one player; the sounds' mixer |
 | [engine/lite_system.c](engine/lite_system.c) | The rest of a computer: no files, no settings |
 | [engine/flash_tables.h](engine/flash_tables.h) | The monsters' tables (40 KB) stay in the flash |
-| [tools/cutwad.py](tools/cutwad.py) | The WAD without what strokes never need: walls' and floors' pictures, full screens, sampled sounds, music |
-| [src/main.c](src/main.c), [src/measure.c](src/measure.c) | The firmware; what it measures |
+| [tools/pack.c](tools/pack.c), [tools/cutwad.py](tools/cutwad.py) | The WAD for the flash: sprites and switches traced beforehand, the levels laid out, no pictures of walls and floors |
+| [tools/say.py](tools/say.py), [tools/shot.js](tools/shot.js) | Its console; what it shows, as a PNG |
+| [tools/film.js](tools/film.js), [test/film_host.c](test/film_host.c) | The demo video: its script (keys, stretches of the game's demos), the phosphor |
 | [tools/measure.py](tools/measure.py), [test/](test) | The numbers over USB beside the Mac's; the checks on the Mac |
+
+The beam, the pad, the settings and the SID's bus are the clock's own files, from [../controller/src](../controller/src). The console, by `python3 tools/say.py SECONDS TEXT ...`: `s` statistics, `l3` level 3, `kE` a key (E Esc, N Enter, U D L R arrows, T map, F fire, S use), `x` the level's end, `v` the episode's, `p` the picture as text (`python3 tools/say.py 2 p | node tools/shot.js out.png`), `m` measure. After a crash it starts again by itself, and `s` says where it was.
 
 GPL-2.0-or-later, as Doom: these files are built into it, or come from it.
 
 ## Result (2026-12-23)
 
-**The same picture:** over the game's three demos (10,986 frames, 2.09 million strokes) the lean engine gives exactly the original's strokes (`make check`). **The same game on the Pico:** a checksum over the player, the random numbers, every visible wall piece and sprite of every frame is the Mac's, for the three demos and all nine levels (`make measure`).
+**The same game, the same picture:** over the game's three demos (10,986 frames, 2.09 million strokes) the lean engine gives exactly the original's strokes on the Mac (`make check`). On the Pico, a checksum over the player, the random numbers, every visible wall piece and sprite of every frame is the Mac's, for the demos and all nine levels, and the number of strokes too (`make measure`).
 
-**Time**, at 150 MHz, one core, the code in the flash. A frame has 28.6 ms at Doom's 35 a second:
+**Time** a frame, at 150 MHz, in ms (average, 95 % under, most). Doom's 35 a second leave 28.6:
 
-| | Average | 95 % under | Most |
-| --- | --- | --- | --- |
-| Demo 1, E1M5 | 1.4 ms | 2.0 ms | 4.1 ms |
-| Demo 2, E1M3 | 1.3 ms | 2.0 ms | 4.1 ms |
-| Demo 3, E1M7 | 1.6 ms | 2.2 ms | 4.3 ms |
+| | Game | What is visible | Strokes | All |
+| --- | --- | --- | --- | --- |
+| Demo 1, E1M5 | 1.5, 2.9, 6.3 | 1.2, 2.4, 4.4 | 7.7, 13.4, 19.2 | 10.4, 16.7, 24.6 |
+| Demo 2, E1M3 | 1.4, 2.7, 5.2 | 1.3, 2.5, 5.3 | 6.8, 11.5, 18.5 | 9.5, 15.1, 23.7 |
+| Demo 3, E1M7 | 1.8, 3.2, 6.3 | 1.4, 2.9, 5.0 | 7.3, 12.5, 16.5 | 10.5, 16.8, 21.5 |
 
-About half is the game, half finding what is visible. The strokes (`doomlines.c`) aren't in it. Loading a level takes 9 to 42 ms.
+A frame has at most 850 orbits (892 fit): fuller ones are drawn a little darker. Loading a level takes 12 to 35 ms.
 
-**Memory** is the tight part. Doom's zone (the level, its monsters and things), skill "Ultra-Violence":
-
-| E1M1 | E1M2 | E1M3 | E1M4 | E1M5 | E1M6 | E1M7 | E1M8 | E1M9 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 155 KB | 287 KB | 302 KB | 236 KB | 243 KB | 387 KB | 286 KB | 153 KB | 208 KB |
-
-(1 KB = 1000 bytes; the levels with nobody at the keys for 10 s.) Beside it the engine's and the SDK's own variables, about 123 KB of the 524. The stack: 1.2 KB. So E1M6 fits only just, and with nothing else.
-
-## What the picture needs
-
-- **The level's fixed parts in the flash:** corners, wall pieces, the BSP and the block map never change. In E1M6 they are 121 KB, which leaves 266 KB in RAM, in the others at most 212 KB. `cutwad.py` can lay them out ready to use, with the walls, sides and sectors at a fixed address.
-- **`doomlines.c` smaller:** it was written for the Mac and takes 1.55 MB, three times the Pico's RAM: the columns of up to 130 sprites, and bitmaps to trace them. The outlines can be traced beforehand on the Mac and lie in the flash (1.4 MB are free there); then the bitmaps go, and most of the time tracing takes. The columns need a leaner form.
-- **Unneeded tables away:** 20 KB of network tics, 11 KB of light tables.
-- **The display lists shorter:** the clock's three hold 2048 shapes each (96 KB); Doom's frames have at most about 900 orbits.
-- **Nightmare** writes to the monsters' tables, which are in the flash now: not possible until they are copied for it.
+**Memory:** 520 of the 524 KB. The two large parts are the level's walls, sides and sectors (146 KB, for E1M6) and Doom's zone (148 KB, of which E1M6 uses 105). `cutwad.py` writes the walls' address into the flash's data, so the WAD belongs to one build: `make flash` always makes both, and Doom refuses another's.
