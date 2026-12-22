@@ -7,7 +7,7 @@ make get                 # once: the emulator and the maths chip's emulation, to
 make play                # the game in a window, straight to the first race; its strokes in Chrome
 make play MENUS=1        # from the title on (the menus are only in the window)
 make stills              # stills beside the game's own picture: build/snes/still
-node still.js 2280 2700  # other frames; 2480:BrL presses buttons from a frame on; --scope: for a scope's 10 x 8 cm
+node still.js 2280 2700  # other frames; 2480:BrL presses buttons from a frame on, 2300@80,215,32768 puts the kart elsewhere; --scope: for a scope's 10 x 8 cm
 node drivers.js          # all eight drivers from five sides: build/snes/still/drivers.png
 ```
 
@@ -29,11 +29,12 @@ node drivers.js          # all eight drivers from five sides: build/snes/still/d
 
 - **The track** is a map of 128 x 128 tiles (RAM `$7F0000`), and the game has a table of what each tile is to the karts (`$7E0B00`: road, slow ground, wall, end of the world, things on the road). So its edges come from the driving physics, not from colours: marching squares between the tiles, the road smoothed so its diagonals are straight, thinned (Ramer-Douglas-Peucker). Once a track, and again when a coin is taken. The first track: 48 lines, 322 points.
 - **White lines on the road:** from the pixels of the road's tiles (mode 7 VRAM and colours), not from tile numbers: a small bright shape becomes the bars it is made of, so a grid box is three strokes. What is longer than 48 pixels is left out: the white borders are the road's edges, already there. The chequered start line is drawn as a ladder, and marked on the map. Far away, strokes too short to see are left out.
+- **Item panels and coins:** from the same table (`14`: a panel, 2 x 2 tiles; `1A`: a coin, one tile), and gone from the map when taken. A panel is its frame, near by also the question mark, turned as on the panel itself; a coin is a flat ring.
 - **The camera** is the game's own. For the perspective it gives the DSP-1 the point looked at, the distances, the azimuth and the tilt ("parameter", command 2), once for each half of the screen; the view uses the last one, player 1's in a one-player race.
 - **The karts:** place, height, heading and driver from their 256 bytes each at `$7E1000` (`+18`, `+1C`, `+20`, `+2A`, `+12`). The kart is a small solid in the track's perspective, only the sides that face the eye. The driver stands upright on it, drawn from behind, from the side (mirrored for the left) or from the front, whichever is closest. Farther away the details go, then the kart, and at last a small ring is left.
-- **Hiding:** the karts are drawn from the nearest on, and each leaves two boxes (kart, driver) that cut the lines and the eighths of the ellipses of everything behind it.
+- **Hiding:** the karts are drawn from the nearest on, those behind the player left out as in the game, and each leaves two boxes (kart, driver) that cut the lines and the eighths of the ellipses of everything behind it.
 - **The page:** `pico.html?live` reads the packets the clock sends over USB ([viewer.h](../../../firmware/controller/src/system/viewer.h)) from the server it came from. The strokes are made into orbits by the firmware's own [dlist.c](../../../firmware/common/scope/dlist.c), so what is seen is what the clock would draw.
 
 ## State (2026-12-23)
 
-The first track, one player: 130 to 370 orbits a frame (the most with all eight karts at the start) of the 520 there are at 60 Hz. Missing: items, obstacles, hills, lap, time and place. Other tracks and two players are not looked at.
+The first track, one player: 130 to 440 orbits a frame (the most on the item panels) of the 520 there are at 60 Hz. Missing: the pipes, items and thrown coins, hills, the item in hand, lap, time and place. Other tracks and two players are not looked at.

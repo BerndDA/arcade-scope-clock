@@ -14,7 +14,9 @@
  * bounds), 0x40 to 0x4F roads, 0x50 to 0x5F slow ground, 0x80 and up walls */
 static bool road(uint8_t s) { return s < 0x20 || (s >= 0x40 && s < 0x50); }
 static bool ground(uint8_t s) { return s < 0x20 || (s >= 0x40 && s < 0x80); }
-static bool mark(uint8_t s) { return s < 0x20 && s != 0x1E; }
+#define ITEM 0x14
+#define GOLD 0x1A
+static bool mark(uint8_t s) { return s < 0x20 && s != 0x1E && s != ITEM && s != GOLD; }
 
 static const uint8_t *map, *surf;
 static uint8_t at(int x, int y) { return x < 0 || y < 0 || x >= N || y >= N ? 0x26 : surf[map[N * y + x]]; }
@@ -230,6 +232,52 @@ static bool marking(struct smk_track *t, int x0, int y0)
 	return ok;
 }
 
+/* The item panels, 2 x 2 tiles each, and the coins, a tile each. The question mark stands the way the track runs:
+ * of its four turns the one that lies best on the panel's own (in the frame's colour) */
+static bool things(struct smk_track *t, const uint16_t *vram)
+{
+	static const float sign[8][2] = {{0, -1.5f}, {-0.3f, 0.4f}, {-2.5f, 1.2f}, {-2.5f, 3.2f}, {-1.3f, 4}, {1.8f, 4}, {2.9f, 3}, {2.9f, 1.6f}};
+	static const float dot[2][2] = {{0, -4.8f}, {0, -3.4f}};
+	static uint8_t taken[N / 8][N];   /* a bit a tile */
+	bool ok = true;
+	tiles = vram;
+	memset(taken, 0, sizeof taken);
+#define FREE(x, y) (at(x, y) == ITEM && !(taken[(y) >> 3][x] >> ((y) & 7) & 1))
+	for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) {
+		const float l = TILE * (float)x, u = TILE * (float)y;
+		if (at(x, y) == GOLD) { px[0] = l + 3.5f; py[0] = u + 3.0f; ok &= add(t, SMK_COIN, 1); }
+		if (!FREE(x, y)) continue;
+		const bool whole = FREE(x + 1, y) && FREE(x, y + 1) && FREE(x + 1, y + 1);
+		const float w = whole ? 15.5f : 7.5f;
+		for (int j = 0; whole && j < 4; j++) taken[(y + (j >> 1)) >> 3][x + (j & 1)] |= (uint8_t)(1u << ((y + (j >> 1)) & 7));
+		for (int j = 0; j < 5; j++) { px[j] = j == 1 || j == 2 ? l + w : l + 0.5f; py[j] = j == 2 || j == 3 ? u + w : u + 0.5f; }
+		ok &= add(t, SMK_PANEL, 5);
+		if (!whole || !vram) continue;
+		int turn = 0, best = -1;
+		for (int r = 0; r < 4; r++) {
+			int hits = 0;
+			for (int j = 0; j < 10; j++) {
+				float a = j < 8 ? sign[j][0] : dot[j - 8][0], b = j < 8 ? sign[j][1] : dot[j - 8][1];
+				for (int k = 0; k < r; k++) { const float c = a; a = -b; b = c; }
+				const int p = (int)(8.0f + a), q = (int)(8.0f + b);
+				hits += pixel(map[N * (y + (q >> 3)) + x + (p >> 3)], p & 7, q & 7) == pixel(map[N * y + x], 0, 0);
+			}
+			if (hits > best) { best = hits; turn = r; }
+		}
+		for (int j = 0; j < 10; j++) {
+			float a = j < 8 ? sign[j][0] : dot[j - 8][0], b = j < 8 ? sign[j][1] : dot[j - 8][1];
+			for (int k = 0; k < turn; k++) { const float c = a; a = -b; b = c; }
+			const int o = j < 8 ? j : j - 8;
+			px[o] = l + 8.0f + a;
+			py[o] = u + 8.0f + b;
+			if (j == 7) ok &= add(t, SMK_GLYPH, 8);
+		}
+		ok &= add(t, SMK_GLYPH, 2);
+	}
+#undef FREE
+	return ok;
+}
+
 static bool paint(struct smk_track *t, const uint16_t *vram, const uint16_t *color)
 {
 	bool ok = true;
@@ -263,6 +311,7 @@ bool smk_trace(struct smk_track *t, const uint8_t *m, const uint8_t *surface, co
 	t->n = t->verts = 0;
 	bool ok = contours(t, SMK_ROAD);
 	ok &= contours(t, SMK_WALL);
+	ok &= things(t, vram);
 	ok &= contours(t, SMK_MARK);
 	if (vram) ok &= paint(t, vram, color);
 	return ok;
@@ -476,8 +525,12 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 	SX = 1.3f / 128.0f;                       /* the game's 256 pixels over the whole width */
 	Y0 = wide ? -0.45f : -0.4f;
 	n_box = 0;
-	/* The karts from the nearest on: each hides what comes after it */
-	for (unsigned left = (1u << n) - 1; left;) {
+	/* The karts from the nearest on: each hides what comes after it. Those behind the player are left out, as in the
+	 * game: they would cover it */
+	unsigned left = (1u << n) - 1;
+	for (int h = 0; h < n; h++) for (int k = 0; karts[h].hero && k < n; k++)
+		if (to_cam(w, karts[k].x, karts[k].y, 0.0f).d < to_cam(w, karts[h].x, karts[h].y, 0.0f).d - 4.0f * 5.0f) left &= ~(1u << k);
+	while (left) {
 		int near = -1;
 		float d = 0.0f;
 		for (int k = 0; k < n; k++) {
@@ -488,11 +541,26 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 		kart(w, &karts[near]);
 	}
 
+	const float fx = w->hy, fy = -w->hx;   /* ahead, on the ground */
 	/* The road first: if there is too much, walls and marks are left out */
 	for (int kind = SMK_ROAD; kind <= SMK_PAINT; kind++) for (int i = 0; i < t->n; i++) {
 		if (t->line[i].kind != kind) continue;
 		const float *x = t->x + t->line[i].from, *y = t->y + t->line[i].from;
 		struct cam a = to_cam(w, x[0], y[0], 0.0f);
+		int part = kind <= SMK_GLYPH ? SMK_FIELD : SMK_BACK;
+		if (kind == SMK_COIN) {   /* flat on the road */
+			const float r = 3.0f, u = 4.0f * w->les * SX / a.d;
+			const struct cam p = to_cam(w, x[0] + r * fx, y[0] + r * fy, 0.0f), q = to_cam(w, x[0] - r * fx, y[0] - r * fy, 0.0f);
+			if (q.d < NEAR || u * r < 0.005f) continue;
+			const float top = -p.v / p.d, low = -q.v / q.d;
+			ellipse(u * 0.25f * a.h, Y0 + w->les * SX * 0.5f * (top + low), u * r, fmaxf(w->les * SX * 0.5f * (top - low), 0.003f), 0xFF, SMK_FIELD);
+			continue;
+		}
+		if (kind == SMK_PANEL || kind == SMK_GLYPH) {   /* the frame from far away, the sign only near */
+			const float u = 4.0f * w->les * SX / a.d;
+			if (a.d < NEAR || u * 15.0f < (kind == SMK_PANEL ? 0.03f : 0.2f)) continue;
+			if (u * 15.0f < 0.16f) part = SMK_BACK;
+		}
 		for (int j = 1; j < t->line[i].n; j++) {
 			const struct cam b = to_cam(w, x[j], y[j], 0.0f);
 			if (kind == SMK_PAINT) {   /* too small to see: left out */
@@ -500,7 +568,7 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 				const float ka = w->les * SX / a.d, kb = w->les * SX / b.d;
 				if (fabsf(ka * a.h - kb * b.h) + fabsf(ka * a.v - kb * b.v) < 0.03f) break;
 			}
-			seg3(w, a, b, kind == SMK_ROAD ? SMK_FIELD : SMK_BACK);
+			seg3(w, a, b, part);
 			a = b;
 		}
 	}

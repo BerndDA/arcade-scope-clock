@@ -1,5 +1,5 @@
 // Super Mario Kart as strokes: stills of a race in the first track, the game's own picture beside them.
-//   node still.js [FRAME ...] [FRAME:BUTTONS ...] [--scope]     into build/snes/still; --scope: for 10 x 8 cm instead of the round screen
+//   node still.js [FRAME ...] [FRAME:BUTTONS ...] [FRAME@X,Y,HEADING ...] [--scope]     into build/snes/still; --scope: for 10 x 8 cm instead of the round screen
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const { build, SNES, ROM } = require('./build');
 const { orbits, phosphor, png } = require('../orbit-game/orbits');
@@ -8,7 +8,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const args = process.argv.slice(2).filter(a => /^\d+$/.test(a)).map(Number), frames = args.length ? args : [2280, 2500, 2700];
 const HOST = build('smk_host', ['smk_host.c']), STILL = build('still_host', ['still_host.c', 'smklines.c', 'smkdrivers.c']);
 // Through the menus (one player, GP, 50cc, Mario, Mushroom Cup), then full throttle
-const keys = ['485:u', '490:-', ...Array.from({ length: 13 }, (_, i) => [`${420 + 90 * i}:B`, `${428 + 90 * i}:-`]).flat(), '2300:B', ...process.argv.slice(2).filter(a => /^\d+:/.test(a))];
+const keys = ['485:u', '490:-', ...Array.from({ length: 13 }, (_, i) => [`${420 + 90 * i}:B`, `${428 + 90 * i}:-`]).flat(), '2300:B', ...process.argv.slice(2).filter(a => /^\d+[:@]/.test(a))];
 const log = execFileSync(HOST, [ROM, Math.max(...frames), ...keys, `--dir=${OUT}`, '--log', `--shot=${frames}`]).toString();
 for (const f of frames) {
   const cam = [...log.match(new RegExp(`^${f}: .*$`, 'm'))[0].matchAll(/camera ([-\d ]+?) ->/g)].map(m => m[1].split(' '))[1];   // the first is the map's

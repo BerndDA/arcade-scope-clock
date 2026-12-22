@@ -1,6 +1,7 @@
 /*
  * Super Mario Kart without a window: smk_host ROM FRAMES [keys ...] [--shot=N,N,...] [--dir=DIR] [--log]
  * keys: FRAME:BUTTONS (held from that frame on; "-" none), of B Y s(elect) S(tart) u d l r A X L R.
+ *       FRAME@X,Y,HEADING puts the player's kart there (map pixels; 65536 a turn, clockwise from north).
  * --shot: those frames as DIR/N.ppm, the RAM and the video RAM beside them.
  */
 #include <stdio.h>
@@ -40,7 +41,16 @@ int main(int argc, char **argv)
 	static struct smk_dsp was;
 	for (int n = 1; n <= frames; n++) {
 		for (int i = 3; i < argc; i++) {
-			const char *c = strchr(argv[i], ':');
+			const char *c = strchr(argv[i], ':'), *at = strchr(argv[i], '@');
+			int p[3];
+			if (argv[i][0] != '-' && at && atoi(argv[i]) == n && sscanf(at + 1, "%d,%d,%d", &p[0], &p[1], &p[2]) == 3) {
+				static const struct { uint8_t at, from; } put[] = {{0x18, 0}, {0x1C, 1}, {0x2A, 2}, {0x9C, 2}, {0xA4, 2}, {0x22, 3}, {0x24, 3}};
+				for (unsigned k = 0; k < sizeof put / sizeof put[0]; k++) {
+					const int v = put[k].from < 3 ? p[put[k].from] : 0;
+					snes->ram[0x1000 + put[k].at] = (uint8_t)v;
+					snes->ram[0x1001 + put[k].at] = (uint8_t)(v >> 8);
+				}
+			}
 			if (argv[i][0] == '-' || !c || atoi(argv[i]) != n) continue;
 			for (int b = 0; b < 12; b++) snes_setButtonState(snes, 1, b, strchr(c + 1, KEYS[b]) != NULL);
 		}

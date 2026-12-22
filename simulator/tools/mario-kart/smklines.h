@@ -23,7 +23,9 @@ struct smk_track {
 	struct { uint16_t from, n; uint8_t kind; } line[SMK_LINES];
 	float x[SMK_VERTS], y[SMK_VERTS];
 };
-enum { SMK_ROAD, SMK_WALL, SMK_MARK, SMK_PAINT, SMK_START };   /* MARK: item panels, arrows, jumps, oil, coins; PAINT: white lines on the road */
+/* PANEL and its GLYPH: an item panel's frame and question mark; COIN: one point; MARK: other things on the road
+ * (arrows, jumps, oil); PAINT: white lines on it */
+enum { SMK_ROAD, SMK_PANEL, SMK_COIN, SMK_GLYPH, SMK_WALL, SMK_MARK, SMK_PAINT, SMK_START };   /* drawn in this order */
 /* map: 128 x 128 tiles (RAM $7F0000); surface: what each of the 256 tiles is to the karts (RAM $7E0B00).
  * vram: the tiles' pixels (mode 7: the high bytes); color: the 256 colours, for what is white on the road (both or
  * neither NULL). False: it didn't fit */
