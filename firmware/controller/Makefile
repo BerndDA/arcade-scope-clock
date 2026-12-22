@@ -15,6 +15,7 @@
 #   make bubble D64=game.d64  Bubble Bobble, level 1, the same way, for BUBBLE BOBBLE
 #   make vectrex  the Vectrex's BIOS and cartridges from build/vectrex/ (bios.bin, carts/*) to the flash, for
 #                 VECTREX (BIOS=..., CARTS="a.bin b.vec" for others)
+#   make gameboy  the Game Boy cartridges in build/gameboy/ (*.gb) to the flash, for GAME BOY (CARTS="a.gb b.gb" for others)
 #   make monitor  the Pico's serial console here; Ctrl+C stops (PORT=/dev/cu.usbmodem... to pick one)
 #   make viewer   the picture and the sound in Chrome (simulator/pico.html on localhost); Ctrl+C stops
 #   make flash CLIP=1   with @digi's test clip (474 KB of flash; kept in the build folder, CLIP=0 goes back)
@@ -93,10 +94,10 @@ viewer:
 	@(sleep 1; open -a "Google Chrome" http://localhost:$(VIEWER_PORT)/pico.html) &
 	python3 -m http.server $(VIEWER_PORT) --bind 127.0.0.1 --directory ../../simulator
 
-# Tunes: from 2 MB (TUNES_OFFSET in src/sound/tunes.h) up to the settings' sector, 0x1FC000 bytes
+# Tunes: from 2 MB (TUNES_OFFSET in src/sound/tunes.h) up to GAME BOY's cartridges, 0xF0000 bytes
 tunes:
 	@mkdir -p build
-	python3 tools/pack_tunes.py tunes build/tunes.bin 0x1FC000
+	python3 tools/pack_tunes.py tunes build/tunes.bin 0xF0000
 	. ./env.sh && picotool load build/tunes.bin -t bin -o 0x10200000 -f
 
 # GIANA SISTERS: the state of a C64 that has loaded the game and reached stage 1, taken from our own emulator
@@ -128,6 +129,16 @@ vectrex:
 	@[ -f "$(BIOS)" ] || { echo 'the Vectrex BIOS first: build/vectrex/bios.bin (8 KB), cartridges in build/vectrex/carts/ (or BIOS=..., CARTS=...)'; exit 1; }
 	python3 tools/vectrex_pack.py $(VXDIR)/vectrex.bin "$(BIOS)" $(CARTS)
 	. ./env.sh && picotool load $(VXDIR)/vectrex.bin -t bin -o 0x10150000 -f
+
+# GAME BOY: the cartridges (your own files, not in the repo) packed into the 1072 KB above the tunes
+# (GAMEBOY_OFFSET in src/scenes/gameboy_scene.h)
+GBDIR = ../../build/gameboy
+gameboy: CARTS = $(sort $(wildcard $(GBDIR)/*.gb $(GBDIR)/*.gbc))
+gameboy:
+	@[ -n "$(CARTS)" ] || { echo 'cartridges (*.gb) in build/gameboy/ first (or CARTS="a.gb b.gb")'; exit 1; }
+	@mkdir -p $(GBDIR)
+	python3 tools/gameboy_pack.py $(GBDIR)/gameboy.bin $(CARTS)
+	. ./env.sh && picotool load $(GBDIR)/gameboy.bin -t bin -o 0x102F0000 -f
 
 # Comics: converted on this Mac (simulator/tools/comic.js, macOS's text recognition, autotrace if
 # there), packed into 256 KB at 1.75 MB (COMICS_OFFSET in src/scenes/comics.h, below the tunes)
@@ -169,4 +180,4 @@ build-host/preview: test/preview.c src/scenes/menu.c src/scenes/menu.h src/outpu
 clean:
 	rm -rf build-host build build-sidkick
 
-.PHONY: ard zdf play check build flash sidkick flash-sidkick size comics giana giana-state bubble bubble-state vectrex clip tunes random-tunes top-tunes monitor viewer preview clean
+.PHONY: ard zdf play check build flash sidkick flash-sidkick size comics giana giana-state bubble bubble-state vectrex gameboy clip tunes random-tunes top-tunes monitor viewer preview clean

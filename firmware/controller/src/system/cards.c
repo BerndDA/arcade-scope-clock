@@ -9,6 +9,7 @@
 
 #include "bubble.h"
 #include "comics.h"
+#include "gameboy_scene.h"
 #include "giana.h"
 #include "pad.h"
 #include "settings.h"
@@ -25,7 +26,7 @@ void card_scene(enum scene s, bool attract)
 	const char *nav = "START: next scene   MENU or SELECT: the menu";
 
 	if (s == SCENE_TUNES || s == SCENE_RADIO) return;   /* their picture a second in, when it plays */
-	if (s == SCENE_DIGITAL || s == SCENE_ANALOG || s == SCENE_TRAILER) pad_picture_none();   /* the time would stand still */
+	if (s == SCENE_DIGITAL || s == SCENE_ANALOG || s == SCENE_TRAILER || s == SCENE_GAMEBOY) pad_picture_none();   /* the time would stand still; GAME BOY has no strokes */
 	else pad_picture_later(0);   /* this frame's */
 	pad_card_begin();
 	switch (s) {
@@ -97,6 +98,18 @@ void card_scene(enum scene s, bool attract)
 		pad_card_line('X', vectrex_there() ? "%s on the clock's own Vectrex. Another cartridge: VECTREX in the menu, left / right." : "No ROMs in the flash: make vectrex.", vectrex_cart_name());
 		pad_card_line('H', "D-PAD: the joystick   SELECT VOLUME B A: buttons 1 2 3 4");
 		pad_card_line('H', "START: next scene   MENU: the menu");
+		pad_card_send();
+		return;
+	case SCENE_GAMEBOY:
+		pad_card_line('K', "GAME");
+		pad_card_line('T', "GAME BOY");
+		if (gameboy_cart_count()) {
+			pad_card_line('S', "%s", gameboy_cart_name());
+			pad_card_line('X', "Without sound. Saved games are lost when you leave. Another cartridge: GAME BOY in the menu, left / right.");
+		} else {
+			pad_card_line('X', "No ROMs in the flash: make gameboy.");
+		}
+		pad_card_line('H', "D-PAD, A, B, SELECT, START: the Game Boy's   MENU: the menu");
 		pad_card_send();
 		return;
 	case SCENE_TRAILER:

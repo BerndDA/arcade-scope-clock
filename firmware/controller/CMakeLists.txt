@@ -18,6 +18,9 @@ set_source_files_properties(${COMMON}/vectrex/vectrex.c PROPERTIES COMPILE_OPTIO
 set_source_files_properties(${COMMON}/vectrex/e6809.c PROPERTIES COMPILE_OPTIONS "-O2;-fno-data-sections;-fsection-anchors"
     COMPILE_DEFINITIONS "VX_RAM_SMALL=__attribute__((section(\".time_critical.vectrex\")))")
 
+# GAME BOY: Peanut-GB and the picture's lines at -O2
+set_source_files_properties(${COMMON}/gameboy/gameboy.c ${COMMON}/gameboy/gbraster.c PROPERTIES COMPILE_OPTIONS "-O2")
+
 # GIANA SISTERS' picture: VICE's own file, from the submodule
 set(VICE_SRC ${CMAKE_CURRENT_LIST_DIR}/../../vice/vice/src)
 if(NOT EXISTS ${VICE_SRC}/video/scopegame.c)
@@ -34,6 +37,7 @@ add_executable(scope_clock
     src/scenes/giana.c ${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scopegame.c
     src/scenes/bubble.c ${COMMON}/bubble/bubble_game.c ${COMMON}/bubble/ember.c
     src/scenes/vectrex_scene.c ${COMMON}/vectrex/vectrex.c ${COMMON}/vectrex/e6809.c ${COMMON}/vectrex/ay2sid.c
+    src/scenes/gameboy_scene.c ${COMMON}/gameboy/gameboy.c ${COMMON}/gameboy/gbraster.c
     ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c ${COMMON}/sound/sid_driver.c ${COMMON}/sound/digi.c ${COMMON}/sound/digi_levels.c
     ${SCOPE_SRC})
 # @digi's test clip, in the flash as it is (tools/make_clip.py makes it): 474 KB, so only with
@@ -49,7 +53,7 @@ message(STATUS "@digi's clip: ${CLIP}")
 pico_generate_pio_header(scope_clock ${CMAKE_CURRENT_LIST_DIR}/src/output/beam.pio)
 # src/: the output to the circle generator, the sound, the scenes, the system (main loop, settings,
 # Wi-Fi, the pad); each folder searched for headers, so an #include needs no folder
-target_include_directories(scope_clock PRIVATE src/output src/sound src/scenes src/system ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/bubble ${COMMON}/vectrex ${COMMON}/sound ${COMMON}/vice third_party/minimp3)
+target_include_directories(scope_clock PRIVATE src/output src/sound src/scenes src/system ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/bubble ${COMMON}/vectrex ${COMMON}/gameboy ${COMMON}/sound ${COMMON}/vice third_party/minimp3)
 # minimp3 is compiled inside radio.c; its own code isn't written for -Wextra
 set_source_files_properties(src/sound/radio.c PROPERTIES COMPILE_OPTIONS "-O2")
 # The shared picture code is float only (the RP2350's FPU has no double)

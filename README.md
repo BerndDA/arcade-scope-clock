@@ -38,6 +38,7 @@ The 3D model [hardware/arcade-scope-clock.glb](hardware/arcade-scope-clock.glb) 
 | [firmware/common/giana/](firmware/common/giana/) | GIANA SISTERS: the C64 game on the C64 emulator, from your own disk image to stage 1 and drawn as lines and circles; the controller and the simulator |
 | [firmware/common/bubble/](firmware/common/bubble/) | BUBBLE BOBBLE: level 1 of the C64 game the same way, with a picture of the clock's own |
 | [firmware/common/vectrex/](firmware/common/vectrex/) | VECTREX: a Vectrex (after Vectrex_EMU, its timings measured on a real one) with your own ROMs, its beam's lines on the clock; GPL-3.0 |
+| [firmware/common/gameboy/](firmware/common/gameboy/) | GAME BOY: an ordinary Game Boy emulator (Peanut-GB) without sound, with your own ROMs, its screen drawn as lines |
 | [simulator/](simulator/) | Browser display simulator with the games and the SID emulation (above) |
 | [case/](case/) | Enclosure (OpenSCAD), laser exports and photo renders (Blender) |
 | [docs/hm412/](docs/hm412/) | Hameg HM 412 front panel pictures with the settings for each test setup |
@@ -60,4 +61,4 @@ The simulator:
 
 ## License
 
-MIT, for everything in this repository: hardware designs, firmware and scripts. See [LICENSE](LICENSE). The exception is [firmware/common/vectrex/](firmware/common/vectrex/), a port of Vectrex_EMU, which is GPL-3.0 ([its LICENSE](firmware/common/vectrex/LICENSE)). A controller firmware built with it is GPL-3.0 as a whole.
+MIT, for everything in this repository: hardware designs, firmware and scripts. See [LICENSE](LICENSE). The exception is [firmware/common/vectrex/](firmware/common/vectrex/), a port of Vectrex_EMU, which is GPL-3.0 ([its LICENSE](firmware/common/vectrex/LICENSE)). A controller firmware built with it is GPL-3.0 as a whole. [Peanut-GB](firmware/common/gameboy/peanut_gb/) is MIT, by Mahyar Koshkouei, with parts by Lior Halphon.

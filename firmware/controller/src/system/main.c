@@ -26,6 +26,7 @@
 #include "game.h"
 #include "bubble.h"
 #include "vectrex_scene.h"
+#include "gameboy_scene.h"
 #include "giana.h"
 #include "led.h"
 #include "menu.h"
@@ -80,11 +81,12 @@ static void save_later(void)
 }
 
 /* Scenes that need the SID for themselves or the C64's RAM: not while VICE plays (vice.h) */
-static bool needs_sid(enum scene s) { return s == SCENE_TRAILER || s == SCENE_TUNES || s == SCENE_RADIO || s == SCENE_VIDEO || s == SCENE_GIANA || s == SCENE_BUBBLE || s == SCENE_VECTREX; }
+static bool needs_sid(enum scene s) { return s == SCENE_TRAILER || s == SCENE_TUNES || s == SCENE_RADIO || s == SCENE_VIDEO || s == SCENE_GIANA || s == SCENE_BUBBLE || s == SCENE_VECTREX || s == SCENE_GAMEBOY; }
 
 /* A new scene; a game starts in attract mode (it plays itself until fire),
  * or at once when picked in the menu. The scene comes back after a restart
- * (not the test pattern, VIDEO or the trailer). */
+ * (not the test pattern, VIDEO, the trailer or GAME BOY, which would switch
+ * itself on with nobody there). */
 static void set_scene(enum scene s, bool attract)
 {
 	if (vice_active() && needs_sid(s)) {
@@ -102,6 +104,7 @@ static void set_scene(enum scene s, bool attract)
 	if (scene == SCENE_GIANA) giana_leave();
 	if (scene == SCENE_BUBBLE) bubble_leave();
 	if (scene == SCENE_VECTREX) vectrex_leave();
+	if (scene == SCENE_GAMEBOY) gameboy_leave();   /* it gives back the memory of the lists and the C64 */
 	if (scene == SCENE_TRAILER) sound_stop();
 	else if (s == SCENE_TRAILER) before_trailer = scene == SCENE_TEST || scene == SCENE_VIDEO ? SCENE_DIGITAL : scene;
 	if (scene == SCENE_TUNES && s != SCENE_TUNES) {
@@ -127,6 +130,10 @@ static void set_scene(enum scene s, bool attract)
 		digi_stop();   /* also @radio: it has the C64's RAM */
 		vectrex_enter(attract);
 	}
+	if (s == SCENE_GAMEBOY) {
+		digi_stop();   /* @radio: it has the C64's RAM */
+		gameboy_enter();
+	}
 	if (s == SCENE_TRAILER) {
 		digi_stop();   /* @digi, @radio in another scene */
 		trailer_reset();
@@ -140,19 +147,20 @@ static void set_scene(enum scene s, bool attract)
 	else if (s == SCENE_VIDEO) video_enter();
 	printf("scene: %s\n", scene_names[s]);
 	card_scene(s, attract);
-	if (s != SCENE_TEST && s != SCENE_VIDEO && s != SCENE_TRAILER && settings.scene != s) {
+	if (s != SCENE_TEST && s != SCENE_VIDEO && s != SCENE_TRAILER && s != SCENE_GAMEBOY && settings.scene != s) {
 		settings.scene = (uint8_t)s;
 		save_later();
 	}
 }
 
-/* Start on the pad: the clock faces and the games in turn (the test pattern only by key) */
+/* Start on the pad: the clock faces and the games in turn (the test pattern only by key, GAME BOY only from the
+ * menu: Start is the Game Boy's there) */
 static void next_scene(void)
 {
 	enum scene s = scene;
 
 	do s = s == SCENE_TEST || s + 1 == SCENE_COUNT ? SCENE_DIGITAL : (enum scene)(s + 1);
-	while ((vice_active() && needs_sid(s)) || (s == SCENE_GIANA && !giana_there()) || (s == SCENE_BUBBLE && !bubble_there()) || (s == SCENE_VECTREX && !vectrex_there()));
+	while (s == SCENE_GAMEBOY || (vice_active() && needs_sid(s)) || (s == SCENE_GIANA && !giana_there()) || (s == SCENE_BUBBLE && !bubble_there()) || (s == SCENE_VECTREX && !vectrex_there()));
 	set_scene(s, true);
 }
 
@@ -395,6 +403,7 @@ static void key(int c)
 			else if (c == 'D') menu_input(MENU_LEFT);
 			return;
 		}
+		if (gameboy_key(c, true)) return;
 		uint32_t until = ms_now() + KEY_HOLD_MS;
 		if (c == 'D') hold_left = until;
 		else if (c == 'C') hold_right = until;
@@ -414,6 +423,7 @@ static void key(int c)
 		default: break;   /* the other keys as usual */
 		}
 	}
+	if (!menu_open && gameboy_key(c, false)) return;
 	switch (c) {
 	case 'm': open_menu(); break;
 	case '@': console_start(); break;
@@ -429,7 +439,7 @@ static void key(int c)
 		break;
 	case ' ': hold_fire = ms_now() + KEY_HOLD_MS; break;
 	case 'k':
-		if (video_playing()) printf("selfcheck: not while a video plays\n");
+		if (video_playing() || gameboy_playing()) printf("selfcheck: not while a video or the Game Boy plays\n");
 		else selfcheck_run(&cfg);
 		break;
 	case 's': stat_now = true; break;
@@ -611,8 +621,9 @@ int main(void)
 			if (repeat(&rep_r, pad.right, now)) menu_input(MENU_RIGHT);
 			if (menu_open && now - menu_t > MENU_IDLE_MS) close_menu();
 		} else {
-			if (pressed & (PAD_MENU | (scene == SCENE_VECTREX ? 0 : PAD_SELECT))) open_menu();   /* (a Vectrex button there) */
-			else if (pressed & PAD_START) next_scene();
+			const bool gb = gameboy_playing();   /* SELECT and START are the Game Boy's */
+			if (pressed & (PAD_MENU | (scene == SCENE_VECTREX || gb ? 0 : PAD_SELECT))) open_menu();   /* (a Vectrex button there) */
+			else if ((pressed & PAD_START) && !gb) next_scene();
 			if (cal) {   /* the d-pad changes the calibration, held: repeats */
 				if (repeat(&rep_u, pad.up, now)) cal_arrow('A');
 				if (repeat(&rep_d, pad.down, now)) cal_arrow('B');
@@ -664,6 +675,7 @@ int main(void)
 		if (scene == SCENE_GIANA) giana_update(menu_open, in, wait_release ? (struct pad_state){0} : pad);
 		if (scene == SCENE_BUBBLE) bubble_update(menu_open, in, wait_release ? (struct pad_state){0} : pad);
 		if (scene == SCENE_VECTREX) vectrex_update(menu_open, in, wait_release ? (struct pad_state){0} : pad);
+		if (scene == SCENE_GAMEBOY) gameboy_update(menu_open, wait_release ? (struct pad_state){0} : pad);
 		/* A tune plays on behind the menu */
 		if (scene == SCENE_TUNES) tunes_update(menu_open ? (struct scope_input){0} : in);
 		if (scene == SCENE_RADIO && radio_update(menu_open ? (struct scope_input){0} : in)) save_later();
@@ -688,7 +700,7 @@ int main(void)
 		clock_now(&t);
 		sound_frame(scene == SCENE_RUNNER, scene == SCENE_TRAILER && trailer_playing(), &t);   /* the effects of this frame's update start now */
 		if (wifi && !video_playing()) led_poll(t.set, settings.ssid[0] != 0, pad.connected, pressed != 0);
-		if (!video_playing()) {   /* a video draws itself, and has the lists' memory */
+		if (!video_playing() && !gameboy_playing()) {   /* they draw themselves, and have the lists' memory */
 			struct scope_dl *dl = list_begin();
 			if (menu_open) {
 				menu_draw(dl);
@@ -712,6 +724,7 @@ int main(void)
 			else if (scene == SCENE_GIANA) giana_draw(dl);
 			else if (scene == SCENE_BUBBLE) bubble_draw(dl);
 			else if (scene == SCENE_VECTREX) vectrex_draw(dl);
+			else if (scene == SCENE_GAMEBOY) gameboy_draw(dl);   /* (no ROM: why) */
 			else if (scene == SCENE_TRAILER) trailer_draw(dl);
 			else tunes_draw(dl, dt);
 			if (!menu_open && pad_picture_due()) pad_picture_take(dl);   /* the pad's card */
@@ -733,6 +746,7 @@ int main(void)
 				       (unsigned long)sb.dropped);
 			}
 			if (scene == SCENE_VECTREX) printf("vectrex: %s\n", vectrex_stats());
+			if (gameboy_playing()) printf("gameboy: %s\n", gameboy_stats());
 			if (scene == SCENE_GIANA || scene == SCENE_BUBBLE) {
 				struct sid_bus_stats sb;
 				sid_bus_get_stats(&sb, true);
@@ -761,6 +775,13 @@ int main(void)
 			}
 			digi_update();   /* its sound (video.c) a few samples at a time: 20 ms in one go held up the frames */
 			sleep_us(500);
+		}
+		if (gameboy_playing()) {   /* its frames come at their own times, 59.7 a second; at least one look a pass */
+			do {
+				gameboy_poll();
+				sleep_us(200);
+			} while (gameboy_playing() && !time_reached(next));
+			if (absolute_time_diff_us(next, get_absolute_time()) > 100000) next = get_absolute_time();   /* nothing to catch up on */
 		}
 		while (vice_active() && !time_reached(next)) {   /* VICE's writes come all the time */
 			vice_poll();

@@ -11,6 +11,7 @@
 #include "tunes.h"
 
 #include "bubble.h"
+#include "gameboy_scene.h"
 #include "giana.h"
 
 #include <stdio.h>
@@ -64,7 +65,7 @@ static int digi_n;
 static void find_bank(void)
 {
 	const struct bank *b = (const struct bank *)(XIP_BASE + TUNES_OFFSET);
-	const uint32_t room = PICO_FLASH_SIZE_BYTES - TUNES_OFFSET;
+	const uint32_t room = (gameboy_cart_count() ? GAMEBOY_OFFSET : PICO_FLASH_SIZE_BYTES) - TUNES_OFFSET;
 
 	ntunes = 0;
 	bank = NULL;

@@ -28,7 +28,7 @@ int main(void)
 	struct vfill v;
 
 	/* Ring i: octant i lit */
-	struct vframe f = {N, VF_STEPS, false, 0.9f, 1.0f, 1.0f, bits[0]};
+	struct vframe f = {N, VF_STEPS, false, 0.9f, 1.0f, 1.0f, bits[0], 0.0f, 0.0f};
 	for (int i = 0; i < N; i++) memset(bits[0] + i * VF_STEPS / 8 + i * 8, 0xFF, 8);
 	/* The same in half the steps */
 	struct vframe h = f;
@@ -62,7 +62,7 @@ int main(void)
 	}
 
 	/* Lines: the first at the top, each where the display list would put it */
-	struct vframe l = {N, VF_STEPS, true, 0.9f, 0.8f, 0.01f, bits[0]};
+	struct vframe l = {N, VF_STEPS, true, 0.9f, 0.8f, 0.01f, bits[0], 0.0f, 0.0f};
 	now = &l;
 	vfill_init(&v, frame, NULL);
 	vfill(&v, &cfg, pins, spi, N);

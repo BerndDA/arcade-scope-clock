@@ -29,6 +29,7 @@ struct vframe {
 	float a, b, c;        /* rings: r, the gains for X and Y; lines: half width, half height, an
 	                       * ellipse's half height. Picture units, ±1 = ±2.5 V */
 	const uint8_t *bits;
+	float ox, oy;         /* the middle's place, as a, b, c (GAME BOY's burn-in drift; VIDEO: 0) */
 };
 
 /* At the start of a sweep: the frame to draw (the same again, or a new one); NULL: dark */

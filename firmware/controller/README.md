@@ -15,6 +15,7 @@ make random-tunes                   # 20 random tunes from HVSC (N=40 FROM=GAMES
 make top-tunes                      # 100 hand-picked classics (tools/top_tunes.txt), then make tunes
 make comics                         # the xkcd comics in tools/comics.txt, converted on this Mac, to the flash, for COMICS
 make vectrex                        # the Vectrex's BIOS and cartridges from build/vectrex/ to the flash, for VECTREX (below)
+make gameboy                        # the Game Boy cartridges in build/gameboy/ to the flash, for GAME BOY (below)
 make monitor                        # the serial console below in this terminal; Ctrl+C stops it
 make viewer                         # the picture and the sound on the Mac, in Chrome (below); Ctrl+C stops it
 make flash-sidkick                  # the same for a bare Pico 2 W with a SIDKick pico wired to it (below), in build-sidkick/
@@ -44,6 +45,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@forgetpad` | forget the paired pad and search again |
 | `@scene [NAME\|N]` | the scenes with their numbers, or straight into one by name (its start, case ignored) or number; a game starts at once, not in attract mode |
 | `@vectrex [NAME\|N]` | the Vectrex's cartridges in the flash, or VECTREX with one at once, e.g. `@vectrex clean` |
+| `@gameboy [NAME\|N]` | the Game Boy's cartridges in the flash, or GAME BOY with one at once; `@gameboy phase D`: its picture's phase, if it is double ([below](#game-boy)) |
 | `@digi [6581\|8580] [16\|22\|32\|44] [s0\|s1\|s2] [dac\|sid]` | a sampled test clip on the SID (below; only in a build with `CLIP=1`; `dac`/`sid` only with a SIDKick: `SID=SIDKICK` or `make sidkick`); again: stop |
 | `@radio`, `@radio N [options]`, `@radio http://...`, `@radio off` | web radio on the SID (below): the stations, play one, stop |
 | `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
@@ -100,6 +102,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [giana.c](src/scenes/giana.c), [giana.h](src/scenes/giana.h) | GIANA SISTERS: the C64 game on the shared emulator, from the flash (`make giana`) |
 | [bubble.c](src/scenes/bubble.c), [bubble.h](src/scenes/bubble.h) | BUBBLE BOBBLE, level 1: the same (`make bubble`) |
 | [vectrex_scene.c](src/scenes/vectrex_scene.c), [vectrex_scene.h](src/scenes/vectrex_scene.h) | VECTREX: the shared Vectrex ([../common/vectrex](../common/vectrex/README.md)) with the ROMs from the flash (`make vectrex`), its analog side on core 1, its lines and its sound |
+| [gameboy_scene.c](src/scenes/gameboy_scene.c), [gameboy_scene.h](src/scenes/gameboy_scene.h) | GAME BOY: the shared Game Boy ([../common/gameboy](../common/gameboy/README.md)) with the ROMs from the flash (`make gameboy`), its screen as lines (vfill.c) |
 | [video.c](src/scenes/video.c), [video.h](src/scenes/video.h) | VIDEO: the frames over Wi-Fi (the packet format), their buffer, start and end |
 | [comics.h](src/scenes/comics.h) | COMICS: where the pack sits in the flash |
 | **Elsewhere** | |
@@ -107,6 +110,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [tools/pack_tunes.py](tools/pack_tunes.py) | Packs `tunes/*.sid` into one block for the flash (`make tunes`) |
 | [tools/pack_comics.js](tools/pack_comics.js), [tools/comics.txt](tools/comics.txt) | Converts and packs the comics in the list (`make comics`) |
 | [tools/vectrex_pack.py](tools/vectrex_pack.py) | Packs the Vectrex's BIOS and cartridges into one block for the flash (`make vectrex`) |
+| [tools/gameboy_pack.py](tools/gameboy_pack.py) | Packs the Game Boy's cartridges into one block for the flash (`make gameboy`) |
 | [test/stream_test.c](test/stream_test.c), [test/vfill_test.c](test/vfill_test.c) | Host tests (`make check`) |
 | [test/preview.c](test/preview.c) | The menu's, `@cal`'s and `@strokes'` pictures on the Mac (`make preview`) |
 
@@ -178,6 +182,7 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | DIGITAL CLOCK, ANALOG CLOCK | show it |
 | CORE GUARD, BEAM RUNNER, RING DIVER | play it, at once (Start on the pad shows it in attract mode) |
 | KIWI DES SCHICKSALS | a kiwi; fire (A, B or up) asks it: the seeds spin, then a random answer of kiwidesschicksals.de (compiled in) stands for 30 s |
+| GAME BOY | left/right choose the cartridge, A starts it ([below](#game-boy)) |
 | SID TUNES | the tunes, see below |
 | TRAILER | ORBY SURROUND 1.0, a cinema's sound trailer for one SID and one loudspeaker, 44 s ([../common/scope/trailer.c](../common/scope/trailer.c)): the splash ORBY ATMOS 2Z, film leader, one orbit, three voices, a swarm, a huge chord, and Giana. Fire plays it from the start. 12 s after its end the scene before it comes back. It runs on behind the menu, and the quarter chimes wait for the next quarter. Not while VICE has the SID |
 | SETTINGS | the second page: |
@@ -193,7 +198,7 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | SCREEN | TUBE (the start): the picture is cut round at the tube's edge (`SCOPE_TUBE_R`, 1.3) and sized to the tube (the gain: 1 for the DG7-32; X 0.679, Y 0.697 for the DG7-74A, the default (`TUBE=DG7-32` for the other), [../common/scope](../common/scope/README.md)), and BEAM RUNNER shows as much of its level as fits in the circle; SCOPE: no edge, as drawn, for the oscilloscope; there the test pattern marks the corners of the scope's screen, to size the picture with the scope's knobs ([12-scope-screen-corners.svg](../../docs/hm412/12-scope-screen-corners.svg)) |
 | WI-FI | the state, read only (a network is stored over serial: `@wifi`) |
 
-The shown scene (not the test pattern, VIDEO or TRAILER), 12 hours, the drift, the screen, the web radio's station, the SID chip, the speaker and the circle generator's calibration (`@cal`) are stored in the settings (version 10; older ones are read and kept): when the menu closes, or 5 s after the last Start or key, so stepping through the scenes doesn't write the flash each time (every write darkens the beam for about 50 ms). After a restart the clock shows the same scene again. The encoder will drive the same menu: turning for up and down, pressing for OK.
+The shown scene (not the test pattern, VIDEO, TRAILER or GAME BOY), 12 hours, the drift, the screen, the web radio's station, the SID chip, the speaker and the circle generator's calibration (`@cal`) are stored in the settings (version 10; older ones are read and kept): when the menu closes, or 5 s after the last Start or key, so stepping through the scenes doesn't write the flash each time (every write darkens the beam for about 50 ms). After a restart the clock shows the same scene again. The encoder will drive the same menu: turning for up and down, pressing for OK.
 
 ![The menu](docs/menu.png) ![SETTINGS](docs/menu-settings.png)
 
@@ -253,11 +258,29 @@ The ROMs are your own files and aren't in the repo. [tools/vectrex_pack.py](tool
 
 **Measured** (2026-12-22, Mine Storm with sound on the SID, Wi-Fi and the pad on): in attract mode 17.5 ms a frame on core 0 on average, 19 ms at most, of the 20 there are; core 1 about 13 ms. In play, with several mines, 23 ms, so there the game runs at about 85 % of its speed ([#16](https://github.com/BerndDA/arcade-scope-clock/issues/16)); the sound slows with it but doesn't break up. About 10 SID writes a second, at most 0.15 ms late. Clean Sweep (the first cartridge tried, from the original library) runs the same way: in play 19.9 ms a frame on average, 25.3 ms at most; about 70 SID writes a second (it sweeps a voice's pitch), no samples. Hyperchase: in play 20.4 ms a frame on average, 25.8 ms at most; the game itself takes longer than a 50 Hz frame for many of its own (about 40 a second, as in Vectrex_EMU), so its picture changes less often, as on a real Vectrex. Rip Off: in play 17.1 ms a frame on average, 23.9 ms at most; it sets a longer frame of its own (about 45,000 cycles, 33 a second, the same in Vectrex_EMU). About 130 to 470 lines a picture (at most 511, none dropped), no beam refill late. Only the BIOS has run on the clock so far, not yet any cartridge ([#15](https://github.com/BerndDA/arcade-scope-clock/issues/15)). The sound hasn't been checked by ear yet ([#17](https://github.com/BerndDA/arcade-scope-clock/issues/17)).
 
+## GAME BOY
+
+An ordinary Game Boy emulator, without sound: [Peanut-GB](../common/gameboy/README.md) runs the game, and its 160 × 144 screen with its four shades is drawn as lines, the way VIDEO draws a picture.
+
+```
+make gameboy                        # build/gameboy/*.gb; or CARTS="a.gb b.gb"
+```
+
+The ROMs are your own files and aren't in the repo. [tools/gameboy_pack.py](tools/gameboy_pack.py) packs up to 31, each named by the title in its own header, into the 1072 KB at `0x2F0000`, above the tunes ([src/scenes/gameboy_scene.h](src/scenes/gameboy_scene.h)): one cartridge of 1 MB, or several smaller ones. That space was SID TUNES' before: if its tunes take more than 960 KB (`make tunes` prints it), `make gameboy` overwrites the last of them, and SID TUNES shows none until `make tunes` has run with fewer.
+
+**To play:** GAME BOY in the menu, left/right choose the cartridge, A starts it. The pad is the Game Boy's: d-pad, A, B, SELECT and START; only MENU opens the menu, and the game waits behind it. So Start doesn't lead to this scene from the others, nor out of it. On the console: the arrows, `x` or space for A, `z` for B, enter for Start, backspace for Select. **Saved games are lost** when the scene is left or the clock restarts: the cartridge's RAM isn't written to the flash. The clock doesn't come back to this scene after a restart.
+
+**The picture:** 144 lines, 108 sweeps a second. On the tube its corners reach the round edge; it wanders with the burn-in drift. If upright edges are double, the timing is off, as with `play.js --lines`: `@gameboy phase -2.0` and so on until they are single, then set `PHASE` in [gameboy_scene.c](src/scenes/gameboy_scene.c) to it (-1.2, VIDEO's value on the HM 412). The viewer and the pad's card don't show it, as VIDEO's.
+
+**How:** while it plays, the frames, the dither tables and the first 68 KB of the ROM are in the display lists' memory, and the Game Boy in the C64 emulator's 64 KB; behind the menu the lists have theirs back. The main loop runs a frame when it is due, 59.7 a second; when it falls behind, the game keeps its speed and up to two pictures in a row are left out. The clock's chimes go on.
+
+**Not yet measured on the clock.** Counted from the compiled code (two homebrew games, without the flash's waits and the radio): about 8 to 11 ms a frame on average, 16 at most, of the 16.7 there are. `s` on the console shows the real numbers.
+
 ## SID TUNES
 
 Plays `.sid` files with the shared C64 emulator ([../common/c64](../common/c64/README.md)) on the SID board's bus and shows the clock's Sound scene with them: per voice the waveform, note and envelope, the filter, and a digi's samples. Left/right (pad or arrow keys) pick the tune, fire the next song in it. The tunes come in a random order, new each time the scene starts (left goes back to the one before); the log shows the place in that order, "tune 5/99". The picture needs no SID board: it comes from the register writes and an envelope model ([../common/sound/sid_env.c](../common/sound/sid_env.c)).
 
-**Tunes:** put `.sid` files in `tunes/` here (it stays out of git: HVSC tunes belong to their composers) and run `make tunes`. [tools/pack_tunes.py](tools/pack_tunes.py) packs them, in name order, into one block that picotool writes at 2 MB in the flash; the firmware reads them there in place. Up to 2,080,768 bytes (to the settings' sector), and the firmware ends below BUBBLE BOBBLE at 1.56 MiB (now 0.83 MiB, 1.29 with the `@digi` clip). `make tunes` replaces the tunes there; `make flash` leaves them alone. With none, the scene says "NO TUNES: MAKE TUNES".
+**Tunes:** put `.sid` files in `tunes/` here (it stays out of git: HVSC tunes belong to their composers) and run `make tunes`. [tools/pack_tunes.py](tools/pack_tunes.py) packs them, in name order, into one block that picotool writes at 2 MB in the flash; the firmware reads them there in place. Up to 983,040 bytes (to [GAME BOY](#game-boy)'s cartridges at `0x2F0000`; until 2026-12-22 up to 2,080,768, and a larger block from then still plays while there are no cartridges), and the firmware ends below BUBBLE BOBBLE at 1.56 MiB (now 0.83 MiB, 1.29 with the `@digi` clip). `make tunes` replaces the tunes there; `make flash` leaves them alone. With none, the scene says "NO TUNES: MAKE TUNES".
 
 **Random tunes:** `make random-tunes` ([tools/random_tunes.py](tools/random_tunes.py)) picks 20 tunes at random from the High Voltage SID Collection, downloads them from a mirror ([hafnium.prg.dtu.dk](https://hafnium.prg.dtu.dk/HVSC/C64Music/); `HVSC_MIRROR=...` for another) into `tunes/random/` (replacing the last ones), keeps only those the simulator's copy of the C64 emulator plays ([sid-check.js](../../simulator/tools/sid-check.js): not silent, not stuck; a warning such as "loads below $07E8" doesn't count), and runs `make tunes`: they join the ones in `tunes/` itself. `N=40` for more, `FROM=GAMES`, `DEMOS` or `ALL` instead of `MUSICIANS`. HVSC has no API: the list of every tune (`DOCUMENTS/Songlengths.md5`, 52,327 tunes, kept in `tunes/` after the first run) gives the paths. Each run brings a new set.
 

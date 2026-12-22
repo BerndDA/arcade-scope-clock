@@ -15,6 +15,12 @@
 #include "strokes.h"
 #include "timesync.h"
 
+/* The menu's cartridges */
+const char *vectrex_cart_name(void) { return "MINE STORM"; }
+void vectrex_cart_step(int dir) { (void)dir; }
+const char *gameboy_cart_name(void) { return "NO ROMS"; }
+void gameboy_cart_step(int dir) { (void)dir; }
+
 struct settings settings = {.scene = 1, .drift = true};
 
 const char *timesync_state(void) { return "CONNECTED"; }

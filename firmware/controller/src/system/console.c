@@ -5,12 +5,14 @@
  */
 #include "console.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "app.h"
 #include "calib.h"
 #include "digi_play.h"
+#include "gameboy_scene.h"
 #include "pad.h"
 #include "radio.h"
 #include "settings.h"
@@ -42,6 +44,7 @@ void console_help(void)
 	       "     GIANA SISTERS: arrows left/right, space jumps (make giana loads it)\n"
 	       "     BUBBLE BOBBLE: arrows left/right, space jumps and blows (make bubble loads it)\n"
 	       "     VECTREX: arrows left/right the stick, space button 4 (make vectrex loads the ROMs; the cartridge in the menu)\n"
+	       "     GAME BOY: arrows, x or space A, z B, enter Start, backspace Select (make gameboy loads the ROMs)\n"
 	       "  Pad: Start = next clock face, game, SID TUNES or COMICS; left/right, A, B or up: play;\n"
 	       "       Menu or Select: the menu (d-pad, A picks, B back)\n"
 	       "  @  the clock, then enter: @ alone shows it, @18:30[:15] or @2026-12-24 [18:30] sets it\n"
@@ -50,6 +53,7 @@ void console_help(void)
 	       "     @forgetpad  forget the paired pad and search again\n"
 	       "     @scene [NAME|N]  the scenes, or straight into one (a game at once)\n"
 	       "     @vectrex [NAME|N]  the Vectrex's cartridges, or VECTREX with one at once\n"
+	       "     @gameboy [NAME|N]  the Game Boy's cartridges, or GAME BOY with one at once; @gameboy phase D: a double picture\n"
 #ifdef WITH_CLIP
 	       "     @digi [6581|8580] [16|22|32|44] [s0|s1|s2]" DIGI_DAC "  a sampled clip on the SID (again: stop)\n"
 #endif
@@ -141,8 +145,41 @@ static void vectrex_command(const char *a)
 	app_set_scene(SCENE_VECTREX, false);
 }
 
+/* @gameboy [NAME|N]: the same for the Game Boy; @gameboy phase D: its lines' two ways over each other */
+static void gameboy_command(const char *a)
+{
+	if (!strncmp(a, "phase", 5) && (!a[5] || a[5] == ' ')) {
+		if (a[5]) {   /* (by hand: strtof takes 4 KB of RAM) */
+			char *end;
+			const bool minus = a[6] == '-';
+			long tenths = strtol(a + 6 + minus, &end, 10) * 10;
+			if (end == a + 6 + minus || tenths < 0 || tenths > 200) { printf("gameboy: phase -20 .. 20 (degrees)\n"); return; }
+			if (*end == '.' && isdigit((unsigned char)end[1])) tenths += end[1] - '0';
+			gameboy_set_phase((float)(minus ? -tenths : tenths) / 10.0f);
+		}
+		const int p = (int)lroundf(gameboy_phase() * 10.0f);
+		printf("gameboy: phase %s%d.%d (not stored)\n", p < 0 ? "-" : "", abs(p) / 10, abs(p) % 10);
+		return;
+	}
+	const int count = gameboy_cart_count();
+	if (!count) { printf("gameboy: no ROMs in the flash (make gameboy)\n"); return; }
+	if (!*a) {
+		for (int i = 0; i < count; i++) printf("  %2d %s%s\n", i, gameboy_cart_name_at(i), !strcmp(gameboy_cart_name_at(i), gameboy_cart_name()) ? "  (chosen)" : "");
+		return;
+	}
+	char *end;
+	long n = strtol(a, &end, 10);
+	int c = -1;
+	if (end != a && !*end) c = n >= 0 && n < count ? (int)n : -1;
+	else for (int i = 0; i < count && c < 0; i++) if (starts(gameboy_cart_name_at(i), a)) c = i;
+	if (c < 0) { printf("gameboy: no %s (@gameboy lists them)\n", a); return; }
+	gameboy_cart_set(c);
+	app_set_scene(SCENE_GAMEBOY, false);
+}
+
 static void command(const char *s)
 {
+	if (!strncmp(s, "gameboy", 7) && (!s[7] || s[7] == ' ')) { gameboy_command(s[7] ? s + 8 : ""); return; }
 	if (!strncmp(s, "scene", 5) && (!s[5] || s[5] == ' ')) { scene_command(s[5] ? s + 6 : ""); return; }
 	if (!strncmp(s, "vectrex", 7) && (!s[7] || s[7] == ' ')) { vectrex_command(s[7] ? s + 8 : ""); return; }
 	if (!strcmp(s, "wifi")) { ask(LINE_SSID, "Wi-Fi network (SSID; empty forgets it): "); return; }
@@ -160,7 +197,7 @@ static void command(const char *s)
 	}
 	if (!strncmp(s, "radio", 5) && (!s[5] || s[5] == ' ')) {
 		sidtest_stop();
-		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_GIANA || app_scene() == SCENE_BUBBLE || app_scene() == SCENE_VECTREX || app_scene() == SCENE_TRAILER) printf("radio: not in SID TUNES, GIANA SISTERS, BUBBLE BOBBLE, VECTREX or TRAILER (they have the SID)\n");
+		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_GIANA || app_scene() == SCENE_BUBBLE || app_scene() == SCENE_VECTREX || app_scene() == SCENE_TRAILER || app_scene() == SCENE_GAMEBOY) printf("radio: not in SID TUNES, GIANA SISTERS, BUBBLE BOBBLE, VECTREX, GAME BOY or TRAILER (they have the SID or its memory)\n");
 		else {
 			uint8_t was = settings.station;
 			radio_command(s + 5);

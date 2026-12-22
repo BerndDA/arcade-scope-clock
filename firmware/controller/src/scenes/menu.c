@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 
+#include "gameboy_scene.h"
 #include "settings.h"
 #include "sid_bus.h"
 #include "timesync.h"
@@ -10,9 +11,9 @@
 
 const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "analog clock",
                                               "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO", "COMICS",
-                                              "KIWI DES SCHICKSALS", "VIDEO", "GIANA SISTERS", "TRAILER", "BUBBLE BOBBLE", "VECTREX"};
+                                              "KIWI DES SCHICKSALS", "VIDEO", "GIANA SISTERS", "TRAILER", "BUBBLE BOBBLE", "VECTREX", "GAME BOY"};
 
-enum kind { SCENE, VXCART, H12, DRIFT, SCREEN, SIDCHIP, SPEAKER, WIFI, CAL, SUB };
+enum kind { SCENE, VXCART, GBCART, H12, DRIFT, SCREEN, SIDCHIP, SPEAKER, WIFI, CAL, SUB };
 struct item {
 	const char *label;
 	enum kind kind;
@@ -28,6 +29,7 @@ static const struct item main_items[] = {
 	{"GIANA SISTERS", SCENE, SCENE_GIANA},
 	{"BUBBLE BOBBLE", SCENE, SCENE_BUBBLE},
 	{"VECTREX", VXCART, SCENE_VECTREX},   /* the value: the cartridge */
+	{"GAME BOY", GBCART, SCENE_GAMEBOY},
 	{"KIWI DES SCHICKSALS", SCENE, SCENE_KIWI},
 	{"SID TUNES", SCENE, SCENE_TUNES},
 	{"WEB RADIO", SCENE, SCENE_RADIO},
@@ -102,9 +104,10 @@ enum menu_action menu_key(enum menu_key k)
 	case MENU_DOWN: page->sel = (page->sel + 1) % page->n; return MENU_NONE;
 	case MENU_LEFT: case MENU_RIGHT:
 		if (it->kind == VXCART) { vectrex_cart_step(k == MENU_RIGHT ? 1 : -1); return MENU_NONE; }   /* (not stored) */
+		if (it->kind == GBCART) { gameboy_cart_step(k == MENU_RIGHT ? 1 : -1); return MENU_NONE; }
 		return change(it->kind, k == MENU_RIGHT ? 1 : -1) ? MENU_SETTING : MENU_NONE;
 	case MENU_OK:
-		if (it->kind == SCENE || it->kind == VXCART) { picked = it->scene; return MENU_SCENE; }
+		if (it->kind == SCENE || it->kind == VXCART || it->kind == GBCART) { picked = it->scene; return MENU_SCENE; }
 		if (it->kind == CAL) return MENU_CAL;
 		if (it->kind == SUB) {
 			page = &pages[1];
@@ -134,6 +137,7 @@ int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
 
 		switch (page->items[i].kind) {
 		case VXCART: snprintf(v, 24, "%s", vectrex_cart_name()); break;
+		case GBCART: snprintf(v, 24, "%s", gameboy_cart_name()); break;
 		case H12: snprintf(v, 16, "%s", settings.h12 ? "ON" : "OFF"); break;
 		case DRIFT: snprintf(v, 16, "%s", settings.drift ? "ON" : "OFF"); break;
 		case SCREEN: snprintf(v, 16, "%s", settings.round ? "TUBE" : "SCOPE"); break;

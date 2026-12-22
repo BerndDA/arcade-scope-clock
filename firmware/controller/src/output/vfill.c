@@ -48,20 +48,29 @@ static uint16_t RAM_FUNC(size_code)(float a)
 	return (uint16_t)(c < 0.0f ? 0.0f : c > 65535.0f ? 65535.0f : c);
 }
 
+static uint16_t RAM_FUNC(centre_code)(float v)   /* as the display list's positions */
+{
+	float c = (v + 1.0f) * 2047.5f + 0.5f;
+
+	return (uint16_t)(c < 0.0f ? 0.0f : c > 4095.0f ? 4095.0f : c);
+}
+
 static void RAM_FUNC(orbit_spi)(const struct stream_cfg *cfg, const struct vframe *f, int i, uint32_t *spi)
 {
 	struct stream_orbit o = {0, 0, 2048, 2048, SCOPE_MUX_COS, 0xFF, 0};
 
 	if (f && f->lines) {
 		float y = f->b * (1.0f - (2.0f * (float)i + 1.0f) / (float)f->n);
-		float c = (y + 1.0f) * 2047.5f + 0.5f;   /* as the display list's positions */
 		o.sx = size_code(f->a);
 		o.sy = size_code(f->c);
-		o.py = (uint16_t)(c < 0.0f ? 0.0f : c > 4095.0f ? 4095.0f : c);
+		o.px = centre_code(f->ox);
+		o.py = centre_code(f->oy + y);
 	} else if (f) {
 		float r = f->a * ((float)i + 0.5f) / (float)f->n;
 		o.sx = size_code(r * f->b);
 		o.sy = size_code(r * f->c);
+		o.px = centre_code(f->ox);
+		o.py = centre_code(f->oy);
 	}
 	stream_trim(cfg, &o);   /* @cal's SIZE and Y/X, the positions inverted */
 	stream_orbit_spi(&o, spi);

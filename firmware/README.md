@@ -11,6 +11,7 @@ The clock itself runs on a Raspberry Pi Pico 2 W (RP2350, Pico SDK, C). Beside i
   - [common/sound/](common/sound/README.md): the clock's sound driver: game effects, chimes and BEAM RUNNER's theme as SID writes.
   - [common/scope/](common/scope/README.md): the picture: display list (orbits and their DAC codes), font, clock faces, test pattern, Sound scene and the games.
   - [common/giana/](common/giana/README.md), [common/bubble/](common/bubble/README.md): GIANA SISTERS and BUBBLE BOBBLE from your own disk images.
+  - [common/gameboy/](common/gameboy/README.md): a Game Boy without sound (Peanut-GB) and its screen as lines, for the clock's GAME BOY.
   - [common/vice/](common/vice/): VICE's SID writes over USB, played at their time.
 
 Removed in December 2026, still in git (`git show 13e93a0:firmware/<folder>/README.md`): `esp32-xy-game` (an ESP32 as a stand-in for the clock), `esp32-z-test` (how fast the HM 412's Z input is; the results are in [../docs/hm412](../docs/hm412/README.md#z-input-what-the-test-showed)), `sid-player` (nRF52840 test player for the SID board) and `scope-video` (the video experiment, now the clock's VIDEO scene). Also `sid-bridge` (a second Pico with a SIDKick pico in place of the SID board, and a Bluetooth MIDI instrument) and `common/midi`: `git show 10ee7d7:firmware/sid-bridge/README.md`.
