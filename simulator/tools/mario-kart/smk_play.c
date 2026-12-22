@@ -17,6 +17,7 @@
 #include "scope.h"
 #include "smk.h"
 #include "smklines.h"
+#include "smkpad.h"
 #include "smksid.h"
 #include "snes.h"
 
@@ -208,7 +209,8 @@ int main(int argc, char **argv)
 	signal(SIGPIPE, SIG_IGN);
 	fcntl(STDOUT_FILENO, F_SETFL, fcntl(STDOUT_FILENO, F_GETFL) | O_NONBLOCK);
 
-	if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) < 0) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); return 1; }
+	SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");   /* one looks at the clock, not at the window */
+	if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) < 0) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); return 1; }
 	SDL_Window *win = SDL_CreateWindow("Super Mario Kart", 40, 80, 768, 672, SDL_WINDOW_RESIZABLE);
 	SDL_Renderer *ren = SDL_CreateRenderer(win, -1, 0);
 	SDL_RenderSetLogicalSize(ren, 512, 448);
@@ -227,17 +229,21 @@ int main(int argc, char **argv)
 	const uint32_t end = secs ? SDL_GetTicks() + 1000u * (uint32_t)atoi(secs) : 0;
 	const double tick = (double)SDL_GetPerformanceFrequency() / FPS;
 	double next = (double)SDL_GetPerformanceCounter();
-	bool quiet = false;   /* the clock has the sound */
+	unsigned held = 0;    /* on the keyboard */
+	bool race = false, quiet = false;   /* the clock has the sound */
 	for (bool run = true; run;) {
 		SDL_Event e;
 		while (SDL_PollEvent(&e)) {
+			pad_event(&e);
 			if (e.type == SDL_QUIT || (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE)) run = false;
 			else if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) {
 				for (unsigned i = 0; i < sizeof keys / sizeof keys[0]; i++)
-					if (keys[i].key == e.key.keysym.sym) snes_setButtonState(snes, 1, keys[i].button, e.type == SDL_KEYDOWN);
+					if (keys[i].key == e.key.keysym.sym) held = e.type == SDL_KEYDOWN ? held | 1u << keys[i].button : held & ~(1u << keys[i].button);
 			}
 		}
 		if (end && SDL_GetTicks() > end) run = false;
+		const unsigned b = held | pad_buttons(race, snes->ram[0xD71] >> 7);
+		for (int i = 0; i < 12; i++) snes_setButtonState(snes, 1, i, b >> i & 1);
 		const uint32_t cameras = smk_dsp()->cameras;
 		snes_runFrame(snes);
 		static int16_t pcm[2 * (RATE / 60 + 1)];
@@ -247,7 +253,8 @@ int main(int argc, char **argv)
 
 		snes_setPixels(snes, pix);
 		const uint32_t ms = (uint32_t)(next * 1000.0 / (double)SDL_GetPerformanceFrequency());   /* even, not when it was ready */
-		const bool race = racing(smk_dsp()->cameras - cameras), open = wifi && clock_poll(ms);
+		race = racing(smk_dsp()->cameras - cameras);
+		const bool open = wifi && clock_poll(ms);
 		quiet = sound(ms, open);
 		strokes(race, ms, open);
 		if (open && !race && !(++pictures & 1)) screen(ms);

@@ -15,6 +15,19 @@ node drivers.js          # all eight drivers from five sides: build/snes/still/d
 
 **Keys** (in the game's window): arrows steer, X accelerates, Y brakes, Space or A hops and drifts, C the item, S X on the pad, Enter start, Esc quits. The sound comes from the Mac, or with `CLOCK` from the clock's SID. Needs `sdl2` from Homebrew.
 
+**Gamepad:** the clock's ([ODROID-GO](../../../firmware/odroid-go-gamepad/README.md)), connected to the Mac over Bluetooth; the window needn't be in front. It has too few buttons for the SNES, so they change with the scene:
+
+| Pad | Racing | Menus |
+| --- | --- | --- |
+| A | accelerate | OK |
+| B | hop, drift | back |
+| Up | use the item, if there is one | up |
+| Down | brake | down |
+| Menu, Volume | item, brake | |
+| Select, Start | Select, Start (pause) | |
+
+The pad talks to one host at a time. While VIDEO runs the clock leaves it alone, so: start the game with `CLOCK=1`, then connect "Scope Clock Pad" in the Mac's Bluetooth settings (the first time it pairs). Afterwards disconnect it there, or the clock doesn't get it back. Other gamepads that SDL knows (Xbox, PlayStation, Switch) work by their buttons' places, as on the SNES pad.
+
 **The game** is yours to bring: `build/snes/Super Mario Kart (USA).sfc` (512 KB, no copier header). The emulator is [LakeSnes](https://github.com/dinkc64/LakeSnes) (MIT), the cartridge's maths chip [bsnes](https://github.com/bsnes-emu/bsnes)' DSP-1, both unchanged at fixed commits in `build/snes`, never in the repo. bsnes is GPL-3.0, so a program built with it is, too; `smklines.c` doesn't use it.
 
 | File | What |
@@ -24,6 +37,7 @@ node drivers.js          # all eight drivers from five sides: build/snes/still/d
 | [drivers_host.c](drivers_host.c), [drivers.js](drivers.js) | The sheet of all drivers |
 | [smk.h](smk.h), [dsp1.cpp](dsp1.cpp), [cart1.c](cart1.c) | The DSP-1 in LakeSnes' cartridge, and what the game asks it |
 | [smk_play.c](smk_play.c), [play.js](play.js) | The game in a window (SDL2); the page and the strokes on localhost |
+| [smkpad.h](smkpad.h), [smkpad.c](smkpad.c) | The gamepad |
 | [smk_host.c](smk_host.c), [still_host.c](still_host.c), [still.js](still.js) | Without a window: frames, RAM, the camera's log, stills |
 | [smksid.h](smksid.h), [smksid.c](smksid.c) | The sound for a SID: plain C, float |
 | [sound1.c](sound1.c) | The tap at LakeSnes' sound chip |
@@ -57,7 +71,7 @@ About 300 to 520 writes a second, two thirds of them pitch and level. Samples th
 
 ## On the clock
 
-The sender is Doom's ([clock.c](../doom/clock.c)), with a frame's orbits limited to 490 for 60 frames a second. The race goes as shapes: wide, filling the scope's 10 x 8 cm, or round if the clock is set to the tube (its answer to the search says so; an older firmware gets the round ones). The menus go as a picture in lines, 30 a second. The sound goes as writes to the SID, a packet a frame with those of the last three again, and plays in step with the picture; the Mac is silent then. With an older firmware the sound stays on the Mac. The keys are the Mac's: the clock's gamepad sleeps during VIDEO.
+The sender is Doom's ([clock.c](../doom/clock.c)), with a frame's orbits limited to 490 for 60 frames a second. The race goes as shapes: wide, filling the scope's 10 x 8 cm, or round if the clock is set to the tube (its answer to the search says so; an older firmware gets the round ones). The menus go as a picture in lines, 30 a second. The sound goes as writes to the SID, a packet a frame with those of the last three again, and plays in step with the picture; the Mac is silent then. With an older firmware the sound stays on the Mac. The clock's gamepad is off during VIDEO; it can be connected to the Mac instead (above).
 
 **Measured** on the clock (2026-12-23, about 11 s each, standing at the start): all 60 frames a second arrive and are shown. `SMK_DELAY` is how long after the fastest packet a frame is shown: with 40 ms (the default) 3 of 660 frames were skipped, all in one second, with 25 ms 14, with 15 ms 28. The game itself takes a frame or two from a key to the kart's heading, and six to its own picture turning. With the sound (a 15 s race): 903 frames shown, one skipped, no write lost, 17 of 5900 late, together with that frame. The menus (21 s) need five times the data: 30 pictures a second, no write lost, but in 3 of the seconds the Wi-Fi held packets back by up to 60 ms more than the delay, and 165 of about 8600 writes were late. `SMK_STATS=1` prints the clock's statistics, `SMK_SECONDS=12` ends after so long.
 

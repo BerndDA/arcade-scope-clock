@@ -5,7 +5,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), { exec
 const { build, SNES, ROM } = require('./build');
 const SIM = path.join(__dirname, '..', '..'), SCOPE = path.join(SIM, '..', 'firmware', 'common', 'scope'), PORT = +process.env.PORT || 8766;
 const sdl = c => execFileSync('sdl2-config', [c]).toString().trim().split(/\s+/);
-const exe = build('smk_play', ['smk_play.c', 'smklines.c', 'smkdrivers.c', 'smksid.c', '../doom/clock.c'], ['-DCLOCK_ORBITS=490', '-I', path.join(__dirname, '..', 'doom'), '-I', SCOPE, path.join(SCOPE, 'dlist.c'), ...sdl('--cflags'), ...sdl('--libs')]);
+const exe = build('smk_play', ['smk_play.c', 'smklines.c', 'smkdrivers.c', 'smksid.c', 'smkpad.c', '../doom/clock.c'], ['-DCLOCK_ORBITS=490', '-I', path.join(__dirname, '..', 'doom'), '-I', SCOPE, path.join(SCOPE, 'dlist.c'), ...sdl('--cflags'), ...sdl('--libs')]);
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const pages = new Set();
 const server = http.createServer((q, r) => {
@@ -24,7 +24,7 @@ const server = http.createServer((q, r) => {
 server.on('error', e => { console.error(e.message); process.exit(1); });
 server.listen(PORT, '127.0.0.1', () => {
   const page = `http://localhost:${PORT}/pico.html?live`;
-  console.log(`${page}\nThe window: arrows steer, X accelerates, Y brakes, Space or A hops and drifts, C the item, Enter start, Esc quits`);
+  console.log(`${page}\nThe window: arrows steer, X accelerates, Y brakes, Space or A hops and drifts, C the item, Enter start, Esc quits\nThe clock's gamepad (Bluetooth): A accelerates, B hops and drifts, up the item, down brakes`);
   if (!process.argv.includes('--no-open') && !process.env.SMK_CLOCK) spawn('open', ['-a', 'Google Chrome', page]);
   const game = spawn(exe, [ROM, path.join(SNES, 'kart.srm'), ...(process.argv.includes('--menus') ? ['--menus'] : [])], { stdio: ['ignore', 'pipe', 'inherit'] });
   game.stdout.on('data', b => { for (const p of pages) if (p.writableLength < 1 << 18) p.write(b); });   // a page that sleeps gets less
