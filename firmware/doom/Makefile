@@ -48,7 +48,7 @@ flash: wad
 
 restore:
 	@[ -f $(BACKUP) ] || { echo "no $(BACKUP)"; exit 1; }
-	$(PICO) picotool load $(BACKUP) -t bin -o 0x10000000 -v -F && picotool reboot
+	$(PICO) picotool load $(BACKUP) -t bin -o 0x10000000 -u -v -F && picotool reboot
 
 viewer:
 	$(MAKE) -C ../controller viewer

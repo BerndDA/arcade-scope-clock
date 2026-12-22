@@ -67,7 +67,7 @@ build:
 	@$(MAKE) --no-print-directory size BIN=build/scope_clock.bin
 
 flash: build
-	. ./env.sh && picotool load -x build/scope_clock.uf2 -f
+	. ./env.sh && picotool load -u -v -x build/scope_clock.uf2 -f
 
 # A bare Pico 2 W with a SIDKick pico on its pins, no 595s (src/sound/sid_bus.c): its own build folder
 sidkick:
