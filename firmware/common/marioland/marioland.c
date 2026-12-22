@@ -384,23 +384,52 @@ static void limb(float x1, float y1, float x2, float y2) { stroke(hx + x1 * hf *
 static void bow(float x, float y, float rx, float ry, uint8_t mask) { arc(hx + x * hf * hs, hy + y * hs, rx * hs, ry * hs, mask); }
 
 enum { STANDS, WALKS, WALKS_2, WALKS_3, JUMPS, TURNS, DUCKS, DIES };
+enum { POCKET, DUMPLING, CLOUD_COURIER, LAMP_TINKER };
+#ifndef MARIOLAND_STYLE
+#define MARIOLAND_STYLE CLOUD_COURIER
+#endif
+_Static_assert(MARIOLAND_STYLE >= POCKET && MARIOLAND_STYLE <= LAMP_TINKER, "unknown plumber style");
 
 /* A plumber of our own, about 13 pixels high: few strokes, as he is only 6 mm on the tube. Up is negative */
 static void hero(int pose)
 {
 	const float low = pose == DUCKS ? 3.6f : 0.0f;
 
-	bow(0.0f, -8.6f + low, 4.2f, 4.0f, TOP);                      /* the cap */
-	if (pose == DIES) limb(-4.2f, -8.6f, 4.2f, -8.6f);
-	else {
-		limb(-4.2f, -8.6f + low, 6.4f, -8.6f + low);              /* with its peak */
-		bow(5.0f, -6.7f + low, 1.3f, 1.2f, 0xFF);                 /* the nose */
-		limb(1.8f, -7.8f + low, 1.8f, -6.6f + low);               /* the eye */
+	if (MARIOLAND_STYLE == DUMPLING) {                              /* a cap in three puffs */
+		bow(-4.1f, -9.0f + low, 1.7f, 2.6f, TOP);
+		bow(-1.3f, -11.0f + low, 2.4f, 2.7f, TOP);
+		bow(1.5f, -9.5f + low, 2.7f, 3.0f, TOP);
+	} else if (MARIOLAND_STYLE == CLOUD_COURIER) {
+		bow(-1.0f, -9.0f + low, 4.8f, 3.2f, TOP);
+		limb(-5.8f, -9.0f + low, 5.5f, -10.3f + low);
+		bow(-3.1f, -8.6f + low, 1.2f, 2.0f, BOTTOM);              /* ear flap */
+	} else {
+		bow(-1.0f, -9.0f + low, 4.8f, 3.9f, TOP);
+		if (MARIOLAND_STYLE == LAMP_TINKER) {
+			limb(-5.2f, -10.0f + low, 1.6f, -10.7f + low);
+			bow(3.0f, -11.0f + low, 1.5f, 1.5f, 0xFF);
+		}
 	}
-	bow(0.2f, -8.6f + low, 3.9f, 4.0f, BOTTOM);                   /* the chin */
+	limb(-5.8f, -9.0f + low, -3.8f, -8.1f + low);
+	if (pose != DIES) {
+		if (MARIOLAND_STYLE == CLOUD_COURIER) limb(5.5f, -10.3f + low, 3.5f, -9.0f + low);
+		else limb(1.2f, -9.1f + low, 5.5f, -8.8f + low);
+		bow(4.6f, -6.9f + low, 1.5f, 1.3f, 0xFF);
+		limb(1.3f, -8.0f + low, 1.3f, -6.7f + low);
+		if (MARIOLAND_STYLE == DUMPLING || MARIOLAND_STYLE == LAMP_TINKER)
+			bow(3.1f, -5.9f + low, MARIOLAND_STYLE == DUMPLING ? 1.3f : 2.0f, 1.0f, BOTTOM);
+	}
+	else limb(3.8f, -9.0f + low, 4.2f, -8.2f + low);
+	bow(0.2f, -8.2f + low, 4.0f, 3.7f, BOTTOM);                   /* the cheek */
+	if (MARIOLAND_STYLE == CLOUD_COURIER) {
+		const float tip = (pose == JUMPS || pose == WALKS) ? -8.0f : -6.3f;
+		limb(-2.6f, -5.2f + low, -7.0f, tip + low);
+		limb(-7.0f, tip + low, -5.4f, -4.8f + low);
+		limb(-5.4f, -4.8f + low, -3.0f, -4.3f + low);
+	}
 	if (pose == DUCKS) {
-		bow(0.0f, 0.0f, 4.6f, 1.6f, TOP);
-		limb(-4.6f, 0.0f, 5.0f, 0.0f);
+		bow(-2.6f, -1.0f, 2.0f, 1.0f, 0xFF);
+		bow(2.7f, -1.0f, 2.1f, 1.0f, 0xFF);
 		return;
 	}
 	if (pose == DIES) {
@@ -410,11 +439,20 @@ static void hero(int pose)
 	}
 	limb(-2.0f, -4.6f, -2.6f, -2.4f);                             /* the body */
 	limb(2.0f, -4.6f, 2.4f, -2.4f);
+	if (MARIOLAND_STYLE == CLOUD_COURIER) {
+		const float bag = pose == JUMPS ? -4.3f : -3.3f;
+		limb(1.6f, -4.7f, -3.0f, bag + 0.5f);
+		bow(-4.2f, bag, 1.8f, 1.3f, 0xFF);
+	} else if (MARIOLAND_STYLE == LAMP_TINKER) {
+		bow(-3.6f, -4.2f, 1.5f, 2.1f, 0xFF);
+	} else if (MARIOLAND_STYLE == DUMPLING) {
+		bow(0.1f, -3.8f, 2.2f, 1.2f, BOTTOM);                     /* the bib */
+	}
 	switch (pose) {
 	case JUMPS:
 		limb(2.2f, -4.2f, 6.0f, -10.6f);                          /* a fist up */
-		limb(2.4f, -2.4f, 5.4f, -2.6f); limb(5.4f, -2.6f, 6.2f, -0.6f);
-		limb(-2.6f, -2.4f, -5.6f, -0.6f); limb(-5.6f, -0.6f, -6.4f, -2.4f);
+		limb(2.4f, -2.4f, 4.4f, -2.1f); bow(5.7f, -1.4f, 1.9f, 1.1f, 0xFF);
+		limb(-2.6f, -2.4f, -4.2f, -1.3f); bow(-5.4f, -2.4f, 1.6f, 1.4f, 0xFF);
 		break;
 	case TURNS:
 		limb(-2.2f, -4.2f, -5.4f, -5.2f);
@@ -426,8 +464,11 @@ static void hero(int pose)
 		const float a = front[pose], b = back[pose], up = lift[pose];
 
 		limb(2.2f, -4.2f, 4.0f + (b + 2.0f) * -0.3f, -2.4f);      /* the arm against the legs */
-		limb(2.4f, -2.4f, a, 0.0f); limb(a, 0.0f, a + 2.2f, 0.0f);
-		if (pose != WALKS_2) { limb(-2.6f, -2.4f, b, -up); limb(b, -up, b + (up > 1.0f ? -1.0f : 2.0f), up > 1.0f ? -up - 1.8f : -up); }
+		limb(2.4f, -2.4f, a, -1.8f); bow(a + 0.8f, -1.0f, 2.1f, 1.0f, 0xFF);
+		if (pose != WALKS_2) {
+			limb(-2.6f, -2.4f, b, -1.8f - up);
+			bow(b + (up ? -0.6f : 0.4f), -1.0f - up, up ? 1.5f : 1.9f, up ? 1.4f : 1.0f, 0xFF);
+		}
 	}
 	}
 }
