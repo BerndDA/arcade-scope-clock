@@ -95,10 +95,10 @@ static void strokes(bool race)
 	const struct smk_camera *c = &d->camera[(d->cameras - 1) % SMK_CAMERAS];   /* the lower half's, player 1's in a one-player game */
 	struct smk_view v;
 	smk_look(&v, c->in);
-	struct smk_kart k[8];
-	smk_karts(k, ram, c->in);
+	struct smk_kart k[SMK_KARTS];
+	const int nk = smk_karts(k, ram, c->in);
 	static struct smk_shape s[SMK_SHAPES];
-	const int n = smk_draw(&track, &v, k, 8, true, s, SMK_SHAPES);
+	const int n = smk_draw(&track, &v, k, nk, true, s, SMK_SHAPES);
 	for (int i = 0; i < n; i++) {
 		dl.bright = s[i].part != SMK_BACK ? 3.0f : s[i].kind == SMK_LINE ? 1.0f : 2.0f;   /* as the clock's VIDEO scene */
 		if (s[i].kind == SMK_LINE) scope_line(&dl, s[i].v[0], s[i].v[1], s[i].v[2], s[i].v[3]);

@@ -27,11 +27,11 @@ int main(int argc, char **argv)
 	fclose(f);
 	for (int k = 0; k < 7; k++) cam[k] = (int16_t)atoi(argv[3 + k]);
 	const bool ok = smk_trace(&t, ram + 0x10000, ram + 0xB00, vram, color);
-	struct smk_kart k[8];
-	smk_karts(k, ram, cam);
+	struct smk_kart k[SMK_KARTS];
+	const int nk = smk_karts(k, ram, cam);
 	struct smk_view v;
 	smk_look(&v, cam);
-	int32_t n = smk_draw(&t, &v, k, 8, atoi(argv[2]) != 0, s, SMK_SHAPES);
+	int32_t n = smk_draw(&t, &v, k, nk, atoi(argv[2]) != 0, s, SMK_SHAPES);
 	fprintf(stderr, "track: %d lines, %d points%s; ", t.n, t.verts, ok ? "" : ", too much");
 	fwrite(&n, 4, 1, stdout);
 	fwrite(s, sizeof *s, (size_t)n, stdout);

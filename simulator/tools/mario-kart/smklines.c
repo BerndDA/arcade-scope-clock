@@ -338,7 +338,7 @@ void smk_look(struct smk_view *v, const int16_t in[7])
 	v->les = (float)in[4];
 }
 
-void smk_karts(struct smk_kart k[8], const uint8_t *ram, const int16_t in[7])
+int smk_karts(struct smk_kart k[SMK_KARTS], const uint8_t *ram, const int16_t in[7])
 {
 	int hero = 0;
 	float best = 0.0f;
@@ -351,6 +351,14 @@ void smk_karts(struct smk_kart k[8], const uint8_t *ram, const int16_t in[7])
 		if (!i || q < best) { best = q; hero = i; }
 	}
 	k[hero].hero = true;
+	/* The track's objects: four of 128 bytes, laid out as the karts, the game puts the next ones in as the player
+	 * comes round. 04: what it is, the address of its code */
+	int n = 8;
+	for (int i = 0; i < 4; i++) {
+		const uint8_t *p = ram + 0x1800 + 0x80 * i;
+		if (p[4] == 0xE7 && p[5] == 0xE4) k[n++] = (struct smk_kart){(float)(p[0x18] | p[0x19] << 8), (float)(p[0x1C] | p[0x1D] << 8), 0.0f, 0.0f, SMK_PIPE, false};
+	}
+	return n;
 }
 
 static struct smk_shape *out;
@@ -358,7 +366,7 @@ static int n_out, max_out;
 static float SX, X_MAX, Y_LOW, Y_HIGH, Y0;   /* picture units per screen pixel, the picture's edges, the look-at's height */
 
 /* What the karts drawn so far hide: boxes on the screen */
-#define BOXES 16
+#define BOXES 24
 static struct { float x0, x1, y0, y1; } box[BOXES];
 static int n_box;
 
@@ -423,6 +431,42 @@ static void seg3(const struct smk_view *w, struct cam a, struct cam b, int part)
 	}
 	const float ka = w->les * SX / a.d, kb = w->les * SX / b.d;
 	line(ka * a.h, Y0 - ka * a.v, kb * b.h, Y0 - kb * b.v, part);
+}
+
+/* A circle lying flat at height z, or an arc of it */
+static void flat(const struct smk_view *w, float x, float y, float z, float r, uint8_t mask, int part)
+{
+	const float fx = w->hy, fy = -w->hx;   /* ahead, on the ground */
+	const struct cam m = to_cam(w, x, y, z), p = to_cam(w, x + r * fx, y + r * fy, z), q = to_cam(w, x - r * fx, y - r * fy, z);
+	const float k = w->les * SX;
+	if (q.d < NEAR) return;
+	const float top = -p.v / p.d, low = -q.v / q.d;
+	ellipse(k * m.h / m.d, Y0 + k * 0.5f * (top + low), 4.0f * k * r / m.d, fmaxf(k * 0.5f * (top - low), 0.003f), mask, part);
+}
+
+/* A pipe standing on the road, its rim wider: 6 map pixels across, 8.5 high */
+static void pipe(const struct smk_view *w, const struct smk_kart *k)
+{
+	static const float r = 2.6f, rim = 3.1f, h = 8.5f, low = 5.6f;
+	const struct cam foot = to_cam(w, k->x, k->y, 0.0f), under = to_cam(w, k->x, k->y, low), top = to_cam(w, k->x, k->y, h);
+	if (foot.d < NEAR || under.d < NEAR || top.d < NEAR) return;
+	const float s = w->les * SX, a = s / foot.d, b = s / under.d, c = s / top.d;
+	const float y0 = Y0 - a * foot.v, y1 = Y0 - b * under.v, y2 = Y0 - c * top.v;
+	const bool near = 34.0f * w->les / foot.d > 6.0f;   /* its height in the game's pixels */
+	for (int i = -1; i <= 1; i += 2) {
+		const float e = 4.0f * (float)i;
+		line(a * (foot.h + e * r), y0, b * (under.h + e * r), y1, SMK_FIELD);
+		if (near) line(b * (under.h + e * rim), y1, c * (top.h + e * rim), y2, SMK_FIELD);
+	}
+	flat(w, k->x, k->y, h, rim, 0xFF, SMK_FIELD);
+	if (near) {
+		flat(w, k->x, k->y, low, rim, 0xF0, SMK_FIELD);
+		flat(w, k->x, k->y, 0.0f, r, 0xF0, SMK_FIELD);
+	}
+	if (n_box < BOXES) {
+		box[n_box].x0 = b * (under.h - 4.0f * rim); box[n_box].x1 = b * (under.h + 4.0f * rim);
+		box[n_box].y0 = y0; box[n_box++].y1 = y2;
+	}
 }
 
 /* A kart: a solid with flat sides, wide and high at the back, map pixels: x right, y forward, z up */
@@ -525,11 +569,14 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 	SX = 1.3f / 128.0f;                       /* the game's 256 pixels over the whole width */
 	Y0 = wide ? -0.45f : -0.4f;
 	n_box = 0;
-	/* The karts from the nearest on: each hides what comes after it. Those behind the player are left out, as in the
-	 * game: they would cover it */
+	/* The karts and pipes from the nearest on: each hides what comes after it. What stands more than 14 of the
+	 * game's pixels below the player is left out: it would cover the player; in the game the picture's edge cuts it */
 	unsigned left = (1u << n) - 1;
 	for (int h = 0; h < n; h++) for (int k = 0; karts[h].hero && k < n; k++)
-		if (to_cam(w, karts[k].x, karts[k].y, 0.0f).d < to_cam(w, karts[h].x, karts[h].y, 0.0f).d - 4.0f * 5.0f) left &= ~(1u << k);
+		{
+			const struct cam a = to_cam(w, karts[k].x, karts[k].y, 0.0f), b = to_cam(w, karts[h].x, karts[h].y, 0.0f);
+			if (a.d < NEAR || w->les * (a.v / a.d - b.v / b.d) > 14.0f) left &= ~(1u << k);
+		}
 	while (left) {
 		int near = -1;
 		float d = 0.0f;
@@ -538,10 +585,10 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 			if (left >> k & 1 && (near < 0 || e < d)) { near = k; d = e; }
 		}
 		left &= ~(1u << near);
-		kart(w, &karts[near]);
+		if (karts[near].driver == SMK_PIPE) pipe(w, &karts[near]);
+		else kart(w, &karts[near]);
 	}
 
-	const float fx = w->hy, fy = -w->hx;   /* ahead, on the ground */
 	/* The road first: if there is too much, walls and marks are left out */
 	for (int kind = SMK_ROAD; kind <= SMK_PAINT; kind++) for (int i = 0; i < t->n; i++) {
 		if (t->line[i].kind != kind) continue;
@@ -549,11 +596,7 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 		struct cam a = to_cam(w, x[0], y[0], 0.0f);
 		int part = kind <= SMK_GLYPH ? SMK_FIELD : SMK_BACK;
 		if (kind == SMK_COIN) {   /* flat on the road */
-			const float r = 3.0f, u = 4.0f * w->les * SX / a.d;
-			const struct cam p = to_cam(w, x[0] + r * fx, y[0] + r * fy, 0.0f), q = to_cam(w, x[0] - r * fx, y[0] - r * fy, 0.0f);
-			if (q.d < NEAR || u * r < 0.005f) continue;
-			const float top = -p.v / p.d, low = -q.v / q.d;
-			ellipse(u * 0.25f * a.h, Y0 + w->les * SX * 0.5f * (top + low), u * r, fmaxf(w->les * SX * 0.5f * (top - low), 0.003f), 0xFF, SMK_FIELD);
+			if (a.d >= NEAR && 12.0f * w->les * SX / a.d >= 0.005f) flat(w, x[0], y[0], 0.0f, 3.0f, 0xFF, SMK_FIELD);
 			continue;
 		}
 		if (kind == SMK_PANEL || kind == SMK_GLYPH) {   /* the frame from far away, the sign only near */
@@ -583,6 +626,7 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 		for (int j = 1; j < t->line[i].n; j++) line(mx + ms * x[j - 1], my - ms * y[j - 1], mx + ms * x[j], my - ms * y[j], SMK_BACK);
 	}
 	for (int k = 0; k < n && n_out < max_out; k++) {
+		if (karts[k].driver == SMK_PIPE) continue;
 		const float r = karts[k].hero ? 0.022f : 0.01f;
 		out[n_out++] = (struct smk_shape){SMK_ELLIPSE, 0xFF, karts[k].hero ? SMK_HERO : SMK_OTHERS, {mx + ms * karts[k].x, my - ms * karts[k].y, r, r}};
 	}

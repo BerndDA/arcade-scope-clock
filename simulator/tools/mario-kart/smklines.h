@@ -35,9 +35,12 @@ bool smk_trace(struct smk_track *t, const uint8_t *map, const uint8_t *surface, 
 struct smk_view { float ex, ey, ez, nx, ny, nz, hx, hy, vx, vy, vz, les; };
 void smk_look(struct smk_view *v, const int16_t in[7]);
 
-struct smk_kart { float x, y, z, turn; uint8_t driver; bool hero; };   /* turn: radians clockwise from north; driver: smkdrivers.h */
-/* The eight karts from the game's RAM ($7E0000 on); the hero: the one the camera looks at */
-void smk_karts(struct smk_kart k[8], const uint8_t *ram, const int16_t in[7]);
+struct smk_kart { float x, y, z, turn; uint8_t driver; bool hero; };   /* turn: radians clockwise from north; driver: smkdrivers.h, or a pipe */
+#define SMK_PIPE 0x80
+#define SMK_KARTS 12
+/* The eight karts from the game's RAM ($7E0000 on) and the pipes near the player, returns how many; the hero: the
+ * kart the camera looks at */
+int smk_karts(struct smk_kart k[SMK_KARTS], const uint8_t *ram, const int16_t in[7]);
 /* wide: for a scope's 10 x 8 cm (+-1.3 x +-1.04) instead of the round screen */
 int smk_draw(const struct smk_track *t, const struct smk_view *v, const struct smk_kart *karts, int n, bool wide,
              struct smk_shape *out, int max);
