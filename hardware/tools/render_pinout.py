@@ -24,7 +24,7 @@ PICO_GP = {1: 0, 2: 1, 4: 2, 5: 3, 6: 4, 7: 5, 9: 6, 10: 7, 11: 8, 12: 9, 14: 10
            17: 13, 19: 14, 20: 15, 21: 16, 22: 17, 24: 18, 25: 19, 26: 20, 27: 21, 29: 22, 31: 26,
            32: 27, 34: 28}
 GREY, RED, BLUE, PAD = "#8a8a8a", "#d0021b", "#1f6fd1", "#e8b04a"
-SUPPLIES = ("VSYS", "VBUS", "VCC", "VDD", "VIN", "VFUSE")
+SUPPLIES = ("VSYS", "VBUS", "VCC", "VDD", "VIN", "VFUSE", "VPD", "VIN15", "VI2C")
 
 
 def esc(s):

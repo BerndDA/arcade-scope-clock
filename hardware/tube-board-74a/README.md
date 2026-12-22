@@ -52,6 +52,34 @@ Assumed, not measured: how L1 saturates, the diodes' recovery (from the data she
 
 **To measure at the first power-on,** before the tube is connected: HT steady at ~252 V with the deflection running; the voltage across R6–R8 (÷ 0.73 Ω is L1's current) a straight ramp, its spike at turn-on gone at U3 pin 3; N3 about −750 V and H750 about +750 V, also with the deflection's load off; Q2 and L1 only warm.
 
+## Connections
+
+As pictures, seen from the top of the board, drawn from the board file with [render_pinout.py](../tools/render_pinout.py): [J2](tube-board-74a-J2.png), [J3](tube-board-74a-J3.png), [J4](tube-board-74a-J4.png), [J5](tube-board-74a-J5.png), [J6](tube-board-74a-J6.png) and [J7](tube-board-74a-J7.png). J1 is the USB-C socket (15 V from a PD charger).
+
+**J3, J4 and J6 carry lethal voltages** (to ground, below). Socket pins are the DG7-74A's Duodecal pins: verify them on the socket.
+
+| Connector | Pin | Net | Goes to |
+| --- | --- | --- | --- |
+| **J2** 2×5 box header | 1, 3, 5, 7 | X_IN, Y_IN, BLANK_IN, SYNC_IN | Circle generator J6, pin 1 to pin 1 |
+| | 2, 4, 6, 8, 9 | GND | |
+| | 10 | – | Not connected |
+| **J3** JST VH, about −490 V | 1 | G1_OUT | g1, socket pin 2 |
+| | 2 | K | k, socket pin 3 |
+| | 3 | HTR | Heater, socket pin 1 (6.1 V above K) |
+| | 4 | K | Heater return, socket pin 12 |
+| | 5 | G3_OUT | g3 (focus), socket pin 4 |
+| **J4** JST XH, about +75 to +175 V | 1 | PLATE_Y1 | D3, socket pin 9 |
+| | 2 | PLATE_Y2 | D4, socket pin 10 |
+| | 3 | ANODE | a1, socket pin 8 |
+| | 4 | PLATE_X1 | D1, socket pin 7 |
+| | 5 | PLATE_X2 | D2, socket pin 6 |
+| **J5** 1×2 pin header | 1 | VPD | 15 V, to the power switch or a jumper |
+| | 2 | VIN15 | 15 V back from it |
+| **J6** solder pad, about +630 V | 1 | A2 | a2, the side contact on the bulb |
+| **J7** 1×4 pin header | 1, 2, 3, 4 | GND, VI2C, SDA, SCL | Controller J3, pin 1 to pin 1 |
+
+Swap D1 and D2, or D3 and D4, to mirror that axis. Leave socket pins 5 and 11 free.
+
 ## Layout
 
 [tools/placement.py](tools/placement.py) takes over the first board's tracks as fixed wiring (`reuse_routing`), so its checked high-voltage layout stays, and Freerouting only routes the boost. So keep the first board's folder: this one is generated from it. The unicorn on the silkscreen is [tools/unicorn.py](tools/unicorn.py).
