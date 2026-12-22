@@ -11,7 +11,7 @@ The clock itself runs on a Raspberry Pi Pico 2 W (RP2350, Pico SDK, C). Beside i
   - [common/sound/](common/sound/README.md): the clock's sound driver: game effects, chimes and BEAM RUNNER's theme as SID writes.
   - [common/scope/](common/scope/README.md): the picture: display list (orbits and their DAC codes), font, clock faces, test pattern, Sound scene and the games.
   - [common/giana/](common/giana/README.md), [common/bubble/](common/bubble/README.md): GIANA SISTERS and BUBBLE BOBBLE from your own disk images.
-  - [common/gameboy/](common/gameboy/README.md): a Game Boy without sound (Peanut-GB) and its screen as lines, for the clock's GAME BOY.
+  - [common/gameboy/](common/gameboy/README.md): a Game Boy (Peanut-GB), its screen as lines and its sound on the SID, for the clock's GAME BOY.
   - [common/marioland/](common/marioland/README.md): Super Mario Land drawn as strokes there, from the running game's tiles and sprites.
   - [common/store/](common/store/README.md): the clock's files in the flash (tunes, ROMs, games, comics), loaded over USB.
   - [common/vice/](common/vice/): VICE's SID writes over USB, played at their time.

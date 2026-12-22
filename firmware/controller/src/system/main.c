@@ -110,7 +110,7 @@ static void set_scene(enum scene s, bool attract)
 		tunes_leave();
 		sound_resume();
 	}
-	if ((s == SCENE_TUNES || s == SCENE_RADIO || s == SCENE_GIANA || s == SCENE_BUBBLE || s == SCENE_VECTREX || s == SCENE_TRAILER) && s != scene) sidtest_stop();   /* they take the SID */
+	if ((s == SCENE_TUNES || s == SCENE_RADIO || s == SCENE_GIANA || s == SCENE_BUBBLE || s == SCENE_VECTREX || s == SCENE_GAMEBOY || s == SCENE_TRAILER) && s != scene) sidtest_stop();   /* they take the SID */
 	if (s == SCENE_TUNES && scene != SCENE_TUNES) {
 		digi_stop();   /* SID TUNES takes the SID */
 		sound_pause();

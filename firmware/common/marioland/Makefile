@@ -7,9 +7,9 @@ ROM ?=
 LEVEL ?= 0
 FRAMES ?= 500 900
 
-build-host/marioland_test: test/marioland_test.c marioland.c marioland.h ../gameboy/gameboy.c ../gameboy/gameboy.h ../scope/dlist.c ../scope/sprite.c ../scope/scope.h
+build-host/marioland_test: test/marioland_test.c marioland.c marioland.h ../gameboy/gameboy.c ../gameboy/gameboy.h ../gameboy/gb2sid.c ../gameboy/gb2sid.h ../scope/dlist.c ../scope/sprite.c ../scope/scope.h
 	@mkdir -p build-host
-	cc $(CFLAGS) -o $@ test/marioland_test.c marioland.c ../scope/dlist.c ../scope/sprite.c -lm
+	cc $(CFLAGS) -o $@ test/marioland_test.c marioland.c ../gameboy/gb2sid.c ../scope/dlist.c ../scope/sprite.c -lm
 
 check: build-host/marioland_test
 	build-host/marioland_test $(if $(ROM),"$(ROM)")

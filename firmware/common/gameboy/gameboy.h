@@ -1,5 +1,6 @@
 /*
- * A Game Boy (the grey one, DMG) without sound: Peanut-GB (peanut_gb/, MIT) behind a small interface, and its
+ * A Game Boy (the grey one, DMG): Peanut-GB (peanut_gb/, MIT) behind a small interface, its sound chip played on a
+ * SID (gb2sid.h), and its
  * screen as the bits of a VIDEO frame (the controller's vfill.h). Plain C, no platform code.
  */
 #pragma once
@@ -7,6 +8,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+
+#include "gb2sid.h"
 
 #define GAMEBOY_W 160
 #define GAMEBOY_H 144
@@ -26,6 +29,16 @@ void gameboy_rom_copy(const uint8_t *copy, uint32_t n);
 void gameboy_buttons(uint8_t pressed);   /* GAMEBOY_* */
 /* One frame; draw false: without its picture. False: the game ran into an opcode there is none for, over */
 bool gameboy_frame(bool draw);
+
+/* Its sound as SID writes, from now on (after gameboy_init: silent). at: gameboy_cycle()'s time. NULL: none. The
+ * frame's writes come while it runs; again: all of the SID's registers once more, after it was reset */
+void gameboy_sound(uint32_t sid_hz, gb2sid_emit emit);
+void gameboy_sound_again(void);
+const struct gb2sid *gameboy_sound_state(void);   /* for the statistics */
+uint32_t gameboy_cycle(void);            /* GB2SID_HZ a second; a frame is 70224 */
+/* Where the frame begins that gameboy_frame() runs next: none of its writes is before. (gameboy_cycle() may be some
+ * cycles on already: the last instruction went over the end) */
+uint32_t gameboy_frame_start(void);
 
 /* Its memory between two frames, for a scene that draws the game its own way (../marioland): the tiles and maps, the
  * sprites' list, the work RAM, $FF00 on. */

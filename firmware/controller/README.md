@@ -278,7 +278,7 @@ The ROMs are your own files and aren't in the repo. `make vectrex` puts the BIOS
 
 ## GAME BOY
 
-An ordinary Game Boy emulator, without sound: [Peanut-GB](../common/gameboy/README.md) runs the game, and its 160 × 144 screen with its four shades is drawn as lines, the way VIDEO draws a picture.
+An ordinary Game Boy emulator: [Peanut-GB](../common/gameboy/README.md) runs the game, its sound plays on the SID, and its 160 × 144 screen with its four shades is drawn as lines, the way VIDEO draws a picture.
 
 ```
 make gameboy                        # build/gameboy/*.gb; or CARTS="a.gb b.gb"
@@ -292,7 +292,9 @@ The ROMs are your own files and aren't in the repo. `make gameboy` puts exactly 
 
 **SUPER MARIO LAND is drawn as strokes** instead, like the clock's own games, from the game's tile map and sprites ([../common/marioland](../common/marioland/README.md)); the viewer and the card show it too. `@gameboy picture` shows its screen as the other games', `@gameboy strokes` draws it again (not stored).
 
-**How:** while it plays, the frames, the dither tables and the first 68 KB of the ROM are in the display lists' memory, and the Game Boy in the C64 emulator's 64 KB; behind the menu the lists have theirs back. Drawn as strokes, a game leaves the lists alone, and the ROM's start is in the rest of the 64 KB. The main loop runs a frame when it is due, 59.7 a second; when it falls behind, the game keeps its speed and up to two pictures in a row are left out. The clock's chimes go on.
+**How:** while it plays, the frames, the dither tables and the first 68 KB of the ROM are in the display lists' memory, and the Game Boy in the C64 emulator's 64 KB; behind the menu the lists have theirs back. Drawn as strokes, a game leaves the lists alone, and the ROM's start is in the rest of the 64 KB. The main loop runs a frame when it is due, 59.7 a second; when it falls behind, the game keeps its speed and up to two pictures in a row are left out.
+
+**The sound** is played on the SID from the Game Boy's sound registers ([gb2sid.c](../common/gameboy/gb2sid.c)): its two pulses and its wave channel have a voice each, and a drum borrows one for a moment. The writes go out 30 ms behind the emulator, each at its own time. Behind the menu the SID is quiet; the clock's chimes are off in this scene.
 
 **Measured** (2026-12-23, Super Mario Land in play), of the 16.7 ms there are: as a picture 7 to 10 ms a frame on average, 13 ms at most, up to 5 % of the pictures left out; as strokes 4 ms for the game and 4.5 ms for the drawing on average (12 ms at most, when a level starts and its tiles are new), none left out in play. It never fell behind. `s` on the console shows the numbers.
 

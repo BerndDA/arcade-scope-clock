@@ -11,7 +11,10 @@
 #include "marioland.h"
 #include "pico/stdlib.h"
 #include "settings.h"
+#include "sid_bus.h"
+#include "sound.h"
 #include "store.h"
+#include "viewer.h"
 #include "vfill.h"
 
 _Static_assert(GBR_STEPS == VF_STEPS && GAMEBOY_H <= VF_ORBIT_MAX, "the picture as a video frame");
@@ -20,8 +23,12 @@ _Static_assert(GBR_STEPS == VF_STEPS && GAMEBOY_H <= VF_ORBIT_MAX, "the picture 
 #define PHASE (-1.2f)                /* play.js's default: set on the HM 412 */
 #define KEY_HOLD_MS 150              /* a terminal sends no key-up (main.c) */
 
+#define LEAD_US 30000                /* the SID writes so far behind the emulator: a frame may take 13 ms and start late */
+#define LEAD_MIN 15000
+
 static int chosen;
 static bool loaded, on;              /* a cartridge runs; its picture is on */
+static bool sounds;                  /* it has the SID, the clock's own sounds are off */
 static bool strokes = true;          /* the games that can: drawn as strokes, in ordinary lists */
 static bool can, listed;             /* this one can; it is drawn so now */
 static uint8_t *spare;               /* the C64's memory behind the machine */
@@ -67,6 +74,46 @@ void gameboy_cart_step(int dir)
 	if (n) chosen = ((chosen + dir) % n + n) % n;
 }
 
+/* ---- the sound: the Game Boy's registers as SID writes (gb2sid.h), each at its cycle's time, LEAD_US behind */
+
+static uint64_t start_us;            /* when this frame's writes begin */
+static uint32_t frame_c0;            /* its first cycle */
+static uint32_t last_to;             /* the last write's time */
+
+static void sid_emit(void *ctx, uint32_t at, uint8_t reg, uint8_t val)
+{
+	(void)ctx;
+	uint32_t to = (uint32_t)start_us + (uint32_t)(int32_t)((float)(int32_t)(at - frame_c0) * (1e6f / (float)GB2SID_HZ));
+	if ((int32_t)(to - last_to) < 0) to = last_to;   /* never backwards: the queue wants them in order */
+	last_to = to;
+	sid_bus_queue(to, reg, val);
+	viewer_sid(to, reg, val, C64_OUT_CLOCK_HZ);
+}
+
+static void sid_hush(void)
+{
+	sid_bus_flush();
+	viewer_sid_reset();
+}
+
+/* On, or on again: as it was */
+static void sid_on(void)
+{
+	sid_bus_model(settings.sid_auto ? false : settings.sid8580);   /* (the menu may have changed it) */
+	start_us = time_us_64() + LEAD_US;
+	last_to = (uint32_t)start_us;
+	frame_c0 = gameboy_cycle();
+	gameboy_sound_again();
+}
+
+/* The next frame's writes: a frame after the last's, unless it fell behind */
+static void sid_frame(uint64_t t0)
+{
+	start_us += GAMEBOY_FRAME_US;
+	if (start_us < t0 + LEAD_MIN || start_us > t0 + 2 * LEAD_US) start_us = t0 + LEAD_US;
+	frame_c0 = gameboy_frame_start();
+}
+
 /* The emulator's: a line of the frame that is being drawn */
 static void line(const uint8_t *shades, int y)
 {
@@ -87,6 +134,7 @@ static void picture_on(void)
 	due = time_us_64();
 	on = true;
 	listed = can && strokes;
+	sid_on();
 	if (listed) {                        /* the lists stay; the ROM's start in what the C64's memory has left */
 		const uint32_t n = spare_size < rom_size ? (uint32_t)spare_size : rom_size;
 		memcpy(spare, rom, n);
@@ -114,6 +162,7 @@ static void picture_off(void)
 {
 	if (!on) return;
 	on = false;
+	sid_hush();
 	gameboy_rom_copy(NULL, 0);
 	if (!listed) beam_video_stop();
 }
@@ -136,6 +185,15 @@ void gameboy_enter(void)
 	why = gameboy_init(mem, 0x10000, rom, rom_size, line);
 	loaded = !why;
 	can = false;
+	if (loaded) {
+		sounds = true;
+		sound_pause();
+		sid_hush();
+		frame_c0 = gameboy_cycle();
+		start_us = time_us_64() + LEAD_US;
+		last_to = (uint32_t)start_us;
+		gameboy_sound(C64_OUT_CLOCK_HZ, sid_emit);
+	}
 	if (loaded && marioland_is(rom, rom_size)) {
 		const size_t at = (gameboy_used() + 7) & ~(size_t)7, need = (marioland_size() + 7) & ~(size_t)7;
 		if (at + need <= 0x10000) {
@@ -152,6 +210,11 @@ void gameboy_leave(void)
 {
 	picture_off();
 	loaded = false;
+	if (sounds) {
+		sid_hush();
+		sound_resume();
+		sounds = false;
+	}
 	c64_reset();
 }
 
@@ -226,6 +289,7 @@ bool gameboy_poll(void)
 	nlines = 0;
 	frame_no++;
 	if (can) marioland_before();
+	sid_frame(t0);
 	if (!gameboy_frame(drawing != NULL)) {
 		picture_off();
 		loaded = false;
@@ -296,12 +360,18 @@ void gameboy_set_phase(float deg)
 
 const char *gameboy_stats(void)
 {
-	static char s[180];
+	static char s[320];
 	int n = snprintf(s, sizeof s, "a frame takes %lu us, at most %lu, of 16743; %lu of %lu drawn, %lu times fell behind",
 	         (unsigned long)(took.n ? took.sum / took.n : 0), (unsigned long)took.max, (unsigned long)took.drawn,
 	         (unsigned long)took.n, (unsigned long)took.slips);
 	if (listed && took.drawn && n < (int)sizeof s)
 		snprintf(s + n, sizeof s - (size_t)n, "; its strokes %lu us, at most %lu", (unsigned long)(took.list_sum / took.drawn), (unsigned long)took.list_max);
+	const int m = (int)strlen(s);
+	struct sid_bus_stats sb;
+	sid_bus_get_stats(&sb, true);
+	const struct gb2sid *g = gameboy_sound_state();
+	snprintf(s + m, sizeof s - (size_t)m, "; SID: %lu writes, latest %lu us late, %lu dropped; %lu drums, %lu in a voice that sounded", (unsigned long)sb.writes,
+	         (unsigned long)sb.late_max, (unsigned long)sb.dropped, (unsigned long)g->drums, (unsigned long)g->borrowed);
 	memset(&took, 0, sizeof took);
 	return s;
 }

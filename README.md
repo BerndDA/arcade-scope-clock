@@ -38,7 +38,7 @@ The 3D model [hardware/arcade-scope-clock.glb](hardware/arcade-scope-clock.glb) 
 | [firmware/common/giana/](firmware/common/giana/) | GIANA SISTERS: the C64 game on the C64 emulator, from your own disk image to stage 1 and drawn as lines and circles; the controller and the simulator |
 | [firmware/common/bubble/](firmware/common/bubble/) | BUBBLE BOBBLE: level 1 of the C64 game the same way, with a picture of the clock's own |
 | [firmware/common/vectrex/](firmware/common/vectrex/) | VECTREX: a Vectrex (after Vectrex_EMU, its timings measured on a real one) with your own ROMs, its beam's lines on the clock; GPL-3.0 |
-| [firmware/common/gameboy/](firmware/common/gameboy/) | GAME BOY: an ordinary Game Boy emulator (Peanut-GB) without sound, with your own ROMs, its screen drawn as lines |
+| [firmware/common/gameboy/](firmware/common/gameboy/) | GAME BOY: an ordinary Game Boy emulator (Peanut-GB) with your own ROMs, its screen drawn as lines, its sound on the SID |
 | [firmware/common/marioland/](firmware/common/marioland/) | Super Mario Land in GAME BOY, drawn as strokes instead, from the running game's tiles and sprites |
 | [simulator/](simulator/) | Browser display simulator with the games and the SID emulation (above) |
 | [case/](case/) | Enclosure (OpenSCAD), laser exports and photo renders (Blender) |
