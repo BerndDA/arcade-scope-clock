@@ -79,7 +79,7 @@ uint16_t c64_pc(void);
  * takes from the CPU (characters, sprites), sprites touching each other ($D01E), a joystick in port 2.
  * No picture: c64_on_line() tells the caller when the beam starts a line, to look at the memory and the
  * registers as the VIC-II would. Not there: sprites touching the background ($D01F), the disk
- * and the KERNAL's routines (each returns at once) but GETIN.
+ * and the KERNAL's routines (each returns at once) but GETIN, unless c64_game_roms() has them.
  */
 struct c64_cia_state {
 	uint16_t timer[2], latch[2];
@@ -98,6 +98,12 @@ enum { C64_UP = 1, C64_DOWN = 2, C64_LEFT = 4, C64_RIGHT = 8, C64_FIRE = 16 };
 
 /* After c64_reset() and loading the RAM (with $00 and $01 as the CPU sees them): true if it is a state */
 bool c64_game_start(const struct c64_state *st);
+/*
+ * The C64's own ROMs, for a game that calls their routines (FROGGER, compiled BASIC): 16 KB, BASIC's then the
+ * KERNAL's, read where they are. After c64_reset(), which goes back to our stubs. The ROMs are Commodore's: not here.
+ */
+#define C64_ROMS_SIZE 0x4000
+void c64_game_roms(const uint8_t *basic_kernal);
 /* One frame's time with the joystick so; false if the CPU has stopped */
 bool c64_game_frame(uint8_t joystick);
 void c64_on_line(void (*fn)(int line));

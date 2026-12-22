@@ -15,6 +15,8 @@
 #   make giana D64=game.d64   The Great Giana Sisters from your own disk image to the flash, for
 #                 GIANA SISTERS. D64= only the first time, or for another image
 #   make bubble D64=game.d64  Bubble Bobble, level 1, the same way, for BUBBLE BOBBLE
+#   make frogger D64=game.d64  Frogger (1983), the same way, for FROGGER; it takes the C64's ROMs from our VICE
+#                 (make vice in ../vice; ROMS=dir for others)
 #   make vectrex  the Vectrex's BIOS and cartridges from build/vectrex/ (bios.bin, carts/*) to the flash, for
 #                 VECTREX (BIOS=..., CARTS="a.bin b.vec" for others)
 #   make gameboy  the Game Boy cartridges in build/gameboy/ (*.gb) to the flash, for GAME BOY (CARTS="a.gb b.gb" for others)
@@ -136,6 +138,17 @@ bubble-state:
 bubble: bubble-state
 	$(STORE) put $(BUBBLE)
 
+# FROGGER: the same (../common/frogger). It is compiled BASIC, so the C64's BASIC and KERNAL ROM go along: from our VICE
+FROGGER = ../../build/orbit-game/frogger.c64
+ROMS ?= ../vice/build-vice/data/C64
+frogger-state:
+	@[ -n "$(D64)" ] || [ -f $(FROGGER) ] || { echo 'the first time it needs your disk image: make frogger D64=../vice/d64/frogger.d64'; exit 1; }
+	@[ -z "$(D64)" ] || [ -f "$(ROMS)/kernal-901227-03.bin" ] || { echo "no C64 ROMs in $(ROMS): make vice in ../vice first, or ROMS=dir"; exit 1; }
+	@[ -z "$(D64)" ] || { $(MAKE) --no-print-directory -C ../common/frogger && mkdir -p $(dir $(FROGGER)) && ../common/frogger/build-host/frogger_state "$(D64)" "$(ROMS)/basic-901226-01.bin" "$(ROMS)/kernal-901227-03.bin" $(FROGGER); }
+
+frogger: frogger-state
+	$(STORE) put $(FROGGER)
+
 # VECTREX: the BIOS and the cartridges (your own files, not in the repo) exactly
 # these on the clock
 VXDIR = ../../build/vectrex
@@ -193,4 +206,4 @@ build-host/preview: test/preview.c src/scenes/menu.c src/scenes/menu.h src/outpu
 clean:
 	rm -rf build-host build build-sidkick
 
-.PHONY: ls put rm ard zdf play check build flash sidkick flash-sidkick size comics giana giana-state bubble bubble-state vectrex gameboy clip tunes random-tunes top-tunes monitor viewer preview clean
+.PHONY: ls put rm ard zdf play check build flash sidkick flash-sidkick size comics giana giana-state bubble bubble-state frogger frogger-state vectrex gameboy clip tunes random-tunes top-tunes monitor viewer preview clean

@@ -8,6 +8,7 @@
 #include <stdio.h>
 
 #include "bubble.h"
+#include "frogger.h"
 #include "gameboy_scene.h"
 #include "giana.h"
 #include "pad.h"
@@ -90,6 +91,12 @@ void card_scene(enum scene s, bool attract)
 		pad_card_line('T', "BUBBLE BOBBLE");
 		pad_card_line('X', bubble_there() ? "Level 1 of the C64 game. You are Fizz, a tiny dragon: catch the Jellies in bubbles, then burst them." : "No game in the flash: make bubble.");
 		pad_card_line('H', "LEFT / RIGHT: run   A or UP: jump   B: blow a bubble");
+		break;
+	case SCENE_FROGGER:
+		pad_card_line('K', "GAME");
+		pad_card_line('T', "FROGGER");
+		pad_card_line('X', frogger_there() ? "The C64 game, on the clock's own C64. Bring five frogs over the road and the river into the bays. Mind the crocodile." : "No game in the flash: make frogger.");
+		pad_card_line('H', "D-PAD: a press is a hop   A or B: up, too");
 		break;
 	case SCENE_VECTREX:
 		pad_card_line('K', "GAME");

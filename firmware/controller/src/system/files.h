@@ -2,7 +2,7 @@
  * The clock's files in the flash (../common/store): tunes, ROMs, games, comics, in one area below the settings.
  * They come from the Mac over USB while the clock runs (tools/store.py: make put, ls, rm, tunes, giana, ...).
  * The kinds, before the slash in a name: "tunes/", "gameboy/", "vectrex/" (cartridges), "bios/vectrex",
- * "games/giana" and "games/bubble" (a C64's state), "comics/comics" (a pack).
+ * "games/giana", "games/bubble" and "games/frogger" (a C64's state), "comics/comics" (a pack).
  */
 #pragma once
 

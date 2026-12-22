@@ -36,6 +36,7 @@ add_executable(scope_clock
     src/scenes/menu.c src/scenes/video.c
     src/scenes/giana.c ${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scopegame.c
     src/scenes/bubble.c ${COMMON}/bubble/bubble_game.c ${COMMON}/bubble/ember.c
+    src/scenes/frogger.c ${COMMON}/frogger/frogger_game.c
     src/scenes/vectrex_scene.c ${COMMON}/vectrex/vectrex.c ${COMMON}/vectrex/e6809.c ${COMMON}/vectrex/ay2sid.c
     src/system/files.c ${COMMON}/store/store.c ${COMMON}/store/store_link.c
     src/scenes/gameboy_scene.c ${COMMON}/gameboy/gameboy.c ${COMMON}/gameboy/gb2sid.c ${COMMON}/gameboy/gbraster.c ${COMMON}/marioland/marioland.c
@@ -54,7 +55,7 @@ message(STATUS "@digi's clip: ${CLIP}")
 pico_generate_pio_header(scope_clock ${CMAKE_CURRENT_LIST_DIR}/src/output/beam.pio)
 # src/: the output to the circle generator, the sound, the scenes, the system (main loop, settings,
 # Wi-Fi, the pad); each folder searched for headers, so an #include needs no folder
-target_include_directories(scope_clock PRIVATE src/output src/sound src/scenes src/system ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/bubble ${COMMON}/vectrex ${COMMON}/gameboy ${COMMON}/marioland ${COMMON}/store ${COMMON}/sound ${COMMON}/vice third_party/minimp3)
+target_include_directories(scope_clock PRIVATE src/output src/sound src/scenes src/system ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/bubble ${COMMON}/frogger ${COMMON}/vectrex ${COMMON}/gameboy ${COMMON}/marioland ${COMMON}/store ${COMMON}/sound ${COMMON}/vice third_party/minimp3)
 # minimp3 is compiled inside radio.c; its own code isn't written for -Wextra
 set_source_files_properties(src/sound/radio.c PROPERTIES COMPILE_OPTIONS "-O2")
 # The shared picture code is float only (the RP2350's FPU has no double)
@@ -73,7 +74,7 @@ pico_enable_stdio_usb(scope_clock 1)
 target_compile_definitions(scope_clock PRIVATE CFG_TUD_CDC_TX_BUFSIZE=16384 CFG_TUD_CDC_EP_BUFSIZE=4096
     USBD_PRODUCT="Arcade Scope Clock"   # VICE finds the port by this name
     CFG_TUD_CDC_RX_BUFSIZE=4096)   # the receive side arms a transfer only with room for a whole one
-# GIANA SISTERS, BUBBLE BOBBLE: the C64 emulator with the VIC-II's part of a game
+# GIANA SISTERS, BUBBLE BOBBLE, FROGGER: the C64 emulator with the VIC-II's part of a game
 target_compile_definitions(scope_clock PRIVATE C64_GAME)
 # The tube (DG7-74A, option C, unless make build TUBE=DG7-32; kept in the build folder until changed): its screen's edge and gain
 set(TUBE "DG7-74A" CACHE STRING "The tube: DG7-74A or DG7-32")

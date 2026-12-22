@@ -33,7 +33,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `t` `d` `a` | test pattern, digital clock (the start), analog clock |
 | `m` | the menu; in it the arrow keys (or `w` `s` `a` `d`) choose and change, enter or space picks, `q`, `m` or backspace close it |
 | `r` | burn-in drift off and on (stored) |
-| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS, TRAILER, BUBBLE BOBBLE, VECTREX |
+| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS, TRAILER, BUBBLE BOBBLE, VECTREX, GAME BOY, FROGGER |
 | `v` | VIDEO: TV or a video from the Mac over Wi-Fi ([below](#video)) |
 | arrow keys left/right, space or up | play without the pad (each key holds for 150 ms; the terminal's auto-repeat keeps it held) |
 | `k` | self-check of the output, see below |
@@ -57,7 +57,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@tilt` | tilted ellipses, an atom ([below](#tilted-ellipses)): left/right WAIT off/on for the cosine filter, up/down turning or standing; again: the test pattern |
 | `@strokes` | lines lit only near their middle, against OFF and THIN ([below](#strokes-lit-only-where-the-beam-is-fastest)): left/right the window, up/down WINDOW's brightness; again: the test pattern |
 | `?` | help |
-| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS if it is loaded, TRAILER, BUBBLE BOBBLE, VECTREX if they are loaded) |
+| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS if it is loaded, TRAILER, BUBBLE BOBBLE, VECTREX, FROGGER if they are loaded) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
 | Pad **Menu** or **Select** | the menu, see below |
 
@@ -104,6 +104,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [menu.c](src/scenes/menu.c), [menu.h](src/scenes/menu.h) | The menu's lines and what they do; the scenes (drawn by `scope_menu_draw` in [../common/scope](../common/scope/README.md)) |
 | [giana.c](src/scenes/giana.c), [giana.h](src/scenes/giana.h) | GIANA SISTERS: the C64 game on the shared emulator, from the flash (`make giana`) |
 | [bubble.c](src/scenes/bubble.c), [bubble.h](src/scenes/bubble.h) | BUBBLE BOBBLE, level 1: the same (`make bubble`) |
+| [frogger.c](src/scenes/frogger.c), [frogger.h](src/scenes/frogger.h) | FROGGER: the same (`make frogger`) |
 | [vectrex_scene.c](src/scenes/vectrex_scene.c), [vectrex_scene.h](src/scenes/vectrex_scene.h) | VECTREX: the shared Vectrex ([../common/vectrex](../common/vectrex/README.md)) with the ROMs from the flash (`make vectrex`), its analog side on core 1, its lines and its sound |
 | [gameboy_scene.c](src/scenes/gameboy_scene.c), [gameboy_scene.h](src/scenes/gameboy_scene.h) | GAME BOY: the shared Game Boy ([../common/gameboy](../common/gameboy/README.md)) with the ROMs from the flash (`make gameboy`), its screen as lines (vfill.c), or Super Mario Land as strokes ([../common/marioland](../common/marioland/README.md)) |
 | [video.c](src/scenes/video.c), [video.h](src/scenes/video.h) | VIDEO: the frames over Wi-Fi (the packet format), their buffer, start and end |
@@ -182,7 +183,7 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | DIGITAL CLOCK, ANALOG CLOCK | show it |
 | CORE GUARD, BEAM RUNNER, RING DIVER | play it, at once (Start on the pad shows it in attract mode) |
 | KIWI DES SCHICKSALS | a kiwi; fire (A, B or up) asks it: the seeds spin, then a random answer of kiwidesschicksals.de (compiled in) stands for 30 s |
-| C64 | left/right choose the game, GIANA SISTERS or BUBBLE BOBBLE, A starts it |
+| C64 | left/right choose the game, GIANA SISTERS, BUBBLE BOBBLE or FROGGER, A starts it |
 | GAME BOY | left/right choose the cartridge, A starts it ([below](#game-boy)) |
 | SID TUNES | the tunes, see below |
 | TRAILER | ORBY SURROUND 1.0, a cinema's sound trailer for one SID and one loudspeaker, 44 s ([../common/scope/trailer.c](../common/scope/trailer.c)): the splash ORBY ATMOS 2Z, film leader, one orbit, three voices, a swarm, a huge chord, and Giana. Fire plays it from the start. 12 s after its end the scene before it comes back. It runs on behind the menu, and the quarter chimes wait for the next quarter. Not while VICE has the SID |
@@ -221,7 +222,7 @@ make put FILE=tetris.gb             # one more, or several: FILE="a.gb b.sid c.v
 make rm NAME="gameboy/TETRIS"       # as make ls shows it; NAME="tunes/*" for all of a kind
 ```
 
-`make tunes`, `make gameboy` and `make vectrex` make a kind exactly what is in their folders; `make giana`, `make bubble` and `make comics` replace their one file. All go over USB to the running clock ([tools/store.py](tools/store.py)): no restart, and a file that is there already isn't sent again. Close `make monitor`, the viewer and VICE first, they have the serial port; `PORT=/dev/cu.usbmodem...` picks the clock if something else is connected too.
+`make tunes`, `make gameboy` and `make vectrex` make a kind exactly what is in their folders; `make giana`, `make bubble`, `make frogger` and `make comics` replace their one file. All go over USB to the running clock ([tools/store.py](tools/store.py)): no restart, and a file that is there already isn't sent again. Close `make monitor`, the viewer and VICE first, they have the serial port; `PORT=/dev/cu.usbmodem...` picks the clock if something else is connected too.
 
 Meanwhile the clock shows the digital face, flickering: the beam is dark for about 50 ms for each 4 KB, as nothing may read the flash while it is written. Then it goes back to its scene. If the USB cable comes out or the power goes, the files from before are still there; the one on its way isn't.
 
@@ -260,6 +261,20 @@ make bubble D64=Bubble_Bobble.d64   # your own disk image; D64= only the first t
 That writes the state of a C64 at the start of level 1 (`build/orbit-game/bubble.c64`) to the clock as `games/bubble` ([the files](#the-files-in-the-flash)). Without it the scene says "NO GAME: MAKE BUBBLE", and Start on the pad skips it.
 
 **To play:** C64 in the menu, left/right to BUBBLE BOBBLE, A. Left and right run, A or up jumps, B blows a bubble (the serial console's space does both). Catch a monster in a bubble, then burst it with a touch; three make the level. Then, or after the last life, the score shows and level 1 starts again. The menu pauses it. Left alone for a minute it plays itself, silently, until A or B. `s` on the console shows the time a frame takes: on the clock 5.7 ms on average while playing with sound (SIDKick), 11.5 ms at most, of the 20 ms there are; none of 1,348 frames over 17 ms, the SID writes at most 18 µs late and none dropped, about 210 orbits a picture, 0 late blocks. With the traced sprites (2026-12-20): 3.7 ms on average, 5.8 ms at most, none of 1,249 frames over 17 ms, 0 late blocks.
+
+## FROGGER
+
+The C64 game of 1983 (Interceptor Software, by Andrew Challis), the same way: the original program on the shared C64 emulator, its sound on the SID board, its picture as strokes and circles ([../common/frogger](../common/frogger/README.md#the-picture)). Not in the simulator.
+
+```
+make frogger D64=../vice/d64/frogger.d64   # your own disk image; D64= only the first time
+```
+
+The game is compiled BASIC and calls the C64's own BASIC and KERNAL ROM. Those are Commodore's and not in the repo: they come from our VICE's build ([../vice](../vice/README.md), `make vice`; `ROMS=dir` for another place) and go to the clock with the game, as one file, `games/frogger` (83 KB). The emulator reads them in the flash, so they take no RAM. Without the file the scene says "NO GAME: MAKE FROGGER", and Start on the pad skips it.
+
+**To play:** C64 in the menu, left/right to FROGGER, A. Each press of the d-pad is a hop, holding it doesn't repeat; A and B hop up, too. Five frogs over the road and the river into the five bays make a level. From level 2 a crocodile swims among the logs, from level 3 a snake is on the median. After the last life the score shows and a new game starts, without the game's title and hall of fame (which wants a name typed). The menu pauses it. Left alone for a minute it plays itself, silently, until A or B. The serial console has no "down".
+
+**Measured** (2026-12-23, sound on the SIDKick, over the serial console): in play a frame takes 5.8 ms on average, 8.0 ms at most, of the 20 there are; in the demo, which plans its hops ahead, 6.7 ms and 9.1 ms. None of 1,907 frames over 17 ms, the SID writes at most 16 µs late and none dropped, about 470 orbits a picture, 0 late blocks.
 
 ## VECTREX
 
@@ -318,7 +333,7 @@ xkcd comics on the tube ([../common/scope/comic.c](../common/scope/comic.c)): fo
 
 **Comics:** list them in [tools/comics.txt](tools/comics.txt), one a line, the number and options for the converter if a comic needs any, and run `make comics`. [tools/pack_comics.js](tools/pack_comics.js) converts each on this Mac with [simulator/tools/comic.js](../../simulator/tools/comic.js) (`--trace --pages --font`: autotrace's centre lines, the text apart from the picture with macOS's text recognition, see [../common/scope](../common/scope/README.md)), prints the pages and their orbits, packs them in the format comic.c describes (lines and ellipses as 16-bit coordinates, the text as strings: about 1 to 4 KB a comic) and it goes to the clock as `comics/comics` ([the files](#the-files-in-the-flash)). The conversions stay in `build/comics/xkcd-N/` with their preview pictures (`pages.png`); delete one to convert it again. A strip of several panels, each with its own border (2219), comes panel by panel: each without its border, as large as the round screen allows, with its own speeches on its own pages; the title page comes once, before the first panel. (The whole strip at once would get too small to read; `--panels whole` in the list keeps it whole anyway.) The pack is now `CMX2` (panels); comic.c still reads a `CMX1` pack already in the flash. The text recognition can misread a word (2347's "A PROJECT" comes out "A PROTECT").
 
-The firmware ends below the comics, [GIANA SISTERS](#giana-sisters) and [BUBBLE BOBBLE](#bubble-bobble): `make build` checks. The simulator plays the same pack: its Comics scene, `build/comics.bin` loaded or dropped on the page.
+The firmware ends below the comics, [GIANA SISTERS](#giana-sisters), [BUBBLE BOBBLE](#bubble-bobble) and [FROGGER](#frogger): `make build` checks. The simulator plays the same pack: its Comics scene, `build/comics.bin` loaded or dropped on the page.
 
 ## A SIDKick pico in the SID board's socket
 

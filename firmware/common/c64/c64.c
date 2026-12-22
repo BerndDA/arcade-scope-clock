@@ -884,8 +884,17 @@ static void io_write(uint16_t a, uint8_t v)
 	}
 }
 
+#ifdef C64_GAME
+static const uint8_t *roms; /* the C64's own, c64_game_roms(); NULL: our stubs */
+#endif
+
 static uint8_t rom_read(uint16_t a)
 {
+#ifdef C64_GAME
+	if (roms) {
+		return roms[a & 0x3fff]; /* the KERNAL's 8 KB behind BASIC's: $E000 is at $2000 */
+	}
+#endif
 	switch (a >> 8) {
 	case 0xea: return rom_ea[a & 0xff];
 	case 0xfe: return rom_fe[a & 0xff];
@@ -918,6 +927,11 @@ static inline uint8_t mem_read(uint16_t a)
 			return io_read(a);
 		}
 	}
+#ifdef C64_GAME
+	else if (a >= 0xa000 && a < 0xc000 && roms && (ram_rd(1) & 3) == 3) {
+		return roms[a & 0x1fff];
+	}
+#endif
 	return ram_rd(a);
 }
 
@@ -1129,7 +1143,7 @@ static bool basic_rom(void)
 {
 	uint16_t pc = cpu.pc;
 
-	if (pc < 0xa000 || pc >= 0xc000 || (ram_rd(1) & 3) != 3) {
+	if (roms || pc < 0xa000 || pc >= 0xc000 || (ram_rd(1) & 3) != 3) {
 		return false;
 	}
 	if ((pc == 0xa660 || pc == 0xa871 || pc == 0xa7ae) && basic_run()) {
@@ -1199,6 +1213,7 @@ uint8_t *c64_reset(void)
 	ram_clear();
 #ifdef C64_GAME
 	game = false;
+	roms = NULL;
 #endif
 	/* Memory as the KERNAL leaves it after boot; the tune may load over it */
 	ram_wr(0, 0x2f);
@@ -1337,6 +1352,11 @@ static void cia_state(struct cia *c, const struct c64_cia_state *st)
 			timer_start(t);
 		}
 	}
+}
+
+void c64_game_roms(const uint8_t *basic_kernal)
+{
+	roms = basic_kernal;
 }
 
 bool c64_game_start(const struct c64_state *st)
