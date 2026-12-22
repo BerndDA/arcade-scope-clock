@@ -42,6 +42,7 @@
 #define MINIMP3_ONLY_MP3
 #define MINIMP3_NO_SIMD
 #define MINIMP3_IMPLEMENTATION
+#define MINIMP3_SCRATCH MODE_VAR(radio)   /* 16 KB, in the modes' shared RAM */
 #include "minimp3.h"
 
 #define RING_SIZE  0x10000   /* a power of two: the counters wrap cleanly */
@@ -87,12 +88,12 @@ static uint8_t ring[RING_SIZE] MODE_VAR(radio);   /* in the modes' shared RAM: o
 static volatile uint32_t r_in, r_out;   /* bytes in, bytes out, counting on */
 static uint32_t unacked;                /* received, not yet acknowledged to TCP */
 
-/* ---- Decoding (main loop) */
-static mp3dec_t dec;
-static uint8_t in[4096];
+/* ---- Decoding (main loop). The big ones in the shared RAM, too */
+static mp3dec_t dec MODE_VAR(radio);
+static uint8_t in[4096] MODE_VAR(radio);
 static int in_len;
-static int16_t pcm[MINIMP3_MAX_SAMPLES_PER_FRAME];
-static float mono[1152];
+static int16_t pcm[MINIMP3_MAX_SAMPLES_PER_FRAME] MODE_VAR(radio);
+static float mono[1152] MODE_VAR(radio);
 static int m_n, m_at;
 static uint32_t hz = 44100;
 static int kbps;
@@ -102,7 +103,7 @@ static struct digi_opts opts;
 static int station = -1;   /* the list's, while it plays; -1 for an address or nothing */
 /* The scene */
 static bool in_scene, paused;
-static float vis[512];      /* the samples just played, for the picture */
+static float vis[512] MODE_VAR(radio);   /* the samples just played, for the picture */
 static uint32_t vis_at;
 static uint32_t title_said;
 /* Statistics since the last status line */
@@ -579,6 +580,7 @@ static int scene_station(void) { return settings.station < NSTATIONS ? settings.
 
 void radio_enter(void)
 {
+	if (st == OFF) mode_ram(MODE_RADIO);   /* (else it plays already) */
 	in_scene = true;
 	paused = false;
 	pad_picture_later(1000);   /* the card with a second of the scene */
@@ -616,7 +618,7 @@ bool radio_update(struct scope_input in)
 
 void radio_draw(struct scope_dl *dl, float dt)
 {
-	static struct scope_radio r;
+	static struct scope_radio r MODE_VAR(radio);
 	int idx = station >= 0 ? station : scene_station();
 	const char *w = timesync_state();
 

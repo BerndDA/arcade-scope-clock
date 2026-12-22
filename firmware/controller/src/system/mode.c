@@ -7,12 +7,18 @@
 #include "bubble.h"
 #include "frogger.h"
 #include "gameboy_scene.h"
+#include "games.h"
 #include "giana.h"
 #include "hardware/sync.h"
 #include "vectrex_scene.h"
 #include "video.h"
 
 static const struct mode *const modes[SCENE_COUNT] = {
+	[SCENE_CORE_GUARD] = &core_guard_mode,
+	[SCENE_RUNNER] = &runner_mode,
+	[SCENE_RING_DIVER] = &ring_diver_mode,
+	[SCENE_COMICS] = &comics_mode,
+	[SCENE_KIWI] = &kiwi_mode,
 	[SCENE_GIANA] = &giana_mode,
 	[SCENE_BUBBLE] = &bubble_mode,
 	[SCENE_FROGGER] = &frogger_mode,
@@ -36,6 +42,10 @@ PART(video);
 PART(radio);
 PART(vice);
 PART(store);
+PART(tunes);
+PART(runner);
+PART(ring_diver);
+PART(core_guard);
 extern uint8_t __modes_end[];
 
 #define ROW(bit, n) {bit, __mode_##n##_data, __mode_##n##_load, __mode_##n##_zero, __mode_##n##_end}
@@ -52,6 +62,10 @@ static const struct { unsigned part; uint8_t *data; const uint8_t *load; uint8_t
 	ROW(MODE_RADIO, radio),
 	ROW(MODE_VICE, vice),
 	ROW(MODE_STORE, store),
+	ROW(MODE_TUNES, tunes),
+	ROW(MODE_RUNNER, runner),
+	ROW(MODE_RING_DIVER, ring_diver),
+	ROW(MODE_CORE_GUARD, core_guard),
 };
 
 static const struct mode *now;

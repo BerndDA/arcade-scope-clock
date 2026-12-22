@@ -103,6 +103,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [vice.c](src/sound/vice.c), [vice.h](src/sound/vice.h) | VICE's SID over USB: taking the port's input and the SID, and giving them back |
 | **[src/scenes/](src/scenes)** | **the menu and the scenes that need more than the shared picture code** |
 | [menu.c](src/scenes/menu.c), [menu.h](src/scenes/menu.h) | The menu's lines and what they do; the scenes (drawn by `scope_menu_draw` in [../common/scope](../common/scope/README.md)) |
+| [games.c](src/scenes/games.c), [games.h](src/scenes/games.h) | The clock's own games, COMICS and KIWI DES SCHICKSALS as modes (the shared picture code does the rest) |
 | [giana.c](src/scenes/giana.c), [giana.h](src/scenes/giana.h) | GIANA SISTERS: the C64 game on the shared emulator, from the flash (`make giana`) |
 | [bubble.c](src/scenes/bubble.c), [bubble.h](src/scenes/bubble.h) | BUBBLE BOBBLE, level 1: the same (`make bubble`) |
 | [frogger.c](src/scenes/frogger.c), [frogger.h](src/scenes/frogger.h) | FROGGER: the same (`make frogger`) |
@@ -233,19 +234,19 @@ Meanwhile the clock shows the digital face, flickering: the beam is dark for abo
 
 ## The modes' shared RAM
 
-The code runs from the flash and takes no RAM, but every scene's variables did, all the time: 99.65 % of the 512 KB were in use. Only one of the big ones runs at a time, so their variables lie at the same addresses. RAM in use is 90.0 % now, 52 KB are free, and each mode has 114 KB, or more by what is free.
+The code runs from the flash and takes no RAM, but every scene's variables did, all the time: 99.65 % of the 512 KB were in use. Only one of the big ones runs at a time, so their variables lie at the same addresses. RAM in use is 79.2 % now: each mode has 114 KB, and could have the 106 KB more that are free.
 
-- **A mode** ([mode.h](src/system/mode.h)) is a scene behind a small interface: there, enter, leave, update, draw, its SID writes, its statistics. The main loop knows only the table in [mode.c](src/system/mode.c). Modes are the four C64 games, VECTREX, GAME BOY and VIDEO. SID TUNES, the radio's stream, VICE's writes and an upload aren't modes, but have their part of the RAM, too.
+- **A mode** ([mode.h](src/system/mode.h)) is a scene behind a small interface: there, enter, leave, update, draw, its SID writes, its statistics. The main loop knows only the table in [mode.c](src/system/mode.c). Modes are all games (the clock's own in [games.c](src/scenes/games.c), the C64's, VECTREX, GAME BOY), COMICS and VIDEO. SID TUNES, the radio (its stream and the MP3 decoder), VICE's writes and an upload aren't modes, but have their part of the RAM, too.
 - **The linker** ([link/modes.incl](link/modes.incl)) puts the variables of whole source files into parts of the shared RAM, so the files themselves (one is VICE's) need no change. Single variables get there with `MODE_VAR(part)`. VECTREX's 10 KB of code that has to run from RAM are in its part, too, and come from the flash when it is entered.
 - **Where they lie:** all parts start at the same address, except what runs together. The C64 emulator with its 64 KB is at the bottom, its games above it. The sprite tracer is above the emulator, too, and GAME BOY's machine below it, because Super Mario Land uses the tracer. `mode_ram_rest()` gives what is left behind a mode's parts: VIDEO's frames, and the start of Super Mario Land's ROM.
 - **On entry** a mode's parts get their initial values: the initialised variables from the flash, the rest 0. So a mode starts as after a restart, and nothing in there outlasts it. What should (BOULDER DASH's zoom, the chosen cartridge) belongs into the scene's own file in `src/scenes/`, which isn't shared.
-- **Who runs beside a mode** can't use the shared RAM: a mode stops `@radio`, `@digi` and `@sidtest` when it is entered, and the console refuses them while it runs. VICE and an upload send the scene away first.
+- **Nothing runs beside a mode:** it stops `@radio`, `@digi` and `@sidtest` when it is entered, and the console refuses them while it runs. VICE and an upload send the scene away first, and it comes back after them. The radio plays on beside the clock faces and the test pictures.
 - **The display lists' 96 KB** aren't in there: core 1 needs them all the time. VIDEO and GAME BOY's screen as a picture still get them from [beam.c](src/output/beam.c) while they play, because nobody draws a list then.
-- **`make build`** prints the parts' sizes. The biggest is GIANA SISTERS with the emulator, 114 KB; VECTREX has 83 KB, GAME BOY 75 KB.
+- **`make build`** prints the parts' sizes. The biggest is GIANA SISTERS with the emulator, 114 KB; the radio has 106 KB, VECTREX 83 KB, GAME BOY 75 KB. The core's 292 KB are above all the display lists (96), lwIP's buffers, USB, the viewer and the beam's blocks.
 
 **A new mode:** its two sections in `link/modes.incl` (always with an address, and its name in `__modes_end`), its part and its row in `mode.h` and `mode.c`. Nothing outside the mode may use its files: they hold another mode's data then. The link fails if the shared RAM and the ordinary variables overlap.
 
-**Measured** (2026-12-23, old and new firmware one after the other, 7 to 8 s each): the frames of the C64's games, Super Mario Land and VECTREX take the same time within 2 %. VIDEO has its ten frames of a picture as before, and nine of shapes instead of six. Some 70 changes between all of them, at most 0.9 s apart in the last 42, an upload during a game, and a session with VICE's protocol: no restart, no late block, no SID write dropped. The first try had late blocks at the switch to GAME BOY's picture: without a frame yet, `vfill()` called `memcpy`, which is in the flash, while core 0 copied the ROM out of it. Now that path is in RAM, and the slowest refill there takes 237 µs of the 500 instead of 382 (before the change) to 462.
+**Measured** (2026-12-23, old and new firmware one after the other, 7 to 8 s each): the frames of the C64's games, Super Mario Land and VECTREX take the same time within 2 %. VIDEO has its ten frames of a picture as before, and nine of shapes instead of six. Changes between all scenes at random, 55 in 30 s, an upload during a game, and a session with VICE's protocol: no restart, no late block, no SID write dropped. The first try had late blocks at the switch to GAME BOY's picture: without a frame yet, `vfill()` called `memcpy`, which is in the flash, while core 0 copied the ROM out of it. Now that path is in RAM, and the slowest refill there takes 237 µs of the 500 instead of 382 (before the change) to 462.
 
 ## GIANA SISTERS
 
@@ -392,7 +393,7 @@ make vice-run ARGS=game.d64          # x64sc with the clock as its SID
 
 VICE finds the clock by its USB name, "Arcade Scope Clock", and can be started before the clock. Close `make monitor` and the viewer's page: only one program can have the port. The chip, the options and how it works: [../vice](../vice/README.md#the-sid); the receiving end is the same code ([../common/vice](../common/vice/vice_link.h)), here behind [src/sound/vice.c](src/sound/vice.c).
 
-- **While VICE runs** it has the SID: no chimes, no game sounds. SID TUNES, WEB RADIO, TRAILER and the modes (the C64's games, VECTREX, GAME BOY, VIDEO) are skipped: they need the SID, or the [shared RAM](#the-modes-shared-ram), where VICE's writes wait. From one of them the clock changes to the digital face, and back when VICE ends.
+- **While VICE runs** it has the SID: no chimes, no game sounds. SID TUNES, WEB RADIO, TRAILER and the modes (all games, COMICS, VIDEO) are skipped: they need the SID, or the [shared RAM](#the-modes-shared-ram), where VICE's writes wait. From one of them the clock changes to the digital face, and back when VICE ends.
 - **With `-scopevideo`** (`make vice-scope`, `make vice-game`) the picture goes to VIDEO, so the sound comes from the Mac: one or the other.
 - **The console's lines** go to VICE's log meanwhile (`-verbose`), with the link's statistics every minute. Settings changed meanwhile are stored when VICE ends, as writing the flash would hold the notes up.
 
@@ -431,7 +432,7 @@ The SIDKick has no level shifters, so its pins are the RP2350's: the Pico's 3.3 
 
 <a id="leaving-the-dac-mode"></a>**Leaving the DAC mode:** the SIDKick has $FA to $D41F for it, but then it emulates every cycle since the mode began in one go, and takes no notice of the bus until it is done: after some minutes of radio it hung, for a time that grew with them. So the clock sends $F9 instead, which restarts it (firmware 0.22 or newer, and only in the mono DAC mode). Half a second later it gets the chip and the registers' latest values; what plays meanwhile isn't heard, and the speaker's amplifier is off against the pop. The clock does the same at its own start, as the SIDKick may still be in the DAC mode from before.
 
-**Testing the wiring:** `@sidtest` ([src/sound/sidtest.c](src/sound/sidtest.c), 14 s, not in SID TUNES or WEB RADIO) names each step on the console as it plays:
+**Testing the wiring:** `@sidtest` ([src/sound/sidtest.c](src/sound/sidtest.c), 14 s, not in SID TUNES, WEB RADIO or a game) names each step on the console as it plays:
 
 1. **Voices:** 440 Hz on voice 1, 2 and 3 in turn. A missing or wrong voice: an address line.
 2. **Data bits:** a sawtooth whose frequency's high byte has one bit set, D0 to D7: an octave ladder from 15 Hz (a buzz) to 1.9 kHz. A missing bit leaves its step silent; a bit stuck at 1 shifts every step.
@@ -511,7 +512,7 @@ Measured (2026-12-16, one minute of stage 1 with four lives lost): 49 to 50 fram
 
 **WEB RADIO** is a scene, after SID TUNES (Start on the pad, or the menu): it plays the station last chosen (kept in the settings) as soon as Wi-Fi is up. Left/right on the pad change the station, fire stops and plays. The picture ([../common/scope/radio.c](../common/scope/README.md)): the station, the song from the stream (artist and title), the waveform and the spectrum of what was just played, the station's number between two arrows, or what the radio is doing (connecting, buffering with a bar, no Wi-Fi). In the viewer the picture waits for the sound, as in SID TUNES.
 
-`@radio` lists the stations (80s80s and 90s90s channels, MP3 at 128 kbit/s; the list is in [src/sound/radio.c](src/sound/radio.c)); `@radio 2` plays the second, `@radio http://...` any MP3 stream over plain HTTP, `@radio off` stops (so do `@digi` and SID TUNES). The `@digi` options can follow: `@radio 2 16 s1`. It needs Wi-Fi (`@wifi`).
+`@radio` lists the stations (80s80s and 90s90s channels, MP3 at 128 kbit/s; the list is in [src/sound/radio.c](src/sound/radio.c)); `@radio 2` plays the second, `@radio http://...` any MP3 stream over plain HTTP, `@radio off` stops (so do `@digi`, SID TUNES and every game). The `@digi` options can follow: `@radio 2 16 s1`. It needs Wi-Fi (`@wifi`).
 
 - **Network:** lwIP's raw TCP in the CYW43 driver's background context, HTTP/1.0, redirects followed (the stations' short addresses send on to their stream servers, with a session key: keep the short ones). After a lost connection it connects again in 3 s.
 - **Buffer:** 64 KB, 4 s at 128 kbit/s: in the [shared RAM](#the-modes-shared-ram), idle while the radio plays. TCP data is acknowledged only while the ring has room for a whole window more, so the station sends no faster than the ring empties. Playback starts at 1 s of stream; when it runs dry the SID is silent until 1 s is back.

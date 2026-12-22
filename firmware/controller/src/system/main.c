@@ -121,11 +121,6 @@ static void set_scene(enum scene s, bool attract)
 		trailer_reset();
 	}
 	scene = s;
-	if (s == SCENE_CORE_GUARD) core_guard_reset(attract);
-	else if (s == SCENE_RUNNER) runner_reset(attract);
-	else if (s == SCENE_RING_DIVER) ring_diver_reset(attract);
-	else if (s == SCENE_COMICS) comic_reset();
-	else if (s == SCENE_KIWI) kiwi_reset(attract);
 	printf("scene: %s\n", scene_names[s]);
 	card_scene(s, attract);
 	if (s != SCENE_TEST && s != SCENE_VIDEO && s != SCENE_TRAILER && s != SCENE_GAMEBOY && settings.scene != s) {
@@ -646,13 +641,6 @@ int main(void)
 			else wait_release = false;
 		}
 		const float dt = 0.02f;   /* the loop runs at a steady 50 Hz */
-		if (!menu_open) {   /* the game waits behind the menu */
-			if (scene == SCENE_CORE_GUARD) core_guard_update(dt, in);
-			else if (scene == SCENE_RUNNER) runner_update(dt, in);
-			else if (scene == SCENE_RING_DIVER) ring_diver_update(dt, in);
-			else if (scene == SCENE_COMICS) comic_update(dt, in);
-			else if (scene == SCENE_KIWI) kiwi_update(dt, in);
-		}
 		if (mode_now()) mode_now()->update(menu_open, in, wait_release ? (struct pad_state){0} : pad);
 		/* A tune plays on behind the menu */
 		if (scene == SCENE_TUNES) tunes_update(menu_open ? (struct scope_input){0} : in);
@@ -692,12 +680,7 @@ int main(void)
 			else if (scene == SCENE_TEST) scope_scene_test(dl);
 			else if (scene == SCENE_DIGITAL) scope_scene_digital(dl, &t, settings.h12);
 			else if (scene == SCENE_ANALOG) scope_scene_analog(dl, &t);
-			else if (scene == SCENE_CORE_GUARD) core_guard_draw(dl);
-			else if (scene == SCENE_RUNNER) runner_draw(dl);
-			else if (scene == SCENE_RING_DIVER) ring_diver_draw(dl);
 			else if (scene == SCENE_RADIO) radio_draw(dl, dt);
-			else if (scene == SCENE_COMICS) comic_draw(dl);
-			else if (scene == SCENE_KIWI) kiwi_draw(dl);
 			else if (mode_now()) mode_now()->draw(dl);
 			else if (scene == SCENE_TRAILER) trailer_draw(dl);
 			else tunes_draw(dl, dt);
@@ -720,7 +703,7 @@ int main(void)
 				       (unsigned long)sb.dropped);
 			}
 			if (mode_now() && !mode_now()->sid) {
-				const char *s = mode_now()->stats();
+				const char *s = mode_now()->stats ? mode_now()->stats() : "";
 				if (*s) printf("%s: %s\n", scene_names[scene], s);
 			} else if (mode_now()) {
 				struct sid_bus_stats sb;

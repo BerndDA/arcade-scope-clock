@@ -199,19 +199,19 @@ static void command(const char *s)
 	if (!strcmp(s, "wifi")) { ask(LINE_SSID, "Wi-Fi network (SSID; empty forgets it): "); return; }
 	if (!strcmp(s, "forgetpad")) { pad_forget(); return; }
 	if (!strcmp(s, "sidtest")) {
-		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_RADIO || app_scene() == SCENE_TRAILER || mode_of(app_scene())) printf("sidtest: not in SID TUNES, WEB RADIO, TRAILER, VIDEO or a game of another machine (they have the SID)\n");
+		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_RADIO || app_scene() == SCENE_TRAILER || mode_of(app_scene())) printf("sidtest: not in SID TUNES, WEB RADIO, TRAILER, COMICS, VIDEO or a game (they have the SID)\n");
 		else sidtest_command();
 		return;
 	}
 	if (!strncmp(s, "digi", 4) && (!s[4] || s[4] == ' ')) {
 		sidtest_stop();
-		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_TRAILER || mode_of(app_scene())) printf("digi: not in SID TUNES, TRAILER, VIDEO or a game of another machine (they have the SID)\n");
+		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_TRAILER || mode_of(app_scene())) printf("digi: not in SID TUNES, TRAILER, COMICS, VIDEO or a game (they have the SID)\n");
 		else digi_command(s[4] ? s + 5 : "");
 		return;
 	}
 	if (!strncmp(s, "radio", 5) && (!s[5] || s[5] == ' ')) {
 		sidtest_stop();
-		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_TRAILER || mode_of(app_scene())) printf("radio: not in SID TUNES, TRAILER, VIDEO or a game of another machine (they have the SID or the memory)\n");
+		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_TRAILER || mode_of(app_scene())) printf("radio: not in SID TUNES, TRAILER, COMICS, VIDEO or a game (they have the SID or the memory)\n");
 		else {
 			uint8_t was = settings.station;
 			radio_command(s + 5);

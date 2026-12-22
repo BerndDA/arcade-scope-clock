@@ -45,9 +45,9 @@ static uint64_t busy_us;         /* in the emulator, for tunes_load() */
 /* What the scene draws: the registers, the envelopes, a digi's samples */
 static struct sid_env env;       /* the envelope model, fed with every write */
 static uint32_t env_at;          /* its time in this period (cycles) */
-static struct { uint16_t cycle; uint8_t v; } vols[MAX_VOL];
+static struct { uint16_t cycle; uint8_t v; } vols[MAX_VOL] MODE_VAR(tunes);
 static int nvol, vol_start;      /* writes to $D418 in this period; the volume before it */
-static uint8_t digi[256];
+static uint8_t digi[256] MODE_VAR(tunes);
 static int digi_n;
 
 /* A SID write: to the bus at its time, and to the picture's models */
@@ -173,7 +173,7 @@ static bool start(int i, int song)
 
 void tunes_enter(void)
 {
-	mode_ram(MODE_C64);
+	mode_ram(MODE_C64 | MODE_TUNES);
 	ntunes = store_count("tunes/");
 	if (!ntunes) {
 		printf("tunes: none in the flash (make tunes)\n");
@@ -234,7 +234,7 @@ void tunes_update(struct scope_input in)
 
 void tunes_draw(struct scope_dl *dl, float dt)
 {
-	static struct scope_sound snd;
+	static struct scope_sound snd MODE_VAR(tunes);
 
 	memset(&snd, 0, sizeof snd);
 	if (!ntunes) {

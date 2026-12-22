@@ -1,9 +1,9 @@
 /*
- * Modes: the scenes that bring a machine of their own, behind one interface, so the main loop needs to know only the
+ * Modes: the games, COMICS and VIDEO, behind one interface, so the main loop needs to know only the
  * table in mode.c. Only one runs at a time, so their variables share the same RAM (link/modes.incl): each part of it
  * gets its initial values when its mode is entered, and is another's afterwards. What has to outlast that (settings,
  * the chosen zoom) belongs into the scene's own file, which isn't in there. Some that aren't modes have a part, too:
- * SID TUNES, the radio's stream, VICE's writes, an upload; none of them runs beside a mode or another of them.
+ * SID TUNES, the radio, VICE's writes, an upload; none of them runs beside a mode or another of them.
  */
 #pragma once
 
@@ -20,6 +20,7 @@
 enum mode_part {
 	MODE_C64 = 1, MODE_SPRITES = 2, MODE_GIANA = 4, MODE_BUBBLE = 8, MODE_FROGGER = 0x10, MODE_BOULDER = 0x20,
 	MODE_VECTREX = 0x40, MODE_GAMEBOY = 0x80, MODE_VIDEO = 0x100, MODE_RADIO = 0x200, MODE_VICE = 0x400, MODE_STORE = 0x800,
+	MODE_TUNES = 0x1000, MODE_RUNNER = 0x2000, MODE_RING_DIVER = 0x4000, MODE_CORE_GUARD = 0x8000,
 };
 
 /* A variable in a part of it, starting as 0: static uint8_t buf[1000] MODE_VAR(video); */
@@ -33,7 +34,7 @@ struct mode {
 	void (*update)(bool paused, struct scope_input in, struct pad_state pad);   /* every 20 ms; paused: behind the menu */
 	void (*draw)(struct scope_dl *dl);
 	bool (*sid)(uint8_t reg, uint8_t val, uint32_t cycle);   /* the C64's SID writes: true if this one was its own; NULL: no C64 */
-	const char *(*stats)(void);           /* since the last call, for the log; "": nothing to say */
+	const char *(*stats)(void);           /* since the last call, for the log; "": nothing to say. NULL: never */
 };
 
 /* The scene's mode; NULL: it isn't one */

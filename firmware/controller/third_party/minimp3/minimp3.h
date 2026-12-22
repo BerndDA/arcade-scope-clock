@@ -1804,8 +1804,9 @@ int mp3dec_decode_frame(mp3dec_t *dec, const uint8_t *mp3, int mp3_bytes, mp3d_s
     int i = 0, igr, frame_size = 0, success = 1;
     const uint8_t *hdr;
     bs_t bs_frame[1];
-    /* scope-clock: static, not on the stack (16 KB; the Pico's stack is a few KB). One decoder at a time. */
-    static mp3dec_scratch_t scratch;
+    /* scope-clock: static, not on the stack (16 KB; the Pico's stack is a few KB). One decoder at a time.
+       MINIMP3_SCRATCH: an attribute, where it lies. */
+    static mp3dec_scratch_t scratch MINIMP3_SCRATCH;
     memset(scratch.ist_pos, 0, sizeof(scratch.ist_pos)); /* avoid use-of-uninitialized-value (scfsi reuse) */
 
     if (mp3_bytes > 4 && dec->header[0] == 0xff && hdr_compare(dec->header, mp3))
