@@ -37,7 +37,7 @@ EXPORT int play(int left, int right, int down, int jump, int fire) { sid_n = 0; 
 EXPORT int demo(uint32_t random) { sid_n = 0; return giana_game_demo(random); }
 EXPORT int demo_over(void) { return giana_game_demo_over(); }
 EXPORT int idle(void) { return giana_game_idle(); }
-EXPORT void scene(int as_demo) { giana_game_draw(&dl, as_demo, "PRESS SPACE"); }
+EXPORT void scene(int as_demo) { giana_game_draw(&dl, as_demo, "SPACE", "X"); }
 EXPORT int sid_count(void) { return sid_n; }
 EXPORT const void *sid_writes(void) { return sid; }                 // uint32 pairs: cycle in the frame, register << 8 | value
 EXPORT const uint8_t *sid_state(void) { return c64_sid_regs(); }    // the registers as they are now

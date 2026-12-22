@@ -135,7 +135,7 @@ void giana_draw(struct scope_dl *dl)
 		scope_text(dl, "MAKE GIANA", 0.0f, -0.12f, 0.09f);
 		return;
 	}
-	giana_game_draw(dl, demo, "PRESS A");
+	giana_game_draw(dl, demo, "A", "B");
 }
 
 const char *giana_stats(void)

@@ -159,9 +159,7 @@ static int beam_line;
 static bool beam_mid;
 static uint8_t spr_on, spr_row[8];  /* being drawn, and which of its rows (doubled height: half rows) */
 static uint8_t spr_hit;         /* $D01E */
-#ifdef C64_GAME_BOOT
 static uint8_t keys;            /* which of the keyboard's column 7 are down */
-#endif
 #endif
 
 static uint8_t sid_regs[32];
@@ -697,8 +695,6 @@ static uint8_t cia_read(struct cia *c, uint8_t r)
 	if (game && r == 0x00) {
 		return c == &cia1 ? (uint8_t)((cia1_pra | ~cia1_ddra) & ~joy) : cia2_pra | 0xc0;
 	}
-#endif
-#ifdef C64_GAME_BOOT
 	if (game && keys && r == 0x01 && c == &cia1 && ((cia1_ddra & ~cia1_pra) & 0x80)) {
 		return (uint8_t)~keys; /* their rows, as their column is asked */
 	}
@@ -1428,6 +1424,11 @@ bool c64_game_frame(uint8_t joystick)
 	return !cpu.jammed;
 }
 
+void c64_keys(uint8_t down)
+{
+	keys = down;
+}
+
 void c64_key(uint8_t petscii)
 {
 	ram_wr(0x0277, petscii);
@@ -1494,11 +1495,6 @@ bool c64_game_boot(const uint8_t *prg, uint32_t len)
 void c64_space(bool down)
 {
 	keys = down ? C64_KEY_SPACE : 0;
-}
-
-void c64_keys(uint8_t down)
-{
-	keys = down;
 }
 
 static void cia_save(const struct cia *c, struct c64_cia_state *st)

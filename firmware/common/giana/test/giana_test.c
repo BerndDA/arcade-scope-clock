@@ -71,7 +71,7 @@ int main(int argc, char **argv)
 		stage += giana_game_shapes() >= 0 && !giana_game_title();
 		if (stage == 1 && !first) first = i;
 		scope_dl_begin(&dl, 0.0f, 0.0f);
-		giana_game_draw(&dl, true, "PRESS A");
+		giana_game_draw(&dl, true, "A", "B");
 		orbits = 0;
 		for (int k = 0; k < dl.n; k++) orbits += dl.items[k].orbits;
 		if (orbits > most) most = orbits;
@@ -91,6 +91,26 @@ int main(int argc, char **argv)
 		printf("%s: stage 1 after %d frames\n", go ? "straight on" : "a press at frame 100", t);
 		expect("it starts", t < 600, 1);
 	}
+	/* Two players: fire at the title. Nobody moves but to the right, so both lose life after life, in turn */
+	int turns = 0, wrong = 0, overs = 0;
+	bool was = true, in = false, over = false;
+	giana_game_start((const struct c64_state *)state, false);
+	for (int i = 0; i < 40000 && !(i > 200 && giana_game_title()); i++) {
+		const bool st = giana_game_stage() && giana_game_shapes() >= 0, end = giana_game_shapes() < 0 && giana_game_over();
+
+		if (st && !in) {
+			turns++;
+			wrong += giana_game_maria() == was;
+			was = giana_game_maria();
+		}
+		in = st;
+		overs += end && !over;
+		over = end;
+		giana_game_play(false, st, false, false, (i >= 100 && i < 103) || (end && i % 100 < 3));
+	}
+	giana_game_play(false, false, false, false, false);
+	printf("two players: %d turns, %d high-score tables\n", turns, overs);
+	expect("they take turns, to the end of both", turns == 8 && !wrong && giana_game_title() && !giana_game_two(), true);
 	giana_game_start((const struct c64_state *)state, false);
 	for (int i = 0; i < 1000; i++) giana_game_play(false, false, false, false, false);
 	expect("untouched, the title stays", giana_game_title(), true);

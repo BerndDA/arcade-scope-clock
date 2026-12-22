@@ -20,7 +20,11 @@ static int nshapes = -1;     /* -1: nothing it can draw: not in a stage, nor the
 static int away;             /* frames since the last stage or title */
 static int titled, played;   /* frames of the title and of stages since the start */
 static int still;            /* frames without a button; at the title: since it appeared */
-static bool go;              /* fire was pressed at the title: again until the stage comes */
+static bool go;              /* a game was started at the title: the key for it until the stage comes */
+static bool two;             /* a game for two: Giana and Maria take turns, a life each */
+static bool maria;           /* the last stage was hers */
+static bool at_title;
+static bool held;            /* a button was down in the frame before */
 static uint32_t frame;
 static char score[8];
 
@@ -68,12 +72,17 @@ bool giana_game_start(const struct c64_state *state, bool straight_on)
 	nshapes = -1;
 	away = titled = played = still = 0;
 	go = straight_on;
+	two = maria = held = at_title = false;
+	c64_keys(0);
 	snprintf(score, sizeof score, "000000");
 	return c64_game_start(state);
 }
 
 bool giana_game_stage(void) { return mem[0xc800 + 61] == '0'; }
-bool giana_game_title(void) { return nshapes >= 0 && !giana_game_stage(); }
+bool giana_game_title(void) { return at_title; }
+bool giana_game_over(void) { return mem[0xc807] == 1 && mem[0xc808] == 12 && mem[0xc809] == 12; }   /* ALL TIME GREATEST */
+bool giana_game_two(void) { return two; }
+bool giana_game_maria(void) { return maria; }
 bool giana_game_demo_over(void) { return away > READY_FRAMES || played > DEMO_FRAMES; }
 bool giana_game_idle(void) { return still >= (giana_game_title() ? 2 * SONG_FRAMES - 2 : IDLE_FRAMES); }
 int giana_game_shapes(void) { return nshapes; }
@@ -85,9 +94,14 @@ bool giana_game_frame(uint8_t joystick)
 
 	frame++;
 	away = nshapes < 0 ? away + 1 : 0;
+	/* It begins with its text, PRESS 1 FOR ONE: as a stage ends, the picture is still the stage's for a frame while the screen is already cleared */
+	at_title = nshapes >= 0 && !giana_game_stage() && (at_title || memcmp(mem + 0xc802, "\x10\x12\x05\x13\x13", 5) == 0);
 	if (giana_game_title()) titled++;
 	still = giana_game_title() && gone > 10 ? 0 : still + 1;
-	if (nshapes >= 0 && giana_game_stage()) played++;
+	if (nshapes >= 0 && giana_game_stage()) {
+		played++;
+		maria = mem[0xc802] == 'M' - 64;   /* the status line begins with her name */
+	}
 	if (nshapes >= 0 && giana_game_stage()) for (int i = 0; i < 6; i++) {
 		const uint8_t c = mem[0xc800 + 42 + i];
 
@@ -101,15 +115,21 @@ bool giana_game_play(bool left, bool right, bool down, bool jump, bool fire)
 	uint8_t j = (uint8_t)(left * C64_LEFT | right * C64_RIGHT | down * C64_DOWN);
 
 	if (!giana_game_title() && (left || right || down || jump || fire)) still = 0;
+	c64_keys(0);
 	if (giana_game_stage()) {
 		go = false;
 		j |= (uint8_t)(jump * C64_UP | fire * C64_FIRE);
 	} else {
-		go |= (jump || fire) && giana_game_title();
-		if (go ? frame / 12 & 1 : jump || fire) j = C64_FIRE;
+		if (!go && giana_game_title()) {
+			go = (jump || fire) && !held;
+			two = go && !jump;
+		}
+		if (go && two) c64_keys(giana_game_title() ? C64_KEY_2 : 0);   /* PRESS 1 FOR ONE AND 2 FOR TWO PLAYER; fire is one, too */
+		else if (go ? frame / 12 & 1 : jump || fire) j = C64_FIRE;
 		/* A high score asks for a name at the keyboard: it gets one */
 		if (nshapes < 0 && frame % 10 == 0) c64_key((uint8_t)"CLOCK\r"[frame / 10 % 6]);
 	}
+	held = jump || fire;
 	return giana_game_frame(j);
 }
 
@@ -167,18 +187,32 @@ static bool cut(float *p, float *q, float *op, float *oq, float most)
 	return true;
 }
 
-void giana_game_draw(struct scope_dl *dl, bool demo, const char *press)
+void giana_game_draw(struct scope_dl *dl, bool demo, const char *one, const char *both)
 {
-	char s[24];
+	char s[32], press[16];
+
+	snprintf(press, sizeof press, "PRESS %s", one);
 
 	if (nshapes < 0) {
-		if (mem[0xc807] == 1 && mem[0xc808] == 12 && mem[0xc809] == 12) {   /* ALL TIME GREATEST */
+		const uint8_t *stage = mem + 0xc800 + 40 * 11 + 15;   /* the C64's GET READY: STAGE 01 below it */
+		const bool ready = memcmp(stage, "\x13\x14\x01\x07\x05", 5) == 0;
+		const bool bonus = memcmp(mem + 0xc800 + 40 * 7 + 7, "\x14\x09\x0d\x05", 4) == 0;   /* TIME x BONUS, counted after a stage: with GET READY over 3 s */
+
+		if (giana_game_over()) {
+			if (two) scope_text(dl, maria ? "MARIA" : "GIANA", 0.0f, 0.52f, 0.14f);
 			scope_text(dl, "GAME OVER", 0.0f, 0.25f, 0.14f);
 			snprintf(s, sizeof s, "SCORE %s", score);
 			scope_text(dl, s, 0.0f, -0.02f, 0.1f);
 			scope_text(dl, press, 0.0f, -0.3f, 0.08f);
-		} else if (away < READY_FRAMES) {
+		} else if (ready || bonus || away < READY_FRAMES) {
+			const uint8_t who = mem[0xc800 + 40 * 7 + 16];   /* whose turn, as the C64 shows it above its GET READY */
+
+			if (two && (who == 'G' - 64 || who == 'M' - 64)) scope_text(dl, who == 'M' - 64 ? "MARIA" : "GIANA", 0.0f, 0.27f, 0.14f);
 			scope_text(dl, "GET READY", 0.0f, 0.0f, 0.12f);
+			if (ready && stage[6] >= '0' && stage[6] <= '9' && stage[7] >= '0' && stage[7] <= '9') {
+				snprintf(s, sizeof s, "STAGE %c%c", stage[6], stage[7]);
+				scope_text(dl, s, 0.0f, -0.27f, 0.12f);
+			}
 		} else {
 			scope_text(dl, "GIANA SISTERS", 0.0f, 0.12f, 0.14f);
 			scope_text(dl, press, 0.0f, -0.2f, 0.08f);
@@ -214,7 +248,8 @@ void giana_game_draw(struct scope_dl *dl, bool demo, const char *press)
 	if (giana_game_title()) {    /* the title: what its two lines of text say */
 		static const char *const by[] = {"WRITTEN BY ARMIN GESSERT", "ARTWORK M TRENZ", "SOUND C HUELSBECK"};
 
-		scope_text(dl, press, 0.0f, 0.9f, 0.1f);
+		snprintf(s, sizeof s, "%s: 1  %s: 2 PLAYERS", one, both);
+		scope_text(dl, demo ? press : s, 0.0f, 0.9f, 0.1f);
 		scope_text(dl, by[frame / 150 % 3], 0.0f, -0.98f, 0.07f);
 	} else if (demo) {
 		scope_text(dl, press, 0.0f, 0.95f, 0.07f);

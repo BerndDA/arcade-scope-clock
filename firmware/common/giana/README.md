@@ -7,7 +7,11 @@ The C64 game The Great Giana Sisters on the shared C64 emulator ([../c64](../c64
 | [giana_game.c](giana_game.c) | A frame of the game (`giana_game_play()`, or `giana_game_demo()` with its own player), reading the screen as the beam passes, and the picture: a stage or the title. On the DG7-32, whose gain is 1, the picture ends at ±0.96: centres further out would pile up there. From 20 seconds down the time left blinks at the top right, large: the game's status line isn't drawn, and when the time runs out Giana dies. On a scope (no round edge) it is cut to a square instead, `scopegame_square()`, and sized to fill ±0.96: as large as before, but as wide at the ground as in the middle |
 | [giana_boot.c](giana_boot.c) | From a D64 to the title, on the Mac and in the browser (`C64_GAME_BOOT`); not in the clock's firmware |
 | [tools/giana_state.c](tools/giana_state.c) | The same as a program: `giana_state GAME.D64 giana.c64`, for `make giana` in the controller |
-| [test/giana_test.c](test/giana_test.c) | `make check`: broken images are refused; with `D64=GAME.D64` the game starts and plays a minute, with the sanitizers on |
+| [test/giana_test.c](test/giana_test.c) | `make check`: broken images are refused; with `D64=GAME.D64` the game starts and plays a minute, and a game for two goes to its end, turn by turn, with the sanitizers on |
+
+## Two players
+
+The title says PRESS 1 FOR ONE AND 2 FOR TWO PLAYER; fire is one, too. `giana_game_play()` presses fire for jump and the "2" key for fire alone. Then the game runs both by itself: GIANA or MARIA stands above its GET READY (row 7) and at the start of its status line, which is where the names on the clock and Maria's hair (`maria` in scopegame.c) come from. A player's last life ends with the high scores, also while the other still has one; they wait for a button.
 
 ## From the disk to the title
 

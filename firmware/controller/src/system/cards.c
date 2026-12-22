@@ -83,7 +83,7 @@ void card_scene(enum scene s, bool attract)
 	case SCENE_GIANA:
 		pad_card_line('K', "GAME");
 		pad_card_line('T', "GIANA SISTERS");
-		pad_card_line('X', giana_there() ? "The C64 game, on the clock's own C64. Giana runs, jumps and headbutts the blocks." : "No game in the flash: make giana.");
+		pad_card_line('X', giana_there() ? "The C64 game, on the clock's own C64. Giana runs, jumps and headbutts the blocks. At the title: A for one player, B for two, who pass the pad on." : "No game in the flash: make giana.");
 		pad_card_line('H', "LEFT / RIGHT: run   A or UP: jump   B: fire");
 		break;
 	case SCENE_BUBBLE:

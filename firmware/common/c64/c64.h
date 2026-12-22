@@ -102,6 +102,9 @@ bool c64_game_start(const struct c64_state *st);
 bool c64_game_frame(uint8_t joystick);
 void c64_on_line(void (*fn)(int line));
 void c64_key(uint8_t petscii); /* typed: what GETIN gets next */
+/* Keys of the keyboard's column 7, for a program that reads the keyboard itself: those down now */
+enum { C64_KEY_1 = 0x01, C64_KEY_2 = 0x08, C64_KEY_SPACE = 0x10, C64_KEY_RUN_STOP = 0x80 };
+void c64_keys(uint8_t down);
 uint8_t c64_vic(int reg);     /* as the program wrote it, no side effects */
 uint8_t c64_vic_bank(void);   /* $DD00, bits 0 and 1 */
 
@@ -112,10 +115,7 @@ uint8_t c64_vic_bank(void);   /* $DD00, bits 0 and 1 */
  * the disk doesn't. Then c64_game_frame() as ever. false: not such a program.
  */
 bool c64_game_boot(const uint8_t *prg, uint32_t len);
-void c64_space(bool down);                /* the space bar */
-/* The same, for more keys of its column: those down now */
-enum { C64_KEY_1 = 0x01, C64_KEY_2 = 0x08, C64_KEY_SPACE = 0x10, C64_KEY_RUN_STOP = 0x80 };
-void c64_keys(uint8_t down);
+void c64_space(bool down);                /* the space bar: c64_keys() with it alone */
 /* The machine now, between two frames, for c64_game_start(); its RAM is c64_reset()'s */
 void c64_game_save(struct c64_state *st);
 #endif

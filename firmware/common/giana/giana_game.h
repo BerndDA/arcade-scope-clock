@@ -24,10 +24,14 @@ bool giana_game_title(void);
 bool giana_game_demo_over(void);
 /* Nobody plays: a minute without a button, or the title's song has played twice. Then the demo */
 bool giana_game_idle(void);
-/* left, right, down; jump and fire in a stage, either starts a game. A high score gets the name CLOCK */
+/* left, right, down; jump and fire in a stage. At the title jump starts a game, fire alone one for two: Giana and
+   her sister Maria take turns, a life each. A high score gets the name CLOCK */
 bool giana_game_play(bool left, bool right, bool down, bool jump, bool fire);
 /* The demo: the title once, then the game with its own player, to the right. A frame of it; random: any 32 bits */
 bool giana_game_demo(uint32_t random);
+bool giana_game_over(void);     /* the high scores: a player's last life is gone. A button goes on */
+bool giana_game_two(void);      /* a game for two */
+bool giana_game_maria(void);    /* the last stage was Maria's */
 int giana_game_shapes(void);    /* in this frame's picture, a stage's or the title's; -1: neither */
-/* press: what starts a game, "PRESS A" */
-void giana_game_draw(struct scope_dl *dl, bool demo, const char *press);
+/* The buttons that start a game for one and for two: "A", "B" */
+void giana_game_draw(struct scope_dl *dl, bool demo, const char *one, const char *both);
