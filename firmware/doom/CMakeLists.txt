@@ -1,0 +1,33 @@
+cmake_minimum_required(VERSION 3.13)
+# Doom on the clock's Pico 2 W, a firmware of its own (README.md). Pico SDK from ../controller/env.sh
+include(pico_sdk_import.cmake)
+project(scope_doom C CXX ASM)
+set(CMAKE_C_STANDARD 11)
+pico_sdk_init()
+
+# Doom's source, unchanged, from make get in simulator/tools/doom; engine.txt: the files we take, engine/ has the rest
+set(DOOM ${CMAKE_CURRENT_LIST_DIR}/../../build/doom/doomgeneric/doomgeneric)
+if(NOT EXISTS ${DOOM}/d_main.c)
+    message(FATAL_ERROR "Doom's source is missing: make get in simulator/tools/doom")
+endif()
+file(STRINGS engine.txt NAMES)
+string(REGEX REPLACE "[ ;]+" ";" NAMES "${NAMES}")
+list(TRANSFORM NAMES PREPEND ${DOOM}/)
+list(TRANSFORM NAMES APPEND .c)
+file(GLOB LITE CONFIGURE_DEPENDS engine/*.c)
+set_source_files_properties(${NAMES} PROPERTIES COMPILE_OPTIONS "-O2;-w;-std=gnu99")
+set_property(SOURCE ${DOOM}/r_main.c APPEND PROPERTY COMPILE_DEFINITIONS R_DrawMasked=R_DrawNothing)
+set_property(SOURCE ${DOOM}/d_iwad.c APPEND PROPERTY COMPILE_DEFINITIONS M_FileExists=lite_file_exists)
+set_property(SOURCE ${DOOM}/info.c APPEND PROPERTY COMPILE_OPTIONS -include ${CMAKE_CURRENT_LIST_DIR}/engine/flash_tables.h)
+
+add_executable(scope_doom src/main.c src/measure.c ${LITE} ${NAMES})
+target_include_directories(scope_doom PRIVATE engine src)
+target_include_directories(scope_doom SYSTEM PRIVATE ${DOOM})
+# WAD_OFFSET: where the WAD lies in the flash (Makefile: make wad), below the clock's settings, which stay
+target_compile_definitions(scope_doom PRIVATE NORMALUNIX _DEFAULT_SOURCE WAD_OFFSET=0x80000 ZONE_KB=${ZONE_KB} PICO_USE_STACK_GUARDS=0 USBD_PRODUCT="Arcade Scope Doom")
+set_source_files_properties(src/main.c src/measure.c ${LITE} PROPERTIES COMPILE_OPTIONS "-O2;-Wall;-Wextra;-Wno-unused-parameter")
+target_link_libraries(scope_doom pico_stdlib)
+target_link_options(scope_doom PRIVATE -Wl,--print-memory-usage)
+pico_enable_stdio_usb(scope_doom 1)
+pico_enable_stdio_uart(scope_doom 0)
+pico_add_extra_outputs(scope_doom)
