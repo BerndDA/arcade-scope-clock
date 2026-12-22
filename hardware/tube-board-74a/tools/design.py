@@ -668,6 +668,12 @@ for ref in ("U7", "U8"):
     BY_REF[ref] = ('C192421', 'OPA1678IDR')
 finish(jlc=JLC, by_ref=BY_REF)
 
+# order list only (not in the schematic): L1's text with its approved alternative. The Fastron has the
+# same 5 mm pitch; 1.45 A saturation, simulated with boost_spice.py --set ISAT=1.45 DCR=0.29
+ORDER_NOTES = {
+    "L1": BY_REF["L1"][1] + ". Approved alternative: Fastron 07HVP-121K-51, 120 uH 1.45 A 400 V, "
+          "same 5 mm pitch (Reichelt)",
+}
 # ---------------------------------------------------------------- order list (tools/order_list.py)
 ORDER_EXTRAS = [
     (1, "CRT Telefunken DG7-74A", "new old stock", "The display"),
