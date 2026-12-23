@@ -13,7 +13,7 @@ Status 2026-12-24: all five steps are done: tunes, comics, songs, games and Doom
 - **Into RAM, not into the flash,** wherever a file fits. No automatic cache in the flash.
 - **HTTP for everything,** if the loader with TCP fits beside Doom; otherwise TFTP for the loader alone. The clock has a small HTTP client already (`controller/src/sound/radio.c`). A script writes an index file, because the menu needs a list.
 - **In the end the flash holds only the programs and the settings the clock needs to run and that rarely change** (the owner, 2026-12-24): Wi-Fi, time zone, server, calibration, screen, SID chip and speaker, 12 hours, drift. No files, no favourites. Without the server the clock has its faces, its own games and the radio. **Done.**
-- **What changes often is kept on the server** (the owner's idea, 2026-12-24): `PUT /state/<name>`, up to 4 KB. If it is lost, it doesn't matter. The scene and the radio's station: done.
+- **What changes often is kept on the server** (the owner's idea, 2026-12-24): `PUT /state/<name>`, up to 4 KB. If it is lost, it doesn't matter. The scene, the radio's station and Kart's best times: done.
 - **Clock and Kart lie in the flash side by side,** a bootloader only chooses. Doom needs nearly the whole flash, so it is loaded from the server each time, and the clock and Kart after it.
 - **The CYW43 blob once, in a fixed slot** (231 KB; the SDK's `pico_use_wifi_firmware_partition`), shared by all firmwares and the loader, never overwritten.
 
@@ -41,7 +41,7 @@ Each is useful by itself.
 1. **Server and index; SID tunes and comics into RAM.** No bootloader needed. The server's address as a setting. Without the server: a short message, and it tries again. **Done.**
 2. **SNES TUNES, and what changes often.** Each song by itself, fetched straight into the sound RAM. **Done.**
 3. **The games into RAM:** the C64's, Vectrex, Game Boy up to 128 KB. The flash's file system is gone, with the upload over USB. **Done.**
-4. **Bootloader, clock and Kart side by side.** The Wi-Fi firmware once, the choice in the menus, the way back: [firmware/boot](../firmware/boot/README.md). No new link addresses: the RP2350 maps the chosen partition to the start of the flash. **Done,** but for Kart's best times on the server (below).
+4. **Bootloader, clock and Kart side by side.** The Wi-Fi firmware once, the choice in the menus, the way back: [firmware/boot](../firmware/boot/README.md). No new link addresses: the RP2350 maps the chosen partition to the start of the flash. **Done.**
 5. **Doom from the server.** The loader runs from RAM. It checks that the server and the whole image are there before it erases anything, checks the SHA-256 before the start, and begins again after a power cut. USB flashing stays as the rescue. While it erases, loads and writes, the LED pulses (the owner, 2026-12-24): the screen may be dark then, and the LED is on the Wi-Fi chip, which this loader starts anyway. **Done.**
 
 ## The flash today
@@ -65,7 +65,6 @@ Each is useful by itself.
 
 ## Open
 
-- **Kart's best times** are written to the flash after a race. They should go to the server, too, but Kart has no Wi-Fi (`pico_cyw43_arch_none`) and 25 KB of RAM left. With the bootloader it could leave them in RAM that a restart keeps, and the clock sends them on and hands them back.
 - **Large Game Boy games** (256 KB and more): leave them out, or one slot in the flash after all.
 - What runs the server: a NAS, a Raspberry Pi or the Mac (which must not sleep then)?
 

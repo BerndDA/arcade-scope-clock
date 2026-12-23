@@ -30,6 +30,7 @@ void menu_reset(void);   /* back to the first page, when the menu opens */
 enum menu_action menu_key(enum menu_key k);
 enum scene menu_scene(void);
 bool app_kart_there(void);   /* main.c: Super Mario Kart (firmware/kart) is in the flash */
+bool app_kart_waits(void);       /* chosen, but its best times are still on their way */
 void menu_draw(struct scope_dl *dl);
 /* The page as it is drawn, for the pad's card: its title, its lines (at most MENU_LINES_MAX;
  * the values stay valid until the next call) and the chosen one; returns the number of lines */

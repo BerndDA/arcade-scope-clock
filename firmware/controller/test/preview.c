@@ -26,6 +26,7 @@ struct settings settings = {.scene = 1, .drift = true};
 bool roms_firmware(const char *name) { (void)name; return true; }
 bool roms_known(void) { return true; }
 bool app_kart_there(void) { return true; }
+bool app_kart_waits(void) { return false; }
 const char *timesync_state(void) { return "CONNECTED"; }
 void sid_bus_speaker(bool on) { (void)on; }
 

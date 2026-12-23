@@ -47,7 +47,7 @@ add_executable(scope_clock
     src/scenes/thrust.c ${COMMON}/thrust/thrust_game.c ${COMMON}/c64/c64pic.c
     src/scenes/vectrex_scene.c ${COMMON}/vectrex/vectrex.c ${COMMON}/vectrex/e6809.c ${COMMON}/vectrex/ay2sid.c
     src/scenes/snes_tunes.c ${COMMON}/snes/stune.c ${COMMON}/snes/spc.c ${COMMON}/snes/sdsp.c ${COMMON}/snes/slink.c ${COMMON}/snes/svoices.c
-    src/system/crc32.c src/system/fetch.c src/system/remote.c src/system/roms.c src/scenes/c64load.c src/system/notes.c
+    src/system/crc32.c src/system/fetch.c src/system/remote.c src/system/roms.c src/scenes/c64load.c src/system/notes.c src/system/times.c
     src/scenes/gameboy_scene.c ${COMMON}/gameboy/gameboy.c ${COMMON}/gameboy/gb2sid.c ${COMMON}/gameboy/gbraster.c ${COMMON}/marioland/marioland.c
     ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c ${COMMON}/sound/sid_driver.c ${COMMON}/sound/digi.c ${COMMON}/sound/digi_levels.c
     ${SCOPE_SRC})

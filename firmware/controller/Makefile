@@ -40,11 +40,12 @@
 #   make preview  the menu, @cal and @strokes as the beam draws them
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc/output -Isrc/sound -Isrc/scenes -Isrc/system -I../common/scope
 
-check: build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/song.spc build-host/roms_test
+check: build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/song.spc build-host/roms_test build-host/times_test
 	build-host/stream_test
 	build-host/vfill_test
 	build-host/snes_test build-host/song.spc
 	build-host/roms_test > build-host/roms_test.log || { tail -3 build-host/roms_test.log; exit 1; }; tail -1 build-host/roms_test.log
+	build-host/times_test
 	python3 test/serve_test.py
 	build-host/remote_test > build-host/remote_test.log || { tail -3 build-host/remote_test.log; exit 1; }; tail -1 build-host/remote_test.log
 
@@ -61,6 +62,11 @@ build-host/song.spc: $(SNES)/test/song.py
 build-host/roms_test: test/roms_test.c src/system/roms.c src/system/roms.h src/system/remote.c src/system/remote.h src/system/crc32.c src/system/fetch.h
 	@mkdir -p build-host
 	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -Itest/fake $(filter -I%,$(CFLAGS)) '-DMODE_VAR(x)=' -o $@ test/roms_test.c src/system/remote.c src/system/crc32.c
+
+# Mario Kart's best times, the clock's side and Kart's
+build-host/times_test: test/times_test.c src/system/times.c src/system/times.h ../common/boot/carry.h ../kart/src/saves.c ../kart/src/saves.h
+	@mkdir -p build-host
+	cc -std=gnu11 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/boot -o $@ test/times_test.c
 
 # SID TUNES, COMICS and the notes from the server, on a simulated network
 build-host/remote_test: test/remote_test.c src/sound/tunes.c src/scenes/comics.c src/scenes/comics.h src/system/remote.c src/system/remote.h src/system/notes.c src/system/notes.h src/system/fetch.h src/system/settings.h ../common/scope/comic.c ../common/c64/c64.c ../common/c64/cpu6502.c

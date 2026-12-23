@@ -3,8 +3,7 @@
 Super Mario Kart played on the clock's own Pico 2 W: both of the SNES' processors ([../common/snes](../common/snes)) and [the game as strokes](../../simulator/tools/mario-kart/README.md) on core 0, 60 times a second, the beam on core 1, the ODROID-GO gamepad over Bluetooth, [its music and sounds on the SID](../../simulator/tools/mario-kart/README.md#the-sound). No Wi-Fi. A program of its own, because the console's memories alone take half of the RAM; it lies in the flash beside the clock, and the clock's menu starts it ([../boot](../boot/README.md)).
 
 ```
-make flash     # the game beside the clock (../boot first, once), and start it; the clock and the best times stay. SOUND=SNES: below, kept in the build folder
-make times     # the best times to build/kart/times.bin; make flash puts them back if the clock has none
+make flash     # the game beside the clock (../boot first, once), and start it; the clock stays. SOUND=SNES: below, kept in the build folder
 make check     # on the Mac: every scene and all twenty tracks drawn from our console, stills in build/kart/stills (WIDE=1: for a scope); its sound's notes beside LakeSnes'
 make viewer    # the picture and the SID live on the Mac, over USB, in Chrome: the clock's viewer page
 ```
@@ -31,7 +30,7 @@ Needs `make get` and the ROM as in [simulator/tools/mario-kart](../../simulator/
 | [tools/stills.js](tools/stills.js), [tools/alltracks.js](tools/alltracks.js), [test/scene.c](test/scene.c) | The scenes on the Mac |
 | [src/sound_snes.c](src/sound_snes.c) | Instead of it with `SOUND=SNES`: the SNES' own sound, by a SIDKick with the firmware of [../sidkick](../sidkick): the sound chip's registers and the sound RAM over the SID's bus. The viewer page has no sound then. About 10,000 writes a second, at most 0.33 ms late in a race; game and picture together at most 15.5 ms of a frame's 16.6 |
 | [tools/sound.js](tools/sound.js), [test/sound.c](test/sound.c) | The sound on the Mac beside LakeSnes'; `WAV=1 node tools/sound.js`: to be heard, in `build/kart/sound` |
-| [src/saves.c](src/saves.c), [tools/times.py](tools/times.py), [test/saves.c](test/saves.c) | The best times in the flash; read on the Mac; tested there with power cuts at random |
+| [src/saves.c](src/saves.c) | The best times, from the clock and back to it ([../common/boot/carry.h](../common/boot/carry.h)); tested with the clock's side by [../controller/test/times_test.c](../controller/test/times_test.c) |
 | [src/profile.c](src/profile.c), [tools/profile.py](tools/profile.py) | Where a picture's time goes: `make flash PROFILE=1` |
 | [src/measure.c](src/measure.c), [tools/measure.py](tools/measure.py) | The processors alone, the first measurement: `make flash-measure`, `make measure` |
 
@@ -71,6 +70,6 @@ The game takes longer than alone (4.4 ms), because its ROM is read from the flas
 
 **Loading** takes only 14 to 20 frames between two menus. So that the kart driving by is seen, it always drives on to the edge (110 frames), over the next scene, whose music plays already; the pad's buttons count again when it is through.
 
-**Best times** and won cups: what the cartridge keeps with its battery, 2 KB, is written to the flash a second after the game changed it, and is there again when it is switched on. It lies in four sectors in turn from 0x3F8000 on, below the clock's settings; the old ones are erased at the start, so a save stops the beam and the sound for only 4.5 ms (measured; from the fourth save since the start on, for an erasing besides, about 50 ms). A power cut while writing leaves the save before. `make flash` leaves them alone. The tests' run (`m`) neither reads nor writes them.
+**Best times** and won cups: what the cartridge keeps with its battery, 2 KB, lies on [the clock's server](../controller/README.md#files-from-a-server) (`state/kart`), not in the flash. Kart has no Wi-Fi, so the clock fetches them and leaves them at the top of the RAM, which a restart keeps ([../common/boot/carry.h](../common/boot/carry.h)); a second after the game changed them they are there anew, and back in the clock they go to the server. A crash of Kart doesn't lose them. **A power cut does,** if it comes before the clock has sent them, about 10 s after the way back. The tests' run (`m`) neither reads nor writes them.
 
 **Memory:** 495 of 512 KB of the RAM: the console 276, the processors' code 42 (the instructions the game uses often, the others are in the flash), the beam's lists 53, the picture's shapes and the track 51, the rest is radio, USB, the SDK and 16 KB of buffers. The flash: 0.6 MB program, 0.5 the game, 0.3 the tracks.

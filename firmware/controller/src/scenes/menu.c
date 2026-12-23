@@ -166,7 +166,7 @@ int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
 		case VXCART: snprintf(v, 24, "%s", roms_label(ROM_VECTREX)); break;
 		case GBCART: snprintf(v, 24, "%s", roms_label(ROM_GAMEBOY)); break;
 		case DOOM: snprintf(v, 24, "%s", doom_there() ? "" : roms_known() ? "NOT LOADED" : "NO SERVER"); edit = false; break;
-		case KART: snprintf(v, 24, "%s", app_kart_there() ? "" : "NOT LOADED"); edit = false; break;
+		case KART: snprintf(v, 24, "%s", !app_kart_there() ? "NOT LOADED" : app_kart_waits() ? "LOADING" : ""); edit = false; break;
 		case H12: snprintf(v, 16, "%s", settings.h12 ? "ON" : "OFF"); break;
 		case DRIFT: snprintf(v, 16, "%s", settings.drift ? "ON" : "OFF"); break;
 		case SCREEN: snprintf(v, 16, "%s", settings.round ? "TUBE" : "SCOPE"); break;

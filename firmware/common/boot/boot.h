@@ -25,7 +25,7 @@ enum boot_failed { BOOT_OK, BOOT_NO_WIFI, BOOT_NO_SERVER, BOOT_NO_FILE, BOOT_TOO
 #define BOOT_CLOCK_AT  0x051000u
 #define BOOT_KART_AT   0x200000u
 #define BOOT_DOOM_AT   0x051000u            /* over the clock and Kart, from the server */
-#define BOOT_KART_END  0x3F8000u            /* also Doom's; then Kart's best times, the settings: outside the partitions */
+#define BOOT_KART_END  0x3F8000u            /* also Doom's; then 16 KB free, the settings: outside the partitions */
 
 static inline void boot_note(unsigned which) { BOOT_NOTE = BOOT_MAGIC | which; }
 /* Restart into it */

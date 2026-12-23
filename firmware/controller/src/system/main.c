@@ -29,6 +29,7 @@
 #include "menu.h"
 #include "mode.h"
 #include "notes.h"
+#include "times.h"
 #include "pad.h"
 #include "pico/rand.h"
 #include "pico/stdlib.h"
@@ -264,9 +265,19 @@ static void leave_for(unsigned program)
 	sid_bus_mute(true);
 	pad_sleep(true);   /* else the pad holds on to this connection for its 4 s and takes no new one */
 	sleep_ms(150);
+	if (program == BOOT_KART) times_hand();
 	boot_into(program);
 }
-void app_kart(void) { leave_for(BOOT_KART); }
+/* The best times first, if they are still on their way: right after the start, until the Wi-Fi is there */
+#define KART_WAIT_MS 15000
+static bool kart_waits;
+static uint32_t kart_from;
+void app_kart(void)
+{
+	if (times_ready()) leave_for(BOOT_KART);
+	if (!kart_waits) { kart_waits = true; kart_from = ms_now(); }
+}
+bool app_kart_waits(void) { return kart_waits; }
 void app_doom(void) { leave_for(BOOT_DOOM); }
 
 static void menu_input(enum menu_key k)
@@ -557,6 +568,7 @@ int main(void)
 {
 	uint32_t stat_t = 0;
 
+	times_take();
 	stdio_init_all();
 	scope_srand(get_rand_32());
 	bool stored = settings_load();
@@ -684,6 +696,8 @@ int main(void)
 		}
 		if (!vice_active() && scene != SCENE_VIDEO) roms_poll();
 		if (!menu_open && !vice_active()) notes_poll();
+		if (!vice_active() && scene != SCENE_VIDEO) times_poll();
+		if (kart_waits && (times_ready() || ms_now() - kart_from > KART_WAIT_MS)) leave_for(BOOT_KART);
 		radio_poll();
 		digi_update();
 		sidtest_update();

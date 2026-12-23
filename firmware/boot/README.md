@@ -3,7 +3,7 @@
 The clock and [Super Mario Kart](../kart/README.md) lie in the flash side by side, and the menu switches between them (MARIO KART there, START, SELECT or MENU held for a second and a half in the game). [Doom](../doom/README.md) needs the room of both, so the loader fetches it from [the clock's server](../controller/README.md#files-from-a-server) when DOOM is chosen in the menu, and the clock and Kart again after QUIT GAME. The Wi-Fi chip's firmware is in the flash once, for all.
 
 ```
-make flash     # once for a Pico: the loader, the Wi-Fi firmware, the clock. The settings and Kart's best times stay
+make flash     # once for a Pico: the loader, the Wi-Fi firmware, the clock. The settings stay
 make build     # only build; TALK=1: it tells over USB what it loads
 ```
 
@@ -17,7 +17,7 @@ After that, `make flash` in [../controller](../controller), [../kart](../kart) o
 | 0x051000 | 1724 KB | The clock (0.9 MB) |
 | 0x200000 | 2016 KB | Kart (1.9 MB with the game and its tracks) |
 | 0x051000 | 3740 KB | Or Doom, over both (3.7 MB with its WAD) |
-| 0x3F8000 | 16 KB | Kart's best times, outside the partitions |
+| 0x3F8000 | 16 KB | Free (Kart's best times until 2026-12-24; now on the server) |
 | 0x3FC000 | 4 KB | The clock's settings, outside the partitions; then two unused sectors and a free one |
 
 - **Choosing:** a program notes the next one in a register that a restart keeps (`boot_into()` in [../common/boot/boot.h](../common/boot/boot.h)) and restarts. The note counts once: after a power cut, or if Kart hangs, the clock starts, or Doom while that is in the flash. If Kart crashes, Kart starts again. Without a program that starts, the Pico shows its USB drive.

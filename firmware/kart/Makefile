@@ -1,9 +1,7 @@
 # Super Mario Kart on the clock's Pico 2 W, a firmware of its own: README.md
 #   make build     build/scope_kart.uf2, the game; build/kart_measure.uf2, its processors alone (the ROM is in both: never in the repo)
 #   make check     on the Mac: the scenes' strokes drawn from our console, stills in build/kart/stills; its sound's notes beside LakeSnes'
-#   make flash     the game into its place beside the clock (../boot), and start it; the clock and the best times stay
-#                  (are there none: those from build/kart/times.bin)
-#   make times     the best times to build/kart/times.bin in the repo's root
+#   make flash     the game into its place beside the clock (../boot), and start it; the clock stays
 #   make flash-measure, make measure   the processors alone: times over USB, the checksums compared with the Mac's
 #   make flash PROFILE=1   with src/profile.c: where a picture's time goes
 #   make flash SOUND=SNES  its own sound, for a SIDKick with the firmware of ../sidkick; kept in the build folder, SOUND=SID goes back
@@ -14,10 +12,6 @@ SNES = ../common/snes
 TOOL = $(ROOT)/simulator/tools/mario-kart
 GAME = $(ROOT)/build/snes
 ROM = $(GAME)/Super Mario Kart (USA).sfc
-# The best times (src/saves.c), a copy
-TIMES = $(ROOT)/build/kart/times.bin
-TIMES_AT = 0x103F8000
-times = @$(PICO) picotool save -r $(TIMES_AT) 0x103FC000 $(TIMES).$(1) -t bin -F $(CLOCK) > /dev/null
 H = build-host
 PROFILE = 0
 SOUND ?=
@@ -46,26 +40,14 @@ $(H)/scene: test/scene.c src/scene.c $(CONSOLE) $(TOOL)/smkmenus.c $(H)/dsp1.o $
 	$(HOST) test/scene.c src/scene.c $(CONSOLE) $(TOOL)/smkmenus.c ../common/scope/dlist.c $(H)/dsp1.o -lc++ -lm -o $@
 $(H)/sound: test/sound.c src/sound.c $(CONSOLE) $(SNES)/sdsp.c $(TOOL)/smksid.c $(H)/dsp1.o $(wildcard $(SNES)/*.h $(TOOL)/*.h src/*.h)
 	$(HOST) test/sound.c src/sound.c $(CONSOLE) $(SNES)/sdsp.c $(TOOL)/smksid.c $(H)/dsp1.o -lc++ -lm -o $@
-$(H)/saves: test/saves.c src/saves.c src/saves.h $(wildcard test/fake/*/*.h)
-	@mkdir -p $(H)
-	cc -std=gnu11 -O1 -g -Wall -Wextra -fsanitize=address,undefined -I test/fake test/saves.c -o $@
-check: $(H)/scene $(H)/sound $(H)/tracks.bin $(H)/saves
-	$(H)/saves $(H)/times.bin
-	python3 tools/times.py $(H)/times.bin $(H)/times.sram && cmp $(H)/times.sram $(H)/times.bin.sram
+check: $(H)/scene $(H)/sound $(H)/tracks.bin
 	node tools/sound.js
 	node tools/stills.js
 	node tools/alltracks.js
 $(H)/run: $(wildcard $(SNES)/*.[ch] $(SNES)/test/*.[ch]) $(H)/dsp1.o
 	cc -std=gnu11 -O2 -Wall -Wextra -I $(TOOL) $(SNES)/test/run.c $(SNES)/console.c $(SNES)/w65.c $(SNES)/spc.c $(H)/dsp1.o -lc++ -o $@
 
-times:
-	$(call times,now)
-	@if python3 tools/times.py $(TIMES).now; then mv $(TIMES).now $(TIMES); else rm -f $(TIMES).now; echo "no best times on the clock"; fi
-	$(PICO) picotool reboot $(CLOCK)
 flash: build
-	$(call times,now)
-	@if ! python3 tools/times.py $(TIMES).now && [ -f $(TIMES) ]; then $(PICO) picotool load $(TIMES) -t bin -o $(TIMES_AT) --ignore-partitions -v $(CLOCK); fi
-	@rm -f $(TIMES).now
 	$(MAKE) -C ../boot load N=2 BIN=$(CURDIR)/build/scope_kart.bin
 	python3 tools/start.py
 flash-measure: build
@@ -78,4 +60,4 @@ viewer-check: $(H)/sound
 	python3 tools/viewer.py 15 $(H)/on.sid
 measure: $(H)/run $(H)/ipl.bin
 	python3 tools/measure.py $(H)/run $(H)/kart.sfc $(H)/ipl.bin
-.PHONY: build check viewer viewer-check flash-measure flash measure times
+.PHONY: build check viewer viewer-check flash-measure flash measure
