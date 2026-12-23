@@ -28,6 +28,8 @@ static u16_t port;
 static struct tcp_pcb *pcb;
 static uintptr_t turn;          /* which fetch: an old one's DNS answer may still come */
 static uint8_t *dest;
+static const uint8_t *body;     /* a PUT's */
+static uint32_t body_len;
 static uint32_t room, got, size;
 static volatile uint32_t heard_at;
 static char hline[128];         /* a header line; a longer one is cut */
@@ -81,6 +83,10 @@ static const char *header_line(void)
 	if (!code) {   /* "HTTP/1.0 200 OK" */
 		const char *sp = strchr(hline, ' ');
 		code = sp && !strncmp(hline, "HTTP/", 5) ? atoi(sp + 1) : 0;
+		if (body && code / 100 == 2) {   /* stored: no need to hear the rest */
+			in_body = true;
+			return NULL;
+		}
 		if (code == 200) return NULL;
 		if (code) snprintf(what, sizeof what, "the server answered %d", code);
 		return code ? what : "that isn't a web server";
@@ -151,13 +157,16 @@ static void on_err(void *arg, err_t err)
 
 static err_t on_connected(void *arg, struct tcp_pcb *p, err_t err)
 {
-	char req[sizeof path + sizeof host + 80];
+	char req[sizeof path + sizeof host + 110], len[40] = "";
 
 	(void)arg;
 	(void)err;   /* always ERR_OK: a failure goes to on_err */
 	heard_at = ms_now();
-	const int n = snprintf(req, sizeof req, "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: ScopeClock/1.0\r\nConnection: close\r\n\r\n", path, host);
-	if (tcp_write(p, req, (u16_t)n, TCP_WRITE_FLAG_COPY) != ERR_OK) return fail("no memory to ask") ? ERR_ABRT : ERR_OK;
+	if (body) snprintf(len, sizeof len, "Content-Length: %lu\r\n", (unsigned long)body_len);
+	const int n = snprintf(req, sizeof req, "%s %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: ScopeClock/1.0\r\n%sConnection: close\r\n\r\n",
+	                       body ? "PUT" : "GET", path, host, len);
+	if (tcp_write(p, req, (u16_t)n, TCP_WRITE_FLAG_COPY) != ERR_OK ||
+	    (body && tcp_write(p, body, (u16_t)body_len, TCP_WRITE_FLAG_COPY) != ERR_OK)) return fail("no memory to ask") ? ERR_ABRT : ERR_OK;
 	tcp_output(p);
 	return ERR_OK;
 }
@@ -207,7 +216,7 @@ static bool parse(const char *u)
 	return true;
 }
 
-void fetch_start(const char *url, uint8_t *to, uint32_t max)
+static void begin(const char *url, uint8_t *to, uint32_t max, const uint8_t *data, uint32_t n)
 {
 	ip_addr_t addr;
 
@@ -215,6 +224,8 @@ void fetch_start(const char *url, uint8_t *to, uint32_t max)
 	drop();
 	turn++;
 	dest = to;
+	body = data;
+	body_len = n;
 	room = max;
 	got = size = hlen = 0;
 	code = 0;
@@ -230,6 +241,10 @@ void fetch_start(const char *url, uint8_t *to, uint32_t max)
 	}
 	cyw43_arch_lwip_end();
 }
+
+void fetch_start(const char *url, uint8_t *to, uint32_t max) { begin(url, to, max, NULL, 0); }
+void fetch_put(const char *url, const uint8_t *data, uint32_t n) { begin(url, NULL, 0, data, n); }
+uint32_t fetch_turn(void) { return (uint32_t)turn; }
 
 enum fetch_state fetch_poll(void)
 {

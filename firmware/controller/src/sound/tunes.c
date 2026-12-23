@@ -240,14 +240,14 @@ static void poll_server(void)
 
 void tunes_enter(void)
 {
-	mode_ram(MODE_C64 | MODE_TUNES | MODE_REMOTE);
+	mode_ram(MODE_C64 | MODE_TUNES | MODE_REMOTE | MODE_REMOTE_BUF);
 	playing = false;
 	err[0] = 0;
 	sid_bus_flush();   /* the SIDKick told its chip anew: it may have restarted meanwhile */
 	remote = settings.server[0];
 	if (remote) {
 		ntunes = 0;
-		remote_start("tunes", true, 0);
+		remote_start("tunes", true, 0, NULL, 0);
 		card_wait("Looking for the tunes");
 		return;
 	}

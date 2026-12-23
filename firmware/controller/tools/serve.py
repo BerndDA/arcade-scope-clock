@@ -2,7 +2,8 @@
 """The clock's files from a server in the home network (docs/network-files-plan.md): writes them with an index for
 each kind into a folder, then serves it over HTTP until Ctrl+C.
 
-    serve.py [FILE or FOLDER ...]   without any: tunes/ and build/comics.bin
+    serve.py [FILE or FOLDER ...]   without any: tunes/, build/comics.bin and the SNES songs in build/spc (at the repo's
+                                    root) that tools/snes_songs.txt names, in its order
     --out DIR      the folder (default: build/www at the repo's root, not in git)
     --port N       default 8766
     --write        only write the folder: any web server can serve it, on a NAS for example
@@ -10,9 +11,11 @@ each kind into a folder, then serves it over HTTP until Ctrl+C.
 What the clock asks for:
     /tunes.txt           "SCOPE1 <files>", then a line for each: bytes, crc32 (8 hex digits), name
     /tunes/<crc32>       the file; a changed file has another address, so an old index never gets a wrong one
+    /spc/<crc32>         a song of the SNES by itself; its name in the index: GAME/TITLE, a game's one after the other
+    /state/<name>        what the clock wants to find again (its scene, ...): PUT stores up to 4 KB, GET reads it. It
+                         is in the folder's state/; a server without PUT does, the clock then starts with its clock face
 The kinds and names are tools/store.py's. The comics come one by one, each as a pack of its own (comic.c reads it
-like the whole). SNES songs aren't served yet. No login: whoever is in the network can read it all. Standard
-library only.
+like the whole). No login: whoever is in the network can read it all, and store a few KB. Standard library only.
 """
 import argparse
 import functools
@@ -24,12 +27,16 @@ import struct
 import sys
 import zlib
 
+import spc_album
 import store
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONTROLLER = os.path.dirname(HERE)
 OUT = os.path.join(CONTROLLER, "..", "..", "build", "www")
 DEFAULT = [os.path.join(CONTROLLER, "tunes"), os.path.join(CONTROLLER, "build", "comics.bin")]
+SPC = os.path.join(CONTROLLER, "..", "..", "build", "spc")
+SONGS = os.path.join(HERE, "snes_songs.txt")
+STATE_MAX, STATES = 4096, 32
 MAGIC = "SCOPE1"
 
 
@@ -51,19 +58,41 @@ def split_comics(pack):
     return out
 
 
+def song(data):
+    """A .spc as the clock wants it, 0x10200 bytes: without what may follow, with the RAM under the boot ROM"""
+    if len(data) < 0x10200:
+        data = data[:0x10180] + bytes(64) + data[0x100C0:0x10100]
+    return data[:0x10200]
+
+
 def collect(paths):
     """{kind: {label: data}}, and how many files were left out"""
-    files, bad = store.read_files(paths)
-    kinds = {}
+    paths = list(store.in_folders(paths))
+    songs = [p for p in paths if p.lower().endswith(".spc")]
+    files, bad = store.read_files([p for p in paths if p not in songs])
+    kinds, games = {}, {}
     for name, data in files.items():
         kind, label = name.split("/", 1)
-        if kind == "spc":
-            print(f"{name}: SNES songs aren't served yet, left out")
-            bad += 1
-        elif name == "comics/comics":
+        if name == "comics/comics":
             kinds.setdefault(kind, {}).update(split_comics(data))
         else:
             kinds.setdefault(kind, {})[label] = data
+    for path in songs:
+        with open(path, "rb") as f:
+            data = f.read()
+        if not spc_album.is_spc(data):
+            print(f"{path}: not a song of the SNES, left out")
+            bad += 1
+            continue
+        title = data[0x2E:0x4E].split(b"\0")[0].decode("latin-1").strip() if data[0x23] == 26 else ""
+        game = (spc_album.game(data) or "Songs").replace("/", "-")
+        games.setdefault(game, []).append((title or store.stem(path), song(data)))
+    for game, its in games.items():
+        for title, data in its:
+            label, k = f"{game}/{title}", 2
+            while label in kinds.setdefault("spc", {}):
+                label, k = f"{game}/{title} {k}", k + 1
+            kinds["spc"][label] = data
     return kinds, bad
 
 
@@ -86,7 +115,7 @@ def write(out, kinds):
         folder = os.path.join(out, kind)
         os.makedirs(folder, exist_ok=True)
         lines, crcs = [], {}
-        for label in sorted(files, key=order):
+        for label in files if kind == "spc" else sorted(files, key=order):   # the songs as in their list
             data = files[label]
             crc = f"{zlib.crc32(data):08x}"
             if crcs.setdefault(crc, data) != data:
@@ -125,6 +154,33 @@ def address():
             return "127.0.0.1"
 
 
+class Handler(http.server.SimpleHTTPRequestHandler):
+    """The folder, and PUT for /state/<name>"""
+    def refuse(self, code):
+        self.close_connection = True
+        self.send_error(code)
+
+    def do_PUT(self):
+        name = re.fullmatch(r"/state/([a-z0-9-]{1,32})", self.path)
+        size = self.headers.get("Content-Length", "")
+        if not name:
+            return self.refuse(403)
+        if not re.fullmatch(r"\d{1,9}", size) or int(size) > STATE_MAX:
+            return self.refuse(413)
+        folder = os.path.join(self.directory, "state")
+        path = os.path.join(folder, name[1])
+        os.makedirs(folder, exist_ok=True)
+        if not os.path.exists(path) and len(os.listdir(folder)) >= STATES:
+            return self.refuse(507)
+        self.connection.settimeout(10)
+        data = self.rfile.read(int(size))
+        if len(data) != int(size):
+            return self.refuse(400)
+        replace(path, data)
+        self.send_response(204)
+        self.end_headers()
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("files", nargs="*")
@@ -134,6 +190,8 @@ def main():
     a = p.parse_args()
 
     paths = a.files or [f for f in DEFAULT if os.path.exists(f)]
+    if not a.files and os.path.isdir(SPC):
+        paths += store.listed([SPC], SONGS)
     if not paths:
         raise store.Failed("no files: .sid files in tunes/, make comics, or name some")
     kinds, _ = collect(paths)
@@ -144,7 +202,7 @@ def main():
     write(out, kinds)
     if a.write:
         return
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=out)
+    handler = functools.partial(Handler, directory=out)
     with http.server.ThreadingHTTPServer(("", a.port), handler) as server:
         print(f"http://{address()}:{server.server_port}/ (Ctrl+C stops); on the clock, once: "
               f"@server {address()}{'' if server.server_port == 8766 else f':{server.server_port}'}", flush=True)

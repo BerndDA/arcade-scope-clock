@@ -1,6 +1,6 @@
 # Plan: files and firmwares from a server
 
-Status 2026-12-24: step 1 is done: SID TUNES and COMICS come from the server ([controller README](../firmware/controller/README.md#files-from-a-server)). SNES TUNES is next. Numbers marked "guess" have to be measured.
+Status 2026-12-24: steps 1 and 2 are done: SID TUNES, COMICS and SNES TUNES come from the server, and the scene and the station are kept there ([controller README](../firmware/controller/README.md#files-from-a-server)). Numbers marked "guess" have to be measured.
 
 ## Goal
 
@@ -13,7 +13,7 @@ Status 2026-12-24: step 1 is done: SID TUNES and COMICS come from the server ([c
 - **Into RAM, not into the flash,** wherever a file fits. No automatic cache in the flash.
 - **HTTP for everything,** if the loader with TCP fits beside Doom; otherwise TFTP for the loader alone. The clock has a small HTTP client already (`controller/src/sound/radio.c`). A script writes an index file, because the menu needs a list.
 - **In the end the flash holds only the programs and the settings the clock needs to run and that rarely change** (the owner, 2026-12-24): Wi-Fi, time zone, server, calibration, screen, SID chip and speaker, 12 hours, drift, the pad's pairing. No files, no favourites; once every kind comes from the server, the file area goes. Without the server the clock has its faces, its own games and the radio. Until then each kind plays from the flash as long as it isn't moved.
-- **What changes often leaves the settings:** the scene (written 5 s after every change of scene, SNES TUNES at once) and the radio's station. To be decided: see Open.
+- **What changes often is kept on the server** (the owner's idea, 2026-12-24): `PUT /state/<name>`, up to 4 KB. If it is lost, it doesn't matter. The scene and the radio's station: done.
 - **Clock and Kart lie in the flash side by side,** a bootloader only chooses. Doom needs nearly the whole flash, so it is loaded from the server each time, and the clock and Kart after it.
 - **The CYW43 blob once, in a fixed slot** (231 KB; the SDK's `pico_use_wifi_firmware_partition`), shared by all firmwares and the loader, never overwritten.
 
@@ -39,8 +39,8 @@ Writing the flash makes the beam dark for about 50 ms per 4 KB, so only behind a
 Each is useful by itself.
 
 1. **Server and index; SID tunes and comics into RAM.** No bootloader needed. The server's address as a setting. Without the server: a short message, and it tries again. **Done.**
-2. **SNES TUNES next** (the owner, 2026-12-24): each song as its own `.spc`, about 66 KB. `remote.c`'s buffer (72 KB) holds one, so not the next one ahead: a pause of about 0.3 s, beside the 1.7 s the song takes over the bus to the SIDKick anyway. `serve.py` leaves the songs out so far; their order is a list's (`tools/snes_songs.txt`), and the scene steps by game, too, so the index has to say the game.
-3. **The other small files into RAM:** C64 games, Vectrex, Game Boy up to 128 KB. The scenes take a pointer from `store_data()` today; it has to be able to point into RAM, and a restart of a game must not need what was overwritten. Large Game Boy games: see Open.
+2. **SNES TUNES, and what changes often.** Each song by itself, fetched straight into the sound RAM. **Done.**
+3. **The other small files into RAM:** C64 games, Vectrex, Game Boy up to 128 KB. The scenes take a pointer from `store_data()` today; it has to be able to point into RAM, and a restart of a game must not need what was overwritten. Large Game Boy games: see Open. **At its end the flash's file system goes completely** (the owner, 2026-12-24): `common/store`, `src/system/files.c`, `@files`, `@upload`, `store.py`'s USB part with `make ls`, `put`, `rm` and the makes that load files, SID TUNES', COMICS' and SNES TUNES' ways from the flash with the albums (`salbum.c`).
 4. **Bootloader, clock and Kart side by side.** The blob's slot, new link addresses, the choice in the menus, the way back.
 5. **Doom from the server.** The loader runs from RAM. It checks that the server and the whole image are there before it erases anything, checks the SHA-256 before the start, and begins again after a power cut. USB flashing stays as the rescue.
 
@@ -68,9 +68,8 @@ Each is useful by itself.
 
 ## Open
 
-- **The scene after a power cut,** when it isn't stored any more: a clock face chosen in the menu as the start (proposed). After a restart by the watchdog it can come back from RAM that the start leaves alone. The radio then starts with its first station.
+- **Kart's best times** are written to the flash after a race. They should go to the server, too, but Kart has no Wi-Fi (`pico_cyw43_arch_none`) and 25 KB of RAM left. With the bootloader (step 4) it could leave them in RAM that a restart keeps, and the clock sends them on and hands them back.
 - **Large Game Boy games** (256 KB and more): leave them out, or one slot in the flash after all.
-- **Kart's best times** are written to the flash after a race: to the server (it would have to take uploads), or keep them as an exception.
 - What runs the server: a NAS, a Raspberry Pi or the Mac (which must not sleep then)?
 
 ## Looked at and put aside

@@ -8,7 +8,7 @@
 #                 (build-sidkick/scope_clock.uf2; make flash-sidkick loads it). TUBE= as for build
 #   make ls       the files on the clock (tunes, ROMs, games, comics), over USB while it runs, as all these:
 #   make put FILE=game.gb   one more; make rm NAME="gameboy/TETRIS" takes it away
-#   make serve    tunes/ and the comics from this Mac over HTTP, for the clock (tools/serve.py; FILES="a.sid dir" for others)
+#   make serve    tunes/, the comics and build/spc/'s songs from this Mac over HTTP, for the clock (tools/serve.py; FILES="a.sid dir" for others)
 #   make tunes    the .sid files in tunes/ to the flash, for SID TUNES (replaces the ones there)
 #   make random-tunes  N random tunes from HVSC into tunes/random/, then make tunes (N=20, FROM=MUSICIANS)
 #   make top-tunes     the 100 classics in tools/top_tunes.txt into tunes/top/, then make tunes
@@ -50,25 +50,25 @@ CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc/output -Isr
 check: build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/snes.alb
 	build-host/stream_test
 	build-host/vfill_test
-	build-host/snes_test build-host/snes.alb
+	build-host/snes_test build-host/snes.alb --spc build-host/song.spc
 	python3 test/serve_test.py
 	build-host/remote_test > build-host/remote_test.log || { tail -3 build-host/remote_test.log; exit 1; }; tail -1 build-host/remote_test.log
 
 # SNES TUNES with sid_bus.c, simulated hardware and a SIDKick's model, on a song of our own; your own songs:
 # build-host/snes_test ALBUM (tools/spc_album.py ALBUM *.spc)
 SNES = ../common/snes
-build-host/snes_test: test/snes_test.c test/fake/fake.h src/scenes/snes_tunes.c src/sound/sid_bus.c src/sound/sid_bus.h $(wildcard $(SNES)/*.c $(SNES)/*.h)
+build-host/snes_test: test/snes_test.c src/system/remote.c src/system/remote.h test/fake/fake.h src/scenes/snes_tunes.c src/sound/sid_bus.c src/sound/sid_bus.h $(wildcard $(SNES)/*.c $(SNES)/*.h)
 	@mkdir -p build-host
-	cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -Wdouble-promotion -DSPC_DIRTY -Itest/fake $(filter -I%,$(CFLAGS)) -I$(SNES) -I../common/store -o $@ test/snes_test.c $(addprefix $(SNES)/,stune.c salbum.c sdsp.c slink.c schip.c spc.c svoices.c) -lm
+	cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -Wdouble-promotion -DSPC_DIRTY -Itest/fake $(filter -I%,$(CFLAGS)) -I$(SNES) -I../common/store '-DMODE_VAR(x)=' -o $@ test/snes_test.c src/system/remote.c $(addprefix $(SNES)/,stune.c salbum.c sdsp.c slink.c schip.c spc.c svoices.c) -lm
 build-host/snes.alb: tools/spc_album.py $(SNES)/test/song.py
 	@mkdir -p build-host
 	@python3 $(SNES)/test/song.py build-host/song.spc
 	python3 tools/spc_album.py $@ build-host/song.spc build-host/song.spc build-host/song.spc
 
-# SID TUNES and COMICS from the server, on a simulated network
-build-host/remote_test: test/remote_test.c src/sound/tunes.c src/scenes/comics.c src/scenes/comics.h src/system/remote.c src/system/remote.h src/system/fetch.h src/system/settings.h ../common/scope/comic.c ../common/c64/c64.c ../common/c64/cpu6502.c
+# SID TUNES, COMICS and the notes from the server, on a simulated network
+build-host/remote_test: test/remote_test.c src/sound/tunes.c src/scenes/comics.c src/scenes/comics.h src/system/remote.c src/system/remote.h src/system/notes.c src/system/notes.h src/system/fetch.h src/system/settings.h ../common/scope/comic.c ../common/c64/c64.c ../common/c64/cpu6502.c
 	@mkdir -p build-host
-	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/c64 -I../common/sound -I../common/store -o $@ test/remote_test.c ../common/c64/c64.c ../common/sound/sid_env.c ../common/scope/comic.c -lm
+	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -Wno-initializer-overrides -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/c64 -I../common/sound -I../common/store -o $@ test/remote_test.c ../common/c64/c64.c ../common/sound/sid_env.c ../common/scope/comic.c -lm
 
 build-host/stream_test: test/stream_test.c src/output/stream.c src/output/stream.h ../common/scope/dlist.c
 	@mkdir -p build-host

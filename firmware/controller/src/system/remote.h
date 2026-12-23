@@ -1,7 +1,7 @@
 /*
  * One kind of files from the server in the settings (@server; tools/serve.py): its index, then the files one by one
  * into the modes' shared RAM (MODE_REMOTE). While one is used the next is fetched, too, so it is there when it is
- * chosen: one lies at the buffer's start, the other at its end, if they fit. For SID TUNES and COMICS. A lost server:
+ * chosen: one lies at the buffer's start, the other at its end, if they fit. For SID TUNES, COMICS and SNES TUNES. A lost server:
  * everything from the index on again, every few seconds.
  */
 #pragma once
@@ -21,15 +21,18 @@ enum remote_state {
 	REMOTE_FAILED,    /* remote_error(); it tries again by itself */
 };
 
-/* The scene starts; the shared RAM's MODE_REMOTE is fresh. kind: "tunes". shuffled: in a random order, a new one each
+/* The scene starts; the shared RAM's MODE_REMOTE is fresh. to: the scene's own memory for the files, of this size;
+ * NULL: ROOM bytes in MODE_REMOTE_BUF, which must be fresh, too. kind: "tunes". shuffled: in a random order, a new one each
  * time; else as in the list, from place on */
-void remote_start(const char *kind, bool shuffled, int place);
+void remote_start(const char *kind, bool shuffled, int place, uint8_t *to, uint32_t size);
 void remote_stop(void);       /* before the scene leaves the shared RAM */
 /* Every frame. True: the chosen file has just come */
 bool remote_poll(void);
 /* The next one (1) or the one before (-1). True: it is here already; else the old one is gone, too, and remote_poll()
- * says when it is here. Nothing without a list */
+ * says when it is here. 0: the same one again, as it is there. Nothing without a list */
 bool remote_step(int by);
+/* So many steps to the next group's first file (the names' part before a /: a game's songs) */
+int remote_next_group(void);
 
 enum remote_state remote_state(void);
 bool remote_listed(void);     /* there is a list to step through */

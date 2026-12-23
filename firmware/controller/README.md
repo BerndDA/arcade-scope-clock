@@ -42,7 +42,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@` then enter | `@` alone shows the time; `@18:30[:15]` or `@2026-12-24 [18:30]` sets it by hand (local time) |
 | `@wifi` | store a Wi-Fi network: asks for the name and the password (echoed as `*`), then connects |
 | `@sync` | connect again now |
-| `@server [HOST[:PORT]\|off]` | show or set where SID TUNES and COMICS come from ([below](#files-from-a-server)); without a port 8766; `off`: from the flash |
+| `@server [HOST[:PORT]\|off]` | show or set where SID TUNES, SNES TUNES and COMICS come from ([below](#files-from-a-server)); without a port 8766; `off`: from the flash |
 | `@tz [TZ]` | show or set the time zone, a POSIX TZ string; Germany (`CET-1CEST,M3.5.0,M10.5.0/3`) by default |
 | `b` | show the pad's reports (again: hide them) |
 | `@forgetpad` | forget the paired pad and search again |
@@ -79,8 +79,9 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [console.c](src/system/console.c), [console.h](src/system/console.h) | The serial console's line after `@` (`@wifi`, `@tz`, `@cal`, `@radio`, ...) and the help |
 | [files.c](src/system/files.c), [files.h](src/system/files.h) | The files in the flash ([../common/store](../common/store/README.md)): where they lie, and the upload from the Mac |
 | [fetch.c](src/system/fetch.c), [fetch.h](src/system/fetch.h) | A file from a server in the home network into RAM, over HTTP; `@fetch` ([below](#files-from-a-server)) |
-| [remote.c](src/system/remote.c), [remote.h](src/system/remote.h) | One kind of files from the server: its list, the chosen file and the next one ahead, trying again; for SID TUNES and COMICS ([test/remote_test.c](test/remote_test.c)) |
-| [settings.c](src/system/settings.c), [settings.h](src/system/settings.h) | The settings in the flash: the Wi-Fi network, the time zone, the scene and the rest |
+| [remote.c](src/system/remote.c), [remote.h](src/system/remote.h) | One kind of files from the server: its list, the chosen file and the next one ahead, trying again; for SID TUNES, SNES TUNES and COMICS ([test/remote_test.c](test/remote_test.c)) |
+| [notes.c](src/system/notes.c), [notes.h](src/system/notes.h) | The scene and the station, kept on the server |
+| [settings.c](src/system/settings.c), [settings.h](src/system/settings.h) | The settings in the flash: the Wi-Fi network, the time zone, the server and the rest that rarely changes |
 | [timesync.c](src/system/timesync.c), [timesync.h](src/system/timesync.h) | Wi-Fi, NTP and the clock |
 | [pad.c](src/system/pad.c), [pad.h](src/system/pad.h) | The gamepad: search, pairing, HID over GATT (BTstack), the cards for its screen |
 | [btstack_config.h](src/system/btstack_config.h), [clock_gatt.gatt](src/system/clock_gatt.gatt) | BTstack's settings (LE only) and the clock's own small GATT database |
@@ -122,7 +123,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | **Elsewhere** | |
 | [third_party/minimp3](third_party/minimp3/README.md) | The MP3 decoder (public domain), one change: its scratch is static |
 | [tools/store.py](tools/store.py) | Lists, sends and removes the files in the flash over USB (`make ls`, `put`, `rm`, `tunes`, `giana`, ...) |
-| [tools/serve.py](tools/serve.py) | The tunes and comics with an index, over HTTP (`make serve`); its test: [test/serve_test.py](test/serve_test.py) |
+| [tools/serve.py](tools/serve.py) | The tunes, comics and SNES songs with an index, and the notes, over HTTP (`make serve`); its test: [test/serve_test.py](test/serve_test.py) |
 | [tools/mode_ram.py](tools/mode_ram.py) | How much of the shared RAM each mode takes, after every build |
 | [tools/pack_comics.js](tools/pack_comics.js), [tools/comics.txt](tools/comics.txt) | Converts and packs the comics in the list (`make comics`) |
 | [test/stream_test.c](test/stream_test.c), [test/vfill_test.c](test/vfill_test.c) | Host tests (`make check`) |
@@ -215,7 +216,7 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | SCREEN | TUBE (the start): the picture is cut round at the tube's edge (`SCOPE_TUBE_R`, 1.3) and sized to the tube (the gain: 1 for the DG7-32; X 0.679, Y 0.697 for the DG7-74A, the default (`TUBE=DG7-32` for the other), [../common/scope](../common/scope/README.md)), and BEAM RUNNER shows as much of its level as fits in the circle; SCOPE: no edge, as drawn, for the oscilloscope; there the test pattern marks the corners of the scope's screen, to size the picture with the scope's knobs ([12-scope-screen-corners.svg](../../docs/hm412/12-scope-screen-corners.svg)) |
 | WI-FI | the state, read only (a network is stored over serial: `@wifi`) |
 
-The shown scene (not the test pattern, VIDEO, TRAILER or GAME BOY), 12 hours, the drift, the screen, the web radio's station, the SID chip, the speaker and the circle generator's calibration (`@cal`) are stored in the settings (version 10; older ones are read and kept): when the menu closes, or 5 s after the last Start or key, so stepping through the scenes doesn't write the flash each time (every write darkens the beam for about 50 ms). After a restart the clock shows the same scene again. The encoder will drive the same menu: turning for up and down, pressing for OK.
+The shown scene (not the test pattern, VIDEO, TRAILER or GAME BOY) and the web radio's station are kept on the [server](#files-from-a-server). 12 hours, the drift, the screen, the SID chip, the speaker and the circle generator's calibration (`@cal`) are stored in the settings (version 10; older ones are read and kept): when the menu closes, or 5 s after the last Start or key, so stepping through the scenes doesn't write the flash each time (every write darkens the beam for about 50 ms). After a restart the clock shows the same scene again. The encoder will drive the same menu: turning for up and down, pressing for OK.
 
 ![The menu](docs/menu.png) ![SETTINGS](docs/menu-settings.png)
 
@@ -245,20 +246,21 @@ Meanwhile the clock shows the digital face, flickering: the beam is dark for abo
 
 ## Files from a server
 
-SID TUNES and COMICS get their files from a server in the home network, fetched into RAM when they are chosen ([remote.c](src/system/remote.c)). The other kinds still lie in the flash; they follow ([the plan](../../docs/network-files-plan.md)).
+SID TUNES, SNES TUNES and COMICS get their files from a server in the home network, fetched into RAM when they are chosen ([remote.c](src/system/remote.c)). The other kinds still lie in the flash; they follow ([the plan](../../docs/network-files-plan.md)).
 
 On the clock's console, once: `@server my-mac.fritz.box` (a name the router knows, or the address; stored). The server has to run while one of them plays. Without it, or without Wi-Fi, they say so and try again every 5 s; they don't fall back to the flash:
 
 ```sh
-make serve                          # tunes/ and the comics (build/comics.bin) from this Mac; Ctrl+C stops
+make serve                          # tunes/, the comics (build/comics.bin) and the SNES songs (build/spc) from this Mac; Ctrl+C stops
 make serve FILES="a.sid folder"     # others
 python3 tools/serve.py --write --out DIR   # only the folder, for any web server (a NAS)
 ```
 
-- **The folder** (`build/www` in the repo's root, not in git): for each kind an index, `tunes.txt`: `SCOPE1 <files>`, then a line for each file with its bytes, crc32 and name. The file is at `tunes/<crc32>`, so a changed file has another address. A comic is a pack of its own.
+- **The folder** (`build/www` in the repo's root, not in git): for each kind an index, `tunes.txt`: `SCOPE1 <files>`, then a line for each file with its bytes, crc32 and name. The file is at `tunes/<crc32>`, so a changed file has another address. A comic is a pack of its own; a SNES song's name is `GAME/TITLE`, a game's songs one after the other.
+- **The scene and the radio's station** are kept there, too, not in the flash ([notes.c](src/system/notes.c)): 3 s after a change the clock sends them (`PUT /state/clock`), and after a start it asks for them once the Wi-Fi is there, about 10 s in. Until then, without a server, or if they are lost: the digital clock. The server takes up to 32 such notes of 4 KB; a server without PUT does as well.
 - **On the clock:** `@fetch http://192.168.178.141:8766/tunes.txt` on the console fetches any file into the modes' shared RAM and prints the time and the crc32, to test. The scene waits meanwhile and starts again after. The server has to say the length; after 5 s without an answer it gives up.
 - **Measured** (2026-12-24, a tune of 56 KB from the Mac, 20 times): 0.1 to 0.9 s, half of them under 0.25 s, all without an error. In SID TUNES the next tune started 3 to 31 ms after the press, 24 times.
-- **No login:** whoever is in the home network can read what is served.
+- **No login:** whoever is in the home network can read what is served, and store notes.
 
 ## The modes' shared RAM
 
@@ -416,6 +418,8 @@ Plays `.spc` files, the SNES' counterpart to `.sid`: a snapshot of the console's
 **To play:** left/right the song, A the next game. A song plays as long as its file says, fades out, and the next one follows (a file without a length: 2:30). It plays on behind the menu. After SOUND OFF it begins again.
 
 **The picture** ([../common/scope/snes.c](../common/scope/snes.c)): a score that runs to the left, the last four seconds. A note's height is its pitch; at the front each of the eight voices is a ring, as large as it is loud, and as far left or right as the song puts it (also if only one side is connected: the SIDKick mixes to mono). Drums and noise, which have no pitch, are strokes below. The chip only knows how fast a sample is played, so each sample's own pitch is measured when it is first heard ([../common/snes/svoices.c](../common/snes/svoices.c)). `make snes-still SONG=file.spc AT=20` draws it on the Mac.
+
+**From the server** (`@server` set, [how](#files-from-a-server)): the songs [tools/snes_songs.txt](tools/snes_songs.txt) names, in its order, each its `.spc`, straight into the sound RAM; so there is no room for the next one ahead. A song comes in 0.1 to 0.3 s and plays about 2.3 s after the press (measured 2026-12-24). `@snes N` plays song N of `http://<server>/spc.txt`. For other songs: change the list, `make serve` again.
 
 **Songs:** your own files, in `build/spc/` in the repo's root, never in the repo. `make snes-tunes` sends those named in [tools/snes_songs.txt](tools/snes_songs.txt), in that order (`SONGS=dir`: all of a folder's). The songs of one game are one file on the clock, `spc/DONKEY KONG COUNTRY`, because they share their program and most samples: each block of 256 bytes is in there once ([tools/spc_album.py](tools/spc_album.py)), so all 29 of that game take 341 instead of 1,885 KB. `make put FILE="a.spc b.spc"` replaces a game's whole album.
 

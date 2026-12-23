@@ -16,6 +16,7 @@
 #include "files.h"
 #include "gameboy_scene.h"
 #include "mode.h"
+#include "notes.h"
 #include "pad.h"
 #include "radio.h"
 #include "settings.h"
@@ -44,7 +45,7 @@ void console_help(void)
 	       "  v  VIDEO: a picture from the Mac over Wi-Fi (make ard)\n"
 	       "  g  next game      arrows left/right, space: play (up arrow: fire)\n"
 	       "     SID TUNES: left/right the tune, fire the next song (from the server, @server, or make tunes)\n"
-	       "     SNES TUNES: left/right the song, fire the next game (make snes-tunes loads them)\n"
+	       "     SNES TUNES: left/right the song, fire the next game (from the server, @server, or make snes-tunes)\n"
 	       "     COMICS: left/right the comic, fire the next page (from the server, @server, or make comics)\n"
 	       "     GIANA SISTERS: arrows left/right, space jumps (make giana loads it)\n"
 	       "     BUBBLE BOBBLE: arrows left/right, space jumps and blows (make bubble loads it)\n"
@@ -61,7 +62,7 @@ void console_help(void)
 	       "     @forgetpad  forget the paired pad and search again\n"
 	       "     @scene [NAME|N]  the scenes, or straight into one (a game at once)\n"
 	       "     @files  the tunes, ROMs, games and comics in the flash (make put, make rm on the Mac)\n"
-	       "     @server [HOST[:PORT]|off]  where SID TUNES and COMICS come from (make serve on the Mac); off: the flash\n"
+	       "     @server [HOST[:PORT]|off]  where SID TUNES, SNES TUNES and COMICS come from (make serve on the Mac); off: the flash\n"
 	       "     @fetch URL  a file from the server (make serve on the Mac) into RAM, and how fast it came\n"
 	       "     @vectrex [NAME|N]  the Vectrex's cartridges, or VECTREX with one at once\n"
 	       "     @snes [N]  the SNES' songs, or SNES TUNES with one at once\n"
@@ -200,6 +201,15 @@ static void gameboy_command(const char *a)
 static void snes_command(const char *a)
 {
 	const char *title, *game;
+	if (settings.server[0]) {
+		if (!*a || atoi(a) < 1) printf("snes: the list is at http://%s/spc.txt; @snes N plays its song N\n", settings.server);
+		else {
+			if (app_scene() == SCENE_SNES) app_set_scene(SCENE_DIGITAL, true);   /* it keeps its own place */
+			snes_tunes_choose(atoi(a) - 1);
+			app_set_scene(SCENE_SNES, false);
+		}
+		return;
+	}
 	if (!*a) {
 		int i = 0;
 		for (; snes_tunes_name(i, &title, &game); i++) printf("  %3d %.32s, %.32s\n", i + 1, title, game);
@@ -212,7 +222,7 @@ static void snes_command(const char *a)
 	app_set_scene(SCENE_SNES, false);
 }
 
-/* @server [HOST[:PORT]|off]: where SID TUNES and COMICS get their files (make serve) */
+/* @server [HOST[:PORT]|off]: where SID TUNES, SNES TUNES and COMICS get their files (make serve) */
 static void server_command(const char *a)
 {
 	if (*a) {
@@ -231,14 +241,14 @@ static void server_command(const char *a)
 			snprintf(s, sizeof s, "%.*s%s", (int)n, a, port ? "" : ":8766");
 		}
 		const enum scene was = app_scene();
-		const bool uses = was == SCENE_TUNES || was == SCENE_COMICS;
+		const bool uses = was == SCENE_TUNES || was == SCENE_COMICS || was == SCENE_SNES;
 		if (uses) app_set_scene(SCENE_DIGITAL, true);   /* it stops the old one's */
 		copy(settings.server, sizeof settings.server, s);
 		settings_save();
 		if (uses) app_set_scene(was, true);
 	}
-	if (settings.server[0]) printf("server %s: SID TUNES and COMICS come from it\n", settings.server);
-	else printf("no server: SID TUNES and COMICS come from the flash\n");
+	if (settings.server[0]) printf("server %s: SID TUNES, SNES TUNES and COMICS come from it\n", settings.server);
+	else printf("no server: SID TUNES, SNES TUNES and COMICS come from the flash\n");
 }
 
 static void command(const char *s)
@@ -270,7 +280,7 @@ static void command(const char *s)
 		else {
 			uint8_t was = settings.station;
 			radio_command(s + 5);
-			if (settings.station != was) app_save_later();
+			if (settings.station != was) notes_station();
 		}
 		return;
 	}

@@ -3,7 +3,6 @@
  * `snes_test ALBUM [ALBUM]` */
 #define SID_KICK
 #define SID_BUS_PARALLEL        /* its pins are the easiest to read; the rest is the same */
-#define MODE_VAR(part)
 #include "../src/sound/sid_bus.c"
 #define stats scene_stats
 #include "../src/scenes/snes_tunes.c"
@@ -11,7 +10,9 @@
 #include <math.h>
 #include <stdlib.h>
 
+#include "fetch.h"
 #include "schip.h"
+#include "timesync.h"
 
 struct settings settings;
 #define CHECK(c, ...) do { if (!(c)) { printf("snes_test: %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf(" (%.3f s)\n", (double)fake_us / 1e6); exit(1); } } while (0)
@@ -116,6 +117,45 @@ void pad_card_line(char k, const char *f, ...) { (void)k; (void)f; }
 void pad_card_send(void) {}
 void scope_scene_snes(struct scope_dl *dl, const struct scope_snes *s) { (void)dl; CHECK(s->loaded <= 1.0f && s->length > 0, "the picture"); }
 
+/* ---- the server: three songs of two games, from one file; each fetch takes a third of a second */
+#define SONGS 3
+static uint8_t server_file[SONGS][STUNE_FILE];
+static uint32_t server_crc[SONGS];
+static char server_list[300];
+static enum fetch_state fs;
+static uint64_t come_at;
+static const void *come;
+static uint32_t come_n, turns;
+static uint8_t *come_to;
+static bool dead;
+const char *timesync_state(void) { return "CONNECTED"; }
+uint32_t get_rand_32(void) { return (uint32_t)rand(); }
+uint32_t store_crc(uint32_t c, const void *p, uint32_t n) { for (const uint8_t *b = p; n--; ) c = (c ^ *b++) * 16777619u; return c; }
+void pad_picture_none(void) {}
+void fetch_start(const char *url, uint8_t *to, uint32_t max)
+{
+	turns++;
+	come = NULL;
+	if (!strcmp(url, "http://mac:8766/spc.txt")) { come = server_list; come_n = (uint32_t)strlen(server_list); }
+	for (int i = 0; i < SONGS; i++)
+		if (!strncmp(url, "http://mac:8766/spc/", 20) && strtoul(url + 20, NULL, 16) == server_crc[i]) { come = server_file[i]; come_n = STUNE_FILE; }
+	CHECK(come && come_n <= max, "%s", url);
+	come_to = to;
+	come_at = fake_us + 330000;
+	fs = FETCH_BUSY;
+}
+enum fetch_state fetch_poll(void)
+{
+	if (fs == FETCH_BUSY && fake_us >= come_at) {
+		fs = dead ? FETCH_FAILED : FETCH_DONE;
+		if (!dead) memcpy(come_to, come, come_n);
+	}
+	return fs;
+}
+void fetch_stop(void) { fs = FETCH_IDLE; }
+uint32_t fetch_size(void) { return come_n; }
+const char *fetch_error(void) { return "no connection"; }
+
 static void passes(float seconds, struct scope_input in)
 {
 	for (uint64_t end = fake_us + (uint64_t)(seconds * 1e6f); fake_us < end;) {
@@ -157,8 +197,9 @@ static void song_right(int i)
 	const uint32_t at = (uint32_t)((next_us - t / 32 * 1000 - fake_us) * 32 / 1000);        /* the song's begin in the record */
 	CHECK(t < 3 * STEP, "found late");
 	passes(6.5f, nothing);
-	const struct store_file *f = find(i, &k);
-	salbum_load(&ref, store_data(f), f->size, k, m);
+	const struct store_file *f = remote ? NULL : find(i, &k);
+	if (remote) stune_load(&ref, server_file[i], STUNE_FILE, m);
+	else salbum_load(&ref, store_data(f), f->size, k, m);
 	ref.out = ref_told;
 	ref_n = 0;
 	ref_out = calloc(n + 3200, 4);
@@ -181,8 +222,60 @@ static void song_right(int i)
 	rec = ref_out = NULL;
 }
 
+static void server_test(const char *spc)
+{
+	FILE *f = fopen(spc, "rb");
+	CHECK(f && fread(server_file[0], 1, STUNE_FILE, f) == STUNE_FILE, "%s", spc);
+	fclose(f);
+	int n = snprintf(server_list, sizeof server_list, "SCOPE1 %d\n", SONGS);
+	for (int i = 0; i < SONGS; i++) {
+		if (i) memcpy(server_file[i], server_file[0], STUNE_FILE);
+		for (int k = 0; k < 8; k++) server_file[i][0x100 + 0x600 + k] += (uint8_t)(3 * i);      /* its pitches */
+		server_file[i][0x2E] = (uint8_t)('1' + i);
+		server_crc[i] = store_crc(0, server_file[i], STUNE_FILE);
+		n += snprintf(server_list + n, sizeof server_list - (size_t)n, "%d %08x %s/%d\n", STUNE_FILE, server_crc[i], i < 2 ? "A" : "B", i + 1);
+	}
+	strcpy(settings.server, "mac:8766");
+	cur = 0;
+	enter(true);
+	for (int i = 0; i < SONGS; i++) {
+		song_right(i);
+		CHECK(tune.title[0] == '1' + i, "the title of another");
+		press(right);
+		if (i) continue;                        /* once more, in the middle of the fetch and of the loading */
+		passes(0.1f, nothing); press(left);
+		passes(1.0f, nothing); press(right);
+	}
+	song_right(0);
+	press(fire); song_right(2);                     /* the next game, and round */
+	press(fire); song_right(0);
+	settings.sound_off = true; sid_bus_mute(true);  /* the same again has to come again: it has changed its RAM */
+	passes(1, nothing);
+	CHECK(state == MUTED, "it plays on");
+	settings.sound_off = false; sid_bus_mute(false);
+	passes(0.02f, nothing);
+	CHECK(state == FETCH, "from a RAM that isn't new");
+	song_right(0);
+	dead = true;
+	press(right);
+	passes(3, nothing);
+	CHECK(state == FETCH && remote_state() == REMOTE_FAILED, "a dead server: %d", state);
+	for (int v = 0; v < 8; v++) CHECK(!chip.v[v].gain, "a voice sounds on");
+	dead = false;
+	passes(2.7f, nothing);
+	song_right(1);                                  /* the one that was chosen */
+	leave();
+	passes(2, nothing);
+	CHECK(kickp == SIDS, "not the SID again");
+	settings.server[0] = 0;
+	remote = false;
+	cur = 0;
+}
+
 int main(int argc, char **argv)
 {
+	const char *const spc = argc > 2 && !strcmp(argv[argc - 2], "--spc") ? argv[argc - 1] : NULL;
+	if (spc) argc -= 2;
 	for (int i = 1; i < argc && i < 3; i++) {
 		FILE *f = fopen(argv[i], "rb");
 		if (!f) return 2;
@@ -239,6 +332,16 @@ int main(int argc, char **argv)
 	sid_bus_get_stats(&st, true);
 	CHECK(!st.dropped, "%u writes dropped", st.dropped);
 	printf("snes_test: %d songs, at most %u writes wait, latest %u us late", n, st.queued_max, st.late_max);
+
+	if (spc) {
+		leave();
+		passes(2, nothing);
+		server_test(spc);
+		sid_bus_get_stats(&st, true);
+		CHECK(!st.dropped, "%u writes dropped", st.dropped);
+		printf("; from the server: ok");
+		enter(true);
+	}
 
 	/* in and out at random, the radio's DAC mode in between */
 	srand(3);

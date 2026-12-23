@@ -28,6 +28,7 @@
 #include "led.h"
 #include "menu.h"
 #include "mode.h"
+#include "notes.h"
 #include "pad.h"
 #include "pico/rand.h"
 #include "pico/stdlib.h"
@@ -83,7 +84,7 @@ static void save_later(void)
 static bool needs_sid(enum scene s) { return s == SCENE_TRAILER || s == SCENE_TUNES || s == SCENE_RADIO || mode_of(s); }
 
 /* A new scene; a game starts in attract mode (it plays itself until fire),
- * or at once when picked in the menu. The scene comes back after a restart
+ * or at once when picked in the menu. The scene comes back after a restart, from the server (notes.h)
  * (not the test pattern, VIDEO, the trailer or GAME BOY, which would switch
  * itself on with nobody there). */
 static void set_scene(enum scene s, bool attract)
@@ -124,14 +125,7 @@ static void set_scene(enum scene s, bool attract)
 	scene = s;
 	printf("scene: %s\n", scene_names[s]);
 	card_scene(s, attract);
-	if (s != SCENE_TEST && s != SCENE_VIDEO && s != SCENE_TRAILER && s != SCENE_GAMEBOY && settings.scene != s) {
-		settings.scene = (uint8_t)s;
-		save_later();
-		if (s == SCENE_SNES) {   /* now, while the SIDKick starts: later it would stop the song, up to 0.2 s */
-			settings_save();
-			save_pending = false;
-		}
-	}
+	if (s != SCENE_TEST && s != SCENE_VIDEO && s != SCENE_TRAILER && s != SCENE_GAMEBOY) notes_scene(s);
 }
 
 /* Start on the pad: the clock faces and the games in turn (the test pattern only by key, GAME BOY only from the
@@ -569,7 +563,8 @@ int main(void)
 		video_init();
 	}
 	vice_init(vice_takes, vice_gives);
-	set_scene(settings.scene > SCENE_TEST && settings.scene < SCENE_COUNT ? (enum scene)settings.scene : SCENE_DIGITAL, true);
+	set_scene(SCENE_DIGITAL, true);   /* until the server says which it was */
+	notes_start();
 	/* A hung core 0 (Wi-Fi, BTstack, the flash) would leave the last picture
 	 * standing: a wrong time, and no burn-in drift. The main loop feeds the
 	 * watchdog every 20 ms; after 4 s without it the Pico starts again.
@@ -656,7 +651,7 @@ int main(void)
 		if (mode_now()) mode_now()->update(menu_open, in, wait_release ? (struct pad_state){0} : pad);
 		/* A tune plays on behind the menu */
 		if (scene == SCENE_TUNES) tunes_update(menu_open ? (struct scope_input){0} : in);
-		if (scene == SCENE_RADIO && radio_update(menu_open ? (struct scope_input){0} : in)) save_later();
+		if (scene == SCENE_RADIO && radio_update(menu_open ? (struct scope_input){0} : in)) notes_station();
 		if (scene == SCENE_TRAILER) {   /* runs on behind the menu, with its sound */
 			trailer_update(dt, menu_open ? (struct scope_input){0} : in);
 			if (trailer_done() && !menu_open) set_scene(before_trailer, true);   /* and now the main feature */
@@ -666,6 +661,7 @@ int main(void)
 			printf("video: asked for by the Mac\n");
 			set_scene(SCENE_VIDEO, true);
 		}
+		if (!menu_open && !vice_active()) notes_poll();
 		radio_poll();
 		digi_update();
 		sidtest_update();

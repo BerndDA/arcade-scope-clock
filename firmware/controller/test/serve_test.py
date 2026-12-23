@@ -77,6 +77,19 @@ with tempfile.TemporaryDirectory() as d:
     assert not os.path.exists(os.path.join(out, "comics.txt")) and not os.listdir(os.path.join(out, "comics"))
     assert "damaged" in write(file("comics.bin", pack([one])[:8] + b"\xff" * 40), code=1)
 
+    def spc(game, title, size):
+        d = bytearray(os.urandom(size))
+        d[:0x100] = b"SNES-SPC700 Sound File Data v0.30\x1a\x1a\x1a\x1e".ljust(0x100, b"\0")
+        d[0x2E:0x2E + len(title)], d[0x4E:0x4E + len(game)] = title, game
+        return bytes(d)
+
+    long, short = spc(b"GAME B", b"Z first", 0x10250), spc(b"GAME A", b"one", 0x10180)
+    write(file("1.spc", long), file("2.spc", short), file("3.spc", spc(b"GAME B", b"A last", 0x10200)))
+    got = index(disk, "spc")
+    assert list(got) == ["GAME B/Z first", "GAME B/A last", "GAME A/one"]        # the order given, a game together
+    assert got["GAME B/Z first"] == long[:0x10200]
+    assert got["GAME A/one"] == short + bytes(64) + short[0x100C0:0x10100]
+
     server = subprocess.Popen([sys.executable, TOOL, "--out", out, "--port", "0", tunes + "/a.sid"], stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, text=True)
     try:
@@ -94,7 +107,28 @@ with tempfile.TemporaryDirectory() as d:
             raise AssertionError("a file outside its folder")
         except urllib.error.HTTPError as e:
             assert e.code == 404
+
+        def put(path, data, want):
+            r = urllib.request.Request(url + path, data=data, method="PUT")
+            try:
+                with urllib.request.urlopen(r, timeout=10) as a:
+                    code = a.status
+            except urllib.error.HTTPError as e:
+                code = e.code
+            assert code == want, f"PUT {path}: {code}"
+        put("state/clock", b"scene COMICS\n", 204)
+        put("state/clock", b"scene SID TUNES\n", 204)
+        assert web("state/clock") == b"scene SID TUNES\n"
+        for bad in ("tunes.txt", "state/../tunes.txt", "state/", "state/a/b", "state/UP", "state/a.txt", "state/" + "a" * 33):
+            put(bad, b"x", 403)
+        put("state/large", bytes(4097), 413)
+        for i in range(31):
+            put(f"state/n{i}", b"", 204)
+        put("state/one-more", b"", 507)
+        put("state/clock", bytes(4096), 204)
     finally:
         server.terminate()
         server.wait()
+    write(tunes)                                      # the notes outlast a new start
+    assert disk("state/clock") == bytes(4096)
 print("serve.py: ok")

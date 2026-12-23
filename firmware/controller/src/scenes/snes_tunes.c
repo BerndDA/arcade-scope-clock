@@ -1,13 +1,18 @@
 /* SNES TUNES, see snes_tunes.h.
  *
  * As SID TUNES it runs 25 ms ahead, and every write goes to the bus with its due time. First the song's whole sound RAM
- * goes there, 1.7 s, in which the song waits; then its registers, and the program starts. */
+ * goes there, 1.7 s, in which the song waits; then its registers, and the program starts.
+ *
+ * The songs are in the flash, a game's together (salbum.h), or with a server in the settings (@server) there, each its
+ * .spc: remote.c fetches it to where it plays, its 64 KB into the sound RAM. So there is no room for the next one, and
+ * the same one again has to be fetched again. */
 #include "snes_tunes.h"
 
 #include <stdio.h>
 #include <string.h>
 
 #include "pico/stdlib.h"
+#include "remote.h"
 #include "salbum.h"
 #include "settings.h"
 #include "sid_bus.h"
@@ -24,11 +29,13 @@
 #define SECONDS 150             /* a file that doesn't say its length, */
 #define FADE_MS 8000            /* and then */
 
-static int cur;                 /* the song, over all albums */
-static enum { NONE, MUTED, WAIT, LOAD, PLAY } state;
+static int cur;                 /* the song, over all albums; the server's: its place in the list */
+static bool remote;             /* the server's */
+static enum { NONE, FETCH, MUTED, WAIT, LOAD, PLAY } state;     /* FETCH: remote.c has it, or tries */
 static struct stune tune MODE_VAR(spc);
 static struct slink_tx tx MODE_VAR(spc);
-static uint8_t ram[0x10000 + 4] MODE_VAR(spc);
+static uint8_t file[STUNE_FILE] MODE_VAR(spc);  /* a .spc: its head, */
+static uint8_t *const ram = file + 0x100;       /* the sound RAM, and the chip's registers, read before it plays */
 static struct svoices voices MODE_VAR(spc);
 static uint8_t struck;          /* voices, since the last picture */
 static uint64_t next_us, up_us; /* the next frame's time; since when the SIDKick is up */
@@ -69,7 +76,9 @@ bool snes_tunes_name(int i, const char **title, const char **game)
 	return true;
 }
 
-void snes_tunes_choose(int i) { if (i >= 0 && i < snes_tunes_count()) cur = i; }
+void snes_tunes_choose(int i) { if (i >= 0 && (settings.server[0] || i < snes_tunes_count())) cur = i; }     /* (remote.c looks at the server's) */
+
+static int count(void) { return remote ? remote_count() : snes_tunes_count(); }
 
 static void to_sid(uint32_t us, uint8_t reg, uint8_t val) { sid_bus_queue(us, SID_BUS_CMD | reg, val); }
 
@@ -100,15 +109,11 @@ static void card(int n)
 	pad_card_send();
 }
 
-/* The song `cur` from its start */
-static void start(void)
+/* The song is in the RAM: from its start */
+static void begin(void)
 {
-	const int n = snes_tunes_count();
-	int k = 0;
-	const struct store_file *f = find(cur, &k);
+	const int n = count();
 
-	state = NONE;
-	if (!f || !salbum_load(&tune, store_data(f), f->size, k, ram)) return;
 	tune.out = told;
 	gain = 256;
 	t = 0;
@@ -117,6 +122,67 @@ static void start(void)
 	up_us = 0;
 	card(n);
 	printf("snes: %d/%d: %s, %s, %lu s\n", cur + 1, n, tune.title, tune.game, (unsigned long)(length() / 32000));
+}
+
+static void hush(void) { if (state == LOAD || state == PLAY) slink_command(&tx, tx.last, SLINK_RESET); }
+
+/* The server's: this many further, 0: the same again. The chip is quiet meanwhile */
+static void fetch(int by)
+{
+	if (!remote_listed()) return;
+	hush();
+	state = FETCH;
+	tune.title[0] = tune.game[0] = 0;
+	t = 0;
+	svoices_start(&voices);
+	remote_step(by);        /* (never here at once: no room for a second one) */
+	cur = remote_place();
+}
+
+static void fetched(void)
+{
+	uint32_t size;
+
+	cur = remote_place();
+	if (!stune_is(remote_file(&size), size)) {
+		printf("snes: %d/%d isn't a song\n", cur + 1, remote_count());
+		return;                 /* "LOADING" stays, until another is chosen */
+	}
+	stune_begin(&tune, file, file + 0x10100, size >= STUNE_FILE ? file + 0x101C0 : NULL, ram);
+	begin();
+}
+
+/* No song: why, on the pad's screen */
+static void card_wait(const char *what)
+{
+	pad_picture_none();
+	pad_card_begin();
+	pad_card_line('K', "SNES TUNES");
+	pad_card_line('T', "%s", what);
+	pad_card_line('X', "The songs come from %s (make serve).", settings.server);
+	pad_card_send();
+}
+
+static void poll_server(void)
+{
+	const enum remote_state was = remote_state();
+
+	if (remote_poll()) fetched();
+	if (remote_state() == REMOTE_FAILED && was != REMOTE_FAILED) card_wait(remote_error());
+}
+
+/* The song `cur` from its start */
+static void start(void)
+{
+	int k = 0;
+
+	if (remote) {
+		fetch(0);
+		return;
+	}
+	const struct store_file *f = find(cur, &k);
+	state = NONE;
+	if (f && salbum_load(&tune, store_data(f), f->size, k, ram)) begin();
 }
 
 static int waiting(void)
@@ -151,6 +217,10 @@ static void frame(void)
 
 static void step(int dir)
 {
+	if (remote) {
+		fetch(dir);
+		return;
+	}
 	const int n = snes_tunes_count();
 	if (!n) return;
 	cur = (cur + dir + n) % n;
@@ -160,6 +230,10 @@ static void step(int dir)
 static void next_game(void)
 {
 	int k, n;
+	if (remote) {
+		fetch(remote_next_group());
+		return;
+	}
 	const struct store_file *const f = find(cur, &k);
 	if (!f) return;
 	n = salbum_songs(store_data(f), f->size);
@@ -175,6 +249,14 @@ static void enter(bool attract)
 	sid_bus_get_stats(&before, true);       /* the numbers from here on */
 	sound_pause();
 	viewer_sid_reset();             /* (the page can't play this) */
+	remote = settings.server[0];
+	if (remote) {
+		sid_bus_snes(true);
+		state = FETCH;
+		remote_start("spc", false, cur, file, sizeof file);
+		card_wait("Looking for the songs");
+		return;
+	}
 	const int n = snes_tunes_count();
 	if (cur >= n) cur = 0;
 	if (!n) printf("snes: no songs in the flash (make snes-tunes)\n");
@@ -185,6 +267,7 @@ static void enter(bool attract)
 static void leave(void)
 {
 	state = NONE;
+	remote_stop();
 	sid_bus_snes(false);            /* drops what is queued; the SID in half a second */
 	sound_resume();
 }
@@ -196,18 +279,22 @@ static void update(bool paused, struct scope_input in, struct pad_state pad)
 
 	(void)pad;
 	if (paused) in = (struct scope_input){0};       /* the song plays on behind the menu */
+	if (remote) poll_server();
 	if (in.left && !prev.left) step(-1);
 	else if (in.right && !prev.right) step(1);
 	else if (in.fire && !prev.fire) next_game();
 	else if (state == PLAY && t >= length() + fade()) step(1);
 	prev = in;
-	if (state == NONE) return;
+	if (state == NONE || state == FETCH) return;
 	if (settings.sound_off) {                       /* the song waits, and begins again */
-		if (state == LOAD || state == PLAY) slink_command(&tx, tx.last, SLINK_RESET);
+		hush();
 		state = MUTED;
 		return;
 	}
-	if (state == MUTED) start();
+	if (state == MUTED) {
+		start();
+		if (state != WAIT) return;
+	}
 	if (state == WAIT) {
 		if (!sid_bus_up()) { up_us = 0; return; }
 		if (!up_us) up_us = now;
@@ -241,14 +328,20 @@ static void draw(struct scope_dl *dl)
 {
 	struct scope_snes s = {0};
 
+	static char hint[48];
+
 	if (state == NONE) s.state = "NO SONGS: MAKE SNES-TUNES";
+	else if (state == FETCH) {
+		remote_hint(hint, sizeof hint);
+		s.state = hint;
+	}
 	else if (state == MUTED) s.state = "SOUND OFF";
 	else if (state != PLAY) s.state = "LOADING";
 	s.loaded = state == LOAD && todo ? 1.0f - (float)waiting() / (float)todo : state == WAIT ? 0.0f : -1.0f;
 	s.title = tune.title;
 	s.game = tune.game;
 	s.index = cur + 1;
-	s.count = snes_tunes_count();
+	s.count = count();
 	s.seconds = (int)(t / 32000);
 	s.length = (int)((length() + fade()) / 32000);
 	s.now = (float)t / 32000.0f;
@@ -265,7 +358,7 @@ static const char *stats(void)
 	static char s[200];
 	struct sid_bus_stats sb;
 
-	if (state == NONE) return "";
+	if (state == NONE || state == FETCH) return "";
 	sid_bus_get_stats(&sb, true);
 	snprintf(s, sizeof s, "a frame of the song takes %lu us, at most %lu, of %u, %lu times fell behind; bus: %lu writes, latest %lu us late, %lu waiting at most, %lu dropped",
 	         (unsigned long)(took.n ? took.sum / took.n : 0), (unsigned long)took.max, STEP_US, (unsigned long)took.slips,
@@ -277,14 +370,14 @@ static const char *stats(void)
 static bool there(void)
 {
 #ifdef SID_KICK
-	return snes_tunes_count() > 0;
+	return settings.server[0] || snes_tunes_count() > 0;
 #else
 	return false;           /* a real SID can't be a SNES */
 #endif
 }
 
 const struct mode snes_tunes_mode = {
-	.parts = MODE_SPC,
+	.parts = MODE_SPC | MODE_REMOTE,
 	.there = there,
 	.enter = enter,
 	.leave = leave,

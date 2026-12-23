@@ -21,9 +21,11 @@ static bool shuffled;
 static char error[48];
 static uint64_t retry_at;
 
-static struct { uint32_t size, crc; } list[REMOTE_MAX] MODE_VAR(remote);
+static struct { uint32_t size : 20, group : 12, crc; } list[REMOTE_MAX] MODE_VAR(remote);
 static uint16_t order[REMOTE_MAX] MODE_VAR(remote);
-static uint8_t arena[REMOTE_ROOM] MODE_VAR(remote);
+static uint8_t own[REMOTE_ROOM] MODE_VAR(remote_buf);
+static uint8_t *arena;           /* the files' memory */
+static uint32_t room;
 static int count, cur;           /* cur: the place in order[] */
 static const uint8_t *file;      /* the chosen one */
 static int getting, ahead;       /* places in order[]: on its way, here before its time; -1: none */
@@ -78,6 +80,10 @@ static bool got_it(void)
 /* "SCOPE1 <files>", then "<bytes> <crc32> <name>" a line (tools/serve.py); text ends with a 0 */
 static bool read_index(const char *text)
 {
+	const char *group = NULL;
+	size_t group_len = 0;
+	unsigned groups = 0;
+
 	count = 0;
 	if (strncmp(text, "SCOPE1 ", 7)) return false;
 	for (const char *p = strchr(text, '\n'); p && p[1]; p = strchr(p, '\n')) {
@@ -88,12 +94,17 @@ static bool read_index(const char *text)
 		const uint32_t crc = strtoul(p, &end, 16);
 		if (end != p + 8) return false;
 		p = end;
-		if (!size || size > REMOTE_ROOM) continue;
+		if (!size || size > room) continue;
 		if (count == REMOTE_MAX) {
 			printf("%s: only the first %d of the server's\n", kind, REMOTE_MAX);
 			break;
 		}
-		list[count].size = size;
+		const size_t len = strcspn(p, "/\n");
+		if (!group || p[len] != '/' || len != group_len || memcmp(p, group, len)) groups++;
+		group = p;
+		group_len = len;
+		list[count].size = size & 0xFFFFF;
+		list[count].group = groups & 0xFFF;
 		list[count++].crc = crc;
 	}
 	return true;
@@ -107,9 +118,9 @@ static void ready(const uint8_t *at)
 }
 
 /* The chosen one: here already, on its way, or to fetch */
-static bool open_file(void)
+static bool open_file(bool again)
 {
-	const bool here = ahead == cur;
+	const bool here = ahead == cur && !again;
 
 	ahead = -1;
 	if (here) {
@@ -122,8 +133,10 @@ static bool open_file(void)
 	return false;
 }
 
-void remote_start(const char *k, bool s, int place)
+void remote_start(const char *k, bool s, int place, uint8_t *to, uint32_t bytes)
 {
+	arena = to ? to : own;
+	room = to ? bytes : sizeof own;
 	kind = k;
 	shuffled = s;
 	cur = place;
@@ -151,7 +164,7 @@ bool remote_poll(void)
 		char url[96];
 		if (strcmp(timesync_state(), "CONNECTED")) return false;
 		snprintf(url, sizeof url, "http://%s/%s.txt", settings.server, kind);
-		fetch_start(url, arena, sizeof arena - 1);
+		fetch_start(url, arena, room - 1);
 		state = REMOTE_INDEX;
 		return false;
 	}
@@ -168,9 +181,10 @@ bool remote_poll(void)
 			fail("no files there");
 			return false;
 		}
+		fetch_stop();   /* free for notes.c */
 		printf("%s: %d from %s\n", kind, count, settings.server);
 		make_order();
-		open_file();
+		open_file(false);
 		return false;
 	case REMOTE_FILE:
 		if (s == FETCH_FAILED) fail(fetch_error());
@@ -180,6 +194,7 @@ bool remote_poll(void)
 			return false;
 		}
 		getting = -1;
+		fetch_stop();
 		ready(getting_at);
 		return true;
 	case REMOTE_READY:
@@ -187,12 +202,15 @@ bool remote_poll(void)
 			ahead = getting;
 			ahead_at = getting_at;
 		}
-		if (s == FETCH_DONE || s == FETCH_FAILED) getting = -1;   /* failed: once more when it is chosen */
+		if (s == FETCH_DONE || s == FETCH_FAILED) {   /* failed: once more when it is chosen */
+			getting = -1;
+			fetch_stop();
+		}
 		if (!tried && count > 1) {
 			tried = true;
 			const int next = (cur + 1) % count;
 			const uint32_t size = list[order[next]].size;
-			if (size + list[order[cur]].size <= sizeof arena) get(next, file == arena ? arena + sizeof arena - size : arena);
+			if (size + list[order[cur]].size <= room) get(next, file == arena ? arena + room - size : arena);
 		}
 		return false;
 	case REMOTE_FAILED:
@@ -207,7 +225,17 @@ bool remote_step(int by)
 {
 	if (!remote_listed()) return false;
 	cur = (cur + by + count) % count;
-	return open_file();
+	return open_file(!by);
+}
+
+int remote_next_group(void)
+{
+	if (!remote_listed()) return 0;
+	for (int n = 1; n < count; n++) {
+		const int i = (cur + n) % count;
+		if (list[order[i]].group != list[order[cur]].group || !i) return n;
+	}
+	return 0;
 }
 
 enum remote_state remote_state(void) { return state; }

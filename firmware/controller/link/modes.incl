@@ -271,8 +271,21 @@ SECTIONS
     __mode_spc_zero = ADDR(.mode_spc);
     __mode_spc_end = ADDR(.mode_spc) + SIZEOF(.mode_spc);
 
-    /* the server's files (src/system/remote.c), above SID TUNES */
-    .mode_remote_data __mode_tunes_end : {
+    /* the server's files (src/system/remote.c), above SID TUNES; SNES TUNES has its own memory for them */
+    .mode_remote_buf_data __mode_tunes_end : {
+        . = ALIGN(8);
+    } > RAM AT> RAM_STORE
+    .mode_remote_buf ADDR(.mode_remote_buf_data) + SIZEOF(.mode_remote_buf_data) (NOLOAD) : {
+        *(.bss.mode_remote_buf)
+        . = ALIGN(8);
+    } > RAM
+    __mode_remote_buf_data = ADDR(.mode_remote_buf_data);
+    __mode_remote_buf_load = LOADADDR(.mode_remote_buf_data);
+    __mode_remote_buf_zero = ADDR(.mode_remote_buf);
+    __mode_remote_buf_end = ADDR(.mode_remote_buf) + SIZEOF(.mode_remote_buf);
+
+    /* their list, above that and SNES TUNES */
+    .mode_remote_data MAX(__mode_remote_buf_end, __mode_spc_end) : {
         . = ALIGN(8);
     } > RAM AT> RAM_STORE
     .mode_remote ADDR(.mode_remote_data) + SIZEOF(.mode_remote_data) (NOLOAD) : {

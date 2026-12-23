@@ -14,9 +14,17 @@
 #undef file
 #undef card
 #include "../src/scenes/comics.c"
-#include "fetch.h"
-
-#include <stdlib.h>
+#define text note_text
+#define start note_start
+#define change note_change
+#define url note_url
+#define at note_at
+#include "../src/system/notes.c"
+#undef text
+#undef start
+#undef change
+#undef url
+#undef at
 
 #define CHECK(c, ...) do { if (!(c)) { printf("remote_test: line %d: ", __LINE__); printf(__VA_ARGS__); printf(" (%.2f s)\n", (double)now_us / 1e6); exit(1); } } while (0)
 
@@ -35,7 +43,7 @@ void mode_ram(unsigned parts)
 {
 	(void)parts;
 	memset(list, 0x55, sizeof list);
-	memset(arena, 0x55, sizeof arena);
+	memset(own, 0x55, sizeof own);
 }
 bool sid_bus_queue(uint32_t due, uint8_t reg, uint8_t val) { (void)due; (void)reg; (void)val; return true; }
 void sid_bus_flush(void) {}
@@ -79,11 +87,40 @@ static enum fetch_state fs;
 static uint64_t next_at;
 static bool will_fail, will_damage;
 static int fetches;
+static char stored[96];          /* /state/clock; "": there is none */
+static uint32_t turns;
+static bool putting;
+uint32_t fetch_turn(void) { return turns; }
+void fetch_put(const char *url, const uint8_t *data, uint32_t n)
+{
+	CHECK(!strcmp(url, "http://mac:8766/state/clock") && n < sizeof stored, "%s", url);
+	turns++;
+	putting = true;
+	src = data;
+	src_size = n;
+	fs = FETCH_BUSY;
+	will_fail = (int)rnd(100) < trouble;
+	next_at = now_us + 20000 + rnd(200000);
+}
 void fetch_start(const char *url, uint8_t *to, uint32_t max)
 {
+	turns++;
+	putting = false;
+	if (strstr(url, "/state/")) {
+		src = (const uint8_t *)stored;
+		src_size = (uint32_t)strlen(stored);
+		CHECK(src_size <= max, "no room for the notes");
+		dst = to;
+		src_got = 0;
+		fs = FETCH_BUSY;
+		will_damage = false;
+		will_fail = !src_size || (int)rnd(100) < trouble;
+		next_at = now_us + 20000 + rnd(200000);
+		return;
+	}
 	CHECK(!strncmp(url, "http://mac:8766/", 16) && !strncmp(url + 16, kind, strlen(kind)), "%s", url);
 	url += 16 + strlen(kind);
-	CHECK(to >= arena && to + max <= arena + sizeof arena, "a fetch outside the arena");
+	CHECK(to >= arena && to + max <= arena + room, "a fetch outside the arena");
 	CHECK(!file || to + max <= file || to >= file + list[order[cur]].size, "a fetch over the file in use");
 	fetches++;
 	src = NULL;
@@ -106,6 +143,12 @@ void fetch_start(const char *url, uint8_t *to, uint32_t max)
 /* As lwIP: at any time, not only when asked */
 static void net_time(void)
 {
+	if (putting) {
+		if (fs != FETCH_BUSY || now_us < next_at) return;
+		if (!will_fail) snprintf(stored, sizeof stored, "%.*s", (int)src_size, (const char *)src);
+		fs = will_fail ? FETCH_FAILED : FETCH_DONE;
+		return;
+	}
 	while (fs == FETCH_BUSY && now_us >= next_at) {
 		uint32_t n = 1460 < src_size - src_got ? 1460 : src_size - src_got;
 		memcpy(dst + src_got, src + src_got, n);
@@ -119,7 +162,7 @@ static void net_time(void)
 	}
 }
 enum fetch_state fetch_poll(void) { return fs; }
-void fetch_stop(void) { fs = FETCH_IDLE; }
+void fetch_stop(void) { fs = FETCH_IDLE; turns++; }
 uint32_t fetch_got(void) { return src_got; }
 uint32_t fetch_size(void) { return src_size; }
 const char *fetch_error(void) { return "the server hung up"; }
@@ -241,7 +284,7 @@ static void comics_test(void)
 	/* where it was, after another scene; behind the menu it stands still */
 	comics_mode.leave();
 	CHECK(!comic_count() && fs != FETCH_BUSY, "something is left");
-	memset(arena, 0x55, sizeof arena);
+	memset(own, 0x55, sizeof own);
 	comics_mode.enter(false);
 	for (int k = 0; k < 100; k++) comic_frame(none, false);
 	CHECK(there && place == at, "back at %d, not %d", place, at);
@@ -255,7 +298,7 @@ static void comics_test(void)
 		if (!rnd(1500)) {
 			comics_mode.leave();
 			CHECK(!comic_count() && fs != FETCH_BUSY, "something is left");
-			memset(arena, 0x55, sizeof arena);
+			memset(own, 0x55, sizeof own);
 			comics_mode.enter(false);
 		}
 		comic_frame((struct scope_input){.left = r == 0, .right = r == 1 || r == 2, .fire = r == 3}, !rnd(4));
@@ -265,6 +308,90 @@ static void comics_test(void)
 	for (int k = 0; k < 1000 && !there; k++) comic_frame(none, false);
 	CHECK(there, "it doesn't come back");
 	comics_mode.leave();
+}
+
+/* ---- the notes, beside COMICS, which needs the fetcher itself */
+const char *const scene_names[SCENE_COUNT] = {[0 ... SCENE_COUNT - 1] = "?", [SCENE_TEST] = "TEST", [SCENE_DIGITAL] = "DIGITAL", [SCENE_ANALOG] = "ANALOG", [SCENE_COMICS] = "COMICS", [SCENE_RADIO] = "RADIO"};
+static enum scene on;
+enum scene app_scene(void) { return on; }
+void app_set_scene(enum scene s, bool attract)
+{
+	(void)attract;
+	if (on == SCENE_COMICS) comics_mode.leave();
+	on = s;
+	if (on == SCENE_COMICS) comics_mode.enter(true);
+	notes_scene(s);
+}
+static void clock_starts(void)
+{
+	if (on == SCENE_COMICS) comics_mode.leave();
+	fetch_stop();
+	note_start = WAITS;
+	running = touched = sending = changed = false;
+	noted = SCENE_DIGITAL;
+	note_at = 0;
+	tries = 0;
+	on = SCENE_DIGITAL;
+	settings.station = 0;
+	notes_start();
+}
+static void notes_run(float seconds)
+{
+	for (int i = 0; i < (int)(seconds * 50.0f); i++) {
+		if (on == SCENE_COMICS) comic_frame((struct scope_input){.right = !rnd(100)}, false);
+		else for (int k = 0; k < 20; k++) { now_us += 1000; net_time(); }
+		notes_poll();
+	}
+}
+static void notes_test(void)
+{
+	stored[0] = 0;
+	clock_starts();
+	notes_run(20);
+	CHECK(on == SCENE_DIGITAL && !stored[0], "without notes: %d", on);
+	settings.station = 4;
+	notes_station();
+	app_set_scene(SCENE_ANALOG, true);
+	notes_run(1);
+	app_set_scene(SCENE_COMICS, true);
+	notes_run(10);
+	CHECK(!strcmp(stored, "scene COMICS\nstation 4\n"), "stored: %s", stored);
+	clock_starts();
+	notes_run(3);
+	CHECK(on == SCENE_COMICS && settings.station == 4, "not back: %d, %d", on, settings.station);
+	clock_starts();
+	app_set_scene(SCENE_ANALOG, true);      /* somebody is quicker than the network */
+	notes_run(10);
+	CHECK(on == SCENE_ANALOG && !strncmp(stored, "scene ANALOG", 12), "%d, %s", on, stored);
+	strcpy(stored, "scene RADIO\n");
+	clock_starts();
+	on = SCENE_VIDEO;                       /* (never noted) */
+	notes_run(10);
+	CHECK(on == SCENE_VIDEO, "a video interrupted");
+	strcpy(stored, "scene NOSUCH\nstation 999\nrubbish");
+	clock_starts();
+	notes_run(10);
+	CHECK(on == SCENE_DIGITAL && !settings.station, "rubbish believed");
+	/* changes at any moment, also while one is sent: the last one counts */
+	for (int i = 0; i < 300; i++) {
+		static const enum scene some[] = {SCENE_DIGITAL, SCENE_ANALOG, SCENE_COMICS, SCENE_RADIO};
+		for (int k = 0; k < 3; k++) {
+			app_set_scene(some[rnd(4)], true);
+			notes_run((float)rnd(3600) / 1000.0f);
+		}
+		notes_run(12);
+		char want[40];
+		snprintf(want, sizeof want, "scene %s\n", scene_names[on]);
+		CHECK(!strncmp(stored, want, strlen(want)), "round %d: %s instead of %s", i, stored, want);
+	}
+	trouble = 100;                          /* a dead server: no end of trying */
+	app_set_scene(on == SCENE_ANALOG ? SCENE_DIGITAL : SCENE_ANALOG, true);
+	notes_run(60);
+	const uint32_t was = turns;
+	notes_run(60);
+	CHECK(turns == was, "it never gives up");
+	trouble = 0;
+	app_set_scene(SCENE_DIGITAL, true);
 }
 
 int main(void)
@@ -334,6 +461,7 @@ int main(void)
 	}
 	tunes_leave();
 	comics_test();
+	notes_test();
 	settings.server[0] = 0;
 	tunes_enter();
 	frame((struct scope_input){.right = true});

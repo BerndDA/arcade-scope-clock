@@ -51,7 +51,7 @@ static void enter(bool attract)
 	there = carded = false;
 	if (settings.server[0]) {
 		comic_pack(NULL, 0);
-		remote_start("comics", false, place);
+		remote_start("comics", false, place, NULL, 0);
 	} else {
 		comics_flash();
 	}
@@ -98,4 +98,4 @@ static void draw(struct scope_dl *dl)
 	scope_text(dl, s, 0.0f, -0.12f, 0.08f);
 }
 
-const struct mode comics_mode = {.parts = MODE_REMOTE, .enter = enter, .leave = leave, .update = update, .draw = draw};
+const struct mode comics_mode = {.parts = MODE_REMOTE | MODE_REMOTE_BUF, .enter = enter, .leave = leave, .update = update, .draw = draw};

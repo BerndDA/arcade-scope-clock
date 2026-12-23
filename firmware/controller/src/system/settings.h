@@ -1,9 +1,9 @@
 /*
  * Settings in one flash sector (4 KB, below BTstack's), with a checksum: the
- * Wi-Fi network, the time zone, the scene at start, the digital face's 12
+ * Wi-Fi network, the time zone, the digital face's 12
  * hours, the burn-in drift, the screen (the round tube or a scope), the
- * web radio's station, the files' server, the SID chip (or AUTO), the speaker and all sound on or off and the circle generator's
- * calibration (@cal). Writing pauses the output for
+ * files' server, the SID chip (or AUTO), the speaker and all sound on or off and the circle generator's
+ * calibration (@cal). Only what the clock needs and what rarely changes; the rest is in notes.h. Writing pauses the output for
  * about 50 ms (flash_safe_execute, see beam.c): the flash can't be read
  * while it is written.
  */
@@ -19,13 +19,13 @@ struct settings {
 	char pass[65];
 	char tz[64];
 	/* version 2 */
-	uint8_t scene;   /* main.c's enum scene, shown at start */
+	uint8_t scene;   /* not used any more: notes.h */
 	bool h12;        /* the digital face in 12 hours */
 	bool drift;      /* burn-in drift */
 	/* version 3 */
 	bool round;      /* the round tube: the picture is cut at its edge (SCOPE_TUBE_R); off for a scope */
 	/* version 4 */
-	uint8_t station; /* the web radio's, from 0 (radio.c's list) */
+	uint8_t station; /* the web radio's, from 0 (radio.c's list); a change isn't stored here but in notes.h */
 	/* version 5 */
 	bool sid8580;    /* the SID board holds an 8580 (else a 6581): the filter effects' cutoff;
 	                  * the SIDKick (make sidkick) emulates it */

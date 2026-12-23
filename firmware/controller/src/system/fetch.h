@@ -12,6 +12,9 @@ enum fetch_state { FETCH_IDLE, FETCH_BUSY, FETCH_DONE, FETCH_FAILED };
 
 /* url: http://host[:port]/path. At most max bytes; the server has to say the length. Stops one that still runs */
 void fetch_start(const char *url, uint8_t *to, uint32_t max);
+/* The other way: n bytes (a few hundred at most; copied when it is connected) to be stored there. DONE: they are */
+void fetch_put(const char *url, const uint8_t *data, uint32_t n);
+uint32_t fetch_turn(void);        /* counts the fetches: the same number as after one's own, and it is still that */
 /* From the main loop: also gives up when nothing came for 5 s */
 enum fetch_state fetch_poll(void);
 void fetch_stop(void);

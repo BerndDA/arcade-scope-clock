@@ -137,7 +137,7 @@ void card_scene(enum scene s, bool attract)
 		return;
 	case SCENE_SNES:   /* (with songs: its own card) */
 		pad_card_line('K', "SNES TUNES");
-		pad_card_line('T', "No songs in the flash");
+		pad_card_line('T', "No songs");
 		pad_card_line('X', "make snes-tunes in firmware/controller loads the .spc files in build/spc. It needs the SIDKick with the SNES' sound chip.");
 		break;
 	case SCENE_TRAILER:
