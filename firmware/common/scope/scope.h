@@ -285,6 +285,16 @@ struct scope_radio {
 };
 void scope_scene_radio(struct scope_dl *dl, const struct scope_radio *r, float dt);
 
+/* SNES TUNES (snes.c) */
+struct scope_snes {
+	const char *title, *game;   /* the song's */
+	const char *state;      /* NULL while it plays; else "LOADING", ... */
+	float loaded;           /* 0..1: a bar under the state, or < 0 for none */
+	int index, count;       /* song index of count, from 1 */
+	int seconds, length;    /* how far it is; with its fading out */
+};
+void scope_scene_snes(struct scope_dl *dl, const struct scope_snes *s);
+
 /* A menu page (menu.c): the title, up to 9 lines at a time (the list scrolls
  * to keep sel in view; *top, kept by the caller, is the first line shown),
  * the cursor on sel, arrows around sel's value when it can be changed, and a

@@ -27,6 +27,12 @@ void sid_bus_flush(void);
 /* The SIDKick started anew, whatever it does: it was found silent after a power cut (2026-12-24). Half a second,
  * as above. A real SID: the reset */
 void sid_bus_restart(void);
+/* The SIDKick as the SNES' sound chip, if that is in its flash beside its own firmware (../../../sidkick), or as the
+ * SID again: started anew, 0.7 or 0.5 s, silent; may be called while it still starts. From sid_bus_up on it takes
+ * writes, with SID_BUS_CMD in the register's number (../../../common/snes/slink.h). Nothing can be read back: whether
+ * it has that firmware isn't known. A real SID: nothing */
+void sid_bus_snes(bool on);
+bool sid_bus_up(void);
 /* Between tunes, without the click of a flush: drop what is queued, the
  * gates off with a short release (about 20 ms down), the volume and the
  * SIDKick's chip as they are. Writes queued 25 ms on find the voices quiet.

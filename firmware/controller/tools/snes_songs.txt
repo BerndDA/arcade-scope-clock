@@ -1,0 +1,19 @@
+# make snes-tunes: which of the songs in build/spc go to the clock, in this order (a part of the file's path each)
+Aquatic Ambiance
+DK Island Swing
+Fear Factory
+Gang-Plank Galleon
+Mine Cart Madness
+Northern Hemispheres
+Life in the Mines
+Bad Boss Boogie
+Treetop Rock
+Ice Cave Chant
+Forest Frenzy
+Simian Segue
+Credits Concerto
+kart/title
+kart/race-A
+kart/race-C
+kart/race-I
+kart/race-Q

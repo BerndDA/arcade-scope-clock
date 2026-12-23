@@ -3,11 +3,13 @@
 
     store.py ls
     store.py put FILE [FILE ...]        the kind from the file: .sid, .gb, .vec, bios.bin, comics.bin, giana.c64, bubble.c64,
+                                        .spc (the songs of a game together are one file, which replaces the old one),
                                         frogger.c64, boulder.c64, thrust.c64
     store.py put --as KIND/NAME FILE    or said so
     store.py rm NAME [NAME ...]         as ls shows it; "tunes/*" for all of a kind
     store.py sync KINDS [FILE ...]      exactly these files of these kinds ("vectrex,bios"): new ones there, others gone;
-                                        a folder stands for the .sid, .gb and .vec files in it and below
+                                        a folder stands for the .sid, .gb, .vec and .spc files in it and below;
+                                        --list NAMES.txt: only those a line in there names
     --port /dev/cu.usbmodem...          if more than one is connected (or PORT=...)
 
 A file that is there already isn't sent again. The clock's side: firmware/common/store (store_link.h has the
@@ -26,6 +28,7 @@ import time
 import tty
 import zlib
 
+import spc_album
 from port_loan import Loan
 
 SECTOR = 4096
@@ -86,6 +89,10 @@ def name_of(path, data, kinds=()):
         if data[:4] not in (b"PSID", b"RSID"):
             raise Failed("not a SID tune")
         return "tunes/" + os.path.basename(path).encode("ascii", "replace").decode()[:TUNE_MAX]
+    if ext == ".spc":
+        if not spc_album.is_spc(data):
+            raise Failed("not a song of the SNES")
+        return "spc/" + (clean(spc_album.game(data)) or "SONGS")[:TUNE_MAX]
     if ext in (".gb", ".gbc"):
         return "gameboy/" + gameboy_name(data, path)[:LABEL_MAX]
     if base == "comics.bin":
@@ -111,14 +118,14 @@ def in_folders(paths):
     for p in paths:
         if os.path.isdir(p):
             yield from sorted((os.path.join(d, f) for d, _, fs in os.walk(p) for f in fs
-                               if f.lower().endswith((".sid", ".gb", ".gbc", ".vec"))), key=str.lower)
+                               if f.lower().endswith((".sid", ".gb", ".gbc", ".vec", ".spc"))), key=str.lower)
         else:
             yield p
 
 
 def read_files(paths, kinds=(), name=None):
     """{name: data}; a file that is none of these is left out, with the reason"""
-    files, bad = {}, 0
+    files, bad, albums = {}, 0, {}
     for path in in_folders(paths):
         try:
             with open(path, "rb") as f:
@@ -128,13 +135,30 @@ def read_files(paths, kinds=(), name=None):
             print(f"{path}: {e.strerror if isinstance(e, OSError) else e}, left out")
             bad += 1
             continue
+        if n.startswith("spc/") and spc_album.is_spc(data):
+            albums.setdefault(n, []).append(data)
+            continue
         if n in files and files[n] != data:      # two of one title
             k = 2
             while f"{n[:44]} {k}" in files:
                 k += 1
             n = f"{n[:44]} {k}"
         files[n] = data
+    for n, songs in albums.items():              # a game's songs are one file
+        files[n] = spc_album.pack(songs)
     return files, bad
+
+
+def listed(paths, names):
+    """Of these files the ones named in the list, a line each: a part of the path; # a comment. In the list's order"""
+    paths, out = list(in_folders(paths)), []
+    with open(names) as f:
+        for want in (line.split("#")[0].strip() for line in f):
+            hit = [p for p in paths if want and want.lower() in p.lower() and p not in out]
+            if want and not hit:
+                print(f"{want}: no such file")
+            out += hit
+    return out
 
 
 def find_port(want):
@@ -280,6 +304,7 @@ def main():
     q = sub.add_parser("sync")
     q.add_argument("kinds")
     q.add_argument("files", nargs="*")
+    q.add_argument("--list", dest="names")
     a = p.parse_args()
 
     files, bad = {}, 0
@@ -289,7 +314,7 @@ def main():
             raise Failed("--as KIND/NAME is for one file, the kind in small letters")
         files, bad = read_files(a.files, name=a.name)
     elif a.cmd == "sync":
-        files, bad = read_files(a.files, kinds)
+        files, bad = read_files(listed(a.files, a.names) if a.names else a.files, kinds)
         other = [n for n in files if n.split("/")[0] not in kinds]
         if other:
             raise Failed(f"{other[0]} isn't one of {a.kinds}")

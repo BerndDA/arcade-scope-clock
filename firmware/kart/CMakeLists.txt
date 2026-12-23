@@ -50,7 +50,7 @@ target_include_directories(scope_kart PRIVATE src ${CMAKE_CURRENT_BINARY_DIR} ${
 target_compile_definitions(scope_kart PRIVATE W65_HOT SPC_HOT STACK_KB=8 SMK_LINES=300 SMK_VERTS=1800 SMK_TEXT_LIST=picture_list
     PICO_USE_STACK_GUARDS=0 USBD_PRODUCT="Arcade Scope Kart" SCOPE_DL_MAX=1100 VIDEO_CHUNK=4 PIC_SHAPES=1 QSIZE=${QSIZE} USBVIEW_SID=256 SID_KICK SID_KICK_SOCKET CFG_TUD_CDC_TX_BUFSIZE=1024)
 if(SOUND STREQUAL "SNES")
-    target_compile_definitions(scope_kart PRIVATE KART_SNES SID_BUS_SNES)
+    target_compile_definitions(scope_kart PRIVATE KART_SNES SID_BUS_SNES=true)
 endif()
 if(PROFILE)
     target_compile_definitions(scope_kart PRIVATE KART_PROFILE)

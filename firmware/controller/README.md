@@ -17,6 +17,7 @@ make top-tunes                      # 100 hand-picked classics (tools/top_tunes.
 make comics                         # the xkcd comics in tools/comics.txt, converted on this Mac, to the flash, for COMICS
 make vectrex                        # the Vectrex's BIOS and cartridges from build/vectrex/ to the flash, for VECTREX (below)
 make gameboy                        # the Game Boy cartridges in build/gameboy/ to the flash, for GAME BOY (below)
+make snes-tunes                     # songs of the SNES (.spc) from build/spc/ to the flash, for SNES TUNES (below)
 make monitor                        # the serial console below in this terminal; Ctrl+C stops it
 make viewer                         # the picture and the sound on the Mac, in Chrome (below); Ctrl+C stops it
 make flash-sidkick                  # the same for a bare Pico 2 W with a SIDKick pico wired to it (below), in build-sidkick/
@@ -33,7 +34,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `t` `d` `a` | test pattern, digital clock (the start), analog clock |
 | `m` | the menu; in it the arrow keys (or `w` `s` `a` `d`) choose and change, enter or space picks, `q`, `m` or backspace close it |
 | `r` | burn-in drift off and on (stored) |
-| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS, TRAILER, BUBBLE BOBBLE, VECTREX, GAME BOY, FROGGER, BOULDER DASH, THRUST |
+| `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS, TRAILER, BUBBLE BOBBLE, VECTREX, GAME BOY, FROGGER, BOULDER DASH, THRUST, SNES TUNES |
 | `v` | VIDEO: TV or a video from the Mac over Wi-Fi ([below](#video)) |
 | arrow keys left/right, space or up | play without the pad (each key holds for 150 ms; the terminal's auto-repeat keeps it held) |
 | `k` | self-check of the output, see below |
@@ -47,6 +48,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@scene [NAME\|N]` | the scenes with their numbers, or straight into one by name (its start, case ignored) or number; a game starts at once, not in attract mode |
 | `@files` | the tunes, ROMs, games and comics in the flash, and the room left ([below](#the-files-in-the-flash)) |
 | `@vectrex [NAME\|N]` | the Vectrex's cartridges in the flash, or VECTREX with one at once, e.g. `@vectrex clean` |
+| `@snes [N]` | the SNES' songs in the flash, or SNES TUNES with one at once ([below](#snes-tunes)) |
 | `@gameboy [NAME\|N]` | the Game Boy's cartridges in the flash, or GAME BOY with one at once; `@gameboy phase D`: its picture's phase, if it is double; `@gameboy strokes` or `picture`: how Super Mario Land is drawn ([below](#game-boy)) |
 | `@digi [6581\|8580] [16\|22\|32\|44] [s0\|s1\|s2] [dac\|sid]` | a sampled test clip on the SID (below; only in a build with `CLIP=1`; `dac`/`sid` only with a SIDKick: `SID=SIDKICK` or `make sidkick`); again: stop |
 | `@radio`, `@radio N [options]`, `@radio http://...`, `@radio off` | web radio on the SID (below): the stations, play one, stop |
@@ -57,7 +59,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@tilt` | tilted ellipses, an atom ([below](#tilted-ellipses)): left/right WAIT off/on for the cosine filter, up/down turning or standing; again: the test pattern |
 | `@strokes` | lines lit only near their middle, against OFF and THIN ([below](#strokes-lit-only-where-the-beam-is-fastest)): left/right the window, up/down WINDOW's brightness; again: the test pattern |
 | `?` | help |
-| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS if it is loaded, TRAILER, BUBBLE BOBBLE, VECTREX, FROGGER, BOULDER DASH, THRUST if they are loaded) |
+| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS if it is loaded, TRAILER, BUBBLE BOBBLE, VECTREX, FROGGER, BOULDER DASH, THRUST, SNES TUNES if they are loaded) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
 | Pad **Menu** or **Select** | the menu, see below |
 
@@ -110,6 +112,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [boulder.c](src/scenes/boulder.c), [boulder.h](src/scenes/boulder.h) | BOULDER DASH: the same (`make boulder`) |
 | [thrust.c](src/scenes/thrust.c), [thrust.h](src/scenes/thrust.h) | THRUST: the C64's own screen as lines (`make thrust`) |
 | [vectrex_scene.c](src/scenes/vectrex_scene.c), [vectrex_scene.h](src/scenes/vectrex_scene.h) | VECTREX: the shared Vectrex ([../common/vectrex](../common/vectrex/README.md)) with the ROMs from the flash (`make vectrex`), its analog side on core 1, its lines and its sound |
+| [snes_tunes.c](src/scenes/snes_tunes.c), [snes_tunes.h](src/scenes/snes_tunes.h) | SNES TUNES: the songs in the flash, their program on our sound processor ([../common/snes](../common/snes/README.md)), the sound from the SIDKick |
 | [gameboy_scene.c](src/scenes/gameboy_scene.c), [gameboy_scene.h](src/scenes/gameboy_scene.h) | GAME BOY: the shared Game Boy ([../common/gameboy](../common/gameboy/README.md)) with the ROMs from the flash (`make gameboy`), its screen as lines (vfill.c), or Super Mario Land as strokes ([../common/marioland](../common/marioland/README.md)) |
 | [video.c](src/scenes/video.c), [video.h](src/scenes/video.h) | VIDEO: the frames over Wi-Fi (the packet format), their buffer, start and end |
 | **Elsewhere** | |
@@ -191,6 +194,7 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | C64 | left/right choose the game, GIANA SISTERS, BUBBLE BOBBLE, FROGGER, BOULDER DASH or THRUST, A starts it |
 | GAME BOY | left/right choose the cartridge, A starts it ([below](#game-boy)) |
 | SID TUNES | the tunes, see below |
+| SNES TUNES | the SNES' songs, [below](#snes-tunes) |
 | TRAILER | ORBY SURROUND 1.0, a cinema's sound trailer for one SID and one loudspeaker, 44 s ([../common/scope/trailer.c](../common/scope/trailer.c)): the splash ORBY ATMOS 2Z, film leader, one orbit, three voices, a swarm, a huge chord, and Giana. Fire plays it from the start. 12 s after its end the scene before it comes back. It runs on behind the menu, and the quarter chimes wait for the next quarter. Not while VICE has the SID |
 | SETTINGS | the second page: |
 
@@ -228,7 +232,7 @@ make put FILE=tetris.gb             # one more, or several: FILE="a.gb b.sid c.v
 make rm NAME="gameboy/TETRIS"       # as make ls shows it; NAME="tunes/*" for all of a kind
 ```
 
-`make tunes`, `make gameboy` and `make vectrex` make a kind exactly what is in their folders; `make giana`, `make bubble`, `make frogger`, `make boulder`, `make thrust` and `make comics` replace their one file. All go over USB to the running clock ([tools/store.py](tools/store.py)): no restart, and a file that is there already isn't sent again. Close `make monitor` and VICE first, they have the serial port (the viewer [lends it](#lending-the-port)); `PORT=/dev/cu.usbmodem...` picks the clock if something else is connected too.
+`make tunes`, `make gameboy`, `make vectrex` and `make snes-tunes` make a kind exactly what is in their folders; `make giana`, `make bubble`, `make frogger`, `make boulder`, `make thrust` and `make comics` replace their one file. All go over USB to the running clock ([tools/store.py](tools/store.py)): no restart, and a file that is there already isn't sent again. Close `make monitor` and VICE first, they have the serial port (the viewer [lends it](#lending-the-port)); `PORT=/dev/cu.usbmodem...` picks the clock if something else is connected too.
 
 Meanwhile the clock shows the digital face, flickering: the beam is dark for about 50 ms for each 4 KB, as nothing may read the flash while it is written. Then it goes back to its scene. If the USB cable comes out or the power goes, the files from before are still there; the one on its way isn't.
 
@@ -238,13 +242,13 @@ Meanwhile the clock shows the digital face, flickering: the beam is dark for abo
 
 The code runs from the flash and takes no RAM, but every scene's variables did, all the time: 99.65 % of the 512 KB were in use. Only one of the big ones runs at a time, so their variables lie at the same addresses. RAM in use is 79.2 % now: each mode has 114 KB, and could have the 106 KB more that are free.
 
-- **A mode** ([mode.h](src/system/mode.h)) is a scene behind a small interface: there, enter, leave, update, draw, its SID writes, its statistics. The main loop knows only the table in [mode.c](src/system/mode.c). Modes are all games (the clock's own in [games.c](src/scenes/games.c), the C64's, VECTREX, GAME BOY), COMICS and VIDEO. SID TUNES, the radio (its stream and the MP3 decoder), VICE's writes and an upload aren't modes, but have their part of the RAM, too.
+- **A mode** ([mode.h](src/system/mode.h)) is a scene behind a small interface: there, enter, leave, update, draw, its SID writes, its statistics. The main loop knows only the table in [mode.c](src/system/mode.c). Modes are all games (the clock's own in [games.c](src/scenes/games.c), the C64's, VECTREX, GAME BOY), COMICS, VIDEO and SNES TUNES. SID TUNES, the radio (its stream and the MP3 decoder), VICE's writes and an upload aren't modes, but have their part of the RAM, too.
 - **The linker** ([link/modes.incl](link/modes.incl)) puts the variables of whole source files into parts of the shared RAM, so the files themselves (one is VICE's) need no change. Single variables get there with `MODE_VAR(part)`. VECTREX's 10 KB of code that has to run from RAM are in its part, too, and come from the flash when it is entered.
 - **Where they lie:** all parts start at the same address, except what runs together. The C64 emulator with its 64 KB is at the bottom, its games above it. The sprite tracer is above the emulator, too, and GAME BOY's machine below it, because Super Mario Land uses the tracer. `mode_ram_rest()` gives what is left behind a mode's parts: VIDEO's frames, and the start of Super Mario Land's ROM.
 - **On entry** a mode's parts get their initial values: the initialised variables from the flash, the rest 0. So a mode starts as after a restart, and nothing in there outlasts it. What should (BOULDER DASH's zoom, the chosen cartridge) belongs into the scene's own file in `src/scenes/`, which isn't shared.
 - **Nothing runs beside a mode:** it stops `@radio`, `@digi` and `@sidtest` when it is entered, and the console refuses them while it runs. VICE and an upload send the scene away first, and it comes back after them. The radio plays on beside the clock faces and the test pictures.
 - **The display lists' 96 KB** aren't in there: core 1 needs them all the time. VIDEO and GAME BOY's screen as a picture still get them from [beam.c](src/output/beam.c) while they play, because nobody draws a list then.
-- **`make build`** prints the parts' sizes. The biggest is GIANA SISTERS with the emulator, 114 KB; the radio has 106 KB, VECTREX 83 KB, GAME BOY 75 KB. The core's 292 KB are above all the display lists (96), lwIP's buffers, USB, the viewer and the beam's blocks.
+- **`make build`** prints the parts' sizes. The biggest is GIANA SISTERS with the emulator, 114 KB; SNES TUNES has 108 KB (42 of them code), the radio 106 KB, VECTREX 83 KB, GAME BOY 75 KB. The core's 292 KB are above all the display lists (96), lwIP's buffers, USB, the viewer and the beam's blocks.
 
 **A new mode:** its two sections in `link/modes.incl` (always with an address, and its name in `__modes_end`), its part and its row in `mode.h` and `mode.c`. Nothing outside the mode may use its files: they hold another mode's data then. The link fails if the shared RAM and the ordinary variables overlap.
 
@@ -378,6 +382,24 @@ Plays `.sid` files with the shared C64 emulator ([../common/c64](../common/c64/R
 
 **How:** the emulator has the whole 64 KB of C64 RAM (no `C64_PAGED`), in the [shared RAM](#the-modes-shared-ram). The main loop runs the emulator 25 ms ahead of time, the play calls of each frame together (at most 16, so even a 16× multi-speed tune keeps up); a tune plays on behind the menu. Core 0's share, in the statistics: Rob Hubbard's Commando (a play call 50 times a second) 2 to 4 %, Martin Galway's Arkanoid (real time, with digi drums) 18 to 21 %. The ESP32 needed 7 and 38 % for them. The output stayed clean (0 late blocks, the self-check passes), and in over a minute of Arkanoid the Pico logged no drop of the pad's link (on the ESP32 it dropped after 13 to 20 s; still to confirm with buttons pressed). 
 **Timing** ([src/sound/sid_bus.c](src/sound/sid_bus.c)): every write goes into a queue with its due time, the period's start plus its cycle stamp, and a hardware alarm sends each at that moment, as a C64 would space them: a digi's volume writes all through the period, not in a burst at frame time. A write takes about 4 µs: 16 bits at 10 MHz into the two 595s, the latch, then CS# low for 2 µs (a whole PHI2 cycle). The statistics show the writes, how late the latest went out, the queue's peak and dropped writes. Measured: at most 28 µs late (the interrupt's own latency), Arkanoid about 2,200 writes a second with up to 250 waiting, nothing dropped, also across tune changes. Two things hold core 0's interrupts and make writes late: a settings save (about 30 ms, after a scene or option change) and the self-check (`k`, about 90 ms). The bus works without the SID board, so the scope shows it: [CS# on J4 pin 8](../../docs/hm412/10-controller-sid-writes.svg). The picture runs the 25 ms ahead of the sound.
+
+## SNES TUNES
+
+Plays `.spc` files, the SNES' counterpart to `.sid`: a snapshot of the console's sound side, with the program that plays the song and its samples. The program runs on the clock's Pico; the sound comes from the SIDKick, which is the SNES' sound chip meanwhile. So it needs a SIDKick with our second firmware in its flash ([../sidkick](../sidkick/README.md)) and a build with `SID=SIDKICK`; else Start skips the scene.
+
+![SNES TUNES](docs/snes-tunes.png)
+
+**To play:** left/right the song, A the next game. A song plays as long as its file says, fades out, and the next one follows (a file without a length: 2:30). It plays on behind the menu. After SOUND OFF it begins again.
+
+**Songs:** your own files, in `build/spc/` in the repo's root, never in the repo. `make snes-tunes` sends those named in [tools/snes_songs.txt](tools/snes_songs.txt), in that order (`SONGS=dir`: all of a folder's). The songs of one game are one file on the clock, `spc/DONKEY KONG COUNTRY`, because they share their program and most samples: each block of 256 bytes is in there once ([tools/spc_album.py](tools/spc_album.py)), so all 29 of that game take 341 instead of 1,885 KB. `make put FILE="a.spc b.spc"` replaces a game's whole album.
+
+**The switch** (`sid_bus_snes` in [sid_bus.c](src/sound/sid_bus.c)): on entry the clock starts the SIDKick anew and says the word its loader waits for; on leaving it starts it anew without, and it is the SID again. That takes 0.7 and 0.5 s; whoever comes in between waits for his turn. Nothing can be read back, so without the second firmware the scene shows the song, and the SIDKick makes noises or nothing.
+
+**How** ([snes_tunes.c](src/scenes/snes_tunes.c)): first the song's 64 KB of sound RAM go over the bus, 1.7 s ("LOADING"), then its registers, and the program starts, 25 ms ahead of the sound as in SID TUNES. The sound processor's code and memory are in the [shared RAM](#the-modes-shared-ram). The viewer on the Mac shows the picture, without sound.
+
+**Tested on the Mac** (`make check`): the scene and `sid_bus.c` as they are, with simulated hardware and a SIDKick's model. The songs sound as they do with the chip beside the processor, at most 1,748 of the queue's 2,048 writes wait, and after 300 times in and out at random moments, also from the radio, the SIDKick is always what it should be. `s` on the console shows the time a frame takes and the bus's numbers.
+
+**Measured** (2026-12-24, Aquatic Ambiance, Fear Factory, Mario Kart's title): a frame of the song takes 1.4 to 2.2 ms on average, 3.3 ms at most, of 16.7; no write dropped, at most 1,668 waiting, about 1 ms late at most while a song plays; the picture never late. By ear the songs are right, also after SID TUNES, the radio and SOUND OFF.
 
 ## COMICS
 

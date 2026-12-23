@@ -18,6 +18,7 @@ Single-precision float, because the RP2350 has an FPU for float only (double is 
 | [tilt.c](tilt.c) | Tilted ellipses, a first try: an atom whose three orbits turn slowly (the controller's `@tilt`). See below |
 | [sound.c](sound.c) | The Sound scene: the SID's voices, waveform and spectrum, drawn from the registers the firmware wrote and an envelope model |
 | [radio.c](radio.c) | The web radio's scene: station, song (artist and title in two lines), waveform and spectrum of the samples just played, the station's number or what the radio does (a bar while it buffers) |
+| [snes.c](snes.c) | SNES TUNES' scene: the song and its game, its time on a bar, its number |
 | [sprite.c](sprite.c) | A C64 sprite (hires or multicolour) as strokes: the borders between its colours over the middles of the pixels' edges, thinned (Ramer-Douglas-Peucker, coarser until 56 shapes fit), small enclosed spots (eyes, holes) as ellipses; the outline told from the borders inside. Kept for the last 16 sprites by their pixels, not their colours. BUBBLE BOBBLE's figures; `scope_sprite_trace_pixels()` does the same for any 24 × 21 pixels (Super Mario Land's sprites) |
 | [menu.c](menu.c) | A menu page: title, a scrolling list of lines with values, the cursor; the lines and what they do are the firmware's |
 | [game.h](game.h), [sfx.c](sfx.c) | What the games share: the input (left, right, fire) and the queue of sound effects for the SID driver |

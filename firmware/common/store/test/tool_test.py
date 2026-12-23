@@ -61,6 +61,17 @@ with tempfile.TemporaryDirectory() as d:
         assert "bios/vectrex" in names() and "vectrex/CLEAN SWEEP" in names()
         run("put", "--as", "other/thing", vec)
         assert "not there" in run("rm", "tunes/none", code=1)
+        def spc(i, game):
+            r = bytearray(b"SNES-SPC700 Sound File Data v0.30".ljust(0x100, b"\0") + bytes(range(256)) * 256 + bytes(256))
+            r[0x23], r[0x4E:0x4E + len(game)], r[0x4000] = 26, game, i
+            return bytes(r)
+        songs = [file(f"{i} song.spc", spc(i, b"Game One" if i < 3 else b"Game Two")) for i in range(5)]
+        run("put", *songs)                                                    # a game's songs are one file, equal blocks once
+        assert "spc/GAME ONE" in names() and "spc/GAME TWO" in names()
+        want = file("list.txt", b"# mine\n2 song\n0 song  # good\n")
+        assert "spc/GAME ONE  2560 bytes" in run("sync", "spc", "--list", want, d)
+        assert "left out" in run("put", file("x.spc", bytes(70000)), code=1)
+        run("rm", "spc/*")
         run("rm", "tunes/*", "gameboy/BIG")
         assert names() == ["bios/vectrex", "gameboy/TETRIS", "gameboy/TETRIS 2", "other/thing", "vectrex/CLEAN SWEEP"]
         run("sync", "tunes", code=1)                                          # an empty folder: nothing happens

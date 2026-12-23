@@ -179,6 +179,11 @@ static volatile int model = -1;   /* the chip it was told to emulate; unknown: s
  * written meanwhile isn't queued: `image` keeps each register's last value, and the alarm sends that
  * when it is up again, after the chip. A tune or an effect goes on as if it had played all along */
 #define RESTART_US 500000         /* a guess, on the safe side: it unpacks its tables at each start */
+#define SNES_US 650000            /* the same for the SNES' sound chip: its loader, then that */
+#ifndef SID_BUS_SNES
+#define SID_BUS_SNES false        /* true: the SNES' sound chip from the start (../../../kart) */
+#endif
+static volatile bool snes = SID_BUS_SNES, want_snes = SID_BUS_SNES;   /* what it was started as; what it shall be */
 static volatile enum { UP, RESTARTING, CHIP_SENT } kick;
 static volatile uint64_t kick_us; /* when the next step is due */
 static volatile bool in_dac;      /* it got $FC */
@@ -199,12 +204,12 @@ static void restart(void)
 #ifndef SID_BUS_PARALLEL
 	ctl &= (uint16_t)~CTL_AMP_EN;          /* the speaker off, against the pop */
 #endif
-#ifdef SID_BUS_SNES
 	/* $FC, $F9 only sets its firmware up anew (0.30), its loader isn't asked. $FB in the config mode starts the whole
 	 * chip anew. The SNES' sound chip, should it be there already, goes by the other two */
-	write_reg(SID_BUS_CMD | 0x1F, 0xFF);
-	write_reg(SID_BUS_CMD | 0x1F, 0xFB);
-#endif
+	if (snes) {
+		write_reg(SID_BUS_CMD | 0x1F, 0xFF);
+		write_reg(SID_BUS_CMD | 0x1F, 0xFB);
+	}
 	write_reg(SID_BUS_CMD | 0x1F, 0xFC);   /* it obeys $F9 only in the DAC mode */
 	write_reg(SID_BUS_CMD | 0x1F, 0xF9);
 	in_dac = image_dac = false;
@@ -212,13 +217,21 @@ static void restart(void)
 	model = -1;                            /* it starts with the chip in its flash */
 	held = false;
 	kick = RESTARTING;
-	kick_us = time_us_64() + RESTART_US;
+	kick_us = time_us_64() + (snes ? SNES_US : RESTART_US);
 	armed = true;
-#ifdef SID_BUS_SNES
-	hardware_alarm_set_target((uint)alarm, from_us_since_boot(time_us_64() + 500));
-#else
-	hardware_alarm_set_target((uint)alarm, from_us_since_boot(kick_us));
-#endif
+	hardware_alarm_set_target((uint)alarm, from_us_since_boot(snes ? time_us_64() + 500 : kick_us));
+}
+
+/* The same, but what it had to know when it is up stays */
+static void restart_same(const uint8_t *regs, bool dac, int chip)
+{
+	uint8_t was[sizeof image];
+
+	memcpy(was, regs, sizeof was);
+	restart();
+	memcpy(image, was, sizeof image);
+	image_dac = dac;
+	model = chip;
 }
 
 /* The alarm: the next step, if it is due. False: not up yet, the alarm is set */
@@ -228,16 +241,14 @@ static bool __not_in_flash_func(kick_up)(uint alarm_num)
 		const uint64_t now = time_us_64();
 		if (now < kick_us) {
 			uint64_t next = kick_us;
-#ifdef SID_BUS_SNES
 			/* Beside its firmware it may have the SNES' sound chip: its loader looks for this word while it starts
 			 * (../../../sidkick). Again and again, a letter each half millisecond; without a loader these are no commands */
-			if (kick == RESTARTING) {
+			if (snes && kick == RESTARTING) {
 				static uint8_t n;
 				write_reg(SID_BUS_CMD | (uint8_t)(0x19 + n), (uint8_t)"SNES"[n]);
 				n = (n + 1) & 3;
 				if (now + 500 < next) next = now + 500;
 			}
-#endif
 			if (!hardware_alarm_set_target(alarm_num, from_us_since_boot(next))) return false;
 			continue;
 		}
@@ -247,6 +258,11 @@ static bool __not_in_flash_func(kick_up)(uint alarm_num)
 			kick = CHIP_SENT;
 			kick_us = time_us_64() + MODEL_HOLD_US;
 			continue;
+		}
+		if (want_snes != snes) {   /* asked for meanwhile: it wouldn't have heard it */
+			snes = want_snes;
+			restart_same(image, image_dac, model);
+			return false;
 		}
 #ifndef SID_BUS_PARALLEL
 		if (!amp_off && !muted) ctl |= CTL_AMP_EN;   /* goes out with the next write */
@@ -408,6 +424,32 @@ void sid_bus_restart(void)
 	unlock(irq);
 #else
 	sid_bus_flush();
+#endif
+}
+
+void sid_bus_snes(bool on)
+{
+#ifdef SID_KICK
+	uint32_t irq = lock();
+	want_snes = on;
+	if (kick == UP && snes != on) {   /* (else kick_up does it) */
+		hardware_alarm_cancel((uint)alarm);
+		q_head = q_tail;
+		snes = on;
+		restart();
+	}
+	unlock(irq);
+#else
+	(void)on;
+#endif
+}
+
+bool sid_bus_up(void)
+{
+#ifdef SID_KICK
+	return kick == UP && snes == want_snes;
+#else
+	return true;
 #endif
 }
 
@@ -599,7 +641,7 @@ void sid_bus_mute(bool on)
 		amplifier();
 #ifdef SID_KICK
 		/* starting: it gets nothing when it is up. In its DAC mode the last sample stays: silence */
-		if (kick == UP && !in_dac)
+		if (kick == UP && !in_dac && !snes)   /* (the SNES' chip: its player silences it) */
 #endif
 			for (uint8_t r = 0; r <= 0x18; r++) bus_write(r, 0);
 	} else {
@@ -613,10 +655,7 @@ void sid_bus_mute(bool on)
 			memcpy(now, shadow, sizeof now);
 			hardware_alarm_cancel((uint)alarm);
 			q_head = q_tail;       /* (half a second old when it is up) */
-			restart();
-			memcpy(image, now, sizeof image);
-			image_dac = dac;
-			model = chip8580;      /* (a flush forgets `model`) */
+			restart_same(now, dac, snes ? -1 : chip8580);   /* (a flush forgets `model`) */
 		}
 #else
 		amplifier();

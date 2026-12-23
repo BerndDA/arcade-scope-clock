@@ -18,6 +18,7 @@
 /* The menu's cartridges */
 const char *vectrex_cart_name(void) { return "MINE STORM"; }
 void vectrex_cart_step(int dir) { (void)dir; }
+void sid_bus_mute(bool on) { (void)on; }
 const char *gameboy_cart_name(void) { return "NO ROMS"; }
 void gameboy_cart_step(int dir) { (void)dir; }
 
@@ -61,7 +62,7 @@ static void svg_orbit(FILE *f, const struct scope_orbit *o, int px)
 int main(void)
 {
 	const int px = 800;
-	for (int s = 0; s < 5; s++) {
+	for (int s = 0; s < 6; s++) {
 		if (s == 1) menu_key(MENU_UP);   /* the first page's last line: SETTINGS */
 		if (s == 2) menu_key(MENU_OK);   /* its page */
 		scope_dl_begin(&dl, 0, 0);
@@ -72,6 +73,10 @@ int main(void)
 		} else if (s == 3) {
 			calib_draw(&dl);
 			snprintf(name, sizeof name, "build-host/cal.svg");
+		} else if (s == 5) {
+			const struct scope_snes t = {.title = "Song's title", .game = "Its game", .loaded = -1.0f, .index = 4, .count = 18, .seconds = 73, .length = 198};
+			scope_scene_snes(&dl, &t);
+			snprintf(name, sizeof name, "build-host/snes.svg");
 		} else {
 			strokes_draw(&dl);
 			scope_dl_begin(&dl, 0, 0);

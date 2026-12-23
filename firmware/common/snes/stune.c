@@ -126,16 +126,16 @@ static void lengths(struct stune *s, const uint8_t *f)
 	if (s->fade_ms > 60000) s->fade_ms = 0;
 }
 
-bool stune_load(struct stune *s, const uint8_t *f, size_t size, uint8_t *ram)
+bool stune_is(const uint8_t *f, size_t size) { return size >= 0x10180 && !memcmp(f, "SNES-SPC700 Sound File Data", 27); }
+
+void stune_begin(struct stune *s, const uint8_t *f, const uint8_t *r, const uint8_t *under, uint8_t *ram)
 {
-	if (size < 0x10180 || memcmp(f, "SNES-SPC700 Sound File Data", 27)) return false;
 	memset(s, 0, sizeof *s);
 	if (f[0x23] == 26) {
 		text(s->title, f + 0x2E);
 		text(s->game, f + 0x4E);
 		lengths(s, f);
 	}
-	memcpy(ram, f + 0x100, 0x10000);
 	s->spc.ram = ram;
 	s->spc.pc = f[0x25] | (uint32_t)f[0x26] << 8;
 	s->spc.a = f[0x27];
@@ -144,7 +144,7 @@ bool stune_load(struct stune *s, const uint8_t *f, size_t size, uint8_t *ram)
 	s->spc.p = f[0x2A];
 	s->spc.sp = f[0x2B];
 	s->spc.rom = ram[0xF1] >> 7;
-	if (s->spc.rom && size >= 0x10200) memcpy(s->spc.under, f + 0x101C0, 64);
+	if (s->spc.rom && under) memcpy(s->spc.under, under, 64);
 	s->adr = ram[0xF2];
 	memcpy(s->in, ram + 0xF4, 4);
 	for (int i = 0; i < 3; i++) {
@@ -152,10 +152,16 @@ bool stune_load(struct stune *s, const uint8_t *f, size_t size, uint8_t *ram)
 		s->timer[i].target = ram[0xFA + i];
 		s->timer[i].count = ram[0xFD + i] & 15;
 	}
-	const uint8_t *const r = f + 0x10100;
 	sdsp_reset(&s->chip, ram);
 	for (int i = 0; i < 128; i++) if (i != 0x4C && i != 0x7C) sdsp_write(&s->chip, 0, (uint8_t)i, r[i]);
 	sdsp_write(&s->chip, 0, 0x4C, r[0x4C]);
+}
+
+bool stune_load(struct stune *s, const uint8_t *f, size_t size, uint8_t *ram)
+{
+	if (!stune_is(f, size)) return false;
+	memcpy(ram, f + 0x100, 0x10000);
+	stune_begin(s, f, f + 0x10100, size >= STUNE_FILE ? f + 0x101C0 : NULL, ram);
 	return true;
 }
 

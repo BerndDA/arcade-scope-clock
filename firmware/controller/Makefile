@@ -11,6 +11,8 @@
 #   make tunes    the .sid files in tunes/ to the flash, for SID TUNES (replaces the ones there)
 #   make random-tunes  N random tunes from HVSC into tunes/random/, then make tunes (N=20, FROM=MUSICIANS)
 #   make top-tunes     the 100 classics in tools/top_tunes.txt into tunes/top/, then make tunes
+#   make snes-tunes  the SNES' songs (.spc) in build/spc/ that tools/snes_songs.txt names, for SNES TUNES (SONGS=dir: all of a
+#                 folder's); it needs the SIDKick with our SNES firmware (../sidkick)
 #   make comics   the xkcd comics in tools/comics.txt, converted, to the flash, for COMICS (replaces them)
 #   make giana D64=game.d64   The Great Giana Sisters from your own disk image to the flash, for
 #                 GIANA SISTERS. D64= only the first time, or for another image
@@ -38,13 +40,25 @@
 #   make play V=clip.mp4    a video file, the same; V=life: Conway's game of life, V=test: a test card,
 #                 V=grid ARGS=--lines: a double image? left/right arrow keys until it's gone, then
 #                 ARGS="--lines --phase -1.0" with the value it printed (default -1.2)
-#   make check    host test of stream.c and vfill.c, no Pico needed
+#   make check    host test of stream.c, vfill.c and SNES TUNES, no Pico needed
 #   make preview  the menu, @cal and @strokes as the beam draws them
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc/output -Isrc/sound -Isrc/scenes -Isrc/system -I../common/scope
 
-check: build-host/stream_test build-host/vfill_test
+check: build-host/stream_test build-host/vfill_test build-host/snes_test build-host/snes.alb
 	build-host/stream_test
 	build-host/vfill_test
+	build-host/snes_test build-host/snes.alb
+
+# SNES TUNES with sid_bus.c, simulated hardware and a SIDKick's model, on a song of our own; your own songs:
+# build-host/snes_test ALBUM (tools/spc_album.py ALBUM *.spc)
+SNES = ../common/snes
+build-host/snes_test: test/snes_test.c test/fake/fake.h src/scenes/snes_tunes.c src/sound/sid_bus.c src/sound/sid_bus.h $(wildcard $(SNES)/*.c $(SNES)/*.h)
+	@mkdir -p build-host
+	cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -Wdouble-promotion -DSPC_DIRTY -Itest/fake $(filter -I%,$(CFLAGS)) -I$(SNES) -I../common/store -o $@ test/snes_test.c $(addprefix $(SNES)/,stune.c salbum.c sdsp.c slink.c schip.c spc.c) -lm
+build-host/snes.alb: tools/spc_album.py $(SNES)/test/song.py
+	@mkdir -p build-host
+	@python3 $(SNES)/test/song.py build-host/song.spc
+	python3 tools/spc_album.py $@ build-host/song.spc build-host/song.spc build-host/song.spc
 
 build-host/stream_test: test/stream_test.c src/output/stream.c src/output/stream.h ../common/scope/dlist.c
 	@mkdir -p build-host
@@ -103,6 +117,7 @@ viewer:
 
 # The files in the flash (src/system/files.h): over USB while the clock runs, only what is new or changed.
 # make monitor must be closed; the viewer lends the port (tools/port_loan.py)
+SPCDIR = ../../build/spc
 STORE = python3 tools/store.py $(if $(PORT),--port $(PORT))
 ls:
 	$(STORE) ls
@@ -120,6 +135,12 @@ rm:
 tunes:
 	@[ -d tunes ] || { echo '.sid files in tunes/ first'; exit 1; }
 	$(STORE) sync tunes tunes
+
+# SNES TUNES: the songs (.spc, your own files, not in the repo) in build/spc, a game an album; exactly these on the clock
+# (SONGS=dir, or several files; in a list, tools/snes_songs.txt)
+SONGS ?=
+snes-tunes:
+	$(STORE) sync spc $(if $(SONGS),$(SONGS),--list tools/snes_songs.txt $(SPCDIR))
 
 # GIANA SISTERS: the state of a C64 that has loaded the game and reached stage 1, taken from our own emulator
 # (../common/giana)
@@ -221,6 +242,7 @@ preview: build-host/preview
 	cp build-host/menu-3.png docs/menu-settings.png
 	rsvg-convert build-host/cal.svg -o docs/cal.png
 	rsvg-convert build-host/strokes.svg -o docs/strokes.png
+	rsvg-convert build-host/snes.svg -o docs/snes-tunes.png
 
 build-host/preview: test/preview.c src/scenes/menu.c src/scenes/menu.h src/output/calib.c src/output/calib.h src/output/strokes.c src/output/strokes.h src/output/spirals.c src/output/spirals.h src/output/stream.c $(wildcard ../common/scope/*.c ../common/scope/*.h)
 	@mkdir -p build-host

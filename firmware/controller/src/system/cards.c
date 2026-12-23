@@ -13,6 +13,7 @@
 #include "frogger.h"
 #include "gameboy_scene.h"
 #include "giana.h"
+#include "mode.h"
 #include "pad.h"
 #include "settings.h"
 #include "timesync.h"
@@ -27,7 +28,7 @@ void card_scene(enum scene s, bool attract)
 	                                    "August", "September", "October", "November", "December"};
 	const char *nav = "START: next scene   MENU or SELECT: the menu";
 
-	if (s == SCENE_TUNES || s == SCENE_RADIO) return;   /* their picture a second in, when it plays */
+	if (s == SCENE_TUNES || s == SCENE_RADIO || (s == SCENE_SNES && mode_there(s))) return;   /* their picture a second in, when it plays */
 	if (s == SCENE_DIGITAL || s == SCENE_ANALOG || s == SCENE_TRAILER || s == SCENE_GAMEBOY || s == SCENE_THRUST) pad_picture_none();   /* the time would stand still; GAME BOY and THRUST have no strokes */
 	else pad_picture_later(0);   /* this frame's */
 	pad_card_begin();
@@ -134,6 +135,11 @@ void card_scene(enum scene s, bool attract)
 		pad_card_line('H', "D-PAD, A, B, SELECT, START: the Game Boy's   MENU: the menu");
 		pad_card_send();
 		return;
+	case SCENE_SNES:   /* (with songs: its own card) */
+		pad_card_line('K', "SNES TUNES");
+		pad_card_line('T', "No songs in the flash");
+		pad_card_line('X', "make snes-tunes in firmware/controller loads the .spc files in build/spc. It needs the SIDKick with the SNES' sound chip.");
+		break;
 	case SCENE_TRAILER:
 		pad_card_line('K', "CINEMA");
 		pad_card_line('T', "TRAILER");

@@ -10,6 +10,7 @@
 #include "games.h"
 #include "giana.h"
 #include "hardware/sync.h"
+#include "snes_tunes.h"
 #include "thrust.h"
 #include "vectrex_scene.h"
 #include "video.h"
@@ -28,6 +29,7 @@ static const struct mode *const modes[SCENE_COUNT] = {
 	[SCENE_VECTREX] = &vectrex_mode,
 	[SCENE_GAMEBOY] = &gameboy_mode,
 	[SCENE_VIDEO] = &video_mode,
+	[SCENE_SNES] = &snes_tunes_mode,
 };
 
 /* From link/modes.incl: where a part's variables are, and their initial values in the flash */
@@ -48,6 +50,7 @@ PART(tunes);
 PART(runner);
 PART(ring_diver);
 PART(core_guard);
+PART(spc);
 extern uint8_t __modes_end[];
 
 #define ROW(bit, n) {bit, __mode_##n##_data, __mode_##n##_load, __mode_##n##_zero, __mode_##n##_end}
@@ -68,6 +71,7 @@ static const struct { unsigned part; uint8_t *data; const uint8_t *load; uint8_t
 	ROW(MODE_RUNNER, runner),
 	ROW(MODE_RING_DIVER, ring_diver),
 	ROW(MODE_CORE_GUARD, core_guard),
+	ROW(MODE_SPC, spc),
 };
 
 static const struct mode *now;

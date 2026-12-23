@@ -21,6 +21,7 @@
 #include "sidtest.h"
 #include "timesync.h"
 #include "vectrex_scene.h"
+#include "snes_tunes.h"
 
 #include <ctype.h>
 #include <stdlib.h>
@@ -42,6 +43,7 @@ void console_help(void)
 	       "  v  VIDEO: a picture from the Mac over Wi-Fi (make ard)\n"
 	       "  g  next game      arrows left/right, space: play (up arrow: fire)\n"
 	       "     SID TUNES: left/right the tune, fire the next song (make tunes loads them)\n"
+	       "     SNES TUNES: left/right the song, fire the next game (make snes-tunes loads them)\n"
 	       "     COMICS: left/right the comic, fire the next page (make comics loads them)\n"
 	       "     GIANA SISTERS: arrows left/right, space jumps (make giana loads it)\n"
 	       "     BUBBLE BOBBLE: arrows left/right, space jumps and blows (make bubble loads it)\n"
@@ -59,6 +61,7 @@ void console_help(void)
 	       "     @scene [NAME|N]  the scenes, or straight into one (a game at once)\n"
 	       "     @files  the tunes, ROMs, games and comics in the flash (make put, make rm on the Mac)\n"
 	       "     @vectrex [NAME|N]  the Vectrex's cartridges, or VECTREX with one at once\n"
+	       "     @snes [N]  the SNES' songs, or SNES TUNES with one at once\n"
 	       "     @gameboy [NAME|N]  the Game Boy's cartridges, or GAME BOY with one at once; @gameboy phase D: a double picture\n"
 	       "     @gameboy strokes|picture  SUPER MARIO LAND drawn as strokes, or its screen as the other games'\n"
 #ifdef WITH_CLIP
@@ -190,8 +193,25 @@ static void gameboy_command(const char *a)
 	app_set_scene(SCENE_GAMEBOY, false);
 }
 
+/* @snes [N]: the songs, or one at once */
+static void snes_command(const char *a)
+{
+	const char *title, *game;
+	if (!*a) {
+		int i = 0;
+		for (; snes_tunes_name(i, &title, &game); i++) printf("  %3d %.32s, %.32s\n", i + 1, title, game);
+		if (!i) printf("snes: no songs in the flash (make snes-tunes)\n");
+		return;
+	}
+	const int n = atoi(a);
+	if (!snes_tunes_name(n - 1, &title, &game)) { printf("snes: no song %s (@snes lists them)\n", a); return; }
+	snes_tunes_choose(n - 1);
+	app_set_scene(SCENE_SNES, false);
+}
+
 static void command(const char *s)
 {
+	if (!strncmp(s, "snes", 4) && (!s[4] || s[4] == ' ')) { snes_command(s[4] ? s + 5 : ""); return; }
 	if (!strncmp(s, "gameboy", 7) && (!s[7] || s[7] == ' ')) { gameboy_command(s[7] ? s + 8 : ""); return; }
 	if (!strncmp(s, "scene", 5) && (!s[5] || s[5] == ' ')) { scene_command(s[5] ? s + 6 : ""); return; }
 	if (!strncmp(s, "vectrex", 7) && (!s[7] || s[7] == ' ')) { vectrex_command(s[7] ? s + 8 : ""); return; }
