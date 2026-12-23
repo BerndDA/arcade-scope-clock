@@ -22,7 +22,7 @@ import numpy as np
 P = dict(RT=18e3, CT=1e-9, RS=1.8 / 3, L=120e-6, ISAT=3.2, DCR=0.18, VIN=14.8, CSW=40e-12, RG=22.0, RF=1e3,
          CF=220e-12, R=0.86 * 1.5, VCS=1.0, TD=35e-9, KF=1.0, RZ=510e3, CZ=10e-9, CP=220e-12, DEAD=0.05,
          RBOT=20e3, VFB=2.5, TT3=180e-9, TTP=180e-9, IFB=1e-7, CHT=4.7e-6, ESR=1.0, SINK=1.0,
-         IBEAM=200e-6, RPU=10.0, CAN=4.7e-6, ICAN=0, CPU=100e-9, HT=252.0, LD="0 1", LB="0 1", IGD=0.11e-3, IGB=0.25e-3,
+         IBEAM=200e-6, RPU=10.0, CAN=4.7e-6, ICAN=0, ICHT=0, ICZ=0, CPU=100e-9, HT=252.0, LD="0 1", LB="0 1", IGD=0.11e-3, IGB=0.25e-3,
          IC="", TEND="9m")
 ap = argparse.ArgumentParser()
 ap.add_argument("--start", action="store_true", help="cold start and light load with the loop closed")
@@ -111,16 +111,16 @@ Vl vl 0 0.5
 Bco 0 comp I=max(-5m,min(0.7m,(v(ea)-v(comp))*20m))
 Cco comp 0 5p
 Rz comp cz1 {RZ}
-Cz cz1 fb {CZ}
+Cz cz1 fb {CZ} ic={ICZ}
 Cp comp fb {CP}
 Rb1 ht fbm 1Meg
 Rb2 fbm fb 1Meg
 Rbo fb 0 {RBOT}
 Bib 0 fb I={IFB}
 * HT
-Cht ht htc {CHT}
+Cht ht htc {CHT} ic={ICHT}
 Rht htc 0 {ESR}
-Cht2 ht 0 100n
+Cht2 ht 0 100n ic={ICHT}
 Ran1 ht an 118k
 Ran2 an 0 118k
 Can an 0 {CAN} ic={ICAN}
@@ -137,23 +137,25 @@ def cap(a, b, n, ic=0):
 
 # the ladder: seven stages hung from the ultor node (an), pump caps in series (P1 to the switch node,
 # Pn to Pn-1), holding caps stacked: every cap and diode sees one HT. ic: charged, for the power runs
-def ladder(charged):
+def ladder(v):
+    """v: the voltages to start from, {ht, an, n1..n7, k, gneg}."""
+    n_ = [v["an"]] + [v[f"n{n}"] for n in range(1, 8)]
     s, prev = "Rpu sw swp {RPU}\n", "an"
     for n in range(1, 8):
         a = "swp" if n == 1 else f"p{n - 1}"
-        s += cap(a, f"p{n}", f"cp{n}", (126 if n == 1 else 250) * charged)
-        s += f"Dp{n}a p{n} {prev} drs\nDp{n}b n{n} p{n} drs\n" + cap(prev, f"n{n}", f"cn{n}", 250 * charged)
+        s += cap(a, f"p{n}", f"cp{n}", v["ht"] - v["an"] if n == 1 else n_[n - 2] - n_[n - 1])
+        s += f"Dp{n}a p{n} {prev} drs\nDp{n}b n{n} p{n} drs\n" + cap(prev, f"n{n}", f"cn{n}", n_[n - 1] - n_[n])
         s += f"Rbl{n} {prev} n{n} 2Meg\n"
         prev = f"n{n}"
     return s + f"""Rfoc n3 n5 2.02Meg
 Rk n6 k 4.7k
-Ck k an 50n ic={-1490 * charged}
+Ck k an 50n ic={v["k"] - v["an"]}
 Vlb lb 0 pwl({{LB}})
 Bbeam an k I={{IBEAM}}*v(lb)*(v(an,k)>600 ? 1 : 0)
 Rg1 n7 gneg 200k
 Dz gneg k dz
 .model dz d(is=1e-12 n=1 bv=118 ibv=1m rs=100)
-Cg k gneg 100n ic={118 * charged}
+Cg k gneg 100n ic={v["k"] - v["gneg"]}
 Bgd k gneg I=({{IGD}}+({{IGB}}-{{IGD}})*v(lb))*(0.2+0.8*v(k,gneg)/120)*max(0,tanh(v(k,gneg)/5))
 """
 
@@ -161,11 +163,11 @@ Bgd k gneg I=({{IGD}}+({{IGB}}-{{IGD}})*v(lb))*(0.2+0.8*v(k,gneg)/120)*max(0,tan
 TAIL=""".options method=gear reltol=3e-3 abstol=1e-9 vntol=1e-4 itl4=60
 {IC}
 .tran 100n {TEND} 0 100n uic
-.save v(ht) v(comp) v(n1) v(n2) v(n3) v(k) v(gneg) v(n6) v(n7) v(sw) v(src) v(cs) v(o) i(Vil) v(an)
+.save v(ht) v(comp) v(n1) v(n2) v(n3) v(k) v(gneg) v(n6) v(n7) v(sw) v(src) v(cs) v(o) i(Vil) v(an) v(n4) v(n5) v(cz1) v(fb)
 .control
 run
 set wr_singlescale
-wrdata o.txt v(ht) v(comp) v(n1) v(n2) v(n3) v(k) v(gneg) v(n6) v(n7) i(Vil) v(src) v(cs) v(o) v(sw) v(an)
+wrdata o.txt v(ht) v(comp) v(n1) v(n2) v(n3) v(k) v(gneg) v(n6) v(n7) i(Vil) v(src) v(cs) v(o) v(sw) v(an) v(n4) v(n5) v(cz1) v(fb)
 let done=1
 print done
 quit
@@ -209,6 +211,14 @@ def load(ht, sinks=1.0, beam=200e-6):
                                        + .66e-3 * 252 + beam * 1490)
 
 
+def charged(h):
+    v = dict(ht=h, an=h / 2, **{f"n{n}": h / 2 - 250 * n for n in range(1, 8)})
+    return dict(v, k=v["n6"] + 6, gneg=v["n6"] - 112)
+
+
+EMPTY = dict.fromkeys(["ht", "an", "k", "gneg"] + [f"n{n}" for n in range(1, 8)], 0.0)
+
+
 def power(c):
     io, ip, q2 = ngspice(c, POWER, ("io", "ip", "pfet"))[0]
     return io * c["HT"], ip, q2
@@ -219,7 +229,7 @@ def margin(c):
     """W left over at HT, held by a source, the ladder settled; the ultor voltage, N7 and the grid rail there."""
     h = c["HT"]
     c = dict(c, RBOT=15e3, TEND="9m", ICAN=h / 2, IC=f"Vfix hx 0 pwl(0 0 0.2m {h})\nRfix hx ht 0.5")
-    a = ngspice(c, FULL + ladder(1) + TAIL)[1]
+    a = ngspice(c, FULL + ladder(charged(h)) + TAIL)[1]
     t, ht = a[:, 0], a[:, 1]
     mean = lambda y, m: np.trapezoid(y[m], t[m]) / (t[m][-1] - t[m][0])
     m, b = t > t[-1] - 1.5e-3, (t > t[-1] - 4.5e-3) & (t < t[-1] - 3e-3)
@@ -229,11 +239,29 @@ def margin(c):
             mean(a[:, 6] - a[:, 7], m), ripple)
 
 
-def start(c):
-    a = ngspice(c, FULL + ladder(0) + TAIL)[1]
+def start(c, seg=24.0):
+    """In pieces of seg ms: each takes over the last one's charges (over a long run ngspice's time step
+    collapses). A piece that still stops early is taken as far as it got, up to 0.3 ms before."""
+    end, t0, v, parts = float(c["TEND"][:-1]), 0.0, EMPTY, []
+    icz = 0.0
+    while t0 < end - 0.01:
+        a = ngspice(dict(c, TEND=f"{min(seg, end - t0):.3f}m", ICAN=v["an"], ICHT=v["ht"], ICZ=icz), FULL + ladder(v) + TAIL)[1]
+        ms = a[:, 0] * 1e3
+        if ms[-1] < min(seg, end - t0) - 0.1:
+            a = a[ms < ms[-1] - 0.3]
+            if len(a) < 1000:
+                return f"ngspice stopped at {t0 + ms[-1]:.1f} ms"
+        tail = a[a[:, 0] > a[-1, 0] - 21e-6]                    # two periods: averages, without the switching ripple
+        m = tail[:, 1:].mean(axis=0)
+        v = dict(ht=m[0], n1=m[2], n2=m[3], n3=m[4], k=m[5], gneg=m[6], n6=m[7], n7=m[8], an=m[14], n4=m[15], n5=m[16])
+        icz = m[17] - m[18]
+        step = max(1, len(a) // 200000)
+        t0, last = t0 + a[-1, 0] * 1e3, t0
+        a = a[::step].copy()
+        a[:, 0] += last * 1e-3
+        parts.append(a)
+    a = np.vstack(parts)
     t, ht, comp, k, gneg, il, an = a[:, 0] * 1e3, *(a[:, i] for i in (1, 2, 6, 7, 10, 15))
-    if t[-1] < float(c["TEND"][:-1]) - 0.5:
-        return f"ngspice stopped at {t[-1]:.1f} ms (HT {ht[-1]:.0f} V): change a value slightly (KF)"
     end, late = t > t[-1] - 3, t > 0.3
     at = f"{t[np.argmax(ht > 245)]:.0f} ms" if ht.max() > 245 else f"after {t[-1]:.0f} ms"
     return (f"HT 245 V at {at}; highest {ht.max():.0f} V, at the end {ht[end].mean():.0f} V; COMP {comp[end].mean():.1f} V; "
@@ -251,7 +279,7 @@ def step(c):
     pwl = f"0 1 {T0}m 1 {T0 + .01}m 0 {T1}m 0 {T1 + .01}m 1"
     c = dict(c, TEND=f"{T2}m", LB=pwl, LD="0 1" if c.get("BEAM") else pwl, ICAN=h / 2,
              IC=f"Vfix hx 0 pwl(0 0 0.2m {h - 3})\nVrel rel 0 pwl(0 1 8m 1 8.01m 0)\nBfix hx ht I=max(0,v(hx,ht))*2*v(rel)")
-    a = ngspice(c, FULL + ladder(1) + TAIL)[1]
+    a = ngspice(c, FULL + ladder(charged(h)) + TAIL)[1]
     t, ht, k, gneg, n7, il, an = a[:, 0] * 1e3, *(a[:, i] for i in (1, 6, 7, 9, 10, 15))
     if t[-1] < T2 - 0.1:
         return f"ngspice stopped at {t[-1]:.1f} ms: change a value slightly (KF)"
@@ -272,8 +300,8 @@ HIGH = dict(VCS=1.1, VIN=15.75, R=0.86, RS=P["RS"] * 0.98, TD=70e-9)
 LO, HI = P["L"] * 0.8, P["L"] * 1.2
 print(f"{1000 / period(P):.0f} kHz, L1 {P['L'] * 1e6:.0f} uH, RS {P['RS']:.3f} ohm")
 if A.start:
-    CASES = [("typical", dict(TEND="70m")), ("all bad, low power", dict(LOW, L=LO, KF=0.905, SINK=1.05, TEND="110m")),
-             ("light load, high current", dict(HIGH, L=LO, KF=1.1, LD="0 0", LB="0 0", TEND="50m"))]
+    CASES = [("typical", dict(TEND="58m")), ("all bad, low power", dict(LOW, L=LO, KF=0.9, SINK=1.05, TEND="95m")),
+             ("light load, high current", dict(HIGH, L=LO, KF=1.1, LD="0 0", LB="0 0", TEND="40m"))]
     for (n, _), r in zip(CASES, pool(start, CASES)):
         print(f"{n:26s} {r}")
     raise SystemExit

@@ -28,8 +28,9 @@ PS1 (10 kVDC for 1 s, 5 kVAC for 1 min; RECOM gives no continuous DC rating), U6
 continuous). The 74a board's 6N137 and 3 W module aren't rated for this voltage.
 - Heater 6.1 V / 0.6 A = 3.7 W, 4.2 W from PS1's 6 W. Cold it would pull ~27 W: Q23 starts the buck slowly.
 
-Fail-dark: the beam is on only while U11 holds ISO_IN low: BLANK high and P12_OK (+12 V above ~9.5 V, so the deflection works). No
-cable: R23. No +12 V, no +5 V, no side 1: U6's output goes high, beam off. V5K gone: Q17 has no current, DRV falls to G_NEG.
+Fail-dark: the beam is on only while U11 holds ISO_IN low: BLANK high and DEFL_OK, which U13 pulls down when +12 V is below ~9.8 V or HT
+below ~205 V, so while the deflection still works. With tolerances: 9.3-10.8 V (the L78L12 gives 11.5 V at least) and 195-227 V (HT is
+247 V at least). HT matters because the ladder keeps more than 1 kV on the tube for ~0.3 s after it. No cable: R23. No +5 V, no side 1: U6's output goes high, beam off. V5K gone: Q17 has no current, DRV falls to G_NEG.
 
 Brightness: as on the 74a board; R84 620k takes the dimmest level to -42 V, the tube's highest cut-off. DAC 0 V: g1 -6 V, 4.5 V: -41 V.
 
@@ -83,7 +84,8 @@ FP_HVWIRE = "Connector_Wire:SolderWire-1sqmm_1x01_D1.4mm_OD3.9mm"   # 3 mm HV wi
 
 GROUPS = [
     ("15 V in: USB-C PD, +12 V, +5 V", 4, 6, 46, 64),
-    ("From the circle generator, to the tube; fail-dark gate", 4, 66, 46, 112),
+    ("From the circle generator, to the tube", 4, 66, 46, 112),
+    ("Fail-dark gate: BLANK, +12 V, HT", 4, 116, 46, 160),
     ("HT boost +252 V, ultor +126 V (astigmatism)", 48, 6, 120, 36),
     ("Cathode filter, grid rail, focus", 48, 38, 120, 58),
     ("Cathode side (isolated, at -1375 V): heater with slow start, +5 V, blanking and grid driver", 48, 60, 120, 112),
@@ -96,7 +98,7 @@ NOTES = [("UP TO 1650 V: power off and discharge before touching", 50, 57),
          ("U9, U10, Q14 at the cathode (-1375 V); only J7 and U9's side 1 at ground", 50, 158),
          ("Plates: +-100 V (X), +-80 V (Y) around the +126 V ultor", 124, 110),
          ("Every ladder cap and diode sees ~252 V; the nodes sit up to 1650 V from ground", 124, 158),
-         ("Beam on = BLANK high AND +12 V good; no signal = dark", 50, 110)]
+         ("Beam on = BLANK high AND +12 V AND HT good; no signal = dark", 50, 110)]
 
 # ================================================================ 15 V in
 part("J1", "Connector:USB_C_Receptacle_USB2.0_16P", "USB-C (15 V PD)", FP_USBC, 12, 26, {
@@ -148,14 +150,30 @@ part("J4", "Connector_Generic:Conn_01x05", "Tube: DJ3, DJ4, ultor, DJ1, DJ2", FP
 for i in range(4):
     part(f"H{i + 1}", "Mechanical:MountingHole", "M3", "MountingHole:MountingHole_3.2mm_M3",
          8 + 5 * i, 106, {})
-# fail-dark gate: ISO_IN low = beam on, only with BLANK high AND +12 V good (the deflection alive)
-R("R23", "100k", 28, 72, "BLANK_IN", "GND")
-part("D21", "Device:D_Zener", "BZT52C7V5", FP_SOD123, 34, 72, {"1": "+12V", "2": "P12_Z"})
-R("R103", "4.7k", 38, 78, "P12_Z", "P12_OK")
-R("R104", "10k", 42, 84, "P12_OK", "GND")
-part("U11", "74xGxx:74AHCT1G00", "74AHCT1G00", FP_SOT23_5, 34, 92,
-     {"1": "BLANK_IN", "2": "P12_OK", "3": "GND", "4": "ISO_IN", "5": "+5V"})
-C("C45", "100nF", 42, 94, "+5V")
+# ---------------------------------------------------------------- fail-dark gate
+# ISO_IN low = beam on, only with BLANK high AND +12 V (the sinks and op-amps) AND HT (the plates) good. The ladder
+# holds the tube's voltage ~0.3 s longer than HT: without this a dead boost leaves a still spot (tools/faildark_sim.py)
+R("R23", "100k", 10, 124, "BLANK_IN", "GND")
+R("R153", "10k", 16, 122, "+5V", "REF_G")                    # 2.5 V
+R("R154", "10k", 16, 129, "REF_G", "GND")
+C("C75", "1nF C0G", 21, 129, "REF_G")
+R("R103", "30k", 27, 122, "+12V", "P12_S")                   # trips at ~9.8 V, back at ~10.3 V
+R("R104", "10k", 27, 129, "P12_S", "GND")
+C("C76", "1nF C0G", 32, 129, "P12_S")
+R("R151", "330k", 38, 122, "DEFL_OK", "P12_S")
+R("R148", "1M", 10, 137, "HT", "HT_SM", fp=FP_R1206)          # trips at ~205 V, back at ~216 V
+R("R149", "1M", 10, 144, "HT_SM", "HT_S", fp=FP_R1206)
+R("R150", "24k", 10, 151, "HT_S", "GND")
+C("C77", "1nF C0G", 15, 151, "HT_S")
+R("R152", "1M", 16, 144, "DEFL_OK", "HT_S", fp=FP_R1206)
+part("U13", "Comparator:LM393", "LM393", FP_SOIC8, 24, 138, {
+    "3": "P12_S", "2": "REF_G", "1": "DEFL_OK", "5": "HT_S", "6": "REF_G", "7": "DEFL_OK", "8": "+5V", "4": "GND"},
+     units={2: (24, 147, 0), 3: (22, 155, 0)})               # open collectors, tied together
+C("C78", "100nF", 28, 155, "+5V")
+R("R155", "10k", 34, 138, "+5V", "DEFL_OK")
+part("U11", "74xGxx:74AHCT1G00", "74AHCT1G00", FP_SOT23_5, 40, 146,
+     {"1": "BLANK_IN", "2": "DEFL_OK", "3": "GND", "4": "ISO_IN", "5": "+5V"})
+C("C45", "100nF", 42, 156, "+5V")
 
 # ================================================================ HT boost
 part("U3", "Regulator_Controller:UC3843_SOIC8", "UCC28C53", FP_SOIC8, 62, 20, {
@@ -427,6 +445,9 @@ JLC = {
     ('100nF 1kV', FP_C1812): ('C106147', 'C1812X104K102T'),
     ('18k', FP_R0603): ('C25810', '0603WAF1802T5E'),
     ('20k', FP_R0603): ('C4184', '0603WAF2002T5E'),
+    ('24k', FP_R0603): ('C23352', '0603WAF2402T5E'),
+    ('30k', FP_R0603): ('C22984', '0603WAF3002T5E'),
+    ('330k', FP_R0603): ('C23137', '0603WAF3303T5E'),
     ('22R', FP_R0603): ('C23345', '0603WAF220JT5E'),
     ('1M', FP_R1206): ('C17927', '1206W4F1004T5E'),
     ('24.9k', FP_R1206): ('C18000', '1206W4F2492T5E'),
@@ -436,7 +457,7 @@ JLC = {
     ('100nF', FP_C0603): ('C14663', 'CC0603KRX7R9BB104'),
     ('1uF 50V', FP_C0603): ('C15849', 'CL10A105KB8NNNC'),
     ('220pF', FP_C0603): ('C1603', 'CL10B221KB8NNNC'),
-    ('1nF C0G', FP_C0603): ('C1864316', 'C0603C102J5GAC7411'),   # the oscillator's CT
+    ('1nF C0G', FP_C0603): ('C1864316', 'C0603C102J5GAC7411'),   # the oscillator's CT, the gate's filters
     ('10nF', FP_C0603): ('C57112', '0603B103K500NT'),
     ('22uF 25V', FP_C1206): ('C12891', 'CL31A226KAHNNNE'),
     ('10uF 50V', FP_C1206): ('C13585', 'CL31A106KBHNNNE'),
@@ -458,7 +479,7 @@ BY_REF = {
     'U6': ('C2859830', 'ISO7710DWR'),       # only 88 at LCSC on 2026-12-24
     'U11': ('C473380', 'SN74AHCT1G00DBVR'),
     'U12': ('C5279053', 'HT7550'),
-    'D21': ('C2932740', 'BZT52C7V5'),
+    'U13': ('C7955', 'LM393DR2G'),
     'D20': ('C12742', 'LBAS21HT1G'),
     'Q23': ('C20526', 'MMBT3904'),
     'C12': ('', 'EGS2GM4R7F12OT, 4.7 uF 400 V radial (LCSC C112470)'),
