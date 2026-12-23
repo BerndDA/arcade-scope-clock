@@ -45,8 +45,8 @@ link0 link1 link2 link3: link%:   # the sound chip over the SID's bus: as it is,
 tunes: $(B)/stune $(B)/album $(SPC)/kart/title.spc     # songs against LakeSnes'; WAV=1: also to be heard, in build/spc/wav
 	@mkdir -p $(SPC)/wav; find $(SPC) -name '*.spc' -print0 | xargs -0 -n 3 -P 8 $(B)/stune $(or $(SECONDS),30) $(if $(WAV),$(SPC)/wav,-)
 	@for d in $(SPC)/*/; do set -- "$$d"*.spc; [ ! -f "$$1" ] || { python3 $(ALBUM) $(B)/songs.alb "$$@" >/dev/null && $(B)/album $(B)/songs.alb "$$@"; } || exit 1; done
-songs: $(B)/stune $(B)/album   # one that waits for ENDX (test/song.py), without the game
-	@$(B)/stune 20 - $(B)/endx.spc
+songs: $(B)/stune $(B)/album $(B)/voices   # one that waits for ENDX (test/song.py), without the game
+	@$(B)/stune 20 - $(B)/endx.spc; $(B)/voices $(B)/endx.spc
 	@python3 $(ALBUM) $(B)/endx.alb $(B)/endx.spc $(B)/endx.spc >/dev/null; $(B)/album $(B)/endx.alb $(B)/endx.spc $(B)/endx.spc
 theirs: $(B)/theirs.bin
 hot: $(B)/count $(B)/theirs.bin
@@ -88,6 +88,8 @@ $(B)/endx.spc: test/song.py
 	python3 $< $@
 $(B)/stune: $(B)/endx.spc test/stune.c test/plain.c stune.c sdsp.c slink.c schip.c $(B)/spchotd.o $(B)/spcstepd.o $(HEAD) $(THEIRS)
 	$(CC) test/stune.c test/plain.c stune.c sdsp.c slink.c schip.c $(B)/spchotd.o $(B)/spcstepd.o $(TOOL)/cart1.c $(THEIRS) -lc++ -lm -o $@
+$(B)/voices: test/voices.c svoices.c stune.c sdsp.c $(B)/spchotd.o $(B)/spcstepd.o $(HEAD)
+	$(CC) test/voices.c svoices.c stune.c sdsp.c $(B)/spchotd.o $(B)/spcstepd.o -o $@
 $(B)/album: test/album.c salbum.c stune.c sdsp.c $(B)/spchotd.o $(B)/spcstepd.o $(HEAD)
 	$(CC) test/album.c salbum.c stune.c sdsp.c $(B)/spchotd.o $(B)/spcstepd.o -o $@
 $(B)/count: test/count.c console.c w65.c spc.c $(HEAD) $(B)/dsp1.o

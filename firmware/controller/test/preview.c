@@ -29,35 +29,7 @@ void sid_bus_speaker(bool on) { (void)on; }
 
 static struct scope_dl dl;
 
-/* An orbit as the beam runs it: x = cx - ax cos t, y follows the mux; lit by octant */
-static void svg_orbit(FILE *f, const struct scope_orbit *o, int px)
-{
-	float ax = (float)o->sx / 65535.0f * SCOPE_SIZE_FULL, ay = (float)o->sy / 65535.0f * SCOPE_SIZE_FULL;
-	float cx = (float)o->px / 4095.0f * 2.0f - 1.0f, cy = (float)SCOPE_POS(o->py) / 4095.0f * 2.0f - 1.0f;
-	bool pen = false;
-
-	for (int i = 0; i <= 256; i++) {
-		float t = (float)i / 256.0f * SCOPE_TAU;
-		int oct = i == 256 ? 7 : i / 32;
-		float x = cx - ax * cosf(t), y;
-		switch (SCOPE_MUX_SEL(o->mux)) {
-		case SCOPE_MUX_COS: y = cy + ay * sinf(t); break;
-		case SCOPE_MUX_SIN: y = cy - ay * cosf(t); break;
-		case SCOPE_MUX_NSIN: y = cy + ay * cosf(t); break;
-		default: y = cy; break;
-		}
-		int j = i * 64 / 256;   /* the step: a line's window (scope.h) lights steps 48 - w .. 47 + w */
-		bool lit = o->mux != SCOPE_MUX_COS && o->mask >= 1 && o->mask <= SCOPE_WIN_MAX ? j >= 48 - o->mask && j < 48 + o->mask
-		                                                                              : (o->mask >> oct & 1);
-		if (!lit) {
-			pen = false;
-			continue;
-		}
-		fprintf(f, "%s%.1f %.1f", pen ? " L" : " M", (double)((x + 1) / 2 * (float)px),
-		        (double)((1 - y) / 2 * (float)px));
-		pen = true;
-	}
-}
+#include "svg.h"
 
 int main(void)
 {
@@ -74,8 +46,19 @@ int main(void)
 			calib_draw(&dl);
 			snprintf(name, sizeof name, "build-host/cal.svg");
 		} else if (s == 5) {
-			const struct scope_snes t = {.title = "Song's title", .game = "Its game", .loaded = -1.0f, .index = 4, .count = 18, .seconds = 73, .length = 198};
-			scope_scene_snes(&dl, &t);
+			static const float tune[8] = {60, 64, 67, 72, 71, 67, 64, 62};
+			struct scope_snes t = {.title = "Song's title", .game = "Its game", .loaded = -1.0f, .index = 4, .count = 18, .seconds = 73, .length = 198};
+			for (int k = 0; k <= 260; k++) {          /* five seconds of a made-up song */
+				t.now = 73.0f + (float)k * 0.02f;
+				for (int i = 0; i < 8; i++) {
+					const int step = 10 + 4 * i, at = k % step;
+					const bool drum = i > 5;
+					t.voice[i] = (struct scope_snes_voice){drum ? -1.0f : tune[(k / step + i) & 7] + (float)(i % 3 * 12 - 12),
+					                                       (at < step - 3 || drum) && (i < 4 || drum) ? expf(-(float)at * (drum ? 0.4f : 0.05f)) * (1.0f - 0.1f * (float)i) : 0.0f, (float)(i % 3 - 1) * 0.6f, !at};
+				}
+				scope_dl_begin(&dl, 0, 0);
+				scope_scene_snes(&dl, &t);
+			}
 			snprintf(name, sizeof name, "build-host/snes.svg");
 		} else {
 			strokes_draw(&dl);
@@ -83,14 +66,7 @@ int main(void)
 			strokes_draw(&dl);   /* the second time with the first one's orbits at its foot */
 			snprintf(name, sizeof name, "build-host/strokes.svg");
 		}
-		FILE *f = fopen(name, "w");
-		if (!f) return 1;
-		fprintf(f, "<svg xmlns='http://www.w3.org/2000/svg' width='%d' height='%d'>"
-		           "<rect width='100%%' height='100%%' fill='#020802'/>"
-		           "<path fill='none' stroke='#5f5' stroke-width='2' stroke-linecap='round' d='", px, px);
-		for (int i = 0; i < dl.n; i++) svg_orbit(f, &dl.items[i], px);
-		fprintf(f, "'/></svg>\n");
-		fclose(f);
+		if (!svg_list(name, &dl, px)) return 1;
 		printf("%s: %d shapes, %d orbits\n", name, dl.n, scope_dl_orbits(&dl));
 	}
 	return 0;

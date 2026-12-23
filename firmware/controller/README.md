@@ -240,7 +240,7 @@ Meanwhile the clock shows the digital face, flickering: the beam is dark for abo
 
 ## The modes' shared RAM
 
-The code runs from the flash and takes no RAM, but every scene's variables did, all the time: 99.65 % of the 512 KB were in use. Only one of the big ones runs at a time, so their variables lie at the same addresses. RAM in use is 79.2 % now: each mode has 114 KB, and could have the 106 KB more that are free.
+The code runs from the flash and takes no RAM, but every scene's variables did, all the time: 99.65 % of the 512 KB were in use. Only one of the big ones runs at a time, so their variables lie at the same addresses. RAM in use is 79.2 % now: each mode has 116 KB, and could have the 106 KB more that are free.
 
 - **A mode** ([mode.h](src/system/mode.h)) is a scene behind a small interface: there, enter, leave, update, draw, its SID writes, its statistics. The main loop knows only the table in [mode.c](src/system/mode.c). Modes are all games (the clock's own in [games.c](src/scenes/games.c), the C64's, VECTREX, GAME BOY), COMICS, VIDEO and SNES TUNES. SID TUNES, the radio (its stream and the MP3 decoder), VICE's writes and an upload aren't modes, but have their part of the RAM, too.
 - **The linker** ([link/modes.incl](link/modes.incl)) puts the variables of whole source files into parts of the shared RAM, so the files themselves (one is VICE's) need no change. Single variables get there with `MODE_VAR(part)`. VECTREX's 10 KB of code that has to run from RAM are in its part, too, and come from the flash when it is entered.
@@ -248,7 +248,7 @@ The code runs from the flash and takes no RAM, but every scene's variables did, 
 - **On entry** a mode's parts get their initial values: the initialised variables from the flash, the rest 0. So a mode starts as after a restart, and nothing in there outlasts it. What should (BOULDER DASH's zoom, the chosen cartridge) belongs into the scene's own file in `src/scenes/`, which isn't shared.
 - **Nothing runs beside a mode:** it stops `@radio`, `@digi` and `@sidtest` when it is entered, and the console refuses them while it runs. VICE and an upload send the scene away first, and it comes back after them. The radio plays on beside the clock faces and the test pictures.
 - **The display lists' 96 KB** aren't in there: core 1 needs them all the time. VIDEO and GAME BOY's screen as a picture still get them from [beam.c](src/output/beam.c) while they play, because nobody draws a list then.
-- **`make build`** prints the parts' sizes. The biggest is GIANA SISTERS with the emulator, 114 KB; SNES TUNES has 108 KB (42 of them code), the radio 106 KB, VECTREX 83 KB, GAME BOY 75 KB. The core's 292 KB are above all the display lists (96), lwIP's buffers, USB, the viewer and the beam's blocks.
+- **`make build`** prints the parts' sizes. The biggest is SNES TUNES, 116 KB (42 of them code); GIANA SISTERS with the emulator has 114 KB, the radio 106 KB, VECTREX 83 KB, GAME BOY 75 KB. The core's 292 KB are above all the display lists (96), lwIP's buffers, USB, the viewer and the beam's blocks.
 
 **A new mode:** its two sections in `link/modes.incl` (always with an address, and its name in `__modes_end`), its part and its row in `mode.h` and `mode.c`. Nothing outside the mode may use its files: they hold another mode's data then. The link fails if the shared RAM and the ordinary variables overlap.
 
@@ -391,6 +391,8 @@ Plays `.spc` files, the SNES' counterpart to `.sid`: a snapshot of the console's
 
 **To play:** left/right the song, A the next game. A song plays as long as its file says, fades out, and the next one follows (a file without a length: 2:30). It plays on behind the menu. After SOUND OFF it begins again.
 
+**The picture** ([../common/scope/snes.c](../common/scope/snes.c)): a score that runs to the left, the last four seconds. A note's height is its pitch; at the front each of the eight voices is a ring, as large as it is loud, and as far left or right as the song puts it (also if only one side is connected: the SIDKick mixes to mono). Drums and noise, which have no pitch, are strokes below. The chip only knows how fast a sample is played, so each sample's own pitch is measured when it is first heard ([../common/snes/svoices.c](../common/snes/svoices.c)). `make snes-still SONG=file.spc AT=20` draws it on the Mac.
+
 **Songs:** your own files, in `build/spc/` in the repo's root, never in the repo. `make snes-tunes` sends those named in [tools/snes_songs.txt](tools/snes_songs.txt), in that order (`SONGS=dir`: all of a folder's). The songs of one game are one file on the clock, `spc/DONKEY KONG COUNTRY`, because they share their program and most samples: each block of 256 bytes is in there once ([tools/spc_album.py](tools/spc_album.py)), so all 29 of that game take 341 instead of 1,885 KB. `make put FILE="a.spc b.spc"` replaces a game's whole album.
 
 **The switch** (`sid_bus_snes` in [sid_bus.c](src/sound/sid_bus.c)): on entry the clock starts the SIDKick anew and says the word its loader waits for; on leaving it starts it anew without, and it is the SID again. That takes 0.7 and 0.5 s; whoever comes in between waits for his turn. Nothing can be read back, so without the second firmware the scene shows the song, and the SIDKick makes noises or nothing.
@@ -399,7 +401,7 @@ Plays `.spc` files, the SNES' counterpart to `.sid`: a snapshot of the console's
 
 **Tested on the Mac** (`make check`): the scene and `sid_bus.c` as they are, with simulated hardware and a SIDKick's model. The songs sound as they do with the chip beside the processor, at most 1,748 of the queue's 2,048 writes wait, and after 300 times in and out at random moments, also from the radio, the SIDKick is always what it should be. `s` on the console shows the time a frame takes and the bus's numbers.
 
-**Measured** (2026-12-24, Aquatic Ambiance, Fear Factory, Mario Kart's title): a frame of the song takes 1.4 to 2.2 ms on average, 3.3 ms at most, of 16.7; no write dropped, at most 1,668 waiting, about 1 ms late at most while a song plays; the picture never late. By ear the songs are right, also after SID TUNES, the radio and SOUND OFF.
+**Measured** (2026-12-24, Aquatic Ambiance, DK Island Swing, Fear Factory): a frame of the song takes 2.4 ms on average, of 16.7, and up to 8 ms when a new sample's pitch is measured; no write dropped, at most 1,655 waiting, 1 to 1.5 ms late at most while a song plays. The picture has 140 to 280 orbits (625 fit in 20 ms) and is never late. The chosen scene is stored on entry, while the SIDKick starts: 5 s later, as for the other scenes, it stopped the song for up to 0.2 s.
 
 ## COMICS
 

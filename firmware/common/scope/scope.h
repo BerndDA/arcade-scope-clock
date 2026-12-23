@@ -286,7 +286,15 @@ struct scope_radio {
 void scope_scene_radio(struct scope_dl *dl, const struct scope_radio *r, float dt);
 
 /* SNES TUNES (snes.c) */
+struct scope_snes_voice {
+	float note;             /* as MIDI, 69: 440 Hz; < 0: no pitch, a drum */
+	float level;            /* 0..1 */
+	float pan;              /* -1 left .. 1 right */
+	bool struck;            /* a note began since the last picture */
+};
 struct scope_snes {
+	struct scope_snes_voice voice[8];
+	float now;              /* the song's time in seconds; back to the begin: a new song */
 	const char *title, *game;   /* the song's */
 	const char *state;      /* NULL while it plays; else "LOADING", ... */
 	float loaded;           /* 0..1: a bar under the state, or < 0 for none */

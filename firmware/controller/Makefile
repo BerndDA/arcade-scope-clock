@@ -41,6 +41,7 @@
 #                 V=grid ARGS=--lines: a double image? left/right arrow keys until it's gone, then
 #                 ARGS="--lines --phase -1.0" with the value it printed (default -1.2)
 #   make check    host test of stream.c, vfill.c and SNES TUNES, no Pico needed
+#   make snes-still SONG=file.spc AT=20  SNES TUNES' picture of a song, build-host/snes-still.png
 #   make preview  the menu, @cal and @strokes as the beam draws them
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc/output -Isrc/sound -Isrc/scenes -Isrc/system -I../common/scope
 
@@ -54,7 +55,7 @@ check: build-host/stream_test build-host/vfill_test build-host/snes_test build-h
 SNES = ../common/snes
 build-host/snes_test: test/snes_test.c test/fake/fake.h src/scenes/snes_tunes.c src/sound/sid_bus.c src/sound/sid_bus.h $(wildcard $(SNES)/*.c $(SNES)/*.h)
 	@mkdir -p build-host
-	cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -Wdouble-promotion -DSPC_DIRTY -Itest/fake $(filter -I%,$(CFLAGS)) -I$(SNES) -I../common/store -o $@ test/snes_test.c $(addprefix $(SNES)/,stune.c salbum.c sdsp.c slink.c schip.c spc.c) -lm
+	cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -Wdouble-promotion -DSPC_DIRTY -Itest/fake $(filter -I%,$(CFLAGS)) -I$(SNES) -I../common/store -o $@ test/snes_test.c $(addprefix $(SNES)/,stune.c salbum.c sdsp.c slink.c schip.c spc.c svoices.c) -lm
 build-host/snes.alb: tools/spc_album.py $(SNES)/test/song.py
 	@mkdir -p build-host
 	@python3 $(SNES)/test/song.py build-host/song.spc
@@ -235,6 +236,16 @@ top-tunes:
 
 # The menu as the beam would draw it: build-host/menu-1..3.png, the second and third
 # also as docs/menu.png and docs/menu-settings.png for the README, and @cal's picture as docs/cal.png (needs rsvg-convert)
+# SNES TUNES' picture of a song after AT seconds: build-host/snes-still.png
+AT ?= 20
+SONG ?=
+snes-still: build-host/snes_still
+	@[ -n "$(SONG)" ] || { echo 'make snes-still SONG=file.spc AT=20'; exit 1; }
+	@build-host/snes_still "$(SONG)" $(AT) build-host/snes-still.svg && rsvg-convert build-host/snes-still.svg -o build-host/snes-still.png
+build-host/snes_still: test/snes_still.c test/svg.h $(wildcard $(SNES)/*.c $(SNES)/*.h ../common/scope/*.c ../common/scope/*.h)
+	@mkdir -p build-host
+	cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -Wdouble-promotion -I$(SNES) -I../common/scope -o $@ test/snes_still.c $(addprefix $(SNES)/,stune.c sdsp.c spc.c svoices.c) $(wildcard ../common/scope/*.c) -lm
+
 preview: build-host/preview
 	build-host/preview
 	for n in 1 2 3; do rsvg-convert build-host/menu-$$n.svg -o build-host/menu-$$n.png; done
@@ -244,7 +255,7 @@ preview: build-host/preview
 	rsvg-convert build-host/strokes.svg -o docs/strokes.png
 	rsvg-convert build-host/snes.svg -o docs/snes-tunes.png
 
-build-host/preview: test/preview.c src/scenes/menu.c src/scenes/menu.h src/output/calib.c src/output/calib.h src/output/strokes.c src/output/strokes.h src/output/spirals.c src/output/spirals.h src/output/stream.c $(wildcard ../common/scope/*.c ../common/scope/*.h)
+build-host/preview: test/preview.c test/svg.h src/scenes/menu.c src/scenes/menu.h src/output/calib.c src/output/calib.h src/output/strokes.c src/output/strokes.h src/output/spirals.c src/output/spirals.h src/output/stream.c $(wildcard ../common/scope/*.c ../common/scope/*.h)
 	@mkdir -p build-host
 	cc $(CFLAGS) -o $@ test/preview.c src/scenes/menu.c src/output/calib.c src/output/strokes.c src/output/spirals.c src/output/stream.c $(wildcard ../common/scope/*.c) -lm
 

@@ -256,10 +256,13 @@ SECTIONS
         *(.time_critical.spc .time_critical.spc_table .time_critical.stune)
         . = ALIGN(4);
         */snes/spc.c.o(.data .data.*)
+        */scope/snes.c.o(.data .data.*)
         . = ALIGN(8);
     } > RAM AT> RAM_STORE
     .mode_spc ADDR(.mode_spc_data) + SIZEOF(.mode_spc_data) (NOLOAD) : {
         */snes/spc.c.o(.bss .bss.* COMMON)
+        */snes/svoices.c.o(.bss .bss.* COMMON)
+        */scope/snes.c.o(.bss .bss.* COMMON)
         *(.bss.mode_spc)
         . = ALIGN(8);
     } > RAM

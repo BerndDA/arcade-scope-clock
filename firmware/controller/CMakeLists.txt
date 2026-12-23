@@ -24,7 +24,7 @@ set_source_files_properties(${COMMON}/vectrex/e6809.c PROPERTIES COMPILE_OPTIONS
 set_source_files_properties(${COMMON}/gameboy/gameboy.c ${COMMON}/gameboy/gbraster.c PROPERTIES COMPILE_OPTIONS "-O2")
 
 # SNES TUNES: the sound processor and what is around it, the first two from the modes' shared RAM (link/modes.incl)
-set_source_files_properties(${COMMON}/snes/spc.c ${COMMON}/snes/stune.c ${COMMON}/snes/sdsp.c ${COMMON}/snes/slink.c PROPERTIES COMPILE_OPTIONS "-O2"
+set_source_files_properties(${COMMON}/snes/spc.c ${COMMON}/snes/stune.c ${COMMON}/snes/sdsp.c ${COMMON}/snes/slink.c ${COMMON}/snes/svoices.c PROPERTIES COMPILE_OPTIONS "-O2"
     COMPILE_DEFINITIONS "SPC_DIRTY")
 
 # GIANA SISTERS' picture: VICE's own file, from the submodule
@@ -46,7 +46,7 @@ add_executable(scope_clock
     src/scenes/boulder.c ${COMMON}/boulder/boulder_game.c
     src/scenes/thrust.c ${COMMON}/thrust/thrust_game.c ${COMMON}/c64/c64pic.c
     src/scenes/vectrex_scene.c ${COMMON}/vectrex/vectrex.c ${COMMON}/vectrex/e6809.c ${COMMON}/vectrex/ay2sid.c
-    src/scenes/snes_tunes.c ${COMMON}/snes/stune.c ${COMMON}/snes/salbum.c ${COMMON}/snes/spc.c ${COMMON}/snes/sdsp.c ${COMMON}/snes/slink.c
+    src/scenes/snes_tunes.c ${COMMON}/snes/stune.c ${COMMON}/snes/salbum.c ${COMMON}/snes/spc.c ${COMMON}/snes/sdsp.c ${COMMON}/snes/slink.c ${COMMON}/snes/svoices.c
     src/system/files.c ${COMMON}/store/store.c ${COMMON}/store/store_link.c
     src/scenes/gameboy_scene.c ${COMMON}/gameboy/gameboy.c ${COMMON}/gameboy/gb2sid.c ${COMMON}/gameboy/gbraster.c ${COMMON}/marioland/marioland.c
     ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c ${COMMON}/sound/sid_driver.c ${COMMON}/sound/digi.c ${COMMON}/sound/digi_levels.c

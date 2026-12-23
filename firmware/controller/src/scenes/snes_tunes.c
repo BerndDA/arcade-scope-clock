@@ -14,6 +14,7 @@
 #include "slink.h"
 #include "sound.h"
 #include "store.h"
+#include "svoices.h"
 #include "viewer.h"
 
 #define STEP 534u               /* samples in a frame of the bus, */
@@ -28,6 +29,8 @@ static enum { NONE, MUTED, WAIT, LOAD, PLAY } state;
 static struct stune tune MODE_VAR(spc);
 static struct slink_tx tx MODE_VAR(spc);
 static uint8_t ram[0x10000 + 4] MODE_VAR(spc);
+static struct svoices voices MODE_VAR(spc);
+static uint8_t struck;          /* voices, since the last picture */
 static uint64_t next_us, up_us; /* the next frame's time; since when the SIDKick is up */
 static uint32_t base_us, base_t, t;     /* the frame's time; its first sample; the song's time in samples */
 static int todo;                /* lines of the RAM at the start */
@@ -77,6 +80,7 @@ static void told(uint32_t at, uint8_t adr, uint8_t val)
 		volume[adr >> 4] = (int8_t)val;
 		val = faded(adr >> 4);
 	}
+	if (adr == 0x4C) svoices_strike(&voices, val);
 	slink_dsp(&tx, base_us + (at - base_t) * STEP_US / STEP, adr, val);
 }
 
@@ -108,6 +112,7 @@ static void start(void)
 	tune.out = told;
 	gain = 256;
 	t = 0;
+	svoices_start(&voices);
 	state = WAIT;
 	up_us = 0;
 	card(n);
@@ -136,6 +141,8 @@ static void frame(void)
 		}
 		t += STEP;
 		stune_run(&tune, t);
+		svoices_look(&voices, &tune.chip, t);
+		for (int i = 0; i < 8; i++) struck |= (uint8_t)(voices.v[i].struck << i);
 	}
 	slink_until(&tx, base_us + STEP_US - 1);
 	if (state == LOAD && !waiting()) state = PLAY;
@@ -162,7 +169,10 @@ static void next_game(void)
 static void enter(bool attract)
 {
 	(void)attract;
+	struct sid_bus_stats before;
+
 	memset(&took, 0, sizeof took);
+	sid_bus_get_stats(&before, true);       /* the numbers from here on */
 	sound_pause();
 	viewer_sid_reset();             /* (the page can't play this) */
 	const int n = snes_tunes_count();
@@ -241,6 +251,12 @@ static void draw(struct scope_dl *dl)
 	s.count = snes_tunes_count();
 	s.seconds = (int)(t / 32000);
 	s.length = (int)((length() + fade()) / 32000);
+	s.now = (float)t / 32000.0f;
+	for (int i = 0; i < 8; i++) {
+		const struct svoice *const v = &voices.v[i];
+		s.voice[i] = (struct scope_snes_voice){v->note, v->level * (float)gain / 256.0f, v->pan, struck >> i & 1};
+	}
+	struck = 0;
 	scope_scene_snes(dl, &s);
 }
 

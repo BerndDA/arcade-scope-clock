@@ -127,6 +127,10 @@ static void set_scene(enum scene s, bool attract)
 	if (s != SCENE_TEST && s != SCENE_VIDEO && s != SCENE_TRAILER && s != SCENE_GAMEBOY && settings.scene != s) {
 		settings.scene = (uint8_t)s;
 		save_later();
+		if (s == SCENE_SNES) {   /* now, while the SIDKick starts: later it would stop the song, up to 0.2 s */
+			settings_save();
+			save_pending = false;
+		}
 	}
 }
 
