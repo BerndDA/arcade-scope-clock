@@ -25,7 +25,7 @@
 
 int clock_delay = 40;
 void (*clock_says)(const char *text);
-static int sock = -1, known, open_, fixed, sid, wide;
+static int sock = -1, known, open_, fixed, sid, pcm, wide;
 static struct sockaddr_in at, want;
 static uint32_t heard, asked, frame;
 
@@ -83,6 +83,7 @@ int clock_poll(uint32_t ms)
             open_ = o;
             m[n] = 0;
             sid = strstr(m, ", sid") != NULL;
+            pcm = strstr(m, ", pcm") != NULL;
             wide = strstr(m, ", wide") != NULL;
             heard = ms;
         } else if (known) {                                     /* its statistics, once a second */
@@ -92,7 +93,7 @@ int clock_poll(uint32_t ms)
         }
     }
     if (known && ms - heard > LOST_MS) {
-        printf("clock: no answer any more\n");
+        fprintf(stderr, "clock: no answer any more\n");
         known = open_ = 0;
     }
     if (!asked || ms - asked >= (open_ ? 2 * ASK_MS : ASK_MS)) {
@@ -119,6 +120,7 @@ static int orbits(const doomlines_shape_t *s, int n, int bright)
 }
 
 int clock_sid(void) { return open_ && sid; }
+int clock_pcm(void) { return open_ && pcm; }
 int clock_wide(void) { return open_ && wide; }
 
 static void shapes(uint32_t ms, const doomlines_shape_t *s, int n, unsigned flags)
@@ -190,6 +192,19 @@ void clock_sound(uint32_t ms, int chip)
     to(&at, p, 20 + 4 * n);
     memmove(sent, sent + 1, AGAIN * sizeof sent[0]);
     sent[AGAIN] = nwrites;
+}
+
+void clock_samples(uint32_t ms, uint32_t first, const uint8_t *s, int n, uint32_t hz)
+{
+    uint8_t p[20 + 1400] = "SVA1";
+
+    if (!open_ || n <= 0 || n > 1400) return;
+    put32(p + 4, first);
+    put32(p + 8, ms + (uint32_t)clock_delay);
+    put16(p + 12, (unsigned)n);
+    put32(p + 16, hz);
+    memcpy(p + 20, s, (size_t)n);
+    to(&at, p, 20 + (size_t)n);
 }
 
 /* The picture: an orbit a line, out a quarter of a line above its middle and back as much below, dithered with the

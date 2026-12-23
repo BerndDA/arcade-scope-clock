@@ -13,7 +13,7 @@ node still.js 2280 2700  # other frames; 2480:BrL presses buttons from a frame o
 node drivers.js          # all eight drivers from five sides: build/snes/still/drivers.png
 ```
 
-**Keys** (in the game's window): arrows steer, X accelerates, Y brakes, Space or A hops and drifts, C the item, S X on the pad, Enter start, Esc quits. The sound comes from the Mac, or with `CLOCK` from the clock's SID. Needs `sdl2` from Homebrew.
+**Keys** (in the game's window): arrows steer, X accelerates, Y brakes, Space or A hops and drifts, C the item, S X on the pad, Enter start, Esc quits. The sound comes from the Mac, or with `CLOCK` from the clock's SID; with `SOUND=pcm` besides, the clock plays the SNES' own sound. Needs `sdl2` from Homebrew.
 
 **Gamepad:** the clock's ([ODROID-GO](../../../firmware/odroid-go-gamepad/README.md)), connected to the Mac over Bluetooth; the window needn't be in front. It has too few buttons for the SNES, so they change with the scene:
 
@@ -71,7 +71,13 @@ About 300 to 520 writes a second, two thirds of them pitch and level. Samples th
 
 ## On the clock
 
-The sender is Doom's ([clock.c](../doom/clock.c)), with a frame's orbits limited to 490 for 60 frames a second. The race goes as shapes: wide, filling the scope's 10 x 8 cm, or round if the clock is set to the tube (its answer to the search says so; an older firmware gets the round ones). The menus go as a picture in lines, 30 a second. The sound goes as writes to the SID, a packet a frame with those of the last three again, and plays in step with the picture; the Mac is silent then. With an older firmware the sound stays on the Mac. The clock's gamepad is off during VIDEO; it can be connected to the Mac instead (above).
+The sender is Doom's ([clock.c](../doom/clock.c)), with a frame's orbits limited to 490 for 60 frames a second. The race goes as shapes: wide, filling the scope's 10 x 8 cm, or round if the clock is set to the tube (its answer to the search says so; an older firmware gets the round ones). The menus go as a picture in lines, 30 a second. The sound goes as writes to the SID, a packet a frame with those of the last three again, and plays in step with the picture; the Mac is silent then. With an older firmware the sound stays on the Mac.
+
+**The SNES' own sound** (`make play CLOCK=1 SOUND=pcm`): the sound chip's output, mono, 8 bits, 32 kHz, twice as loud, through the SIDKick's DAC mode, in which its SID is off: so one or the other. A packet a frame with the frame's before again, 64 KB/s, 20 ms after the picture: unheard, and Wi-Fi's late packets are mostly still in time (a late sample is silence).
+
+**In step:** the game makes 60.1 frames a second, the Mac's window waits for its display's 60.0. Until 2026-12-24 everything reached the clock 1.3 ms later each second, up to 170 ms, then it jumped. Now the window leaves out a frame when it falls behind.
+
+The clock's gamepad is off during VIDEO; it can be connected to the Mac instead (above).
 
 **Measured** on the clock (2026-12-23, about 11 s each, standing at the start): all 60 frames a second arrive and are shown. `SMK_DELAY` is how long after the fastest packet a frame is shown: with 40 ms (the default) 3 of 660 frames were skipped, all in one second, with 25 ms 14, with 15 ms 28. The game itself takes a frame or two from a key to the kart's heading, and six to its own picture turning. With the sound (a 15 s race): 903 frames shown, one skipped, no write lost, 17 of 5900 late, together with that frame. The menus (21 s) need five times the data: 30 pictures a second, no write lost, but in 3 of the seconds the Wi-Fi held packets back by up to 60 ms more than the delay, and 165 of about 8600 writes were late. `SMK_STATS=1` prints the clock's statistics, `SMK_SECONDS=12` ends after so long.
 

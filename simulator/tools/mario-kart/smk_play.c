@@ -2,10 +2,12 @@
  * Super Mario Kart to play on the Mac: the game in a window, with its sound; its race as strokes to stdout, in the
  * packets the clock sends its viewer page (firmware/controller/src/system/viewer.h), for play.js.
  * SMK_CLOCK: also to the clock's VIDEO scene over Wi-Fi, by Doom's sender (../doom/clock.c): its address, or 1: found
- * by broadcast; its SID plays the sound then, if its firmware can; SMK_DELAY: the delay in ms; SMK_STATS=1: the clock's statistics; SMK_SECONDS: ends after so many.
+ * by broadcast; its SID plays the sound then, if its firmware can; SMK_SOUND=pcm:
+ * the SNES' own sound instead, as samples; SMK_DELAY: the delay in ms; SMK_STATS=1: the clock's statistics; SMK_SECONDS: ends after so many.
  * smk_play ROM SRAM [--menus]: SRAM, the cartridge's battery memory, kept there; --menus: not straight to a race.
  */
 #include <fcntl.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -139,10 +141,31 @@ static void to_clock(void *ctx, uint32_t us, uint8_t reg, uint8_t val)
 	clock_write(frame_ms, tick_us + us, reg, val);
 }
 
+/* Or the sound chip's own output: a frame's samples from number `from` on, with the frame's before again */
+#define GAIN 2.0f
+#define TRAIL 20          /* ms after the picture: not heard, and Wi-Fi's late packets are still in time */
+#define RATE_SNES 32093   /* 534 a frame, as LakeSnes makes them */
+static void samples(uint32_t ms, uint32_t from)
+{
+	static uint32_t last_ms, last_from;
+	int16_t s[1400];
+	uint8_t b[1400];
+	const bool two = from - last_from < 700;
+	uint32_t first = two ? last_from : from;
+	const uint32_t at = two ? last_ms : ms;
+	const int n = smk_samples(s, 1400, &first);
+
+	for (int i = 0; i < n; i++) b[i] = (uint8_t)lrintf(fmaxf(0.0f, fminf(255.0f, 128.0f + (float)s[i] * (GAIN / 256.0f))));
+	clock_samples(at + TRAIL, first, b, n, RATE_SNES);
+	last_ms = ms;
+	last_from = from;
+}
+
 /* true: the clock plays it */
 static bool sound(uint32_t ms, bool clock)
 {
 	static bool on;
+	static int pcm = -1;
 	static uint32_t last;
 	struct smk_sound t[16];
 	uint32_t now;
@@ -152,13 +175,16 @@ static bool sound(uint32_t ms, bool clock)
 		while (smk_sound_take(t, 16, &now)) {}
 		n = 0;
 	}
-	clock = clock && clock_sid();
+	if (pcm < 0) pcm = getenv("SMK_SOUND") && !strcmp(getenv("SMK_SOUND"), "pcm");
+	clock = clock && (pcm ? clock_pcm() : clock_sid());
 	if (clock && !on) {
 		smk_sid_reset();
-		fprintf(stderr, "sound: on the clock's SID\n");
+		fprintf(stderr, pcm ? "sound: on the clock, the SNES' own\n" : "sound: on the clock's SID\n");
 	}
 	on = clock;
-	if (clock) {
+	if (clock && pcm) {
+		samples(ms, last);
+	} else if (clock) {
 		frame_ms = ms;
 		for (int i = 0; i < n; i++) {
 			tick_us = (uint32_t)((float)(t[i].at - last) / (float)(now - last) * (float)(1e6 / FPS));
@@ -261,9 +287,13 @@ int main(int argc, char **argv)
 		send((uint32_t)(SDL_GetPerformanceCounter() * 1000000 / SDL_GetPerformanceFrequency()));
 
 		SDL_UpdateTexture(tex, NULL, pix, 512 * 4);
-		SDL_RenderClear(ren);
-		SDL_RenderCopy(ren, tex, &(SDL_Rect){0, 16, 512, 448}, NULL);
-		SDL_RenderPresent(ren);
+		/* The window waits for the Mac's display, 60.0 a second, a little slower than the game: left out when that has
+		   put us behind, or everything would reach the clock later and later */
+		if ((double)SDL_GetPerformanceCounter() - next < 0.4 * tick) {
+			SDL_RenderClear(ren);
+			SDL_RenderCopy(ren, tex, &(SDL_Rect){0, 16, 512, 448}, NULL);
+			SDL_RenderPresent(ren);
+		}
 
 		next += tick;
 		const double now = (double)SDL_GetPerformanceCounter();

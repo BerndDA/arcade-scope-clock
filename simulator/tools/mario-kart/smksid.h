@@ -23,4 +23,7 @@ void smk_sid_reset(void);                       /* the SID was reset */
 void smk_sid_tick(const struct smk_sound *s, smk_sid_emit emit, void *ctx);
 
 /* The tap at LakeSnes' sound chip (sound1.c): the ticks since the last call, and where its output is now. A frame has 3 or 4 */
+/* And its output itself, mono at 32 kHz: up to max samples from number `from` on (the last quarter second is kept); returns
+   how many, *from the first one's number */
+int smk_samples(int16_t *out, int max, uint32_t *from);
 int smk_sound_take(struct smk_sound *out, int max, uint32_t *now);
