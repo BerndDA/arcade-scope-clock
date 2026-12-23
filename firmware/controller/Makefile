@@ -102,7 +102,7 @@ viewer:
 	python3 -m http.server $(VIEWER_PORT) --bind 127.0.0.1 --directory ../../simulator
 
 # The files in the flash (src/system/files.h): over USB while the clock runs, only what is new or changed.
-# make monitor and the viewer must be closed
+# make monitor must be closed; the viewer lends the port (tools/port_loan.py)
 STORE = python3 tools/store.py $(if $(PORT),--port $(PORT))
 ls:
 	$(STORE) ls

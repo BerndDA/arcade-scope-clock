@@ -213,6 +213,7 @@ function onSid(v, len) {
 let buf = new Uint8Array(0);
 const text = new TextDecoder('latin1');   // byte for byte: anything above 0x7F marks the line as noise
 function onBytes(chunk) {
+  if (!LIVE) askLoan();
   stat.bytes += chunk.length;
   const b = new Uint8Array(buf.length + chunk.length);
   b.set(buf); b.set(chunk, buf.length);
@@ -278,7 +279,35 @@ async function connect() {
   wanted = p;
   openPort(p);
 }
+// A tool on this Mac that needs the port (make monitor, make put: firmware/controller/tools/port_loan.py) answers here
+// while it runs, else nobody does. The answer ends when the tool does, however that ends: then we take the port again
+const LENDER = 'http://127.0.0.1:8764/';
+let lent = false, asked = 0;
+async function loan() {
+  if (lent) return true;
+  let rd;
+  try {
+    rd = (await fetch(LENDER, { cache: 'no-store' })).body.getReader();
+    await rd.read();
+  } catch (err) { return false; }
+  if (lent) { rd.cancel(); return true; }
+  lent = true;
+  if (port.p) await disconnect();
+  note('the port is lent to a tool (make monitor, make put ...): back when it is done');
+  try { while (!(await rd.read()).done); } catch (err) {}
+  await new Promise(r => setTimeout(r, 300));
+  lent = false;
+  if (wanted && !port.p) openPort(wanted);
+  return true;
+}
+// Once a second: from the data that comes, as Chrome slows the timers of a page in the background; and a timer
+function askLoan() {
+  if (!port.p || lent || performance.now() - asked < 1000) return;
+  asked = performance.now();
+  loan();
+}
 async function openPort(p) {
+  if (await loan()) return;   // it opens the port afterwards
   try { await p.open({ baudRate: 115200, bufferSize: 1 << 16 }); }
   catch (err) { note('could not open the port (make monitor still running?): ' + err.message); return; }
   try { await p.setSignals({ dataTerminalReady: true }); } catch (err) {}   // the Pico sends only while DTR is set
@@ -336,7 +365,8 @@ if (LIVE) fromServer();
 else if (!navigator.serial) { $('noSerial').hidden = false; connectBtn.disabled = true; }
 else {
   navigator.serial.addEventListener('disconnect', e => { if (e.target === port.p) { port.p = null; closed(); note('the Pico went away (a restart?): waiting for it'); } });
-  navigator.serial.addEventListener('connect', e => { if (wanted && !port.p && e.target.getInfo().usbVendorId === 0x2E8A) setTimeout(() => openPort(e.target), 300); });
+  navigator.serial.addEventListener('connect', e => { if (!wanted || port.p || e.target.getInfo().usbVendorId !== 0x2E8A) return; wanted = e.target; if (!lent) setTimeout(() => openPort(e.target), 300); });
+  setInterval(askLoan, 1000);
 }
 connectBtn.onclick = connect;
 addEventListener('pagehide', () => { if (port.writer) port.writer.write(new Uint8Array([0x03])).catch(() => {}); });

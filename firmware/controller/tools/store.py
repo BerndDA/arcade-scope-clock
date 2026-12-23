@@ -26,6 +26,8 @@ import time
 import tty
 import zlib
 
+from port_loan import Loan
+
 SECTOR = 4096
 LABEL_MAX = 23      # what the menu shows of a cartridge
 TUNE_MAX = 45
@@ -148,6 +150,9 @@ def find_port(want):
 
 class Clock:
     def __init__(self, port):
+        self.loan = Loan(port)                     # from the viewer, until this program ends
+        if self.loan.taken:
+            raise Failed(f"{port} is in use by {', '.join(self.loan.taken)}: close make monitor, VICE or the viewer")
         self.fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
         tty.setraw(self.fd)
         self.buf = b""

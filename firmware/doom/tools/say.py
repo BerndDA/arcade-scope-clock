@@ -9,11 +9,16 @@ import sys
 import termios
 import time
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../controller/tools"))
+from port_loan import Loan
+
 
 def port():
     io = subprocess.run(["ioreg", "-p", "IOUSB", "-l", "-w0"], capture_output=True, text=True).stdout
     if '"Arcade Scope Doom"' not in io: sys.exit("no Pico with Doom on USB: make flash")
-    f = os.open(next(p for p in sorted(glob.glob("/dev/cu.usbmodem*")) if "ABC1234" not in p), os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)  # (the monitor's own port)
+    path = next(p for p in sorted(glob.glob("/dev/cu.usbmodem*")) if "ABC1234" not in p)  # (the monitor's own port)
+    port.loan = Loan(path, lambda s: print(s, file=sys.stderr))  # the viewer gives it away until this ends
+    f = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     a = termios.tcgetattr(f)
     a[0] = a[1] = a[3] = 0
     a[2] |= termios.CLOCAL | termios.CREAD

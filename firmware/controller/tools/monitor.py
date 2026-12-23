@@ -14,6 +14,8 @@ import termios
 import time
 import tty
 
+from port_loan import Loan
+
 
 def find_port(want):
     if want:
@@ -132,6 +134,7 @@ def main():
     out = sys.stdout.buffer
     say = lambda s: (out.write(('\r\n[monitor] ' + s + '\r\n').encode()), out.flush())
     say('Ctrl+C stops')
+    loan = None   # the viewer gives the port away while this runs
     try:
         while True:
             path = find_port(want)
@@ -143,6 +146,10 @@ def main():
                         return
                     path = find_port(want)
                 time.sleep(0.3)   # it shows up a moment before it can be opened
+            if not loan:
+                loan = Loan(path, say)
+                if loan.taken:
+                    say(path + ' is in use by ' + ', '.join(loan.taken) + ': waiting for it')
             try:
                 fd = open_port(path)
             except OSError:
