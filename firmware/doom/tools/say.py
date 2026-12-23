@@ -13,9 +13,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../
 from port_loan import Loan
 
 
-def port():
+def port(product="Arcade Scope Doom"):
     io = subprocess.run(["ioreg", "-p", "IOUSB", "-l", "-w0"], capture_output=True, text=True).stdout
-    if '"Arcade Scope Doom"' not in io: sys.exit("no Pico with Doom on USB: make flash")
+    if f'"{product}"' not in io: sys.exit(f"no {product} on USB: make flash")
     path = next(p for p in sorted(glob.glob("/dev/cu.usbmodem*")) if "ABC1234" not in p)  # (the monitor's own port)
     port.loan = Loan(path, lambda s: print(s, file=sys.stderr))  # the viewer gives it away until this ends
     f = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
