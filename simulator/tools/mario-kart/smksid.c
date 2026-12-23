@@ -7,27 +7,27 @@
 enum { TRI = 0x10, SAW = 0x20, PULSE = 0x40, NOISE = 0x80 };
 
 /* The game's one bank of samples. hz: a tone's, as recorded; wave: what it is on the SID, a pulse with its width of 4096 */
-enum what { NONE, TONE, BASS, DRUM, ENGINE, RUMBLE };
+enum what { NONE, TONE, BAND, BASS, DRUM, ENGINE, RUMBLE };   /* BAND: a tone of the music, not of the effects */
 static const struct { uint8_t what; float hz; uint8_t wave; uint16_t width; } bank[] = {
-	[0] = {RUMBLE, 1043.0f, NOISE, 0},      /* tyres: a hop, a drift */
-	[1] = {RUMBLE, 918.0f, NOISE, 0},       /* off the road */
-	[2] = {ENGINE, 200.0f, SAW, 0},         /* an octave up: a small speaker has no 50 Hz */
+	[0] = {RUMBLE, 1043.0f, SAW, 0},        /* tyres: a hop, a drift */
+	[1] = {RUMBLE, 780.0f, SAW, 0},         /* off the road */
+	[2] = {ENGINE, 400.0f, PULSE, 0x800},   /* where its strongest partials are; a saw at the 50 Hz it has crackles */
 	[3] = {TONE, 256.0f, TRI, 0},
 	[4] = {DRUM, 0.0f, 0, 0},
 	[5] = {DRUM, 0.0f, 0, 0},
 	[6] = {DRUM, 0.0f, 0, 0},
 	[7] = {TONE, 4659.0f, TRI, 0},
-	[8] = {TONE, 1040.0f, PULSE, 0x400},
-	[9] = {TONE, 658.0f, PULSE, 0x300},
+	[8] = {BAND, 1040.0f, PULSE, 0x400},
+	[9] = {BAND, 658.0f, PULSE, 0x300},
 	[10] = {TONE, 785.7f, SAW, 0},
-	[11] = {TONE, 285.7f, PULSE, 0x500},
+	[11] = {BAND, 285.7f, PULSE, 0x500},
 	[12] = {BASS, 256.4f, PULSE, 0x600},
 	[13] = {TONE, 1333.3f, TRI, 0},
 	[14] = {TONE, 666.7f, PULSE, 0x300},
 	[15] = {TONE, 3400.0f, TRI, 0},
 	[16] = {DRUM, 0.0f, 0, 0},
 	[17] = {TONE, 1066.7f, TRI, 0},
-	[18] = {RUMBLE, 692.0f, NOISE, 0},
+	[18] = {RUMBLE, 692.0f, SAW, 0},
 	[19] = {TONE, 1050.0f, PULSE, 0x400},
 	[20] = {TONE, 2000.0f, PULSE, 0x400},
 	[21] = {TONE, 1424.0f, TRI, 0},
@@ -35,6 +35,7 @@ static const struct { uint8_t what; float hz; uint8_t wave; uint16_t width; } ba
 	[23] = {TONE, 299.2f, SAW, 0},
 	[24] = {TONE, 262.3f, PULSE, 0x700},
 };
+#define RUMBLES 0.55f   /* their level: they are long, and have the voice for themselves */
 #define BANK (int)(sizeof bank / sizeof bank[0])
 
 /* The drums: a frequency a tick, the last one stays; bit: that tick is a pulse, not noise; fall: the level from tick
@@ -50,7 +51,11 @@ static const struct drum drums[] = {
 
 static uint8_t reg[25], known[25];
 static bool gate[3];
-static int sus[3], lead, drum, drum_t, drum_s, last_step;   /* lead: the SNES voice; -1: none */
+static int sus[3], lead, drum, drum_t, drum_s;   /* lead: the SNES voice; -1: none */
+static int turn, turn_t;                         /* whose turn it is on the third voice, a SNES voice (-1: none), and for how long */
+static uint16_t gain[8];
+static uint8_t rising;                           /* a bit a SNES voice: still in its attack */
+static uint32_t dice;
 static uint32_t ticks, slot;   /* slot: us into the tick, where the next voice's writes begin: all go out in order */
 static smk_sid_emit out;
 static void *out_ctx;
@@ -59,7 +64,10 @@ void smk_sid_reset(void)
 {
 	memset(known, 0, sizeof known);
 	memset(gate, 0, sizeof gate);
-	lead = drum = last_step = -1;
+	memset(gain, 0, sizeof gain);
+	lead = drum = turn = -1;
+	turn_t = rising = 0;
+	dice = 1;
 	ticks = 0;
 }
 
@@ -112,7 +120,7 @@ static int steps(float level)
 	return s < 0 ? 0 : s > 15 ? 15 : s;
 }
 
-struct tone { float hz, level; uint8_t wave; uint16_t width; bool on; int from; };
+struct tone { float hz, level; uint8_t wave; uint16_t width; bool on, band; int from; };
 static bool same(const struct tone *a, const struct tone *b) { return fabsf(1200.0f * log2f(a->hz / b->hz)) <= 40.0f; }
 static void play(int v, const struct tone *t, float k, bool start) { voice(v, t->hz, t->wave, t->width, steps(t->level * k), start); }
 
@@ -130,8 +138,13 @@ void smk_sid_tick(const struct smk_sound *in, smk_sid_emit emit, void *ctx)
 	if (ticks % 16 == 0) memset(known + 7 * (ticks / 16 % 3), 0, 7);
 	for (int i = 0; i < 8; i++) {
 		const int s = in->v[i].sample, what = s < BANK ? bank[s].what : NONE;
-		const float level = (float)in->v[i].gain * (float)in->v[i].vol / 2047.0f;
 		const bool on = in->keyed >> i & 1;
+
+		/* A sample's attack ends at the full gain: struck once as loud as it will be, not again on the way up */
+		if (on) rising |= (uint8_t)(1 << i);
+		else if (in->v[i].gain <= gain[i]) rising &= (uint8_t)~(1 << i);
+		gain[i] = on ? 0 : in->v[i].gain;
+		const float level = (float)(rising >> i & 1 ? 2047 : in->v[i].gain) * (float)in->v[i].vol / 2047.0f;
 
 		if (what == DRUM && on && in->v[i].vol > 2) {
 			for (int d = 0; d < (int)(sizeof drums / sizeof drums[0]); d++) {
@@ -142,7 +155,7 @@ void smk_sid_tick(const struct smk_sound *in, smk_sid_emit emit, void *ctx)
 			}
 		}
 		if (what == NONE || what == DRUM || level <= 1.0f || !in->v[i].pitch) continue;
-		t[i] = (struct tone){bank[s].hz * (float)in->v[i].pitch / 4096.0f, level, bank[s].wave, bank[s].width, on, i};
+		t[i] = (struct tone){bank[s].hz * (float)in->v[i].pitch / 4096.0f, level, bank[s].wave, bank[s].width, on, what == BAND, i};
 		if (what == BASS && !bass) bass = &t[i];
 		else if (what == ENGINE) engine = &t[i];
 		else if (what == RUMBLE) rumble = !rumble || level > rumble->level ? &t[i] : rumble;
@@ -158,13 +171,9 @@ void smk_sid_tick(const struct smk_sound *in, smk_sid_emit emit, void *ctx)
 		if (mel[i]->from == lead) now = mel[i];
 		if (mel[i]->level > 0.4f * top && (!best || mel[i]->hz > best->hz)) best = mel[i];
 	}
-	bool fresh = false;
-	if (!now || now->level < 0.25f * top || (best && best != now && best->on && best->hz > now->hz * 1.02f)) {
-		fresh = best && best->from != lead;
-		now = best;
-	}
+	if (!now || now->level < 0.25f * top || (best && best != now && best->on && best->hz > now->hz * 1.02f)) now = best;
 	lead = now ? now->from : -1;
-	if (now) play(1, now, 1.0f, fresh || now->on);
+	if (now) play(1, now, 1.0f, now->on);
 	else quiet(1);
 
 	/* The rest: the loudest three other notes, from low to high */
@@ -187,29 +196,53 @@ void smk_sid_tick(const struct smk_sound *in, smk_sid_emit emit, void *ctx)
 		nr--;
 	} else quiet(0);
 
-	/* The third voice: a drum; tyres; else the rest and the engine in turn, 20 ms each */
+	/* The third voice: a drum; tyres; else the rest in turn, 20 ms each, a new note at once, or the engine: over it only
+	 * the effects, no chords (in turn with them it only rattled). Those in turn share one level, the loudest one's: a
+	 * level each would be a new attack at every turn, each a click at full volume */
+	struct tone *step[4], *x = NULL;
+	int n = 0, level = 0;
+	bool start = false;
+	if (rumble) step[n++] = rumble;
+	else {
+		for (int i = 0; i < nr; i++) if (!engine || !r[i]->band) step[n++] = r[i];
+		if (engine && !n) step[n++] = engine;
+	}
+	for (int i = 0; i < n; i++) {
+		const int s = steps(step[i]->level * (step[i] == engine ? 1.0f : step[i] == rumble ? RUMBLES : 0.8f));
+		if (s > level) level = s;
+		if (step[i]->on && step[i] != rumble) {
+			start = true;
+			turn = step[i]->from;
+			turn_t = 0;
+		}
+	}
+	for (int i = 0; i < n; i++) {
+		if (step[i]->from != turn) continue;
+		x = step[turn_t >= 4 ? (i + 1) % n : i];
+		if (turn_t >= 4) turn_t = 0;
+	}
+	if (!x && n) {
+		x = step[0];
+		turn_t = 0;
+	}
+	turn = x ? x->from : -1;
+	turn_t++;
 	if (drum >= 0) {
 		const struct drum *d = &drums[drum];
 		const int i = drum_t < d->n ? drum_t : d->n - 1, wave = i == 0 ? NOISE : d->pulse >> (i < 12 ? i : 11) & 1 ? PULSE : d->wave;
 		const int s = drum_s - (drum_t > d->hold ? (drum_t - d->hold) * d->fall / 16 : 0);
-		voice(2, d->hz[i], wave, 0x800, s < 1 ? 1 : s, drum_t == 0);
+		/* not below what comes after it, which then goes on without an attack */
+		voice(2, d->hz[i], wave, 0x800, s > level ? s : level > 0 ? level : 1, drum_t == 0);
 		if (++drum_t >= d->len) drum = -1;
-		last_step = -1;
-	} else if (rumble) {
-		/* narrow noise there; the SID's is as wide as it is high: lower, so that its middle is the same */
-		play(2, rumble, 0.55f, last_step != 100);
-		last_step = 100;
-	} else if (nr || engine) {
-		struct tone *step[4];
-		int n = 0;
-		for (int i = 0; i < nr; i++) step[n++] = r[i];
-		if (engine) step[n++] = engine;
-		struct tone *x = step[ticks / 4 % (unsigned)n];
-		play(2, x, x == engine ? 1.0f : 0.8f, last_step < 0 || last_step == 100 || (n == 1 && x->on));
-		last_step = x->from;
-	} else {
-		quiet(2);
-		last_step = -1;
-	}
+	} else if (x) {
+		float hz = x->hz;
+		if (x == rumble) {
+			/* a band of noise around a tone; the SID's own noise is as wide as it is high, and that low it crackles:
+			 * so a tone that trembles */
+			dice = dice * 1664525u + 1013904223u;
+			hz *= 1.0f + (in->v[x->from].sample == 0 ? 0.06f : 0.2f) * ((float)(dice >> 16) / 32768.0f - 1.0f);
+		}
+		voice(2, hz, x->wave, x->width, level, start);
+	} else quiet(2);
 	ticks++;
 }
