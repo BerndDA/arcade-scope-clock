@@ -11,7 +11,7 @@
 #include "pico/flash.h"
 
 #define MAGIC   0x53434C4Bu   /* "SCLK" */
-#define VERSION 11
+#define VERSION 12
 /* The sector below BTstack's two (its pairing keys), which sit below the
  * last sector: that one stays free for erratum RP2350-E10 (a UF2 copied onto
  * the drive may write there). */
@@ -39,7 +39,8 @@ static const size_t version_size[] = {
 	offsetof(struct settings, cal_size), /* 8: + the settle time */
 	offsetof(struct settings, speaker_off), /* 9: + the size */
 	offsetof(struct settings, sound_off) + 1, /* 10: + the speaker (and its padding byte, in the checksum) */
-	sizeof(struct settings),            /* 11: + all sound */
+	offsetof(struct settings, server),  /* 11: + all sound */
+	sizeof(struct settings),            /* 12: + the server */
 };
 _Static_assert(sizeof version_size / sizeof version_size[0] == VERSION + 1, "a size for every version");
 
@@ -103,6 +104,7 @@ bool settings_load(void)
 	settings.ssid[sizeof settings.ssid - 1] = 0;
 	settings.pass[sizeof settings.pass - 1] = 0;
 	settings.tz[sizeof settings.tz - 1] = 0;
+	settings.server[sizeof settings.server - 1] = 0;
 	if (!settings.tz[0]) strcpy(settings.tz, TZ_DEFAULT);
 	if (moved) settings_save();   /* the old place is left alone: picotool or a UF2 may use it */
 	return true;

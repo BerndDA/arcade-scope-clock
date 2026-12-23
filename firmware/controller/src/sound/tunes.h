@@ -1,5 +1,5 @@
 /*
- * SID TUNES: .sid files from the flash (make tunes) played by the shared C64
+ * SID TUNES: .sid files from the server (@server, make serve) or the flash (make tunes) played by the shared C64
  * emulator (firmware/common/c64), drawn by the clock's Sound scene
  * (firmware/common/scope/sound.c). Left/right pick the tune, fire the next
  * song in it. Without the SID board nothing sounds yet: the picture comes

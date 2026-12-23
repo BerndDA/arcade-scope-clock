@@ -42,6 +42,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@` then enter | `@` alone shows the time; `@18:30[:15]` or `@2026-12-24 [18:30]` sets it by hand (local time) |
 | `@wifi` | store a Wi-Fi network: asks for the name and the password (echoed as `*`), then connects |
 | `@sync` | connect again now |
+| `@server [HOST[:PORT]\|off]` | show or set where SID TUNES gets its tunes ([below](#files-from-a-server)); without a port 8766; `off`: from the flash |
 | `@tz [TZ]` | show or set the time zone, a POSIX TZ string; Germany (`CET-1CEST,M3.5.0,M10.5.0/3`) by default |
 | `b` | show the pad's reports (again: hide them) |
 | `@forgetpad` | forget the paired pad and search again |
@@ -242,7 +243,9 @@ Meanwhile the clock shows the digital face, flickering: the beam is dark for abo
 
 ## Files from a server
 
-The start of [the plan](../../docs/network-files-plan.md): the clock can fetch a file into RAM, no scene uses it yet.
+SID TUNES plays its tunes from a server in the home network, fetched into RAM when they are chosen. The other kinds still lie in the flash; they follow ([the plan](../../docs/network-files-plan.md)).
+
+On the clock's console, once: `@server my-mac.fritz.box` (a name the router knows, or the address; stored). The server has to run while the scene plays:
 
 ```sh
 make serve                          # tunes/ and the comics (build/comics.bin) from this Mac; Ctrl+C stops
@@ -251,13 +254,13 @@ python3 tools/serve.py --write --out DIR   # only the folder, for any web server
 ```
 
 - **The folder** (`build/www` in the repo's root, not in git): for each kind an index, `tunes.txt`: `SCOPE1 <files>`, then a line for each file with its bytes, crc32 and name. The file is at `tunes/<crc32>`, so a changed file has another address. A comic is a pack of its own.
-- **On the clock:** `@fetch http://192.168.178.141:8766/tunes.txt` on the console fetches a file into the modes' shared RAM and prints the time and the crc32. The scene waits meanwhile and starts again after. The server has to say the length; after 5 s without an answer it gives up.
-- **Measured** (2026-12-24, a tune of 56 KB from the Mac, 20 times): 0.1 to 0.9 s, half of them under 0.25 s, all without an error.
+- **On the clock:** `@fetch http://192.168.178.141:8766/tunes.txt` on the console fetches any file into the modes' shared RAM and prints the time and the crc32, to test. The scene waits meanwhile and starts again after. The server has to say the length; after 5 s without an answer it gives up.
+- **Measured** (2026-12-24, a tune of 56 KB from the Mac, 20 times): 0.1 to 0.9 s, half of them under 0.25 s, all without an error. In SID TUNES the next tune started 3 to 31 ms after the press, 24 times.
 - **No login:** whoever is in the home network can read what is served.
 
 ## The modes' shared RAM
 
-The code runs from the flash and takes no RAM, but every scene's variables did, all the time: 99.65 % of the 512 KB were in use. Only one of the big ones runs at a time, so their variables lie at the same addresses. RAM in use is 79.2 % now: each mode has 116 KB, and could have the 106 KB more that are free.
+The code runs from the flash and takes no RAM, but every scene's variables did, all the time: 99.65 % of the 512 KB were in use. Only one of the big ones runs at a time, so their variables lie at the same addresses. RAM in use is 87.2 % now: each mode has 151 KB (SID TUNES needs them), and could have the 65 KB more that are free.
 
 - **A mode** ([mode.h](src/system/mode.h)) is a scene behind a small interface: there, enter, leave, update, draw, its SID writes, its statistics. The main loop knows only the table in [mode.c](src/system/mode.c). Modes are all games (the clock's own in [games.c](src/scenes/games.c), the C64's, VECTREX, GAME BOY), COMICS, VIDEO and SNES TUNES. SID TUNES, the radio (its stream and the MP3 decoder), VICE's writes and an upload aren't modes, but have their part of the RAM, too.
 - **The linker** ([link/modes.incl](link/modes.incl)) puts the variables of whole source files into parts of the shared RAM, so the files themselves (one is VICE's) need no change. Single variables get there with `MODE_VAR(part)`. VECTREX's 10 KB of code that has to run from RAM are in its part, too, and come from the flash when it is entered.
@@ -265,7 +268,7 @@ The code runs from the flash and takes no RAM, but every scene's variables did, 
 - **On entry** a mode's parts get their initial values: the initialised variables from the flash, the rest 0. So a mode starts as after a restart, and nothing in there outlasts it. What should (BOULDER DASH's zoom, the chosen cartridge) belongs into the scene's own file in `src/scenes/`, which isn't shared.
 - **Nothing runs beside a mode:** it stops `@radio`, `@digi` and `@sidtest` when it is entered, and the console refuses them while it runs. VICE and an upload send the scene away first, and it comes back after them. The radio plays on beside the clock faces and the test pictures.
 - **The display lists' 96 KB** aren't in there: core 1 needs them all the time. VIDEO and GAME BOY's screen as a picture still get them from [beam.c](src/output/beam.c) while they play, because nobody draws a list then.
-- **`make build`** prints the parts' sizes. The biggest is SNES TUNES, 116 KB (42 of them code); GIANA SISTERS with the emulator has 114 KB, the radio 106 KB, VECTREX 83 KB, GAME BOY 75 KB. The core's 292 KB are above all the display lists (96), lwIP's buffers, USB, the viewer and the beam's blocks.
+- **`make build`** prints the parts' sizes. The biggest is SID TUNES, 151 KB (72 of them for the tunes from the server); SNES TUNES has 116 KB (42 of them code); GIANA SISTERS with the emulator has 114 KB, the radio 106 KB, VECTREX 83 KB, GAME BOY 75 KB. The core's 292 KB are above all the display lists (96), lwIP's buffers, USB, the viewer and the beam's blocks.
 
 **A new mode:** its two sections in `link/modes.incl` (always with an address, and its name in `__modes_end`), its part and its row in `mode.h` and `mode.c`. Nothing outside the mode may use its files: they hold another mode's data then. The link fails if the shared RAM and the ordinary variables overlap.
 
@@ -391,7 +394,9 @@ The ROMs are your own files and aren't in the repo. `make gameboy` puts exactly 
 
 Plays `.sid` files with the shared C64 emulator ([../common/c64](../common/c64/README.md)) on the SID board's bus and shows the clock's Sound scene with them: per voice the waveform, note and envelope, the filter, and a digi's samples. Left/right (pad or arrow keys) pick the tune, fire the next song in it. The tunes come in a random order, new each time the scene starts (left goes back to the one before); the log shows the place in that order, "tune 5/99". The picture needs no SID board: it comes from the register writes and an envelope model ([../common/sound/sid_env.c](../common/sound/sid_env.c)).
 
-**Tunes:** put `.sid` files in `tunes/` here (it stays out of git: HVSC tunes belong to their composers) and run `make tunes`. It sends the new and changed ones and removes those that are no longer in the folder ([the files](#the-files-in-the-flash)); `make put FILE=tune.sid` adds one. Up to 255 files of all kinds. With none, the scene says "NO TUNES: MAKE TUNES".
+**From the server** (`@server` set): the scene fetches the list, then the tune, and while it plays the next one in the order, so that is there when you press right. The two share 72 KB, one at each end; if they don't fit together, or for the tune before, it shows "LOADING" for about a quarter of a second. Up to 1,024 tunes. Without Wi-Fi or the server it says so and tries again every 5 s; it doesn't fall back to the flash. `make check` runs it on a simulated bad network ([test/tunes_test.c](test/tunes_test.c)).
+
+**From the flash** (`@server off`): put `.sid` files in `tunes/` here (it stays out of git: HVSC tunes belong to their composers) and run `make tunes`. It sends the new and changed ones and removes those that are no longer in the folder ([the files](#the-files-in-the-flash)); `make put FILE=tune.sid` adds one. Up to 255 files of all kinds. With none, the scene says "NO TUNES: MAKE TUNES".
 
 **Random tunes:** `make random-tunes` ([tools/random_tunes.py](tools/random_tunes.py)) picks 20 tunes at random from the High Voltage SID Collection, downloads them from a mirror ([hafnium.prg.dtu.dk](https://hafnium.prg.dtu.dk/HVSC/C64Music/); `HVSC_MIRROR=...` for another) into `tunes/random/` (replacing the last ones), keeps only those the simulator's copy of the C64 emulator plays ([sid-check.js](../../simulator/tools/sid-check.js): not silent, not stuck; a warning such as "loads below $07E8" doesn't count), and runs `make tunes`: they join the ones in `tunes/` itself. `N=40` for more, `FROM=GAMES`, `DEMOS` or `ALL` instead of `MUSICIANS`. HVSC has no API: the list of every tune (`DOCUMENTS/Songlengths.md5`, 52,327 tunes, kept in `tunes/` after the first run) gives the paths. Each run brings a new set.
 

@@ -7,14 +7,20 @@
  * period's start plus its cycle stamp. A hardware alarm sends each at its
  * moment (sid_bus.c), so the writes come spread as on a C64, not in a burst
  * at frame time. The picture runs those 25 ms ahead of the sound.
+ *
+ * The tunes are in the flash, or with a server in the settings (@server) there: then its index is fetched when the
+ * scene starts, and the tunes one by one into arena[]. While one plays the next in the order is fetched, too, so it
+ * is there when it is chosen: one lies at the arena's start, the other at its end. A lost server: everything from the
+ * index on again, every few seconds.
  */
 #include "tunes.h"
 
-
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "c64.h"
+#include "fetch.h"
 #include "pad.h"
 #include "pico/rand.h"
 #include "pico/stdlib.h"
@@ -23,20 +29,36 @@
 #include "sid_bus.h"
 #include "sid_env.h"
 #include "store.h"
+#include "timesync.h"
 #include "viewer.h"
 
 #define MAX_VOL      512   /* volume writes per period kept for the digi picture */
 #define MAX_PER_CALL 16    /* play calls in one frame at most (a 16x multi-speed tune at 50 Hz frames) */
 #define LEAD_US      25000 /* the emulator runs this far ahead of the sound */
 
-/* The files "tunes/..." (store.h), read in place */
+#define LIST_MAX     1024  /* tunes of the server's */
+#define ARENA        0x12000   /* the largest .sid file is 64 KB and its header */
+#define RETRY_US     5000000
+
+/* The files "tunes/..." (store.h), read in place, or the server's */
 static int ntunes;
+static const uint8_t *file;      /* the current tune's */
+static uint32_t file_size;
+
+/* The server's */
+static enum { NO_SERVER, WIFI, INDEX, TUNE, READY, RETRY } net;   /* READY: the current one is here (it may not play) */
+static struct { uint32_t size, crc; } list[LIST_MAX] MODE_VAR(tunes);
+static uint8_t arena[ARENA] MODE_VAR(tunes);
+static int getting, ahead;       /* places in order[]: on its way, here before its time; -1: none */
+static uint8_t *getting_at, *ahead_at;
+static bool tried;               /* the next one: asked for, it isn't again until another tune is chosen */
+static uint64_t retry_at;
 
 static int cur, cur_song = 1;   /* cur: the place in order[] */
-static uint8_t order[STORE_FILES_MAX];   /* the tunes in a shuffled order, new each time the scene starts */
+static uint16_t order[LIST_MAX] MODE_VAR(tunes);   /* the tunes in a shuffled order, new each time the scene starts */
 static bool playing;
 static struct sid_tune tune;
-static char err[40];             /* shown instead of the author when it won't play */
+static char err[48];             /* shown instead of the author when it won't play */
 static uint32_t clock_hz, period_us;
 static uint64_t next_us;         /* when the next period starts (sound time) */
 static uint64_t period_start;    /* when the one being emulated starts: its writes' time 0 */
@@ -129,19 +151,17 @@ static void card(bool ok)
 	pad_card_send();
 }
 
-/* Load tune i and start song (0: its start song); false with err set */
-static bool start(int i, int song)
+/* Start the current tune's song (0: its start song); false with err set */
+static bool start(int song)
 {
-	const struct store_file *f = store_nth("tunes/", i);
-	const uint8_t *file = store_data(f);
-
 	playing = false;
 	err[0] = 0;
-	int r = sid_parse(file, f->size < C64_HEADER_MAX ? f->size : C64_HEADER_MAX, f->size, &tune);
+	int r = sid_parse(file, file_size < C64_HEADER_MAX ? file_size : C64_HEADER_MAX, file_size, &tune);
 	if (r) {
 		snprintf(err, sizeof err, "%s", sid_strerror(r));
-		snprintf(tune.name, sizeof tune.name, "%s", store_label(f));
-		printf("tune %d/%d: %s: %s\n", cur + 1, ntunes, store_label(f), err);
+		if (net) snprintf(tune.name, sizeof tune.name, "%08lx", (unsigned long)list[order[cur]].crc);   /* its name there */
+		else snprintf(tune.name, sizeof tune.name, "%.32s", store_label(store_nth("tunes/", order[cur])));
+		printf("tune %d/%d: %s: %s\n", cur + 1, ntunes, tune.name, err);
 		card(false);
 		return false;
 	}
@@ -171,36 +191,205 @@ static bool start(int i, int song)
 	return true;
 }
 
-void tunes_enter(void)
+/* Shuffled (Fisher-Yates): left and right step through this order, so left goes back to the tune before */
+static void shuffle(void)
 {
-	mode_ram(MODE_C64 | MODE_TUNES);
-	ntunes = store_count("tunes/");
-	if (!ntunes) {
-		printf("tunes: none in the flash (make tunes)\n");
-		pad_picture_none();
-		pad_card_begin();
-		pad_card_line('K', "SID TUNES");
-		pad_card_line('T', "No tunes in the flash");
-		pad_card_line('X', "make tunes in firmware/controller loads the .sid files in tunes/.");
-		pad_card_send();
-		return;
-	}
-	/* Shuffled (Fisher-Yates): left and right step through this order, so
-	 * left goes back to the tune before */
-	for (int i = 0; i < ntunes; i++) order[i] = (uint8_t)i;
+	for (int i = 0; i < ntunes; i++) order[i] = (uint16_t)i;
 	for (int i = ntunes - 1; i > 0; i--) {
 		int j = (int)(get_rand_32() % (uint32_t)(i + 1));
-		uint8_t t = order[i];
+		uint16_t t = order[i];
 		order[i] = order[j];
 		order[j] = t;
 	}
 	cur = 0;
+}
+
+/* ---- The server's tunes */
+
+/* Nothing to play yet, on the pad's screen */
+static void card_wait(const char *what)
+{
+	pad_picture_none();
+	pad_card_begin();
+	pad_card_line('K', "SID TUNES");
+	pad_card_line('T', "%s", what);
+	pad_card_line('X', "The tunes come from %s (make serve).", settings.server);
+	pad_card_send();
+}
+
+static void net_fail(const char *why)
+{
+	fetch_stop();
+	getting = ahead = -1;
+	playing = false;
+	snprintf(err, sizeof err, "%s", why);
+	printf("tunes: %s: %s\n", settings.server, why);
+	card_wait(why);
+	retry_at = time_us_64() + RETRY_US;
+	net = RETRY;
+}
+
+static void get(int place, uint8_t *at)
+{
+	char url[96];
+
+	snprintf(url, sizeof url, "http://%s/tunes/%08lx", settings.server, (unsigned long)list[order[place]].crc);
+	getting = place;
+	getting_at = at;
+	fetch_start(url, at, list[order[place]].size);
+}
+
+/* The one that was fetched is what the index says */
+static bool got_it(void)
+{
+	const uint32_t size = list[order[getting]].size;
+
+	return fetch_size() == size && store_crc(0, getting_at, size) == list[order[getting]].crc;
+}
+
+/* "SCOPE1 <files>", then "<bytes> <crc32> <name>" a line (tools/serve.py); text ends with a 0 */
+static bool read_index(char *text)
+{
+	if (strncmp(text, "SCOPE1 ", 7)) return false;
+	ntunes = 0;
+	for (char *p = strchr(text, '\n'); p && p[1]; p = strchr(p, '\n')) {
+		char *end;
+		const uint32_t size = strtoul(++p, &end, 10);
+		if (end == p || *end != ' ') return false;
+		p = end + 1;
+		const uint32_t crc = strtoul(p, &end, 16);
+		if (end != p + 8) return false;
+		p = end;
+		if (!size || size > ARENA) continue;   /* no tune is so large */
+		if (ntunes == LIST_MAX) {
+			printf("tunes: only the first %d of the server's\n", LIST_MAX);
+			break;
+		}
+		list[ntunes].size = size;
+		list[ntunes++].crc = crc;
+	}
+	return true;
+}
+
+static void begin(const uint8_t *at)
+{
+	file = at;
+	file_size = list[order[cur]].size;
+	tried = false;
+	net = READY;
+	start(0);
+}
+
+/* The current tune: here already, on its way, or to fetch */
+static void net_open(void)
+{
+	playing = false;
+	if (ahead == cur) {
+		ahead = -1;
+		begin(ahead_at);
+		return;
+	}
+	ahead = -1;
+	if (getting != cur) get(cur, arena);
+	net = TUNE;
+}
+
+static void net_poll(void)
+{
+	enum fetch_state s = FETCH_IDLE;
+
+	if (net == INDEX || getting >= 0) s = fetch_poll();
+	switch (net) {
+	case WIFI:
+		if (strcmp(timesync_state(), "CONNECTED")) return;
+		char url[96];
+		snprintf(url, sizeof url, "http://%s/tunes.txt", settings.server);
+		fetch_start(url, arena, sizeof arena - 1);
+		net = INDEX;
+		return;
+	case INDEX:
+		if (s == FETCH_FAILED) net_fail(fetch_error());
+		if (s != FETCH_DONE) return;
+		arena[fetch_size()] = 0;
+		if (!read_index((char *)arena)) { net_fail("no list of tunes there"); return; }
+		if (!ntunes) { net_fail("no tunes there"); return; }
+		printf("tunes: %d from %s\n", ntunes, settings.server);
+		shuffle();
+		net_open();
+		return;
+	case TUNE:
+		if (s == FETCH_FAILED) net_fail(fetch_error());
+		if (s != FETCH_DONE) return;
+		if (!got_it()) { net_fail("a damaged tune"); return; }
+		getting = -1;
+		begin(getting_at);
+		return;
+	case READY:
+		if (s == FETCH_DONE && got_it()) {
+			ahead = getting;
+			ahead_at = getting_at;
+		}
+		if (s == FETCH_DONE || s == FETCH_FAILED) getting = -1;   /* failed: once more when it is chosen */
+		if (tried || ntunes < 2) return;
+		tried = true;
+		const int next = (cur + 1) % ntunes;
+		const uint32_t size = list[order[next]].size;
+		if (size + file_size <= sizeof arena) get(next, file == arena ? arena + sizeof arena - size : arena);
+		return;
+	case RETRY:
+		if (time_us_64() >= retry_at) net = WIFI;
+		return;
+	default:
+		return;
+	}
+}
+
+/* The current tune, from wherever it comes */
+static void open_tune(void)
+{
+	if (net) {
+		net_open();
+		return;
+	}
+	const struct store_file *f = store_nth("tunes/", order[cur]);
+	file = store_data(f);
+	file_size = f->size;
+	start(0);
+}
+
+void tunes_enter(void)
+{
+	mode_ram(MODE_C64 | MODE_TUNES);
+	playing = false;
+	err[0] = 0;
 	sid_bus_flush();   /* the SIDKick told its chip anew: it may have restarted meanwhile */
-	start(order[cur], 0);
+	getting = ahead = -1;
+	if (settings.server[0]) {
+		ntunes = 0;
+		net = WIFI;
+		card_wait("Looking for the tunes");
+		return;
+	}
+	net = NO_SERVER;
+	ntunes = store_count("tunes/");
+	if (!ntunes) {
+		printf("tunes: no server (@server), none in the flash (make tunes)\n");
+		pad_picture_none();
+		pad_card_begin();
+		pad_card_line('K', "SID TUNES");
+		pad_card_line('T', "No tunes");
+		pad_card_line('X', "make serve in firmware/controller and @server here, or make tunes.");
+		pad_card_send();
+		return;
+	}
+	shuffle();
+	open_tune();
 }
 
 void tunes_leave(void)
 {
+	if (net) fetch_stop();   /* it writes into the shared RAM */
+	net = NO_SERVER;
 	playing = false;
 	c64_reset();
 	sid_bus_fade();
@@ -211,11 +400,12 @@ void tunes_update(struct scope_input in)
 {
 	static struct scope_input prev;
 
-	if (ntunes) {
+	if (net) net_poll();
+	if (ntunes && (net == NO_SERVER || net == TUNE || net == READY)) {
 		/* A tune to the next: faded out, not flushed, which clicks (sid_bus.h) */
-		if (in.left && !prev.left) { cur = (cur + ntunes - 1) % ntunes; sid_bus_fade(); start(order[cur], 0); }
-		if (in.right && !prev.right) { cur = (cur + 1) % ntunes; sid_bus_fade(); start(order[cur], 0); }
-		if (in.fire && !prev.fire && playing) { sid_bus_fade(); start(order[cur], cur_song % tune.songs + 1); }
+		if (in.left && !prev.left) { cur = (cur + ntunes - 1) % ntunes; sid_bus_fade(); open_tune(); }
+		if (in.right && !prev.right) { cur = (cur + 1) % ntunes; sid_bus_fade(); open_tune(); }
+		if (in.fire && !prev.fire && playing) { sid_bus_fade(); start(cur_song % tune.songs + 1); }
 	}
 	prev = in;
 	if (!playing) return;
@@ -237,10 +427,16 @@ void tunes_draw(struct scope_dl *dl, float dt)
 	static struct scope_sound snd MODE_VAR(tunes);
 
 	memset(&snd, 0, sizeof snd);
-	if (!ntunes) {
-		snprintf(snd.hint, sizeof snd.hint, "NO TUNES: MAKE TUNES");
+	if (net == WIFI) {
+		const char *w = timesync_state();
+		if (!strcmp(w, "CONNECTED")) snprintf(snd.hint, sizeof snd.hint, "LOADING");
+		else snprintf(snd.hint, sizeof snd.hint, strcmp(w, "OFF") ? "WI-FI %s" : "NO WI-FI: @WIFI", w);
+	} else if (net == INDEX || net == TUNE) {
+		snprintf(snd.hint, sizeof snd.hint, "LOADING");
+	} else if (!ntunes && !net) {
+		snprintf(snd.hint, sizeof snd.hint, "NO TUNES: @SERVER");
 	} else if (!playing) {
-		snprintf(snd.hint, sizeof snd.hint, "%s", err);
+		snprintf(snd.hint, sizeof snd.hint, "%.39s", err);
 	} else {
 		snd.on = true;
 		snd.mode = SCOPE_SND_TUNE;

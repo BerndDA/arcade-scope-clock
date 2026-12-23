@@ -43,7 +43,7 @@ void console_help(void)
 	       "  r  burn-in drift on/off\n"
 	       "  v  VIDEO: a picture from the Mac over Wi-Fi (make ard)\n"
 	       "  g  next game      arrows left/right, space: play (up arrow: fire)\n"
-	       "     SID TUNES: left/right the tune, fire the next song (make tunes loads them)\n"
+	       "     SID TUNES: left/right the tune, fire the next song (from the server, @server, or make tunes)\n"
 	       "     SNES TUNES: left/right the song, fire the next game (make snes-tunes loads them)\n"
 	       "     COMICS: left/right the comic, fire the next page (make comics loads them)\n"
 	       "     GIANA SISTERS: arrows left/right, space jumps (make giana loads it)\n"
@@ -61,6 +61,7 @@ void console_help(void)
 	       "     @forgetpad  forget the paired pad and search again\n"
 	       "     @scene [NAME|N]  the scenes, or straight into one (a game at once)\n"
 	       "     @files  the tunes, ROMs, games and comics in the flash (make put, make rm on the Mac)\n"
+	       "     @server [HOST[:PORT]|off]  where SID TUNES gets its tunes (make serve on the Mac); off: the flash\n"
 	       "     @fetch URL  a file from the server (make serve on the Mac) into RAM, and how fast it came\n"
 	       "     @vectrex [NAME|N]  the Vectrex's cartridges, or VECTREX with one at once\n"
 	       "     @snes [N]  the SNES' songs, or SNES TUNES with one at once\n"
@@ -211,8 +212,37 @@ static void snes_command(const char *a)
 	app_set_scene(SCENE_SNES, false);
 }
 
+/* @server [HOST[:PORT]|off]: where SID TUNES gets its files (make serve) */
+static void server_command(const char *a)
+{
+	if (*a) {
+		char s[sizeof settings.server] = "";
+		if (strcmp(a, "off")) {
+			if (!strncmp(a, "http://", 7)) a += 7;
+			size_t n = strlen(a);
+			if (n && a[n - 1] == '/') n--;
+			const char *port = memchr(a, ':', n);
+			const size_t host = port ? (size_t)(port - a) : n;
+			bool ok = host && n + (port ? 0 : 5) < sizeof s;
+			for (size_t i = 0; i < host && ok; i++) ok = isalnum((unsigned char)a[i]) || a[i] == '.' || a[i] == '-';
+			for (size_t i = host + 1; i < n && ok; i++) ok = isdigit((unsigned char)a[i]);
+			if (ok && port) ok = n > host + 1 && n <= host + 6 && atoi(port + 1) > 0 && atoi(port + 1) < 65536;
+			if (!ok) { printf("? @server mac.fritz.box, @server 192.168.178.20:8766, @server off\n"); return; }
+			snprintf(s, sizeof s, "%.*s%s", (int)n, a, port ? "" : ":8766");
+		}
+		const bool tunes = app_scene() == SCENE_TUNES;
+		if (tunes) app_set_scene(SCENE_DIGITAL, true);   /* it stops the old one's */
+		copy(settings.server, sizeof settings.server, s);
+		settings_save();
+		if (tunes) app_set_scene(SCENE_TUNES, true);
+	}
+	if (settings.server[0]) printf("server %s: SID TUNES plays its tunes\n", settings.server);
+	else printf("no server: SID TUNES plays the tunes in the flash\n");
+}
+
 static void command(const char *s)
 {
+	if (!strncmp(s, "server", 6) && (!s[6] || s[6] == ' ')) { server_command(s[6] ? s + 7 : ""); return; }
 	if (!strncmp(s, "snes", 4) && (!s[4] || s[4] == ' ')) { snes_command(s[4] ? s + 5 : ""); return; }
 	if (!strncmp(s, "gameboy", 7) && (!s[7] || s[7] == ' ')) { gameboy_command(s[7] ? s + 8 : ""); return; }
 	if (!strncmp(s, "scene", 5) && (!s[5] || s[5] == ' ')) { scene_command(s[5] ? s + 6 : ""); return; }

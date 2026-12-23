@@ -2,7 +2,7 @@
  * Settings in one flash sector (4 KB, below BTstack's), with a checksum: the
  * Wi-Fi network, the time zone, the scene at start, the digital face's 12
  * hours, the burn-in drift, the screen (the round tube or a scope), the
- * web radio's station, the SID chip (or AUTO), the speaker and all sound on or off and the circle generator's
+ * web radio's station, the files' server, the SID chip (or AUTO), the speaker and all sound on or off and the circle generator's
  * calibration (@cal). Writing pauses the output for
  * about 50 ms (flash_safe_execute, see beam.c): the flash can't be read
  * while it is written.
@@ -42,6 +42,8 @@ struct settings {
 	bool speaker_off;  /* the SID board's speaker shut down (AMP_EN low); the line out plays on */
 	/* version 11 */
 	bool sound_off;    /* nothing goes to the SID at all: silent, the line out, too */
+	/* version 12 */
+	char server[48];   /* where the files come from (make serve): "host:port"; empty: from the flash */
 };
 
 extern struct settings settings;

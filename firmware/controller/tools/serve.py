@@ -146,7 +146,8 @@ def main():
         return
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=out)
     with http.server.ThreadingHTTPServer(("", a.port), handler) as server:
-        print(f"http://{address()}:{server.server_port}/ (Ctrl+C stops)", flush=True)
+        print(f"http://{address()}:{server.server_port}/ (Ctrl+C stops); on the clock, once: "
+              f"@server {address()}{'' if server.server_port == 8766 else f':{server.server_port}'}", flush=True)
         server.serve_forever()
 
 

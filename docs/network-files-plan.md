@@ -1,6 +1,6 @@
 # Plan: files and firmwares from a server
 
-Status 2026-12-24: step 1 begun: the server and the fetch into RAM work ([controller README](../firmware/controller/README.md#files-from-a-server)), no scene uses them yet. Numbers marked "guess" have to be measured.
+Status 2026-12-24: SID TUNES plays from the server ([controller README](../firmware/controller/README.md#files-from-a-server)); the comics are next. Numbers marked "guess" have to be measured.
 
 ## Goal
 
@@ -12,13 +12,13 @@ Status 2026-12-24: step 1 begun: the server and the fetch into RAM work ([contro
 
 - **Into RAM, not into the flash,** wherever a file fits. No automatic cache in the flash.
 - **HTTP for everything,** if the loader with TCP fits beside Doom; otherwise TFTP for the loader alone. The clock has a small HTTP client already (`controller/src/sound/radio.c`). A script writes an index file, because the menu needs a list.
-- **The file area in the flash stays, but smaller,** for favourites the owner puts there with `make put`; they play without the server. The menu shows them together with the server's.
-- **Clock and Kart lie in the flash side by side,** a bootloader only chooses. Doom needs nearly the whole flash, so it is loaded from the server each time, and the clock and Kart after it. The favourites have to come back then, too.
+- **No files in the flash in the end** (the owner, 2026-12-24; before, favourites were to stay): once every kind comes from the server, the file area goes, but for a slot for a large Game Boy game. Without the server the clock has its faces, its own games and the radio. Until then each kind plays from the flash as long as it isn't moved.
+- **Clock and Kart lie in the flash side by side,** a bootloader only chooses. Doom needs nearly the whole flash, so it is loaded from the server each time, and the clock and Kart after it.
 - **The CYW43 blob once, in a fixed slot** (231 KB; the SDK's `pico_use_wifi_firmware_partition`), shared by all firmwares and the loader, never overwritten.
 
 ## What goes where
 
-A mode has 116 KB of shared RAM, and about 103 KB more are free ([controller README](../firmware/controller/README.md#the-modes-shared-ram)): 219 KB for a mode with its file. Check with `make build`.
+A mode has 151 KB of shared RAM, and about 65 KB more are free ([controller README](../firmware/controller/README.md#the-modes-shared-ram)): 216 KB for a mode with its file. Check with `make build`.
 
 | File | Mode uses | Left | Place |
 | --- | --- | --- | --- |
@@ -37,7 +37,7 @@ Writing the flash makes the beam dark for about 50 ms per 4 KB, so only behind a
 
 Each is useful by itself.
 
-1. **Server and index; SID tunes and comics into RAM.** No bootloader needed. The server's address as a setting. Without the server: a short message, and the favourites.
+1. **Server and index; SID tunes and comics into RAM.** No bootloader needed. The server's address as a setting. Without the server: a short message, and it tries again. **SID TUNES: done.**
 2. **The other small files into RAM:** C64 games, Vectrex, SNES songs, Game Boy up to 128 KB. The scenes take a pointer from `store_data()` today; it has to be able to point into RAM, and a restart of a game must not need what was overwritten. Then the slot for large Game Boy games.
 3. **Bootloader, clock and Kart side by side.** The blob's slot, new link addresses, the choice in the menus, the way back.
 4. **Doom from the server.** The loader runs from RAM. It checks that the server and the whole image are there before it erases anything, checks the SHA-256 before the start, and begins again after a power cut. USB flashing stays as the rescue.
@@ -51,7 +51,7 @@ Each is useful by itself.
 | Doom | program from 0; WAD from 0xDA000, may reach to 0x3FC000 |
 | All | settings (with the Wi-Fi password) and the pad's pairing from 0x3FC000 on: every firmware leaves them alone, and so must the loader |
 
-- Clock and Kart are both linked to address 0, so at least one has to move. The file area shrinks to roughly 1.5 MB (guess), and Kart's best times need a place of their own.
+- Clock and Kart are both linked to address 0, so at least one has to move. Kart's best times need a place of their own.
 - `make flash`, `make backup` and `make restore` must not harm the loader or the blob.
 - Doom has about 2 KB of RAM left: it can only leave a note (the watchdog's scratch registers; 0 to 3 are used for crashes, 4 to 7 are the bootrom's) and restart.
 - The Kart image has the ROM in it: only on the home server, never in the repo.
@@ -67,7 +67,6 @@ Each is useful by itself.
 ## Open
 
 - What runs the server: a NAS, a Raspberry Pi or the Mac (which must not sleep then)?
-- Which files stay in the flash as favourites?
 
 ## Looked at and put aside
 
