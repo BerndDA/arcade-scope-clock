@@ -11,7 +11,8 @@
 struct sdsp_voice {
 	uint32_t t;               /* it is done up to here */
 	uint8_t state, delay;     /* attack, decay, sustain, release; samples until it starts */
-	uint8_t kon, once;        /* to be keyed on; the sample ends at `need` */
+	uint8_t kon, once;        /* to be keyed on; the sample ends at `need`, without a loop */
+	uint8_t ended;            /* 1: in its last block, where one without a loop falls silent; 2: past it (a loop: once); 3: and asked away */
 	int32_t gain;             /* 0 to 2047 */
 	uint32_t phase, need;     /* how far in the sample, 4096: one */
 };
@@ -25,4 +26,7 @@ void sdsp_reset(struct sdsp *d, const uint8_t *aram);
 /* The register written at time t; first everything is brought up to there */
 void sdsp_write(struct sdsp *d, uint32_t t, uint8_t adr, uint8_t val);
 void sdsp_run(struct sdsp *d, uint32_t t);
+/* What the chip can be asked for, up to t: ENDX, the samples that came to their end; ENVX of a voice */
+uint8_t sdsp_endx(struct sdsp *d, uint32_t t);
+uint8_t sdsp_envx(struct sdsp *d, uint32_t t, int voice);
 static inline bool sdsp_mute(const struct sdsp *d) { return d->reg[0x6C] & 0x40; }

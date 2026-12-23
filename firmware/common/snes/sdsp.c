@@ -60,6 +60,15 @@ static void start(const struct sdsp *d, struct sdsp_voice *v, uint8_t n)
 	v->once = !(d->aram[a & 0xFFFF] & 2);
 	v->need = blocks ? (4 * blocks - 3) * 0x4000 : 0;    /* three times four samples are read ahead */
 	v->phase = 0;
+	v->ended = 0;
+}
+/* In its last block, and past it */
+static inline void end(struct sdsp_voice *v, uint32_t pitch)
+{
+	if (v->ended > 1 || v->phase < v->need + pitch) return;
+	if (v->ended++) return;
+	v->need += 0xC000;      /* the block's other three times four samples */
+	if (v->once) { v->state = RELEASE; v->gain = 0; }
 }
 
 static void run(struct sdsp *d, int i, uint32_t to)
@@ -83,11 +92,11 @@ static void run(struct sdsp *d, int i, uint32_t to)
 				if (v->delay == 5) start(d, v, r[4]);
 				v->gain = 0;
 				starts = --v->delay == 0;
-			} else if (v->once && v->phase >= v->need + pitch) { v->state = RELEASE; v->gain = 0; }
+			} else end(v, pitch);
 			const uint32_t moves = v->delay || starts ? 0 : pitch;
 			if (!(v->t & 1)) {
 				if (off) v->state = RELEASE;
-				if (v->kon) { v->delay = 5; v->state = ATTACK; v->kon = 0; }
+				if (v->kon) { v->delay = 5; v->state = ATTACK; v->kon = 0; v->ended = 0; }
 			}
 			if (!v->delay) step(v, r);
 			v->phase += moves;
@@ -97,12 +106,20 @@ static void run(struct sdsp *d, int i, uint32_t to)
 		if (off && v->state != RELEASE) {
 			if (!(v->t & 1)) v->state = RELEASE;
 		}
-		if (v->once && v->phase >= v->need + pitch) { v->state = RELEASE; v->gain = 0; }
-		if (v->state == RELEASE && !v->gain) { v->t = to; return; }
+		end(v, pitch);
+		if (v->state == RELEASE && !v->gain) {  /* silent, but it runs on to its end */
+			while (v->ended < 2 && pitch) {
+				const uint32_t left = (v->need + 2 * pitch - 1 - v->phase) / pitch, n = to - v->t;
+				if (n < left) { v->phase += pitch * n; break; }
+				if (!v->ended++) v->need += 0xC000;
+			}
+			v->t = to;
+			return;
+		}
 		uint32_t next = step(v, r);
 		if (off && v->state != RELEASE) next = v->t + 1;
 		if (next - v->t > to - v->t) next = to;
-		if (v->once) {
+		if (v->ended < 2) {
 			if (pitch) {
 				const uint32_t end = (v->need - v->phase + 2 * pitch - 1) / pitch;      /* (seen a sample later) */
 				if (next - v->t > end) next = v->t + end;
@@ -115,11 +132,25 @@ static void run(struct sdsp *d, int i, uint32_t to)
 
 void sdsp_run(struct sdsp *d, uint32_t t) { for (int i = 0; i < 8; i++) run(d, i, t); }
 
+uint8_t sdsp_endx(struct sdsp *d, uint32_t t)
+{
+	uint8_t e = 0;
+	sdsp_run(d, t);
+	for (int i = 0; i < 8; i++) e |= (uint8_t)((d->v[i].ended == 2) << i);
+	return e;
+}
+uint8_t sdsp_envx(struct sdsp *d, uint32_t t, int voice) { run(d, voice, t); return (uint8_t)(d->v[voice].gain >> 4); }
+
 void sdsp_write(struct sdsp *d, uint32_t t, uint8_t adr, uint8_t val)
 {
 	const int i = adr >> 4, k = adr & 15;
 
 	if (adr > 0x7F) return;
+	if (adr == 0x7C) {      /* ENDX asked away. A loop comes to its end again and again: it stays (true after one more round) */
+		sdsp_run(d, t);
+		for (int n = 0; n < 8; n++) if (d->v[n].ended == 2 && d->v[n].once) d->v[n].ended = 3;
+		return;
+	}
 	if (adr == 0x6C || adr == 0x5C) sdsp_run(d, t);
 	else if (adr == 0x4C) {
 		sdsp_run(d, t);

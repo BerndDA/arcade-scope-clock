@@ -15,10 +15,14 @@ static struct sdsp ours;
 static uint32_t t, wrong, compared, loud, ons;
 static int32_t worst;
 static bool begun;
+static uint32_t ends, end_wrong, apart[8], longest, spells;    /* ENDX: ends seen; looks that differ, how long in a row */
+static uint8_t struck, endx;
 
 void dsp_write(Dsp *dsp, uint8_t adr, uint8_t val)
 {
 	if (begun) sdsp_write(&ours, t, adr, val);
+	if (begun && adr == 0x4C) struck |= val;
+	if (begun && adr == 0x7C) for (int i = 0; i < 8; i++) if (!ours.v[i].once) struck &= (uint8_t)~(1u << i);       /* (sdsp.c: a loop's end after that isn't exact) */
 	if (adr == 0x4C) ons += (uint32_t)__builtin_popcount(val);
 	lake_dsp_write(dsp, adr, val);
 }
@@ -28,7 +32,17 @@ void dsp_cycle(Dsp *dsp)
 	lake_dsp_cycle(dsp);
 	t++;
 	if (t % 61 && t % 160) return;          /* (not each: it is to jump, too) */
-	sdsp_run(&ours, t);
+	const uint8_t theirs = dsp->ram[0x7C], here = sdsp_endx(&ours, t);
+	for (int i = 0; i < 8; i++) {
+		if (!(struck >> i & 1)) continue;       /* (never struck: nothing to end) */
+		ends += (theirs & ~endx) >> i & 1;
+		if (!((theirs ^ here) >> i & 1)) { apart[i] = 0; continue; }
+		end_wrong++;
+		/* up to two looks: rounding. More: struck in the very sample in which the last block of the note before ended */
+		if (++apart[i] == 3) spells++;
+		if (apart[i] > longest) longest = apart[i];
+	}
+	endx = theirs;
 	for (int i = 0; i < 8; i++) {
 		const int32_t a = dsp->channel[i].gain, b = ours.v[i].gain;
 		compared++;
@@ -57,5 +71,6 @@ int main(int argc, char **argv)
 		snes_runFrame(g);
 	}
 	printf("envelopes: %u compared (%u not silent) over %u samples and %u notes: %u wrong, by at most %d\n", compared, loud, t, ons, wrong, worst);
-	return wrong > 0;
+	printf("ENDX: %u samples came to their end, %u looks differ, %u times for more than two looks (at most %u)\n", ends, end_wrong, spells, longest);
+	return wrong > 0 || spells * 500 > ends || !ends;
 }
