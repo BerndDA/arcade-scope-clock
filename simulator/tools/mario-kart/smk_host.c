@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "smk.h"
+#include "smkppu.h"
 #include "snes.h"
 
 static uint8_t rom[1 << 20], pix[512 * 480 * 4];
@@ -61,11 +62,14 @@ int main(int argc, char **argv)
 		snes_runFrame(snes);
 		static int16_t snd[2 * 534];
 		snes_setSamples(snes, snd, 534);
+		static uint8_t screen;
+		static int since;
+		if (snes->ram[0x36] != screen) { screen = snes->ram[0x36]; since = n; }
 		const struct smk_dsp *d = smk_dsp();
 		bool shot = false;
 		for (const char *s = shots; *s; s += strcspn(s, ",") + (s[strcspn(s, ",")] == ',')) shot |= atoi(s) == n;
 		if (log && (shot || n % 60 == 0)) {
-			printf("%d: mode %d%s, bright %d; dsp", n, snes->ppu->mode, snes->ppu->forcedBlank ? " blank" : "", snes->ppu->brightness);
+			printf("%d: mode %d%s, bright %d; screen %02x for %d; dsp", n, snes->ppu->mode, snes->ppu->forcedBlank ? " blank" : "", snes->ppu->brightness, snes->ram[0x36], n - since);
 			for (int k = 0; k < 64; k++) if (d->count[k] != was.count[k]) printf(" %02x:%u", k, d->count[k] - was.count[k]);
 			for (uint32_t k = was.cameras; k < d->cameras; k++) {
 				const struct smk_camera *c = &d->camera[k % SMK_CAMERAS];
@@ -96,6 +100,9 @@ int main(int argc, char **argv)
 		dump(dir, n, "ram", snes->ram, sizeof snes->ram);
 		dump(dir, n, "vram", snes->ppu->vram, sizeof snes->ppu->vram);
 		dump(dir, n, "cgram", snes->ppu->cgram, sizeof snes->ppu->cgram);
+		static struct smk_ppu ppu;
+		smk_ppu(&ppu, snes->ppu);
+		dump(dir, n, "ppu", &ppu, sizeof ppu);
 	}
 	return 0;
 }

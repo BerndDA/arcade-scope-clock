@@ -31,6 +31,9 @@ enum { SMK_ROAD, SMK_PANEL, SMK_COIN, SMK_GLYPH, SMK_WALL, SMK_MARK, SMK_PAINT, 
  * neither NULL). False: it didn't fit */
 bool smk_trace(struct smk_track *t, const uint8_t *map, const uint8_t *surface, const uint16_t *vram, const uint16_t *color);
 
+/* The surfaces guessed from the tiles' colours, for the choice of a course: the game has them only in a race */
+void smk_guess(uint8_t surface[256], const uint8_t *map, const uint16_t *vram, const uint16_t *color);
+
 /* The camera as the game gives it to its maths chip (smk.h, struct smk_camera's in) */
 struct smk_view { float ex, ey, ez, nx, ny, nz, hx, hy, vx, vy, vz, les; };
 void smk_look(struct smk_view *v, const int16_t in[7]);
@@ -49,3 +52,16 @@ void smk_status(struct smk_status *s, const struct smk_kart *karts, const uint8_
 /* status: NULL, none. wide: for a scope's 10 x 8 cm (+-1.3 x +-1.04) instead of the round screen */
 int smk_draw(const struct smk_track *t, const struct smk_view *v, const struct smk_kart *karts, int n,
              const struct smk_status *status, bool wide, struct smk_shape *out, int max);
+
+/* For the other scenes (smkmenus.c): a picture by hand, +-x, +-y large, its shapes into out; smk_end: how many.
+ * What comes first hides what comes later: a kart by itself, else by smk_hide */
+void smk_begin(struct smk_shape *out, int max, float x, float y);
+int smk_end(void);
+void smk_line(float x1, float y1, float x2, float y2, int part);
+void smk_ellipse(float cx, float cy, float rx, float ry, uint8_t mask, int part);
+void smk_strokes(const int8_t *q, float cx, float cy, float h, float flip, int part);   /* smkdrivers.h's; 0, 0 at cx, cy */
+void smk_hide(float x0, float x1, float y0, float y1);
+/* A kart with its driver standing at x, y, about 32 units large; turn: 0 from behind, a quarter (radians): to the right */
+void smk_kart_at(float x, float y, float unit, float turn, int driver, int part);
+/* The next smk_draw leaves this rectangle free: a menu comes there */
+void smk_cover(float x0, float x1, float y0, float y1);

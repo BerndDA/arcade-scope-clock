@@ -278,12 +278,17 @@ static bool things(struct smk_track *t, const uint16_t *vram)
 	return ok;
 }
 
+static void white_of(const uint16_t *color)   /* bright and check; tiles is set */
+{
+	for (int c = 0; c < 256; c++) bright[c] = c && (color[c] & 31) >= 22 && (color[c] >> 5 & 31) >= 22 && (color[c] >> 10 & 31) >= 22;
+	for (int m = 0; m < 256; m++) check[m] = chequered(m);
+}
+
 static bool paint(struct smk_track *t, const uint16_t *vram, const uint16_t *color)
 {
 	bool ok = true;
 	tiles = vram;
-	for (int c = 0; c < 256; c++) bright[c] = c && (color[c] & 31) >= 22 && (color[c] >> 5 & 31) >= 22 && (color[c] >> 10 & 31) >= 22;
-	for (int m = 0; m < 256; m++) check[m] = chequered(m);
+	white_of(color);
 	for (int y = 0; y < 8 * N; y++) for (int x = 0; x < 8 * N; x++) {
 		if (!(x & 7) && (surf[map[N * (y >> 3) + (x >> 3)]] & 0xF0) != 0x40) { x += 7; continue; }
 		if (white(x, y) && !white(x - 1, y) && !white(x - 1, y - 1) && !white(x, y - 1) && !white(x + 1, y - 1)) ok &= marking(t, x, y);
@@ -302,6 +307,56 @@ static bool paint(struct smk_track *t, const uint16_t *vram, const uint16_t *col
 		if (e > x) x = e;
 	}
 	return ok;
+}
+
+/* Mean colours, the squared distance */
+static float apart(const float a[3], const float b[3])
+{
+	float s = 0.0f;
+	for (int k = 0; k < 3; k++) s += (a[k] - b[k]) * (a[k] - b[k]);
+	return s;
+}
+
+void smk_guess(uint8_t surface[256], const uint8_t *m, const uint16_t *vram, const uint16_t *color)
+{
+	static float mean[256][3];
+	static uint16_t near[256], all[256];
+	bool any = false;
+
+	tiles = vram;
+	white_of(color);
+	memset(near, 0, sizeof near);
+	memset(all, 0, sizeof all);
+	for (int i = 0; i < 256; i++) {
+		mean[i][0] = mean[i][1] = mean[i][2] = 0.0f;
+		for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) {
+			const uint16_t c = color[pixel(i, x, y)];
+			for (int k = 0; k < 3; k++) mean[i][k] += (float)(c >> 5 * k & 31) / 64.0f;
+		}
+	}
+	for (int i = 0; i < N * N; i++) {   /* the tiles before and behind the start line */
+		if (all[m[i]] < 0xFFFF) all[m[i]]++;
+		if (!check[m[i]]) continue;
+		any = true;
+		for (int d = -6; d <= 6; d++) {
+			const int j = i + N * d;
+			if (j >= 0 && j < N * N && !check[m[j]]) near[m[j]]++;
+		}
+	}
+	/* no line to be seen (Bowser's castle): what there is most of, without the very first, the world around */
+	uint16_t *const count = any ? near : all;
+	int like[3], n = 0;
+	for (int k = any ? 0 : -1; k < 3; k++) {
+		int best = 0;
+		for (int i = 1; i < 256; i++) if (count[i] > count[best]) best = i;
+		if (!count[best]) break;
+		if (k >= 0) like[n++] = best;
+		count[best] = 0;
+	}
+	for (int i = 0; i < 256; i++) {
+		surface[i] = check[i] ? 0x40 : 0x54;
+		for (int k = 0; k < n; k++) if (apart(mean[i], mean[like[k]]) < 25.0f) surface[i] = 0x40;
+	}
 }
 
 bool smk_trace(struct smk_track *t, const uint8_t *m, const uint8_t *surface, const uint16_t *vram, const uint16_t *color)
@@ -375,6 +430,7 @@ void smk_status(struct smk_status *s, const struct smk_kart *karts, const uint8_
 {
 	int h = 0;
 	while (h < 7 && !karts[h].hero) h++;
+	if (ram[0x10C1] >= 0x85 && ram[0x10C1] < 0xC0) h = 0;   /* the player is home and off the road: the nearest is somebody else */
 	const uint8_t *p = ram + 0x1000 + 0x100 * h;   /* + 40 the place from 0, doubled; C1 the lap: 7F before the line, 80 the first */
 	const int lap = p[0xC1] - 0x7F;
 	s->place = (uint8_t)((p[0x40] >> 1 & 7) + 1);
@@ -390,9 +446,11 @@ static int n_out, max_out;
 static float SX, X_MAX, Y_LOW, Y_HIGH, Y0;   /* picture units per screen pixel, the picture's edges, the look-at's height */
 
 /* What the karts drawn so far hide: boxes on the screen */
-#define BOXES 24
+#define BOXES 40
 static struct { float x0, x1, y0, y1; } box[BOXES];
 static int n_box;
+static int n_cover;   /* of them, the menus' over the race: they stay */
+static int first_box;
 
 /* The part a..b of a line that lies in a rectangle; false: none */
 static bool within(float x1, float y1, float dx, float dy, float x0, float xe, float y0, float ye, float *a, float *b)
@@ -423,7 +481,7 @@ static void shown(float x1, float y1, float dx, float dy, float a, float b, int 
 static void line(float x1, float y1, float x2, float y2, int part)
 {
 	float a = 0.0f, b = 1.0f;
-	if (within(x1, y1, x2 - x1, y2 - y1, -X_MAX, X_MAX, Y_LOW, Y_HIGH, &a, &b)) shown(x1, y1, x2 - x1, y2 - y1, a, b, 0, part);
+	if (within(x1, y1, x2 - x1, y2 - y1, -X_MAX, X_MAX, Y_LOW, Y_HIGH, &a, &b)) shown(x1, y1, x2 - x1, y2 - y1, a, b, first_box, part);
 }
 
 static void ellipse(float cx, float cy, float rx, float ry, uint8_t mask, int part)
@@ -431,7 +489,7 @@ static void ellipse(float cx, float cy, float rx, float ry, uint8_t mask, int pa
 	if (cx - rx < -X_MAX || cx + rx > X_MAX || cy - ry < Y_LOW || cy + ry > Y_HIGH || n_out >= max_out) return;
 	for (int k = 0; k < 8; k++) {   /* its hidden eighths, by their middles */
 		const float t = ((float)k + 0.5f) * 0.78539816f, x = cx - rx * cosf(t), y = cy + ry * sinf(t);
-		for (int i = 0; i < n_box; i++)
+		for (int i = first_box; i < n_box; i++)
 			if (x > box[i].x0 && x < box[i].x1 && y > box[i].y0 && y < box[i].y1) mask &= (uint8_t)~(1u << k);
 	}
 	if (mask) out[n_out++] = (struct smk_shape){SMK_ELLIPSE, mask, (uint8_t)part, {cx, cy, rx, ry}};
@@ -603,6 +661,66 @@ static void thrown(const struct smk_view *w, const struct smk_kart *k)
 	if (k->z > 2.0f) flat(w, k->x, k->y, 0.0f, 1.5f, 0xFF, SMK_BACK);   /* in the air: where it is on the road */
 }
 
+/* ---- For the menus (smkmenus.c): shapes by hand, and the karts anywhere */
+void smk_begin(struct smk_shape *o, int max, float x, float y)
+{
+	out = o;
+	n_out = 0;
+	max_out = max;
+	X_MAX = x;
+	Y_HIGH = y;
+	Y_LOW = -y;
+	SX = 1.3f / 128.0f;                       /* the game's 256 pixels over the whole width */
+	n_box = n_cover = 0;
+}
+
+int smk_end(void) { return n_out; }
+
+void smk_line(float x1, float y1, float x2, float y2, int part) { line(x1, y1, x2, y2, part); }
+void smk_ellipse(float cx, float cy, float rx, float ry, uint8_t mask, int part) { ellipse(cx, cy, rx, ry, mask, part); }
+void smk_strokes(const int8_t *q, float cx, float cy, float h, float flip, int part) { strokes(q, cx, cy, h, flip, true, part); }
+
+void smk_hide(float x0, float x1, float y0, float y1)
+{
+	if (n_box == BOXES) return;
+	box[n_box].x0 = x0; box[n_box].x1 = x1;
+	box[n_box].y0 = y0; box[n_box++].y1 = y1;
+}
+
+void smk_cover(float x0, float x1, float y0, float y1)
+{
+	if (n_cover == n_box) smk_hide(x0, x1, y0, y1);
+	n_cover = n_box;
+}
+
+void smk_kart_at(float x, float y, float unit, float turn, int driver, int part)
+{
+	static struct smk_shape own[96];
+	struct smk_shape *const o = out;
+	const int n = n_out, max = max_out, boxes = n_box;
+	const float xm = X_MAX, yl = Y_LOW, yh = Y_HIGH;
+	/* a camera a little above, the kart in its middle */
+	struct smk_view w;
+	smk_look(&w, (const int16_t[7]){0, 0, 0, 400, 0, 0, 0x3680});
+	w.les = 400.0f * unit / SX;
+	Y0 = 0.0f;
+	out = own; n_out = 0; max_out = 96;
+	X_MAX = Y_HIGH = 9.0f; Y_LOW = -9.0f;
+	first_box = n_box;   /* the picture's boxes are elsewhere */
+	kart(&w, &(struct smk_kart){0.0f, 0.0f, 0.0f, turn, (uint8_t)driver, false});
+	const int k = n_out, b = n_box;
+	first_box = 0;
+	n_box = boxes;
+	out = o; n_out = n; max_out = max;
+	X_MAX = xm; Y_LOW = yl; Y_HIGH = yh;
+	for (int i = 0; i < k; i++) {
+		const float *v = own[i].v;
+		if (own[i].kind == SMK_LINE) line(x + v[0], y + v[1], x + v[2], y + v[3], part);
+		else ellipse(x + v[0], y + v[1], v[2], v[3], own[i].mask, part);
+	}
+	for (int i = boxes; i < b; i++) smk_hide(x + box[i].x0, x + box[i].x1, y + box[i].y0, y + box[i].y1);
+}
+
 int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct smk_kart *karts, int n,
              const struct smk_status *status, bool wide, struct smk_shape *o, int max)
 {
@@ -614,7 +732,7 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 	Y_LOW = -Y_HIGH;
 	SX = 1.3f / 128.0f;                       /* the game's 256 pixels over the whole width */
 	Y0 = wide ? -0.45f : -0.4f;
-	n_box = 0;
+	n_box = n_cover;
 	/* The karts and pipes from the nearest on: each hides what comes after it. What stands more than 14 of the
 	 * game's pixels below the player is left out: it would cover the player; in the game the picture's edge cuts it */
 	unsigned left = (1u << n) - 1;
@@ -662,7 +780,7 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 			a = b;
 		}
 	}
-	n_box = 0;
+	n_box = n_cover;
 	/* The horizon, and above it the map with the karts' places, north up */
 	const float hz = Y0 + w->les * SX * (w->nz / -w->vz);
 	line(-X_MAX, hz, X_MAX, hz, SMK_BACK);
@@ -689,5 +807,6 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 		}
 		if (status->item >= 0) strokes(smk_items[status->item], x, y, 0.0105f, 1.0f, true, SMK_FIELD);
 	}
+	n_cover = 0;
 	return n_out;
 }

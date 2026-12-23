@@ -2,6 +2,9 @@
 #   make get      the emulator (LakeSnes) and the DSP-1's emulation (bsnes), to build/snes (once)
 #   make play     the game in a window, its race in the viewer page (Chrome); MENUS=1: from the title on;
 #                 CLOCK=1 or its address: on the clock over Wi-Fi; SOUND=pcm: there the SNES' own sound instead of the SID's
+#                 SCENE=NAME: straight to a scene: title menu driver twoplayers cup start finish results standings
+#                 podium courses record giveup rankedout
+#   make menus    the scenes beside the races, each beside the game's own picture: build/snes/menus; SCOPE=1: 10 x 8 cm
 #   make stills   a race in the first track beside the game's own picture: build/snes/still; SCOPE=1: 10 x 8 cm
 #   make sound    its sound, the game's own and the SID's, as WAVs: build/snes/sound
 SNES = $(abspath ../../../build/snes)
@@ -12,9 +15,10 @@ MENUS ?=
 CLOCK ?=
 SOUND ?=
 SCOPE ?=
+SCENE ?=
 
 play:
-	$(if $(CLOCK),SMK_CLOCK=$(CLOCK)) $(if $(SOUND),SMK_SOUND=$(SOUND)) node play.js $(if $(MENUS),--menus)
+	$(if $(CLOCK),SMK_CLOCK=$(CLOCK)) $(if $(SOUND),SMK_SOUND=$(SOUND)) node play.js $(if $(SCENE),--scene=$(SCENE)) $(if $(MENUS),--menus)
 
 get:
 	mkdir -p $(SNES)/dsp1
@@ -25,7 +29,10 @@ get:
 stills:
 	node still.js $(if $(SCOPE),--scope)
 
+menus:
+	node menus.js $(if $(SCOPE),--scope)
+
 sound:
 	node sound.js
 
-.PHONY: play get stills sound
+.PHONY: play get stills menus sound
