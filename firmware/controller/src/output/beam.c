@@ -230,6 +230,15 @@ void beam_core1_job(bool (*job)(void))
 		while (__atomic_load_n(&job_busy, __ATOMIC_SEQ_CST)) tight_loop_contents();
 }
 
+static void (*volatile core1_once)(void);
+
+void beam_core1_call(void (*f)(void))
+{
+	__atomic_store_n(&core1_once, f, __ATOMIC_SEQ_CST);
+	__sev();
+	while (__atomic_load_n(&core1_once, __ATOMIC_SEQ_CST)) tight_loop_contents();
+}
+
 /* Core 1 while core 0 writes the flash: in RAM, interrupts off, no flash access */
 static void __not_in_flash_func(park)(void)
 {
@@ -329,6 +338,11 @@ static void core1_main(void)
 	start_output();
 	running = true;
 	for (;;) {
+		void (*once)(void) = __atomic_load_n(&core1_once, __ATOMIC_SEQ_CST);
+		if (once) {
+			once();
+			__atomic_store_n(&core1_once, NULL, __ATOMIC_SEQ_CST);
+		}
 		if (!run_job()) __wfe();   /* the DMA interrupt wakes it every 1 ms, beam_pause() and the job's owner with an event */
 		if (pause_req) {
 			stop_output();

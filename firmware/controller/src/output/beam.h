@@ -40,6 +40,8 @@ void beam_resume(void);
  * after an event (__sev()) or the next refill when it returns false. In RAM, no flash. NULL: none, and
  * core 1 is out of the last one when this returns */
 void beam_core1_job(bool (*job)(void));
+/* Once on core 1, between its refills; returns when it has run */
+void beam_core1_call(void (*f)(void));
 
 /* Core 0: video instead of the lists (vfill.h). From the start on until the stop the lists'
  * memory belongs to the caller (its size in *size), and beam_frame_begin() may not be called.

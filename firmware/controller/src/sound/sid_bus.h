@@ -24,6 +24,9 @@ bool sid_bus_queue(uint32_t due_us, uint8_t reg, uint8_t val);
  * its DAC mode, by a restart: for half a second what is queued only sets the
  * registers it starts with. */
 void sid_bus_flush(void);
+/* The SIDKick started anew, whatever it does: it was found silent after a power cut (2026-12-24). Half a second,
+ * as above. A real SID: the reset */
+void sid_bus_restart(void);
 /* Between tunes, without the click of a flush: drop what is queued, the
  * gates off with a short release (about 20 ms down), the volume and the
  * SIDKick's chip as they are. Writes queued 25 ms on find the voices quiet.
@@ -52,6 +55,9 @@ void sid_bus_get_stats(struct sid_bus_stats *st, bool reset);
 /* The alarm's interrupt, which sends the writes, on the calling core (on) or off there. VECTREX moves it to
  * core 1 while it plays: a digi's 22,050 writes a second cost core 0, which runs the 6809, 3 ms a frame */
 void sid_bus_irq_here(bool on);
+/* The same as a whole, from core 0: to core 1 (there it goes before the beam's refill) or back. For samples; not
+ * during VECTREX, which has its own way */
+void sid_bus_core1(bool on);
 
 /* The SID board's speaker: AMP_EN (bit 14 of the 595s) shuts its PAM8302 down; the line out
  * plays on. Off at once; on again with the next write (after the start-up's 10 ms, and with a

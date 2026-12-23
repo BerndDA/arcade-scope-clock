@@ -186,6 +186,7 @@ static void restart(void)
 #ifndef SID_BUS_PARALLEL
 	ctl &= (uint16_t)~CTL_AMP_EN;          /* the speaker off, against the pop */
 #endif
+	write_reg(SID_BUS_CMD | 0x1F, 0xFC);   /* it obeys $F9 only in the DAC mode */
 	write_reg(SID_BUS_CMD | 0x1F, 0xF9);
 	in_dac = image_dac = false;
 	memset(image, 0, sizeof image);
@@ -272,6 +273,28 @@ static void __not_in_flash_func(on_alarm)(uint alarm_num)
 
 void sid_bus_irq_here(bool on) { irq_set_enabled(hardware_alarm_get_irq_num((uint)alarm), on); }
 
+void beam_core1_call(void (*f)(void));   /* beam.h, whose pins have the names of ours */
+
+/* On core 1: before the beam's refill, which takes up to 66 us of its 1 ms: samples can't wait that long */
+static void core1_take(void)
+{
+	irq_set_priority(hardware_alarm_get_irq_num((uint)alarm), PICO_HIGHEST_IRQ_PRIORITY);
+	sid_bus_irq_here(true);
+}
+static void core1_drop(void)
+{
+	sid_bus_irq_here(false);
+	irq_set_priority(hardware_alarm_get_irq_num((uint)alarm), PICO_DEFAULT_IRQ_PRIORITY);
+}
+
+/* (an alarm in between stays pending for the core that takes over) */
+void sid_bus_core1(bool on)
+{
+	if (on) sid_bus_irq_here(false);
+	beam_core1_call(on ? core1_take : core1_drop);
+	if (!on) sid_bus_irq_here(true);
+}
+
 /* Locked for a moment: the alarm may run on this core or the other */
 bool __not_in_flash_func(sid_bus_queue)(uint32_t due_us, uint8_t reg, uint8_t val)
 {
@@ -336,6 +359,21 @@ void sid_bus_flush(void)
 	shift_out(ctl);
 #endif
 	unlock(irq);
+}
+
+void sid_bus_restart(void)
+{
+#ifdef SID_KICK
+	uint32_t irq = lock();
+	if (kick == UP) {
+		hardware_alarm_cancel((uint)alarm);
+		q_head = q_tail;
+		restart();
+	}
+	unlock(irq);
+#else
+	sid_bus_flush();
+#endif
 }
 
 void sid_bus_fade(void)
@@ -476,8 +514,8 @@ void sid_bus_init(void)
 	alarm = hardware_alarm_claim_unused(true);
 	hardware_alarm_set_callback((uint)alarm, on_alarm);
 #ifdef SID_KICK
-	/* It has its own supply: it may still be in the DAC mode from before the clock's restart, or
-	 * starting right now. In the SID mode it ignores the command */
+	/* It has its own supply: it may still be in the DAC mode from before the clock's restart, or hang.
+	 * If it is starting right now itself, it doesn't hear this */
 	uint32_t irq = lock();
 	restart();
 	unlock(irq);
