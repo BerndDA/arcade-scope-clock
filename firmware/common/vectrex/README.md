@@ -32,13 +32,14 @@ The AY's quiet ticks are batched too, with exact float sums, so the sound stays 
 
 ## The AY on a SID
 
-On the clock the samples were a problem: 22,050 writes a second to the SID board, and a gap whenever the emulator fell behind, which it does in busy scenes ([#16](https://github.com/BerndDA/arcade-scope-clock/issues/16)). So the controller plays the AY's registers on the SID instead. The Vectrex sets them about once a frame (Mine Storm: about 10 writes a second on the SID). Nothing can run dry: when the emulator is slow, the music is slow with it. The SID writes go out 30 ms behind the emulator, timed by their cycle.
+On the clock the samples were a problem: 22,050 writes a second to the SID board, and a gap whenever the emulator fell behind, which it does in busy scenes ([#16](https://github.com/BerndDA/arcade-scope-clock/issues/16)). So the controller plays the AY's registers on the SID instead. The Vectrex sets them about once a frame (Mine Storm: about 20 writes a second on the SID; Hyperchase, whose engine is switched by its tones, about 200). Nothing can run dry: when the emulator is slow, the music is slow with it. The SID writes go out 30 ms behind the emulator, timed by their cycle.
 
 It sounds similar, not the same, as the AY and the SID differ:
 
-- **Tone and noise.** A tone is a pulse wave at 50 %, at its pitch; above the SID's 3.9 kHz it drops an octave. Noise is the SID's noise at the AY's noise rate. A channel with both plays the noise.
+- **Tone and noise.** A tone is a pulse wave at 50 %, at its pitch; above the SID's 3.9 kHz it drops an octave. Noise is the SID's noise at the AY's noise rate.
+- **Both in a channel.** There the AY's tone switches the noise on and off. Up to 400 Hz (Hyperchase's engine: two channels at 24 to 60 Hz) the voice does the same: its wave changes between noise and a pulse that stays low, so the engine's hum is there. A faster tone (some of Mine Storm's effects) goes to the voice of a silent channel, and the noise gets a little quieter; with no silent channel only the noise would be heard, which didn't happen in two minutes of any of the four games tried.
 - **Volume.** The SID has one volume for all, so a channel's volume becomes the voice's sustain level. The AY's 16 levels are logarithmic and the SID's linear, so a table maps them to the same loudness. A level goes down at once (decay 6 ms); up only with a new attack (2 ms to full, then down to it), which is where notes start anyway.
-- **The AY's envelope.** One fall or rise becomes the SID's decay or attack at the nearest rate. A repeating one restarts the SID's envelope every period. One at the pitch of a note, with no tone or noise on (a "buzzer"), becomes the SID's sawtooth or triangle at that pitch. Mine Storm doesn't use the envelope, so this part is untested so far ([#15](https://github.com/BerndDA/arcade-scope-clock/issues/15)).
+- **The AY's envelope.** One fall or rise becomes the SID's decay or attack at the nearest rate. A repeating one restarts the SID's envelope every period. One at the pitch of a note, with no tone or noise on (a "buzzer"), becomes the SID's sawtooth or triangle at that pitch. Mine Storm, Rip Off and the others use only the single fall; on the simulator's SID it keeps within 5 dB of the AY's. The repeating ones are untested so far ([#15](https://github.com/BerndDA/arcade-scope-clock/issues/15)).
 - **Samples.** A game that plays samples through the DAC can't go on the SID. The controller notices (more than 40 changes of the DAC on the sound line in a frame) and from then on plays the samples as a digi, as before.
 
 ## The test on the Mac
@@ -48,6 +49,7 @@ The ROMs aren't in the repo. `server/vectrex/bios.bin` (8 KB) is where the test 
 ```sh
 make check [SECONDS=60] [CART=game.bin]   # with the sanitizers: what it draws, the sound, unknown opcodes
 make bench [SECONDS=60] [CART=game.bin]   # the same at -O2: the time a frame takes
+make sound [SECONDS=60] [CART=game.bin]   # WAVs in build-host: the AY, the SID, and both in turn (sound-ab.wav)
 make check SVG=dir                        # pictures of some frames
 make bench DIGEST=file / REF=file         # a hash of every frame (lines, sound, PC) / compared with one: the first frame that differs
 make bench LINES=file / LREF=file [TOL=8] # every line written out / compared: sound and PC exactly, lines within TOL

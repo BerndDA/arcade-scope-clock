@@ -117,6 +117,8 @@ int main(int argc, char **argv)
 		sidf = fopen(so, "w");
 		ay2sid_init(&sid, 985248u, sid_emit, NULL, vx_cycle());
 	}
+	const char *ro = getenv("RAWOUT");   /* RAWOUT=file: the AY's own sound, 16 bits at 22050 Hz */
+	FILE *raw = ro && *ro ? fopen(ro, "wb") : NULL;
 	pthread_t th;
 	if (async) pthread_create(&th, NULL, analog_thread, NULL);
 
@@ -180,6 +182,7 @@ int main(int argc, char **argv)
 		}
 		int n = vx_audio(snd, 4096);
 		uint64_t h = fnv(0xcbf29ce484222325ull, snd, (size_t)n * sizeof snd[0]);
+		if (raw) for (int i = 0; i < n; i++) { int16_t v = (int16_t)(snd[i] * 32767.0f); fwrite(&v, 2, 1, raw); }
 		for (int i = 0; i < n; i++) level += (double)(snd[i] * snd[i]);
 		nsnd += n;
 		int nl;
@@ -247,6 +250,7 @@ int main(int argc, char **argv)
 	printf("lines a frame: %.1f on average, %ld at most (%.1f of them raster text, %.1f dots), %ld dropped; %lu unknown opcodes; PC %04X\n",
 	       (double)lines_sum / (double)frames, lines_max, (double)text / (double)frames, (double)dots / (double)frames, dropped, st.bad_ops, vx_pc());
 	printf("sound: %ld samples (%.0f a second), rms %.3f\n", nsnd, (double)nsnd / seconds, nsnd ? sqrt(level / (double)nsnd) : 0.0);
+	if (raw) fclose(raw);
 	if (sidf) {
 		fclose(sidf);
 		printf("SID: %lu writes (%.0f a second); the DAC on the sound line changed %.1f times a frame, at most %lu\n", (unsigned long)sid.writes,

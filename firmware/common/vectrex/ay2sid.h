@@ -4,7 +4,10 @@
  *
  * Similar, not the same: the AY's three channels on the SID's three voices.
  *  - a tone: a pulse wave, 50 %, at its pitch (above the SID's 3.9 kHz an octave down); noise: the SID's noise
- *    at the AY's noise rate; a channel with both: the noise.
+ *    at the AY's noise rate.
+ *  - both in a channel: there the tone switches the noise on and off. Up to 400 Hz (engines) the voice does the
+ *    same: its wave changes between noise and a pulse that stays low. A faster tone goes to a voice whose channel is
+ *    silent, or else isn't heard.
  *  - a channel's volume (4 bits, logarithmic): the envelope's sustain level (linear, the same loudness). Down
  *    it goes at once (decay 6 ms); up only with a new attack (2 ms to full, then 6 ms down to it).
  *  - the AY's envelope: one fall or rise as the SID's decay or attack at the nearest rate; a repeating one
@@ -28,6 +31,10 @@ struct ay2sid_voice {
 	uint8_t level;             /* the sustain level sent, 0..15 */
 	bool gate;
 	uint32_t next, period;     /* a slow repeating envelope: the next restart, its period (cycles) */
+	uint32_t turn, half;       /* noise switched by a tone: the next change, half the tone's period; 0: not */
+	bool low;                  /* it is off */
+	uint16_t tone;             /* noise with a tone too fast for that: its pitch (the SID's), for another voice */
+	uint8_t helps;             /* this voice plays such a tone, for channel helps - 1 */
 };
 
 struct ay2sid {
