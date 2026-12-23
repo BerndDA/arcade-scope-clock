@@ -33,9 +33,11 @@ cable: R23. No +12 V, no +5 V, no side 1: U6's output goes high, beam off. V5K g
 
 Brightness: as on the 74a board; R84 620k takes the dimmest level to -42 V, the tube's highest cut-off. DAC 0 V: g1 -6 V, 4.5 V: -41 V.
 
-Deflection: gain 2 x 50k / (REE + ~55 ohm): X 80 (1.2k), Y 64 (1.5k). +-2.5 V in gives +-200 V and +-161 V between the plates: 80 mm from
+Deflection: gain 2 x 49.8k / (REE + ~55 ohm): X 80 (1.2k), Y 64 (1.5k). +-2.5 V in gives +-200 V and +-161 V between the plates: 80 mm from
 the centre on the least sensitive tube, ~92 mm on a middling one. The firmware shrinks the picture. The followers sit on 0.95 mA
-current sinks (Q24-Q27) in place of 480k: these plates swing 3 x as far. RV4, RV5: centring, +-0.37 V at the second base, +-11 mm.
+current sinks (Q24-Q27) in place of 480k: these plates swing 3 x as far. Each load is two strings of 4 x
+24.9k, 1206: a plate held low puts up to ~230 V and 1.1 W on it (254 V, 1.3 W with the pair overdriven and HT at 264 V), 64 V and
+0.16 W per resistor at most, of 200 V and 0.25 W. The 74a board's 2 x 100k would see the whole voltage and ~0.5 W each. RV4, RV5: centring, +-0.37 V at the second base, +-11 mm.
 
 Tube wiring (B12-37 base): 1 h, 2 k, 3 g1, 5 g3, 7 DJ3, 8 DJ4, 9 ultor, 10 DJ2, 11 DJ1, 14 h; 4 and 12 stay free. DJ1 positive moves
 the spot toward pin 5, DJ3 toward pin 2. X = DJ1/DJ2, Y = DJ3/DJ4; swap a pair's wires to mirror that axis.
@@ -86,6 +88,7 @@ GROUPS = [
     ("Cathode filter, grid rail, focus", 48, 38, 120, 58),
     ("Cathode side (isolated, at -1375 V): heater with slow start, +5 V, blanking and grid driver", 48, 60, 120, 112),
     ("Deflection amplifiers (long-tailed pairs, emitter followers on current sinks), centring", 122, 6, 186, 112),
+    ("Plate loads: per plate two strings of 4 x 24.9k", 188, 6, 228, 112),
     ("Brightness over I2C: isolator, DAC and current source at the cathode (-1375 V)", 48, 116, 120, 160),
     ("HV ladder: seven stages of 252 V hung from the ultor; N6 -> cathode, N7 -> grid rail", 122, 116, 228, 160),
 ]
@@ -326,6 +329,7 @@ R("R36", "1k", 136, 16, "VBIAS", "GND")
 C("C29", "1uF 50V", 140, 16, "VBIAS")
 
 _r = [37]
+_load = iter(range(124, 148))         # the loads' other resistors: R124-R147
 
 
 def nr():
@@ -355,9 +359,12 @@ def deflection(ax, u, qa, y, ree, fol, cen):
     part(s2, "Transistor_BJT:MMBT3904", "MMBT3904", FP_SOT23, 154, y + 26, {"1": "VBIAS", "2": f"{ax}_SE2", "3": f"{ax}_E2"})
     R(nr(), "1k", 146, y + 32, f"{ax}_SE1", "GND")
     R(nr(), "1k", 156, y + 32, f"{ax}_SE2", "GND")
-    for side in (1, 2):                                       # 2 x 100k in parallel = 50k
+    for side in (1, 2):                                       # load: two strings of 4 x 24.9k = 49.8k
+        yl = y - 8 + 22 * (side - 1)
         for k in range(2):
-            R(nr(), "100k", 156 + 4 * k, y + 1 + 10 * (side - 1), "HT", f"{ax}_C{side}", fp=FP_R1206)
+            nodes = ["HT"] + [f"{ax}_L{side}{'AB'[k]}{i}" for i in (1, 2, 3)] + [f"{ax}_C{side}"]
+            for i in range(4):
+                R(nr() if i == 0 else f"R{next(_load)}", "24.9k", 194 + 9 * i, yl + 9 * k, nodes[i], nodes[i + 1], fp=FP_R1206)
         R(nr(), "1k", 160, y + 6 + 10 * (side - 1), f"{ax}_F{side}", f"PLATE_{ax}{side}", fp=FP_R1206)
     qf, qs, rf = fol
     for side in (1, 2):                                       # follower on a 0.95 mA sink
@@ -422,6 +429,7 @@ JLC = {
     ('20k', FP_R0603): ('C4184', '0603WAF2002T5E'),
     ('22R', FP_R0603): ('C23345', '0603WAF220JT5E'),
     ('1M', FP_R1206): ('C17927', '1206W4F1004T5E'),
+    ('24.9k', FP_R1206): ('C18000', '1206W4F2492T5E'),
     ('100k', FP_R1206): ('C17900', '1206W4F1003T5E'),
     ('4.7k', FP_R1206): ('C17936', '1206W4F4701T5E'),
     ('1k', FP_R1206): ('C4410', '1206W4F1001T5E'),

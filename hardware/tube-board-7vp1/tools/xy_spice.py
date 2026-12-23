@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MODELS = os.path.join(HERE, "..", "..", "tube-board-74a-old", "tools", "spice", "models.lib")
 ap = argparse.ArgumentParser()
 ap.add_argument("--wire", type=float, default=4.0, help="each socket wire, pF")
-ap.add_argument("--pcb", type=float, default=2.0, help="each collector node on the board, pF")
+ap.add_argument("--pcb", type=float, default=4.0, help="each collector node on the board, pF")
 ap.add_argument("--set", nargs="*", default=[], help="override, e.g. RL=25k RS=510 (load and sink resistor)")
 ap.add_argument("--jumps", type=float, nargs="*", default=[0.1, 0.5, 1.0, 2.0, 2.75], help="jumps at J6, V")
 ap.add_argument("--ref", type=float, default=1.0, help="the reference amplifier's bandwidth, MHz (the HM 412's XY, assumed)")
@@ -36,7 +36,7 @@ F = 31250.0
 SLEW = 1.1            # V/us at J6
 VPI = {"typ": (54.0, 44.25), "stiff": (62.0, 51.0)}[A.tube]          # V per inch at 1500 V (7VP1 sheet)
 MM_PER_V = {"X": 25.4 / VPI[0], "Y": 25.4 / VPI[1]}
-P = dict(RL="50k", RS="1k", REE_X="1.2k", REE_Y="1.5k", HT="252")
+P = dict(RL="49.8k", RS="1k", REE_X="1.2k", REE_Y="1.5k", HT="252")
 for kv in A.set:
     k, v = kv.split("=")
     P[k] = v
@@ -172,6 +172,14 @@ print(f"Collectors at rest: X {sum(xc[i] for i in sel) / len(sel):.0f} V, Y {sum
       f"PZTA42 emitter current {min(min(ix1[i], ix2[i]) for i in sel) * 1e3:.2f}-"
       f"{max(max(ix1[i], ix2[i]) for i in sel) * 1e3:.2f} mA (X), "
       f"{min(min(iy1[i], iy2[i]) for i in sel) * 1e3:.2f}-{max(max(iy1[i], iy2[i]) for i in sel) * 1e3:.2f} mA (Y)")
+print()
+HTV = float(P["HT"])
+RLV = float(P["RL"].rstrip("k")) * 1e3
+for ax, vc in (("X", xc), ("Y", yc)):
+    lo = min(vc[i] for i in sel)
+    mean = sum((HTV - vc[i]) ** 2 for i in sel) / len(sel) / RLV
+    print(f"  {ax} load ({P['RL']}, two strings of four): at most {HTV - lo:.0f} V = {(HTV - lo) / 4:.0f} V per resistor; spot held there "
+          f"{(HTV - lo) ** 2 / RLV:.2f} W = {(HTV - lo) ** 2 / RLV / 8 * 1e3:.0f} mW each; circle {mean:.2f} W = {mean / 8 * 1e3:.0f} mW each")
 print()
 print(f"The largest circle ({AMP} V at J6, 31.25 kHz):")
 res = {}

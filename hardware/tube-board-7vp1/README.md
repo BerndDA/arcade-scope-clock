@@ -31,6 +31,7 @@ From [RCA's data sheet](https://frank.pocnet.net/sheets/049/7/7VP1.pdf) (1952), 
 | Boost | R6–R8 3 × 1.8 Ω (limit 1.7 A) | More load: 4.5 W in place of 3.7 W |
 | Ultor | A divider with RV3, 76–176 V | Astigmatism. The beam current returns through the ladder, so the divider carries almost none of it, and the accelerating voltage stays the same when RV3 turns |
 | Deflection | Gains 80 (X) and 64 (Y); followers on 0.95 mA current sinks (Q24–Q27) instead of 480k | Three times the swing. With a resistor, a plate that is already low falls too slowly |
+| Plate loads | Two strings of four 24.9 kΩ (1206) per plate, 49.8 kΩ, instead of 2 × 100 kΩ | A plate held low puts up to ~236 V and 1.1 W on its load. That is 59 V and 0.14 W per resistor, of 200 V and 0.25 W; the two 100 kΩ would each see all of the voltage and ~0.55 W |
 | Focus | Trimmer between stages 3 and 5 | 400–600 V above the cathode, from a source of ~0.5 MΩ: g3's own current moves it by ~7 V at most |
 | Heater | RECOM REC6-1212SRW/R10/A (6 W), and a slow start (Q23) | Twice the current, three times the voltage across the isolation. Cold, the heater would ask for ~27 W |
 | Blanking | ISO7710 isolator in place of the 6N137, behind a gate (U11) that also wants the +12 V | The 6N137 isn't rated for this voltage. If the +12 V fails, the deflection stops: the beam goes dark instead of burning a spot |
@@ -71,7 +72,9 @@ All of these are models. The scripts are in [tools/](tools/), and each says what
 - L1 peaks at 1.7 A, 1.9 A with the tolerances the bad way. The Würth coil takes 2.7 A; the 74a board's Fastron alternative (1.45 A) doesn't fit here.
 - Start-up: HT up in ~50 ms, the ultor in about a second. Until then the cathode sits near −1480 V. With every tolerance the bad way, ngspice stops at ~65 ms with HT at 235 V, so that start-up isn't shown to the end. In the load-step run the same corner holds 252 V.
 
-**Deflection** (`xy_spice.py`). The largest circle reaches 90 mm from the centre on a middling tube. With the least sensitive tube, the spot 10 mm off and HT at 240 V it still reaches 80 mm (the screen needs 76). Distortion 0.4 % at most, 0.2 % typical; lag 2.1° on both axes. Jumps up to 37 mm settle within 1.5 µs, before the beam comes on; a 75 mm jump needs 2.4 µs, about the same as assumed for the HM 412 (2.45 µs).
+**Deflection** (`xy_spice.py`). The largest circle reaches 90 mm from the centre on a middling tube. With the least sensitive tube, the spot 10 mm off and HT at 240 V it still reaches 80 mm (the screen needs 76). Distortion 0.4 % at most, 0.2 % typical; lag 3.2–3.3° on both axes, 0.1° apart. A 37 mm jump is within 0.12 mm when the beam comes on after 2 µs; a 75 mm jump needs 3 µs (the HM 412, assumed: 2.45 µs).
+
+This takes 4 pF of board capacitance at each collector, a guess for the eight load resistors and their tracks. With 2 pF the same jumps take 1.5 and 2.4 µs, so on the PCB the collector nodes have to stay small: the strings' HT ends may spread out, their collector ends not.
 
 **Grid driver** (`blank_spice.py`). The beam comes on 0.15–0.2 µs late and goes off within 0.04 µs, at every brightness.
 
