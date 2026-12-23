@@ -35,7 +35,7 @@ From [RCA's data sheet](https://frank.pocnet.net/sheets/049/7/7VP1.pdf) (1952), 
 | Plate loads | Two strings of four 24.9 kΩ (1206) per plate, 49.8 kΩ, instead of 2 × 100 kΩ | A plate held low puts up to ~236 V and 1.1 W on its load. That is 59 V and 0.14 W per resistor, of 200 V and 0.25 W; the two 100 kΩ would each see all of the voltage and ~0.55 W |
 | Focus | Trimmer between stages 3 and 5 | 400–600 V above the cathode, from a source of ~0.5 MΩ: g3's own current moves it by ~7 V at most |
 | Heater | Murata MGJ6D121510SC (6 W), its outputs in series for 25 V; an AP63200 buck; a slow start (Q23) | Twice the current, three times the voltage across the isolation. Cold, the heater would ask for ~29 W |
-| Blanking | ISO7710 isolator in place of the 6N137, behind a gate (U11, U13) that lights the beam only while +12 V and HT are good | The 6N137 isn't rated for this voltage. Without +12 V or HT the deflection stops, but the ladder keeps more than 1 kV on the tube for ~0.3 s: a still spot. See "Fail-dark" |
+| Blanking | ISO7710 isolator in place of the 6N137, behind an inverter (U11) | The 6N137 isn't rated for this voltage. The ISO7710's output goes high (dark) when its input side has no power, so the signal is inverted |
 | Brightness | R84 620k | The dimmest level reaches this tube's cut-off |
 | Tube wiring | J3 (4-pin JST VH) g1, k, h, h; J4 (JST XH) plates and ultor; J6, a soldered HV wire, g3 | g3 is up to 630 V above its neighbours, too much for the VH |
 
@@ -83,24 +83,7 @@ This takes 4 pF of board capacitance at each collector, a guess for the eight lo
 
 **Switch-off and hot restart** (`hv_sim.py`). The dark grid stays at least 2.6 times past the highest cut-off, with RV3's wiper open too. Everything is below 60 V about 2.5 s after switch-off, 7 s with RV3 open. Without the bleeders the ladder still holds more than 60 V after 20 s.
 
-**Fail-dark** (`faildark_sim.py`). BLANK stays high the whole time, as it does when the fault is on this board and the circle generator notices nothing:
-
-| Fault | Beam dark after | Deflection gone after |
-| --- | --- | --- |
-| 15 V gone (power switch) | 0.28 ms | 0.9 ms |
-| +12 V regulator dead | 0.38 ms | 1.2 ms |
-| +5 V shorted | 1 µs | stays |
-| Boost dead | 12 ms, HT at 205 V | 40 ms |
-| HT shorted (100 Ω) | 0.12 ms | 0.44 ms |
-| Heater supply (PS1) dead | 12 ms | stays |
-| V5K shorted | 8 µs | stays |
-| BLANK's cable pulled | < 1 µs | stays |
-
-With the gate's tolerances the bad way it trips up to 25 % later, still well before the deflection goes. A gate on +12 V alone (`--zener`, this board's first version) stays lit with the boost dead or HT shorted.
-
-At power-on with the heater still hot, the beam stays off until HT is good. Only in the first ~2 ms, while the grid rail comes up, g1 is above cut-off; the tube has less than ~300 V then.
-
-Not covered, as on the DG7-74A board: a shorted Q3 or Q17, or the loss of the grid rail. The beam then can't be blanked, but it is still deflected. A picture that stands still is the circle generator's spot killer's job.
+**Not protected for now: a still spot when a supply fails.** Without +12 V or HT the deflection stops, but the ladder keeps more than 1 kV on the tube for ~0.3 s. The beam goes dark by itself only if BLANK goes low, or when +5 V or the cathode side's supply is gone. An earlier version had a gate for this; it is out again, in favour of a simpler way to be found: [OPEN.md](OPEN.md).
 
 ## Isolation
 
