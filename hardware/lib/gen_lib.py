@@ -50,6 +50,31 @@ SYMBOLS = [
         right=[("6", "+VO", "power_out"), None, ("4", "0V", "power_out")],
     ),
     dict(
+        name="ISO_DCDC_REC6_A",
+        ref="PS",
+        footprint="ScopeClock:Converter_DCDC_RECOM_REC6-R_A",
+        datasheet="https://recom-power.com/pdf/Econoline/REC6-RW_R.pdf",
+        description="Isolated 6 W DC-DC module, DIP24 32 x 20.3 mm (RECOM REC6-xxxxSRW/R8 or /R10, \"A\" pinning): "
+                    "8 or 10 kVDC isolation (1 s), 5 kVAC (1 min, R10), 14.2 mm between the pins",
+        width=10,
+        left=[("22", "+VIN", "power_in"), ("23", "+VIN", "passive"), ("2", "-VIN", "power_in")],
+        right=[("14", "+VO", "power_out"), ("11", "NC", "no_connect"), ("16", "-VO", "power_out")],
+    ),
+    dict(
+        name="ISO7710DW",
+        ref="U",
+        footprint="Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm",
+        datasheet="https://www.ti.com/lit/ds/symlink/iso7710.pdf",
+        description="Digital isolator, 1 channel, SOIC-16 wide (TI ISO7710DWR): VIOWM 1500 V rms / 2121 V DC, 8 mm "
+                    "creepage. The output is high when side 1 has no power or IN is open. NC pins: tie them to "
+                    "their side's ground (keeps HV rules simple)",
+        width=12,
+        left=[("3", "VCC1", "power_in"), None, ("4", "IN", "input"), None, ("2", "NC", "passive"), ("5", "NC", "passive"),
+              ("6", "NC", "passive"), ("8", "NC", "passive"), None, ("1", "GND1", "power_in"), ("7", "GND1", "passive")],
+        right=[("14", "VCC2", "power_in"), None, ("13", "OUT", "output"), None, ("10", "NC", "passive"), ("11", "NC", "passive"),
+               ("12", "NC", "passive"), ("15", "NC", "passive"), None, ("16", "GND2", "power_in"), ("9", "GND2", "passive")],
+    ),
+    dict(
         name="ISO1640DW",
         ref="U",
         footprint="Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm",
