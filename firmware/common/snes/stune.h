@@ -26,7 +26,7 @@ struct stune {
 /* ram: 64 KB and a byte. False: not such a file. The chip's registers are then in chip.reg, with the voices to be
  * started in $4C (slink_all takes them, or stune_registers tells them) */
 bool stune_load(struct stune *s, const uint8_t *file, size_t size, uint8_t *ram);
-/* The same in pieces, the RAM already there (salbum.c): the file's first 256 bytes, the chip's 128 registers, the 64
+/* The same in pieces, the RAM already there (the clock fetches the file to where it plays): the file's first 256 bytes, the chip's 128 registers, the 64
  * bytes of RAM under the boot ROM (NULL: none) */
 bool stune_is(const uint8_t *file, size_t size);
 void stune_begin(struct stune *s, const uint8_t *head, const uint8_t *dsp, const uint8_t *under, uint8_t *ram);

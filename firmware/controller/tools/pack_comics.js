@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // make comics: the xkcd comics in a list, converted (simulator/tools/comic.js: the text apart from the
 // picture with macOS's text recognition, in the clock's font, as pages of at most 625 orbits) and
-// packed into one block for the flash, in the format firmware/common/scope/comic.c reads.
+// packed into one file, in the format firmware/common/scope/comic.c reads (make serve takes it apart again).
 //
-//   node tools/pack_comics.js <list> <out.bin> <max bytes>
+//   node tools/pack_comics.js <list> <out.bin> [<max bytes>]
 //
 // The list: one comic a line, its number and options for comic.js (--panels whole, --budget 600, ...);
 // a strip of framed panels comes panel by panel, each without its border;

@@ -1,6 +1,6 @@
 # Plan: files and firmwares from a server
 
-Status 2026-12-24: steps 1 and 2 are done: SID TUNES, COMICS and SNES TUNES come from the server, and the scene and the station are kept there ([controller README](../firmware/controller/README.md#files-from-a-server)). Numbers marked "guess" have to be measured.
+Status 2026-12-24: steps 1 to 3 are done: tunes, comics, songs and games come from the server, the file system in the flash is gone, and the scene and the station are kept there ([controller README](../firmware/controller/README.md#files-from-a-server)). Numbers marked "guess" have to be measured.
 
 ## Goal
 
@@ -12,20 +12,20 @@ Status 2026-12-24: steps 1 and 2 are done: SID TUNES, COMICS and SNES TUNES come
 
 - **Into RAM, not into the flash,** wherever a file fits. No automatic cache in the flash.
 - **HTTP for everything,** if the loader with TCP fits beside Doom; otherwise TFTP for the loader alone. The clock has a small HTTP client already (`controller/src/sound/radio.c`). A script writes an index file, because the menu needs a list.
-- **In the end the flash holds only the programs and the settings the clock needs to run and that rarely change** (the owner, 2026-12-24): Wi-Fi, time zone, server, calibration, screen, SID chip and speaker, 12 hours, drift, the pad's pairing. No files, no favourites; once every kind comes from the server, the file area goes. Without the server the clock has its faces, its own games and the radio. Until then each kind plays from the flash as long as it isn't moved.
+- **In the end the flash holds only the programs and the settings the clock needs to run and that rarely change** (the owner, 2026-12-24): Wi-Fi, time zone, server, calibration, screen, SID chip and speaker, 12 hours, drift, the pad's pairing. No files, no favourites. Without the server the clock has its faces, its own games and the radio. **Done.**
 - **What changes often is kept on the server** (the owner's idea, 2026-12-24): `PUT /state/<name>`, up to 4 KB. If it is lost, it doesn't matter. The scene and the radio's station: done.
 - **Clock and Kart lie in the flash side by side,** a bootloader only chooses. Doom needs nearly the whole flash, so it is loaded from the server each time, and the clock and Kart after it.
 - **The CYW43 blob once, in a fixed slot** (231 KB; the SDK's `pico_use_wifi_firmware_partition`), shared by all firmwares and the loader, never overwritten.
 
 ## What goes where
 
-A mode has 151 KB of shared RAM, and about 65 KB more are free ([controller README](../firmware/controller/README.md#the-modes-shared-ram)): 216 KB for a mode with its file. Check with `make build`.
+As planned; how it came out, and what each takes, is in the [controller README](../firmware/controller/README.md#the-modes-shared-ram): a mode has 179 KB with its file, 34 KB more are free.
 
 | File | Mode uses | Left | Place |
 | --- | --- | --- | --- |
 | Comics, 1 to 4 KB each (sent one by one, not as today's pack) | little | plenty | RAM |
 | SID tunes, up to about 64 KB | the C64 emulator | enough | RAM, the next one ahead |
-| C64 games: a state with 64 KB; FROGGER 83 KB with the ROMs | up to 114 KB | 105 KB | RAM, the state straight into the emulator |
+| C64 games: a state with 64 KB; FROGGER 83 KB with the ROMs | up to 114 KB | 105 KB | RAM, behind the game's own part: every new game starts from it |
 | Vectrex, usually up to 32 KB | 83 KB | 136 KB | RAM |
 | SNES songs, about 66 KB as one `.spc` (an album is too large) | 116 KB | 103 KB | RAM |
 | Game Boy up to 128 KB | 75 KB | 144 KB | RAM |
@@ -40,7 +40,7 @@ Each is useful by itself.
 
 1. **Server and index; SID tunes and comics into RAM.** No bootloader needed. The server's address as a setting. Without the server: a short message, and it tries again. **Done.**
 2. **SNES TUNES, and what changes often.** Each song by itself, fetched straight into the sound RAM. **Done.**
-3. **The other small files into RAM:** C64 games, Vectrex, Game Boy up to 128 KB. The scenes take a pointer from `store_data()` today; it has to be able to point into RAM, and a restart of a game must not need what was overwritten. Large Game Boy games: see Open. **At its end the flash's file system goes completely** (the owner, 2026-12-24): `common/store`, `src/system/files.c`, `@files`, `@upload`, `store.py`'s USB part with `make ls`, `put`, `rm` and the makes that load files, SID TUNES', COMICS' and SNES TUNES' ways from the flash with the albums (`salbum.c`).
+3. **The games into RAM:** the C64's, Vectrex, Game Boy up to 128 KB. The flash's file system is gone, with the upload over USB. **Done.**
 4. **Bootloader, clock and Kart side by side.** The blob's slot, new link addresses, the choice in the menus, the way back.
 5. **Doom from the server.** The loader runs from RAM. It checks that the server and the whole image are there before it erases anything, checks the SHA-256 before the start, and begins again after a power cut. USB flashing stays as the rescue.
 
@@ -48,8 +48,8 @@ Each is useful by itself.
 
 | Firmware | Place |
 | --- | --- |
-| Clock | program 1.09 MB from 0; files 0x150000 to 0x3FC000 (`src/system/files.h`) |
-| Kart | program 0.6 MB from 0; ROM at 0x100000, tracks at 0x190000 (0.3 MB); best times 0x3F8000 to 0x3FC000, inside the clock's file area |
+| Clock | program 1.09 MB from 0; the rest up to 0x3FC000 is free |
+| Kart | program 0.6 MB from 0; ROM at 0x100000, tracks at 0x190000 (0.3 MB); best times 0x3F8000 to 0x3FC000 |
 | Doom | program from 0; WAD from 0xDA000, may reach to 0x3FC000 |
 | All | settings (with the Wi-Fi password) and the pad's pairing from 0x3FC000 on: every firmware leaves them alone, and so must the loader |
 
@@ -61,8 +61,7 @@ Each is useful by itself.
 
 ## Measured (2026-12-24)
 
-- **Files on the clock:** 112, 748 KB of the 2.67 MB free.
-- **Clock program:** 1.09 MB, 229 KB below the files.
+- **Clock program:** 1.09 MB.
 - **Doom's room for the loader:** 52 KB below the WAD and 19 KB above it, not in one piece. A loader of 60 to 100 KB (guess, without the blob) doesn't fit: thin the songs (201 KB), or TFTP.
 - **HTTP into RAM:** 56 KB in 0.1 to 0.9 s, median 222 KB/s, the scene waiting. Still to measure: with the pad surely connected and played.
 

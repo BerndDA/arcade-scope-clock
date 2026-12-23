@@ -3,7 +3,7 @@
  * table in mode.c. Only one runs at a time, so their variables share the same RAM (link/modes.incl): each part of it
  * gets its initial values when its mode is entered, and is another's afterwards. What has to outlast that (settings,
  * the chosen zoom) belongs into the scene's own file, which isn't in there. Some that aren't modes have a part, too:
- * SID TUNES, the radio, VICE's writes, an upload; none of them runs beside a mode or another of them.
+ * SID TUNES, the radio, VICE's writes; none of them runs beside a mode or another of them.
  */
 #pragma once
 
@@ -19,7 +19,7 @@
 /* The parts of the shared RAM, as in link/modes.incl */
 enum mode_part {
 	MODE_C64 = 1, MODE_SPRITES = 2, MODE_GIANA = 4, MODE_BUBBLE = 8, MODE_FROGGER = 0x10, MODE_BOULDER = 0x20,
-	MODE_VECTREX = 0x40, MODE_GAMEBOY = 0x80, MODE_VIDEO = 0x100, MODE_RADIO = 0x200, MODE_VICE = 0x400, MODE_STORE = 0x800,
+	MODE_VECTREX = 0x40, MODE_GAMEBOY = 0x80, MODE_VIDEO = 0x100, MODE_RADIO = 0x200, MODE_VICE = 0x400,
 	MODE_TUNES = 0x1000, MODE_RUNNER = 0x2000, MODE_RING_DIVER = 0x4000, MODE_CORE_GUARD = 0x8000,
 	MODE_SPC = 0x10000, MODE_REMOTE = 0x20000, MODE_REMOTE_BUF = 0x40000,
 };
@@ -31,7 +31,7 @@ enum mode_part {
 
 struct mode {
 	unsigned parts;                       /* its parts of the shared RAM */
-	bool (*there)(void);                  /* its game is in the flash; NULL: nothing needed */
+	bool (*there)(void);                  /* its game is on the server; NULL: nothing needed */
 	void (*enter)(bool attract);          /* attract: silent, it plays itself. Its variables are fresh */
 	void (*leave)(void);
 	void (*update)(bool paused, struct scope_input in, struct pad_state pad);   /* every 20 ms; paused: behind the menu */

@@ -8,6 +8,7 @@
 #include <strings.h>
 
 #include "app.h"
+#include "crc32.h"
 #include "digi_play.h"
 #include "hardware/watchdog.h"
 #include "lwip/dns.h"
@@ -17,7 +18,6 @@
 #include "pico/stdlib.h"
 #include "sidtest.h"
 #include "sound.h"
-#include "store.h"
 #include "timesync.h"
 
 #define QUIET_MS 5000
@@ -268,7 +268,7 @@ uint32_t fetch_got(void) { return got; }
 uint32_t fetch_size(void) { return size; }
 const char *fetch_error(void) { return error; }
 
-/* As files_upload(): no scene that needs the shared RAM */
+/* As VICE takes the SID (main.c): no scene that needs the shared RAM */
 void fetch_command(const char *url)
 {
 	if (strcmp(timesync_state(), "CONNECTED")) {
@@ -296,7 +296,7 @@ void fetch_command(const char *url)
 	if (s == FETCH_DONE)
 		printf("fetch: %lu bytes in %lu ms (the first after %lu), %lu KB/s, crc32 %08lx, room for %lu\n", (unsigned long)fetch_size(),
 		       (unsigned long)(us / 1000), (unsigned long)((first ? first : us) / 1000), (unsigned long)((uint64_t)fetch_size() * 1000000u / 1024u / (us ? us : 1)),
-		       (unsigned long)store_crc(0, to, fetch_size()), (unsigned long)max);
+		       (unsigned long)crc32(to, fetch_size()), (unsigned long)max);
 	else
 		printf("fetch: %s\n", fetch_error());
 	fetch_stop();

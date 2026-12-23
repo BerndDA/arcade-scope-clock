@@ -90,6 +90,34 @@ with tempfile.TemporaryDirectory() as d:
     assert got["GAME B/Z first"] == long[:0x10200]
     assert got["GAME A/one"] == short + bytes(64) + short[0x100C0:0x10100]
 
+    # the games: the Vectrex's BIOS first, the Game Boy's names from their headers, nothing the clock has no room for
+    def gb(title, size, fill):
+        d = bytearray(bytes([fill]) * size)
+        d[0x134:0x144] = title.ljust(16, b"\0")
+        x = 0
+        for v in d[0x134:0x14D]:
+            x = (x - v - 1) & 255
+        d[0x14D] = x
+        return bytes(d)
+
+    state, bios, cart = b"C64GAME2" + bytes(66684), bytes(range(256)) * 32, b"g GCE 1982\x80" + bytes(6) + b"RIP-OFF\x80" + bytes(4072)
+    games = [file("giana.c64", state), file("bios.bin", bios), file("x.vec", cart), file("a.gb", gb(b"TETRIS", 0x8000, 1)),
+             file("b.gb", gb(b"TETRIS", 0x10000, 2)), file("large.gb", gb(b"LARGE", 0x40000, 3)), file("bad.gb", bytes(0x8000))]
+    said = write(*games)
+    assert "large.gb: 256 KB, the clock has room for 128, left out" in said and "bad.gb: not a Game Boy ROM" in said
+    got = index(disk, "games")
+    assert list(got) == ["vectrex/MINE STORM", "c64/GIANA", "gameboy/TETRIS", "gameboy/TETRIS 2", "vectrex/RIP-OFF"], list(got)
+    assert got["c64/GIANA"] == state and got["vectrex/MINE STORM"] == bios
+    assert "no bios.bin" in write(games[0], games[2]) and list(index(disk, "games")) == ["c64/GIANA"]
+    os.mkdir(os.path.join(d, "many"))
+    for i in range(70):
+        file(f"../many/{i}.gb", gb(b"A LONG NAME", 0x8000, i))
+    assert "room for 64 games" in write(os.path.join(d, "many"))
+    got = index(disk, "games")
+    assert len(got) == 64 and max(len(n.split("/")[1]) for n in got) <= 23
+    for n in range(7):
+        os.remove(games[n])
+
     server = subprocess.Popen([sys.executable, TOOL, "--out", out, "--port", "0", tunes + "/a.sid"], stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, text=True)
     try:

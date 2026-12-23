@@ -7,12 +7,13 @@
 
 #include "beam.h"
 #include "c64.h"
+#include "c64load.h"
 #include "c64pic.h"
 #include "pico/stdlib.h"
+#include "roms.h"
 #include "settings.h"
 #include "sid_bus.h"
 #include "sound.h"
-#include "store.h"
 #include "thrust_game.h"
 #include "vfill.h"
 #include "viewer.h"
@@ -37,15 +38,11 @@ static struct c64pic_tables *tables;
 static unsigned frame_no;
 static struct { uint32_t n, sum, max, over, drawn, picture; } took;
 
-/* In the flash, where it is read; NULL: none */
-static const struct c64_state *state(void)
-{
-	const struct store_file *f = store_find("games/thrust");
-	const struct c64_state *s = (const struct c64_state *)(const void *)store_data(f);
-	return s && f->size >= sizeof *s + 0x10000 && !memcmp(s->magic, "C64GAME2", 8) ? s : NULL;
-}
+/* From the server, in the shared RAM as long as the scene lasts */
+static const struct c64_state *state;
+static bool silent;          /* entered as a demo */
 
-bool thrust_there(void) { return state() != NULL; }
+bool thrust_there(void) { return roms_there(ROM_C64, "THRUST"); }
 bool thrust_playing(void) { return on; }
 
 /* ---- the picture */
@@ -169,16 +166,12 @@ static void begin(void)
 {
 	idle = 0;
 	start_us = time_us_64() + LEAD_US;
-	stopped = !thrust_game_start(state(), line);
+	stopped = !thrust_game_start(state, line);
 }
 
-static void enter(bool attract)
+/* The game is here */
+static void run(bool attract)
 {
-	on = false;
-	if (!thrust_there()) {
-		printf("thrust: no game in the flash (make thrust)\n");
-		return;
-	}
 	entered = true;
 	demo = true;   /* (the clock has the SID so far) */
 	memset(&took, 0, sizeof took);
@@ -186,8 +179,16 @@ static void enter(bool attract)
 	if (!attract) set_demo(false);
 }
 
+static void enter(bool attract)
+{
+	on = entered = false;
+	silent = attract;
+	c64_load_game("THRUST", MODE_C64);
+}
+
 static void leave(void)
 {
+	roms_stop();
 	picture_off();
 	if (!entered) return;
 	entered = false;
@@ -200,7 +201,11 @@ static void leave(void)
 
 static void update(bool paused, struct scope_input in, struct pad_state pad)
 {
-	if (!entered || stopped) return;
+	if (!entered) {
+		if (!(state = c64_load_poll(0))) return;
+		run(silent);
+	}
+	if (stopped) return;
 	if (paused) {
 		if (on && !demo) hush();   /* no note hangs behind the menu */
 		picture_off();
@@ -241,12 +246,11 @@ static void update(bool paused, struct scope_input in, struct pad_state pad)
 	if (us > 17000) took.over++;
 }
 
-/* Only without a game: its picture isn't a list */
+/* Only until the game is here: its picture isn't a list */
 static void draw(struct scope_dl *dl)
 {
 	if (entered && !stopped) return;
-	scope_text(dl, "NO GAME", 0.0f, 0.12f, 0.12f);
-	scope_text(dl, "MAKE THRUST", 0.0f, -0.12f, 0.09f);
+	c64_load_draw(dl, "THRUST");
 }
 
 static const char *stats(void)

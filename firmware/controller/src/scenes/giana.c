@@ -5,13 +5,14 @@
 #include <string.h>
 
 #include "c64.h"
+#include "c64load.h"
 #include "giana_game.h"
 #include "pico/rand.h"
 #include "pico/stdlib.h"
+#include "roms.h"
 #include "settings.h"
 #include "sid_bus.h"
 #include "sound.h"
-#include "store.h"
 #include "viewer.h"
 
 #define LEAD_US 25000        /* the sound is so far behind the emulator, as in SID TUNES */
@@ -24,15 +25,11 @@ static uint64_t start_us;    /* when this frame's SID writes begin */
 
 static struct { uint32_t n, sum, max, shapes_max, over; } took;
 
-/* In the flash, where it is read; NULL: none */
-static const struct c64_state *state(void)
-{
-	const struct store_file *f = store_find("games/giana");
-	const struct c64_state *s = (const struct c64_state *)(const void *)store_data(f);
-	return s && f->size >= sizeof *s + 0x10000 && !memcmp(s->magic, "C64GAME2", 8) ? s : NULL;
-}
+/* From the server, in the shared RAM as long as the scene lasts */
+static const struct c64_state *state;
+static bool silent;          /* entered as a demo */
 
-bool giana_there(void) { return state() != NULL; }
+bool giana_there(void) { return roms_there(ROM_C64, "GIANA"); }
 
 static void hush(void)
 {
@@ -54,23 +51,28 @@ static void begin(bool as_demo, bool go)
 	demo = as_demo;
 	quiet = false;
 	start_us = time_us_64() + LEAD_US;
-	stopped = !giana_game_start(state(), go);
+	stopped = !giana_game_start(state, go);
 }
 
-static void enter(bool attract)
+/* The game is here */
+static void run(bool attract)
 {
-	if (!giana_there()) {
-		printf("giana: no game in the flash (make giana)\n");
-		return;
-	}
 	entered = true;
 	demo = true;   /* (the clock has the SID so far) */
 	memset(&took, 0, sizeof took);
 	begin(attract, false);
 }
 
+static void enter(bool attract)
+{
+	entered = false;
+	silent = attract;
+	c64_load_game("GIANA", MODE_C64 | MODE_GIANA);
+}
+
 static void leave(void)
 {
+	roms_stop();
 	if (!entered) return;
 	entered = false;
 	c64_reset();
@@ -92,7 +94,11 @@ static bool sid(uint8_t reg, uint8_t val, uint32_t cycle)
 
 static void update(bool paused, struct scope_input in, struct pad_state pad)
 {
-	if (!entered || stopped) return;
+	if (!entered) {
+		if (!(state = c64_load_poll(0))) return;
+		run(silent);
+	}
+	if (stopped) return;
 	if (paused) {
 		if (!quiet && !demo) hush();   /* no note hangs behind the menu */
 		quiet = true;
@@ -137,8 +143,7 @@ static void update(bool paused, struct scope_input in, struct pad_state pad)
 static void draw(struct scope_dl *dl)
 {
 	if (!entered || stopped) {
-		scope_text(dl, "NO GAME", 0.0f, 0.12f, 0.12f);
-		scope_text(dl, "MAKE GIANA", 0.0f, -0.12f, 0.09f);
+		c64_load_draw(dl, "GIANA SISTERS");
 		return;
 	}
 	giana_game_draw(dl, demo, "A", "B");

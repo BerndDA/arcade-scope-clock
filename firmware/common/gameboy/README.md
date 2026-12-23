@@ -4,7 +4,7 @@ An ordinary Game Boy (the grey one, DMG) for the controller's [GAME BOY](../../c
 
 | File | What |
 | --- | --- |
-| [gameboy.h](gameboy.h), [gameboy.c](gameboy.c) | Switch on with a cartridge, the buttons, a frame. The machine (17 KB) and the cartridge's RAM (up to 32 KB) live in memory the caller lends; the ROM is read where it is, its start from a faster copy if there is one. `gameboy_look()`: its tiles, maps and sprites, for a scene that draws a game its own way ([../marioland](../marioland/README.md)) |
+| [gameboy.h](gameboy.h), [gameboy.c](gameboy.c) | Switch on with a cartridge, the buttons, a frame. The machine (17 KB) and the cartridge's RAM (up to 32 KB) live in memory the caller lends; the ROM is read where it is. `gameboy_look()`: its tiles, maps and sprites, for a scene that draws a game its own way ([../marioland](../marioland/README.md)) |
 | [gb2sid.h](gb2sid.h), [gb2sid.c](gb2sid.c) | The sound chip on a SID: its register writes as SID writes, about 100 a second (below) |
 | [gbraster.c](gbraster.c) | A line of 160 shades as the 512 steps of an orbit, lit or dark, for the controller's [vfill.c](../../controller/src/output/vfill.c) |
 | [peanut_gb/](peanut_gb/) | The emulator, and what we changed in it |

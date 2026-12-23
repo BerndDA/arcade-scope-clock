@@ -1,7 +1,7 @@
 /*
  * BUBBLE BOBBLE: level 1 of the C64 game on the shared C64 emulator (firmware/common/bubble), its picture the
- * clock's own strokes and circles, its sound on the SID board. The game isn't here: make bubble puts the state of a
- * C64 at the start of level 1 into the flash, from your own disk image.
+ * clock's own strokes and circles, its sound on the SID board. The game isn't here: make bubble makes the state of a
+ * C64 at the start of level 1 for the server (make serve), from your own disk image.
  */
 #pragma once
 

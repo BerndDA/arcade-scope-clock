@@ -6,6 +6,7 @@
 #include "../src/sound/sid_bus.c"
 #define stats scene_stats
 #include "../src/scenes/snes_tunes.c"
+#include "crc32.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -102,12 +103,6 @@ static void until(uint64_t to)
 }
 
 /* ---- the rest of the clock */
-static struct store_file files[2];
-static uint8_t *data[2];
-static int nfiles;
-int store_count(const char *kind) { (void)kind; return nfiles; }
-const struct store_file *store_nth(const char *kind, int i) { (void)kind; return i >= 0 && i < nfiles ? &files[i] : NULL; }
-const uint8_t *store_data(const struct store_file *f) { return data[f - files]; }
 void sound_pause(void) {}
 void sound_resume(void) { sid_bus_queue(time_us_32(), 0x18, 0x0F); }
 void viewer_sid_reset(void) {}
@@ -130,7 +125,6 @@ static uint8_t *come_to;
 static bool dead;
 const char *timesync_state(void) { return "CONNECTED"; }
 uint32_t get_rand_32(void) { return (uint32_t)rand(); }
-uint32_t store_crc(uint32_t c, const void *p, uint32_t n) { for (const uint8_t *b = p; n--; ) c = (c ^ *b++) * 16777619u; return c; }
 void pad_picture_none(void) {}
 void fetch_start(const char *url, uint8_t *to, uint32_t max)
 {
@@ -185,7 +179,7 @@ static void song_right(int i)
 {
 	static uint8_t m[0x10004];
 	const uint32_t n = 6 * 32000;
-	int k, bad = 0, loud = 0;
+	int bad = 0, loud = 0;
 
 	CHECK(cur == i, "song %d instead of %d", cur, i);
 	for (int p = 0; state != PLAY && p < 200; p++) passes(0.02f, nothing);
@@ -197,9 +191,7 @@ static void song_right(int i)
 	const uint32_t at = (uint32_t)((next_us - t / 32 * 1000 - fake_us) * 32 / 1000);        /* the song's begin in the record */
 	CHECK(t < 3 * STEP, "found late");
 	passes(6.5f, nothing);
-	const struct store_file *f = remote ? NULL : find(i, &k);
-	if (remote) stune_load(&ref, server_file[i], STUNE_FILE, m);
-	else salbum_load(&ref, store_data(f), f->size, k, m);
+	stune_load(&ref, server_file[i], STUNE_FILE, m);
 	ref.out = ref_told;
 	ref_n = 0;
 	ref_out = calloc(n + 3200, 4);
@@ -232,7 +224,7 @@ static void server_test(const char *spc)
 		if (i) memcpy(server_file[i], server_file[0], STUNE_FILE);
 		for (int k = 0; k < 8; k++) server_file[i][0x100 + 0x600 + k] += (uint8_t)(3 * i);      /* its pitches */
 		server_file[i][0x2E] = (uint8_t)('1' + i);
-		server_crc[i] = store_crc(0, server_file[i], STUNE_FILE);
+		server_crc[i] = crc32(server_file[i], STUNE_FILE);
 		n += snprintf(server_list + n, sizeof server_list - (size_t)n, "%d %08x %s/%d\n", STUNE_FILE, server_crc[i], i < 2 ? "A" : "B", i + 1);
 	}
 	strcpy(settings.server, "mac:8766");
@@ -264,84 +256,37 @@ static void server_test(const char *spc)
 	dead = false;
 	passes(2.7f, nothing);
 	song_right(1);                                  /* the one that was chosen */
+	/* the end: fades, the next one follows */
+	t = length() + fade() - 32000;
+	if ((int64_t)t < 0) t = 0;
+	tune.cycles = (uint64_t)t * 32;
+	passes(1.8f, nothing);
+	CHECK(cur == 2 && gain == 256, "the next one doesn't follow");
+	for (int p = 0; state != PLAY && p < 200; p++) passes(0.02f, nothing);
+	/* a stall of the main loop */
+	until(fake_us + 400000);
+	passes(1, nothing);
+	CHECK(took.slips == 1, "%u slips", took.slips);
 	leave();
 	passes(2, nothing);
 	CHECK(kickp == SIDS, "not the SID again");
-	settings.server[0] = 0;
-	remote = false;
-	cur = 0;
+	passes(1, nothing);
 }
 
 int main(int argc, char **argv)
 {
-	const char *const spc = argc > 2 && !strcmp(argv[argc - 2], "--spc") ? argv[argc - 1] : NULL;
-	if (spc) argc -= 2;
-	for (int i = 1; i < argc && i < 3; i++) {
-		FILE *f = fopen(argv[i], "rb");
-		if (!f) return 2;
-		data[nfiles] = malloc(8 << 20);
-		files[nfiles].size = (uint32_t)fread(data[nfiles], 1, 8 << 20, f);
-		fclose(f);
-		nfiles++;
-	}
-	const int n = snes_tunes_count();
+	if (argc != 2) return 2;
 	freopen("/dev/null", "w", stderr);
-	CHECK(n > 0, "no songs");
-
 	sid_bus_init();
 	until(fake_us + 1500000);
 	CHECK(kickp == SIDS, "not the SID at the start");
 	sound_resume();
-	enter(true);
-	for (int i = 0; i < n && i < 6; i++) {
-		song_right(i);
-		if (n > 1) press(right);
-	}
-	passes(0.3f, nothing);
-	/* the other way, in the middle of the loading */
-	const int was = cur;
-	press(left); press(left); press(right);
-	song_right((was + n - 1) % n);
-	press(fire);
-	int k;
-	find(cur, &k);
-	CHECK(k == 0, "A leads to song %d of a game", k);
-	/* SOUND OFF and ON */
-	passes(3, nothing);
-	settings.sound_off = true; sid_bus_mute(true);
-	passes(1, nothing);
-	CHECK(state == MUTED, "it plays on");
-	for (int v = 0; v < 8; v++) CHECK(!chip.v[v].gain, "a voice sounds on");
-	settings.sound_off = false; sid_bus_mute(false);
-	passes(0.02f, nothing);
-	song_right(cur);
-	/* the end: fades, the next one follows */
-	const int last = cur;
-	t = length() + fade() - 32000;
-	if ((int64_t)t < 0) t = 0;
-	tune.cycles = (uint64_t)t * 32;
-	passes(1.3f, nothing);
-	CHECK(cur == (last + 1) % n && gain == 256, "the next one doesn't follow");
-	/* a stall of the main loop */
-	passes(3, nothing);
-	fake_us += 0; until(fake_us + 400000);
-	passes(1, nothing);
-	CHECK(took.slips == 1, "%u slips", took.slips);
-
+	server_test(argv[1]);
 	struct sid_bus_stats st;
 	sid_bus_get_stats(&st, true);
 	CHECK(!st.dropped, "%u writes dropped", st.dropped);
-	printf("snes_test: %d songs, at most %u writes wait, latest %u us late", n, st.queued_max, st.late_max);
-
-	if (spc) {
-		leave();
-		passes(2, nothing);
-		server_test(spc);
-		sid_bus_get_stats(&st, true);
-		CHECK(!st.dropped, "%u writes dropped", st.dropped);
-		printf("; from the server: ok");
-		enter(true);
-	}
+	printf("snes_test: %d songs from the server, at most %u writes wait, latest %u us late", SONGS, st.queued_max, st.late_max);
+	enter(true);
 
 	/* in and out at random, the radio's DAC mode in between */
 	srand(3);

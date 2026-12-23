@@ -1,4 +1,4 @@
-/* bubble_state GAME.D64 bubble.c64: the state for the clock's flash (make bubble in firmware/controller) */
+/* bubble_state GAME.D64 bubble.c64: the state for the clock (tools/serve.py) (make bubble in firmware/controller) */
 #include <stdio.h>
 
 #include "bubble_boot.h"

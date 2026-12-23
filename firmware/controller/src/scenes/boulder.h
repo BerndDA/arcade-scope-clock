@@ -1,7 +1,7 @@
 /*
  * BOULDER DASH: the C64 game on the shared C64 emulator (firmware/common/boulder), its picture the clock's own strokes
- * and circles, its sound on the SID board. The game isn't here: make boulder puts the state of a C64 at its title
- * into the flash, from your own disk image.
+ * and circles, its sound on the SID board. The game isn't here: make boulder makes the state of a C64 at its title
+ * for the server (make serve), from your own disk image.
  */
 #pragma once
 

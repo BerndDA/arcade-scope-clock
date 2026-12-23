@@ -19,7 +19,6 @@
 #include "strokes.h"
 #include "tilted.h"
 #include "spirals.h"
-#include "files.h"
 #include "hardware/structs/watchdog.h"
 #include "hardware/watchdog.h"
 #include "game.h"
@@ -46,6 +45,7 @@
 #include "digi_play.h"
 #include "sidtest.h"
 #include "radio.h"
+#include "roms.h"
 
 /* Octant 0 (the circle's leftmost point) starts three quarters into the
  * square waves: the 74LVC2G04 and the bandpass filter both invert, so X
@@ -236,6 +236,7 @@ static void open_menu(void)
 {
 	menu_open = menu_new = true;
 	menu_reset();   /* opens on the first page */
+	roms_look_again();   /* its cartridges as they are on the server now */
 	menu_t = ms_now();
 	printf("menu\n");
 }
@@ -550,7 +551,6 @@ int main(void)
 	sid_bus_speaker(!settings.speaker_off);   /* before the start-up enables the amplifier */
 	sid_bus_init();
 	sound_init();
-	files_init();
 	bool wifi = timesync_init();
 	sleep_ms(1500);     /* time for a serial monitor to attach after the USB reset */
 	console_help();
@@ -661,6 +661,7 @@ int main(void)
 			printf("video: asked for by the Mac\n");
 			set_scene(SCENE_VIDEO, true);
 		}
+		if (!vice_active() && scene != SCENE_VIDEO) roms_poll();
 		if (!menu_open && !vice_active()) notes_poll();
 		radio_poll();
 		digi_update();

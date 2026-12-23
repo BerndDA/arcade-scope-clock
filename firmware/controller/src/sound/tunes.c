@@ -8,7 +8,7 @@
  * moment (sid_bus.c), so the writes come spread as on a C64, not in a burst
  * at frame time. The picture runs those 25 ms ahead of the sound.
  *
- * The tunes are in the flash, or with a server in the settings (@server) there: remote.c fetches them.
+ * The tunes are on the server in the settings (@server): remote.c fetches them, in a shuffled order.
  */
 #include "tunes.h"
 
@@ -17,28 +17,23 @@
 
 #include "c64.h"
 #include "pad.h"
-#include "pico/rand.h"
 #include "pico/stdlib.h"
 #include "remote.h"
 #include "settings.h"
 #include "mode.h"
 #include "sid_bus.h"
 #include "sid_env.h"
-#include "store.h"
 #include "viewer.h"
 
 #define MAX_VOL      512   /* volume writes per period kept for the digi picture */
 #define MAX_PER_CALL 16    /* play calls in one frame at most (a 16x multi-speed tune at 50 Hz frames) */
 #define LEAD_US      25000 /* the emulator runs this far ahead of the sound */
 
-/* The files "tunes/..." (store.h), read in place, or the server's */
-static int ntunes;
+static int ntunes;               /* 0: no list yet */
 static const uint8_t *file;      /* the current tune's */
 static uint32_t file_size;
-static bool remote;              /* the server's */
 
-static int cur, cur_song = 1;   /* cur: the place in order[] */
-static uint8_t order[STORE_FILES_MAX];   /* the tunes in the flash in a shuffled order, new each time the scene starts */
+static int cur, cur_song = 1;   /* cur: the place in the list */
 static bool playing;
 static struct sid_tune tune;
 static char err[48];             /* shown instead of the author when it won't play */
@@ -142,8 +137,7 @@ static bool start(int song)
 	int r = sid_parse(file, file_size < C64_HEADER_MAX ? file_size : C64_HEADER_MAX, file_size, &tune);
 	if (r) {
 		snprintf(err, sizeof err, "%s", sid_strerror(r));
-		if (remote) snprintf(tune.name, sizeof tune.name, "%08lx", (unsigned long)remote_crc());   /* its name there */
-		else snprintf(tune.name, sizeof tune.name, "%.32s", store_label(store_nth("tunes/", order[cur])));
+		snprintf(tune.name, sizeof tune.name, "%08lx", (unsigned long)remote_crc());   /* its name there */
 		printf("tune %d/%d: %s: %s\n", cur + 1, ntunes, tune.name, err);
 		card(false);
 		return false;
@@ -174,19 +168,6 @@ static bool start(int song)
 	return true;
 }
 
-/* Shuffled (Fisher-Yates): left and right step through this order, so left goes back to the tune before */
-static void shuffle(void)
-{
-	for (int i = 0; i < ntunes; i++) order[i] = (uint8_t)i;
-	for (int i = ntunes - 1; i > 0; i--) {
-		int j = (int)(get_rand_32() % (uint32_t)(i + 1));
-		uint8_t t = order[i];
-		order[i] = order[j];
-		order[j] = t;
-	}
-	cur = 0;
-}
-
 /* Nothing to play yet, on the pad's screen */
 static void card_wait(const char *what)
 {
@@ -194,38 +175,27 @@ static void card_wait(const char *what)
 	pad_card_begin();
 	pad_card_line('K', "SID TUNES");
 	pad_card_line('T', "%s", what);
-	pad_card_line('X', "The tunes come from %s (make serve).", settings.server);
+	if (settings.server[0]) pad_card_line('X', "The tunes come from %s (make serve).", settings.server);
+	else pad_card_line('X', "make serve in firmware/controller on the Mac, and @server here.");
 	pad_card_send();
 }
 
 /* The current tune, which is here */
 static void open_tune(void)
 {
-	if (remote) {
-		cur = remote_place();
-		ntunes = remote_count();
-		file = remote_file(&file_size);
-	} else {
-		const struct store_file *f = store_nth("tunes/", order[cur]);
-		file = store_data(f);
-		file_size = f->size;
-	}
+	cur = remote_place();
+	ntunes = remote_count();
+	file = remote_file(&file_size);
 	start(0);
 }
 
 /* A tune to the next: faded out, not flushed, which clicks (sid_bus.h) */
 static void step(int by)
 {
-	if (remote) {
-		if (!remote_listed()) return;
-		sid_bus_fade();
-		playing = false;
-		if (remote_step(by)) open_tune();
-		return;
-	}
-	cur = (cur + by + ntunes) % ntunes;
+	if (!remote_listed()) return;
 	sid_bus_fade();
-	open_tune();
+	playing = false;
+	if (remote_step(by)) open_tune();
 }
 
 static void poll_server(void)
@@ -244,26 +214,9 @@ void tunes_enter(void)
 	playing = false;
 	err[0] = 0;
 	sid_bus_flush();   /* the SIDKick told its chip anew: it may have restarted meanwhile */
-	remote = settings.server[0];
-	if (remote) {
-		ntunes = 0;
-		remote_start("tunes", true, 0, NULL, 0);
-		card_wait("Looking for the tunes");
-		return;
-	}
-	ntunes = store_count("tunes/");
-	if (!ntunes) {
-		printf("tunes: no server (@server), none in the flash (make tunes)\n");
-		pad_picture_none();
-		pad_card_begin();
-		pad_card_line('K', "SID TUNES");
-		pad_card_line('T', "No tunes");
-		pad_card_line('X', "make serve in firmware/controller and @server here, or make tunes.");
-		pad_card_send();
-		return;
-	}
-	shuffle();
-	open_tune();
+	ntunes = 0;
+	remote_start("tunes", true, 0, NULL, 0);
+	card_wait(settings.server[0] ? "Looking for the tunes" : "No server");
 }
 
 void tunes_leave(void)
@@ -279,12 +232,10 @@ void tunes_update(struct scope_input in)
 {
 	static struct scope_input prev;
 
-	if (remote) poll_server();
-	if (ntunes || remote) {
-		if (in.left && !prev.left) step(-1);
-		if (in.right && !prev.right) step(1);
-		if (in.fire && !prev.fire && playing) { sid_bus_fade(); start(cur_song % tune.songs + 1); }
-	}
+	poll_server();
+	if (in.left && !prev.left) step(-1);
+	if (in.right && !prev.right) step(1);
+	if (in.fire && !prev.fire && playing) { sid_bus_fade(); start(cur_song % tune.songs + 1); }
 	prev = in;
 	if (!playing) return;
 	sid_bus_model(tune_8580());   /* changed in the menu: at once, the tune plays on behind it */
@@ -305,10 +256,8 @@ void tunes_draw(struct scope_dl *dl, float dt)
 	static struct scope_sound snd MODE_VAR(tunes);
 
 	memset(&snd, 0, sizeof snd);
-	if (remote && remote_state() != REMOTE_READY) {
+	if (remote_state() != REMOTE_READY) {
 		remote_hint(snd.hint, sizeof snd.hint);
-	} else if (!ntunes) {
-		snprintf(snd.hint, sizeof snd.hint, "NO TUNES: @SERVER");
 	} else if (!playing) {
 		snprintf(snd.hint, sizeof snd.hint, "%.39s", err);
 	} else {

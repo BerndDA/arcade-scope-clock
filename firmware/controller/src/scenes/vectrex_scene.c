@@ -11,16 +11,16 @@
 #include "hardware/sync.h"
 #include "mode.h"
 #include "pico/stdlib.h"
+#include "roms.h"
 #include "settings.h"
 #include "sid_bus.h"
 #include "sound.h"
-#include "store.h"
 #include "ay2sid.h"
 #include "vectrex.h"
 #include "viewer.h"
 
 #define BIOS_SIZE 0x2000
-#define CART_MAX 0x8000              /* a larger one is read from the flash */
+#define CART_MAX 0x10000
 #define LINES_MAX (0x4000 / 2 / (int)sizeof(struct vx_line))   /* a frame's */
 
 #define AUDIO_HZ 22050
@@ -42,52 +42,20 @@ static uint64_t start_us;            /* when this frame's SID writes begin */
 static uint32_t frame_c0;            /* the cycle it begins with */
 static bool hushed;                  /* the SID quiet behind the menu */
 
-static int chosen;
+static int cart;                     /* in the list; 0: the BIOS alone, with Mine Storm */
+static enum { NOTHING, BIOS_COMES, CART_COMES } loading;
+static const char *why;              /* it won't play */
 static struct vx_stats last;          /* as of the last statistics */
 static bool entered, silent, sound_on, waiting;
 static volatile uint32_t gaps, full;   /* the sound ran dry / found the ring full, for the statistics */
 
 /* In the modes' shared RAM */
-static uint8_t bios_ram[BIOS_SIZE] MODE_VAR(vectrex), cart_ram[CART_MAX] MODE_VAR(vectrex);
+static uint8_t bios_ram[BIOS_SIZE] MODE_VAR(vectrex);   /* (the cartridge: behind the part) */
 static struct vx_line lines[2 * LINES_MAX] MODE_VAR(vectrex);
 static int16_t ring[RING] MODE_VAR(vectrex);   /* the samples: only for a game with some */
 
 static volatile uint32_t r_head, r_tail;
 static struct { uint32_t n, sum, max, over, lines, lines_max, dropped, held; } took;
-
-static const uint8_t *bios(void)
-{
-	const struct store_file *f = store_find("bios/vectrex");
-	return f && f->size == BIOS_SIZE ? store_data(f) : NULL;
-}
-
-bool vectrex_there(void) { return bios() != NULL; }
-
-/* 0: the BIOS alone */
-int vectrex_cart_count(void) { return vectrex_there() ? 1 + store_count("vectrex/") : 0; }
-
-const char *vectrex_cart_name_at(int i)
-{
-	if (i < 0 || i >= vectrex_cart_count()) return "";
-	return i ? store_label(store_nth("vectrex/", i - 1)) : "MINE STORM";
-}
-
-const char *vectrex_cart_name(void)
-{
-	const int n = vectrex_cart_count();
-	return n ? vectrex_cart_name_at(chosen % n) : "NO ROMS";
-}
-
-void vectrex_cart_set(int i)
-{
-	if (i >= 0 && i < vectrex_cart_count()) chosen = i;
-}
-
-void vectrex_cart_step(int dir)
-{
-	const int n = vectrex_cart_count();
-	if (n) chosen = ((chosen + dir) % n + n) % n;
-}
 
 /* digi_play's source: the samples the frames left, from LEAD behind on */
 static int sound_read(float *buf, int max, uint32_t *hz)
@@ -206,23 +174,10 @@ static void sid_irq_back(void)
 	sid_bus_irq_here(true);
 }
 
-static void enter(bool attract)
+/* The BIOS is here, and the cartridge, if there is one */
+static void run(const uint8_t *data, uint32_t size)
 {
-	if (!vectrex_there()) {
-		printf("vectrex: no ROMs in the flash (make vectrex)\n");
-		return;
-	}
-	const int i = chosen % vectrex_cart_count();
-	const struct store_file *f = i ? store_nth("vectrex/", i - 1) : NULL;
-	const uint32_t size = f && f->size <= 0x10000 ? f->size : 0;
-
-	memcpy(bios_ram, bios(), BIOS_SIZE);
-	const uint8_t *cart = store_data(f);
-	if (size && size <= CART_MAX) {
-		memcpy(cart_ram, cart, size);
-		cart = cart_ram;
-	}
-	struct vx_setup su = {bios_ram, cart, size, lines, LINES_MAX, AUDIO_HZ, true};
+	struct vx_setup su = {bios_ram, data, size, lines, LINES_MAX, AUDIO_HZ, true};
 	vx_init(&su);
 	vx_audio_synth(false);              /* (the samples only for a game that plays some) */
 	snd = SND_OFF;
@@ -232,15 +187,54 @@ static void enter(bool attract)
 	*(volatile uint32_t *)0xE000EDFCu |= 1u << 24;   /* DEMCR.TRCENA, DWT.CYCCNTENA: the 6809's share in the statistics */
 	*(volatile uint32_t *)0xE0001000u |= 1u;
 	entered = true;
-	silent = attract;
 	memset(&took, 0, sizeof took);
 	memset(&last, 0, sizeof last);      /* (the Vectrex counts anew, too) */
 	if (!silent) sound_start();
-	printf("vectrex: %s (%lu bytes)\n", vectrex_cart_name_at(i), (unsigned long)size);
+	printf("vectrex: %s (%lu bytes)\n", roms_name(ROM_VECTREX, cart), (unsigned long)size);
+}
+
+static void enter(bool attract)
+{
+	entered = false;
+	silent = attract;
+	why = NULL;
+	loading = BIOS_COMES;
+	roms_load(ROM_VECTREX, NULL, 0, bios_ram, BIOS_SIZE, false);
+}
+
+/* True: it runs */
+static bool load(void)
+{
+	uint32_t size;
+	size_t max;
+
+	if (loading == NOTHING || !roms_loaded()) return false;
+	const uint8_t *data = roms_file(&size);
+	if (loading == BIOS_COMES) {
+		if (size != BIOS_SIZE) {
+			loading = NOTHING;
+			why = "NO BIOS";
+			return false;
+		}
+		cart = roms_chosen(ROM_VECTREX);
+		if (cart) {
+			uint8_t *to = mode_ram_rest(MODE_VECTREX, &max);
+			loading = CART_COMES;
+			roms_load(ROM_VECTREX, NULL, cart, to, max < CART_MAX ? (uint32_t)max : CART_MAX, false);
+			return false;
+		}
+		data = NULL;
+		size = 0;
+	}
+	loading = NOTHING;
+	run(data, size);
+	return true;
 }
 
 static void leave(void)
 {
+	roms_stop();
+	loading = NOTHING;
 	if (!entered) return;
 	sid_irq_back();
 	beam_core1_job(NULL);               /* core 1 is out of the analog side: its code and variables may go */
@@ -252,7 +246,7 @@ static void leave(void)
 
 static void update(bool paused, struct scope_input in, struct pad_state pad)
 {
-	if (!entered) return;
+	if (!entered && !load()) return;
 	if (paused) {                       /* the Vectrex waits behind the menu, the SID quiet */
 		if (snd == SND_SID && !hushed) {
 			sid_hush();
@@ -362,8 +356,10 @@ static bool cut(float *pu, float *pv, float *qu, float *qv, float m)
 static void draw(struct scope_dl *dl)
 {
 	if (!entered) {
-		scope_text(dl, "NO ROMS", 0.0f, 0.12f, 0.12f);
-		scope_text(dl, "MAKE VECTREX", 0.0f, -0.12f, 0.09f);
+		char s[48];
+		roms_hint(s, sizeof s);
+		scope_text(dl, "VECTREX", 0.0f, 0.12f, 0.12f);
+		scope_text(dl, why ? why : s, 0.0f, -0.12f, 0.08f);
 		return;
 	}
 	/* The Vectrex's screen, 33 x 41: on the tube its corners touch the round edge, on a scope it fills the height */
@@ -428,9 +424,11 @@ static const char *stats(void)
 	return s;
 }
 
+static bool there(void) { return roms_count(ROM_VECTREX) > 0; }
+
 const struct mode vectrex_mode = {
 	.parts = MODE_VECTREX,
-	.there = vectrex_there,
+	.there = there,
 	.enter = enter,
 	.leave = leave,
 	.update = update,

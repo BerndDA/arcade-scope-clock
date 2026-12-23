@@ -16,11 +16,10 @@
 #include "timesync.h"
 
 /* The menu's cartridges */
-const char *vectrex_cart_name(void) { return "MINE STORM"; }
-void vectrex_cart_step(int dir) { (void)dir; }
+#include "../src/system/roms.h"
+const char *roms_label(enum rom_kind k) { return k == ROM_VECTREX ? "MINE STORM" : "TETRIS"; }
+void roms_step(enum rom_kind k, int dir) { (void)k; (void)dir; }
 void sid_bus_mute(bool on) { (void)on; }
-const char *gameboy_cart_name(void) { return "NO ROMS"; }
-void gameboy_cart_step(int dir) { (void)dir; }
 
 struct settings settings = {.scene = 1, .drift = true};
 

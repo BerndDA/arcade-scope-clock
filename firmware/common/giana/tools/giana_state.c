@@ -1,4 +1,4 @@
-/* giana_state GAME.D64 giana.c64: the state for the clock's flash (make giana in firmware/controller) */
+/* giana_state GAME.D64 giana.c64: the state for the clock (tools/serve.py) (make giana in firmware/controller) */
 #include <stdio.h>
 #include <stdlib.h>
 

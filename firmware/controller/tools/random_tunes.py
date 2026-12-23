@@ -6,8 +6,8 @@ Picks N tunes at random from HVSC's list of every tune (DOCUMENTS/Songlengths.md
 on a mirror, kept in tunes/ after the first run), downloads them into
 tunes/random/ (replacing the ones there), and keeps only those the simulator's
 emulator plays (not silent, not stuck) (simulator/tools/sid-check.js: the controller
-runs the same C64 emulator). Then `make tunes` puts them, with the ones in
-tunes/ itself, into the flash.
+runs the same C64 emulator). `make serve` has them for the clock, with the ones
+in tunes/ itself.
 
 Usage: random_tunes.py [N] [folder]   folder: MUSICIANS (default), GAMES, DEMOS or ALL
        random_tunes.py --list FILE      the HVSC paths in FILE, into tunes/<FILE's name>/
@@ -27,7 +27,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TUNES = os.path.join(HERE, '..', 'tunes')
 LIST = os.path.join(TUNES, 'Songlengths.md5')
 CHECK = os.path.join(HERE, '..', '..', '..', 'simulator', 'tools', 'sid-check.js')
-ROOM = 900_000   # bytes: of the 2.6 MB for all files in the flash
 
 
 def fetch(path):
@@ -88,7 +87,7 @@ def main():
         tried += len(batch)
         files = {}
         for p in batch:
-            # Composer and title, cut to fit the flash index's 23 characters
+            # Composer and title, short
             parts = p.strip('/').split('/')
             who = parts[2] if parts[0] == 'MUSICIANS' and len(parts) > 3 else parts[-2] if len(parts) > 2 else ''
             name = (who + '-' if who else '') + parts[-1][:-4]
@@ -102,8 +101,6 @@ def main():
                 data = fetch(p)
             except Exception as e:
                 print(f'  {p}: {e}')
-                continue
-            if size + len(data) > ROOM:
                 continue
             f = os.path.join(out, name)
             open(f, 'wb').write(data)

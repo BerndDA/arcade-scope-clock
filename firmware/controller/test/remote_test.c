@@ -5,12 +5,10 @@
 #include "../src/system/remote.c"
 /* (a second static of the same name) */
 #define cur tune_cur
-#define order tune_order
 #define file tune_file
 #define card tune_card
 #include "../src/sound/tunes.c"
 #undef cur
-#undef order
 #undef file
 #undef card
 #include "../src/scenes/comics.c"
@@ -58,20 +56,6 @@ void pad_picture_later(uint32_t ms) { (void)ms; }
 void pad_picture_none(void) {}
 static struct scope_sound shown;
 void scope_scene_sound(struct scope_dl *dl, const struct scope_sound *s, float dt) { (void)dl; (void)dt; shown = *s; }
-int store_count(const char *kind) { (void)kind; return 0; }
-const struct store_file *store_nth(const char *kind, int i) { (void)kind; (void)i; return NULL; }
-const uint8_t *store_data(const struct store_file *f) { (void)f; return NULL; }
-const struct store_file *store_find(const char *name) { (void)name; return NULL; }
-const char *store_label(const struct store_file *f) { (void)f; return ""; }
-uint32_t store_crc(uint32_t c, const void *data, uint32_t n)
-{
-	const uint8_t *p = data;
-	for (c = ~c; n--; ) {
-		c ^= *p++;
-		for (int k = 0; k < 8; k++) c = c >> 1 ^ (c & 1 ? 0xEDB88320u : 0);
-	}
-	return ~c;
-}
 
 /* ---- the server */
 #define FILES 40
@@ -177,7 +161,7 @@ static void make(int i, uint32_t size)
 	snprintf((char *)f + 0x16, 32, "TUNE %d", i);
 	f[0x7C] = 0x60;   /* RTS */
 	sizes[i] = size;
-	crcs[i] = store_crc(0, f, size);
+	crcs[i] = crc32(f, size);
 }
 
 static void frame(struct scope_input in)
@@ -232,7 +216,7 @@ static void make_comic(int i)
 		f[at++] = n; memcpy(f + at, text, n); at += n;
 	}
 	sizes[i] = at;
-	crcs[i] = store_crc(0, f, at);
+	crcs[i] = crc32(f, at);
 }
 
 static void comic_frame(struct scope_input in, bool paused)
@@ -465,7 +449,7 @@ int main(void)
 	settings.server[0] = 0;
 	tunes_enter();
 	frame((struct scope_input){.right = true});
-	CHECK(!shown.on && !strcmp(shown.hint, "NO TUNES: @SERVER"), "%s", shown.hint);
+	CHECK(!shown.on && !strcmp(shown.hint, "NO SERVER: @SERVER"), "%s", shown.hint);
 	printf("remote_test: ok (%d fetches; %d of %d next tunes too large to wait beside; with a bad network it played %d %%, waited for a new try %d %%)\n",
 	       fetches, waited, 2 * FILES, played / 1500, lost / 1500);
 	return 0;

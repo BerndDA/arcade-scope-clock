@@ -46,7 +46,6 @@ PART(gameboy);
 PART(video);
 PART(radio);
 PART(vice);
-PART(store);
 PART(tunes);
 PART(runner);
 PART(ring_diver);
@@ -69,7 +68,6 @@ static const struct { unsigned part; uint8_t *data; const uint8_t *load; uint8_t
 	ROW(MODE_VIDEO, video),
 	ROW(MODE_RADIO, radio),
 	ROW(MODE_VICE, vice),
-	ROW(MODE_STORE, store),
 	ROW(MODE_TUNES, tunes),
 	ROW(MODE_RUNNER, runner),
 	ROW(MODE_RING_DIVER, ring_diver),

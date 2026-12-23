@@ -42,3 +42,9 @@ uint32_t remote_crc(void);    /* the chosen file's: its name there */
 const uint8_t *remote_file(uint32_t *size);   /* the chosen one, when READY; it stays until the next step */
 const char *remote_error(void);
 void remote_hint(char *s, size_t n);   /* for the picture, while there is no file */
+
+/* Also for roms.c. An index (tools/serve.py): "SCOPE1 <files>", then "<bytes> <crc32> <name>" a line */
+struct remote_line { uint32_t size, crc; const char *name; int len; };   /* the name isn't ended */
+bool remote_index(const char **p);                          /* it is one; p goes behind its first line */
+bool remote_next(const char **p, struct remote_line *l);    /* false: the end, or not such a line */
+void remote_waits(char *s, size_t n);                       /* what there is to wait for: the server's name, the Wi-Fi, the file */

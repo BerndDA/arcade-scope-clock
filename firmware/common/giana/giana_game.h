@@ -11,7 +11,7 @@
 #include "c64.h"
 #include "scope.h"
 
-/* From a state (the 64 KB of RAM behind it, as make giana puts them into the flash): the title. go: straight on
+/* From a state (the 64 KB of RAM behind it, as make giana writes them): the title. go: straight on
    to stage 1, as if fire had been pressed there. false: it isn't a state */
 bool giana_game_start(const struct c64_state *st, bool go);
 /* 20 ms with the joystick so (C64_LEFT ...); false: the C64 has stopped */

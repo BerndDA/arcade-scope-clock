@@ -1,7 +1,7 @@
 /*
  * FROGGER: the C64 game on the shared C64 emulator (firmware/common/frogger), its picture the clock's own strokes and
- * circles, its sound on the SID board. Neither the game nor the C64's ROMs it needs are here: make frogger puts the
- * state of a C64 at the start of a game into the flash, from your own disk image and your VICE's ROMs.
+ * circles, its sound on the SID board. Neither the game nor the C64's ROMs it needs are here: make frogger makes the
+ * state of a C64 at the start of a game for the server (make serve), from your own disk image and your VICE's ROMs.
  */
 #pragma once
 

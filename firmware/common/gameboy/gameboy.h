@@ -24,8 +24,6 @@ typedef void (*gameboy_line_fn)(const uint8_t *shades, int line);
 /* Switch on with a cartridge. mem (8-byte aligned) holds the machine and the cartridge's RAM until the end, rom
  * stays readable. NULL, or why it can't run (for the screen, upper case) */
 const char *gameboy_init(void *mem, size_t size, const uint8_t *rom, uint32_t rom_size, gameboy_line_fn line);
-/* The ROM's first n bytes, also at copy (faster memory); NULL, 0: no longer */
-void gameboy_rom_copy(const uint8_t *copy, uint32_t n);
 void gameboy_buttons(uint8_t pressed);   /* GAMEBOY_* */
 /* One frame; draw false: without its picture. False: the game ran into an opcode there is none for, over */
 bool gameboy_frame(bool draw);

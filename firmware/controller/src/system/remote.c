@@ -5,12 +5,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "crc32.h"
 #include "fetch.h"
 #include "mode.h"
 #include "pico/rand.h"
 #include "pico/stdlib.h"
 #include "settings.h"
-#include "store.h"
 #include "timesync.h"
 
 #define RETRY_US 5000000
@@ -74,40 +74,58 @@ static bool got_it(void)
 {
 	const uint32_t size = list[order[getting]].size;
 
-	return fetch_size() == size && store_crc(0, getting_at, size) == list[order[getting]].crc;
+	return fetch_size() == size && crc32(getting_at, size) == list[order[getting]].crc;
 }
 
-/* "SCOPE1 <files>", then "<bytes> <crc32> <name>" a line (tools/serve.py); text ends with a 0 */
+bool remote_index(const char **p)
+{
+	if (strncmp(*p, "SCOPE1 ", 7)) return false;
+	*p += strcspn(*p, "\n");
+	*p += **p == '\n';
+	return true;
+}
+
+bool remote_next(const char **p, struct remote_line *l)
+{
+	char *end;
+
+	l->size = strtoul(*p, &end, 10);
+	if (end == *p || *end != ' ') return false;
+	const char *const crc = end + 1;
+	l->crc = strtoul(crc, &end, 16);
+	if (end != crc + 8 || *end != ' ') return false;
+	l->name = end + 1;
+	l->len = (int)strcspn(l->name, "\n");
+	*p = l->name + l->len;
+	*p += **p == '\n';
+	return true;
+}
+
+/* text ends with a 0 */
 static bool read_index(const char *text)
 {
 	const char *group = NULL;
 	size_t group_len = 0;
 	unsigned groups = 0;
+	struct remote_line l;
 
 	count = 0;
-	if (strncmp(text, "SCOPE1 ", 7)) return false;
-	for (const char *p = strchr(text, '\n'); p && p[1]; p = strchr(p, '\n')) {
-		char *end;
-		const uint32_t size = strtoul(++p, &end, 10);
-		if (end == p || *end != ' ') return false;
-		p = end + 1;
-		const uint32_t crc = strtoul(p, &end, 16);
-		if (end != p + 8) return false;
-		p = end;
-		if (!size || size > room) continue;
+	if (!remote_index(&text)) return false;
+	while (remote_next(&text, &l)) {
+		if (!l.size || l.size > room) continue;
 		if (count == REMOTE_MAX) {
 			printf("%s: only the first %d of the server's\n", kind, REMOTE_MAX);
 			break;
 		}
-		const size_t len = strcspn(p, "/\n");
-		if (!group || p[len] != '/' || len != group_len || memcmp(p, group, len)) groups++;
-		group = p;
+		const size_t len = strcspn(l.name, "/\n");
+		if (!group || l.name[len] != '/' || len != group_len || memcmp(l.name, group, len)) groups++;
+		group = l.name;
 		group_len = len;
-		list[count].size = size & 0xFFFFF;
+		list[count].size = l.size & 0xFFFFF;
 		list[count].group = groups & 0xFFF;
-		list[count++].crc = crc;
+		list[count++].crc = l.crc;
 	}
-	return true;
+	return !*text || count;
 }
 
 static void ready(const uint8_t *at)
@@ -162,7 +180,7 @@ bool remote_poll(void)
 	switch (state) {
 	case REMOTE_WIFI: {
 		char url[96];
-		if (strcmp(timesync_state(), "CONNECTED")) return false;
+		if (!settings.server[0] || strcmp(timesync_state(), "CONNECTED")) return false;
 		snprintf(url, sizeof url, "http://%s/%s.txt", settings.server, kind);
 		fetch_start(url, arena, room - 1);
 		state = REMOTE_INDEX;
@@ -251,11 +269,17 @@ const uint8_t *remote_file(uint32_t *size)
 	return file;
 }
 
-void remote_hint(char *s, size_t n)
+void remote_waits(char *s, size_t n)
 {
 	const char *w = timesync_state();
 
-	if (state == REMOTE_FAILED) snprintf(s, n, "%s", error);
-	else if (state != REMOTE_WIFI || !strcmp(w, "CONNECTED")) snprintf(s, n, "LOADING");
+	if (!settings.server[0]) snprintf(s, n, "NO SERVER: @SERVER");
+	else if (!strcmp(w, "CONNECTED")) snprintf(s, n, "LOADING");
 	else snprintf(s, n, strcmp(w, "OFF") ? "WI-FI %s" : "NO WI-FI: @WIFI", w);
+}
+
+void remote_hint(char *s, size_t n)
+{
+	if (state == REMOTE_FAILED) snprintf(s, n, "%s", error);
+	else remote_waits(s, n);
 }

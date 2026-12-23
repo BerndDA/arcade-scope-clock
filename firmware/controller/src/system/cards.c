@@ -7,17 +7,19 @@
 
 #include <stdio.h>
 
-#include "boulder.h"
-#include "thrust.h"
-#include "bubble.h"
-#include "frogger.h"
-#include "gameboy_scene.h"
-#include "giana.h"
 #include "mode.h"
 #include "pad.h"
+#include "roms.h"
 #include "settings.h"
 #include "timesync.h"
-#include "vectrex_scene.h"
+
+/* What a C64 game is about, or why there is none. NULL: none of the cartridges */
+static const char *about(const char *game, const char *text)
+{
+	if (!settings.server[0]) return "No server: make serve in firmware/controller on the Mac, and @server here.";
+	if (!roms_known() || (game && roms_there(ROM_C64, game))) return text;   /* (not known yet: it will be there) */
+	return "It isn't on the server. firmware/controller/README.md says how to get it there.";
+}
 
 /* The pad's screen: what the scene is and how to play it (pad.h). SID TUNES
  * and WEB RADIO send their own, with the tune or the station. */
@@ -86,39 +88,40 @@ void card_scene(enum scene s, bool attract)
 	case SCENE_GIANA:
 		pad_card_line('K', "GAME");
 		pad_card_line('T', "GIANA SISTERS");
-		pad_card_line('X', giana_there() ? "The C64 game, on the clock's own C64. Giana runs, jumps and headbutts the blocks. At the title: A for one player, B for two, who pass the pad on." : "No game in the flash: make giana.");
+		pad_card_line('X', "%s", about("GIANA", "The C64 game, on the clock's own C64. Giana runs, jumps and headbutts the blocks. At the title: A for one player, B for two, who pass the pad on."));
 		pad_card_line('H', "LEFT / RIGHT: run   A or UP: jump   B: fire");
 		break;
 	case SCENE_BUBBLE:
 		pad_card_line('K', "GAME");
 		pad_card_line('T', "BUBBLE BOBBLE");
-		pad_card_line('X', bubble_there() ? "Level 1 of the C64 game. You are Fizz, a tiny dragon: catch the Jellies in bubbles, then burst them." : "No game in the flash: make bubble.");
+		pad_card_line('X', "%s", about("BUBBLE", "Level 1 of the C64 game. You are Fizz, a tiny dragon: catch the Jellies in bubbles, then burst them."));
 		pad_card_line('H', "LEFT / RIGHT: run   A or UP: jump   B: blow a bubble");
 		break;
 	case SCENE_FROGGER:
 		pad_card_line('K', "GAME");
 		pad_card_line('T', "FROGGER");
-		pad_card_line('X', frogger_there() ? "The C64 game, on the clock's own C64. Bring five frogs over the road and the river into the bays. Mind the crocodile." : "No game in the flash: make frogger.");
+		pad_card_line('X', "%s", about("FROGGER", "The C64 game, on the clock's own C64. Bring five frogs over the road and the river into the bays. Mind the crocodile."));
 		pad_card_line('H', "D-PAD: a press is a hop   A or B: up, too");
 		break;
 	case SCENE_BOULDER:
 		pad_card_line('K', "GAME");
 		pad_card_line('T', "BOULDER DASH");
-		pad_card_line('X', boulder_there() ? "The C64 game, on the clock's own C64. Dig for enough diamonds, then find the exit. Boulders fall. At the title: left / right the cave, up / down the level, A starts." : "No game in the flash: make boulder.");
+		pad_card_line('X', "%s", about("BOULDER", "The C64 game, on the clock's own C64. Dig for enough diamonds, then find the exit. Boulders fall. At the title: left / right the cave, up / down the level, A starts."));
 		pad_card_line('H', "D-PAD: dig   A + D-PAD: grab   B for a second: give up a life");
 		pad_card_line('H', "VOLUME: zoom");
 		break;
 	case SCENE_THRUST:
 		pad_card_line('K', "GAME");
 		pad_card_line('T', "THRUST");
-		pad_card_line('X', thrust_there() ? "The C64 game, on the clock's own C64. Fly down, take fuel with the shield, lift the pod and carry it up into space. Mind the rock." : "No game in the flash: make thrust.");
+		pad_card_line('X', "%s", about("THRUST", "The C64 game, on the clock's own C64. Fly down, take fuel with the shield, lift the pod and carry it up into space. Mind the rock."));
 		pad_card_line('H', "LEFT / RIGHT: turn   A or UP: thrust   B: fire");
 		pad_card_line('H', "DOWN: shield and beam   A: start");
 		break;
 	case SCENE_VECTREX:
 		pad_card_line('K', "GAME");
 		pad_card_line('T', "VECTREX");
-		pad_card_line('X', vectrex_there() ? "%s on the clock's own Vectrex. Another cartridge: VECTREX in the menu, left / right." : "No ROMs in the flash: make vectrex.", vectrex_cart_name());
+		if (roms_count(ROM_VECTREX)) pad_card_line('X', "%s on the clock's own Vectrex. Another cartridge: VECTREX in the menu, left / right.", roms_label(ROM_VECTREX));
+		else pad_card_line('X', "%s", about(NULL, "The cartridges come from the server."));
 		pad_card_line('H', "D-PAD: the joystick   SELECT VOLUME B A: buttons 1 2 3 4");
 		pad_card_line('H', "START: next scene   MENU: the menu");
 		pad_card_send();
@@ -126,19 +129,19 @@ void card_scene(enum scene s, bool attract)
 	case SCENE_GAMEBOY:
 		pad_card_line('K', "GAME");
 		pad_card_line('T', "GAME BOY");
-		if (gameboy_cart_count()) {
-			pad_card_line('S', "%s", gameboy_cart_name());
+		if (roms_count(ROM_GAMEBOY)) {
+			pad_card_line('S', "%s", roms_label(ROM_GAMEBOY));
 			pad_card_line('X', "Without sound. Saved games are lost when you leave. Another cartridge: GAME BOY in the menu, left / right.");
 		} else {
-			pad_card_line('X', "No ROMs in the flash: make gameboy.");
+			pad_card_line('X', "%s", about(NULL, "The cartridges come from the server."));
 		}
 		pad_card_line('H', "D-PAD, A, B, SELECT, START: the Game Boy's   MENU: the menu");
 		pad_card_send();
 		return;
 	case SCENE_SNES:   /* (with songs: its own card) */
 		pad_card_line('K', "SNES TUNES");
-		pad_card_line('T', "No songs");
-		pad_card_line('X', "make snes-tunes in firmware/controller loads the .spc files in build/spc. It needs the SIDKick with the SNES' sound chip.");
+		pad_card_line('T', "Not here");
+		pad_card_line('X', "It needs a server (@server) and the SIDKick with the SNES' sound chip.");
 		break;
 	case SCENE_TRAILER:
 		pad_card_line('K', "CINEMA");

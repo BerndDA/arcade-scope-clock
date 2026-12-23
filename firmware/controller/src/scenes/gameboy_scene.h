@@ -1,8 +1,8 @@
 /*
  * GAME BOY: an ordinary Game Boy emulator (../common/gameboy: Peanut-GB), its sound on the SID (gb2sid.h). Its 160 x 144 screen is
  * drawn as lines, as VIDEO's pictures are (vfill.h). One game is drawn as strokes instead, in ordinary lists:
- * Super Mario Land (../common/marioland). The cartridges are your own files: make
- * gameboy puts them into the flash (build/gameboy/).
+ * Super Mario Land (../common/marioland). The cartridges are your own files
+ * (build/gameboy/), from the server (system/roms.h; the menu's choice is there, too).
  */
 #pragma once
 
@@ -11,13 +11,6 @@
 
 #include "mode.h"
 #include "scope.h"
-
-/* The cartridges in the flash (store.h: "gameboy/..."): how many, one's name, the chosen one */
-int gameboy_cart_count(void);
-const char *gameboy_cart_name_at(int i);
-const char *gameboy_cart_name(void);
-void gameboy_cart_set(int i);
-void gameboy_cart_step(int dir);
 
 /* With the chosen cartridge. Behind the menu the display lists have their memory back */
 extern const struct mode gameboy_mode;

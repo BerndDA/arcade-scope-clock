@@ -46,8 +46,8 @@ add_executable(scope_clock
     src/scenes/boulder.c ${COMMON}/boulder/boulder_game.c
     src/scenes/thrust.c ${COMMON}/thrust/thrust_game.c ${COMMON}/c64/c64pic.c
     src/scenes/vectrex_scene.c ${COMMON}/vectrex/vectrex.c ${COMMON}/vectrex/e6809.c ${COMMON}/vectrex/ay2sid.c
-    src/scenes/snes_tunes.c ${COMMON}/snes/stune.c ${COMMON}/snes/salbum.c ${COMMON}/snes/spc.c ${COMMON}/snes/sdsp.c ${COMMON}/snes/slink.c ${COMMON}/snes/svoices.c
-    src/system/files.c src/system/fetch.c src/system/remote.c src/system/notes.c ${COMMON}/store/store.c ${COMMON}/store/store_link.c
+    src/scenes/snes_tunes.c ${COMMON}/snes/stune.c ${COMMON}/snes/spc.c ${COMMON}/snes/sdsp.c ${COMMON}/snes/slink.c ${COMMON}/snes/svoices.c
+    src/system/crc32.c src/system/fetch.c src/system/remote.c src/system/roms.c src/scenes/c64load.c src/system/notes.c
     src/scenes/gameboy_scene.c ${COMMON}/gameboy/gameboy.c ${COMMON}/gameboy/gb2sid.c ${COMMON}/gameboy/gbraster.c ${COMMON}/marioland/marioland.c
     ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c ${COMMON}/sound/sid_driver.c ${COMMON}/sound/digi.c ${COMMON}/sound/digi_levels.c
     ${SCOPE_SRC})
@@ -64,7 +64,7 @@ message(STATUS "@digi's clip: ${CLIP}")
 pico_generate_pio_header(scope_clock ${CMAKE_CURRENT_LIST_DIR}/src/output/beam.pio)
 # src/: the output to the circle generator, the sound, the scenes, the system (main loop, settings,
 # Wi-Fi, the pad); each folder searched for headers, so an #include needs no folder
-target_include_directories(scope_clock PRIVATE src/output src/sound src/scenes src/system ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/bubble ${COMMON}/frogger ${COMMON}/boulder ${COMMON}/thrust ${COMMON}/vectrex ${COMMON}/gameboy ${COMMON}/marioland ${COMMON}/snes ${COMMON}/store ${COMMON}/sound ${COMMON}/vice third_party/minimp3)
+target_include_directories(scope_clock PRIVATE src/output src/sound src/scenes src/system ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/bubble ${COMMON}/frogger ${COMMON}/boulder ${COMMON}/thrust ${COMMON}/vectrex ${COMMON}/gameboy ${COMMON}/marioland ${COMMON}/snes ${COMMON}/sound ${COMMON}/vice third_party/minimp3)
 # minimp3 is compiled inside radio.c; its own code isn't written for -Wextra
 set_source_files_properties(src/sound/radio.c PROPERTIES COMPILE_OPTIONS "-O2")
 # The shared picture code is float only (the RP2350's FPU has no double)

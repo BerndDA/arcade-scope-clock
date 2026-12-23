@@ -1,0 +1,252 @@
+/* The games from the server, see roms.h */
+#include "roms.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "crc32.h"
+#include "fetch.h"
+#include "pico/stdlib.h"
+#include "remote.h"
+#include "settings.h"
+#include "timesync.h"
+
+#define RETRY_US 5000000
+#define IDLE_RETRY_US 30000000   /* nobody waits for it */
+
+static const char *const prefix[ROM_KINDS] = {"c64/", "vectrex/", "gameboy/"};
+
+static struct { uint32_t crc, size : 24, kind : 8; char name[ROMS_NAME]; } list[ROMS_MAX];
+static char text[ROMS_MAX * 56 + 16];   /* the list on its way */
+static int count;
+static bool known, old = true;          /* old: to be fetched */
+static bool listing;
+static uint64_t list_at;                /* not before */
+static uint32_t turn;                   /* which fetch is ours: another may take it from us */
+static int chosen[ROM_KINDS];
+
+/* The file for the scene */
+static enum { OFF, LIST, FILE_COMES, READY, FAILED } state;
+static struct { enum rom_kind kind; const char *name; int i; uint8_t *to; uint32_t max; bool at_end; } want;
+static int getting;                     /* in list[] */
+static uint8_t *at;
+static uint32_t size;
+static uint64_t retry_at;
+static char error[48];
+
+/* ---- the list */
+
+static int find(enum rom_kind k, int i)
+{
+	for (int n = 0; n < count; n++)
+		if (list[n].kind == k && !i--) return n;
+	return -1;
+}
+
+static int find_name(enum rom_kind k, const char *name)
+{
+	for (int i = 0, n; (n = find(k, i)) >= 0; i++)
+		if (!strcmp(list[n].name, name)) return i;
+	return -1;
+}
+
+static bool read_list(void)
+{
+	char was[ROM_KINDS][ROMS_NAME];
+	struct remote_line l;
+	const char *p = text;
+
+	if (!remote_index(&p)) return false;
+	for (int k = 0; k < ROM_KINDS; k++) snprintf(was[k], ROMS_NAME, "%s", roms_name(k, chosen[k]));
+	count = 0;
+	while (remote_next(&p, &l)) {
+		for (int k = 0; k < ROM_KINDS && count < ROMS_MAX; k++) {
+			const int n = (int)strlen(prefix[k]);
+			if (l.len <= n || strncmp(l.name, prefix[k], (size_t)n) || l.size >= 1u << 24) continue;
+			list[count].crc = l.crc;
+			list[count].size = l.size & 0xFFFFFF;
+			list[count].kind = (uint8_t)k;
+			snprintf(list[count++].name, ROMS_NAME, "%.*s", l.len - n, l.name + n);
+			break;
+		}
+	}
+	for (int k = 0; k < ROM_KINDS; k++) {   /* the menu's choice stays, wherever it is now */
+		const int i = find_name(k, was[k]);
+		chosen[k] = i < 0 ? 0 : i;
+	}
+	return true;
+}
+
+static void fail(const char *why)
+{
+	snprintf(error, sizeof error, "%s", why);
+	printf("games: %s: %s\n", settings.server, why);
+	retry_at = time_us_64() + RETRY_US;
+	old = true;                          /* a file that isn't there: the list may have changed */
+	state = FAILED;
+}
+
+void roms_poll(void)
+{
+	if (listing) {
+		if (fetch_turn() != turn) {      /* somebody took it: again later */
+			listing = false;
+			return;
+		}
+		const enum fetch_state s = fetch_poll();
+		if (s == FETCH_BUSY) return;
+		listing = false;
+		if (s == FETCH_DONE) text[fetch_size()] = 0;
+		const bool ok = s == FETCH_DONE && read_list();
+		const char *why = s == FETCH_DONE ? "no list of games there" : fetch_error();
+		if (ok) {
+			if (!known) printf("games: %d from %s\n", count, settings.server);
+			known = true;
+			old = false;
+		} else {
+			list_at = time_us_64() + (state == OFF ? IDLE_RETRY_US : RETRY_US);
+			if (state == LIST) fail(why);
+		}
+		fetch_stop();
+		return;
+	}
+	if (!old || !settings.server[0] || time_us_64() < list_at || strcmp(timesync_state(), "CONNECTED") || fetch_poll() != FETCH_IDLE) return;
+	char url[96];
+	snprintf(url, sizeof url, "http://%s/games.txt", settings.server);
+	listing = true;
+	fetch_start(url, (uint8_t *)text, sizeof text - 1);
+	turn = fetch_turn();
+}
+
+void roms_look_again(void)
+{
+	old = true;
+	list_at = 0;
+}
+
+void roms_forget(void)
+{
+	if (listing && fetch_turn() == turn) fetch_stop();
+	listing = known = false;
+	count = 0;
+	roms_look_again();
+}
+
+bool roms_known(void) { return known; }
+
+int roms_count(enum rom_kind k)
+{
+	int n = 0;
+	for (int i = 0; i < count; i++) n += list[i].kind == k;
+	return n;
+}
+
+const char *roms_name(enum rom_kind k, int i)
+{
+	const int n = i < 0 ? -1 : find(k, i);
+	return n < 0 ? "" : list[n].name;
+}
+
+bool roms_there(enum rom_kind k, const char *name) { return find_name(k, name) >= 0; }
+
+int roms_chosen(enum rom_kind k) { return chosen[k]; }
+
+void roms_choose(enum rom_kind k, int i)
+{
+	if (i >= 0 && i < roms_count(k)) chosen[k] = i;
+}
+
+void roms_step(enum rom_kind k, int dir)
+{
+	const int n = roms_count(k);
+	if (n) chosen[k] = ((chosen[k] + dir) % n + n) % n;
+}
+
+const char *roms_label(enum rom_kind k)
+{
+	if (roms_count(k)) return roms_name(k, chosen[k]);
+	return !settings.server[0] ? "NO SERVER" : known ? "NONE" : "NOT LOADED";
+}
+
+/* ---- the file */
+
+void roms_load(enum rom_kind k, const char *name, int i, uint8_t *to, uint32_t max, bool at_end)
+{
+	roms_stop();
+	want.kind = k;
+	want.name = name;
+	want.i = i;
+	want.to = to;
+	want.max = max;
+	want.at_end = at_end;
+	if (old) list_at = 0;
+	state = LIST;
+}
+
+static void get(void)
+{
+	char url[96];
+	const int n = find(want.kind, want.name ? find_name(want.kind, want.name) : want.i);
+
+	if (n < 0) {
+		fail("NOT ON THE SERVER");
+		return;
+	}
+	if (list[n].size > want.max) {
+		fail("TOO LARGE FOR THE CLOCK");
+		return;
+	}
+	getting = n;
+	size = list[n].size;
+	at = want.to + (want.at_end ? (want.max - size) & ~7u : 0);
+	snprintf(url, sizeof url, "http://%s/games/%08lx", settings.server, (unsigned long)list[n].crc);
+	fetch_start(url, at, size);
+	turn = fetch_turn();
+	state = FILE_COMES;
+}
+
+bool roms_loaded(void)
+{
+	switch (state) {
+	case LIST:
+		if (known && !old && !listing) get();
+		return false;
+	case FILE_COMES: {
+		if (fetch_turn() != turn) {
+			state = LIST;
+			return false;
+		}
+		const enum fetch_state s = fetch_poll();
+		if (s == FETCH_BUSY) return false;
+		const bool whole = s == FETCH_DONE && fetch_size() == size && crc32(at, size) == list[getting].crc;
+		if (whole) state = READY;
+		else fail(s == FETCH_DONE ? "a damaged file" : fetch_error());
+		fetch_stop();
+		return whole;
+	}
+	case FAILED:
+		if (time_us_64() >= retry_at) state = LIST;
+		return false;
+	default:
+		return false;
+	}
+}
+
+const uint8_t *roms_file(uint32_t *n)
+{
+	*n = state == READY ? size : 0;
+	return state == READY ? at : NULL;
+}
+
+void roms_stop(void)
+{
+	if (state == FILE_COMES && fetch_turn() == turn) fetch_stop();   /* it writes into the shared RAM */
+	state = OFF;
+}
+
+void roms_hint(char *s, size_t n)
+{
+	if (state == FAILED && settings.server[0]) snprintf(s, n, "%s", error);
+	else if (state == READY) snprintf(s, n, "IT DOESN'T RUN");
+	else remote_waits(s, n);
+}

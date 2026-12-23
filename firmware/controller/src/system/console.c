@@ -13,16 +13,15 @@
 #include "calib.h"
 #include "digi_play.h"
 #include "fetch.h"
-#include "files.h"
 #include "gameboy_scene.h"
 #include "mode.h"
 #include "notes.h"
 #include "pad.h"
 #include "radio.h"
+#include "roms.h"
 #include "settings.h"
 #include "sidtest.h"
 #include "timesync.h"
-#include "vectrex_scene.h"
 #include "snes_tunes.h"
 
 #include <ctype.h>
@@ -61,11 +60,10 @@ void console_help(void)
 	       "     @sync  connect again now     @tz [POSIX TZ]  show or set the time zone\n"
 	       "     @forgetpad  forget the paired pad and search again\n"
 	       "     @scene [NAME|N]  the scenes, or straight into one (a game at once)\n"
-	       "     @files  the tunes, ROMs, games and comics in the flash (make put, make rm on the Mac)\n"
-	       "     @server [HOST[:PORT]|off]  where SID TUNES, SNES TUNES and COMICS come from (make serve on the Mac); off: the flash\n"
+	       "     @server [HOST[:PORT]|off]  where the games, tunes and comics come from (make serve on the Mac)\n"
 	       "     @fetch URL  a file from the server (make serve on the Mac) into RAM, and how fast it came\n"
 	       "     @vectrex [NAME|N]  the Vectrex's cartridges, or VECTREX with one at once\n"
-	       "     @snes [N]  the SNES' songs, or SNES TUNES with one at once\n"
+	       "     @snes N  SNES TUNES with song N of the server's list\n"
 	       "     @gameboy [NAME|N]  the Game Boy's cartridges, or GAME BOY with one at once; @gameboy phase D: a double picture\n"
 	       "     @gameboy strokes|picture  SUPER MARIO LAND drawn as strokes, or its screen as the other games'\n"
 #ifdef WITH_CLIP
@@ -140,26 +138,26 @@ static void scene_command(const char *a)
 	app_set_scene((enum scene)s, false);
 }
 
-/* @vectrex [NAME|N]: the cartridges, or the Vectrex with one at once */
-static void vectrex_command(const char *a)
+/* @vectrex [NAME|N], @gameboy [NAME|N]: the cartridges, or the scene with one at once */
+static void cart_command(const char *what, enum rom_kind k, enum scene s, const char *a)
 {
-	const int count = vectrex_cart_count();
-	if (!count) { printf("vectrex: no ROMs in the flash (make vectrex)\n"); return; }
+	const int count = roms_count(k);
+	if (!count) { printf("%s: no cartridges: %s\n", what, roms_label(k)); return; }
 	if (!*a) {
-		for (int i = 0; i < count; i++) printf("  %2d %s%s\n", i, vectrex_cart_name_at(i), !strcmp(vectrex_cart_name_at(i), vectrex_cart_name()) ? "  (chosen)" : "");
+		for (int i = 0; i < count; i++) printf("  %2d %s%s\n", i, roms_name(k, i), i == roms_chosen(k) ? "  (chosen)" : "");
 		return;
 	}
 	char *end;
 	long n = strtol(a, &end, 10);
 	int c = -1;
 	if (end != a && !*end) c = n >= 0 && n < count ? (int)n : -1;
-	else for (int i = 0; i < count && c < 0; i++) if (starts(vectrex_cart_name_at(i), a)) c = i;
-	if (c < 0) { printf("vectrex: no %s (@vectrex lists them)\n", a); return; }
-	vectrex_cart_set(c);
-	app_set_scene(SCENE_VECTREX, false);
+	else for (int i = 0; i < count && c < 0; i++) if (starts(roms_name(k, i), a)) c = i;
+	if (c < 0) { printf("%s: no %s (@%s lists them)\n", what, a, what); return; }
+	roms_choose(k, c);
+	app_set_scene(s, false);
 }
 
-/* @gameboy [NAME|N]: the same for the Game Boy; @gameboy phase D: its lines' two ways over each other;
+/* @gameboy phase D: its lines' two ways over each other;
  * @gameboy strokes|picture: SUPER MARIO LAND's two ways */
 static void gameboy_command(const char *a)
 {
@@ -181,48 +179,20 @@ static void gameboy_command(const char *a)
 		printf("gameboy: phase %s%d.%d (not stored)\n", p < 0 ? "-" : "", abs(p) / 10, abs(p) % 10);
 		return;
 	}
-	const int count = gameboy_cart_count();
-	if (!count) { printf("gameboy: no ROMs in the flash (make gameboy)\n"); return; }
-	if (!*a) {
-		for (int i = 0; i < count; i++) printf("  %2d %s%s\n", i, gameboy_cart_name_at(i), !strcmp(gameboy_cart_name_at(i), gameboy_cart_name()) ? "  (chosen)" : "");
-		return;
-	}
-	char *end;
-	long n = strtol(a, &end, 10);
-	int c = -1;
-	if (end != a && !*end) c = n >= 0 && n < count ? (int)n : -1;
-	else for (int i = 0; i < count && c < 0; i++) if (starts(gameboy_cart_name_at(i), a)) c = i;
-	if (c < 0) { printf("gameboy: no %s (@gameboy lists them)\n", a); return; }
-	gameboy_cart_set(c);
-	app_set_scene(SCENE_GAMEBOY, false);
+	cart_command("gameboy", ROM_GAMEBOY, SCENE_GAMEBOY, a);
 }
 
-/* @snes [N]: the songs, or one at once */
+/* @snes N: SNES TUNES with that song of the server's list */
 static void snes_command(const char *a)
 {
-	const char *title, *game;
-	if (settings.server[0]) {
-		if (!*a || atoi(a) < 1) printf("snes: the list is at http://%s/spc.txt; @snes N plays its song N\n", settings.server);
-		else {
-			if (app_scene() == SCENE_SNES) app_set_scene(SCENE_DIGITAL, true);   /* it keeps its own place */
-			snes_tunes_choose(atoi(a) - 1);
-			app_set_scene(SCENE_SNES, false);
-		}
-		return;
-	}
-	if (!*a) {
-		int i = 0;
-		for (; snes_tunes_name(i, &title, &game); i++) printf("  %3d %.32s, %.32s\n", i + 1, title, game);
-		if (!i) printf("snes: no songs in the flash (make snes-tunes)\n");
-		return;
-	}
-	const int n = atoi(a);
-	if (!snes_tunes_name(n - 1, &title, &game)) { printf("snes: no song %s (@snes lists them)\n", a); return; }
-	snes_tunes_choose(n - 1);
+	if (!settings.server[0]) { printf("snes: no server (@server)\n"); return; }
+	if (atoi(a) < 1) { printf("snes: the list is at http://%s/spc.txt; @snes N plays its song N\n", settings.server); return; }
+	if (app_scene() == SCENE_SNES) app_set_scene(SCENE_DIGITAL, true);   /* it keeps its own place */
+	snes_tunes_choose(atoi(a) - 1);
 	app_set_scene(SCENE_SNES, false);
 }
 
-/* @server [HOST[:PORT]|off]: where SID TUNES, SNES TUNES and COMICS get their files (make serve) */
+/* @server [HOST[:PORT]|off]: where the games, tunes and comics come from (make serve) */
 static void server_command(const char *a)
 {
 	if (*a) {
@@ -241,14 +211,15 @@ static void server_command(const char *a)
 			snprintf(s, sizeof s, "%.*s%s", (int)n, a, port ? "" : ":8766");
 		}
 		const enum scene was = app_scene();
-		const bool uses = was == SCENE_TUNES || was == SCENE_COMICS || was == SCENE_SNES;
+		const bool uses = was == SCENE_TUNES || (mode_of(was) && was != SCENE_VIDEO);
 		if (uses) app_set_scene(SCENE_DIGITAL, true);   /* it stops the old one's */
 		copy(settings.server, sizeof settings.server, s);
 		settings_save();
+		roms_forget();
 		if (uses) app_set_scene(was, true);
 	}
-	if (settings.server[0]) printf("server %s: SID TUNES, SNES TUNES and COMICS come from it\n", settings.server);
-	else printf("no server: SID TUNES, SNES TUNES and COMICS come from the flash\n");
+	if (settings.server[0]) printf("server %s: the games, tunes and comics come from it\n", settings.server);
+	else printf("no server: no games, tunes and comics (make serve on the Mac)\n");
 }
 
 static void command(const char *s)
@@ -257,10 +228,8 @@ static void command(const char *s)
 	if (!strncmp(s, "snes", 4) && (!s[4] || s[4] == ' ')) { snes_command(s[4] ? s + 5 : ""); return; }
 	if (!strncmp(s, "gameboy", 7) && (!s[7] || s[7] == ' ')) { gameboy_command(s[7] ? s + 8 : ""); return; }
 	if (!strncmp(s, "scene", 5) && (!s[5] || s[5] == ' ')) { scene_command(s[5] ? s + 6 : ""); return; }
-	if (!strncmp(s, "vectrex", 7) && (!s[7] || s[7] == ' ')) { vectrex_command(s[7] ? s + 8 : ""); return; }
-	if (!strcmp(s, "files")) { files_list(); return; }
+	if (!strncmp(s, "vectrex", 7) && (!s[7] || s[7] == ' ')) { cart_command("vectrex", ROM_VECTREX, SCENE_VECTREX, s[7] ? s + 8 : ""); return; }
 	if (!strncmp(s, "fetch ", 6)) { fetch_command(s + 6); return; }
-	if (!strcmp(s, "upload")) { files_upload(); return; }
 	if (!strcmp(s, "wifi")) { ask(LINE_SSID, "Wi-Fi network (SSID; empty forgets it): "); return; }
 	if (!strcmp(s, "forgetpad")) { pad_forget(); return; }
 	if (!strcmp(s, "sidtest")) {

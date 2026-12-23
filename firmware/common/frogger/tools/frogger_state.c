@@ -1,4 +1,4 @@
-/* frogger_state GAME.D64 BASIC.ROM KERNAL.ROM frogger.c64: for the clock's flash (make frogger in firmware/controller) */
+/* frogger_state GAME.D64 BASIC.ROM KERNAL.ROM frogger.c64: for the clock (tools/serve.py) (make frogger in firmware/controller) */
 #include <stdio.h>
 
 #include "frogger_boot.h"

@@ -3,11 +3,10 @@
 
 #include <stdio.h>
 
-#include "gameboy_scene.h"
+#include "roms.h"
 #include "settings.h"
 #include "sid_bus.h"
 #include "timesync.h"
-#include "vectrex_scene.h"
 
 const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "analog clock",
                                               "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO", "COMICS",
@@ -122,8 +121,8 @@ enum menu_action menu_key(enum menu_key k)
 			c64_game = (c64_game + (k == MENU_RIGHT ? 1 : COUNT(c64_games) - 1)) % COUNT(c64_games);
 			return MENU_NONE;
 		}
-		if (it->kind == VXCART) { vectrex_cart_step(k == MENU_RIGHT ? 1 : -1); return MENU_NONE; }   /* (not stored) */
-		if (it->kind == GBCART) { gameboy_cart_step(k == MENU_RIGHT ? 1 : -1); return MENU_NONE; }
+		if (it->kind == VXCART) { roms_step(ROM_VECTREX, k == MENU_RIGHT ? 1 : -1); return MENU_NONE; }   /* (not stored) */
+		if (it->kind == GBCART) { roms_step(ROM_GAMEBOY, k == MENU_RIGHT ? 1 : -1); return MENU_NONE; }
 		return change(it->kind, k == MENU_RIGHT ? 1 : -1) ? MENU_SETTING : MENU_NONE;
 	case MENU_OK:
 		if (it->kind == C64GAME) { picked = c64_games[c64_game].scene; return MENU_SCENE; }
@@ -157,8 +156,8 @@ int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
 
 		switch (page->items[i].kind) {
 		case C64GAME: snprintf(v, 24, "%s", c64_games[c64_game].name); break;
-		case VXCART: snprintf(v, 24, "%s", vectrex_cart_name()); break;
-		case GBCART: snprintf(v, 24, "%s", gameboy_cart_name()); break;
+		case VXCART: snprintf(v, 24, "%s", roms_label(ROM_VECTREX)); break;
+		case GBCART: snprintf(v, 24, "%s", roms_label(ROM_GAMEBOY)); break;
 		case H12: snprintf(v, 16, "%s", settings.h12 ? "ON" : "OFF"); break;
 		case DRIFT: snprintf(v, 16, "%s", settings.drift ? "ON" : "OFF"); break;
 		case SCREEN: snprintf(v, 16, "%s", settings.round ? "TUBE" : "SCOPE"); break;

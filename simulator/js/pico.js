@@ -279,7 +279,7 @@ async function connect() {
   wanted = p;
   openPort(p);
 }
-// A tool on this Mac that needs the port (make monitor, make put: firmware/controller/tools/port_loan.py) answers here
+// A tool on this Mac that needs the port (make monitor: firmware/controller/tools/port_loan.py) answers here
 // while it runs, else nobody does. The answer ends when the tool does, however that ends: then we take the port again
 const LENDER = 'http://127.0.0.1:8764/';
 let lent = false, asked = 0;
@@ -293,7 +293,7 @@ async function loan() {
   if (lent) { rd.cancel(); return true; }
   lent = true;
   if (port.p) await disconnect();
-  note('the port is lent to a tool (make monitor, make put ...): back when it is done');
+  note('the port is lent to a tool (make monitor ...): back when it is done');
   try { while (!(await rd.read()).done); } catch (err) {}
   await new Promise(r => setTimeout(r, 300));
   lent = false;

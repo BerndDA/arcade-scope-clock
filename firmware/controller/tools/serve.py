@@ -2,8 +2,9 @@
 """The clock's files from a server in the home network (docs/network-files-plan.md): writes them with an index for
 each kind into a folder, then serves it over HTTP until Ctrl+C.
 
-    serve.py [FILE or FOLDER ...]   without any: tunes/, build/comics.bin and the SNES songs in build/spc (at the repo's
-                                    root) that tools/snes_songs.txt names, in its order
+    serve.py [FILE or FOLDER ...]   without any: tunes/, build/comics.bin, and at the repo's root in build/: the C64 games
+                                    (orbit-game/giana.c64, ...), vectrex/ (bios.bin, carts/*), gameboy/*.gb, and the SNES
+                                    songs in spc/ that tools/snes_songs.txt names, in its order
     --out DIR      the folder (default: build/www at the repo's root, not in git)
     --port N       default 8766
     --write        only write the folder: any web server can serve it, on a NAS for example
@@ -11,10 +12,11 @@ each kind into a folder, then serves it over HTTP until Ctrl+C.
 What the clock asks for:
     /tunes.txt           "SCOPE1 <files>", then a line for each: bytes, crc32 (8 hex digits), name
     /tunes/<crc32>       the file; a changed file has another address, so an old index never gets a wrong one
+    /games.txt           all games: c64/GIANA, vectrex/MINE STORM (the BIOS, first), vectrex/..., gameboy/...
     /spc/<crc32>         a song of the SNES by itself; its name in the index: GAME/TITLE, a game's one after the other
     /state/<name>        what the clock wants to find again (its scene, ...): PUT stores up to 4 KB, GET reads it. It
                          is in the folder's state/; a server without PUT does, the clock then starts with its clock face
-The kinds and names are tools/store.py's. The comics come one by one, each as a pack of its own (comic.c reads it
+What a file is it tells from its ending and its head, a cartridge's name from its header. The comics come one by one, each as a pack of its own (comic.c reads it
 like the whole). No login: whoever is in the network can read it all, and store a few KB. Standard library only.
 """
 import argparse
@@ -27,31 +29,146 @@ import struct
 import sys
 import zlib
 
-import spc_album
-import store
-
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONTROLLER = os.path.dirname(HERE)
 OUT = os.path.join(CONTROLLER, "..", "..", "build", "www")
-DEFAULT = [os.path.join(CONTROLLER, "tunes"), os.path.join(CONTROLLER, "build", "comics.bin")]
-SPC = os.path.join(CONTROLLER, "..", "..", "build", "spc")
+BUILD = os.path.join(CONTROLLER, "..", "..", "build")
+C64_GAMES = ("giana", "bubble", "frogger", "boulder", "thrust")
+DEFAULT = [os.path.join(CONTROLLER, "tunes"), os.path.join(CONTROLLER, "build", "comics.bin"),
+           *(os.path.join(BUILD, "orbit-game", g + ".c64") for g in C64_GAMES),
+           os.path.join(BUILD, "vectrex", "bios.bin"), os.path.join(BUILD, "vectrex", "carts"), os.path.join(BUILD, "gameboy")]
+SPC = os.path.join(BUILD, "spc")
 SONGS = os.path.join(HERE, "snes_songs.txt")
 STATE_MAX, STATES = 4096, 32
 MAGIC = "SCOPE1"
+TUNE_MAX = 45
+LABEL_MAX = 23              # what the clock keeps of a game's name (ROMS_NAME in src/system/roms.h),
+GAMES_MAX = 64              # and how many games
+GAMEBOY_MAX = 0x20000       # it has room for a cartridge of 128 KB
+MINE_STORM = "vectrex/MINE STORM"      # the BIOS, with this game in it: always there, always first
+
+
+class Failed(Exception):
+    pass
+
+
+def clean(s):
+    return re.sub(r"[^A-Z0-9 !?.:'-]", " ", s.replace("_", " ").upper()).strip()
+
+
+def stem(path):
+    return os.path.splitext(os.path.basename(path))[0]
+
+
+def gameboy_name(rom, path):
+    """The title in its header, or else the file's name; Failed if it isn't a cartridge"""
+    if len(rom) < 0x8000:
+        raise Failed("too short for a Game Boy ROM")
+    x = 0
+    for b in rom[0x134:0x14D]:
+        x = (x - b - 1) & 255
+    if x != rom[0x14D]:
+        raise Failed("not a Game Boy ROM (its header's checksum)")
+    if rom[0x143] == 0xC0:
+        print(f"{path}: for the Game Boy Color only, it won't play")
+    raw = rom[0x134:0x144].split(b"\0")[0]
+    name = clean("".join(chr(c) for c in raw if 32 <= c < 96))
+    return name if len(name) >= 2 else clean(stem(path))
+
+
+def vectrex_name(rom, path):
+    """The title in its header: 'g GCE yyyy' and $80, the music, height, width, y, x, then text to $80"""
+    if len(rom) > 0x10000:
+        raise Failed("more than 64 KB, too large for the Vectrex")
+    if rom[:5] == b"g GCE" and len(rom) > 20:
+        end = rom.find(b"\x80", 5)    # (the copyright: "g GCE 1982" and $80 at 10)
+        if 0 < end < 20:
+            t = rom[end + 7:end + 7 + 40]
+            stop = t.find(b"\x80")
+            if stop > 0:
+                name = re.sub(r"[^A-Z0-9 !?.:'-]", "", t[:stop].decode("latin-1").upper()).strip()
+                if len(name) >= 2:
+                    return name
+    return clean(stem(path))
+
+
+def is_spc(data):
+    return len(data) >= 0x10180 and data.startswith(b"SNES-SPC700 Sound File Data")
+
+
+def spc_game(data):
+    """The game's name in its tag, "" if it has none"""
+    raw = data[0x4E:0x6E].split(b"\0")[0] if data[0x23] == 26 else b""
+    return "".join(chr(c) if 32 <= c < 127 else " " for c in raw).strip()
+
+
+def name_of(path, data):
+    """(kind, name)"""
+    base, ext = os.path.basename(path).lower(), os.path.splitext(path)[1].lower()
+    if not data:
+        raise Failed("empty")
+    if ext == ".sid":
+        if data[:4] not in (b"PSID", b"RSID"):
+            raise Failed("not a SID tune")
+        return "tunes", os.path.basename(path).encode("ascii", "replace").decode()[:TUNE_MAX]
+    if ext in (".gb", ".gbc"):
+        name = gameboy_name(data, path)[:LABEL_MAX]
+        if len(data) > GAMEBOY_MAX:
+            raise Failed(f"{len(data) // 1024} KB, the clock has room for {GAMEBOY_MAX // 1024}")
+        return "games", "gameboy/" + name
+    if base == "comics.bin":
+        return "comics", ""
+    if ext == ".c64":
+        for game in C64_GAMES:
+            if base.startswith(game):
+                if data[:8] != b"C64GAME2":
+                    raise Failed("not a C64's state")
+                return "games", "c64/" + game.upper()
+    if base == "bios.bin":
+        if len(data) != 8192:
+            raise Failed(f"{len(data)} bytes, a Vectrex BIOS has 8192")
+        return "games", MINE_STORM
+    if ext == ".vec" or os.path.basename(os.path.dirname(os.path.abspath(path))) == "carts":
+        return "games", "vectrex/" + vectrex_name(data, path)[:LABEL_MAX]
+    raise Failed("what kind of file?")
+
+
+def in_folders(paths):
+    for p in paths:
+        if os.path.isdir(p):
+            yield from sorted((os.path.join(d, f) for d, _, fs in os.walk(p) for f in fs if not f.startswith(".")
+                               and (os.path.basename(d) == "carts" or f.lower().endswith((".sid", ".gb", ".gbc", ".vec", ".spc")))),
+                              key=str.lower)
+        else:
+            yield p
+
+
+def listed(paths, names):
+    """Of these files the ones named in the list, a line each: a part of the path; # a comment. In the list's order"""
+    paths, out = list(in_folders(paths)), []
+    with open(names) as f:
+        for want in (line.split("#")[0].strip() for line in f):
+            hit = [p for p in paths if want and want.lower() in p.lower() and p not in out]
+            if want and not hit:
+                print(f"{want}: no such file")
+            out += hit
+    return out
+
+
 
 
 def split_comics(pack):
     """{label: a pack with this comic alone} (the format: ../common/scope/comic.c)"""
     if len(pack) < 8 or pack[:4] != b"CMX2":
-        raise store.Failed("an old comics pack: make comics again")
+        raise Failed("an old comics pack: make comics again")
     count = struct.unpack_from("<H", pack, 4)[0]
     if len(pack) < 8 + 4 * count:
-        raise store.Failed("the comics pack is cut off")
+        raise Failed("the comics pack is cut off")
     at = list(struct.unpack_from(f"<{count}I", pack, 8)) + [len(pack)]
     out = {}
     for a, b in zip(at, at[1:]):
         if not 8 + 4 * count <= a < b - 3 or b > len(pack):
-            raise store.Failed("the comics pack is damaged")
+            raise Failed("the comics pack is damaged")
         num, n = struct.unpack_from("<HB", pack, a)
         title = pack[a + 3:a + 3 + n].decode("utf-8", "replace")
         out[f"{num} {title}".strip()] = b"CMX2" + struct.pack("<HHI", 1, 0, 12) + pack[a:b]
@@ -65,35 +182,50 @@ def song(data):
     return data[:0x10200]
 
 
+def another(files, label):
+    """The label, or with a number if another file has it; as long as the clock's names at most"""
+    out, k = label, 2
+    while out in files:
+        out, k = f"{label[:label.index('/') + LABEL_MAX - 1] if label.startswith(('vectrex/', 'gameboy/')) else label} {k}", k + 1
+    return out
+
+
 def collect(paths):
-    """{kind: {label: data}}, and how many files were left out"""
-    paths = list(store.in_folders(paths))
-    songs = [p for p in paths if p.lower().endswith(".spc")]
-    files, bad = store.read_files([p for p in paths if p not in songs])
-    kinds, games = {}, {}
-    for name, data in files.items():
-        kind, label = name.split("/", 1)
-        if name == "comics/comics":
-            kinds.setdefault(kind, {}).update(split_comics(data))
-        else:
-            kinds.setdefault(kind, {})[label] = data
-    for path in songs:
-        with open(path, "rb") as f:
-            data = f.read()
-        if not spc_album.is_spc(data):
-            print(f"{path}: not a song of the SNES, left out")
-            bad += 1
+    """{kind: {label: data}}; a file that is none of these is left out, with the reason"""
+    kinds, spcs = {}, {}
+    for path in in_folders(paths):
+        try:
+            with open(path, "rb") as f:
+                data = f.read()
+            if path.lower().endswith(".spc"):
+                if not is_spc(data):
+                    raise Failed("not a song of the SNES")
+                title = data[0x2E:0x4E].split(b"\0")[0].decode("latin-1").strip() if data[0x23] == 26 else ""
+                game = (spc_game(data) or "Songs").replace("/", "-")
+                spcs.setdefault(game, []).append((title or stem(path), song(data)))
+                continue
+            kind, label = name_of(path, data)
+        except (Failed, OSError) as e:
+            print(f"{path}: {e.strerror if isinstance(e, OSError) else e}, left out")
             continue
-        title = data[0x2E:0x4E].split(b"\0")[0].decode("latin-1").strip() if data[0x23] == 26 else ""
-        game = (spc_album.game(data) or "Songs").replace("/", "-")
-        games.setdefault(game, []).append((title or store.stem(path), song(data)))
-    for game, its in games.items():
+        files = kinds.setdefault(kind, {})
+        if kind == "comics":
+            files.update(split_comics(data))
+        elif data not in (files.get(label), ):
+            files[another(files, label)] = data
+    for game, its in spcs.items():
         for title, data in its:
-            label, k = f"{game}/{title}", 2
-            while label in kinds.setdefault("spc", {}):
-                label, k = f"{game}/{title} {k}", k + 1
-            kinds["spc"][label] = data
-    return kinds, bad
+            files = kinds.setdefault("spc", {})
+            files[another(files, f"{game}/{title}")] = data
+    games = kinds.get("games", {})
+    if MINE_STORM not in games:
+        for label in [n for n in games if n.startswith("vectrex/")]:
+            print(f"{label}: no bios.bin for the Vectrex, left out")
+            del games[label]
+    for label in sorted(games, key=order)[GAMES_MAX:]:
+        print(f"{label}: the clock has room for {GAMES_MAX} games, left out")
+        del games[label]
+    return {kind: files for kind, files in kinds.items() if files}
 
 
 def replace(path, data):
@@ -104,8 +236,8 @@ def replace(path, data):
 
 
 def order(label):
-    """By name; comics by number"""
-    return [(0, int(p), "") if p.isdigit() else (1, 0, p.lower()) for p in re.findall(r"\d+|\D+", label)]
+    """By name; comics by number; the Vectrex's BIOS first"""
+    return [(-1, 0, "")] if label == MINE_STORM else [(0, int(p), "") if p.isdigit() else (1, 0, p.lower()) for p in re.findall(r"\d+|\D+", label)]
 
 
 def write(out, kinds):
@@ -119,7 +251,7 @@ def write(out, kinds):
             data = files[label]
             crc = f"{zlib.crc32(data):08x}"
             if crcs.setdefault(crc, data) != data:
-                raise store.Failed(f"{kind}/{label}: the same crc32 as another file")
+                raise Failed(f"{kind}/{label}: the same crc32 as another file")
             replace(os.path.join(folder, crc), data)
             plain = "".join(c if " " <= c <= "~" else "?" for c in label)
             lines.append(f"{len(data)} {crc} {plain}\n")
@@ -191,12 +323,12 @@ def main():
 
     paths = a.files or [f for f in DEFAULT if os.path.exists(f)]
     if not a.files and os.path.isdir(SPC):
-        paths += store.listed([SPC], SONGS)
+        paths += listed([SPC], SONGS)
     if not paths:
-        raise store.Failed("no files: .sid files in tunes/, make comics, or name some")
-    kinds, _ = collect(paths)
+        raise Failed("no files: .sid files in tunes/, make comics, make giana D64=..., or name some")
+    kinds = collect(paths)
     if not kinds:
-        raise store.Failed("no file to serve")
+        raise Failed("no file to serve")
     out = os.path.realpath(a.out)
     print(out)
     write(out, kinds)
@@ -212,7 +344,7 @@ def main():
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (store.Failed, OSError) as e:
+    except (Failed, OSError) as e:
         sys.exit(f"serve: {e}")
     except KeyboardInterrupt:
         print()

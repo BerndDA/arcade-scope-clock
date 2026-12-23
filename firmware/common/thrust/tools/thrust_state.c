@@ -1,4 +1,4 @@
-/* thrust_state GAME.D64 BASIC.ROM KERNAL.ROM thrust.c64: for the clock's flash (make thrust in firmware/controller) */
+/* thrust_state GAME.D64 BASIC.ROM KERNAL.ROM thrust.c64: for the clock (tools/serve.py) (make thrust in firmware/controller) */
 #include <stdio.h>
 
 #include "thrust_boot.h"

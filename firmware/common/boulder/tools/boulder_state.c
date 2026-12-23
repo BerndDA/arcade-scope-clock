@@ -1,4 +1,4 @@
-/* boulder_state GAME.D64 BASIC.ROM KERNAL.ROM boulder.c64: for the clock's flash (make boulder in firmware/controller) */
+/* boulder_state GAME.D64 BASIC.ROM KERNAL.ROM boulder.c64: for the clock (tools/serve.py) (make boulder in firmware/controller) */
 #include <stdio.h>
 
 #include "boulder_boot.h"

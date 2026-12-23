@@ -12,8 +12,8 @@ static void audio_write(uint16_t addr, uint8_t val);
 #include "peanut_gb/peanut_gb.h"
 
 static struct gb_s *gb;
-static const uint8_t *rom, *copy;
-static uint32_t copied, cram_size;
+static const uint8_t *rom;
+static uint32_t cram_size;
 static uint8_t *cram;
 static gameboy_line_fn line_out;
 static bool crashed;
@@ -53,7 +53,7 @@ const struct gb2sid *gameboy_sound_state(void) { return snd; }
 static uint8_t rom_read(struct gb_s *g, const uint_fast32_t a)
 {
 	(void)g;
-	return a < copied ? copy[a] : rom[a];
+	return rom[a];
 }
 
 static uint8_t cram_read(struct gb_s *g, const uint_fast32_t a)
@@ -99,8 +99,6 @@ const char *gameboy_init(void *mem, size_t size, const uint8_t *r, uint32_t rom_
 	cram = (uint8_t *)mem + MACHINE;
 	cram_size = need;
 	rom = r;
-	copy = NULL;
-	copied = 0;
 	line_out = line;
 	crashed = false;
 	snd = NULL;
@@ -114,13 +112,6 @@ const char *gameboy_init(void *mem, size_t size, const uint8_t *r, uint32_t rom_
 	snd = (struct gb2sid *)((uint8_t *)mem + ALIGNED(sizeof(struct gb_s)));
 	gameboy_sound(1000000, NULL);
 	return NULL;
-}
-
-void gameboy_rom_copy(const uint8_t *c, uint32_t n)
-{
-	copied = 0;
-	copy = c;
-	copied = c ? n : 0;
 }
 
 struct gameboy_view gameboy_look(void) { return (struct gameboy_view){gb->vram, gb->oam, gb->wram, gb->hram_io}; }
