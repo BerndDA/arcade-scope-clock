@@ -13,7 +13,7 @@ const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "
                                               "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO", "COMICS",
                                               "KIWI DES SCHICKSALS", "VIDEO", "GIANA SISTERS", "TRAILER", "BUBBLE BOBBLE", "VECTREX", "GAME BOY", "FROGGER", "BOULDER DASH", "THRUST"};
 
-enum kind { SCENE, C64GAME, VXCART, GBCART, H12, DRIFT, SCREEN, SIDCHIP, SPEAKER, WIFI, CAL, SUB };
+enum kind { SCENE, C64GAME, VXCART, GBCART, H12, DRIFT, SCREEN, SIDCHIP, SOUND, SPEAKER, WIFI, CAL, SUB };
 struct item {
 	const char *label;
 	enum kind kind;
@@ -39,6 +39,7 @@ static const struct item main_items[] = {
 };
 static const struct item settings_items[] = {
 	{"SID CHIP", SIDCHIP, 0},
+	{"SOUND", SOUND, 0},
 	{"SPEAKER", SPEAKER, 0},
 	{"TEST PATTERN", SCENE, SCENE_TEST},
 	{"CALIBRATE", CAL, 0},
@@ -84,6 +85,10 @@ static bool change(enum kind k, int dir)
 	case H12: settings.h12 = !settings.h12; return true;
 	case DRIFT: settings.drift = !settings.drift; return true;
 	case SCREEN: settings.round = !settings.round; return true;
+	case SOUND:
+		settings.sound_off = !settings.sound_off;
+		sid_bus_mute(settings.sound_off);
+		return true;
 	case SPEAKER:
 		settings.speaker_off = !settings.speaker_off;
 		sid_bus_speaker(!settings.speaker_off);   /* heard at once */
@@ -157,6 +162,7 @@ int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
 		case DRIFT: snprintf(v, 16, "%s", settings.drift ? "ON" : "OFF"); break;
 		case SCREEN: snprintf(v, 16, "%s", settings.round ? "TUBE" : "SCOPE"); break;
 		case SIDCHIP: snprintf(v, 16, "%s", settings.sid_auto ? "AUTO" : settings.sid8580 ? "8580" : "6581"); break;
+		case SOUND: snprintf(v, 16, "%s", settings.sound_off ? "OFF" : "ON"); break;
 		case SPEAKER: snprintf(v, 16, "%s", settings.speaker_off ? "OFF" : "ON"); break;
 		case WIFI: snprintf(v, 16, "%s", timesync_state()); edit = false; break;
 		default: v[0] = 0; edit = false; break;

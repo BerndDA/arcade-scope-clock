@@ -59,13 +59,10 @@
 static const uint8_t PIN_D[8] = {0, 1, 9, 10, 11, 12, 13, 14};
 static const uint8_t PIN_A[5] = {15, 22, 26, 27, 28};
 static uint32_t d_bits[256], a_bits[32], bus_mask;
-static uint8_t shadow[0x19];   /* each register's last value sent (sid_bus_fade) */
 
-static void __not_in_flash_func(write_reg)(uint8_t reg, uint8_t val)
+static void __not_in_flash_func(bus_write)(uint8_t reg, uint8_t val)
 {
-	if (reg > 0x18 && !(reg & SID_BUS_CMD)) return;   /* a tune's $D41F = $FF would open the config mode */
 	reg &= 0x1F;
-	if (reg <= 0x18) shadow[reg] = val;
 	gpio_put_masked(bus_mask, a_bits[reg] | d_bits[val]);
 	busy_wait_at_least_cycles(15);        /* 100 ns setup */
 	gpio_put(PIN_CS, 0);
@@ -88,7 +85,6 @@ static void __not_in_flash_func(write_reg)(uint8_t reg, uint8_t val)
 #define CTL_RES_N  (1u << 13)
 
 static uint16_t ctl;
-static uint8_t shadow[0x19];    /* each register's last value sent (sid_bus_fade) */
 static volatile bool amp_off;   /* the menu's SPEAKER OFF: AMP_EN stays low */
 
 static void __not_in_flash_func(shift_out)(uint16_t word)
@@ -116,12 +112,8 @@ static void __not_in_flash_func(strobe)(void)
 }
 #endif
 
-static void __not_in_flash_func(write_reg)(uint8_t reg, uint8_t val)
+static void __not_in_flash_func(bus_write)(uint8_t reg, uint8_t val)
 {
-#ifdef SID_KICK
-	if (reg > 0x18 && !(reg & SID_BUS_CMD)) return;   /* no tune reaches the SIDKick's commands */
-#endif
-	if (reg <= 0x18) shadow[reg] = val;
 	shift_out((uint16_t)(ctl | (reg & 0x1Fu) << 8 | val));
 #ifdef SID_KICK_SOCKET
 	strobe();
@@ -133,6 +125,27 @@ static void __not_in_flash_func(write_reg)(uint8_t reg, uint8_t val)
 }
 
 #endif
+
+static uint8_t shadow[0x19];    /* each register's last value sent, or kept back while muted */
+static volatile bool muted;     /* the menu's SOUND OFF */
+
+static void __not_in_flash_func(write_reg)(uint8_t reg, uint8_t val)
+{
+#ifdef SID_KICK
+	if (reg > 0x18 && !(reg & SID_BUS_CMD)) return;   /* no tune reaches the SIDKick's commands ($D41F = $FF: the config mode) */
+#endif
+	if (reg <= 0x18) {
+		shadow[reg] = val;
+		if (muted) return;
+	}
+	bus_write(reg, val);
+}
+/* All registers, the gates after their envelopes */
+static void __not_in_flash_func(write_all)(const uint8_t *val)
+{
+	for (uint8_t r = 0; r <= 0x18; r++) if (r % 7 != 4 || r > 0x12) write_reg(r, val[r]);
+	for (uint8_t r = 4; r <= 0x12; r += 7) write_reg(r, val[r]);
+}
 
 #ifndef QSIZE
 #define QSIZE 2048   /* a power of two; a digi tune queues a few hundred in 25 ms, @digi 800 (32 kHz) */
@@ -214,15 +227,14 @@ static bool __not_in_flash_func(kick_up)(uint alarm_num)
 			continue;
 		}
 #ifndef SID_BUS_PARALLEL
-		if (!amp_off) ctl |= CTL_AMP_EN;   /* goes out with the next write */
+		if (!amp_off && !muted) ctl |= CTL_AMP_EN;   /* goes out with the next write */
 #endif
 		if (image_dac) {
 			write_reg(SID_BUS_CMD | 0x1F, 0xFC);
 			write_reg(0x18, image[0x18]);   /* a sample */
 			in_dac = true;
 		} else {
-			for (uint8_t r = 0; r <= 0x18; r++) if (r % 7 != 4 || r > 0x12) write_reg(r, image[r]);
-			for (uint8_t r = 4; r <= 0x12; r += 7) write_reg(r, image[r]);   /* the gates after their envelopes */
+			write_all(image);
 		}
 		kick = UP;
 	}
@@ -354,6 +366,7 @@ void sid_bus_flush(void)
 #else
 	ctl &= ~CTL_RES_N;   /* reset: all registers 0, silent */
 	shift_out(ctl);
+	memset(shadow, 0, sizeof shadow);
 	busy_wait_us(20);    /* more than ten PHI2 cycles */
 	ctl |= CTL_RES_N;
 	shift_out(ctl);
@@ -458,7 +471,7 @@ void sid_bus_init(void)
 	pwm_set_gpio_level(PIN_PHI2, (PHI2_WRAP + 1) / 2);
 	pwm_set_enabled(slice, true);
 	busy_wait_us(20);
-	for (uint8_t r = 0; r <= 0x18; r++) write_reg(r, 0);   /* silent, whatever it held */
+	for (uint8_t r = 0; r <= 0x18; r++) bus_write(r, 0);   /* silent, whatever it held */
 #else
 	gpio_init(PIN_CS);
 	gpio_put(PIN_CS, 1);
@@ -492,7 +505,7 @@ void sid_bus_init(void)
 	pwm_set_enabled(slice, true);
 #ifdef SID_KICK_SOCKET
 	busy_wait_us(20);
-	for (uint8_t r = 0; r <= 0x18; r++) write_reg(r, 0);   /* silent, whatever it held */
+	for (uint8_t r = 0; r <= 0x18; r++) bus_write(r, 0);   /* silent, whatever it held */
 #else
 	/* 2. RES# low, amplifier off, then let the 595s drive */
 	ctl = 0;
@@ -506,7 +519,7 @@ void sid_bus_init(void)
 #ifndef SID_KICK
 	/* 4. The amplifier 10 ms later, against the pop. With the SIDKick: after its restart */
 	sleep_ms(10);
-	if (!amp_off) ctl |= CTL_AMP_EN;
+	if (!amp_off && !muted) ctl |= CTL_AMP_EN;
 	shift_out(ctl);
 #endif
 #endif
@@ -522,14 +535,11 @@ void sid_bus_init(void)
 #endif
 }
 
-void sid_bus_speaker(bool on)
+/* (locked) */
+static void amplifier(void)
 {
-#ifdef SID_BUS_PARALLEL
-	(void)on;
-#else
-	uint32_t irq = lock();   /* the alarm also sends ctl */
-	amp_off = !on;
-	if (!on) {
+#ifndef SID_BUS_PARALLEL
+	if (amp_off || muted) {
 		ctl &= (uint16_t)~CTL_AMP_EN;
 		if (alarm >= 0) shift_out(ctl);   /* at once (once sid_bus_init has run): no CS#, so the SID takes nothing */
 	}
@@ -538,6 +548,58 @@ void sid_bus_speaker(bool on)
 #else
 	else if (ctl & CTL_RES_N) ctl |= CTL_AMP_EN;   /* not before the start-up has set it */
 #endif
+#endif
+}
+
+void sid_bus_speaker(bool on)
+{
+#ifdef SID_BUS_PARALLEL
+	(void)on;
+#else
+	uint32_t irq = lock();   /* the alarm also sends ctl */
+	amp_off = !on;
+	amplifier();
 	unlock(irq);
 #endif
+}
+
+void sid_bus_mute(bool on)
+{
+	uint32_t irq = lock();
+
+	if (alarm < 0 || on == muted) {   /* before sid_bus_init: that starts silent */
+		muted = on;
+		unlock(irq);
+		return;
+	}
+	if (on) {
+		muted = true;
+		amplifier();
+#ifdef SID_KICK
+		/* starting: it gets nothing when it is up. In its DAC mode the last sample stays: silence */
+		if (kick == UP && !in_dac)
+#endif
+			for (uint8_t r = 0; r <= 0x18; r++) bus_write(r, 0);
+	} else {
+		muted = false;
+#ifdef SID_KICK
+		/* It may have been started anew meanwhile: its chip or DAC mode again, then what it missed */
+		if (kick == UP) {
+			const bool dac = in_dac;
+			uint8_t now[0x19];
+
+			memcpy(now, shadow, sizeof now);
+			hardware_alarm_cancel((uint)alarm);
+			q_head = q_tail;       /* (half a second old when it is up) */
+			restart();
+			memcpy(image, now, sizeof image);
+			image_dac = dac;
+			model = chip8580;      /* (a flush forgets `model`) */
+		}
+#else
+		amplifier();
+		write_all(shadow);
+#endif
+	}
+	unlock(irq);
 }

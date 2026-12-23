@@ -226,6 +226,7 @@ int main(void)
 	picture_wide = !settings.round;         /* the menu's SCREEN: TUBE or SCOPE */
 	beam_start(&cfg);
 	picture_text("MARIO KART", "LOADING");
+	sid_bus_mute(settings.sound_off);
 	sid_bus_speaker(!settings.speaker_off);
 	sid_bus_init();                         /* the SIDKick starts anew, half a second */
 	usbview_sid_chip(settings.sid_auto || settings.sid8580);

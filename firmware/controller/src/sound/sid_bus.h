@@ -63,3 +63,8 @@ void sid_bus_core1(bool on);
  * plays on. Off at once; on again with the next write (after the start-up's 10 ms, and with a
  * SIDKick after its restart). Nothing with SID_BUS_PARALLEL: no amplifier there. */
 void sid_bus_speaker(bool on);
+
+/* The menu's SOUND OFF: the SID gets no register and the speaker's amplifier is off, whatever plays goes on
+ * unheard; on again it gets what it missed, and sounds on. A SIDKick may be taken out or started anew (its boot
+ * mode) meanwhile. Only the SIDKick's own commands (its chip, its DAC mode) still go out. */
+void sid_bus_mute(bool on);

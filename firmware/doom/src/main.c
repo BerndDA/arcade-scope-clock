@@ -83,6 +83,7 @@ static bool sound_tick(repeating_timer_t *t) { (void)t; irq_set_pending(mix_irq)
 
 static void sound_start(void)
 {
+    sid_bus_mute(settings.sound_off);
     sid_bus_speaker(!settings.speaker_off);
     sid_bus_init();
     sid_bus_queue(time_us_32(), SID_BUS_CMD | 0x1F, 0xFC);      /* the DAC mode: $D418 is the sample */

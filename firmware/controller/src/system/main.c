@@ -548,6 +548,7 @@ int main(void)
 	clock_set_tz(settings.tz);
 	calib_cfg(&cfg);
 	beam_start(&cfg);   /* first: it claims its PIO state machines and DMA channels */
+	sid_bus_mute(settings.sound_off);
 	sid_bus_speaker(!settings.speaker_off);   /* before the start-up enables the amplifier */
 	sid_bus_init();
 	sound_init();
