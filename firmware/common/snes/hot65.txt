@@ -1,0 +1,17 @@
+bb_05 bb_0a bb_10 bb_18 bb_20 bb_28 bb_29 bb_2c bb_38 bb_48 bb_49 bb_60 bb_64 bb_68 bb_69 bb_6a bb_7f bb_80
+bb_85 bb_89 bb_8c bb_8d bb_8e bb_8f bb_9c bb_9d bb_a0 bb_a2 bb_a5 bb_a6 bb_a8 bb_a9 bb_aa bb_ad bb_ae bb_b0
+bb_b5 bb_bd bb_bf bb_c2 bb_c9 bb_ca bb_cd bb_ce bb_d0 bb_e0 bb_e2 bb_e8 bb_e9 bb_f0 bb_fc bw_05 bw_06 bw_09
+bw_0a bw_10 bw_18 bw_1a bw_1f bw_20 bw_24 bw_26 bw_29 bw_2a bw_30 bw_35 bw_38 bw_39 bw_45 bw_48 bw_49 bw_4a
+bw_4c bw_5a bw_5d bw_60 bw_64 bw_65 bw_68 bw_69 bw_75 bw_79 bw_7a bw_7d bw_80 bw_84 bw_85 bw_86 bw_88 bw_89
+bw_8c bw_8d bw_8e bw_8f bw_90 bw_95 bw_97 bw_98 bw_99 bw_9b bw_9c bw_9d bw_9f bw_a0 bw_a2 bw_a4 bw_a5 bw_a6
+bw_a8 bw_a9 bw_ac bw_ad bw_ae bw_b0 bw_b2 bw_b5 bw_b7 bw_b9 bw_bb bw_bd bw_be bw_bf bw_c0 bw_c2 bw_c5 bw_c6
+bw_c8 bw_c9 bw_ca bw_cd bw_d0 bw_d1 bw_d5 bw_de bw_e0 bw_e2 bw_e8 bw_e9 bw_ea bw_eb bw_ec bw_ed bw_f0 bw_fa
+wb_10 wb_8c wb_8d wb_9c wb_a0 wb_a9 wb_bd wb_c2 wb_ca wb_f0 ww_04 ww_05 ww_06 ww_08 ww_09 ww_0a ww_10 ww_15
+ww_18 ww_19 ww_1a ww_1d ww_20 ww_22 ww_24 ww_26 ww_28 ww_29 ww_2a ww_2c ww_30 ww_34 ww_35 ww_38 ww_39 ww_3a
+ww_3c ww_40 ww_45 ww_46 ww_48 ww_49 ww_4a ww_4b ww_4c ww_4d ww_50 ww_54 ww_55 ww_5a ww_60 ww_64 ww_65 ww_68
+ww_69 ww_6a ww_6b ww_6c ww_6d ww_6f ww_70 ww_74 ww_75 ww_79 ww_7a ww_7c ww_7d ww_7f ww_80 ww_84 ww_85 ww_86
+ww_88 ww_89 ww_8a ww_8b ww_8c ww_8d ww_8e ww_8f ww_90 ww_94 ww_95 ww_98 ww_99 ww_9b ww_9c ww_9d ww_9e ww_9f
+ww_a0 ww_a2 ww_a4 ww_a5 ww_a6 ww_a8 ww_a9 ww_aa ww_ab ww_ac ww_ad ww_ae ww_af ww_b0 ww_b1 ww_b2 ww_b4 ww_b5
+ww_b6 ww_b7 ww_b9 ww_bb ww_bc ww_bd ww_be ww_bf ww_c0 ww_c2 ww_c4 ww_c5 ww_c6 ww_c8 ww_c9 ww_ca ww_cc ww_cd
+ww_d0 ww_d1 ww_d5 ww_d6 ww_d9 ww_da ww_df ww_e0 ww_e2 ww_e5 ww_e6 ww_e8 ww_e9 ww_ea ww_eb ww_ec ww_ed ww_ee
+ww_f0 ww_f4 ww_f5 ww_f6 ww_f9 ww_fa ww_fc ww_fd

@@ -16,8 +16,10 @@ struct smk_shape { uint8_t kind, mask, part; float v[4]; };
 
 /* The track: polylines in the map's pixels (1024 a side, y down). dim: the edge of what can be driven on at all
  * (walls, the end of the world); else the road's edge */
+#ifndef SMK_VERTS   /* (the Pico's are smaller: firmware/kart) */
 #define SMK_LINES 400
 #define SMK_VERTS 4000
+#endif
 struct smk_track {
 	uint16_t n, verts;
 	struct { uint16_t from, n; uint8_t kind; } line[SMK_LINES];
@@ -49,6 +51,9 @@ int smk_karts(struct smk_kart k[SMK_KARTS], const uint8_t *ram, const int16_t in
 /* What the game writes on its picture: the item in the box (smkdrivers.h; -1: empty), the place 1 to 8, the lap 1 to 5 */
 struct smk_status { int8_t item; uint8_t place, lap; };
 void smk_status(struct smk_status *s, const struct smk_kart *karts, const uint8_t *ram);
+/* For a track traced beforehand: the map and the surfaces (as for smk_trace) as they are now, so that coins and panels
+ * that were taken aren't drawn. NULL: all of them are there */
+void smk_live(const uint8_t *map, const uint8_t *surface);
 /* status: NULL, none. wide: for a scope's 10 x 8 cm (+-1.3 x +-1.04) instead of the round screen */
 int smk_draw(const struct smk_track *t, const struct smk_view *v, const struct smk_kart *karts, int n,
              const struct smk_status *status, bool wide, struct smk_shape *out, int max);

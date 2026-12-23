@@ -15,19 +15,26 @@ static const char *const names[8] = {"MARIO", "LUIGI", "BOWSER", "PRINCESS", "DO
 static const char *const cups[4] = {"MUSHROOM CUP", "FLOWER CUP", "STAR CUP", "SPECIAL CUP"};
 static const char *const classes[3] = {"50cc", "100cc", "150cc"};
 
+#ifdef SMK_TEXT_LIST
+struct scope_dl *SMK_TEXT_LIST(void);
+#endif
 /* ---- Text: the clock's own font, by a list of its own, as shapes */
 static void text(const char *s, float x, float y, float h, int part)
 {
-	static struct scope_dl dl;
-	scope_dl_begin(&dl, 0.0f, 0.0f);
-	scope_dl_round(&dl, 0.0f);
-	scope_dl_gain(&dl, 0.5f, 0.5f);
-	scope_text(&dl, s, x, y, h);
-	for (int i = 0; i < dl.n; i++) {
-		const struct scope_orbit *o = &dl.items[i];
+#ifdef SMK_TEXT_LIST   /* the Pico: a list of the beam's that is free */
+	struct scope_dl *const dl = SMK_TEXT_LIST();
+#else
+	static struct scope_dl own, *const dl = &own;
+#endif
+	scope_dl_begin(dl, 0.0f, 0.0f);
+	scope_dl_round(dl, 0.0f);
+	scope_dl_gain(dl, 0.5f, 0.5f);
+	scope_text(dl, s, x, y, h);
+	for (int i = 0; i < dl->n; i++) {
+		const struct scope_orbit *o = &dl->items[i];
 		const int sel = SCOPE_MUX_SEL(o->mux);
 		float cx, cy, rx, ry;
-		scope_orbit_shape(&dl, o, &cx, &cy, &rx, &ry);
+		scope_orbit_shape(dl, o, &cx, &cy, &rx, &ry);
 		if (!o->mask) continue;
 		if (sel == SCOPE_MUX_COS) smk_ellipse(cx, cy, rx, ry, o->mask, part);
 		else if (sel == SCOPE_MUX_NSIN) smk_line(cx - rx, cy + ry, cx + rx, cy - ry, part);
@@ -103,7 +110,10 @@ static int put(char *s, int n, int size, char c)
 static int race_rows(struct row *r, int max, const struct smk_ppu *p, const uint16_t *vram)
 {
 	int n = 0;
+	uint8_t many[256] = {0};
+	for (int i = 0; i < 128; i++) many[p->oam[2 * i] >> 8]++;
 	for (int y = 8; y < 108 && n < max; y++) {
+		if (many[y] < 2) continue;
 		int8_t who[32];
 		int k = 0;
 		for (int i = 0; i < 128 && k < 32; i++)
@@ -131,7 +141,10 @@ static int race_rows(struct row *r, int max, const struct smk_ppu *p, const uint
 static int ram_rows(struct row *r, int max, const uint8_t *oam)
 {
 	int n = 0;
+	uint8_t many[256] = {0};
+	for (int i = 0; i < 128; i++) many[oam[4 * i + 1]]++;
 	for (int y = 8; y < 224 && n < max; y++) {
+		if (!many[y]) continue;
 		struct row q = {.x = 0, .y = y};
 		int len = 0, last = -1, pal = -1;
 		for (;;) {   /* from left to right */

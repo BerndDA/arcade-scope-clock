@@ -13,12 +13,11 @@
 #include "pico/stdlib.h"
 #include "tusb.h"
 
-#include "doomlines.h"
 #include "scope.h"
 
 #define SLOW_US 200000
 
-static bool on;
+static bool on, wide;
 static const struct scope_dl *next, *now;       /* waiting, being sent */
 static uint32_t at, size;                       /* in the packet's payload */
 static uint8_t sum, head[8];
@@ -34,8 +33,9 @@ bool usbview_key(int c)
     return true;
 }
 
-void usbview_frame(const struct scope_dl *dl)
+void usbview_frame(const struct scope_dl *dl, bool scope)
 {
+    wide = scope;
     if (!on) return;
     if (next) skipped++;
     next = dl;
@@ -55,9 +55,9 @@ static uint8_t byte(uint32_t i)
     if (i < size - 1) return ((const uint8_t *)now->items)[i - sizeof head];
     /* the flags: the screen, viewer.h */
 #ifdef SCOPE_TUBE_DG7_74A
-    return doomlines_wide ? 0x0A : 0x0E;
+    return wide ? 0x0A : 0x0E;
 #else
-    return doomlines_wide ? 0x02 : 0x06;
+    return wide ? 0x02 : 0x06;
 #endif
 }
 

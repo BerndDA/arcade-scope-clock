@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Doom's console over USB: say.py SECONDS [TEXT | +SECONDS ...]: sends each text (or waits), prints what comes back,
-for SECONDS in all"""
+for SECONDS in all. PRODUCT="Arcade Scope Kart": another firmware's"""
 import glob
 import os
 import select
@@ -27,7 +27,7 @@ def port(product="Arcade Scope Doom"):
 
 
 if __name__ == "__main__":
-    f, end = port(), time.time() + float(sys.argv[1])
+    f, end = port(os.environ.get("PRODUCT", "Arcade Scope Doom")), time.time() + float(sys.argv[1])
     todo, at = sys.argv[2:], time.time() + 0.3
     while time.time() < end:
         if todo and time.time() >= at:

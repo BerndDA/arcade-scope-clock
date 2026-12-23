@@ -443,6 +443,10 @@ void smk_status(struct smk_status *s, const struct smk_kart *karts, const uint8_
 	s->item = dark || ram[0xD70] >= SMK_ITEMS ? -1 : (int8_t)ram[0xD70];
 }
 
+/* On the Pico: what a race's picture takes its time in, in the RAM */
+#ifndef SMK_RAM
+#define SMK_RAM
+#endif
 static struct smk_shape *out;
 static int n_out, max_out;
 static float SX, X_MAX, Y_LOW, Y_HIGH, Y0;   /* picture units per screen pixel, the picture's edges, the look-at's height */
@@ -455,7 +459,7 @@ static int n_cover;   /* of them, the menus' over the race: they stay */
 static int first_box;
 
 /* The part a..b of a line that lies in a rectangle; false: none */
-static bool within(float x1, float y1, float dx, float dy, float x0, float xe, float y0, float ye, float *a, float *b)
+static SMK_RAM bool within(float x1, float y1, float dx, float dy, float x0, float xe, float y0, float ye, float *a, float *b)
 {
 	const float p[4] = {-dx, dx, -dy, dy}, q[4] = {x1 - x0, xe - x1, y1 - y0, ye - y1};
 	for (int k = 0; k < 4; k++) {
@@ -467,9 +471,11 @@ static bool within(float x1, float y1, float dx, float dy, float x0, float xe, f
 }
 
 /* The part a..b of a line, without what the boxes from i on hide */
-static void shown(float x1, float y1, float dx, float dy, float a, float b, int i, int part)
+static SMK_RAM void shown(float x1, float y1, float dx, float dy, float a, float b, int i, int part)
 {
+	const float left = dx < 0.0f ? x1 + dx : x1, right = dx < 0.0f ? x1 : x1 + dx, low = dy < 0.0f ? y1 + dy : y1, high = dy < 0.0f ? y1 : y1 + dy;
 	for (; i < n_box; i++) {
+		if (right < box[i].x0 || left > box[i].x1 || high < box[i].y0 || low > box[i].y1) continue;   /* nearly all: not near it */
 		float c = a, d = b;
 		if (!within(x1, y1, dx, dy, box[i].x0, box[i].x1, box[i].y0, box[i].y1, &c, &d)) continue;
 		if (c > a) shown(x1, y1, dx, dy, a, c, i + 1, part);
@@ -480,17 +486,20 @@ static void shown(float x1, float y1, float dx, float dy, float a, float b, int 
 	out[n_out++] = (struct smk_shape){SMK_LINE, 0xFF, (uint8_t)part, {x1 + a * dx, y1 + a * dy, x1 + b * dx, y1 + b * dy}};
 }
 
-static void line(float x1, float y1, float x2, float y2, int part)
+static SMK_RAM void line(float x1, float y1, float x2, float y2, int part)
 {
 	float a = 0.0f, b = 1.0f;
+	if ((x1 < -X_MAX && x2 < -X_MAX) || (x1 > X_MAX && x2 > X_MAX) || (y1 < Y_LOW && y2 < Y_LOW) || (y1 > Y_HIGH && y2 > Y_HIGH)) return;
 	if (within(x1, y1, x2 - x1, y2 - y1, -X_MAX, X_MAX, Y_LOW, Y_HIGH, &a, &b)) shown(x1, y1, x2 - x1, y2 - y1, a, b, first_box, part);
 }
 
-static void ellipse(float cx, float cy, float rx, float ry, uint8_t mask, int part)
+static SMK_RAM void ellipse(float cx, float cy, float rx, float ry, uint8_t mask, int part)
 {
 	if (cx - rx < -X_MAX || cx + rx > X_MAX || cy - ry < Y_LOW || cy + ry > Y_HIGH || n_out >= max_out) return;
+	static float c[8], s[8];
+	if (c[0] == 0.0f) for (int k = 0; k < 8; k++) { const float t = ((float)k + 0.5f) * 0.78539816f; c[k] = cosf(t); s[k] = sinf(t); }
 	for (int k = 0; k < 8; k++) {   /* its hidden eighths, by their middles */
-		const float t = ((float)k + 0.5f) * 0.78539816f, x = cx - rx * cosf(t), y = cy + ry * sinf(t);
+		const float x = cx - rx * c[k], y = cy + ry * s[k];
 		for (int i = first_box; i < n_box; i++)
 			if (x > box[i].x0 && x < box[i].x1 && y > box[i].y0 && y < box[i].y1) mask &= (uint8_t)~(1u << k);
 	}
@@ -499,13 +508,13 @@ static void ellipse(float cx, float cy, float rx, float ry, uint8_t mask, int pa
 
 #define NEAR 60.0f     /* DSP units before the eye */
 struct cam { float d, h, v; };
-static struct cam to_cam(const struct smk_view *w, float x, float y, float z)   /* map pixels; z up */
+static SMK_RAM struct cam to_cam(const struct smk_view *w, float x, float y, float z)   /* map pixels; z up */
 {
 	const float dx = 4.0f * x - w->ex, dy = 4.0f * y - w->ey, dz = 4.0f * z - w->ez;
 	return (struct cam){-(dx * w->nx + dy * w->ny + dz * w->nz), dx * w->hx + dy * w->hy, dx * w->vx + dy * w->vy + dz * w->vz};
 }
 
-static void seg3(const struct smk_view *w, struct cam a, struct cam b, int part)
+static SMK_RAM void seg3(const struct smk_view *w, struct cam a, struct cam b, int part)
 {
 	if (a.d < NEAR && b.d < NEAR) return;
 	if (a.d < NEAR || b.d < NEAR) {
@@ -518,7 +527,7 @@ static void seg3(const struct smk_view *w, struct cam a, struct cam b, int part)
 }
 
 /* Strokes drawn by hand (smkdrivers.h) at cx, cy, a unit h large; flip -1: mirrored; near: with the details */
-static void strokes(const int8_t *q, float cx, float cy, float h, float flip, bool near, int part)
+static SMK_RAM void strokes(const int8_t *q, float cx, float cy, float h, float flip, bool near, int part)
 {
 	while (*q) {
 		const int8_t op = *q++;
@@ -585,7 +594,7 @@ static const float body[8][3] = {
 };
 static const uint8_t face[5][4] = {{0, 1, 2, 3}, {5, 4, 7, 6}, {1, 5, 6, 2}, {4, 0, 3, 7}, {3, 2, 6, 7}};   /* back, front, right, left, top */
 
-static void kart(const struct smk_view *w, const struct smk_kart *k)
+static SMK_RAM void kart(const struct smk_view *w, const struct smk_kart *k)
 {
 	const float c = cosf(k->turn), s = sinf(k->turn);
 	const int part = k->hero ? SMK_HERO : SMK_OTHERS;
@@ -723,7 +732,17 @@ void smk_kart_at(float x, float y, float unit, float turn, int driver, int part)
 	for (int i = boxes; i < b; i++) smk_hide(x + box[i].x0, x + box[i].x1, y + box[i].y0, y + box[i].y1);
 }
 
-int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct smk_kart *karts, int n,
+static const uint8_t *live_map, *live_surf;
+void smk_live(const uint8_t *m, const uint8_t *surface) { live_map = m; live_surf = surface; }
+/* Taken since the track was traced? By what the tile under it is now */
+static bool taken(int kind, float x, float y)
+{
+	if (!live_map) return false;
+	const uint8_t s = live_surf[live_map[N * ((int)y >> 3) + ((int)x >> 3)]];
+	return s != (kind == SMK_COIN ? GOLD : ITEM);
+}
+
+int SMK_RAM smk_draw(const struct smk_track *t, const struct smk_view *w, const struct smk_kart *karts, int n,
              const struct smk_status *status, bool wide, struct smk_shape *o, int max)
 {
 	out = o;
@@ -756,12 +775,16 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 		else kart(w, &karts[near]);
 	}
 
-	/* The road first: if there is too much, walls and marks are left out */
+	/* The road first: if there is too much, walls and marks are left out, but not the map and what is beside it */
+	if (max > 650) max_out = 650;
 	for (int kind = SMK_ROAD; kind <= SMK_PAINT; kind++) for (int i = 0; i < t->n; i++) {
 		if (t->line[i].kind != kind) continue;
 		const float *x = t->x + t->line[i].from, *y = t->y + t->line[i].from;
 		struct cam a = to_cam(w, x[0], y[0], 0.0f);
+		if (a.d < NEAR && kind >= SMK_PANEL && kind <= SMK_GLYPH) continue;
+		if (a.d < NEAR && kind == SMK_PAINT) continue;
 		int part = kind <= SMK_GLYPH ? SMK_FIELD : SMK_BACK;
+		if ((kind == SMK_COIN || kind == SMK_PANEL || kind == SMK_GLYPH) && taken(kind, x[0], y[0])) continue;
 		if (kind == SMK_COIN) {   /* flat on the road */
 			if (a.d >= NEAR && 12.0f * w->les * SX / a.d >= 0.005f) flat(w, x[0], y[0], 0.0f, 3.0f, 0xFF, SMK_FIELD);
 			continue;
@@ -778,11 +801,16 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 				const float ka = w->les * SX / a.d, kb = w->les * SX / b.d;
 				if (fabsf(ka * a.h - kb * b.h) + fabsf(ka * a.v - kb * b.v) < 0.03f) break;
 			}
+			if ((kind == SMK_ROAD || kind == SMK_WALL) && j < t->line[i].n - 1 && a.d >= NEAR && b.d >= NEAR) {   /* far away: not each point */
+				const float ka = w->les * SX / a.d, kb = w->les * SX / b.d;
+				if (fabsf(ka * a.h - kb * b.h) + fabsf(ka * a.v - kb * b.v) < 0.03f) continue;
+			}
 			seg3(w, a, b, part);
 			a = b;
 		}
 	}
 	n_box = n_cover;
+	max_out = max;
 	/* The horizon, and above it the map with the karts' places, north up */
 	const float hz = Y0 + w->les * SX * (w->nz / -w->vz);
 	line(-X_MAX, hz, X_MAX, hz, SMK_BACK);
@@ -790,7 +818,16 @@ int smk_draw(const struct smk_track *t, const struct smk_view *w, const struct s
 	for (int i = 0; i < t->n; i++) {
 		if (t->line[i].kind != SMK_ROAD && t->line[i].kind != SMK_START) continue;
 		const float *x = t->x + t->line[i].from, *y = t->y + t->line[i].from;
-		for (int j = 1; j < t->line[i].n; j++) line(mx + ms * x[j - 1], my - ms * y[j - 1], mx + ms * x[j], my - ms * y[j], SMK_BACK);
+		/* so small that short pieces would only be dots: from one point to the next that is far enough, and no islands */
+		const int last = t->line[i].n - 1;
+		float far = 0.0f;
+		for (int j = 1; j <= last; j++) far = fmaxf(far, fabsf(x[j] - x[0]) + fabsf(y[j] - y[0]));
+		if (t->line[i].kind == SMK_ROAD && far < 80.0f) continue;
+		for (int j = 1, k = 0; j <= last; j++) {
+			if (j < last && fabsf(x[j] - x[k]) + fabsf(y[j] - y[k]) < 32.0f) continue;
+			line(mx + ms * x[k], my - ms * y[k], mx + ms * x[j], my - ms * y[j], SMK_BACK);
+			k = j;
+		}
 	}
 	for (int k = 0; k < n && n_out < max_out; k++) {
 		if (karts[k].driver >= SMK_THROWN) continue;

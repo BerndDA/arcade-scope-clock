@@ -74,7 +74,7 @@ int picture_frame(void)
     if (shown < 0) return -1;       /* nothing of it: the last one stays */
     fit();
     beam_frame_publish(dl);
-    usbview_frame(dl);
+    usbview_frame(dl, doomlines_wide);
     last = dl;
     return strokes;
 }

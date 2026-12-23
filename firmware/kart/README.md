@@ -1,18 +1,65 @@
-# Super Mario Kart on the clock's Pico: the measurement
+# Super Mario Kart on the clock
 
-Can the clock play Super Mario Kart itself, as it plays Doom? The first question is whether the Pico 2 can be both of the SNES' processors at full speed. This firmware runs them ([../common/snes](../common/snes)) without waiting, from the start through the menus into a race, and prints the times over USB. It draws nothing.
+Super Mario Kart played on the clock's own Pico 2 W: both of the SNES' processors ([../common/snes](../common/snes)) and [the game as strokes](../../simulator/tools/mario-kart/README.md) on core 0, 60 times a second, the beam on core 1, the ODROID-GO gamepad over Bluetooth. No sound so far, no Wi-Fi. A firmware of its own, as [Doom](../doom/README.md): the console's memories alone take half of the RAM.
 
-`make backup`, `make flash`, `make measure`, `make restore`: see the [Makefile](Makefile). The game is the owner's (`build/snes`), and never in the repo; neither are the backup and the built firmware, which has the game in it.
+```
+make backup    # the clock's whole flash (firmware, settings, pairing, files) to build/kart/clock.bin, checked
+make flash     # the game instead; refuses without the backup
+make restore   # the clock as it was
+make check     # on the Mac: every scene and all twenty tracks drawn from our console, stills in build/kart/stills (WIDE=1: for a scope)
+make viewer    # the picture live on the Mac, over USB, in Chrome: the clock's viewer page
+```
 
-## Result (2026-12-24, 150 MHz, one core, 60 frames a second allow 16.6 ms)
+Needs `make get` and the ROM as in [simulator/tools/mario-kart](../../simulator/tools/mario-kart/README.md), and the Pico SDK ([../controller/env.sh](../controller/env.sh)). The game is the owner's (`build/snes`) and never in the repo; neither are the traced tracks, the built firmware, which has the game in it, and **the backup, which holds the Wi-Fi password**. An existing backup is never written over: after changing settings or files on the clock, move the old one away and make a new one. The game uses the clock's settings (calibration, tube or scope) and the pad's pairing, above 0x3FC000 in the flash, and changes no settings.
 
-| | Average | Longest |
+| Button | In a race | In a menu |
 | --- | --- | --- |
-| Race, with the DSP-1 | 4.4 ms | 5.8 ms |
-| ... of it the sound processor | 0.7 ms | |
-| Menus | 1 to 2 ms | |
-| Loading (between scenes) | | 15 ms, 33 ms at the start |
+| D-pad | steer; up: use the item; down: brake | choose |
+| A | drive | OK |
+| B | hop | back |
+| SELECT, START | the game's own, START: pause | the game's own |
+| MENU | use the item (with up or down: throw it forward, back) | |
+| VOLUME | brake | |
 
-The memory is the same as in the Mac's run, at each of 30 checksums over 3,000 frames.
+| File | What |
+| --- | --- |
+| [src/main.c](src/main.c) | The firmware: main loop, the pad's buttons, console |
+| [src/scene.c](src/scene.c) | Which scene it is and its strokes, by `smklines.c` and `smkmenus.c` of the Mac's tool; also for the Mac |
+| [src/picture.c](src/picture.c) | Strokes to the clock's display lists, darker when there are many |
+| [src/rom.S](src/rom.S), [src/tracks.S](src/tracks.S) | The game and the tracks, always at the same place in the flash, so a changed program is flashed in seconds |
+| [tools/tracks.c](tools/tracks.c) | The twenty tracks traced on the Mac beforehand |
+| [tools/stills.js](tools/stills.js), [tools/alltracks.js](tools/alltracks.js), [test/scene.c](test/scene.c) | The scenes on the Mac |
+| [src/profile.c](src/profile.c), [tools/profile.py](tools/profile.py) | Where a picture's time goes: `make flash PROFILE=1` |
+| [src/measure.c](src/measure.c), [tools/measure.py](tools/measure.py) | The processors alone, the first measurement: `make flash-measure`, `make measure` |
 
-So time is not the problem. Memory is the tight part: the console's own three memories take 256 KB of the 520, the console's state and page tables 20 KB, the processors' code 155 KB (to be cut: handlers the game seldom or never uses can stay in the flash). The strokes, the beam, Bluetooth and the sound have to fit into the rest. Not measured: any of these running beside it, other tracks, a race with all karts close together.
+The beam, the pad and the settings are the clock's own files, from [../controller/src](../controller/src), the picture over USB is Doom's.
+
+The console, by `PRODUCT="Arcade Scope Kart" python3 ../doom/tools/say.py SECONDS TEXT ...`: `s` statistics, `tA` to `tT` straight to a track's race (about 9 s), `n` switched off and on, `kB` a button (B Y s select S start u d l r A X L R), `T` and `W` the picture for the tube or a scope until the next start, `p` the picture as text (`| node ../doom/tools/shot.js out.png`), `m` the tests' run (3,000 frames, not waiting, with checksums). After a crash it starts again by itself, and `s` says where it was. The tracks, as the game numbers them:
+
+| Cup | |
+| --- | --- |
+| Mushroom | H Mario Circuit 1, T Donut Plains 1, Q Ghost Valley 1, R Bowser Castle 1, P Mario Circuit 2 |
+| Flower | S Choco Island 1, B Ghost Valley 2, C Donut Plains 2, D Bowser Castle 2, A Mario Circuit 3 |
+| Star | N Koopa Beach 1, K Choco Island 2, M Vanilla Lake 1, J Bowser Castle 3, O Mario Circuit 4 |
+| Special | L Donut Plains 3, G Koopa Beach 2, I Ghost Valley 3, E Vanilla Lake 2, F Rainbow Road |
+
+Not there: sound; what the game saves (its best times are lost when it is switched off); the battle and the second player's half.
+
+GPL-3.0, for the DSP-1 (bsnes) in it.
+
+## Result (2026-12-24)
+
+**The same game:** after 3,000 frames through the menus and into a race, with the picture drawn beside it, the console's memory is the same as in the Mac's run, at each of six checksums.
+
+**Time** a frame, at 150 MHz, in ms (average, most). 60 frames a second leave 16.6:
+
+| | Game | Picture | Both, most |
+| --- | --- | --- | --- |
+| Menus | 2.5 to 3.7 | 2.4 to 3.1, 8.0 | 15.9 |
+| Race, Mario Circuit 1 | 5.3 to 5.7, 9.1 | 2.0 to 3.7, 6.5 | 13.6 |
+| Race, Koopa Beach 1 (the second most points) | 6.1, 9.7 | 5.7, 8.5 | 15.4 |
+| Race, Koopa Beach 2 (by far the most strokes, up to 980; standing at the start) | 5.9, 9.0 | 8.4, 11.3 | 18.6, none left out |
+
+The game takes longer than alone (4.4 ms), because its ROM is read from the flash, whose small cache the picture uses too, and the radio works beside it. When a frame is late, its picture is left out, and the game keeps its speed: in the menus while loading. Single frames over 16.6 ms are made up for by the next ones. What made the picture fast: a line is compared with a kart's box only if it comes near it; the drawing code and the track being driven lie in the RAM; the brightness that fits is found by halving.
+
+**Memory:** 489 of 512 KB of the RAM: the console 276, the processors' code 42 (the instructions the game uses often, the others are in the flash), the beam's lists 53, the picture's shapes and the track 51, the rest is radio, USB, the SDK and 16 KB of buffers. The flash: 0.6 MB program, 0.5 the game, 0.3 the tracks.

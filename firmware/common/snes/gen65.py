@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Writes w65ops.h: the 65816's 256 instructions as handlers, for one width of A (M8) and of X, Y (X8)"""
+"""Writes w65ops.h: the 65816's 256 instructions as handlers, for one width of A (M8) and of X, Y (X8); with the names
+of the hot ones (hot65.txt) w65hot.h: those of all widths, and the table with `cold` for the others"""
+import sys
+
 o = []
 def op(h, body, note=''): o.append(f"OP({h:02x}) {{ {body} }}" + (f"   /* {note} */" if note else ''))
 # address, its bank-0 kind, (fetches, bytes of memory, cycles inside)
@@ -132,5 +135,17 @@ op(0xdb, 'ip--; cyc = 0; goto out;', 'stp')
 op(0x42, 'ip++; NEXT(T_(2, 0, 0));', 'wdm')
 seen = [l[3:5] for l in o]
 assert sorted(seen) == [f'{i:02x}' for i in range(256)], (set(f'{i:02x}' for i in range(256)) - set(seen), [x for x in seen if seen.count(x) > 1])
+if len(sys.argv) > 1:
+    hot, by = set(open(sys.argv[1]).read().split()), {l[3:5]: l for l in o}
+    print('/* The 65816\'s often used instructions (w65.c); written by gen65.py */\n#ifdef W65_TABLE\n{')
+    for m in ('ww', 'wb', 'bw', 'bb'):
+        print('{ ' + ', '.join(f'&&{m}_{i:02x}' if f'{m}_{i:02x}' in hot else '&&cold' for i in range(256)) + ' },')
+    print('}\n#else')
+    for n, m in enumerate(('ww', 'wb', 'bw', 'bb')):
+        print(f'#undef M8\n#undef X8\n#define M8 {n >> 1}\n#define X8 {n & 1}')
+        for i in range(256):
+            if f'{m}_{i:02x}' in hot: print(by[f'{i:02x}'].replace(f'OP({i:02x})', f'{m}_{i:02x}:', 1))
+    print('#endif')
+    sys.exit()
 print('/* The 65816\'s instructions for one width (w65.c); written by gen65.py */')
 print('\n'.join(sorted(o)))

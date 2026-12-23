@@ -53,10 +53,21 @@ static void __attribute__((noinline)) out16(struct w65 *s, uint32_t e, uint32_t 
 #define SETFLAGS(f) do { uint32_t g_ = (f); c = g_ & 1; v = g_ & W65_V; s->dec = g_ & W65_D; s->p = g_; \
 	nz = (g_ & W65_Z ? 0 : 1) | (g_ & W65_N) << 9; if (g_ & W65_X) { X &= 0xFF; Y &= 0xFF; } tab = T[g_ >> 4 & 3]; } while (0)
 
+/* The next one. W65_COUNT: a build that counts them, for the choice of the hot ones (test/count.c) */
+#ifdef W65_COUNT
+extern uint32_t w65_count[1024];
+#define GO do { w65_count[(uint32_t)(tab - T[0]) + *ip]++; goto *tab[*ip++]; } while (0)
+#else
+#define GO goto *tab[*ip++]
+#endif
+#ifdef W65_STEP
+#undef GO
+#define GO goto out
+#endif
 /* after this many cycles the next one */
-#define NEXT(n) do { cyc -= (n); if (RARE(cyc <= 0)) goto out; goto *tab[*ip++]; } while (0)
+#define NEXT(n) do { cyc -= (n); if (RARE(cyc <= 0)) goto out; GO; } while (0)
 /* an interrupt may be let in now */
-#define NEXT_I(n) do { cyc -= (n); if (RARE(cyc <= 0 || (s->irq && !(s->p & W65_I)))) goto out; goto *tab[*ip++]; } while (0)
+#define NEXT_I(n) do { cyc -= (n); if (RARE(cyc <= 0 || (s->irq && !(s->p & W65_I)))) goto out; GO; } while (0)
 /* fetches (fast ROM, as the game sets it), bytes of memory, cycles inside */
 #define T_(f, m, i) ((f) * 6 + (m) * 8 + (i) * 6)
 
@@ -106,11 +117,34 @@ static uint32_t __attribute__((noinline)) dec_sub(uint32_t a, uint32_t b, uint32
 #define GLUE(m, h) GLUE_(m, h)
 #define OP(h) GLUE(MODE, h):
 
+/*
+ * On the Pico the handlers a game uses often are in the RAM (W65_HOT: w65hot.h, chosen by hot65.txt), and for the others
+ * there is this file a second time, whole and in the flash (W65_STEP: w65_step, one instruction).
+ */
+#ifdef W65_HOT
+void w65_step(struct w65 *s);
+#endif
+#ifdef W65_STEP
+#undef FAST
+#undef TABLE_AT
+#define FAST
+#define TABLE_AT
+#define w65_run w65_step
+void w65_step(struct w65 *s);
+#endif
 void FAST w65_run(struct w65 *s)
 {
 	static const void *const
 	TABLE_AT
-	T[4][256] = { TABLE(ww_), TABLE(wb_), TABLE(bw_), TABLE(bb_) };   /* [M X] */
+	T[4][256] =   /* [M X] */
+#ifdef W65_HOT
+#define W65_TABLE
+#include "w65hot.h"
+#undef W65_TABLE
+	;
+#else
+	{ TABLE(ww_), TABLE(wb_), TABLE(bw_), TABLE(bb_) };
+#endif
 	uint8_t *const ram = s->ram;
 	uint32_t A = s->a, X = s->x, Y = s->y, S = s->s, D = s->d, c, v, nz;
 	int32_t cyc = s->cyc;
@@ -118,6 +152,7 @@ void FAST w65_run(struct w65 *s)
 	const uint8_t *ip;
 	uintptr_t base;
 	SETFLAGS(s->p);
+#ifndef W65_STEP
 	if (s->nmi || (s->irq && !(s->p & W65_I))) {
 		const uint32_t f = FLAGS();
 		s->waiting = 0;
@@ -138,8 +173,27 @@ void FAST w65_run(struct w65 *s)
 		}
 		JUMP(s->k | s->pc);
 	}
+	GO;
+#else
+	JUMP(s->k | s->pc);
 	goto *tab[*ip++];
+#endif
 
+#ifdef W65_HOT
+#include "w65hot.h"
+cold:
+	ip--;
+	s->a = A & 0xFFFF; s->x = X; s->y = Y; s->s = S & 0xFFFF; s->d = D;
+	s->p = FLAGS();
+	s->pc = PC & 0xFFFF;
+	s->cyc = cyc;
+	w65_step(s);
+	A = s->a; X = s->x; Y = s->y; S = s->s; D = s->d;
+	cyc = s->cyc;
+	SETFLAGS(s->p);
+	JUMP(s->k | s->pc);
+	NEXT_I(0);
+#else
 #define M8 0
 #define X8 0
 #define MODE ww_
@@ -161,6 +215,7 @@ void FAST w65_run(struct w65 *s)
 #define X8 1
 #define MODE bb_
 #include "w65ops.h"
+#endif
 
 out:
 	s->a = A & 0xFFFF; s->x = X; s->y = Y; s->s = S & 0xFFFF; s->d = D;
@@ -169,6 +224,7 @@ out:
 	s->cyc = cyc;
 }
 
+#ifndef W65_STEP
 void w65_reset(struct w65 *s)
 {
 	s->a = s->x = s->y = s->d = s->db = s->k = s->irq = s->nmi = s->waiting = 0;
@@ -177,3 +233,4 @@ void w65_reset(struct w65 *s)
 	s->p = W65_I | W65_M | W65_X;
 	s->pc = *(u16 *)(s->rd[0xFFFC >> 13] + 0xFFFC);
 }
+#endif

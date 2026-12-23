@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Writes spcops.h: the SPC700's 256 instructions as handlers"""
+"""Writes spcops.h: the SPC700's 256 instructions as handlers; with the hot ones (hotspc.txt) spchot.h, as gen65.py"""
+import sys
+
 o = {}
 def op(h, body, note=''):
     assert h not in o, hex(h)
@@ -96,5 +98,11 @@ op(0x9f, 'A = (A >> 4 | A << 4) & 0xFF; nz = A; NEXT(5);', 'xcn')
 for h, f, n in ((0x00, '', 2), (0x20, 'dp = 0;', 2), (0x40, 'dp = 0x100;', 2), (0x60, 'c = 0;', 2), (0x80, 'c = 1;', 2), (0xe0, 'v = h = 0;', 2), (0xed, 'c ^= 1;', 3),
                 (0xa0, 's->ib |= PSW_I;', 3), (0xc0, 's->ib &= ~(uint32_t)PSW_I;', 3), (0xef, 'ip--;', 3), (0xff, 'ip--;', 3)): op(h, f'{f} NEXT({n});')
 assert len(o) == 256, [hex(i) for i in range(256) if i not in o]
+if len(sys.argv) > 1:
+    hot = {int(w, 16) for w in open(sys.argv[1]).read().split()}
+    print("/* The SPC700's often used instructions (spc.c); written by genspc.py */\n#ifdef SPC_TABLE")
+    print('{ ' + ', '.join(f'&&o{i:02x}' if i in hot else '&&cold' for i in range(256)) + ' }\n#else')
+    print('\n'.join(o[i] for i in sorted(hot)) + '\n#endif')
+    sys.exit()
 print("/* The SPC700's instructions (spc.c); written by genspc.py */")
 print('\n'.join(o[i] for i in range(256)))
