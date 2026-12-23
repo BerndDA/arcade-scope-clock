@@ -22,7 +22,7 @@ make check                          # host test of stream.c, no Pico needed
 make preview                        # the menu as the beam draws it: build-host/menu-*.png, docs/menu.png; @cal and @strokes: docs/cal.png, docs/strokes.png
 ```
 
-By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool load -x build/scope_clock.uf2 -f`. A new Pico: hold BOOTSEL while plugging it in, then `make flash`.
+By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`. The program lies in a partition of its own beside Mario Kart, the Wi-Fi firmware in another. A new Pico: hold BOOTSEL while plugging it in, then `make flash` in [../boot](../boot/README.md), once.
 
 ## Commands (USB serial, 115200)
 
@@ -43,6 +43,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@tz [TZ]` | show or set the time zone, a POSIX TZ string; Germany (`CET-1CEST,M3.5.0,M10.5.0/3`) by default |
 | `b` | show the pad's reports (again: hide them) |
 | `@scene [NAME\|N]` | the scenes with their numbers, or straight into one by name (its start, case ignored) or number; a game starts at once, not in attract mode |
+| `@kart` | Super Mario Kart, a program of its own ([../boot](../boot/README.md)), as MARIO KART in the menu; back: START, SELECT or MENU held there |
 | `@vectrex [NAME\|N]` | the Vectrex's cartridges, or VECTREX with one at once, e.g. `@vectrex clean` |
 | `@snes N` | SNES TUNES with song N of the server's list at once ([below](#snes-tunes)) |
 | `@gameboy [NAME\|N]` | the Game Boy's cartridges, or GAME BOY with one at once; `@gameboy phase D`: its picture's phase, if it is double; `@gameboy strokes` or `picture`: how Super Mario Land is drawn ([below](#game-boy)) |

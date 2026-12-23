@@ -18,6 +18,9 @@
 #define OFFSET     (PICO_FLASH_BANK_STORAGE_OFFSET - FLASH_SECTOR_SIZE)
 #define OFFSET_OLD (PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE)   /* until the gamepad came */
 
+/* As it lies in the chip: a program of firmware/boot sees only its own partition at XIP_BASE */
+#define FLASH      XIP_NOCACHE_NOALLOC_NOTRANSLATE_BASE
+
 struct stored {
 	uint32_t magic, version;
 	struct settings s;
@@ -88,14 +91,14 @@ static bool load_from(const uint8_t *p)
 
 bool settings_load(void)
 {
-	const uint8_t *here = (const uint8_t *)(XIP_BASE + OFFSET);
+	const uint8_t *here = (const uint8_t *)(FLASH + OFFSET);
 	uint32_t version;
 	bool moved = false;
 
 	memcpy(&version, here + 4, 4);
 	if (load_from(here)) {
 		moved = version != VERSION;   /* store it as the current version */
-	} else if (load_from((const uint8_t *)(XIP_BASE + OFFSET_OLD))) {
+	} else if (load_from((const uint8_t *)(FLASH + OFFSET_OLD))) {
 		moved = true;   /* version 1 at the old place */
 	} else {
 		defaults();

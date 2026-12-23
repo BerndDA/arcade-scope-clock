@@ -22,13 +22,15 @@ enum menu_action {
 	MENU_SCENE,     /* show menu_scene() (and close) */
 	MENU_SETTING,   /* a setting changed: save when the menu closes */
 	MENU_CAL,       /* CALIBRATE: the circle generator's calibration picture (and close) */
+	MENU_KART,      /* MARIO KART: restart into it */
 };
 
 void menu_reset(void);   /* back to the first page, when the menu opens */
 enum menu_action menu_key(enum menu_key k);
 enum scene menu_scene(void);
+bool app_kart_there(void);   /* main.c: Super Mario Kart (firmware/kart) is in the flash */
 void menu_draw(struct scope_dl *dl);
 /* The page as it is drawn, for the pad's card: its title, its lines (at most MENU_LINES_MAX;
  * the values stay valid until the next call) and the chosen one; returns the number of lines */
-#define MENU_LINES_MAX 16
+#define MENU_LINES_MAX 17
 int menu_lines(const char **title, struct scope_menu_line *lines, int *sel);

@@ -92,6 +92,11 @@ static btstack_timer_source_t card_timer;
 static btstack_context_callback_registration_t card_cb;
 static volatile bool log_reports;
 
+/* Against the background; without the radio chip (pad_init never came) there is none */
+static bool up;
+static void lock(void) { if (up) cyw43_thread_enter(); }
+static void unlock(void) { if (up) cyw43_thread_exit(); }
+
 /* ---- Log lines for the main loop */
 #define LOGN 8
 static char logq[LOGN][80];
@@ -447,7 +452,8 @@ static const btstack_tlv_t no_storage = {no_tag, no_store, no_delete};
 
 void pad_init(void)
 {
-	cyw43_thread_enter();
+	up = true;
+	lock();
 	btstack_tlv_set_instance(&no_storage, NULL);
 	le_device_db_tlv_configure(&no_storage, NULL);   /* reads it again: no old pairings */
 	l2cap_init();
@@ -466,7 +472,7 @@ void pad_init(void)
 	sm_add_event_handler(&sm_cb);
 
 	hci_power_control(HCI_POWER_ON);
-	cyw43_thread_exit();
+	unlock();
 }
 
 struct pad_state pad_get(void)
@@ -483,7 +489,7 @@ void pad_set_log(bool on)
 
 void pad_sleep(bool on)
 {
-	cyw43_thread_enter();
+	lock();
 	if (on != asleep) {
 		asleep = on;
 		if (!ready) {
@@ -502,7 +508,7 @@ void pad_sleep(bool on)
 			set_timer(500);
 		}
 	}
-	cyw43_thread_exit();
+	unlock();
 }
 
 /* ---- The card, built by the main loop */
@@ -532,13 +538,13 @@ void pad_card_line(char tag, const char *fmt, ...)
 /* card_next goes out (card is written only here, so it can be compared unlocked) */
 static void card_out(void)
 {
-	cyw43_thread_enter();
+	lock();
 	memcpy(card, card_next, card_next_len);
 	card_len = card_next_len;
 	card_pos = 0;
 	card_dirty = card_len > 0;
 	card_kick();
-	cyw43_thread_exit();
+	unlock();
 }
 
 void pad_card_send(void)
@@ -559,9 +565,9 @@ void pad_overlay_send(void)
 	if (!overlay) {   /* the scene's card, to go out again afterwards */
 		memcpy(scene_card, card, card_len);
 		scene_len = card_len;
-		cyw43_thread_enter();
+		lock();
 		overlay = true;
-		cyw43_thread_exit();
+		unlock();
 	} else if (card_next_len == card_len && !memcmp(card, card_next, card_len)) {
 		return;   /* the same again */
 	}
@@ -573,9 +579,9 @@ void pad_overlay_end(void)
 	if (!overlay) return;
 	memcpy(card_next, scene_card, scene_len);
 	card_next_len = scene_len;
-	cyw43_thread_enter();
+	lock();
 	overlay = false;
-	cyw43_thread_exit();
+	unlock();
 	card_force = false;
 	card_out();   /* with its picture, or once it is taken */
 }
@@ -584,19 +590,19 @@ void pad_picture_later(uint32_t ms)
 {
 	pic_asked = true;
 	pic_at = to_ms_since_boot(get_absolute_time()) + ms;
-	cyw43_thread_enter();
+	lock();
 	card_held = true;
-	cyw43_thread_exit();
+	unlock();
 }
 
 void pad_picture_none(void)
 {
 	pic_asked = false;
-	cyw43_thread_enter();
+	lock();
 	card_held = false;
 	if (pic_len) card_force = true;
 	pic_len = 0;
-	cyw43_thread_exit();
+	unlock();
 }
 
 bool pad_picture_due(void)
@@ -615,7 +621,7 @@ static void put16(uint8_t *p, float v)
 void pad_picture_take(const struct scope_dl *dl)
 {
 	pic_asked = false;
-	cyw43_thread_enter();
+	lock();
 	int n = dl->n < PIC_SHAPES ? dl->n : PIC_SHAPES;
 	pic[0] = 0;
 	pic[1] = (uint8_t)n;
@@ -648,5 +654,5 @@ void pad_picture_take(const struct scope_dl *dl)
 		card_kick();
 	}
 	note("picture: %d shapes, card %u bytes", n, (unsigned)(card_len + pic_len));   /* under the lock: BTstack notes too */
-	cyw43_thread_exit();
+	unlock();
 }

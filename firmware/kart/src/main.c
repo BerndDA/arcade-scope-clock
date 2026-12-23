@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "beam.h"
+#include "boot.h"
 #include "calib.h"
 #include "pad.h"
 #include "settings.h"
@@ -34,6 +35,7 @@ static struct console con;
 static uint32_t frame;                  /* since the console was switched on */
 static bool run;                        /* the tests' keys (game.h) instead of the pad's */
 static int track = -1;                  /* on the way to this track's race: the tests' keys through the menus, not waiting */
+static bool leaving;                    /* back to the clock */
 static uint16_t press; static int pressed;   /* a key from USB, for so many frames */
 
 enum { B = 0x8000, Y = 0x4000, SELECT = 0x2000, START = 0x1000, UP = 0x0800, DOWN = 0x0400, LEFT = 0x0200, RIGHT = 0x0100, A = 0x0080, X = 0x0040, L = 0x0020, R = 0x0010 };
@@ -88,6 +90,7 @@ void __attribute__((used)) fault_note(const uint32_t *f)
 	watchdog_hw->scratch[0] = FAULT;
 	watchdog_hw->scratch[1] = f[6];
 	watchdog_hw->scratch[2] = f[5];
+	boot_note(BOOT_KART);           /* else the clock starts */
 	watchdog_reboot(0, 0, 0);
 	for (;;) tight_loop_contents();
 }
@@ -152,8 +155,23 @@ static void console(void)
 	if (c == 's') stats();
 	if (c == 'p') picture_print();
 	if (c == 'h') profile_print();
+	if (c == 'c') leaving = true;
 	if (c == 'n') { run = false; power_on(); }
 	if (c == 'm') { run = true; power_on(); }               /* the tests' run, 3000 frames */
+}
+
+/* Back to the clock: START, SELECT or MENU held for a second and a half, or c over USB; what the game keeps is written first */
+#define HOLD 90
+static void leave(void)
+{
+	static int held;
+	held = pad_get().buttons & (PAD_START | PAD_SELECT | PAD_MENU) ? held + 1 : 0;
+	if (held >= HOLD) leaving = true;
+	if (!leaving || !saves_done()) return;
+	sid_bus_mute(true);
+	pad_sleep(true);                /* else the pad holds on to this connection for its 4 s and takes no new one */
+	sleep_ms(150);
+	boot_into(BOOT_CLOCK);
 }
 
 static void play(void)
@@ -178,6 +196,7 @@ static void play(void)
 		if (track >= 0 && frame >= 1240 && ram[0x36] != 2) { ram[0x124] = (uint8_t)track; ram[0x126] = kart_rom[TRACK_KINDS + track]; }
 		if (frame == THERE) track = -1;
 		if (!run) saves_frame(con.sram);
+		leave();
 		scene_frame(&con);
 		const uint32_t b = time_us_32();
 		const bool late = (int32_t)(b - next) >= (int32_t)tick || (track >= 0 && frame % 4);     /* the picture left out, to catch up */
@@ -218,7 +237,7 @@ static void card(void)
 	pad_card_line('L', "down\tbrake");
 	pad_card_line('L', "MENU\tuse the item");
 	pad_card_line('L', "VOLUME\tbrake");
-	pad_card_line('L', "START\tpause");
+	pad_card_line('L', "START\tpause, held: the clock");
 	pad_card_send();
 }
 

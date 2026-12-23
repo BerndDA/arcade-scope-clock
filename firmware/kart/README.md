@@ -1,23 +1,22 @@
 # Super Mario Kart on the clock
 
-Super Mario Kart played on the clock's own Pico 2 W: both of the SNES' processors ([../common/snes](../common/snes)) and [the game as strokes](../../simulator/tools/mario-kart/README.md) on core 0, 60 times a second, the beam on core 1, the ODROID-GO gamepad over Bluetooth, [its music and sounds on the SID](../../simulator/tools/mario-kart/README.md#the-sound). No Wi-Fi. A firmware of its own, as [Doom](../doom/README.md): the console's memories alone take half of the RAM.
+Super Mario Kart played on the clock's own Pico 2 W: both of the SNES' processors ([../common/snes](../common/snes)) and [the game as strokes](../../simulator/tools/mario-kart/README.md) on core 0, 60 times a second, the beam on core 1, the ODROID-GO gamepad over Bluetooth, [its music and sounds on the SID](../../simulator/tools/mario-kart/README.md#the-sound). No Wi-Fi. A program of its own, because the console's memories alone take half of the RAM; it lies in the flash beside the clock, and the clock's menu starts it ([../boot](../boot/README.md)).
 
 ```
-make backup    # the clock's whole flash (firmware, settings, pairing, files) to build/kart/clock.bin, checked
-make flash     # the game instead; refuses without the backup
-make restore   # the clock as it was; the best times to build/kart/times.bin, from where the next make flash puts them back
+make flash     # the game beside the clock (../boot first, once), and start it; the clock and the best times stay. SOUND=SNES: below, kept in the build folder
+make times     # the best times to build/kart/times.bin; make flash puts them back if the clock has none
 make check     # on the Mac: every scene and all twenty tracks drawn from our console, stills in build/kart/stills (WIDE=1: for a scope); its sound's notes beside LakeSnes'
 make viewer    # the picture and the SID live on the Mac, over USB, in Chrome: the clock's viewer page
 ```
 
-Needs `make get` and the ROM as in [simulator/tools/mario-kart](../../simulator/tools/mario-kart/README.md), and the Pico SDK ([../controller/env.sh](../controller/env.sh)). The game is the owner's (`build/snes`) and never in the repo; neither are the traced tracks, the built firmware, which has the game in it, and **the backup, which holds the Wi-Fi password**. An existing backup is never written over: after changing settings or files on the clock, move the old one away and make a new one. The game uses the clock's settings (calibration, tube or scope, the SID's chip, AUTO: an 8580, the speaker) and the pad's pairing, above 0x3FC000 in the flash, and changes no settings.
+Needs `make get` and the ROM as in [simulator/tools/mario-kart](../../simulator/tools/mario-kart/README.md), and the Pico SDK ([../controller/env.sh](../controller/env.sh)). The game is the owner's (`build/snes`) and never in the repo; neither are the traced tracks or the built firmware, which has the game in it. The game uses the clock's settings (calibration, tube or scope, the SID's chip, AUTO: an 8580, the speaker) and changes none.
 
 | Button | In a race | In a menu |
 | --- | --- | --- |
 | D-pad | steer; up: use the item; down: brake | choose |
 | A | drive | OK |
 | B | hop | back |
-| SELECT, START | the game's own, START: pause | the game's own |
+| SELECT, START | the game's own, START: pause; one of them or MENU held for 1.5 s: back to the clock | the same |
 | MENU | use the item (with up or down: throw it forward, back) | |
 | VOLUME | brake | |
 

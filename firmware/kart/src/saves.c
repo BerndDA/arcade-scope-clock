@@ -24,7 +24,7 @@ static union { struct save s; uint8_t page[(sizeof(struct save) + FLASH_PAGE_SIZ
 static int newest = -1, unsettled, target;
 static uint32_t seen, kept, writes, failed, longest;   /* seen, kept: sums of the game's memory */
 
-static const struct save *slot(int i) { return (const struct save *)(XIP_BASE + OFFSET + (uint32_t)i * FLASH_SECTOR_SIZE); }
+static const struct save *slot(int i) { return (const struct save *)(XIP_NOCACHE_NOALLOC_NOTRANSLATE_BASE + OFFSET + (uint32_t)i * FLASH_SECTOR_SIZE); }
 static uint32_t fnv(const void *p, size_t n)
 {
 	const uint8_t *b = p;
@@ -79,6 +79,8 @@ void saves_frame(const uint8_t sram[SAVE_BYTES])
 	if (good(target) && !memcmp(slot(target)->sram, sram, SAVE_BYTES)) { newest = target; writes++; }
 	else failed++;
 }
+
+bool saves_done(void) { return seen == kept; }
 
 void saves_stats(void)
 {

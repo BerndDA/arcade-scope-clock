@@ -1,0 +1,38 @@
+/*
+ * Which program runs next: a note to the boot loader (firmware/boot) in a register that a restart keeps and a power
+ * cut clears. Without a note the clock starts. The note counts once.
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "hardware/flash.h"
+#include "hardware/regs/addressmap.h"
+#include "hardware/structs/powman.h"
+#include "hardware/watchdog.h"
+
+#define BOOT_NOTE  powman_hw->scratch[7]
+#define BOOT_TOOK  powman_hw->scratch[6]     /* us from the loader's start to the program's */
+#define BOOT_MAGIC 0xB0075C00u              /* the low byte: the program */
+enum { BOOT_CLOCK = 0, BOOT_KART = 1 };
+
+/* As in firmware/boot/partitions.json */
+#define BOOT_CLOCK_AT  0x050000u
+#define BOOT_KART_AT   0x200000u
+#define BOOT_KART_END  0x3F8000u            /* then Kart's best times, the settings: outside the partitions */
+
+static inline void boot_note(unsigned which) { BOOT_NOTE = BOOT_MAGIC | which; }
+/* Restart into it */
+static inline void boot_into(unsigned which)
+{
+	boot_note(which);
+	watchdog_reboot(0, 0, 0);
+	for (;;) __asm volatile("nop");
+}
+/* Is there a program? Its stack pointer and entry, or an erased flash */
+static inline bool boot_has(uint32_t at)
+{
+	const uint32_t *v = (const uint32_t *)(XIP_NOCACHE_NOALLOC_NOTRANSLATE_BASE + at);
+	return v[0] >> 20 == 0x200 && v[1] >> 24 == 0x10;
+}

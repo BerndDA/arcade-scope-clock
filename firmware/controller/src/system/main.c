@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "boot.h"
 #include "beam.h"
 #include "calib.h"
 #include "cards.h"
@@ -255,6 +256,17 @@ static void close_menu(void)
 
 static void cal_enter(void);
 
+/* Super Mario Kart, a program of its own beside this one (firmware/boot); it comes back the same way */
+bool app_kart_there(void) { return boot_has(BOOT_KART_AT); }
+void app_kart(void)
+{
+	if (save_pending) settings_save();
+	sid_bus_mute(true);
+	pad_sleep(true);   /* else the pad holds on to this connection for its 4 s and takes no new one */
+	sleep_ms(150);
+	boot_into(BOOT_KART);
+}
+
 static void menu_input(enum menu_key k)
 {
 	menu_t = ms_now();
@@ -264,6 +276,7 @@ static void menu_input(enum menu_key k)
 	case MENU_SCENE: set_scene(menu_scene(), false); close_menu(); break;
 	case MENU_SETTING: save_later(); break;
 	case MENU_CAL: cal_enter(); close_menu(); break;
+	case MENU_KART: app_kart(); break;
 	default: break;
 	}
 }
@@ -553,7 +566,15 @@ int main(void)
 	sound_init();
 	bool wifi = timesync_init();
 	sleep_ms(1500);     /* time for a serial monitor to attach after the USB reset */
+	if (watchdog_hw->scratch[0] == FAULT_MAGIC) {
+		printf("started again after a hard fault: core %lu, pc %08lx, lr %08lx (exc_return ..%02lx)\n",
+		       (unsigned long)(watchdog_hw->scratch[3] & 0xFF), (unsigned long)watchdog_hw->scratch[1],
+		       (unsigned long)watchdog_hw->scratch[2], (unsigned long)(watchdog_hw->scratch[3] >> 8 & 0xFF));
+		watchdog_hw->scratch[0] = 0;
+		sleep_ms(100);   /* out on USB, should it crash again at once */
+	} else if (watchdog_caused_reboot()) printf("started again by the watchdog: picotool, back from Kart, or the main loop had stopped\n");
 	console_help();
+	printf("boot loader: %lu us\n", (unsigned long)BOOT_TOOK);
 	printf("settings %s; time zone %s, 12 hours %s, drift %s, screen %s\n", stored ? "from the flash" : "default (none stored)",
 	       settings.tz, settings.h12 ? "on" : "off", settings.drift ? "on" : "off", settings.round ? "tube (round)" : "scope");
 	if (wifi) {
@@ -569,12 +590,6 @@ int main(void)
 	 * standing: a wrong time, and no burn-in drift. The main loop feeds the
 	 * watchdog every 20 ms; after 4 s without it the Pico starts again.
 	 * Paused while a debugger holds the cores. */
-	if (watchdog_hw->scratch[0] == FAULT_MAGIC) {
-		printf("started again after a hard fault: core %lu, pc %08lx, lr %08lx (exc_return ..%02lx)\n",
-		       (unsigned long)(watchdog_hw->scratch[3] & 0xFF), (unsigned long)watchdog_hw->scratch[1],
-		       (unsigned long)watchdog_hw->scratch[2], (unsigned long)(watchdog_hw->scratch[3] >> 8 & 0xFF));
-		watchdog_hw->scratch[0] = 0;
-	} else if (watchdog_caused_reboot()) printf("started again by the watchdog: the main loop had stopped\n");
 	watchdog_enable(WATCHDOG_MS, true);
 
 	absolute_time_t next = get_absolute_time();

@@ -4,8 +4,8 @@ Doom (the shareware episode) played on the clock's own Pico 2 W: the engine and 
 
 ```
 make backup    # the clock's whole flash (firmware, settings, pairing, files) to build/doom/clock.bin, checked
-make flash     # Doom instead; refuses without the backup
-make restore   # the clock as it was
+make flash     # Doom instead of everything, the boot loader and Kart, too; refuses without the backup
+make restore   # everything as it was in the backup (an older one than 2026-12-24 has no boot loader: then make flash in ../boot and ../kart)
 make check     # on the Mac: the lean engine draws what the original draws; every screen once
 make measure   # its times over USB, beside the Mac's checksums (2 min); WIDE=1: with the picture for a scope
 make song      # SONG=E1M1 LENGTH=100: a song as a WAV in build/doom/music (also INTER, INTRO, VICTOR)

@@ -12,7 +12,7 @@ const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "
                                               "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO", "COMICS",
                                               "KIWI DES SCHICKSALS", "VIDEO", "GIANA SISTERS", "TRAILER", "BUBBLE BOBBLE", "VECTREX", "GAME BOY", "FROGGER", "BOULDER DASH", "THRUST", "SNES TUNES"};
 
-enum kind { SCENE, C64GAME, VXCART, GBCART, H12, DRIFT, SCREEN, SIDCHIP, SOUND, SPEAKER, WIFI, CAL, SUB };
+enum kind { SCENE, C64GAME, VXCART, GBCART, KART, H12, DRIFT, SCREEN, SIDCHIP, SOUND, SPEAKER, WIFI, CAL, SUB };
 struct item {
 	const char *label;
 	enum kind kind;
@@ -28,6 +28,7 @@ static const struct item main_items[] = {
 	{"C64", C64GAME, 0},                  /* the value: the game */
 	{"VECTREX", VXCART, SCENE_VECTREX},   /* the value: the cartridge */
 	{"GAME BOY", GBCART, SCENE_GAMEBOY},
+	{"MARIO KART", KART, 0},              /* a program of its own */
 	{"KIWI DES SCHICKSALS", SCENE, SCENE_KIWI},
 	{"SID TUNES", SCENE, SCENE_TUNES},
 	{"SNES TUNES", SCENE, SCENE_SNES},
@@ -128,6 +129,7 @@ enum menu_action menu_key(enum menu_key k)
 		if (it->kind == C64GAME) { picked = c64_games[c64_game].scene; return MENU_SCENE; }
 		if (it->kind == SCENE || it->kind == VXCART || it->kind == GBCART) { picked = it->scene; return MENU_SCENE; }
 		if (it->kind == CAL) return MENU_CAL;
+		if (it->kind == KART) return app_kart_there() ? MENU_KART : MENU_NONE;
 		if (it->kind == SUB) {
 			page = &pages[1];
 			page->sel = page->top = 0;
@@ -158,6 +160,7 @@ int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
 		case C64GAME: snprintf(v, 24, "%s", c64_games[c64_game].name); break;
 		case VXCART: snprintf(v, 24, "%s", roms_label(ROM_VECTREX)); break;
 		case GBCART: snprintf(v, 24, "%s", roms_label(ROM_GAMEBOY)); break;
+		case KART: snprintf(v, 24, "%s", app_kart_there() ? "" : "NOT LOADED"); edit = false; break;
 		case H12: snprintf(v, 16, "%s", settings.h12 ? "ON" : "OFF"); break;
 		case DRIFT: snprintf(v, 16, "%s", settings.drift ? "ON" : "OFF"); break;
 		case SCREEN: snprintf(v, 16, "%s", settings.round ? "TUBE" : "SCOPE"); break;

@@ -19,3 +19,4 @@ bool app_tilted(void);           /* @tilt's picture is up */
 void app_tilted_enter(void);
 bool app_spirals(void);          /* @spiral's picture is up */
 void app_spirals_enter(void);
+void app_kart(void);             /* restart into Super Mario Kart (menu.h: app_kart_there) */

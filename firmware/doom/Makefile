@@ -44,11 +44,11 @@ wad: build $(H)/packed.bin
 
 flash: wad
 	@[ -f $(BACKUP) ] || { echo "make backup first: this writes over the clock's firmware and files"; exit 1; }
-	$(PICO) picotool load $(FLASH) -t bin -o $(WAD_AT) -u -v -F && picotool load build/scope_doom.uf2 -u -v -x
+	$(PICO) picotool load $(FLASH) -t bin -o $(WAD_AT) --ignore-partitions -u -v -F && picotool load build/scope_doom.uf2 --ignore-partitions -u -v -x
 
 restore:
 	@[ -f $(BACKUP) ] || { echo "no $(BACKUP)"; exit 1; }
-	$(PICO) picotool load $(BACKUP) -t bin -o 0x10000000 -u -v -F && picotool reboot
+	$(PICO) picotool load $(BACKUP) -t bin -o 0x10000000 --ignore-partitions -u -v -F && picotool reboot
 
 viewer:
 	$(MAKE) -C ../controller viewer

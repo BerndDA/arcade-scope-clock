@@ -88,16 +88,17 @@ build:
 	@$(MAKE) --no-print-directory size BIN=build/scope_clock.bin
 
 flash: build
-	. ./env.sh && picotool load -u -v -x build/scope_clock.uf2 -f
+	$(MAKE) -C ../boot load N=1 BIN=$(CURDIR)/build/scope_clock.bin
 
 # A bare Pico 2 W with a SIDKick pico on its pins, no 595s (src/sound/sid_bus.c): its own build folder
 sidkick:
 	. ./env.sh && { [ -f build-sidkick/build.ninja ] && [ -z "$(TUBE)$(CLIP)$(WINDOW)$(WINDOW_BRIGHT)" ] || cmake -B build-sidkick -DSID_BUS=PARALLEL $(if $(TUBE),-DTUBE=$(TUBE)) $(if $(CLIP),-DCLIP=$(CLIP)) $(if $(WINDOW),-DWINDOW=$(WINDOW)) $(if $(WINDOW_BRIGHT),-DWINDOW_BRIGHT=$(WINDOW_BRIGHT)); } && ninja -C build-sidkick
 	@$(MAKE) --no-print-directory size BIN=build-sidkick/scope_clock.bin
 
-# The firmware ends below the settings' sector (OFFSET in src/system/settings.c)
+# The clock's partition (../boot/partitions.json); a bare Pico's program ends below the settings' sector (src/system/settings.c)
+LIMIT = $(if $(findstring sidkick,$(BIN)),4177920,1769472)
 size:
-	@n=$$(stat -f %z $(BIN)); if [ $$n -gt 4177920 ]; then echo "$(BIN): $$n bytes, over the 4177920 below the settings"; exit 1; fi; echo "$(BIN): $$n bytes of 4177920"
+	@n=$$(stat -f %z $(BIN)); if [ $$n -gt $(LIMIT) ]; then echo "$(BIN): $$n bytes, over the $(LIMIT) it has"; exit 1; fi; echo "$(BIN): $$n bytes of $(LIMIT)"
 	@python3 tools/mode_ram.py $(BIN:.bin=.elf.map)
 
 flash-sidkick: sidkick

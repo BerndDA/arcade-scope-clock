@@ -64,7 +64,7 @@ message(STATUS "@digi's clip: ${CLIP}")
 pico_generate_pio_header(scope_clock ${CMAKE_CURRENT_LIST_DIR}/src/output/beam.pio)
 # src/: the output to the circle generator, the sound, the scenes, the system (main loop, settings,
 # Wi-Fi, the pad); each folder searched for headers, so an #include needs no folder
-target_include_directories(scope_clock PRIVATE src/output src/sound src/scenes src/system ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/bubble ${COMMON}/frogger ${COMMON}/boulder ${COMMON}/thrust ${COMMON}/vectrex ${COMMON}/gameboy ${COMMON}/marioland ${COMMON}/snes ${COMMON}/sound ${COMMON}/vice third_party/minimp3)
+target_include_directories(scope_clock PRIVATE src/output src/sound src/scenes src/system ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/bubble ${COMMON}/frogger ${COMMON}/boulder ${COMMON}/thrust ${COMMON}/vectrex ${COMMON}/gameboy ${COMMON}/marioland ${COMMON}/snes ${COMMON}/sound ${COMMON}/vice ${COMMON}/boot third_party/minimp3)
 # minimp3 is compiled inside radio.c; its own code isn't written for -Wextra
 set_source_files_properties(src/sound/radio.c PROPERTIES COMPILE_OPTIONS "-O2")
 # The shared picture code is float only (the RP2350's FPU has no double)
@@ -109,6 +109,10 @@ elseif(NOT SID_BUS STREQUAL "BOARD")
     message(FATAL_ERROR "SID_BUS must be BOARD, SIDKICK or PARALLEL, not ${SID_BUS}")
 endif()
 message(STATUS "SID bus: ${SID_BUS}")
+# The Wi-Fi firmware from its partition, shared with Kart (../boot); a bare Pico (PARALLEL) has it in the program
+if(NOT SID_BUS STREQUAL "PARALLEL")
+    pico_use_wifi_firmware_partition(scope_clock NO_EMBEDDED_PT)
+endif()
 # Lines lit only near their middle, where the beam is fastest (scope_dl_window, @strokes): make build
 # WINDOW=5 (the window's steps each side, 1 to 16; kept in the build folder), WINDOW=0 (the default) off
 set(WINDOW "0" CACHE STRING "Lines lit only near their middle: the window's steps, 0 off")

@@ -1,0 +1,18 @@
+cmake_minimum_required(VERSION 3.13)
+# The boot loader with the partition table, and the Wi-Fi firmware for its partition: README.md. Pico SDK from ../controller/env.sh
+include(pico_sdk_import.cmake)
+project(scope_boot C CXX ASM)
+set(CMAKE_C_STANDARD 11)
+pico_sdk_init()
+add_executable(scope_boot src/main.c)
+target_include_directories(scope_boot PRIVATE ../common/boot)
+target_compile_options(scope_boot PRIVATE -Wall -Wextra)
+target_link_libraries(scope_boot pico_stdlib hardware_flash hardware_watchdog)
+target_link_options(scope_boot PRIVATE -Wl,--print-memory-usage)
+pico_set_binary_type(scope_boot copy_to_ram)
+pico_embed_pt_in_binary(scope_boot ${CMAKE_CURRENT_LIST_DIR}/partitions.json)
+# Only for the target scope_boot_wifi_firmware, the blob in its partition's format
+pico_use_wifi_firmware_partition(scope_boot NO_EMBEDDED_PT)
+pico_enable_stdio_usb(scope_boot 0)
+pico_enable_stdio_uart(scope_boot 0)
+pico_add_extra_outputs(scope_boot)

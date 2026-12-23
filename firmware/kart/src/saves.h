@@ -8,4 +8,5 @@
 void saves_begin(void);                        /* once at the start, before the game: finds the newest, erases the older ones */
 void saves_load(uint8_t sram[SAVE_BYTES]);     /* the newest, else zeros */
 void saves_frame(const uint8_t sram[SAVE_BYTES]);   /* each frame: a second after its last change it is written */
+bool saves_done(void);                         /* nothing waits to be written */
 void saves_stats(void);
