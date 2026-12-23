@@ -2,7 +2,8 @@
 #   make loader     the loader, and the original's first 4 KB that lead to it: build/ (from the backup)
 #   make build      the tryout firmware, for the RAM only: build/pico/tryout.uf2
 #   make tryout     loads it into the SIDKick's RAM (in its boot mode) and starts it; its flash stays as it is
-#   make check      what the tryout's `s` must say
+#   make run        the same with the sound chip, build/pico/snes.uf2 (ours or the tryout already in it: sent to boot mode first)
+#   make check      the game's sound over the bus and through player.c beside a chip told directly (WAV=1: build/player.wav); what the tryout's `s` must say
 SHELL = /bin/bash
 ROOT = $(abspath ../..)
 BACKUP = $(ROOT)/build/sidkick/sidkick-original.bin
@@ -26,8 +27,21 @@ build:
 	$(ENV) cd $(CURDIR) && unset PICO_BOARD && cmake -S . -B $(B)/pico > /dev/null && ninja -C $(B)/pico
 tryout: build
 	$(ENV) cd $(CURDIR) && picotool load -x $(B)/pico/tryout.uf2 --ser $(CHIP)
-check:
+run: build
+	$(ENV) cd $(CURDIR) && python3 tools/boot.py && picotool load -x $(B)/pico/snes.uf2 --ser $(CHIP)
+KART = ../kart
+TOOL = ../../simulator/tools/mario-kart
+ROM = $(ROOT)/build/snes/Super Mario Kart (USA).sfc
+THEIRS = $(SNES)/build
+PARTS = $(THEIRS)/w65hot.o $(THEIRS)/w65step.o $(THEIRS)/spchotd.o $(THEIRS)/spcstepd.o $(THEIRS)/dsp1.o
+$(B)/player: test/player.c src/player.c $(KART)/src/sound_snes.c $(SNES)/slink.c $(SNES)/schip.c $(SNES)/console.c $(wildcard src/*.h $(SNES)/*.h $(KART)/src/sound.h) FORCE
 	@mkdir -p $(B)
+	@$(MAKE) --no-print-directory -s -C $(SNES) $(PARTS:$(SNES)/%=%) theirs
+	@cc -std=gnu11 -O2 -Wall -Wextra -Wdouble-promotion -Isrc -I$(SNES) -I$(SNES)/test -I$(KART)/src -I$(TOOL) $(filter %.c,$^) $(PARTS) -lc++ -lm -o $@
+FORCE:
+check: $(B)/player
+	@$(B)/player "$(ROM)" $(THEIRS)/theirs.bin 6000 $(if $(WAV),$(B)/player.pcm)
+	@$(if $(WAV),python3 -c "import wave; w = wave.open('$(B)/player.wav', 'wb'); w.setparams((2, 2, 32000, 0, 'NONE', '')); w.writeframes(open('$(B)/player.pcm', 'rb').read())")
 	@cc -std=gnu11 -O2 -Wall -Wextra -Isrc -I$(SNES) test/bench.c src/bench.c $(SNES)/schip.c -o $(B)/bench && $(B)/bench
 
-.PHONY: loader build tryout check
+.PHONY: loader build tryout run check FORCE

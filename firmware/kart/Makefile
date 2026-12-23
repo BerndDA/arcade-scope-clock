@@ -6,6 +6,7 @@
 #   make flash     the game instead of the clock's firmware and files (needs the backup); the best times stay
 #   make flash-measure, make measure   the processors alone: times over USB, the checksums compared with the Mac's
 #   make flash PROFILE=1   with src/profile.c: where a picture's time goes
+#   make flash SOUND=SNES  its own sound, for a SIDKick with the firmware of ../sidkick
 #   make viewer    the picture live over USB, in Chrome (../controller's viewer page); Ctrl+C stops it
 #   make viewer-check   what that page gets: whole packets, the SID's writes the Mac's
 #   make restore   the clock as it was, from the backup; the best times to build/kart/times.bin
@@ -18,13 +19,16 @@ BACKUP = $(ROOT)/build/kart/clock.bin
 # The best times (src/saves.c): `restore` keeps them here, `flash` puts them back if the clock has none
 TIMES = $(ROOT)/build/kart/times.bin
 TIMES_AT = 0x103F8000
-times = @$(PICO) picotool save -r $(TIMES_AT) 0x103FC000 $(TIMES).$(1) -t bin -F > /dev/null
+times = @$(PICO) picotool save -r $(TIMES_AT) 0x103FC000 $(TIMES).$(1) -t bin -F $(CLOCK) > /dev/null
 H = build-host
 PROFILE = 0
+SOUND = SID
 PICO = . ../controller/env.sh &&
+# The clock's own number: the SIDKick on USB is a Pico, too
+CLOCK = --ser 46B26BC426FFEDA9
 
 build: $(H)/kart.sfc $(H)/ipl.bin $(H)/tracks.bin
-	$(PICO) cmake -S . -B build -DPROFILE=$(PROFILE) > /dev/null && ninja -C build
+	$(PICO) cmake -S . -B build -DPROFILE=$(PROFILE) -DSOUND=$(SOUND) > /dev/null && ninja -C build
 $(H)/kart.sfc:
 	@mkdir -p $(H)
 	cp "$(ROM)" $@
@@ -59,17 +63,17 @@ $(H)/run: $(wildcard $(SNES)/*.[ch] $(SNES)/test/*.[ch]) $(H)/dsp1.o
 backup:
 	@mkdir -p $(dir $(BACKUP))
 	@if [ -f $(BACKUP) ]; then echo "$(BACKUP) is there already: kept"; else \
-	$(PICO) umask 077 && picotool save -a $(BACKUP).new -t bin -f && sleep 4 && \
-	picotool verify $(BACKUP).new -t bin -o 0x10000000 -f && mv $(BACKUP).new $(BACKUP); fi
+	$(PICO) umask 077 && picotool save -a $(BACKUP).new -t bin -F $(CLOCK) && \
+	picotool verify $(BACKUP).new -t bin -o 0x10000000 $(CLOCK) && mv $(BACKUP).new $(BACKUP) && picotool reboot $(CLOCK); fi   # (not started in between: Bluetooth writes)
 flash: build
 	@[ -f $(BACKUP) ] || { echo "make backup first: this writes over the clock's firmware and files"; exit 1; }
 	$(call times,now)
-	@if ! python3 tools/times.py $(TIMES).now && [ -f $(TIMES) ]; then $(PICO) picotool load $(TIMES) -t bin -o $(TIMES_AT) -v -F; fi
+	@if ! python3 tools/times.py $(TIMES).now && [ -f $(TIMES) ]; then $(PICO) picotool load $(TIMES) -t bin -o $(TIMES_AT) -v -F $(CLOCK); fi
 	@rm -f $(TIMES).now
-	$(PICO) picotool load build/scope_kart.uf2 -u -v -x -f
+	$(PICO) picotool load build/scope_kart.uf2 -u -v -x -f $(CLOCK)
 flash-measure: build
 	@[ -f $(BACKUP) ] || { echo "make backup first: this writes over the clock's firmware and files"; exit 1; }
-	$(PICO) picotool load build/kart_measure.uf2 -u -v -x -f
+	$(PICO) picotool load build/kart_measure.uf2 -u -v -x -f $(CLOCK)
 viewer:
 	$(MAKE) -C ../controller viewer
 viewer-check: $(H)/sound
@@ -81,7 +85,7 @@ restore:
 	@[ -f $(BACKUP) ] || { echo "no $(BACKUP)"; exit 1; }
 	$(call times,now)
 	@if python3 tools/times.py $(TIMES).now; then mv $(TIMES).now $(TIMES); else rm -f $(TIMES).now; fi
-	$(PICO) picotool load $(BACKUP) -t bin -o 0x10000000 -u -v -F && picotool reboot
+	$(PICO) picotool load $(BACKUP) -t bin -o 0x10000000 -u -v -F $(CLOCK) && picotool reboot $(CLOCK)
 
 
 .PHONY: build check viewer viewer-check flash-measure backup flash measure restore

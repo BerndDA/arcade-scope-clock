@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Doom's console over USB: say.py SECONDS [TEXT | +SECONDS ...]: sends each text (or waits), prints what comes back,
 for SECONDS in all. PRODUCT="Arcade Scope Kart": another firmware's"""
-import glob
 import os
 import select
 import subprocess
@@ -14,9 +13,12 @@ from port_loan import Loan
 
 
 def port(product="Arcade Scope Doom"):
-    io = subprocess.run(["ioreg", "-p", "IOUSB", "-l", "-w0"], capture_output=True, text=True).stdout
-    if f'"{product}"' not in io: sys.exit(f"no {product} on USB: make flash")
-    path = next(p for p in sorted(glob.glob("/dev/cu.usbmodem*")) if "ABC1234" not in p)  # (the monitor's own port)
+    io = subprocess.run(["ioreg", "-r", "-c", "IOUSBHostDevice", "-l", "-w0"], capture_output=True, text=True).stdout
+    name = path = None
+    for line in io.splitlines():    # (the SIDKick may be on USB, too: by the name, not the first)
+        if '"USB Product Name"' in line: name = line.split('"')[3]
+        if '"IOCalloutDevice"' in line and name == product: path = line.split('"')[3]
+    if not path: sys.exit(f"no {product} on USB: make flash")
     port.loan = Loan(path, lambda s: print(s, file=sys.stderr))  # the viewer gives it away until this ends
     f = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     a = termios.tcgetattr(f)

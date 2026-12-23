@@ -4,6 +4,7 @@
 #include "hardware/gpio.h"
 #include "hardware/irq.h"
 #include "hardware/pio.h"
+#include "hardware/sync.h"
 #include "hardware/timer.h"
 #include "pico.h"
 
@@ -23,7 +24,7 @@ static void __not_in_flash_func(arrived)(void)
 		if (in >> PIN_RW & 1) { stats.reads++; continue; }
 		if (head - tail >= RING) { stats.lost++; continue; }
 		ring[head % RING] = (struct bus_write){ timer_hw->timerawl, in >> PIN_A0 & 31, (uint8_t)in };
-		__compiler_memory_barrier();
+		__dmb();
 		head++;
 		stats.writes++;
 	}
@@ -34,7 +35,7 @@ bool __not_in_flash_func(bus_take)(struct bus_write *w)
 {
 	if (head == tail) return false;
 	*w = ring[tail % RING];
-	__compiler_memory_barrier();
+	__dmb();
 	tail++;
 	return true;
 }

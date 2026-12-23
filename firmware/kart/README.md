@@ -30,6 +30,7 @@ Needs `make get` and the ROM as in [simulator/tools/mario-kart](../../simulator/
 | [src/rom.S](src/rom.S), [src/tracks.S](src/tracks.S) | The game and the tracks, always at the same place in the flash, so a changed program is flashed in seconds |
 | [tools/tracks.c](tools/tracks.c) | The twenty tracks traced on the Mac beforehand |
 | [tools/stills.js](tools/stills.js), [tools/alltracks.js](tools/alltracks.js), [test/scene.c](test/scene.c) | The scenes on the Mac |
+| [src/sound_snes.c](src/sound_snes.c) | Instead of it with `SOUND=SNES`: the SNES' own sound, by a SIDKick with the firmware of [../sidkick](../sidkick): the sound chip's registers and the sound RAM over the SID's bus. The viewer page has no sound then. About 10,000 writes a second, at most 0.33 ms late in a race; game and picture together at most 15.5 ms of a frame's 16.6 |
 | [tools/sound.js](tools/sound.js), [test/sound.c](test/sound.c) | The sound on the Mac beside LakeSnes'; `WAV=1 node tools/sound.js`: to be heard, in `build/kart/sound` |
 | [src/saves.c](src/saves.c), [tools/times.py](tools/times.py), [test/saves.c](test/saves.c) | The best times in the flash; read on the Mac; tested there with power cuts at random |
 | [src/profile.c](src/profile.c), [tools/profile.py](tools/profile.py) | Where a picture's time goes: `make flash PROFILE=1` |

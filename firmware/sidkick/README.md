@@ -2,7 +2,7 @@
 
 The SIDKick pico in the SID board's socket (an RP2350 with 2 MB of flash, the DAC version) keeps its own firmware, the SID, and gets a second one: the sound chip of the SNES, for Super Mario Kart ([../kart](../kart)). The clock switches between them over the SID's bus. State and what is open: [#19](https://github.com/BerndDA/arcade-scope-clock/issues/19).
 
-**On the chip so far** (2026-12-24, from its RAM, the flash untouched): the tryout firmware reads all writes of the clock's `@sidtest`, each once and in order, and the sound chip calculates the same as on the Mac: a second of its hardest sound in 0.85 s at 150 MHz. **Not yet:** the DAC, the loader, the second firmware (not written).
+**On the chip so far** (2026-12-24, from its RAM, the flash untouched): the tryout firmware reads all writes of the clock's `@sidtest`, each once and in order, and the sound chip calculates the same as on the Mac: a second of its hardest sound in 0.85 s at 150 MHz; the DAC plays a tone. The second firmware is written, tested on the Mac, and runs from the RAM: in races on the clock none of 670,000 writes lost, core 1 busy 40 to 49 %, the sound never late. **Not yet:** the loader and the second firmware in the flash, and the clock saying `SNES`.
 
 | Where in the flash | What |
 | --- | --- |
@@ -16,7 +16,7 @@ The SIDKick pico in the SID board's socket (an RP2350 with 2 MB of flash, the DA
 
 ## Its parts
 
-[src/bus.pio](src/bus.pio) looks at the bus once each PHI2 cycle and hands over what comes with CS# low; [src/bus.c](src/bus.c) gives each write its time. [src/dac.c](src/dac.c) plays 32,000 stereo samples a second. Pins: [src/pins.h](src/pins.h), found on the chip. **Not those of the published source**, which is for another board: it has an output where this one has PHI2.
+[src/bus.pio](src/bus.pio) looks at the bus once each PHI2 cycle and hands over what comes with CS# low; [src/bus.c](src/bus.c) gives each write its time. [src/dac.c](src/dac.c) plays 32,000 stereo samples a second. [src/player.c](src/player.c) makes samples of the writes, each heard 4 ms after it came, so that their distances stay; [src/main.c](src/main.c) has it on core 1, bus and USB on core 0. It is silent when no write comes for 0.3 s, and when what comes isn't our protocol but a SID's notes. Both sides play the same, half left, half right, until `m`: only one may be connected. The RGB LED is switched off at the start; else it keeps the colour it had. Pins: [src/pins.h](src/pins.h), found on the chip. **Not those of the published source**, which is for another board: it has an output where this one has PHI2.
 
 ## Commands
 
@@ -24,7 +24,8 @@ The SIDKick pico in the SID board's socket (an RP2350 with 2 MB of flash, the DA
 | --- | --- |
 | `make loader` | To `build/`: `start.bin` (the first 4 KB with the new start address), `loader.bin`, and `original.bin` (the first 4 KB as they were). From the backup; nothing is sent |
 | `make tryout` | Loads [src/tryout.c](src/tryout.c) into the SIDKick's RAM (in its boot mode) and starts it; its flash stays untouched, and switched off and on it is the SID again. Over USB, a letter each: `d` and `p` the pins, `w` the bus' writes, `t` a tone on the DAC, `s` the sound chip's speed, `b` back to the boot mode |
-| `make check` | The checksum `s` must report, from the Mac |
+| `make run` | Loads the sound chip into the RAM and starts it, the flash untouched as well; if a firmware of ours is running, it is sent to the boot mode first. Over USB: `s` writes, losses, load, loudest sample since the last `s`; `m` one side or two; `+` `-` the volume; `b`; `?`. From the RAM it ignores the clock's call back to the SID: it would be gone |
+| `make check` | The game in our console, the clock's end ([../kart/src/sound_snes.c](../kart/src/sound_snes.c)), the bus with its times and `player.c`, beside a chip told directly; `WAV=1`: to be heard, `build/player.wav`. And the checksum the tryout's `s` must report |
 
 [tools/image.py](tools/image.py) checks the backup first: the right firmware, nothing in the upper half, no hash or signature over the start address.
 

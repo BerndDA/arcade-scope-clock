@@ -59,7 +59,14 @@ static uint16_t buttons(void)
 /* To the SID's bus, which sends each write at its time. The sound begins LEAD after its frame: the game may take
    that long to work it out, and the picture isn't there earlier, either */
 #define LEAD 20000
+#ifdef KART_SNES                /* sound_snes.c: nothing for the viewer's SID in it; the bus' mute doesn't know these writes */
+#define QUIET_US 700000         /* the SIDKick starts anew, sid_bus_init */
+static void to_sid(uint32_t us, uint8_t reg, uint8_t val) { sid_bus_queue(us, SID_BUS_CMD | reg, val); }
+static bool sounds(void) { return !settings.sound_off && time_us_32() > QUIET_US; }
+#else
 static void to_sid(uint32_t us, uint8_t reg, uint8_t val) { sid_bus_queue(us, reg, val); usbview_sid(us, reg, val); }
+static bool sounds(void) { return true; }
+#endif
 
 static void power_on(void)
 {
@@ -163,7 +170,7 @@ static void play(void)
 		if (pressed) { pressed--; pad |= press; }
 		if (run || track >= 0) pad = keys((int)frame + 1);
 		const uint32_t a = time_us_32();
-		sound_frame(&con, next + LEAD, !run && track < 0);
+		sound_frame(&con, next + LEAD, !run && track < 0 && sounds());
 		con_frame(&con, pad);
 		sound_end(&con);
 		frame++;

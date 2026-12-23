@@ -45,7 +45,7 @@ void slink_until(struct slink_tx *x, uint32_t us)
 {
 	while (x->left > 0 && (int32_t)(us - x->next) >= 0) {
 		if (!x->busy) {
-			if (!next_line(x)) { x->left = 0; return; }
+			if (!next_line(x)) { x->left = 0; break; }
 			x->busy = true;
 			x->at = 0;
 		}
@@ -57,6 +57,11 @@ void slink_until(struct slink_tx *x, uint32_t us)
 		x->next += x->part >> 8;
 		x->part &= 255;
 	}
+	if (x->strike && !x->left && !x->busy) {
+		for (int k = 0; k < 64; k++) if (x->todo[k]) return;
+		reg(x, us, 0x4C, x->strike);
+		x->strike = 0;
+	}
 }
 
 void slink_dsp(struct slink_tx *x, uint32_t us, uint8_t adr, uint8_t val)
@@ -65,6 +70,7 @@ void slink_dsp(struct slink_tx *x, uint32_t us, uint8_t adr, uint8_t val)
 	/* the same value again: only a note's start (and what takes one back) is more than that */
 	if (adr != 0x4C && x->reg[adr] == val && x->known[adr >> 5] >> (adr & 31) & 1) return;
 	slink_until(x, us);
+	if (adr == 0x4C || adr == 0x5C) x->strike &= (uint8_t)~val;
 	x->reg[adr] = val;
 	x->known[adr >> 5] |= 1u << (adr & 31);
 	reg(x, us, adr, val);
@@ -91,7 +97,8 @@ void slink_frame(struct slink_tx *x, uint32_t us, uint32_t lasts, uint32_t dirty
 	}
 	for (int k = 0; k < 64; k++) lines += (uint32_t)__builtin_popcount(x->todo[k]);
 	uint32_t n = lines * COST + (x->busy ? COST - x->at : 0u);
-	const uint32_t most = lasts * 3 / 4 / SLINK_WRITE_US;   /* room for the registers; the rest in the next frame */
+	uint32_t most = lasts * 3 / 4 / SLINK_WRITE_US;         /* room for the registers; the rest in the next frame */
+	if (most > SLINK_MOST) most = SLINK_MOST;
 	if (n > most) n = most;
 	x->left = (int32_t)n;
 	x->next = us;
@@ -115,6 +122,22 @@ void slink_start(struct slink_tx *x, const uint8_t *aram, void (*out)(uint32_t u
 	x->reg[0x6C] = 0xE0;
 	slink_command(x, us, SLINK_RESET);
 	slink_command(x, us, SLINK_RESET);      /* the first may only tell it where the count is */
+}
+
+void slink_all(struct slink_tx *x, uint32_t us, const uint8_t dsp[128], uint8_t held)
+{
+	static const uint8_t none[LINE];
+
+	for (uint32_t k = 16; k < 2048; k++) if (memcmp(x->aram + k * LINE, none, LINE)) x->todo[k >> 5] |= 1u << (k & 31);
+	/* FLG, which lets the echo write, after the echo's place; not those that start or end something */
+	for (uint32_t k = 1; dsp && k <= 128; k++) {
+		const uint8_t a = (0x6C + k) & 127;
+		if (a == 0x4C || a == 0x7C) continue;
+		x->reg[a] = dsp[a];
+		x->known[a >> 5] |= 1u << (a & 31);
+		reg(x, us + 2 * SLINK_WRITE_US * k, a, dsp[a]);
+	}
+	x->strike = held;
 }
 
 /* ---- The SIDKick's end */
