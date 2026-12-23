@@ -55,11 +55,12 @@ SYMBOLS = [
         footprint="ScopeClock:Converter_DCDC_Murata_MGJ6DxxxxxxSC_THT",
         datasheet="https://pim.murata.com/asset/pim4/isolatedGateDrivePower/KDC_MGJ6SCDC_PDF_ISOLATEDGATEDRIVEPOWER",
         description="Isolated 6 W DC-DC module, SIP (Murata MGJ6DxxxxxxSC): 3000 V DC across the barrier continuously "
-                    "(as functional isolation), 5.7 kVDC (1 min), 8 mm creepage. Three outputs in series, 15 V + 5 V + 5 V, 0.24 A",
+                    "(as functional isolation), 5.7 kVDC (1 min), 8 mm creepage. Outputs in series, 15 V + 5 V (+ 5 V); pins 4-6: which "
+                    "are connected depends on the type, xx1505 pin 4 NC, xx1510 pin 5 NC, xx2005 pin 6 NC",
         width=12,
         left=[("2", "+VIN", "power_in"), None, ("1", "DIS/SYNC", "input"), None, ("7", "-VIN", "power_in"), ("8", "-VIN", "passive")],
-        right=[("3", "15V", "power_out"), ("6", "15V_RTN/5VA", "power_out"), ("5", "5VA_RTN/5VB", "passive"),
-               ("4", "5VB_RTN", "power_out")],
+        right=[("3", "15V", "power_out"), ("6", "15V_RTN/5VA", "passive"), ("5", "5VA_RTN/5VB", "power_out"),
+               ("4", "5VB_RTN", "passive")],
     ),
     dict(
         name="ISO7710DW",

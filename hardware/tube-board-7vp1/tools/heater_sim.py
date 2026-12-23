@@ -4,14 +4,14 @@
 
 A cold heater is nearly a short: 6.3 V / 0.6 A hot (10.5 ohm), about a seventh of that cold (assumed). The model:
 one thermal mass that radiates (P ~ T^4), resistance ~ T^1.5, 12 s to 90 % of its power at 6.3 V (assumed; typical
-for a 0.6 A heater). AP63200 at 25 V: 87 % efficient (assumed).
-PS1 (MGJ6D121510SC): 6 W; Murata gives no short-time overload, so none is counted on. The slow start (C49, R107, Q23, R108): Q23 pushes a current into the feedback pin that dies away
+for a 0.6 A heater). AP63200 at 20 V: 87 % efficient (assumed).
+PS1 (MGJ6D121505SC): 6 W; Murata gives no short-time overload, so none is counted on. The slow start (C49, R107, Q23, R108): Q23 pushes a current into the feedback pin that dies away
 with C49 x R107; the output follows 0.8 V + 100k x (0.8 V / 15k - I).
 """
 import math
 
 RT, RB, VFB = 100e3, 15e3, 0.8
-EFF, REST = 0.87, 0.15                  # the buck; W for V5K and what hangs on it
+EFF, REST = 0.87, 0.24                  # the buck; W for V5K and what hangs on it
 C, RSS, RI, V5, VBE, HFE = 10e-6, 1e6, 47e3, 5.0, 0.6, 60
 RHOT, THOT, T0 = 6.3 / 0.6, 1050.0, 293.0
 EXP = math.log(7) / math.log(THOT / T0)

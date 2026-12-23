@@ -2774,7 +2774,7 @@
 				(at 0 0 0)
 				(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 			)
-			(property "Description" "Isolated 6 W DC-DC module, SIP (Murata MGJ6DxxxxxxSC): 3000 V DC across the barrier continuously (as functional isolation), 5.7 kVDC (1 min), 8 mm creepage. Three outputs in series, 15 V + 5 V + 5 V, 0.24 A"
+			(property "Description" "Isolated 6 W DC-DC module, SIP (Murata MGJ6DxxxxxxSC): 3000 V DC across the barrier continuously (as functional isolation), 5.7 kVDC (1 min), 8 mm creepage. Outputs in series, 15 V + 5 V (+ 5 V); pins 4-6: which are connected depends on the type, xx1505 pin 4 NC, xx1510 pin 5 NC, xx2005 pin 6 NC"
 				(at 0 0 0)
 				(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 			)
@@ -2817,19 +2817,19 @@
 					(name "15V" (effects (font (size 1.27 1.27))))
 					(number "3" (effects (font (size 1.27 1.27))))
 				)
-				(pin power_out line
+				(pin passive line
 					(at 17.78 3.81 180)
 					(length 2.54)
 					(name "15V_RTN/5VA" (effects (font (size 1.27 1.27))))
 					(number "6" (effects (font (size 1.27 1.27))))
 				)
-				(pin passive line
+				(pin power_out line
 					(at 17.78 1.27 180)
 					(length 2.54)
 					(name "5VA_RTN/5VB" (effects (font (size 1.27 1.27))))
 					(number "5" (effects (font (size 1.27 1.27))))
 				)
-				(pin power_out line
+				(pin passive line
 					(at 17.78 -1.27 180)
 					(length 2.54)
 					(name "5VB_RTN" (effects (font (size 1.27 1.27))))
@@ -9344,7 +9344,7 @@
 		(dnp no)
 		(uuid "1aab11b1-bb22-50f9-a531-020ceb6d8239")
 		(property "Reference" "R101" (at 169.672 116.84 90) (effects (font (size 1.27 1.27))))
-		(property "Value" "1M" (at 167.64 116.84 90) (effects (font (size 1.27 1.27))))
+		(property "Value" "100k" (at 167.64 116.84 90) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Resistor_SMD:R_1206_3216Metric"
 			(at 165.862 116.84 90)
 			(effects (font (size 1.27 1.27)) (hide yes))
@@ -9354,8 +9354,8 @@
 			(at 167.64 116.84 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C17927" (at 167.64 116.84 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "1206W4F1004T5E" (at 167.64 116.84 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C17900" (at 167.64 116.84 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "1206W4F1003T5E" (at 167.64 116.84 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "09bb7007-f25e-5468-8652-a033a716dfb6"))
 		(pin "2" (uuid "bbac6d12-18c0-53ea-bff5-a79dd0ec3584"))
 		(instances
@@ -9935,7 +9935,7 @@
 		(dnp no)
 		(uuid "199d3131-08fe-5b71-8ec1-fe911fd0f2bb")
 		(property "Reference" "PS1" (at 132.08 162.56 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Value" "MGJ6D121510SC"
+		(property "Value" "MGJ6D121505SC"
 			(at 132.08 182.88 0)
 			(effects (font (size 1.27 1.27)) (justify left))
 		)
@@ -9947,12 +9947,12 @@
 			(at 147.32 172.72 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Description" "Isolated 6 W DC-DC module, SIP (Murata MGJ6DxxxxxxSC): 3000 V DC across the barrier continuously (as functional isolation), 5.7 kVDC (1 min), 8 mm creepage. Three outputs in series, 15 V + 5 V + 5 V, 0.24 A"
+		(property "Description" "Isolated 6 W DC-DC module, SIP (Murata MGJ6DxxxxxxSC): 3000 V DC across the barrier continuously (as functional isolation), 5.7 kVDC (1 min), 8 mm creepage. Outputs in series, 15 V + 5 V (+ 5 V); pins 4-6: which are connected depends on the type, xx1505 pin 4 NC, xx1510 pin 5 NC, xx2005 pin 6 NC"
 			(at 147.32 172.72 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
 		(property "LCSC" "" (at 147.32 172.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "Murata MGJ6D121510SC, 9-18 V -> 15 + 5 + 5 V 0.24 A, 3 kVDC continuous isolation"
+		(property "MPN" "Murata MGJ6D121505SC, 9-18 V -> 15 + 5 V 0.3 A, 3 kVDC continuous isolation"
 			(at 147.32 172.72 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -10020,22 +10020,18 @@
 			)
 		)
 	)
-	(label "V25K"
+	(label "V20K"
 		(at 165.1 166.37 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "10f3e07e-470d-522e-b262-d3bc80f423a4")
+		(uuid "0cbb8a7f-42ec-5fd4-a20d-a0340c6a6cbb")
 	)
-	(label "V10K"
-		(at 165.1 168.91 0)
-		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "4a35a821-6044-5edc-a4c4-716d070653a0")
-	)
-	(no_connect (at 165.1 171.45) (uuid "f01f103f-e872-58ee-aa65-24b57e3d3df4"))
+	(no_connect (at 165.1 168.91) (uuid "4fd0ce64-fadd-5add-b9c7-0915ba15e77b"))
 	(label "K"
-		(at 165.1 173.99 0)
+		(at 165.1 171.45 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "e62b8e5e-c1cb-513e-810f-61219bfdd3a6")
+		(uuid "0264cac9-45f5-51c4-8ecb-fe109c95318d")
 	)
+	(no_connect (at 165.1 173.99) (uuid "d31eb514-a8d6-5ae5-9966-8f6dd4b75fce"))
 	(symbol
 		(lib_id "Device:C")
 		(at 127 187.96 0)
@@ -10127,10 +10123,10 @@
 			)
 		)
 	)
-	(label "V25K"
+	(label "V20K"
 		(at 157.48 189.23 90)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "730bb9f2-e77e-59bd-bf54-b17640250608")
+		(uuid "591fed61-511f-5c8e-bd2c-87f207eef6cb")
 	)
 	(label "K"
 		(at 157.48 196.85 270)
@@ -10173,10 +10169,10 @@
 			)
 		)
 	)
-	(label "V25K"
+	(label "V20K"
 		(at 167.64 189.23 90)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "18dada96-5a94-5563-b051-d4ba5b9bf07e")
+		(uuid "ae372fa0-32a6-579d-ad96-c5533c0df3bb")
 	)
 	(label "K"
 		(at 167.64 196.85 270)
@@ -10230,10 +10226,10 @@
 		(effects (font (size 1.27 1.27)) (justify right bottom))
 		(uuid "7270b73a-154e-561b-b816-76d0e5f5e0b7")
 	)
-	(label "V25K"
+	(label "V20K"
 		(at 193.04 170.18 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "50aa12a9-ca92-5506-8eeb-7bae7a83fc35")
+		(uuid "a2d57539-ae20-5038-b846-ee4df18d27c2")
 	)
 	(label "K"
 		(at 203.2 180.34 270)
@@ -10280,10 +10276,10 @@
 			)
 		)
 	)
-	(label "V25K"
+	(label "V20K"
 		(at 182.88 163.83 90)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "1beecec7-46ab-5e70-88c0-afdcf6dde887")
+		(uuid "ccba7aaf-2998-5332-a083-119a266880e2")
 	)
 	(label "HEN"
 		(at 182.88 171.45 270)
@@ -10300,7 +10296,7 @@
 		(dnp no)
 		(uuid "2cfaf8e3-e529-50bc-9536-828f9cdfee15")
 		(property "Reference" "R109" (at 184.912 187.96 90) (effects (font (size 1.27 1.27))))
-		(property "Value" "39k" (at 182.88 187.96 90) (effects (font (size 1.27 1.27))))
+		(property "Value" "47k" (at 182.88 187.96 90) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 181.102 187.96 90)
 			(effects (font (size 1.27 1.27)) (hide yes))
@@ -10310,8 +10306,8 @@
 			(at 182.88 187.96 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C23153" (at 182.88 187.96 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "0603WAF3902T5E" (at 182.88 187.96 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C25819" (at 182.88 187.96 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "0603WAF4702T5E" (at 182.88 187.96 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "4b59fe6e-ab7e-54e9-94a6-0d07a7f505fa"))
 		(pin "2" (uuid "6a43e3d5-a90e-5811-97ae-07a7b6c83a1d"))
 		(instances
@@ -10883,34 +10879,74 @@
 		(effects (font (size 1.27 1.27)) (justify left bottom))
 		(uuid "09723379-f686-57ed-a622-ff00ab60e3f1")
 	)
-	(label "V10K"
+	(label "V5K_IN"
 		(at 266.7 172.72 180)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "cfc3a4d9-38d9-561b-9e31-7d2ca25afffc")
+		(uuid "1cd8b01c-56b6-5132-821a-5f25d19d6e9d")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 297.18 167.64 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "6a8109ce-9b5b-59e1-95b2-5603b23cadd9")
+		(property "Reference" "R148" (at 299.212 167.64 90) (effects (font (size 1.27 1.27))))
+		(property "Value" "510R" (at 297.18 167.64 90) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric"
+			(at 295.402 167.64 90)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
+		(property "Datasheet" "" (at 297.18 167.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Resistor"
+			(at 297.18 167.64 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
+		(property "LCSC" "C17991" (at 297.18 167.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "1206W4F5100T5E" (at 297.18 167.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "50219d6c-0529-5c71-b6b8-186e9f31f85a"))
+		(pin "2" (uuid "e4938856-6297-57d0-b290-fb32d5983ffa"))
+		(instances
+			(project "tube-board-7vp1"
+				(path "/8ee741f5-f5c7-5c95-8070-add6f6e3d766" (reference "R148") (unit 1))
+			)
+		)
+	)
+	(label "V20K"
+		(at 297.18 163.83 90)
+		(effects (font (size 1.27 1.27)) (justify left bottom))
+		(uuid "d2a22fce-7da1-5453-8c81-a8a46ecc64ec")
+	)
+	(label "V5K_IN"
+		(at 297.18 171.45 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "2e002377-2a76-5716-9665-7514c1402262")
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 259.08 182.88 0)
+		(at 259.08 185.42 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
 		(uuid "a83edabb-435e-57b2-b188-ce998f98c45b")
-		(property "Reference" "C25" (at 259.715 180.34 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Value" "1uF 50V" (at 259.715 185.42 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Reference" "C25" (at 259.715 182.88 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Value" "1uF 50V" (at 259.715 187.96 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
-			(at 260.0452 186.69 0)
+			(at 260.0452 189.23 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "Datasheet" "" (at 259.08 182.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 259.08 185.42 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Description" "Unpolarized capacitor"
-			(at 259.08 182.88 0)
+			(at 259.08 185.42 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C15849" (at 259.08 182.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C15849" (at 259.08 185.42 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "MPN" "CL10A105KB8NNNC"
-			(at 259.08 182.88 0)
+			(at 259.08 185.42 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
 		(pin "1" (uuid "261dcc6f-34c4-58c1-b51d-e6db107d4217"))
@@ -10921,15 +10957,15 @@
 			)
 		)
 	)
-	(label "V10K"
-		(at 259.08 179.07 90)
+	(label "V5K_IN"
+		(at 259.08 181.61 90)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "00331fa4-f34d-5d9c-a450-1691d73c1a98")
+		(uuid "7a52cb5f-142a-5fe0-b2f0-f6ca522b9276")
 	)
 	(label "K"
-		(at 259.08 186.69 270)
+		(at 259.08 189.23 270)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "80d1f3e2-5aea-58c8-8de4-e53c596a161c")
+		(uuid "313d3c7d-396e-50e0-b413-e4882e03834d")
 	)
 	(symbol
 		(lib_id "Device:C")
@@ -17807,6 +17843,31 @@
 	)
 	(symbol
 		(lib_id "power:PWR_FLAG")
+		(at 254 165.1 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp no)
+		(uuid "b0d11314-b468-5dfb-9d6e-4e127809a8b8")
+		(property "Reference" "#FLG02" (at 254 159.1 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "PWR_FLAG" (at 254 161.1 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Footprint" "" (at 254 165.1 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 254 165.1 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "6e818f03-4cc0-56f8-bb52-cf46339fa49d"))
+		(instances
+			(project "tube-board-7vp1"
+				(path "/8ee741f5-f5c7-5c95-8070-add6f6e3d766" (reference "#FLG02") (unit 1))
+			)
+		)
+	)
+	(label "V5K_IN"
+		(at 254 165.1 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "69a35226-3523-5101-9639-ac8cb7210465")
+	)
+	(symbol
+		(lib_id "power:PWR_FLAG")
 		(at 45.72 20.32 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -17814,14 +17875,14 @@
 		(on_board yes)
 		(dnp no)
 		(uuid "25acd1b2-8215-5f35-92e5-9d37277b2a77")
-		(property "Reference" "#FLG02" (at 45.72 14.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Reference" "#FLG03" (at 45.72 14.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Value" "PWR_FLAG" (at 45.72 16.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Footprint" "" (at 45.72 20.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 45.72 20.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "48747b2c-e7de-5801-9aba-10f9bd38694d"))
 		(instances
 			(project "tube-board-7vp1"
-				(path "/8ee741f5-f5c7-5c95-8070-add6f6e3d766" (reference "#FLG02") (unit 1))
+				(path "/8ee741f5-f5c7-5c95-8070-add6f6e3d766" (reference "#FLG03") (unit 1))
 			)
 		)
 	)
@@ -17839,14 +17900,14 @@
 		(on_board yes)
 		(dnp no)
 		(uuid "3578a2c7-7319-5129-bbae-b0b63bb79cd8")
-		(property "Reference" "#FLG03" (at 101.6 14.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Reference" "#FLG04" (at 101.6 14.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Value" "PWR_FLAG" (at 101.6 16.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Footprint" "" (at 101.6 20.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 101.6 20.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "fbfd3e5e-3e7d-5c25-ab0a-9bcf6529ffee"))
 		(instances
 			(project "tube-board-7vp1"
-				(path "/8ee741f5-f5c7-5c95-8070-add6f6e3d766" (reference "#FLG03") (unit 1))
+				(path "/8ee741f5-f5c7-5c95-8070-add6f6e3d766" (reference "#FLG04") (unit 1))
 			)
 		)
 	)
@@ -17864,14 +17925,14 @@
 		(on_board yes)
 		(dnp no)
 		(uuid "6d8e2217-ddae-5084-bcc3-6f5a23e7d584")
-		(property "Reference" "#FLG04" (at 76.2 14.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Reference" "#FLG05" (at 76.2 14.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Value" "PWR_FLAG" (at 76.2 16.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Footprint" "" (at 76.2 20.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 76.2 20.32 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "00ed79ef-1900-515c-8c9e-15fde8611721"))
 		(instances
 			(project "tube-board-7vp1"
-				(path "/8ee741f5-f5c7-5c95-8070-add6f6e3d766" (reference "#FLG04") (unit 1))
+				(path "/8ee741f5-f5c7-5c95-8070-add6f6e3d766" (reference "#FLG05") (unit 1))
 			)
 		)
 	)

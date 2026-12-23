@@ -19,15 +19,16 @@ HV ladder. Its foot is the ULTOR node, not GND, so K = ultor - 6 x HT (less the 
 beam goes cathode -> ultor -> foot of the ladder -> cathode, a closed loop, so the ultor needs only a divider (HT / 2 +-50 V
 through RV3), moving the ultor for astigmatism doesn't change the accelerating voltage, and C12 carries the ladder's ripple.
 Seven stages in series (Cockcroft-Walton): each cap, diode and pair of bleeders sees 252 V. The seventh feeds the grid rail.
-- K = N6 through 4.7k, filtered against the ultor with C19 + C47 in series, their middle at N3 through 1M.
+- K = N6 through 4.7k, filtered against the ultor with C19 + C47 in series, their middle at N3 through 100k: 750 V each,
+  ~760 V at most (hv_sim.py). At 750 V an X7R has ~16 % of its capacitance left, at 252 V ~47 % (mlcc.py): enough.
 - G_NEG = K - 118 V (D10), 0.65 mA from N7 through 200k. That current circulates in stage 7 only.
 - Focus from N3 and N5, 750 and 250 V above K: 510k + 1M trimmer + 510k: 380-630 V.
 
 Cathode side at -1375 V (to -1480 V while the ultor's 4.7 uF charges, ~1 s; with tolerances to ~-1560 V). What crosses to it:
 PS1 Murata MGJ6 (3000 V DC continuous, as functional isolation), U6 ISO7710DW and U9 ISO1640DW (2121 V DC
 continuous). The 74a board's 6N137 and 3 W module aren't rated for this voltage.
-- PS1's three outputs in series, 15 + 5 + 5 V, give V25K, 25 V 0.24 A. Below 10 % load they rise to 17 + 6 + 6 = 29 V: U4
-  is an AP63200 (32 V). V5K comes from the 10 V tap (12 V at most). R20 / R109 start U4 at ~16 V and stop it at ~13 V.
+- PS1's 15 V and 5 V outputs in series give V20K, 20 V 0.3 A; below 10 % load up to 17 + 6 = 23 V. R148 takes some of the
+  heat of V5K's regulator. R20 / R109 start U4 at ~13 V and stop it at ~10 V.
 - Heater 6.1 V / 0.6 A = 3.7 W, ~4.5 W from PS1's 6 W. Cold it would pull ~27 W: Q23 starts the buck slowly.
 
 Blanking: BLANK high = beam on, through U11 (an inverter) and U6. No cable: R23, dark. No +5 V, no side 1: U6's output goes high, beam off.
@@ -215,7 +216,7 @@ for n in range(1, 8):
 R("R18", "4.7k", 54, 42, "N6", "K", fp=FP_R1206)
 C("C19", "100nF 1kV", 60, 42, "ULTOR", "KF_M", fp=FP_C1812)
 C("C47", "100nF 1kV", 60, 50, "KF_M", "K", fp=FP_C1812)
-R("R101", "1M", 66, 46, "KF_M", "N3", fp=FP_R1206)
+R("R101", "100k", 66, 46, "KF_M", "N3", fp=FP_R1206)       # 1M is too slow: up to 905 V on C19 at a hot restart
 # grid rail: K - 118 V, fed from N7 through 2 x 100k (~0.65 mA)
 part("D10", "Device:D_Zener", "BZD27C120P", FP_SOD123F, 76, 42, {"1": "K", "2": "G_NEG"})
 C("C20", "100nF 1kV", 82, 42, "K", "G_NEG", fp=FP_C1812)
@@ -234,16 +235,16 @@ for i, net in enumerate(("HT", "K", "G_NEG", "ULTOR")):
     TP(f"TP{(2, 3, 4, 6)[i]}", net, 104 + 4 * i, 55)
 
 # ================================================================ cathode side (at K)
-part("PS1", "ScopeClock:ISO_DCDC_MGJ6_SIP", "MGJ6D121510SC", FP_MGJ6,
-     58, 68, {"2": "VIN15", "1": "VIN15", "7": "GND", "8": "GND", "3": "V25K", "6": "V10K", "5": None, "4": "K"})
+part("PS1", "ScopeClock:ISO_DCDC_MGJ6_SIP", "MGJ6D121505SC", FP_MGJ6,
+     58, 68, {"2": "VIN15", "1": "VIN15", "7": "GND", "8": "GND", "3": "V20K", "6": None, "5": "K", "4": None})   # pin 4: NC on the 1505
 C("C21", "10uF 50V", 50, 74, "VIN15", fp=FP_C1206)
-C("C22", "10uF 50V", 62, 76, "V25K", "K", fp=FP_C1206)
-C("C79", "10uF 50V", 66, 76, "V25K", "K", fp=FP_C1206)     # two: at 25 V each has about half its value
-# heater buck, 25 V -> 6.1 V / 0.6 A
+C("C22", "10uF 50V", 62, 76, "V20K", "K", fp=FP_C1206)
+C("C79", "10uF 50V", 66, 76, "V20K", "K", fp=FP_C1206)     # two: at 20 V each has about half its value
+# heater buck, 20 V -> 6.1 V / 0.6 A
 part("U4", "Regulator_Switching:AP63200WU", "AP63200WU", FP_TSOT6, 80, 68,
-     {"3": "V25K", "4": "K", "5": "HSW", "6": "HBST", "1": "HFB", "2": "HEN"})
-R("R20", "510k", 72, 66, "V25K", "HEN")
-R("R109", "39k", 72, 74, "HEN", "K")                        # on at ~16 V, off at ~13 V
+     {"3": "V20K", "4": "K", "5": "HSW", "6": "HBST", "1": "HFB", "2": "HEN"})
+R("R20", "510k", 72, 66, "V20K", "HEN")
+R("R109", "47k", 72, 74, "HEN", "K")                        # on at ~13 V, off at ~10 V
 C("C23", "100nF", 88, 64, "HBST", "HSW")
 L("L2", "15uH", 92, 68, "HSW", "HTR", fp=FP_L15)
 C("C24", "22uF 25V", 96, 72, "HTR", "K", fp=FP_C1206)
@@ -260,8 +261,9 @@ part("Q23", "Transistor_BJT:MMBT3904", "MMBT3904", FP_SOT23, 79, 106, {"1": "SS"
 R("R108", "47k", 86, 107, "SS_E", "HFB")
 # +5 V at K for the isolators and the grid driver
 part("U5", "Regulator_Linear:XC6206PxxxMR", "HT7550", FP_SOT23, 108, 68,
-     {"3": "V10K", "1": "K", "2": "V5K"})
-C("C25", "1uF 50V", 102, 72, "V10K", "K")
+     {"3": "V5K_IN", "1": "K", "2": "V5K"})
+R("R148", "510R", 117, 66, "V20K", "V5K_IN", fp=FP_R1206)       # ~12 mA: 6 V, 0.07 W here, ~0.1 W in U5
+C("C25", "1uF 50V", 102, 73, "V5K_IN", "K")
 C("C26", "1uF 50V", 114, 72, "V5K", "K")
 # blanking: opto, PNP switch, push-pull driver for DRV (current source up, clamp, pulse down),
 # emitter followers to the grid
@@ -395,6 +397,7 @@ deflection("Y", "U8", ("Q10", "Q11", "Q12", "Q13"), 64, "1.5k",
 
 PWR_FLAGS = {
     "GND": (10 * G, 58 * G),
+    "V5K_IN": (100 * G, 65 * G),  # through R148
     "VIN15": (40 * G, 8 * G),
     "VPD": (30 * G, 8 * G),       # through the polyfuse
     "VBUS": (18 * G, 8 * G),
@@ -417,7 +420,6 @@ JLC = {
     ('510k', FP_R0603): ('C23192', '0603WAF5103T5E'),
     ('1M', FP_R0603): ('C22935', '0603WAF1004T5E'),
     ('15k', FP_R0603): ('C22809', '0603WAF1502T5E'),
-    ('39k', FP_R0603): ('C23153', '0603WAF3902T5E'),
     ('47k', FP_R0603): ('C25819', '0603WAF4702T5E'),
     ('2.2k', FP_R0603): ('C4190', '0603WAF2201T5E'),
     ('100k', FP_R0603): ('C25803', '0603WAF1003T5E'),
@@ -440,6 +442,7 @@ JLC = {
     ('24.9k', FP_R1206): ('C18000', '1206W4F2492T5E'),
     ('100k', FP_R1206): ('C17900', '1206W4F1003T5E'),
     ('4.7k', FP_R1206): ('C17936', '1206W4F4701T5E'),
+    ('510R', FP_R1206): ('C17991', '1206W4F5100T5E'),
     ('1k', FP_R1206): ('C4410', '1206W4F1001T5E'),
     ('100nF', FP_C0603): ('C14663', 'CC0603KRX7R9BB104'),
     ('1uF 50V', FP_C0603): ('C15849', 'CL10A105KB8NNNC'),
@@ -462,7 +465,7 @@ BY_REF = {
     'L1': ('', 'Würth 7687480121, WE-TI HV, 120 uH 2.7 A 400 V radial (DigiKey 732-7687480121-ND)'),
     'D3': ('C412437', 'US1M'),
     'D10': ('C362293', 'BZD27C120P'),
-    'PS1': ('', 'Murata MGJ6D121510SC, 9-18 V -> 15 + 5 + 5 V 0.24 A, 3 kVDC continuous isolation'),
+    'PS1': ('', 'Murata MGJ6D121505SC, 9-18 V -> 15 + 5 V 0.3 A, 3 kVDC continuous isolation'),
     'U6': ('C2859830', 'ISO7710DWR'),       # only 88 at LCSC on 2026-12-24
     'U11': ('C473380', 'SN74AHCT1G00DBVR'),
     'U12': ('C5279053', 'HT7550'),

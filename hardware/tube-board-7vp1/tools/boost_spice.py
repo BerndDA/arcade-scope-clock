@@ -3,7 +3,9 @@
     <venv>/bin/python hardware/tube-board-7vp1/tools/boost_spice.py [--margin | --start | --step] [--set RS=0.6 IBEAM=5e-4 ...]
 
 Needs ngspice and numpy. The boost model is tube-board-74a's (its docstring has the details and what isn't modelled). New: the
-ladder of seven stages hung from the ultor, and this board's loads.
+ladder of seven stages hung from the ultor, and this board's loads. Its 100 nF 1 kV X7Rs have what is left at their voltage
+(mlcc.py; --set BIAS=0: all of it; CHV=75e-9: 25 % low besides). In --start they are still whole in the first
+24 ms, and C19 + C47 are one 50 nF: ngspice stalls on their middle node (hv_sim.py has it).
 
 1. Without the ladder, HT held: the most the boost delivers at its current limit, L1's peak, over the tolerances.
 2. With the ladder (charged at the start) and every load, HT held by a source: the power left over, the ultor-cathode voltage.
@@ -19,10 +21,12 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
+from mlcc import left
+
 P = dict(RT=18e3, CT=1e-9, RS=1.8 / 3, L=120e-6, ISAT=3.2, DCR=0.18, VIN=14.8, CSW=40e-12, RG=22.0, RF=1e3,
          CF=220e-12, R=0.86 * 1.5, VCS=1.0, TD=35e-9, KF=1.0, RZ=510e3, CZ=10e-9, CP=220e-12, DEAD=0.05,
          RBOT=20e3, VFB=2.5, TT3=180e-9, TTP=180e-9, IFB=1e-7, CHT=4.7e-6, ESR=1.0, SINK=1.0,
-         IBEAM=200e-6, RPU=10.0, CAN=4.7e-6, ICAN=0, ICHT=0, ICZ=0, CPU=100e-9, HT=252.0, LD="0 1", LB="0 1", IGD=0.11e-3, IGB=0.25e-3,
+         IBEAM=200e-6, RPU=10.0, CAN=4.7e-6, ICAN=0, ICHT=0, ICZ=0, CHV=100e-9, BIAS=1, CK=0, HT=252.0, LD="0 1", LB="0 1", IGD=0.11e-3, IGB=0.25e-3,
          IC="", TEND="9m")
 ap = argparse.ArgumentParser()
 ap.add_argument("--start", action="store_true", help="cold start and light load with the loop closed")
@@ -131,8 +135,14 @@ Vld ld 0 pwl({LD})
 
 
 def cap(a, b, n, ic=0):
-    """A pump capacitor with its ESR, charged to ic."""
-    return f"C{n} {a} x{n} {{CPU}} ic={ic}\nR{n}e x{n} {b} 0.3\n"
+    """A 100 nF 1 kV X7R with its ESR, charged to ic: with BIAS, what it has left at that voltage."""
+    return f"C{n} {a} x{n} {{{{{{CHV}}*(1-{{BIAS}}*{1 - left(ic):.4f})}}}} ic={ic}\nR{n}e x{n} {b} 0.3\n"
+
+
+def kfilter(v):
+    """The cathode filter: C19 and C47 in series, their middle at N3 through R101; or, with CK, one film capacitor."""
+    return ("Ckf an k {CK} ic=%g\n" % (v["an"] - v["k"]) if P["CK"] else
+            cap("an", "kfm", "19", v["an"] - v["n3"]) + cap("kfm", "k", "47", v["n3"] - v["k"]) + "Rkfm kfm n3 100k\n")
 
 
 # the ladder: seven stages hung from the ultor node (an), pump caps in series (P1 to the switch node,
@@ -149,14 +159,12 @@ def ladder(v):
         prev = f"n{n}"
     return s + f"""Rfoc n3 n5 2.02Meg
 Rk n6 k 4.7k
-Ck k an 50n ic={v["k"] - v["an"]}
-Vlb lb 0 pwl({{LB}})
+""" + kfilter(v) + f"""Vlb lb 0 pwl({{LB}})
 Bbeam an k I={{IBEAM}}*v(lb)*(v(an,k)>600 ? 1 : 0)
 Rg1 n7 gneg 200k
 Dz gneg k dz
 .model dz d(is=1e-12 n=1 bv=118 ibv=1m rs=100)
-Cg k gneg 100n ic={v["k"] - v["gneg"]}
-Bgd k gneg I=({{IGD}}+({{IGB}}-{{IGD}})*v(lb))*(0.2+0.8*v(k,gneg)/120)*max(0,tanh(v(k,gneg)/5))
+""" + cap("k", "gneg", "g", v["k"] - v["gneg"]) + f"""Bgd k gneg I=({{IGD}}+({{IGB}}-{{IGD}})*v(lb))*(0.2+0.8*v(k,gneg)/120)*max(0,tanh(v(k,gneg)/5))
 """
 
 
@@ -189,7 +197,7 @@ def ngspice(c, body, names=()):
     with tempfile.TemporaryDirectory() as tmp:
         with open(os.path.join(tmp, "boost.cir"), "w") as fh:
             fh.write((STAGE + body).format(**d))
-        r = subprocess.run(["ngspice", "-b", "boost.cir"], capture_output=True, text=True, cwd=tmp)
+        r = subprocess.run(["ngspice", "-b", "boost.cir"], capture_output=True, text=True, cwd=tmp, timeout=240)
         out = os.path.join(tmp, "o.txt")
         data = np.loadtxt(out) if os.path.exists(out) else None
     vals = []
@@ -300,6 +308,7 @@ HIGH = dict(VCS=1.1, VIN=15.75, R=0.86, RS=P["RS"] * 0.98, TD=70e-9)
 LO, HI = P["L"] * 0.8, P["L"] * 1.2
 print(f"{1000 / period(P):.0f} kHz, L1 {P['L'] * 1e6:.0f} uH, RS {P['RS']:.3f} ohm")
 if A.start:
+    P["CK"] = P["CK"] or 50e-9
     CASES = [("typical", dict(TEND="58m")), ("all bad, low power", dict(LOW, L=LO, KF=0.9, SINK=1.05, TEND="95m")),
              ("light load, high current", dict(HIGH, L=LO, KF=1.1, LD="0 0", LB="0 0", TEND="40m"))]
     for (n, _), r in zip(CASES, pool(start, CASES)):

@@ -235,7 +235,7 @@
 			(at 0 0 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Description" "Isolated 6 W DC-DC module, SIP (Murata MGJ6DxxxxxxSC): 3000 V DC across the barrier continuously (as functional isolation), 5.7 kVDC (1 min), 8 mm creepage. Three outputs in series, 15 V + 5 V + 5 V, 0.24 A"
+		(property "Description" "Isolated 6 W DC-DC module, SIP (Murata MGJ6DxxxxxxSC): 3000 V DC across the barrier continuously (as functional isolation), 5.7 kVDC (1 min), 8 mm creepage. Outputs in series, 15 V + 5 V (+ 5 V); pins 4-6: which are connected depends on the type, xx1505 pin 4 NC, xx1510 pin 5 NC, xx2005 pin 6 NC"
 			(at 0 0 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
@@ -278,19 +278,19 @@
 				(name "15V" (effects (font (size 1.27 1.27))))
 				(number "3" (effects (font (size 1.27 1.27))))
 			)
-			(pin power_out line
+			(pin passive line
 				(at 17.78 3.81 180)
 				(length 2.54)
 				(name "15V_RTN/5VA" (effects (font (size 1.27 1.27))))
 				(number "6" (effects (font (size 1.27 1.27))))
 			)
-			(pin passive line
+			(pin power_out line
 				(at 17.78 1.27 180)
 				(length 2.54)
 				(name "5VA_RTN/5VB" (effects (font (size 1.27 1.27))))
 				(number "5" (effects (font (size 1.27 1.27))))
 			)
-			(pin power_out line
+			(pin passive line
 				(at 17.78 -1.27 180)
 				(length 2.54)
 				(name "5VB_RTN" (effects (font (size 1.27 1.27))))
