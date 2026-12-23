@@ -1,0 +1,26 @@
+; The SID's bus: with each PHI2 one look; if CS# is low then, all pins to the FIFO. The clock holds CS# low over exactly
+; one rising edge, with address and data steady from before to long after.
+.program bus
+.wrap_target
+again:
+    wait 0 gpio 8
+    wait 1 gpio 8 [15]             ; 100 ns after the edge
+    jmp pin again                   ; CS# high: not for us
+    in pins, 32
+.wrap
+
+; I2S to the DAC, 16 bits left and right, two steps a bit (as pico-extras' audio_i2s, BSD-3-Clause)
+; side-set: bit 0 BCK, bit 1 LRCK
+.program i2s
+.side_set 2
+bits_r:
+    out pins, 1         side 0b10
+    jmp x-- bits_r      side 0b11
+    out pins, 1         side 0b00
+    set x, 14           side 0b01
+bits_l:
+    out pins, 1         side 0b00
+    jmp x-- bits_l      side 0b01
+    out pins, 1         side 0b10
+public start:
+    set x, 14           side 0b11

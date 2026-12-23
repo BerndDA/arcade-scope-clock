@@ -24,9 +24,9 @@
 #include "slink.h"                  /* slink_word */
 
 #define LISTEN_US 60000             /* the clock says it from the restart on, for longer than that takes */
-#define ADR0 16                     /* the SIDKick's pins: D0-D7 on 0-7, A0-A4 on 16-20, the lines' driver on at 8 = low */
-#define DRIVER 8
-#define PINS (0xFFu | 1u << DRIVER | 0x1Fu << ADR0)
+#define ADR0 14                     /* the SIDKick's pins: D0-D7 on 0-7, A0-A4 on 14-18 (pins.h). Never an output */
+#define PINS (0xFFu | 0x1Fu << ADR0)
+#define END (ADR0 + 5u)
 
 #define REG(a) (*(volatile uint32_t *)(a))
 #define PAD(p) REG(PADS_BANK0_BASE + PADS_BANK0_GPIO0_OFFSET + 4u * (p))
@@ -55,7 +55,7 @@ static bool said_snes(void)
 {
 	const uint32_t held = REG(RESETS_BASE + RESETS_RESET_OFFSET) & USED;
 	const uint32_t ref = REG(CLOCKS_BASE + CLOCKS_CLK_REF_CTRL_OFFSET);
-	uint32_t pad[21], func[21], state = 0;
+	uint32_t pad[END], func[END], state = 0;
 	bool said = false;
 
 	REG(RESETS_BASE + REG_ALIAS_CLR_BITS + RESETS_RESET_OFFSET) = USED;
@@ -64,14 +64,12 @@ static bool said_snes(void)
 	reference(CLOCKS_CLK_REF_CTRL_SRC_VALUE_XOSC_CLKSRC);
 	REG(TICKS_BASE + TICKS_TIMER0_CYCLES_OFFSET) = 12;
 	REG(TICKS_BASE + TICKS_TIMER0_CTRL_OFFSET) = TICKS_TIMER0_CTRL_ENABLE_BITS;
-	for (uint32_t p = 0; p < 21; p++) if (PINS >> p & 1) {
+	for (uint32_t p = 0; p < END; p++) if (PINS >> p & 1) {
 		pad[p] = PAD(p);
 		func[p] = FUNC(p);
 		FUNC(p) = IO_BANK0_GPIO0_CTRL_FUNCSEL_VALUE_SIO_0;
 		PAD(p) = PADS_BANK0_GPIO0_IE_BITS | PADS_BANK0_GPIO0_SCHMITT_BITS | PADS_BANK0_GPIO0_DRIVE_VALUE_4MA << PADS_BANK0_GPIO0_DRIVE_LSB;
 	}
-	REG(SIO_BASE + SIO_GPIO_OUT_CLR_OFFSET) = 1u << DRIVER;
-	REG(SIO_BASE + SIO_GPIO_OE_SET_OFFSET) = 1u << DRIVER;
 
 	const uint32_t from = REG(TIMER0_BASE + TIMER_TIMERAWL_OFFSET);
 	uint32_t was = 0;
@@ -81,8 +79,7 @@ static bool said_snes(void)
 		was = in;
 	}
 
-	REG(SIO_BASE + SIO_GPIO_OE_CLR_OFFSET) = 1u << DRIVER;
-	for (uint32_t p = 0; p < 21; p++) if (PINS >> p & 1) { PAD(p) = pad[p]; FUNC(p) = func[p]; }
+	for (uint32_t p = 0; p < END; p++) if (PINS >> p & 1) { PAD(p) = pad[p]; FUNC(p) = func[p]; }
 	REG(TICKS_BASE + TICKS_TIMER0_CTRL_OFFSET) = 0;
 	reference(ref);
 	REG(RESETS_BASE + REG_ALIAS_SET_BITS + RESETS_RESET_OFFSET) = held;

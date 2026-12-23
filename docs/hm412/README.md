@@ -13,6 +13,7 @@ The front panel of the HM 412, redrawn from the manual's "Frontbild" as SVG. For
 | [10-controller-sid-writes.svg](10-controller-sid-writes.svg) | controller: SID TUNES' writes on CS#, spread at their own time (no SID board needed) |
 | [11-circle-generator-test.svg](11-circle-generator-test.svg) | [circle generator](../../hardware/circle-generator/README.md#bringing-it-up): the first picture, the controller's test pattern in XY mode, with Z |
 | [12-scope-screen-corners.svg](12-scope-screen-corners.svg) | the scope's screen: the test pattern on SCREEN SCOPE marks its corners (at 0,5 V/cm on the graticule's corners), then the picture sized with the AMPL. centre knobs |
+| [13-sid-board-phi2.svg](13-sid-board-phi2.svg) | the [SID board](../../hardware/sid/README.md): is PHI2 there, at TP1 |
 | [02-sid-check1-phi2.svg](02-sid-check1-phi2.svg) to [05-sid-check4-clocks.svg](05-sid-check4-clocks.svg) | the SID bus, checked with the former SID player on an nRF52840 DK: PHI2, a write, OE#, the clocks |
 
 ## The panel in short

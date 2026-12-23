@@ -2,7 +2,7 @@
 
 The SIDKick pico in the SID board's socket (an RP2350 with 2 MB of flash, the DAC version) keeps its own firmware, the SID, and gets a second one: the sound chip of the SNES, for Super Mario Kart ([../kart](../kart)). The clock switches between them over the SID's bus. State and what is open: [#19](https://github.com/BerndDA/arcade-scope-clock/issues/19).
 
-**Not on the chip yet:** the loader is built, but nothing here has been tried on the SIDKick. Its second firmware isn't written.
+**On the chip so far** (2026-12-24, from its RAM, the flash untouched): the tryout firmware reads all writes of the clock's `@sidtest`, each once and in order, and the sound chip calculates the same as on the Mac: a second of its hardest sound in 0.85 s at 150 MHz. **Not yet:** the DAC, the loader, the second firmware (not written).
 
 | Where in the flash | What |
 | --- | --- |
@@ -14,11 +14,17 @@ The SIDKick pico in the SID board's socket (an RP2350 with 2 MB of flash, the DA
 
 **The protocol** is in [slink.h](../common/snes/slink.h), both ends of it, tested on the Mac (`make check` in [../common/snes](../common/snes)). Nothing comes back over the bus: a lost write is noticed by the count in the address, and everything is repeated within 11 s.
 
+## Its parts
+
+[src/bus.pio](src/bus.pio) looks at the bus once each PHI2 cycle and hands over what comes with CS# low; [src/bus.c](src/bus.c) gives each write its time. [src/dac.c](src/dac.c) plays 32,000 stereo samples a second. Pins: [src/pins.h](src/pins.h), found on the chip. **Not those of the published source**, which is for another board: it has an output where this one has PHI2.
+
 ## Commands
 
 | Command | What |
 | --- | --- |
 | `make loader` | To `build/`: `start.bin` (the first 4 KB with the new start address), `loader.bin`, and `original.bin` (the first 4 KB as they were). From the backup; nothing is sent |
+| `make tryout` | Loads [src/tryout.c](src/tryout.c) into the SIDKick's RAM (in its boot mode) and starts it; its flash stays untouched, and switched off and on it is the SID again. Over USB, a letter each: `d` and `p` the pins, `w` the bus' writes, `t` a tone on the DAC, `s` the sound chip's speed, `b` back to the boot mode |
+| `make check` | The checksum `s` must report, from the Mac |
 
 [tools/image.py](tools/image.py) checks the backup first: the right firmware, nothing in the upper half, no hash or signature over the start address.
 
