@@ -373,6 +373,36 @@ static void key_door(const wall_t *a, float lo, float hi)
     for (int i = 0; i < n; i++) mark(&t, v[i][0] * big, v[i][1] * big, v[i][2] * big, v[i][3] * big);
 }
 
+/* A door: a panel in its outline and a grip at the bottom, moving up with it. By its texture, so a secret door, which
+   looks like the wall beside it in Doom, too, isn't given away */
+static boolean is_door(int tex)
+{
+    static const char *const names[] = { "BIGDOOR1", "BIGDOOR2", "BIGDOOR3", "BIGDOOR4", "BIGDOOR5", "BIGDOOR6", "BIGDOOR7",
+                                         "DOOR1", "DOOR3", "EXITDOOR", "SPCDOOR1", "SPCDOOR2", "SPCDOOR3", "SPCDOOR4" };
+    enum { N = sizeof names / sizeof names[0] };
+    static int16_t door[N];
+    static boolean known;
+
+    if (!known) for (int i = 0; i < N; i++) door[i] = (int16_t)R_CheckTextureNumForName((char *)names[i]);
+    known = true;
+    for (int i = 0; i < N; i++) if (tex && door[i] == tex) return true;
+    return false;
+}
+static void door_panel(const wall_t *a, float lo, float hi)
+{
+    const line_t *l = a->seg->linedef;
+    const float in = 7.0f, w = hypotf(f(l->dx), f(l->dy)) - 2.0f * in, h = a->fc - a->ff - 2.0f * in;     /* h: closed */
+    const float size = maxf(a->w1, a->w2) * h * RADIUS;
+
+    if (!is_door(a->seg->sidedef->toptexture) || w < 8.0f || h < 16.0f || size < 0.04f) return;
+    const spot_t t = { .on = a, .s0 = in - f(a->seg->offset), .h0 = a->bc + in + h, .lo = lo, .hi = hi };
+    mark(&t, 0.0f, 0.0f, w, 0.0f);
+    mark(&t, w, 0.0f, w, h);
+    mark(&t, w, h, 0.0f, h);
+    mark(&t, 0.0f, h, 0.0f, 0.0f);
+    if (size > 0.12f) mark(&t, w * 0.3f, h - 8.0f, w * 0.7f, h - 8.0f);
+}
+
 /* The lit EXIT on the signs' texture: pixels 2 to 29 across, 3 to 13 down */
 static void exit_sign(const spot_t *t)
 {
@@ -456,6 +486,7 @@ static void switches(const wall_t *a)
         return;
     }
     if (a->bc < a->fc && !a->sky) key_door(a, maxf(a->bc, a->ff), a->fc);
+    if (a->bc < a->fc && !a->sky) door_panel(a, maxf(a->bc, a->ff), a->fc);
     if (a->bc < a->fc && !a->sky)
         on_wall(a, side->toptexture, maxf(a->bc, a->ff), a->fc, flags & ML_DONTPEGTOP ? a->fc : a->bc + f(textureheight[side->toptexture]));
     if (a->bf > a->ff)

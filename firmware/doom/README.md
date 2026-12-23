@@ -51,7 +51,7 @@ GPL-2.0-or-later, as Doom: these files are built into it, or come from it.
 
 ## Result (2026-12-23)
 
-**The same game, the same picture:** over the game's three demos (10,986 frames, 2.09 million strokes) the lean engine gives exactly the original's strokes on the Mac (`make check`). On the Pico, a checksum over the player, the random numbers, every visible wall piece and sprite of every frame is the Mac's, for the demos and all nine levels, and the number of strokes too (`make measure`).
+**The same game, the same picture:** over the game's three demos (10,985 frames, 2.10 million strokes) the lean engine gives exactly the original's strokes on the Mac (`make check`). On the Pico, a checksum over the player, the random numbers, every visible wall piece and sprite of every frame is the Mac's, for the demos and all nine levels, and the number of strokes too (`make measure`).
 
 **Time** a frame, at 150 MHz, with the music, the picture for a scope, in ms (average, 95 % under, most; the round one takes the same). Doom's 35 a second leave 28.6:
 

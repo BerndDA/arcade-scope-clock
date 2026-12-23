@@ -40,13 +40,14 @@ After a frame, the engine's own lists still hold what was visible: the pieces of
 - **Farther is darker:** walls are bright up to 100 map units, then less and less down to a third at 700 (`doomlines_light`); monsters and things stay bright, so they stand out. Only on the clock's own Doom and in its film: the VIDEO scene knows bright and dim. It saves a seventh of the beam's time.
 - **Dim:** walls beyond 700 map units, the dead, spectres. Spectres, the dead and splashes hide nothing: blood close to the camera blanked the whole room.
 - **Switches:** the panel, and on it the lights, the slot or the lever, where the wall's texture has them (its offsets and pegging as in Doom). A switch has two textures, off and on; they differ only in the panel, so that is how it is found. The panel's dark parts are traced like a sprite, so they change when it is pressed. From afar only the panel's frame. (`SW1DIRT`'s two walls differ all over: its panel's place is given.)
+- **Doors:** a panel inside their outline, with a grip at the bottom, both rising with the door; from afar only the panel. They are found by their texture (BIGDOOR, DOOR, EXITDOOR), so a secret door, which has the wall's texture in the game, too, still looks like a wall.
 - **The title:** the logo and the marine, drawn by hand over the original (`logo`, `marine` in doomscreen.c); traced automatically it was a tangle. He hides what is behind him.
 - **The exit signs:** EXIT in the clock's font, where the sign's texture has it.
 - **Keys:** the phosphor has one colour, so each has its letter: B, R or Y. It floats above a key, never too small to be read (on the key, the weapon would hide it), it is on a card on the face of the door that needs it, moving up with the door, in a ring at that door on the map, and in the status between health and ammunition once you have it. Switches that need a key (Doom II) have no letter.
 - **For a scope** (`doomlines_wide`; `DOOMLINES_WIDE=1` with `doom_host`): the same view on 10 × 8 cm instead of the round screen: the same 90° of width, above 0.8 of half the width instead of 1, the status in the lower corners, the title larger. Used by the clock's own Doom ([firmware/doom](../../../firmware/doom/README.md)).
 - **The map** (Tab): Doom's own window on it, so following, panning, zooming (`-`, `=`, `0`), the marks (`m`, `c`) and the cheat work. Its width fills the round screen; above and below there is more. Walls, teleporters and key doors are bright, steps in the floor or ceiling dim; the level's name stands below. The window is private to Doom's `am_map.c`, so [doommap.c](doommap.c) includes that file, unchanged, and is linked in its place.
 - **The menus:** all of them, with the skull (its eyes glow in turn), the sliders, the saved games' names while you type, and the questions, their lines broken for the round screen. In the clock's font, alone on the screen.
-- **Not there:** the walls' other textures, so also the look of doors (they are plain panels in their frames), the messages ("You need a blue key"), and the floors' kinds (nukage looks like any floor).
+- **Not there:** the walls' other textures, the messages ("You need a blue key"), and the floors' kinds (nukage looks like any floor).
 - **The help and the credits** come as a picture in lines, dithered as VICE's and DOSBox's.
 
 ## Result (2026-12-23)
@@ -55,9 +56,9 @@ At the usual 3 times beam time per length (48/16), counted by the firmware's own
 
 | Demo | Frames | Orbits: median | 95 % | Most | Over 625 (50 Hz) |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 5023 | 362 | 597 | 844 | 3.3 % |
-| 2 | 3833 | 323 | 535 | 864 | 1.1 % |
-| 3 | 2130 | 287 | 592 | 892 | 3.5 % |
+| 1 | 5022 | 362 | 597 | 834 | 3.1 % |
+| 2 | 3833 | 325 | 532 | 858 | 1.1 % |
+| 3 | 2130 | 291 | 596 | 875 | 3.6 % |
 
 Doom makes 35 frames a second: 892 orbits each. The sender gives a frame that would need more than about 850 a little less beam time. The title takes 410 orbits, the menus 116 to 295. A whole level on the map, revealed by the cheat, needs up to about 1100: then the clock repeats a frame's list at 29 instead of 35 a second; walls come first, so what doesn't fit in the 1024 strokes are steps and things (in E1M6 129 of 1153). At most 642 strokes of the 1024 VIDEO takes, so none is left out. The strokes of a frame take 0.3 ms on the Mac, at most 1.4 ms.
 
