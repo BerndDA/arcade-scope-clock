@@ -13,15 +13,28 @@
 
 typedef uint16_t __attribute__((aligned(1), may_alias)) u16;
 
+/* Which lines of 32 bytes were written, for a sound chip with a copy of its own (slink.h) */
+#ifdef SPC_DIRTY
+#ifdef SPC_STEP
+extern uint32_t spc_dirty[64];
+#else
+uint32_t spc_dirty[64];
+#endif
+#define MARK(e) (spc_dirty[(e) >> 10] |= 1u << ((e) >> 5 & 31))
+#else
+#define MARK(e) (void)0
+#endif
+
 /* memory above the direct page's registers, or anywhere */
 static void __attribute__((noinline)) out(struct spc *s, uint32_t e, uint32_t v)
 {
 	if (e - 0xF0 < 16) { spc_out(s, e, v & 0xFF); return; }
+	MARK(e);
 	if (s->rom) s->under[e - 0xFFC0] = (uint8_t)v;
 	else s->ram[e] = (uint8_t)v;
 }
 #define R(e) ({ const uint32_t e_ = (e); uint32_t t_; if (RARE(e_ - 0xF0 < 16)) { s->cyc = cyc; t_ = spc_in(s, e_); } else t_ = ram[e_]; t_; })
-#define W(e, v) do { const uint32_t e_ = (e), v_ = (v); if (RARE(e_ - 0xF0 < 16 || e_ >= 0xFFC0)) { s->cyc = cyc; out(s, e_, v_); } else ram[e_] = (uint8_t)v_; } while (0)
+#define W(e, v) do { const uint32_t e_ = (e), v_ = (v); if (RARE(e_ - 0xF0 < 16 || e_ >= 0xFFC0)) { s->cyc = cyc; out(s, e_, v_); } else { ram[e_] = (uint8_t)v_; MARK(e_); } } while (0)
 #define PUSH(v) (ram[0x100 | SP] = (uint8_t)(v), SP = (SP - 1) & 0xFF)
 #define PULL() (SP = (SP + 1) & 0xFF, ram[0x100 | SP])
 #define PC ((uint32_t)(ip - ram))

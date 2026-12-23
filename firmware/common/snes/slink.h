@@ -1,0 +1,76 @@
+/*
+ * The SNES' sound chip on a SIDKick pico (schip.c), told by the clock over the SID's bus: 32 addresses, 8 bits, nothing
+ * comes back. Both ends, without hardware; test/link.c.
+ *
+ * Address: two bits say what the byte is, three count the writes, so that a lost or a doubled one is noticed
+ * (up to six lost in a row). What was half told then is dropped, never put in the wrong place, and comes again: the
+ * clock repeats four registers and three lines of the sound RAM each frame, all of them within 11 s.
+ *   $00-$07  a register's number (0 to $7F), or a command ($80 on)
+ *   $08-$0F  its value; a command's own number inverted
+ *   $10-$17  sound RAM, a byte, and one further
+ *   $18-$1F  where: a line of 32 bytes, 0 to 2047: line >> 6, then line & 63 | $40
+ * The SIDKick's own firmware, should it still run, takes that for notes of a SID, but never for one of its commands
+ * ($FA on to $D41F): no address byte is above $7F. $FC and then $F9 to $D41F, with which the clock starts that firmware
+ * anew (sid_bus.c), leads back to it from here, too: the clock's own firmware needn't know about us.
+ *
+ * To get here: the SIDKick's firmware is started anew by the same two, and a loader (firmware/sidkick) looks at the bus
+ * for a moment: S, N, E, S to $D419-$D41C, again and again, starts ours.
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "schip.h"
+
+enum { SLINK_RESET = 0x81, SLINK_BOOT = 0x83 };     /* commands: silent, its RAM empty; the boot mode for USB */
+#define SLINK_WRITE_US 6                            /* a write on the bus, and a little */
+
+/* The clock's end */
+struct slink_tx {
+	void (*out)(uint32_t us, uint8_t adr, uint8_t val);
+	const uint8_t *aram;
+	uint8_t reg[128];
+	uint32_t known[4];              /* registers written so far */
+	uint32_t todo[64];              /* the RAM's lines to be sent, a bit each */
+	uint32_t held[64], before[2][64];       /* those that wait; those written in the last two frames */
+	uint8_t seq, again_reg;
+	uint16_t line, again, at;       /* where it looks for the next; the one to repeat; bytes of it sent */
+	bool busy;
+	int32_t left;                   /* writes for the RAM in this frame */
+	uint32_t next, gap;             /* the next one's time (us, 8 bits of fraction in part) */
+	uint32_t part, last;
+};
+void slink_start(struct slink_tx *x, const uint8_t *aram, void (*out)(uint32_t us, uint8_t adr, uint8_t val), uint32_t us);
+/* A frame begins at us and lasts so long. dirty: the RAM's lines written since the last one, a bit each; taken */
+void slink_frame(struct slink_tx *x, uint32_t us, uint32_t lasts, uint32_t dirty[64]);
+/* The game writes a register */
+void slink_dsp(struct slink_tx *x, uint32_t us, uint8_t adr, uint8_t val);
+/* What is due until then */
+void slink_until(struct slink_tx *x, uint32_t us);
+void slink_command(struct slink_tx *x, uint32_t us, uint8_t command);
+
+/* The SIDKick's end */
+enum slink_event { SLINK_NONE, SLINK_IS_RESET, SLINK_TO_BOOT, SLINK_TO_SID };
+struct slink_rx {
+	struct schip *chip;
+	uint8_t seq, sel, page;
+	bool begun, has_sel, has_page;
+	uint8_t last_adr, last_val;
+	uint32_t at;                    /* in the RAM; $10000: nowhere */
+	uint32_t writes, gaps, doubled;
+};
+void slink_listen(struct slink_rx *r, struct schip *chip);
+enum slink_event slink_heard(struct slink_rx *r, uint8_t adr, uint8_t val);
+
+/* The loader's: a look at address and data (they stay on the lines between two writes). True: the word was said */
+static inline bool slink_word(uint32_t *state, uint32_t adr, uint32_t val)
+{
+	static const uint8_t word[4] = { 'S', 'N', 'E', 'S' };
+	const uint32_t n = *state;
+
+	if (n && adr == 0x18 + n && val == word[n - 1]) return false;       /* still the same */
+	if (n < 4 && adr == 0x19 + n && val == word[n]) return ++*state == 4;
+	*state = adr == 0x19 && val == word[0];
+	return false;
+}

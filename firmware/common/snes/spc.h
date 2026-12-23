@@ -14,6 +14,9 @@ struct spc {
 	uint32_t rom;            /* it is visible */
 };
 
+/* With SPC_DIRTY: which lines of 32 bytes of the RAM were written, a bit each; the reader clears them */
+extern uint32_t spc_dirty[64];
+
 /* Runs until the cycles are used up, at least one instruction */
 void spc_run(struct spc *s);
 
