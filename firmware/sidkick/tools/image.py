@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The SIDKick's original firmware with the loader in front of it, from the backup of its whole flash:
-  image.py BACKUP LOADER.bin OUT_DIR
+  image.py BACKUP LOADER.bin OUT_DIR [OURS.bin]
 writes start.bin (the flash's first 4 KB: the original's, only the start address another), original.bin (the same as it
-was, the way back) and loader.bin (with where the original starts). Nothing is sent to the chip. It refuses whatever
+was, the way back) and loader.bin (with where the original starts). With OURS.bin also flash.bin, the whole flash as it shall be (flash.py). Nothing is sent to the chip. It refuses whatever
 isn't as expected."""
 import struct
 import sys
@@ -59,14 +59,28 @@ def build(backup, loader):
     return first, ready.ljust(SECTOR, b"\xff"), start
 
 
+def whole(backup, first, ready, ours):
+    must(len(ours) <= LOADER - OURS, "our firmware is too long")
+    stack, start = struct.unpack_from("<II", ours)
+    must(0x20000000 < stack <= 0x20082000 and start & 1 and OURS < start < OURS + len(ours), "ours isn't made for its place")
+    must(b"SIDKick SNES" in ours, "that isn't our firmware")
+    b = bytearray(backup)
+    b[:SECTOR] = first
+    b[OURS - FLASH:OURS - FLASH + len(ours)] = ours
+    b[LOADER - FLASH:LOADER - FLASH + SECTOR] = ready
+    return bytes(b)
+
+
 def main():
-    must(len(sys.argv) == 4, __doc__)
+    must(len(sys.argv) in (4, 5), __doc__)
     backup, out = Path(sys.argv[1]).read_bytes(), Path(sys.argv[3])
     first, ready, start = build(backup, Path(sys.argv[2]).read_bytes())
     out.mkdir(parents=True, exist_ok=True)
     (out / "start.bin").write_bytes(first)
     (out / "original.bin").write_bytes(backup[:SECTOR])
     (out / "loader.bin").write_bytes(ready)
+    if len(sys.argv) == 5:
+        (out / "flash.bin").write_bytes(whole(backup, first, ready, Path(sys.argv[4]).read_bytes()))
     changed = [i for i in range(SECTOR) if first[i] != backup[i]]
     print(f"original starts at {start:#x}; {len(changed)} bytes of it changed, at {[hex(i) for i in changed]}; the loader at {LOADER:#x}, ours at {OURS:#x}")
 

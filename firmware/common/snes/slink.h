@@ -13,7 +13,7 @@
  * ($FA on to $D41F): no address byte is above $7F. $FC and then $F9 to $D41F, with which the clock starts that firmware
  * anew (sid_bus.c), leads back to it from here, too: the clock's own firmware needn't know about us.
  *
- * To get here: the SIDKick's firmware is started anew by the same two, and a loader (firmware/sidkick) looks at the bus
+ * To get here: $FF and then $FB to $D41F start the whole chip anew (the other two only its firmware), and a loader (firmware/sidkick) looks at the bus
  * for a moment: S, N, E, S to $D419-$D41C, again and again, starts ours.
  */
 #pragma once

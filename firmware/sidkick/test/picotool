@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+"""A picotool for test: a file ($FAKE) is the flash. CUT=n: fails at the n-th write"""
+import os, sys
+a, f = sys.argv[1:], os.environ["FAKE"]
+assert a[-2:] == ["--ser", "X"] and "-f" not in a and "-F" not in a
+b = bytearray(open(f, "rb").read())
+if a[0] == "save":
+    i = a.index("-r"); x, y = (int(v, 16) - 0x10000000 for v in a[i + 1:i + 3]); open(a[i + 3], "wb").write(b[x:y])
+else:
+    n = int(open(f + ".n").read()) + 1 if os.path.exists(f + ".n") else 1
+    open(f + ".n", "w").write(str(n))
+    if n == int(os.environ.get("CUT", 0)): sys.exit(1)
+    p = open(next(v for v in a if v.endswith(".bin")), "rb").read(); o = int(a[a.index("-o") + 1], 16) - 0x10000000
+    assert o % 4096 == 0
+    b[o:o + len(p)] = p; b[o + len(p):(o + len(p) + 4095) // 4096 * 4096] = b"\xff" * (-len(p) % 4096)
+    open(f, "wb").write(b)

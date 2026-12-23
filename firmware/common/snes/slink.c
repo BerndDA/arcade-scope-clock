@@ -96,7 +96,7 @@ void slink_frame(struct slink_tx *x, uint32_t us, uint32_t lasts, uint32_t dirty
 		x->todo[x->again >> 5] |= 1u << (x->again & 31);
 	}
 	for (int k = 0; k < 64; k++) lines += (uint32_t)__builtin_popcount(x->todo[k]);
-	uint32_t n = lines * COST + (x->busy ? COST - x->at : 0u);
+	uint32_t n = lines * COST + (x->busy ? (uint32_t)COST - x->at : 0u);
 	uint32_t most = lasts * 3 / 4 / SLINK_WRITE_US;         /* room for the registers; the rest in the next frame */
 	if (most > SLINK_MOST) most = SLINK_MOST;
 	if (n > most) n = most;

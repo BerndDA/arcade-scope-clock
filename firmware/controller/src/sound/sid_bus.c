@@ -199,6 +199,12 @@ static void restart(void)
 #ifndef SID_BUS_PARALLEL
 	ctl &= (uint16_t)~CTL_AMP_EN;          /* the speaker off, against the pop */
 #endif
+#ifdef SID_BUS_SNES
+	/* $FC, $F9 only sets its firmware up anew (0.30), its loader isn't asked. $FB in the config mode starts the whole
+	 * chip anew. The SNES' sound chip, should it be there already, goes by the other two */
+	write_reg(SID_BUS_CMD | 0x1F, 0xFF);
+	write_reg(SID_BUS_CMD | 0x1F, 0xFB);
+#endif
 	write_reg(SID_BUS_CMD | 0x1F, 0xFC);   /* it obeys $F9 only in the DAC mode */
 	write_reg(SID_BUS_CMD | 0x1F, 0xF9);
 	in_dac = image_dac = false;
@@ -208,15 +214,31 @@ static void restart(void)
 	kick = RESTARTING;
 	kick_us = time_us_64() + RESTART_US;
 	armed = true;
+#ifdef SID_BUS_SNES
+	hardware_alarm_set_target((uint)alarm, from_us_since_boot(time_us_64() + 500));
+#else
 	hardware_alarm_set_target((uint)alarm, from_us_since_boot(kick_us));
+#endif
 }
 
 /* The alarm: the next step, if it is due. False: not up yet, the alarm is set */
 static bool __not_in_flash_func(kick_up)(uint alarm_num)
 {
 	while (kick != UP) {
-		if (time_us_64() < kick_us) {
-			if (!hardware_alarm_set_target(alarm_num, from_us_since_boot(kick_us))) return false;
+		const uint64_t now = time_us_64();
+		if (now < kick_us) {
+			uint64_t next = kick_us;
+#ifdef SID_BUS_SNES
+			/* Beside its firmware it may have the SNES' sound chip: its loader looks for this word while it starts
+			 * (../../../sidkick). Again and again, a letter each half millisecond; without a loader these are no commands */
+			if (kick == RESTARTING) {
+				static uint8_t n;
+				write_reg(SID_BUS_CMD | (uint8_t)(0x19 + n), (uint8_t)"SNES"[n]);
+				n = (n + 1) & 3;
+				if (now + 500 < next) next = now + 500;
+			}
+#endif
+			if (!hardware_alarm_set_target(alarm_num, from_us_since_boot(next))) return false;
 			continue;
 		}
 		if (kick == RESTARTING) {

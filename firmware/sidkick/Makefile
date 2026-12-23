@@ -3,6 +3,9 @@
 #   make build      the tryout firmware, for the RAM only: build/pico/tryout.uf2
 #   make tryout     loads it into the SIDKick's RAM (in its boot mode) and starts it; its flash stays as it is
 #   make run        the same with the sound chip, build/pico/snes.uf2 (ours or the tryout already in it: sent to boot mode first)
+#   make image      build/flash.bin, the whole flash as it shall be: the original, ours, the loader. Nothing is sent
+#   make flash      ours and the loader into the SIDKick's flash (boot mode); make unflash: out again, all as in the backup
+#   make check-loader   the loader's code in an emulated processor; flash.py against a file
 #   make check      the game's sound over the bus and through player.c beside a chip told directly (WAV=1: build/player.wav); what the tryout's `s` must say
 SHELL = /bin/bash
 ROOT = $(abspath ../..)
@@ -39,9 +42,20 @@ $(B)/player: test/player.c src/player.c $(KART)/src/sound_snes.c $(SNES)/slink.c
 	@$(MAKE) --no-print-directory -s -C $(SNES) $(PARTS:$(SNES)/%=%) theirs
 	@cc -std=gnu11 -O2 -Wall -Wextra -Wdouble-promotion -Isrc -I$(SNES) -I$(SNES)/test -I$(KART)/src -I$(TOOL) $(filter %.c,$^) $(PARTS) -lc++ -lm -o $@
 FORCE:
+image: build $(B)/loader.elf
+	python3 tools/image.py $(BACKUP) $(B)/loader.raw $(B) $(B)/pico/snes_flash.bin
+flash: image check-loader
+	$(ENV) cd $(CURDIR) && python3 tools/flash.py install $(BACKUP) $(B)/flash.bin $(CHIP)
+unflash: image
+	$(ENV) cd $(CURDIR) && python3 tools/flash.py remove $(BACKUP) $(B)/flash.bin $(CHIP)
+$(B)/venv/ok:
+	python3.11 -m venv $(B)/venv && $(B)/venv/bin/pip -q install unicorn==2.1.3 && touch $@
+check-loader: image $(B)/venv/ok
+	$(B)/venv/bin/python test/loader.py $(B)/flash.bin $(BACKUP)
+	test/flash.sh $(BACKUP) $(B)/flash.bin
 check: $(B)/player
 	@$(B)/player "$(ROM)" $(THEIRS)/theirs.bin 6000 $(if $(WAV),$(B)/player.pcm)
 	@$(if $(WAV),python3 -c "import wave; w = wave.open('$(B)/player.wav', 'wb'); w.setparams((2, 2, 32000, 0, 'NONE', '')); w.writeframes(open('$(B)/player.pcm', 'rb').read())")
 	@cc -std=gnu11 -O2 -Wall -Wextra -Isrc -I$(SNES) test/bench.c src/bench.c $(SNES)/schip.c -o $(B)/bench && $(B)/bench
 
-.PHONY: loader build tryout run check FORCE
+.PHONY: loader build tryout run image flash unflash check-loader check FORCE

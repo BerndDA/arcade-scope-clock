@@ -62,7 +62,8 @@ static uint16_t buttons(void)
 #ifdef KART_SNES                /* sound_snes.c: nothing for the viewer's SID in it; the bus' mute doesn't know these writes */
 #define QUIET_US 700000         /* the SIDKick starts anew, sid_bus_init */
 static void to_sid(uint32_t us, uint8_t reg, uint8_t val) { sid_bus_queue(us, SID_BUS_CMD | reg, val); }
-static bool sounds(void) { return !settings.sound_off && time_us_32() > QUIET_US; }
+static uint32_t chip_from;               /* when it was sent for */
+static bool sounds(void) { return !settings.sound_off && (chip_from == 0 || time_us_32() - chip_from > QUIET_US) && !(chip_from = 0); }
 #else
 static void to_sid(uint32_t us, uint8_t reg, uint8_t val) { sid_bus_queue(us, reg, val); usbview_sid(us, reg, val); }
 static bool sounds(void) { return true; }
@@ -241,6 +242,14 @@ int main(void)
 	if (cyw43_arch_init()) printf("no radio\n");
 	else { pad_init(); card(); }
 	printf("kart: %u MHz, settings %s\n", (unsigned)(clock_get_hz(clk_sys) / 1000000), stored ? "from the flash" : "default");
+#ifdef KART_SNES
+	/* Switched on together with the clock, the SIDKick wasn't listening yet: once more */
+	if (!watchdog_caused_reboot()) {
+		while (time_us_32() < 1200000) tight_loop_contents();
+		sid_bus_restart();
+	}
+	chip_from = time_us_32() | 1;
+#endif
 	saves_begin();
 	power_on();
 	for (size_t i = 0; i < sizeof stack / sizeof stack[0]; i++) stack[i] = UNUSED;

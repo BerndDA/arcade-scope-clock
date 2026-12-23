@@ -2,8 +2,8 @@
  * The SIDKick pico's loader: which of its two firmwares starts. It sits in the upper, empty half of the flash; the
  * original's start address is bent to it (tools/image.py), all else of the original stays as and where it was.
  *
- * After power on: the original, at once. After a restart (the clock's $FC, $F9 to $D41F makes the original start
- * anew, ../common/snes/slink.h ours): it looks at the SID's bus for LISTEN_US, and if the clock says SNES there, ours.
+ * After power on: the original, at once. After a restart (the clock's $FF, $FB to $D41F makes the original start
+ * the chip anew, $FC, $F9 ours, ../common/snes/slink.h): it looks at the SID's bus for LISTEN_US, and if the clock says SNES there, ours.
  * It can take its time: the SID board's 595s keep a write's address and data on the lines until the next.
  * What it needs of the chip it puts back as the boot ROM left it. No SDK, no RAM but the stack.
  */
