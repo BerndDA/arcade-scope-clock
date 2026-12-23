@@ -14,10 +14,10 @@
 #define RETRY_US 5000000
 #define IDLE_RETRY_US 30000000   /* nobody waits for it */
 
-static const char *const prefix[ROM_KINDS] = {"c64/", "vectrex/", "gameboy/"};
+static const char *const prefix[ROM_KINDS] = {"c64/", "vectrex/", "gameboy/", "firmware/"};
 
 static struct { uint32_t crc, size : 24, kind : 8; char name[ROMS_NAME]; } list[ROMS_MAX];
-static char text[ROMS_MAX * 56 + 16];   /* the list on its way */
+static char text[ROMS_MAX * 56 + 256];   /* the list on its way */
 static int count;
 static bool known, old = true;          /* old: to be fetched */
 static bool listing;
@@ -130,6 +130,14 @@ void roms_forget(void)
 	listing = known = false;
 	count = 0;
 	roms_look_again();
+}
+
+bool roms_firmware(const char *name)   /* behind it in the list: its SHA-256 */
+{
+	const size_t n = strlen(name);
+	for (int i = 0; i < count; i++)
+		if (list[i].kind == ROM_FIRMWARE && !strncmp(list[i].name, name, n) && list[i].name[n] == ' ') return true;
+	return false;
 }
 
 bool roms_known(void) { return known; }

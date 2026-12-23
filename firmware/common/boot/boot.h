@@ -1,6 +1,6 @@
 /*
  * Which program runs next: a note to the boot loader (firmware/boot) in a register that a restart keeps and a power
- * cut clears. Without a note the clock starts. The note counts once.
+ * cut clears. Without a note the clock starts, or Doom while that is in the flash. The note counts once.
  */
 #pragma once
 
@@ -14,13 +14,18 @@
 
 #define BOOT_NOTE  powman_hw->scratch[7]
 #define BOOT_TOOK  powman_hw->scratch[6]     /* us from the loader's start to the program's */
+#define BOOT_FAILED powman_hw->scratch[5]    /* the loader could not fetch it, the program that asked starts again: enum boot_failed */
 #define BOOT_MAGIC 0xB0075C00u              /* the low byte: the program */
-enum { BOOT_CLOCK = 0, BOOT_KART = 1 };
+enum { BOOT_CLOCK = 0, BOOT_KART = 1, BOOT_DOOM = 2 };
+
+enum boot_failed { BOOT_OK, BOOT_NO_WIFI, BOOT_NO_SERVER, BOOT_NO_FILE, BOOT_TOO_LARGE };
 
 /* As in firmware/boot/partitions.json */
-#define BOOT_CLOCK_AT  0x050000u
+#define BOOT_RECORD_AT 0x017000u            /* the loader's own: what lies in the flash, firmware/boot/src/main.c */
+#define BOOT_CLOCK_AT  0x051000u
 #define BOOT_KART_AT   0x200000u
-#define BOOT_KART_END  0x3F8000u            /* then Kart's best times, the settings: outside the partitions */
+#define BOOT_DOOM_AT   0x051000u            /* over the clock and Kart, from the server */
+#define BOOT_KART_END  0x3F8000u            /* also Doom's; then Kart's best times, the settings: outside the partitions */
 
 static inline void boot_note(unsigned which) { BOOT_NOTE = BOOT_MAGIC | which; }
 /* Restart into it */

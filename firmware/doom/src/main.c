@@ -19,6 +19,7 @@
 #include "pico/cyw43_arch.h"
 #include "pico/stdlib.h"
 
+#include "boot.h"
 #include "doomgeneric.h"
 #include "doomkeys.h"
 #include "doomstat.h"
@@ -42,7 +43,18 @@ void *lite_zone(int *size) { *size = (int)sizeof zone; return zone; }
 static jmp_buf out;
 static char failed[160];
 void lite_fail(const char *m) { snprintf(failed, sizeof failed, "%s", m); longjmp(out, 1); }
-void lite_quit(void) { D_StartTitle(); }        /* there is nothing to go back to */
+/* QUIT GAME: back to the clock, which the boot loader fetches from the server (../boot) */
+void lite_quit(void)
+{
+    sid_bus_mute(true);
+    pad_sleep(true);                            /* else the pad holds on to this connection for its 4 s */
+    picture_text("THE CLOCK", "LOADING");
+    sleep_ms(150);
+    boot_into(BOOT_CLOCK);
+}
+/* 4 KB for the SDK while the radio starts, before Doom has its zone */
+void *doom_early_malloc(size_t n) { return n <= sizeof zone ? zone : NULL; }
+void doom_early_free(void *p) { (void)p; }
 
 /* No files: newlib asks for these two (rename, remove in g_game.c) */
 int _link(const char *a, const char *b) { (void)a; (void)b; return -1; }
@@ -235,6 +247,7 @@ static void console(void)
     if (c == 'm') measure();
     if (c == 'p') picture_print();
     if (c == 'x') G_ExitLevel();
+    if (c == 'c') lite_quit();
     if (c == 'v') gameaction = ga_victory;     /* the episode's end */
 }
 

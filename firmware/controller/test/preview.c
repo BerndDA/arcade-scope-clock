@@ -23,6 +23,8 @@ void sid_bus_mute(bool on) { (void)on; }
 
 struct settings settings = {.scene = 1, .drift = true};
 
+bool roms_firmware(const char *name) { (void)name; return true; }
+bool roms_known(void) { return true; }
 bool app_kart_there(void) { return true; }
 const char *timesync_state(void) { return "CONNECTED"; }
 void sid_bus_speaker(bool on) { (void)on; }

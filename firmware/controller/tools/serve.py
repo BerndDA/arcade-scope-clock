@@ -3,7 +3,7 @@
 each kind into a folder, then serves it over HTTP until Ctrl+C.
 
     serve.py [FILE or FOLDER ...]   without any: tunes/, build/comics.bin, and at the repo's root in build/: the C64 games
-                                    (orbit-game/giana.c64, ...), vectrex/ (bios.bin, carts/*), gameboy/*.gb, and the SNES
+                                    (orbit-game/giana.c64, ...), the programs in boot/images/ (as last flashed), vectrex/ (bios.bin, carts/*), gameboy/*.gb, and the SNES
                                     songs in spc/ that tools/snes_songs.txt names, in its order
     --out DIR      the folder (default: build/www at the repo's root, not in git)
     --port N       default 8766
@@ -12,7 +12,8 @@ each kind into a folder, then serves it over HTTP until Ctrl+C.
 What the clock asks for:
     /tunes.txt           "SCOPE1 <files>", then a line for each: bytes, crc32 (8 hex digits), name
     /tunes/<crc32>       the file; a changed file has another address, so an old index never gets a wrong one
-    /games.txt           all games: c64/GIANA, vectrex/MINE STORM (the BIOS, first), vectrex/..., gameboy/...
+    /games.txt           all games: c64/GIANA, vectrex/MINE STORM (the BIOS, first), vectrex/..., gameboy/...,
+                         firmware/DOOM <sha256>, firmware/CLOCK, firmware/KART: for the boot loader (../../boot)
     /spc/<crc32>         a song of the SNES by itself; its name in the index: GAME/TITLE, a game's one after the other
     /state/<name>        what the clock wants to find again (its scene, ...): PUT stores up to 4 KB, GET reads it. It
                          is in the folder's state/; a server without PUT does, the clock then starts with its clock face
@@ -21,6 +22,7 @@ like the whole). No login: whoever is in the network can read it all, and store 
 """
 import argparse
 import functools
+import hashlib
 import http.server
 import os
 import re
@@ -36,6 +38,7 @@ BUILD = os.path.join(CONTROLLER, "..", "..", "build")
 C64_GAMES = ("giana", "bubble", "frogger", "boulder", "thrust")
 DEFAULT = [os.path.join(CONTROLLER, "tunes"), os.path.join(CONTROLLER, "build", "comics.bin"),
            *(os.path.join(BUILD, "orbit-game", g + ".c64") for g in C64_GAMES),
+           *(os.path.join(BUILD, "boot", "images", p + ".bin") for p in ("clock", "kart", "doom")),
            os.path.join(BUILD, "vectrex", "bios.bin"), os.path.join(BUILD, "vectrex", "carts"), os.path.join(BUILD, "gameboy")]
 SPC = os.path.join(BUILD, "spc")
 SONGS = os.path.join(HERE, "snes_songs.txt")
@@ -124,6 +127,10 @@ def name_of(path, data):
                 if data[:8] != b"C64GAME2":
                     raise Failed("not a C64's state")
                 return "games", "c64/" + game.upper()
+    if base in ("clock.bin", "kart.bin", "doom.bin"):
+        if len(data) < 4096 or data[3] != 0x20 or data[7] != 0x10:
+            raise Failed("not a program for the Pico")
+        return "games", f"firmware/{base[:-4].upper()} {hashlib.sha256(data).hexdigest()}"
     if base == "bios.bin":
         if len(data) != 8192:
             raise Failed(f"{len(data)} bytes, a Vectrex BIOS has 8192")

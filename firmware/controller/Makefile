@@ -96,7 +96,7 @@ sidkick:
 	@$(MAKE) --no-print-directory size BIN=build-sidkick/scope_clock.bin
 
 # The clock's partition (../boot/partitions.json); a bare Pico's program ends below the settings' sector (src/system/settings.c)
-LIMIT = $(if $(findstring sidkick,$(BIN)),4177920,1769472)
+LIMIT = $(if $(findstring sidkick,$(BIN)),4177920,1765376)
 size:
 	@n=$$(stat -f %z $(BIN)); if [ $$n -gt $(LIMIT) ]; then echo "$(BIN): $$n bytes, over the $(LIMIT) it has"; exit 1; fi; echo "$(BIN): $$n bytes of $(LIMIT)"
 	@python3 tools/mode_ram.py $(BIN:.bin=.elf.map)

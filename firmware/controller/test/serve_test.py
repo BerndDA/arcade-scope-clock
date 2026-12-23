@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """tools/serve.py: what it writes and serves, on files of its own"""
+import hashlib
 import os
 import re
 import struct
@@ -117,6 +118,11 @@ with tempfile.TemporaryDirectory() as d:
     assert len(got) == 64 and max(len(n.split("/")[1]) for n in got) <= 23
     for n in range(7):
         os.remove(games[n])
+
+    # the programs for the boot loader, each with its SHA-256
+    prog = struct.pack("<II", 0x20082000, 0x10000101) + bytes(5000)
+    assert "kart.bin: not a program" in write(file("doom.bin", prog), file("kart.bin", bytes(5000)))
+    assert index(disk, "games") == {"firmware/DOOM " + hashlib.sha256(prog).hexdigest(): prog}
 
     server = subprocess.Popen([sys.executable, TOOL, "--out", out, "--port", "0", tunes + "/a.sid"], stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, text=True)

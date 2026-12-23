@@ -6,13 +6,13 @@
   },
   "partitions": [
     {
-      "name": "Wi-Fi firmware", "id": "0x776966696669726d", "start": "64K", "size": "256K",
+      "name": "Wi-Fi firmware", "id": "0x776966696669726d", "start": "96K", "size": "228K",
       "families": ["cyw43-firmware"],
       "permissions": { "secure": "rw", "nonsecure": "rw", "bootloader": "rw" },
       "ignored_during_riscv_boot": true, "no_reboot_on_uf2_download": true
     },
     {
-      "name": "Clock", "id": 1, "start": "320K", "size": "1728K",
+      "name": "Clock", "id": 1, "start": "324K", "size": "1724K",
       "families": ["rp2350-arm-s"],
       "permissions": { "secure": "rw", "nonsecure": "rw", "bootloader": "rw" },
       "ignored_during_arm_boot": true, "ignored_during_riscv_boot": true
@@ -24,7 +24,7 @@
       "ignored_during_arm_boot": true, "ignored_during_riscv_boot": true, "no_reboot_on_uf2_download": true
     },
     {
-      "name": "Wi-Fi firmware again", "start": "64K", "size": "256K",
+      "name": "Wi-Fi firmware again", "start": "96K", "size": "228K",
       "families": ["cyw43-firmware"], "link": ["a", 0],
       "permissions": { "secure": "rw", "nonsecure": "rw", "bootloader": "rw" },
       "ignored_during_riscv_boot": true, "no_reboot_on_uf2_download": true

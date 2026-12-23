@@ -44,6 +44,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | `b` | show the pad's reports (again: hide them) |
 | `@scene [NAME\|N]` | the scenes with their numbers, or straight into one by name (its start, case ignored) or number; a game starts at once, not in attract mode |
 | `@kart` | Super Mario Kart, a program of its own ([../boot](../boot/README.md)), as MARIO KART in the menu; back: START, SELECT or MENU held there |
+| `@doom` | Doom from the server, as DOOM in the menu; about 25 s, the LED blinks; back: QUIT GAME there ([../boot](../boot/README.md)) |
 | `@vectrex [NAME\|N]` | the Vectrex's cartridges, or VECTREX with one at once, e.g. `@vectrex clean` |
 | `@snes N` | SNES TUNES with song N of the server's list at once ([below](#snes-tunes)) |
 | `@gameboy [NAME\|N]` | the Game Boy's cartridges, or GAME BOY with one at once; `@gameboy phase D`: its picture's phase, if it is double; `@gameboy strokes` or `picture`: how Super Mario Land is drawn ([below](#game-boy)) |
@@ -243,11 +244,12 @@ python3 tools/serve.py --write --out DIR   # only the folder, for any web server
 | The C64's games | `build/orbit-game/giana.c64`, `bubble.c64`, `frogger.c64`, `boulder.c64`, `thrust.c64` (`make giana` ...) |
 | VECTREX | `build/vectrex/bios.bin` and `build/vectrex/carts/*` |
 | GAME BOY | `build/gameboy/*.gb`, up to 128 KB each |
+| DOOM, and the clock and Kart after it | `build/boot/images/doom.bin` (`make image` in [../doom](../doom/README.md)), `clock.bin` and `kart.bin` (as last flashed) |
 
 What is new in them the server finds at its next start, and the clock when its menu opens.
 
 - **The folder** (`build/www` in the repo's root, not in git): for each kind an index, `tunes.txt`: `SCOPE1 <files>`, then a line for each file with its bytes, crc32 and name. The file is at `tunes/<crc32>`, so a changed file has another address. A comic is a pack of its own; a SNES song's name is `GAME/TITLE`, a game's songs one after the other.
-- **The games** have one list, `games.txt` (`c64/GIANA`, `vectrex/MINE STORM`, which is the BIOS, `gameboy/TETRIS`): the clock keeps it, up to 64 names, so the menu can show the cartridges ([roms.c](src/system/roms.c)). The chosen one's file goes behind the mode's own part of the [shared RAM](#the-modes-shared-ram) and stays there while it plays, so a new game starts at once.
+- **The games** have one list, `games.txt` (`c64/GIANA`, `vectrex/MINE STORM`, which is the BIOS, `gameboy/TETRIS`): the clock keeps it, up to 64 names, so the menu can show the cartridges ([roms.c](src/system/roms.c)). The chosen one's file goes behind the mode's own part of the [shared RAM](#the-modes-shared-ram) and stays there while it plays, so a new game starts at once. The programs for the [boot loader](../boot/README.md) are in this list, too (`firmware/DOOM` and its SHA-256); the clock only looks whether they are there.
 - **The scene and the radio's station** are kept there, too, not in the flash ([notes.c](src/system/notes.c)): 3 s after a change the clock sends them (`PUT /state/clock`), and after a start it asks for them once the Wi-Fi is there, about 10 s in. Until then, without a server, or if they are lost: the digital clock. The server takes up to 32 such notes of 4 KB; a server without PUT does as well.
 - **On the clock:** `@fetch http://192.168.178.141:8766/tunes.txt` on the console fetches any file into the modes' shared RAM and prints the time and the crc32, to test. The scene waits meanwhile and starts again after. The server has to say the length; after 5 s without an answer it gives up.
 - **Measured** (2026-12-24, a tune of 56 KB from the Mac, 20 times): 0.1 to 0.9 s, half of them under 0.25 s, all without an error. In SID TUNES the next tune started 3 to 31 ms after the press, 24 times. The games from RAM, a frame on average: GIANA SISTERS 11 ms, BUBBLE BOBBLE 4, FROGGER 7, BOULDER DASH 7, THRUST 13, VECTREX 17, of 20, and Super Mario Land as strokes 1.7 and 4.7 for the drawing, of 16.7; no SID write dropped. 45 changes between all scenes at random, many in the middle of a fetch, without a restart.

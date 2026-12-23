@@ -30,11 +30,15 @@ static bool will_fail, will_damage;
 static uint8_t *lent;                   /* the scene's memory, while it is lent */
 static uint32_t lent_size;
 
+static int count_there(void)
+{
+	int c = 0;
+	for (int i = 0; i < GAMES; i++) c += game[i].there;
+	return c;
+}
 static void make_index(void)
 {
-	int c = 0, n;
-	for (int i = 0; i < GAMES; i++) c += game[i].there;
-	n = sprintf(index_text, "SCOPE1 %d\n", c);
+	int n = sprintf(index_text, "SCOPE1 %d\n", count_there());
 	for (int i = 0; i < GAMES; i++) if (game[i].there) n += sprintf(index_text + n, "%u %08x %s\n", game[i].size, game[i].crc, game[i].name);
 }
 uint32_t fetch_turn(void) { return turns; }
@@ -214,6 +218,19 @@ int main(void)
 	comes(50 * 120);
 	CHECK(fetches - was <= 5 && !roms_known(), "%d fetches in two minutes", fetches - was);
 
+	/* the programs for the boot loader: only whether they are there */
+	trouble = 0;
+	char games[sizeof index_text];
+	strcpy(games, strchr(index_text, '\n') + 1);
+	snprintf(index_text, sizeof index_text, "SCOPE1 %d\n3818664 0badcafe firmware/DOOM %064d\n%s", count_there() + 1, 7, games);
+	roms_look_again();
+	comes(3000);
+	CHECK(roms_known() && roms_firmware("DOOM") && !roms_firmware("DOO") && !roms_firmware("CLOCK"), "the programs");
+	make_index();
+	roms_look_again();
+	comes(3000);
+	CHECK(roms_known() && !roms_firmware("DOOM"), "the program is gone");
+
 	/* everything at random */
 	int loads = 0, come = 0;
 	trouble = 15;
@@ -221,7 +238,7 @@ int main(void)
 		if (!rnd(200)) {
 			if (lent) leave();
 			lend(ROOM);
-			const enum rom_kind k = rnd(ROM_KINDS);
+			const enum rom_kind k = rnd(ROM_FIRMWARE);      /* those the boot loader fetches */
 			const int c = roms_count(k);
 			roms_load(k, NULL, c ? (int)rnd((uint32_t)c) : 0, mem, ROOM, rnd(2));
 			loads++;

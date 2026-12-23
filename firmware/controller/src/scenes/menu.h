@@ -23,6 +23,7 @@ enum menu_action {
 	MENU_SETTING,   /* a setting changed: save when the menu closes */
 	MENU_CAL,       /* CALIBRATE: the circle generator's calibration picture (and close) */
 	MENU_KART,      /* MARIO KART: restart into it */
+	MENU_DOOM,      /* DOOM: the boot loader fetches it from the server */
 };
 
 void menu_reset(void);   /* back to the first page, when the menu opens */
@@ -32,5 +33,5 @@ bool app_kart_there(void);   /* main.c: Super Mario Kart (firmware/kart) is in t
 void menu_draw(struct scope_dl *dl);
 /* The page as it is drawn, for the pad's card: its title, its lines (at most MENU_LINES_MAX;
  * the values stay valid until the next call) and the chosen one; returns the number of lines */
-#define MENU_LINES_MAX 17
+#define MENU_LINES_MAX 18
 int menu_lines(const char **title, struct scope_menu_line *lines, int *sel);

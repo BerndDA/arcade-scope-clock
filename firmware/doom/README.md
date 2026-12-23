@@ -1,11 +1,10 @@
 # Doom on the clock
 
-Doom (the shareware episode) played on the clock's own Pico 2 W: the engine and [its view as strokes](../../simulator/tools/doom/README.md) on core 0, the beam on core 1, the ODROID-GO gamepad over Bluetooth, Doom's sampled sounds and its music, in the manner of a SID, through the SIDKick's DAC mode. A firmware of its own, because the flash is too small for both: the WAD, even cut, takes 3.3 of the 4 MB. No Wi-Fi: it would take RAM that Doom needs. 
+Doom (the shareware episode) played on the clock's own Pico 2 W: the engine and [its view as strokes](../../simulator/tools/doom/README.md) on core 0, the beam on core 1, the ODROID-GO gamepad over Bluetooth, Doom's sampled sounds and its music, in the manner of a SID, through the SIDKick's DAC mode. A program of its own that takes the place of the clock and Kart: the WAD, even cut, takes 3.3 of the 4 MB. **DOOM in the clock's menu** loads it from the clock's server, QUIT GAME brings the clock and Kart back from there ([../boot](../boot/README.md)), each in about 25 s. Doom itself has no Wi-Fi: it would take RAM that it needs.
 
 ```
-make backup    # the clock's whole flash (firmware, settings, pairing, files) to build/doom/clock.bin, checked
-make flash     # Doom instead of everything, the boot loader and Kart, too; refuses without the backup
-make restore   # everything as it was in the backup (an older one than 2026-12-24 has no boot loader: then make flash in ../boot and ../kart)
+make image     # Doom for the server, to build/boot/images; then make serve in ../controller (a running one: start it again)
+make flash     # the same over USB, instead of the clock and Kart (../boot first, once)
 make check     # on the Mac: the lean engine draws what the original draws; every screen once
 make measure   # its times over USB, beside the Mac's checksums (2 min); WIDE=1: with the picture for a scope
 make song      # SONG=E1M1 LENGTH=100: a song as a WAV in build/doom/music (also INTER, INTRO, VICTOR)
@@ -13,7 +12,7 @@ make viewer    # the picture live on the Mac, over USB, in Chrome: the clock's v
 make film      # a demo video in build/doom/film: the strokes and sounds above, drawn as on the tube, on the Mac; WIDE=1: as on a scope
 ```
 
-Needs `make get` in [simulator/tools/doom](../../simulator/tools/doom/README.md) (Doom's source and WAD, never in the repo) and the Pico SDK ([../controller/env.sh](../controller/env.sh)). **The backup holds the Wi-Fi password**, so it stays in `build/`. An existing backup is never written over: after changing settings or files on the clock, move the old one away and make a new one. Doom uses the clock's settings (calibration, tube or scope, speaker) and the pad's pairing, above 0x3FC000 in the flash, and changes only one of the settings: SPEAKER, in Doom's options.
+Needs `make get` in [simulator/tools/doom](../../simulator/tools/doom/README.md) (Doom's source and WAD, never in the repo) and the Pico SDK ([../controller/env.sh](../controller/env.sh)). Doom uses the clock's settings (calibration, tube or scope, speaker), at 0x3FC000 in the flash, and changes only one of them: SPEAKER, in Doom's options. Without the server the clock comes back over USB: `make flash` in [../controller](../controller) and [../kart](../kart).
 
 | Button | In the game | In a menu |
 | --- | --- | --- |
@@ -46,7 +45,7 @@ Not there: loading and saving (no files); Nightmare (it writes to the monsters' 
 | [tools/film.js](tools/film.js), [test/film_host.c](test/film_host.c) | The demo video: its script (keys, stretches of the game's demos), the phosphor |
 | [tools/measure.py](tools/measure.py), [test/](test) | The numbers over USB beside the Mac's; the checks on the Mac |
 
-The beam, the pad, the settings and the SID's bus are the clock's own files, from [../controller/src](../controller/src). The console, by `python3 tools/say.py SECONDS TEXT ...`: `s` statistics, `l3` level 3, `d3` the game's demo 3, `kE` a key (E Esc, N Enter, U D L R arrows, T map, F fire, S use), `x` the level's end, `v` the episode's, `p` the picture as text (`python3 tools/say.py 2 p | node tools/shot.js out.png`), `m` measure. After a crash it starts again by itself, and `s` says where it was.
+The beam, the pad, the settings and the SID's bus are the clock's own files, from [../controller/src](../controller/src). The console, by `python3 tools/say.py SECONDS TEXT ...`: `s` statistics, `l3` level 3, `d3` the game's demo 3, `kE` a key (E Esc, N Enter, U D L R arrows, T map, F fire, S use), `c` back to the clock, as QUIT GAME, `x` the level's end, `v` the episode's, `p` the picture as text (`python3 tools/say.py 2 p | node tools/shot.js out.png`), `m` measure. After a crash it starts again by itself, and `s` says where it was.
 
 GPL-2.0-or-later, as Doom: these files are built into it, or come from it.
 

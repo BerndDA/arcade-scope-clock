@@ -13,7 +13,7 @@
 #define ROMS_MAX 64            /* games in the list */
 #define ROMS_NAME 24           /* with the 0 */
 
-enum rom_kind { ROM_C64, ROM_VECTREX, ROM_GAMEBOY, ROM_KINDS };   /* "c64/", "vectrex/", "gameboy/" */
+enum rom_kind { ROM_C64, ROM_VECTREX, ROM_GAMEBOY, ROM_FIRMWARE, ROM_KINDS };   /* "c64/", "vectrex/", "gameboy/", "firmware/" */
 
 /* The main loop, every frame but while VICE or a video has the clock: fetches the list when there is none yet */
 void roms_poll(void);
@@ -29,6 +29,9 @@ int roms_chosen(enum rom_kind k);
 void roms_choose(enum rom_kind k, int i);
 void roms_step(enum rom_kind k, int dir);
 const char *roms_label(enum rom_kind k);                /* its name, or why there is none */
+
+/* The boot loader (firmware/boot) can load it from there: DOOM, CLOCK. Only the list's word */
+bool roms_firmware(const char *name);
 
 /* A game's file to `to`, at most max bytes; at_end: to the end of these. By its name, or NULL: the list's i-th.
  * The memory is ours until roms_stop() */

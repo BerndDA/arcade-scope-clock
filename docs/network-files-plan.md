@@ -1,6 +1,6 @@
 # Plan: files and firmwares from a server
 
-Status 2026-12-24: steps 1 to 4 are done: tunes, comics, songs and games come from the server, the file system in the flash is gone, and the scene and the station are kept there ([controller README](../firmware/controller/README.md#files-from-a-server)). Numbers marked "guess" have to be measured.
+Status 2026-12-24: all five steps are done: tunes, comics, songs, games and Doom come from the server, the file system in the flash is gone, and the scene and the station are kept there ([controller README](../firmware/controller/README.md#files-from-a-server), [boot loader](../firmware/boot/README.md)). What is left is under [Open](#open). Numbers marked "guess" have to be measured.
 
 ## Goal
 
@@ -42,25 +42,25 @@ Each is useful by itself.
 2. **SNES TUNES, and what changes often.** Each song by itself, fetched straight into the sound RAM. **Done.**
 3. **The games into RAM:** the C64's, Vectrex, Game Boy up to 128 KB. The flash's file system is gone, with the upload over USB. **Done.**
 4. **Bootloader, clock and Kart side by side.** The Wi-Fi firmware once, the choice in the menus, the way back: [firmware/boot](../firmware/boot/README.md). No new link addresses: the RP2350 maps the chosen partition to the start of the flash. **Done,** but for Kart's best times on the server (below).
-5. **Doom from the server.** The loader runs from RAM. It checks that the server and the whole image are there before it erases anything, checks the SHA-256 before the start, and begins again after a power cut. USB flashing stays as the rescue. While it erases, loads and writes, the LED pulses (the owner, 2026-12-24): the screen may be dark then, and the LED is on the Wi-Fi chip, which this loader starts anyway.
+5. **Doom from the server.** The loader runs from RAM. It checks that the server and the whole image are there before it erases anything, checks the SHA-256 before the start, and begins again after a power cut. USB flashing stays as the rescue. While it erases, loads and writes, the LED pulses (the owner, 2026-12-24): the screen may be dark then, and the LED is on the Wi-Fi chip, which this loader starts anyway. **Done.**
 
 ## The flash today
 
 | Firmware | Place |
 | --- | --- |
 | Clock and Kart | side by side behind the loader: [firmware/boot](../firmware/boot/README.md) |
-| Doom | program from 0; WAD from 0xDA000, may reach to 0x3FC000 |
+| Doom | from the server over the clock and Kart, 0x51000 to 0x3F8000; its WAD 0x87000 behind its start |
 | All | settings (with the Wi-Fi password) at 0x3FC000, then BTstack's two sectors (unused since the pad's pairing isn't stored) and a free one: every firmware leaves them alone, and so must the loader |
 
-- `make flash`, `make backup` and `make restore` must not harm the loader or the blob.
-- Doom has about 2 KB of RAM left: it can only leave a note (the watchdog's scratch registers; 0 to 3 are used for crashes, 4 to 7 are the bootrom's) and restart.
+- `make flash` of each program leaves the loader and the blob alone.
+- Doom has about 2 KB of RAM left: it can only leave a note (in registers of the power manager, which a restart keeps) and restart.
 - The Kart image has the ROM in it: only on the home server, never in the repo.
 - HTTP without a login: anyone in the home network can read the files or pose as the server.
 
 ## Measured (2026-12-24)
 
 - **Clock program:** 1.09 MB.
-- **Doom's room for the loader:** 52 KB below the WAD and 19 KB above it, not in one piece. A loader of 60 to 100 KB (guess, without the blob) doesn't fit: thin the songs (201 KB), or TFTP.
+- **Doom beside the loader:** the loader with TCP is 76 KB. Doom fits with 11 KB to spare, all songs in it, since its program is built for size (549 KB).
 - **HTTP into RAM:** 56 KB in 0.1 to 0.9 s, median 222 KB/s, the scene waiting. Still to measure: with the pad surely connected and played.
 
 ## Open

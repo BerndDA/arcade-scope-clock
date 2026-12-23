@@ -41,7 +41,7 @@ list(REMOVE_ITEM NAMES ${DOOM}/am_map.c)     # doommap.c includes it
 add_executable(scope_doom ${OURS} ${CLOCKS} ${SIM}/doommap.c ${NAMES} ${ANGLES})
 pico_generate_pio_header(scope_doom ${CLOCK}/output/beam.pio)
 pico_btstack_make_gatt_header(scope_doom PRIVATE ${CLOCK}/system/clock_gatt.gatt)
-target_include_directories(scope_doom PRIVATE engine src ${CMAKE_CURRENT_BINARY_DIR} ${SIM} ${CLOCK}/output ${CLOCK}/system ${CLOCK}/sound ${COMMON}/scope)
+target_include_directories(scope_doom PRIVATE engine src ${CMAKE_CURRENT_BINARY_DIR} ${SIM} ${CLOCK}/output ${CLOCK}/system ${CLOCK}/sound ${COMMON}/scope ${COMMON}/boot)
 target_include_directories(scope_doom SYSTEM PRIVATE ${DOOM})
 # WAD_OFFSET: where the WAD lies in the flash, below the clock's settings, which stay. The lists: a frame has at most
 # about 900 orbits. No video, no picture on the pad: their buffers small
@@ -60,6 +60,11 @@ set_source_files_properties(engine/lite_render.c PROPERTIES OBJECT_DEPENDS ${ANG
 # The radio for the pad only: Bluetooth without Wi-Fi's network
 target_link_libraries(scope_doom pico_stdlib pico_multicore hardware_pio hardware_dma hardware_flash hardware_spi hardware_pwm hardware_watchdog
     pico_cyw43_arch_none pico_btstack_ble pico_btstack_cyw43)
+# The Wi-Fi firmware from its partition (../boot). The SDK wants 4 KB for a moment to find it: Doom's zone, still unused
+pico_use_wifi_firmware_partition(scope_doom NO_EMBEDDED_PT)
+set_source_files_properties(${PICO_SDK_PATH}/src/rp2_common/pico_cyw43_driver/cyw43_driver.c PROPERTIES COMPILE_DEFINITIONS "malloc=doom_early_malloc;free=doom_early_free")
+# The libraries are built for size (CMAKE_BUILD_TYPE in the Makefile); what draws, for speed as in the clock
+set_source_files_properties(${CLOCKS} PROPERTIES COMPILE_OPTIONS "-O3")
 target_link_options(scope_doom PRIVATE -Wl,--print-memory-usage)
 pico_enable_stdio_usb(scope_doom 1)
 pico_enable_stdio_uart(scope_doom 0)

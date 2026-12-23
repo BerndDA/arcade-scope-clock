@@ -258,14 +258,16 @@ static void cal_enter(void);
 
 /* Super Mario Kart, a program of its own beside this one (firmware/boot); it comes back the same way */
 bool app_kart_there(void) { return boot_has(BOOT_KART_AT); }
-void app_kart(void)
+static void leave_for(unsigned program)
 {
 	if (save_pending) settings_save();
 	sid_bus_mute(true);
 	pad_sleep(true);   /* else the pad holds on to this connection for its 4 s and takes no new one */
 	sleep_ms(150);
-	boot_into(BOOT_KART);
+	boot_into(program);
 }
+void app_kart(void) { leave_for(BOOT_KART); }
+void app_doom(void) { leave_for(BOOT_DOOM); }
 
 static void menu_input(enum menu_key k)
 {
@@ -277,6 +279,7 @@ static void menu_input(enum menu_key k)
 	case MENU_SETTING: save_later(); break;
 	case MENU_CAL: cal_enter(); close_menu(); break;
 	case MENU_KART: app_kart(); break;
+	case MENU_DOOM: app_doom(); break;
 	default: break;
 	}
 }
@@ -574,6 +577,9 @@ int main(void)
 		sleep_ms(100);   /* out on USB, should it crash again at once */
 	} else if (watchdog_caused_reboot()) printf("started again by the watchdog: picotool, back from Kart, or the main loop had stopped\n");
 	console_help();
+	static const char *const why[] = {"", "no Wi-Fi", "the server doesn't answer", "not on the server", "too large"};
+	if (BOOT_FAILED > BOOT_OK && BOOT_FAILED <= BOOT_TOO_LARGE) printf("boot loader: could not load it: %s\n", why[BOOT_FAILED]);
+	BOOT_FAILED = BOOT_OK;
 	printf("boot loader: %lu us\n", (unsigned long)BOOT_TOOK);
 	printf("settings %s; time zone %s, 12 hours %s, drift %s, screen %s\n", stored ? "from the flash" : "default (none stored)",
 	       settings.tz, settings.h12 ? "on" : "off", settings.drift ? "on" : "off", settings.round ? "tube (round)" : "scope");
