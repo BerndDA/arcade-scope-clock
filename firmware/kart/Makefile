@@ -1,6 +1,6 @@
 # Super Mario Kart on the clock's Pico 2 W, a firmware of its own: README.md
 #   make build     build/scope_kart.uf2, the game; build/kart_measure.uf2, its processors alone (the ROM is in both: never in the repo)
-#   make check     on the Mac: the scenes' strokes drawn from our console, stills in build/kart/stills
+#   make check     on the Mac: the scenes' strokes drawn from our console, stills in build/kart/stills; its sound's notes beside LakeSnes'
 #   make backup    the clock's whole flash to build/kart/clock.bin in the repo's root, as in ../doom. Not in git: it
 #                  has the Wi-Fi password. An existing one is kept: move it away for a new one
 #   make flash     the game instead of the clock's firmware and files (needs the backup)
@@ -37,7 +37,10 @@ $(H)/tracks.bin: $(H)/tracks $(H)/kart.sfc $(H)/ipl.bin
 	$(H)/tracks $(H)/kart.sfc $(H)/ipl.bin $@
 $(H)/scene: test/scene.c src/scene.c $(CONSOLE) $(TOOL)/smkmenus.c $(H)/dsp1.o $(wildcard $(SNES)/*.h $(TOOL)/*.h src/*.h)
 	$(HOST) test/scene.c src/scene.c $(CONSOLE) $(TOOL)/smkmenus.c ../common/scope/dlist.c $(H)/dsp1.o -lc++ -lm -o $@
-check: $(H)/scene $(H)/tracks.bin
+$(H)/sound: test/sound.c src/sound.c $(CONSOLE) $(SNES)/sdsp.c $(TOOL)/smksid.c $(H)/dsp1.o $(wildcard $(SNES)/*.h $(TOOL)/*.h src/*.h)
+	$(HOST) test/sound.c src/sound.c $(CONSOLE) $(SNES)/sdsp.c $(TOOL)/smksid.c $(H)/dsp1.o -lc++ -lm -o $@
+check: $(H)/scene $(H)/sound $(H)/tracks.bin
+	node tools/sound.js
 	node tools/stills.js
 	node tools/alltracks.js
 $(H)/run: $(wildcard $(SNES)/*.[ch] $(SNES)/test/*.[ch]) $(H)/dsp1.o

@@ -22,6 +22,7 @@
 
 uint32_t (*con_clock)(void);
 uint32_t con_spc_time;
+void (*con_dsp)(struct console *c, uint32_t t, uint8_t adr, uint8_t val);
 
 #define CON(s) ((struct console *)(s))   /* the processor is its first part */
 
@@ -57,6 +58,7 @@ static void plan(struct console *c)
 
 /* The sound's side */
 static uint32_t spc_time(const struct console *c) { return c->ticks0 + (uint32_t)(c->heard + c->budget - c->spc.cyc); }
+uint32_t con_dsp_time(const struct console *c) { return spc_time(c) >> 5; }
 static void listen(struct console *c)
 {
 	const int32_t to = (int32_t)((uint64_t)(uint32_t)c->now * SPC_RATE >> 32);
@@ -124,7 +126,7 @@ void FAST spc_out(struct spc *s, uint32_t a, uint32_t v)
 		boot_rom(s, v & 0x80);
 		break;
 	case 0xF2: c->dspadr = (uint8_t)v; break;
-	case 0xF3: if (c->dspadr < 0x80) { c->dsp[c->dspadr] = (uint8_t)v; c->dspwrites++; } break;
+	case 0xF3: if (c->dspadr < 0x80) { if (con_dsp) con_dsp(c, spc_time(c) >> 5, c->dspadr, (uint8_t)v); c->dsp[c->dspadr] = (uint8_t)v; c->dspwrites++; } break;
 	case 0xF4: case 0xF5: case 0xF6: case 0xF7: c->out[a - 0xF4] = (uint8_t)v; break;
 	case 0xFA: case 0xFB: case 0xFC: timer(c, (int)(a - 0xFA)); c->timer[a - 0xFA].target = (uint8_t)v; break;
 	}

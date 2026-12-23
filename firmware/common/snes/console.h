@@ -53,5 +53,9 @@ void con_pages(struct console *c);
 /* until the next vertical blank; the pad's bits as in $4218: B Y select start up down left right A X L R */
 void con_frame(struct console *c, uint16_t pad);
 
+/* Who wants to hear: each write to the sound chip, at its time in the chip's samples (534 a frame); the time now */
+extern void (*con_dsp)(struct console *c, uint32_t t, uint8_t adr, uint8_t val);
+uint32_t con_dsp_time(const struct console *c);
+
 extern uint32_t (*con_clock)(void);        /* a stopwatch, if any; */
 extern uint32_t con_spc_time;              /* the sound processor's part in con_frame */

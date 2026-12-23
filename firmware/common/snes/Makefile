@@ -21,8 +21,8 @@ ONLY_cart = -Dcart_read=lake_cart_read -Dcart_write=lake_cart_write
 ONLY_dsp = -Ddsp_write=lake_dsp_write -Ddsp_cycle=lake_dsp_cycle
 NAMES = $(basename $(notdir $(wildcard $(LAKE)/*.c)))
 
-check: $(B)/check $(B)/check_one $(B)/whole $(B)/theirs.bin
-	@$(MAKE) --no-print-directory -j6 fuzz fuzz_one game1 game2 game3 whole
+check: $(B)/check $(B)/check_one $(B)/whole $(B)/sound $(B)/theirs.bin
+	@$(MAKE) --no-print-directory -j7 fuzz fuzz_one game1 game2 game3 whole sound
 fuzz:
 	@$(B)/check fuzz 1000
 fuzz_one:   # the processors in one piece
@@ -31,6 +31,8 @@ game1 game2 game3: game%:
 	@$(B)/check "$(ROM)" $$(($* * 1000 - 999)) $$(($* * 1000)) | grep -v -e Loaded -e MARIO -e banks
 whole:
 	@$(B)/whole "$(ROM)" $(B)/theirs.bin 3000
+sound:
+	@$(B)/sound "$(ROM)" 5000 | grep -v -e Loaded -e MARIO -e banks
 theirs: $(B)/theirs.bin
 hot: $(B)/count $(B)/theirs.bin
 	@head -c 64 $(B)/theirs.bin > $(B)/ipl.bin
@@ -63,8 +65,10 @@ $(B)/check: test/check.c $(OURS) $(HEAD) $(THEIRS)
 	$(CC) test/check.c $(OURS) $(TOOL)/cart1.c $(TOOL)/sound1.c $(THEIRS) -lc++ -lm -o $@
 $(B)/whole: test/whole.c console.c $(OURS) $(HEAD) $(B)/dsp1.o
 	$(CC) test/whole.c console.c $(OURS) $(B)/dsp1.o -lc++ -lm -o $@
+$(B)/sound: test/sound.c test/plain.c sdsp.c $(HEAD) $(THEIRS)
+	$(CC) test/sound.c test/plain.c sdsp.c $(TOOL)/cart1.c $(THEIRS) -lc++ -lm -o $@
 $(B)/theirs.bin: test/whole_lake.c test/plain.c test/game.h $(THEIRS)
 	$(CC) test/whole_lake.c test/plain.c $(TOOL)/cart1.c $(TOOL)/sound1.c $(THEIRS) -lc++ -lm -o $(B)/whole_lake
 	$(B)/whole_lake "$(ROM)" 3000 $@ > /dev/null
 
-.PHONY: check fuzz fuzz_one hot game1 game2 game3 whole theirs gen
+.PHONY: check fuzz fuzz_one hot game1 game2 game3 whole sound theirs gen

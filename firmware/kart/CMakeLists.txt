@@ -31,14 +31,14 @@ set(CLOCK ${CMAKE_CURRENT_LIST_DIR}/../controller/src)
 set(COMMON ${CMAKE_CURRENT_LIST_DIR}/../common)
 set(DOOM ${CMAKE_CURRENT_LIST_DIR}/../doom/src)
 set(CLOCKS ${CLOCK}/output/beam.c ${CLOCK}/output/stream.c ${CLOCK}/output/vfill.c ${CLOCK}/output/calib.c ${CLOCK}/output/spirals.c
-    ${CLOCK}/system/settings.c ${CLOCK}/system/pad.c)
-add_executable(scope_kart src/main.c src/picture.c src/profile.c src/scene.c src/tracks.S ${DOOM}/usbview.c ${CLOCKS} ${CONSOLE}
-    ${TOOL}/smklines.c ${TOOL}/smkmenus.c ${TOOL}/smkdrivers.c ${COMMON}/scope/dlist.c)
+    ${CLOCK}/system/settings.c ${CLOCK}/system/pad.c ${CLOCK}/sound/sid_bus.c)
+add_executable(scope_kart src/main.c src/picture.c src/profile.c src/scene.c src/sound.c src/tracks.S ${DOOM}/usbview.c ${CLOCKS} ${CONSOLE}
+    ${TOOL}/smklines.c ${TOOL}/smkmenus.c ${TOOL}/smkdrivers.c ${TOOL}/smksid.c ${SNES}/sdsp.c ${COMMON}/scope/dlist.c)
 pico_generate_pio_header(scope_kart ${CLOCK}/output/beam.pio)
 pico_btstack_make_gatt_header(scope_kart PRIVATE ${CLOCK}/system/clock_gatt.gatt)
 target_include_directories(scope_kart PRIVATE src ${CMAKE_CURRENT_BINARY_DIR} ${SNES} ${SNES}/test ${TOOL} ${GAME}/dsp1 ${DOOM} ${CLOCK}/output ${CLOCK}/system ${CLOCK}/sound ${COMMON}/scope)
 target_compile_definitions(scope_kart PRIVATE W65_HOT SPC_HOT STACK_KB=8 SMK_LINES=300 SMK_VERTS=1800 SMK_TEXT_LIST=picture_list
-    PICO_USE_STACK_GUARDS=0 USBD_PRODUCT="Arcade Scope Kart" SCOPE_DL_MAX=1100 VIDEO_CHUNK=4 PIC_SHAPES=1 CFG_TUD_CDC_TX_BUFSIZE=1024)
+    PICO_USE_STACK_GUARDS=0 USBD_PRODUCT="Arcade Scope Kart" SCOPE_DL_MAX=1100 VIDEO_CHUNK=4 PIC_SHAPES=1 QSIZE=256 SID_KICK SID_KICK_SOCKET CFG_TUD_CDC_TX_BUFSIZE=1024)
 if(PROFILE)
     target_compile_definitions(scope_kart PRIVATE KART_PROFILE)
 endif()
@@ -49,7 +49,7 @@ if(TUBE STREQUAL "DG7-74A")
 endif()
 set_property(SOURCE ${TOOL}/smklines.c PROPERTY COMPILE_DEFINITIONS "SMK_RAM=__attribute__((section(\".time_critical.smk\")))")
 target_compile_options(scope_kart PRIVATE -O2 $<$<COMPILE_LANGUAGE:CXX>:-w>)
-target_link_libraries(scope_kart pico_stdlib pico_multicore hardware_pio hardware_dma hardware_flash hardware_spi hardware_watchdog
+target_link_libraries(scope_kart pico_stdlib pico_multicore hardware_pio hardware_dma hardware_flash hardware_spi hardware_pwm hardware_watchdog
     pico_cyw43_arch_none pico_btstack_ble pico_btstack_cyw43)
 # The ROM and the tracks always at the same place, so a changed program is flashed quickly
 target_link_options(scope_kart PRIVATE -Wl,--print-memory-usage,--section-start=.kart_rom=0x10100000,--section-start=.kart_tracks=0x10190000)

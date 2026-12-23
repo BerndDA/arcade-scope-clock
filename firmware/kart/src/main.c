@@ -1,7 +1,7 @@
 /*
  * Super Mario Kart on the clock's Pico 2 W: the game in our console (../common/snes) and its strokes on core 0, the
- * beam on core 1, the gamepad over Bluetooth; no sound so far. The beam, the pad and the clock's settings are the
- * clock's own code (../controller/src). Over USB: README.md has the keys. GPL-3.0 with the DSP-1.
+ * beam on core 1, the gamepad over Bluetooth, the sound for the SID (sound.c). The beam, the pad, the SID's bus and the clock's settings
+ * are the clock's own code (../controller/src). Over USB: README.md has the keys. GPL-3.0 with the DSP-1.
  */
 #include <stdio.h>
 #include <string.h>
@@ -10,6 +10,7 @@
 #include "calib.h"
 #include "pad.h"
 #include "settings.h"
+#include "sid_bus.h"
 
 #include "hardware/clocks.h"
 #include "hardware/watchdog.h"
@@ -21,6 +22,7 @@
 #include "picture.h"
 #include "profile.h"
 #include "scene.h"
+#include "sound.h"
 #include "sum.h"
 #include "tracks.h"
 #include "usbview.h"
@@ -53,12 +55,18 @@ static uint16_t buttons(void)
 #define TRACK_KINDS 0x1EC2F             /* the game's own table: which tiles a track has (tools/tracks.c) */
 #define THERE 1560                      /* game.h's keys end in a race that begins */
 
+/* To the SID's bus, which sends each write at its time. The sound begins LEAD after its frame: the game may take
+   that long to work it out, and the picture isn't there earlier, either */
+#define LEAD 20000
+static void to_sid(uint32_t us, uint8_t reg, uint8_t val) { sid_bus_queue(us, reg, val); }
+
 static void power_on(void)
 {
 	track = -1;
 	memset(ram, 0, sizeof ram); memset(vram, 0, sizeof vram); memset(aram, 0, sizeof aram);
 	con.rom = kart_rom; con.ram = ram; con.vram = vram; con.aram = aram;
 	con_reset(&con, kart_ipl);
+	sound_start(&con, to_sid);
 	frame = 0;
 }
 
@@ -105,6 +113,9 @@ static void stats(void)
 	usbview_stats(&sent, &skipped, &cut);
 	printf("frame %u, screen %02x | pictures left out %u, made darker %d | strokes %d, orbits %d | refill %u us, late %u | stack %u of %u | pad %s\n",
 		(unsigned)frame, ram[0x36], (unsigned)left_out, darker, strokes, orbits, (unsigned)b.fill_us, (unsigned)b.late, (unsigned)(sizeof stack - 4 * i), (unsigned)sizeof stack, pad_get().connected ? "there" : "not there");
+	struct sid_bus_stats bus;
+	sid_bus_get_stats(&bus, true);
+	printf("sound: writes %u, late at most %u us, dropped %u, queued at most %u\n", (unsigned)bus.writes, (unsigned)bus.late_max, (unsigned)bus.dropped, (unsigned)bus.queued_max);
 	printf("viewer: frames sent %u, skipped %u, hurried %u\n", (unsigned)sent, (unsigned)skipped, (unsigned)cut);
 	memset(work, 0, sizeof work);
 	left_out = 0;
@@ -148,7 +159,9 @@ static void play(void)
 		if (pressed) { pressed--; pad |= press; }
 		if (run || track >= 0) pad = keys((int)frame + 1);
 		const uint32_t a = time_us_32();
+		sound_frame(&con, next + LEAD, !run && track < 0);
 		con_frame(&con, pad);
+		sound_end(&con);
 		frame++;
 		if (track >= 0 && frame >= 1240 && ram[0x36] != 2) { ram[0x124] = (uint8_t)track; ram[0x126] = kart_rom[TRACK_KINDS + track]; }
 		if (frame == THERE) track = -1;
@@ -208,6 +221,9 @@ int main(void)
 	picture_wide = !settings.round;         /* the menu's SCREEN: TUBE or SCOPE */
 	beam_start(&cfg);
 	picture_text("MARIO KART", "LOADING");
+	sid_bus_speaker(!settings.speaker_off);
+	sid_bus_init();                         /* the SIDKick starts anew, half a second */
+	sid_bus_model(settings.sid_auto || settings.sid8580);   /* AUTO: smksid.c is written for the 8580 */
 	if (cyw43_arch_init()) printf("no radio\n");
 	else { pad_init(); card(); }
 	printf("kart: %u MHz, settings %s\n", (unsigned)(clock_get_hz(clk_sys) / 1000000), stored ? "from the flash" : "default");
