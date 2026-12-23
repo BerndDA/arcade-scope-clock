@@ -73,7 +73,7 @@ void card_scene(enum scene s, bool attract)
 		pad_card_line('K', "COMICS");
 		pad_card_line('T', "xkcd on the scope");
 		if (comic_count()) pad_card_line('L', "Comics\t%d", comic_count());
-		else pad_card_line('X', "No comics in the flash: make comics.");
+		else pad_card_line('X', "%s", settings.server[0] ? "They come from the server." : "No comics: make serve and @server, or make comics.");
 		pad_card_line('S', "by Randall Munroe, xkcd.com (CC BY-NC 2.5)");
 		pad_card_line('H', "LEFT / RIGHT: the comic   A: the next page");
 		break;

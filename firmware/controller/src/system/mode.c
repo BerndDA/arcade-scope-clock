@@ -5,6 +5,7 @@
 
 #include "boulder.h"
 #include "bubble.h"
+#include "comics.h"
 #include "frogger.h"
 #include "gameboy_scene.h"
 #include "games.h"
@@ -51,6 +52,7 @@ PART(runner);
 PART(ring_diver);
 PART(core_guard);
 PART(spc);
+PART(remote);
 extern uint8_t __modes_end[];
 
 #define ROW(bit, n) {bit, __mode_##n##_data, __mode_##n##_load, __mode_##n##_zero, __mode_##n##_end}
@@ -72,6 +74,7 @@ static const struct { unsigned part; uint8_t *data; const uint8_t *load; uint8_t
 	ROW(MODE_RING_DIVER, ring_diver),
 	ROW(MODE_CORE_GUARD, core_guard),
 	ROW(MODE_SPC, spc),
+	ROW(MODE_REMOTE, remote),
 };
 
 static const struct mode *now;

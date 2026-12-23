@@ -1,10 +1,24 @@
-/* SID TUNES from the server (@server): tunes.c and the C64 as they are, the network simulated: slow, failing, tunes of
+/* SID TUNES and COMICS from the server (@server): remote.c, tunes.c, comics.c and the C64 as they are, the network simulated: slow, failing, tunes of
  * all sizes, and somebody at the buttons. What plays has to be whole and the one chosen; nothing may come into the
  * shared RAM once the scene is left. */
 #define MODE_VAR(part)
+#include "../src/system/remote.c"
+/* (a second static of the same name) */
+#define cur tune_cur
+#define order tune_order
+#define file tune_file
+#define card tune_card
 #include "../src/sound/tunes.c"
+#undef cur
+#undef order
+#undef file
+#undef card
+#include "../src/scenes/comics.c"
+#include "fetch.h"
 
-#define CHECK(c, ...) do { if (!(c)) { printf("tunes_test: line %d: ", __LINE__); printf(__VA_ARGS__); printf(" (%.2f s)\n", (double)now_us / 1e6); exit(1); } } while (0)
+#include <stdlib.h>
+
+#define CHECK(c, ...) do { if (!(c)) { printf("remote_test: line %d: ", __LINE__); printf(__VA_ARGS__); printf(" (%.2f s)\n", (double)now_us / 1e6); exit(1); } } while (0)
 
 struct settings settings;
 static uint64_t now_us = 1000;
@@ -39,6 +53,7 @@ void scope_scene_sound(struct scope_dl *dl, const struct scope_sound *s, float d
 int store_count(const char *kind) { (void)kind; return 0; }
 const struct store_file *store_nth(const char *kind, int i) { (void)kind; (void)i; return NULL; }
 const uint8_t *store_data(const struct store_file *f) { (void)f; return NULL; }
+const struct store_file *store_find(const char *name) { (void)name; return NULL; }
 const char *store_label(const struct store_file *f) { (void)f; return ""; }
 uint32_t store_crc(uint32_t c, const void *data, uint32_t n)
 {
@@ -66,19 +81,20 @@ static bool will_fail, will_damage;
 static int fetches;
 void fetch_start(const char *url, uint8_t *to, uint32_t max)
 {
-	CHECK(!strncmp(url, "http://mac:8766/tunes", 21), "%s", url);
+	CHECK(!strncmp(url, "http://mac:8766/", 16) && !strncmp(url + 16, kind, strlen(kind)), "%s", url);
+	url += 16 + strlen(kind);
 	CHECK(to >= arena && to + max <= arena + sizeof arena, "a fetch outside the arena");
-	CHECK(!playing || to + max <= file || to >= file + file_size, "a fetch over the tune that plays");
+	CHECK(!file || to + max <= file || to >= file + list[order[cur]].size, "a fetch over the file in use");
 	fetches++;
 	src = NULL;
 	dst = to;
 	src_got = 0;
-	if (!strcmp(url + 21, ".txt")) {
+	if (!strcmp(url, ".txt")) {
 		src = (const uint8_t *)index_text;
 		src_size = (uint32_t)strlen(index_text);
 	} else {
 		for (int i = 0; i < FILES; i++)
-			if (crcs[i] == strtoul(url + 22, NULL, 16)) { src = files[i]; src_size = sizes[i]; }
+			if (crcs[i] == strtoul(url + 1, NULL, 16)) { src = files[i]; src_size = sizes[i]; }
 	}
 	CHECK(src, "no such file: %s", url);
 	CHECK(src_size <= max, "no room for it");
@@ -134,13 +150,121 @@ static void frame(struct scope_input in)
 	char name[33];
 	snprintf(name, sizeof name, "TUNE %d", t);
 	CHECK(!strcmp(tune.name, name), "%s plays, not %s", tune.name, name);
-	CHECK(file_size == sizes[t] && !memcmp(file, files[t], sizes[t]), "%s isn't whole", name);
+	CHECK(file_size == sizes[t] && !memcmp(tune_file, files[t], sizes[t]), "%s isn't whole", name);
 }
 
 static bool until_plays(int frames)
 {
 	while (frames-- && !playing) frame((struct scope_input){0});
 	return playing;
+}
+
+/* ---- COMICS: a comic is a title and pages of one text, which names it */
+static int seen;                 /* the comic on the picture, -1: none */
+void scope_text(struct scope_dl *dl, const char *s, float x, float y, float h)
+{
+	(void)dl; (void)x; (void)y; (void)h;
+	int n;
+	if (sscanf(s, "COMIC %d", &n) == 1) seen = n;
+}
+float scope_text_width(const char *s, float h) { (void)s; return h; }
+void scope_line(struct scope_dl *dl, float a, float b, float c, float d) { (void)dl; (void)a; (void)b; (void)c; (void)d; }
+void scope_ellipse(struct scope_dl *dl, float a, float b, float c, float d, uint8_t m) { (void)dl; (void)a; (void)b; (void)c; (void)d; (void)m; }
+
+static void make_comic(int i)
+{
+	uint8_t *f = files[i] = malloc(100);
+	char text[16];
+	const uint8_t n = (uint8_t)snprintf(text, sizeof text, "COMIC %d", i);
+	uint32_t at = 12;
+	memcpy(f, "CMX2\1\0\0\0\x0C\0\0\0", 12);
+	f[at++] = (uint8_t)i; f[at++] = 0;
+	f[at++] = n; memcpy(f + at, text, n); at += n;
+	f[at++] = 1;                  /* a panel: no picture, two pages */
+	f[at++] = 0; f[at++] = 0;
+	f[at++] = 2;
+	for (int p = 0; p < 2; p++) {
+		f[at++] = 1; f[at++] = 0;
+		f[at++] = 2; memset(f + at, 0, 6); at += 6;
+		f[at++] = n; memcpy(f + at, text, n); at += n;
+	}
+	sizes[i] = at;
+	crcs[i] = store_crc(0, f, at);
+}
+
+static void comic_frame(struct scope_input in, bool paused)
+{
+	for (int k = 0; k < 20; k++) {
+		now_us += 1000;
+		net_time();
+	}
+	comics_mode.update(paused, in, (struct pad_state){0});
+	seen = -1;
+	static struct scope_dl dl;
+	comics_mode.draw(&dl);
+	if (there) CHECK(seen == cur && seen == place, "comic %d on the picture, %d is chosen", seen, cur);
+	else CHECK(seen == -1, "comic %d still there", seen);
+}
+
+static void comics_test(void)
+{
+	int n = snprintf(index_text, sizeof index_text, "SCOPE1 %d\n", FILES);
+	for (int i = 0; i < FILES; i++) {
+		free(files[i]);
+		make_comic(i);
+		n += snprintf(index_text + n, sizeof index_text - (size_t)n, "%u %08x %d A comic\n", sizes[i], crcs[i], i);
+	}
+	const struct scope_input none = {0};
+	comics_mode.enter(false);
+	for (int k = 0; k < 100 && !there; k++) comic_frame(none, false);
+	CHECK(there && place == 0, "no comic");
+	for (int k = 0; k < 100; k++) comic_frame(none, false);
+	comic_frame((struct scope_input){.right = true}, false);
+	CHECK(there && place == 1, "the next isn't there at once");
+	comic_frame(none, false);
+	comic_frame((struct scope_input){.left = true}, false);
+	for (int k = 0; k < 100; k++) comic_frame(none, false);
+	CHECK(there && place == 0, "left: %d", place);
+	comic_frame((struct scope_input){.left = true}, false);
+	for (int k = 0; k < 100; k++) comic_frame(none, false);
+	CHECK(there && place == FILES - 1, "left from the first: %d", place);
+	/* by itself: the title 4 s, the pages about 4.5 s, then the next, all round */
+	int at = place, turns = 0;
+	for (int k = 0; k < 50 * 14 * 45; k++) {
+		comic_frame(none, false);
+		if (place == at) continue;
+		CHECK(place == (at + 1) % FILES, "%d after %d", place, at);
+		at = place;
+		turns++;
+	}
+	CHECK(turns > FILES, "only %d turns", turns);
+	/* where it was, after another scene; behind the menu it stands still */
+	comics_mode.leave();
+	CHECK(!comic_count() && fs != FETCH_BUSY, "something is left");
+	memset(arena, 0x55, sizeof arena);
+	comics_mode.enter(false);
+	for (int k = 0; k < 100; k++) comic_frame(none, false);
+	CHECK(there && place == at, "back at %d, not %d", place, at);
+	for (int k = 0; k < 2000; k++) comic_frame(none, true);
+	CHECK(place == at, "it went on behind the menu");
+
+	trouble = 10;
+	for (int i = 0; i < 150000; i++) {
+		const uint32_t r = rnd(60);
+		if (!rnd(2000)) wifi = strcmp(wifi, "CONNECTED") ? "CONNECTED" : "RETRY";
+		if (!rnd(1500)) {
+			comics_mode.leave();
+			CHECK(!comic_count() && fs != FETCH_BUSY, "something is left");
+			memset(arena, 0x55, sizeof arena);
+			comics_mode.enter(false);
+		}
+		comic_frame((struct scope_input){.left = r == 0, .right = r == 1 || r == 2, .fire = r == 3}, !rnd(4));
+	}
+	trouble = 0;
+	wifi = "CONNECTED";
+	for (int k = 0; k < 1000 && !there; k++) comic_frame(none, false);
+	CHECK(there, "it doesn't come back");
+	comics_mode.leave();
 }
 
 int main(void)
@@ -160,7 +284,7 @@ int main(void)
 	int waited = 0;
 	for (int i = 0; i < 2 * FILES; i++) {
 		for (int k = 0; k < 100; k++) frame((struct scope_input){0});
-		const bool fits = file_size + sizes[order[(cur + 1) % ntunes]] <= ARENA;
+		const bool fits = file_size + sizes[order[(cur + 1) % ntunes]] <= REMOTE_ROOM;
 		frame((struct scope_input){.right = true});
 		CHECK(playing == fits, "the next tune %s", fits ? "isn't there" : "is there already?");
 		waited += !fits;
@@ -187,7 +311,7 @@ int main(void)
 		}
 		frame(in);
 		played += playing;
-		lost += net == RETRY;
+		lost += remote_state() == REMOTE_FAILED;
 	}
 	trouble = 0;
 	wifi = "CONNECTED";
@@ -206,14 +330,15 @@ int main(void)
 		strcpy(index_text, odd[i]);
 		tunes_enter();
 		for (int k = 0; k < 40; k++) frame((struct scope_input){.right = k & 1});
-		CHECK(net == RETRY && !playing, "list %u: %d", i, net);
+		CHECK(remote_state() == REMOTE_FAILED && !playing, "list %u: %d", i, remote_state());
 	}
 	tunes_leave();
+	comics_test();
 	settings.server[0] = 0;
 	tunes_enter();
 	frame((struct scope_input){.right = true});
 	CHECK(!shown.on && !strcmp(shown.hint, "NO TUNES: @SERVER"), "%s", shown.hint);
-	printf("tunes_test: ok (%d fetches; %d of %d next tunes too large to wait beside; with a bad network it played %d %%, waited for a new try %d %%)\n",
+	printf("remote_test: ok (%d fetches; %d of %d next tunes too large to wait beside; with a bad network it played %d %%, waited for a new try %d %%)\n",
 	       fetches, waited, 2 * FILES, played / 1500, lost / 1500);
 	return 0;
 }

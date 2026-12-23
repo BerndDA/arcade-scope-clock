@@ -4,8 +4,8 @@
 #include <stdio.h>
 
 #include "app.h"
+#include "comics.h"
 #include "digi_play.h"
-#include "game.h"
 #include "hardware/flash.h"
 #include "hardware/watchdog.h"
 #include "mode.h"
@@ -55,18 +55,11 @@ static void program(uint32_t at, const uint8_t *data, uint32_t n)
 
 static const struct store_flash flash = {(const uint8_t *)(XIP_BASE + STORE_OFFSET), STORE_SIZE, erase, program};
 
-/* The scenes that keep a pointer to their file */
-static void changed(void)
-{
-	const struct store_file *f = store_find("comics/comics");
-	comic_pack(store_data(f), f ? f->size : 0);
-}
-
 void files_init(void)
 {
 	mode_ram(MODE_STORE);
 	store_open(&flash, &work.store);
-	changed();
+	comics_flash();   /* it keeps a pointer to its file */
 }
 
 void files_list(void)
@@ -123,7 +116,7 @@ void files_upload(void)
 	const bool ended = store_link_run(&io, &work);
 	mode_ram(MODE_STORE);
 	store_open(&flash, &work.store);   /* (what was committed) */
-	changed();
+	comics_flash();   /* it keeps a pointer to its file */
 	sound_resume();
 	if (!ended) {
 		usb_drain();

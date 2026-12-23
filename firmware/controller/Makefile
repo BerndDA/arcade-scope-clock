@@ -15,6 +15,7 @@
 #   make snes-tunes  the SNES' songs (.spc) in build/spc/ that tools/snes_songs.txt names, for SNES TUNES (SONGS=dir: all of a
 #                 folder's); it needs the SIDKick with our SNES firmware (../sidkick)
 #   make comics   the xkcd comics in tools/comics.txt, converted, to the flash, for COMICS (replaces them)
+#   make comics-pack  only into build/comics.bin, for make serve
 #   make giana D64=game.d64   The Great Giana Sisters from your own disk image to the flash, for
 #                 GIANA SISTERS. D64= only the first time, or for another image
 #   make bubble D64=game.d64  Bubble Bobble, level 1, the same way, for BUBBLE BOBBLE
@@ -46,12 +47,12 @@
 #   make preview  the menu, @cal and @strokes as the beam draws them
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc/output -Isrc/sound -Isrc/scenes -Isrc/system -I../common/scope
 
-check: build-host/tunes_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/snes.alb
+check: build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/snes.alb
 	build-host/stream_test
 	build-host/vfill_test
 	build-host/snes_test build-host/snes.alb
 	python3 test/serve_test.py
-	build-host/tunes_test > build-host/tunes_test.log || { tail -3 build-host/tunes_test.log; exit 1; }; tail -1 build-host/tunes_test.log
+	build-host/remote_test > build-host/remote_test.log || { tail -3 build-host/remote_test.log; exit 1; }; tail -1 build-host/remote_test.log
 
 # SNES TUNES with sid_bus.c, simulated hardware and a SIDKick's model, on a song of our own; your own songs:
 # build-host/snes_test ALBUM (tools/spc_album.py ALBUM *.spc)
@@ -64,10 +65,10 @@ build-host/snes.alb: tools/spc_album.py $(SNES)/test/song.py
 	@python3 $(SNES)/test/song.py build-host/song.spc
 	python3 tools/spc_album.py $@ build-host/song.spc build-host/song.spc build-host/song.spc
 
-# SID TUNES from the server, on a simulated network
-build-host/tunes_test: test/tunes_test.c src/sound/tunes.c src/sound/tunes.h src/system/fetch.h src/system/settings.h ../common/c64/c64.c ../common/c64/cpu6502.c
+# SID TUNES and COMICS from the server, on a simulated network
+build-host/remote_test: test/remote_test.c src/sound/tunes.c src/scenes/comics.c src/scenes/comics.h src/system/remote.c src/system/remote.h src/system/fetch.h src/system/settings.h ../common/scope/comic.c ../common/c64/c64.c ../common/c64/cpu6502.c
 	@mkdir -p build-host
-	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/c64 -I../common/sound -I../common/store -o $@ test/tunes_test.c ../common/c64/c64.c ../common/sound/sid_env.c -lm
+	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/c64 -I../common/sound -I../common/store -o $@ test/remote_test.c ../common/c64/c64.c ../common/sound/sid_env.c ../common/scope/comic.c -lm
 
 build-host/stream_test: test/stream_test.c src/output/stream.c src/output/stream.h ../common/scope/dlist.c
 	@mkdir -p build-host
@@ -225,9 +226,11 @@ gameboy:
 
 # Comics: converted on this Mac (simulator/tools/comic.js, macOS's text recognition, autotrace if
 # there), packed into one file
-comics:
+comics-pack:
 	@mkdir -p build
 	node tools/pack_comics.js tools/comics.txt build/comics.bin
+
+comics: comics-pack
 	$(STORE) put build/comics.bin
 
 clip:
@@ -274,4 +277,4 @@ build-host/preview: test/preview.c test/svg.h src/scenes/menu.c src/scenes/menu.
 clean:
 	rm -rf build-host build build-sidkick
 
-.PHONY: ls put rm serve ard zdf play check build flash sidkick flash-sidkick size comics giana giana-state bubble bubble-state frogger frogger-state boulder boulder-state thrust thrust-state vectrex gameboy clip tunes random-tunes top-tunes monitor viewer preview clean
+.PHONY: ls put rm serve ard zdf play check build flash sidkick flash-sidkick size comics comics-pack giana giana-state bubble bubble-state frogger frogger-state boulder boulder-state thrust thrust-state vectrex gameboy clip tunes random-tunes top-tunes monitor viewer preview clean

@@ -57,6 +57,10 @@ extern const int kiwi_answer_count;
  * comic before or after, fire: the next page. Not a game: no attract mode. */
 void comic_pack(const uint8_t *data, uint32_t size);   /* NULL or a bad pack: none */
 int comic_count(void);
+/* A pack of one, from its title page: after it, or with left and right, comic_wants() asks for another (1: the next,
+ * -1: the one before; once, 0: none), and this one goes on meanwhile */
+void comic_one(const uint8_t *data, uint32_t size);
+int comic_wants(void);
 void comic_reset(void);
 void comic_update(float dt, struct scope_input in);
 void comic_draw(struct scope_dl *dl);

@@ -271,7 +271,20 @@ SECTIONS
     __mode_spc_zero = ADDR(.mode_spc);
     __mode_spc_end = ADDR(.mode_spc) + SIZEOF(.mode_spc);
 
-    __modes_end = MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(__mode_c64_end, __mode_sprites_end), __mode_giana_end), __mode_bubble_end), __mode_frogger_end), __mode_boulder_end), __mode_vectrex_end), __mode_gameboy_end), __mode_video_end), __mode_radio_end), __mode_vice_end), __mode_store_end), __mode_tunes_end), __mode_runner_end), __mode_ring_diver_end), __mode_core_guard_end), __mode_spc_end);
+    /* the server's files (src/system/remote.c), above SID TUNES */
+    .mode_remote_data __mode_tunes_end : {
+        . = ALIGN(8);
+    } > RAM AT> RAM_STORE
+    .mode_remote ADDR(.mode_remote_data) + SIZEOF(.mode_remote_data) (NOLOAD) : {
+        *(.bss.mode_remote)
+        . = ALIGN(8);
+    } > RAM
+    __mode_remote_data = ADDR(.mode_remote_data);
+    __mode_remote_load = LOADADDR(.mode_remote_data);
+    __mode_remote_zero = ADDR(.mode_remote);
+    __mode_remote_end = ADDR(.mode_remote) + SIZEOF(.mode_remote);
+
+    __modes_end = MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(MAX(__mode_c64_end, __mode_sprites_end), __mode_giana_end), __mode_bubble_end), __mode_frogger_end), __mode_boulder_end), __mode_vectrex_end), __mode_gameboy_end), __mode_video_end), __mode_radio_end), __mode_vice_end), __mode_store_end), __mode_tunes_end), __mode_runner_end), __mode_ring_diver_end), __mode_core_guard_end), __mode_spc_end), __mode_remote_end);
     .modes_end __modes_end (NOLOAD) : {
         . = . + 8;   /* not empty: only a section with something in it moves the linker on, past all the parts */
     } > RAM

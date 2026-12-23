@@ -42,7 +42,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | `@` then enter | `@` alone shows the time; `@18:30[:15]` or `@2026-12-24 [18:30]` sets it by hand (local time) |
 | `@wifi` | store a Wi-Fi network: asks for the name and the password (echoed as `*`), then connects |
 | `@sync` | connect again now |
-| `@server [HOST[:PORT]\|off]` | show or set where SID TUNES gets its tunes ([below](#files-from-a-server)); without a port 8766; `off`: from the flash |
+| `@server [HOST[:PORT]\|off]` | show or set where SID TUNES and COMICS come from ([below](#files-from-a-server)); without a port 8766; `off`: from the flash |
 | `@tz [TZ]` | show or set the time zone, a POSIX TZ string; Germany (`CET-1CEST,M3.5.0,M10.5.0/3`) by default |
 | `b` | show the pad's reports (again: hide them) |
 | `@forgetpad` | forget the paired pad and search again |
@@ -79,6 +79,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [console.c](src/system/console.c), [console.h](src/system/console.h) | The serial console's line after `@` (`@wifi`, `@tz`, `@cal`, `@radio`, ...) and the help |
 | [files.c](src/system/files.c), [files.h](src/system/files.h) | The files in the flash ([../common/store](../common/store/README.md)): where they lie, and the upload from the Mac |
 | [fetch.c](src/system/fetch.c), [fetch.h](src/system/fetch.h) | A file from a server in the home network into RAM, over HTTP; `@fetch` ([below](#files-from-a-server)) |
+| [remote.c](src/system/remote.c), [remote.h](src/system/remote.h) | One kind of files from the server: its list, the chosen file and the next one ahead, trying again; for SID TUNES and COMICS ([test/remote_test.c](test/remote_test.c)) |
 | [settings.c](src/system/settings.c), [settings.h](src/system/settings.h) | The settings in the flash: the Wi-Fi network, the time zone, the scene and the rest |
 | [timesync.c](src/system/timesync.c), [timesync.h](src/system/timesync.h) | Wi-Fi, NTP and the clock |
 | [pad.c](src/system/pad.c), [pad.h](src/system/pad.h) | The gamepad: search, pairing, HID over GATT (BTstack), the cards for its screen |
@@ -107,7 +108,8 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [vice.c](src/sound/vice.c), [vice.h](src/sound/vice.h) | VICE's SID over USB: taking the port's input and the SID, and giving them back |
 | **[src/scenes/](src/scenes)** | **the menu and the scenes that need more than the shared picture code** |
 | [menu.c](src/scenes/menu.c), [menu.h](src/scenes/menu.h) | The menu's lines and what they do; the scenes (drawn by `scope_menu_draw` in [../common/scope](../common/scope/README.md)) |
-| [games.c](src/scenes/games.c), [games.h](src/scenes/games.h) | The clock's own games, COMICS and KIWI DES SCHICKSALS as modes (the shared picture code does the rest) |
+| [games.c](src/scenes/games.c), [games.h](src/scenes/games.h) | The clock's own games and KIWI DES SCHICKSALS as modes (the shared picture code does the rest) |
+| [comics.c](src/scenes/comics.c), [comics.h](src/scenes/comics.h) | COMICS as a mode: from the server or the pack in the flash (drawn by the shared picture code) |
 | [giana.c](src/scenes/giana.c), [giana.h](src/scenes/giana.h) | GIANA SISTERS: the C64 game on the shared emulator, from the flash (`make giana`) |
 | [bubble.c](src/scenes/bubble.c), [bubble.h](src/scenes/bubble.h) | BUBBLE BOBBLE, level 1: the same (`make bubble`) |
 | [frogger.c](src/scenes/frogger.c), [frogger.h](src/scenes/frogger.h) | FROGGER: the same (`make frogger`) |
@@ -243,9 +245,9 @@ Meanwhile the clock shows the digital face, flickering: the beam is dark for abo
 
 ## Files from a server
 
-SID TUNES plays its tunes from a server in the home network, fetched into RAM when they are chosen. The other kinds still lie in the flash; they follow ([the plan](../../docs/network-files-plan.md)).
+SID TUNES and COMICS get their files from a server in the home network, fetched into RAM when they are chosen ([remote.c](src/system/remote.c)). The other kinds still lie in the flash; they follow ([the plan](../../docs/network-files-plan.md)).
 
-On the clock's console, once: `@server my-mac.fritz.box` (a name the router knows, or the address; stored). The server has to run while the scene plays:
+On the clock's console, once: `@server my-mac.fritz.box` (a name the router knows, or the address; stored). The server has to run while one of them plays. Without it, or without Wi-Fi, they say so and try again every 5 s; they don't fall back to the flash:
 
 ```sh
 make serve                          # tunes/ and the comics (build/comics.bin) from this Mac; Ctrl+C stops
@@ -260,7 +262,7 @@ python3 tools/serve.py --write --out DIR   # only the folder, for any web server
 
 ## The modes' shared RAM
 
-The code runs from the flash and takes no RAM, but every scene's variables did, all the time: 99.65 % of the 512 KB were in use. Only one of the big ones runs at a time, so their variables lie at the same addresses. RAM in use is 87.2 % now: each mode has 151 KB (SID TUNES needs them), and could have the 65 KB more that are free.
+The code runs from the flash and takes no RAM, but every scene's variables did, all the time: 99.65 % of the 512 KB were in use. Only one of the big ones runs at a time, so their variables lie at the same addresses. RAM in use is 87.2 % now: each mode has 151 KB (SID TUNES from the server needs them), and could have the 65 KB more that are free.
 
 - **A mode** ([mode.h](src/system/mode.h)) is a scene behind a small interface: there, enter, leave, update, draw, its SID writes, its statistics. The main loop knows only the table in [mode.c](src/system/mode.c). Modes are all games (the clock's own in [games.c](src/scenes/games.c), the C64's, VECTREX, GAME BOY), COMICS, VIDEO and SNES TUNES. SID TUNES, the radio (its stream and the MP3 decoder), VICE's writes and an upload aren't modes, but have their part of the RAM, too.
 - **The linker** ([link/modes.incl](link/modes.incl)) puts the variables of whole source files into parts of the shared RAM, so the files themselves (one is VICE's) need no change. Single variables get there with `MODE_VAR(part)`. VECTREX's 10 KB of code that has to run from RAM are in its part, too, and come from the flash when it is entered.
@@ -268,7 +270,7 @@ The code runs from the flash and takes no RAM, but every scene's variables did, 
 - **On entry** a mode's parts get their initial values: the initialised variables from the flash, the rest 0. So a mode starts as after a restart, and nothing in there outlasts it. What should (BOULDER DASH's zoom, the chosen cartridge) belongs into the scene's own file in `src/scenes/`, which isn't shared.
 - **Nothing runs beside a mode:** it stops `@radio`, `@digi` and `@sidtest` when it is entered, and the console refuses them while it runs. VICE and an upload send the scene away first, and it comes back after them. The radio plays on beside the clock faces and the test pictures.
 - **The display lists' 96 KB** aren't in there: core 1 needs them all the time. VIDEO and GAME BOY's screen as a picture still get them from [beam.c](src/output/beam.c) while they play, because nobody draws a list then.
-- **`make build`** prints the parts' sizes. The biggest is SID TUNES, 151 KB (72 of them for the tunes from the server); SNES TUNES has 116 KB (42 of them code); GIANA SISTERS with the emulator has 114 KB, the radio 106 KB, VECTREX 83 KB, GAME BOY 75 KB. The core's 292 KB are above all the display lists (96), lwIP's buffers, USB, the viewer and the beam's blocks.
+- **`make build`** prints the parts' sizes. The biggest is SID TUNES, 151 KB with its files from the server (`remote`, 82 KB, COMICS' too); SNES TUNES has 116 KB (42 of them code); GIANA SISTERS with the emulator has 114 KB, the radio 106 KB, VECTREX 83 KB, GAME BOY 75 KB. The core's 292 KB are above all the display lists (96), lwIP's buffers, USB, the viewer and the beam's blocks.
 
 **A new mode:** its two sections in `link/modes.incl` (always with an address, and its name in `__modes_end`), its part and its row in `mode.h` and `mode.c`. Nothing outside the mode may use its files: they hold another mode's data then. The link fails if the shared RAM and the ordinary variables overlap.
 
@@ -394,7 +396,7 @@ The ROMs are your own files and aren't in the repo. `make gameboy` puts exactly 
 
 Plays `.sid` files with the shared C64 emulator ([../common/c64](../common/c64/README.md)) on the SID board's bus and shows the clock's Sound scene with them: per voice the waveform, note and envelope, the filter, and a digi's samples. Left/right (pad or arrow keys) pick the tune, fire the next song in it. The tunes come in a random order, new each time the scene starts (left goes back to the one before); the log shows the place in that order, "tune 5/99". The picture needs no SID board: it comes from the register writes and an envelope model ([../common/sound/sid_env.c](../common/sound/sid_env.c)).
 
-**From the server** (`@server` set): the scene fetches the list, then the tune, and while it plays the next one in the order, so that is there when you press right. The two share 72 KB, one at each end; if they don't fit together, or for the tune before, it shows "LOADING" for about a quarter of a second. Up to 1,024 tunes. Without Wi-Fi or the server it says so and tries again every 5 s; it doesn't fall back to the flash. `make check` runs it on a simulated bad network ([test/tunes_test.c](test/tunes_test.c)).
+**From the server** (`@server` set, [how](#files-from-a-server)): while a tune plays the next one in the order is fetched, so it is there when you press right. The two share 72 KB, one at each end; if they don't fit together, or for the tune before, it shows "LOADING" for about a quarter of a second. Up to 1,024 tunes.
 
 **From the flash** (`@server off`): put `.sid` files in `tunes/` here (it stays out of git: HVSC tunes belong to their composers) and run `make tunes`. It sends the new and changed ones and removes those that are no longer in the folder ([the files](#the-files-in-the-flash)); `make put FILE=tune.sid` adds one. Up to 255 files of all kinds. With none, the scene says "NO TUNES: MAKE TUNES".
 
@@ -427,7 +429,9 @@ Plays `.spc` files, the SNES' counterpart to `.sid`: a snapshot of the console's
 
 ## COMICS
 
-xkcd comics on the tube ([../common/scope/comic.c](../common/scope/comic.c)): for each a title page with the number, the title and the credit the licence asks for ("by Randall Munroe, xkcd.com, CC BY-NC 2.5"), then its pages, each the whole picture (of a strip: the panel) with the next speeches in the clock's font, at most 625 orbits, so 50 Hz. A page stays 4 s and 0.06 s more for each character on it (at most 15 s), then the next; after the last comic the first again. Left/right (pad or arrow keys) go to the comic before or after, fire to the next page. With none in the flash, the scene says "NO COMICS: MAKE COMICS".
+xkcd comics on the tube ([../common/scope/comic.c](../common/scope/comic.c)): for each a title page with the number, the title and the credit the licence asks for ("by Randall Munroe, xkcd.com, CC BY-NC 2.5"), then its pages, each the whole picture (of a strip: the panel) with the next speeches in the clock's font, at most 625 orbits, so 50 Hz. A page stays 4 s and 0.06 s more for each character on it (at most 15 s), then the next; after the last comic the first again. Left/right (pad or arrow keys) go to the comic before or after, fire to the next page. Without a server and with none in the flash, the scene says "NO COMICS: MAKE COMICS".
+
+**From the server** (`@server` set, [how](#files-from-a-server)): the comics come one by one, in their numbers' order, the next one ahead; the scene goes on where it was, until the clock restarts. For new comics: the list below, `make comics-pack`, and `make serve` again.
 
 **Comics:** list them in [tools/comics.txt](tools/comics.txt), one a line, the number and options for the converter if a comic needs any, and run `make comics`. [tools/pack_comics.js](tools/pack_comics.js) converts each on this Mac with [simulator/tools/comic.js](../../simulator/tools/comic.js) (`--trace --pages --font`: autotrace's centre lines, the text apart from the picture with macOS's text recognition, see [../common/scope](../common/scope/README.md)), prints the pages and their orbits, packs them in the format comic.c describes (lines and ellipses as 16-bit coordinates, the text as strings: about 1 to 4 KB a comic) and it goes to the clock as `comics/comics` ([the files](#the-files-in-the-flash)). The conversions stay in `build/comics/xkcd-N/` with their preview pictures (`pages.png`); delete one to convert it again. A strip of several panels, each with its own border (2219), comes panel by panel: each without its border, as large as the round screen allows, with its own speeches on its own pages; the title page comes once, before the first panel. (The whole strip at once would get too small to read; `--panels whole` in the list keeps it whole anyway.) The pack is now `CMX2` (panels); comic.c still reads a `CMX1` pack already in the flash. The text recognition can misread a word (2347's "A PROJECT" comes out "A PROTECT").
 

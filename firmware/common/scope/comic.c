@@ -33,6 +33,8 @@ static const uint8_t *pack;
 static uint32_t pack_size;
 static int count;
 static bool v1;                /* a CMX1 pack */
+static bool alone;             /* comic_one() */
+static int wants;
 
 static int idx, page;         /* page -1: the title */
 static float t, page_s;
@@ -148,6 +150,11 @@ static float page_time(void)
 
 static void go(int i, int pg)
 {
+	if (alone && i != idx) {
+		wants = i - idx;
+		t = 0;
+		return;
+	}
 	idx = count ? (i % count + count) % count : 0;
 	page = pg;
 	t = 0;
@@ -159,6 +166,8 @@ void comic_pack(const uint8_t *data, uint32_t size)
 	pack = NULL;
 	pack_size = 0;
 	count = 0;
+	alone = false;
+	wants = 0;
 	if (!data || size < 8 || (memcmp(data, "CMX2", 4) && memcmp(data, "CMX1", 4))) return;
 	v1 = data[3] == '1';
 	const int n = u16(data + 4);
@@ -170,6 +179,21 @@ void comic_pack(const uint8_t *data, uint32_t size)
 }
 
 int comic_count(void) { return count; }
+
+void comic_one(const uint8_t *data, uint32_t size)
+{
+	comic_pack(data, size);
+	idx = 0;
+	go(0, -1);
+	alone = true;
+}
+
+int comic_wants(void)
+{
+	const int w = wants;
+	wants = 0;
+	return w;
+}
 
 void comic_reset(void)
 {

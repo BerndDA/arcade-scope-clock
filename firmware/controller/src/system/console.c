@@ -45,7 +45,7 @@ void console_help(void)
 	       "  g  next game      arrows left/right, space: play (up arrow: fire)\n"
 	       "     SID TUNES: left/right the tune, fire the next song (from the server, @server, or make tunes)\n"
 	       "     SNES TUNES: left/right the song, fire the next game (make snes-tunes loads them)\n"
-	       "     COMICS: left/right the comic, fire the next page (make comics loads them)\n"
+	       "     COMICS: left/right the comic, fire the next page (from the server, @server, or make comics)\n"
 	       "     GIANA SISTERS: arrows left/right, space jumps (make giana loads it)\n"
 	       "     BUBBLE BOBBLE: arrows left/right, space jumps and blows (make bubble loads it)\n"
 	       "     FROGGER: arrows left/right, space hops up (make frogger loads it; down only on the pad)\n"
@@ -61,7 +61,7 @@ void console_help(void)
 	       "     @forgetpad  forget the paired pad and search again\n"
 	       "     @scene [NAME|N]  the scenes, or straight into one (a game at once)\n"
 	       "     @files  the tunes, ROMs, games and comics in the flash (make put, make rm on the Mac)\n"
-	       "     @server [HOST[:PORT]|off]  where SID TUNES gets its tunes (make serve on the Mac); off: the flash\n"
+	       "     @server [HOST[:PORT]|off]  where SID TUNES and COMICS come from (make serve on the Mac); off: the flash\n"
 	       "     @fetch URL  a file from the server (make serve on the Mac) into RAM, and how fast it came\n"
 	       "     @vectrex [NAME|N]  the Vectrex's cartridges, or VECTREX with one at once\n"
 	       "     @snes [N]  the SNES' songs, or SNES TUNES with one at once\n"
@@ -212,7 +212,7 @@ static void snes_command(const char *a)
 	app_set_scene(SCENE_SNES, false);
 }
 
-/* @server [HOST[:PORT]|off]: where SID TUNES gets its files (make serve) */
+/* @server [HOST[:PORT]|off]: where SID TUNES and COMICS get their files (make serve) */
 static void server_command(const char *a)
 {
 	if (*a) {
@@ -230,14 +230,15 @@ static void server_command(const char *a)
 			if (!ok) { printf("? @server mac.fritz.box, @server 192.168.178.20:8766, @server off\n"); return; }
 			snprintf(s, sizeof s, "%.*s%s", (int)n, a, port ? "" : ":8766");
 		}
-		const bool tunes = app_scene() == SCENE_TUNES;
-		if (tunes) app_set_scene(SCENE_DIGITAL, true);   /* it stops the old one's */
+		const enum scene was = app_scene();
+		const bool uses = was == SCENE_TUNES || was == SCENE_COMICS;
+		if (uses) app_set_scene(SCENE_DIGITAL, true);   /* it stops the old one's */
 		copy(settings.server, sizeof settings.server, s);
 		settings_save();
-		if (tunes) app_set_scene(SCENE_TUNES, true);
+		if (uses) app_set_scene(was, true);
 	}
-	if (settings.server[0]) printf("server %s: SID TUNES plays its tunes\n", settings.server);
-	else printf("no server: SID TUNES plays the tunes in the flash\n");
+	if (settings.server[0]) printf("server %s: SID TUNES and COMICS come from it\n", settings.server);
+	else printf("no server: SID TUNES and COMICS come from the flash\n");
 }
 
 static void command(const char *s)
