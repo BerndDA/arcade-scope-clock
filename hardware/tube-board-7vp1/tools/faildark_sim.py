@@ -9,7 +9,9 @@ notices nothing), a fault comes at t = 0, and the question is whether the beam i
 Two steps. The supplies and the logic, in steps of 0.5 us: VIN15 with its 43 uF and the loads as constant power; L78L12 and both
 HT7550 as current-limited regulators; the sinks' bias (C29); HT with 4.8 uF and its loads, the boost at most 7.5 W, off below 7.6 V
 in; the gate: LM393 (1.3 us) comparing +12 V and HT with half of +5 V, with hysteresis; U11; U6 (high without side 1, nothing
-without side 2); PS1 off below 8 V in. Then the grid driver transistor by transistor in ngspice (NXP's models), fed
+without side 2); PS1 off below 7.5 V in, its 25 V on 10 uF (C22 + C79
+at their bias) with the heater as constant power until R20 / R109 stop it at 13 V, its 10 V tap on C25; without PS1 the tap empties through the
+module's 15 V rectifier as the 25 V falls. Then the grid driver transistor by transistor in ngspice (NXP's models), fed
 with that V5K and U6 output; g1 with 20 pF. Not modelled: the ladder (hv_sim.py: slow), the supplies' own dynamics.
 
 --zener: the first version's gate, a 7.5 V zener on +12 V and nothing on HT. --trip-low: the comparators' tolerances the bad way
@@ -33,7 +35,7 @@ A = ap.parse_args()
 
 # name, what fails, how long to look (ms)
 CASES = [("15 V gone (power switch)", {"src"}, 12), ("+12 V regulator dead", {"u2"}, 12), ("+5 V shorted", {"s5"}, 1),
-         ("boost dead", {"bst"}, 80), ("HT shorted (100 ohm)", {"bst", "sht"}, 5), ("PS1 dead (heater's supply)", {"ps"}, 25),
+         ("boost dead", {"bst"}, 80), ("HT shorted (100 ohm)", {"bst", "sht"}, 5), ("PS1 dead (heater's supply)", {"ps"}, 60),
          ("V5K shorted", {"s5k"}, 1), ("BLANK's cable pulled", {"bl"}, 1), ("power on, heater still hot", {"cold"}, 90)]
 clip = lambda x, a, b: max(a, min(b, x))
 
@@ -42,7 +44,7 @@ def rails(fault, tend):
     """[(ms, v5k, U6's output, ht, v12, sinks 0..1)]"""
     dt = 0.5e-6
     cold = "cold" in fault
-    x = dict(vin=14.8, v12=12.0, vb=3.24, v5=5.0, ht=252.0, v9=12.0, v5k=5.0)
+    x = dict(vin=14.8, v12=12.0, vb=3.24, v5=5.0, ht=252.0, v25=25.0, v10=10.0, v5k=5.0)
     if cold:
         x = dict.fromkeys(x, 0.0)
     fht, late, ok, out = x["ht"], [0.0, 0.0], [not cold] * 2, []
@@ -51,16 +53,16 @@ def rails(fault, tend):
     for i in range(n):
         t = i * dt - 0.05e-3
         f = fault if t >= 0 else (fault & {"cold"})
-        vin, v12, vb, v5, ht, v9, v5k = x.values()
+        vin, v12, vb, v5, ht, v25, v10, v5k = x.values()
         sink = clip((vb - 0.65) / 2.59, 0, 1)
         run = vin > 7.6 and "bst" not in f
-        ps = vin > 8 and "ps" not in f
+        ps = vin > 7.5 and "ps" not in f
         src = 0.0 if "src" in f or (cold and t < 0) else clip((14.8 - vin) * 20, 0, 3)
-        pin = (9.0 if ht < 250 else 5.6) * run + (4.8 * ps if vin > 8 else 0)
+        pin = (9.0 if ht < 250 else 5.6) * run + 5.7 * ps
         i12 = 0.0 if "u2" in f else clip((min(12, vin - 1.7) - v12) * 0.5, 0, 0.14)
         back = max(0.0, v12 - vin - 0.7) * 1.0
         i5 = clip((min(5, v12 - 0.1) - v5) * 0.5, 0, 0.1)
-        i5k = clip((min(5, v9 - 0.1) - v5k) * 0.5, 0, 0.1)
+        i5k = clip((min(5, v10 - 0.1) - v5k) * 0.5, 0, 0.1)
         ipump = clip((252 - ht) * 0.05, 0, 7.5 / max(ht, 15)) * run
         out.append((t * 1e3, v5k, 0.0, ht, v12, sink))
         # the gate
@@ -85,21 +87,25 @@ def rails(fault, tend):
         x["v5"] += dt * (i5 - v5 / 1.5e3 - (v5 / 1.0 if "s5" in f else 0)) / 1.2e-6
         x["ht"] += dt * (ipump - (13.5e-3 * sink + (0 if cold else 3.5e-3) + 1.3e-3) * clip(ht / 20, 0, 1)
                          - (ht / 100 if "sht" in f else 0)) / 4.8e-6
-        x["v9"] += dt * (clip((12 - v9) * 2, 0, 0.7) * ps - (0 if cold and t < 1e-3 else 4 / max(v9, 4)) * (v9 > 4.5) - i5k) / 11e-6
+        isec = clip((25 - v25) * 1, 0, 0.3) * ps
+        idio = clip((v10 - v25 - 0.7) * 1, 0, 1)
+        x["v25"] += dt * (isec + idio - (0 if cold else 4.3 / max(v25, 4)) * (v25 > 13) - v25 / 550e3) / 10e-6
+        x["v10"] += dt * (clip((10 - v10) * 1, 0, 0.3) * ps - idio - i5k) / 1e-6
         x["v5k"] += dt * (i5k - v5k / 1e3 - (v5k / 1.0 if "s5k" in f else 0)) / 11.4e-6
         for k in x:
             x[k] = max(0.0, x[k])
     return out
 
 
-def pwl(rows, k):
-    """Corner points only: whatever is off the straight line by more than 20 mV."""
-    pts, a = [rows[0]], rows[0]
-    for p, q in zip(rows[1:], rows[2:]):
-        sl = (p[k] - a[k]) / (p[0] - a[0])
-        if abs(a[k] + sl * (q[0] - a[0]) - q[k]) > 0.02:
+def pwl(rows, k, err=0.01):
+    """As few points as keep every sample within err volts of the line."""
+    pts, a, p, lo, hi = [rows[0]], rows[0], rows[0], -1e99, 1e99
+    for q in rows[1:]:
+        dt = q[0] - a[0]
+        if not lo <= (q[k] - a[k]) / dt <= hi:           # p is the last one a line from a reaches
             pts.append(p)
-            a = p
+            a, lo, hi, dt = p, -1e99, 1e99, q[0] - p[0]
+        lo, hi, p = max(lo, (q[k] - err - a[k]) / dt), min(hi, (q[k] + err - a[k]) / dt), q
     pts.append(rows[-1])
     return "PWL(" + "\n+ ".join(f"{(p[0] - rows[0][0]) * 1e-3 + 1e-9 * i * 0:.9g} {p[k]:.4g}" for i, p in enumerate(pts)) + ")"
 

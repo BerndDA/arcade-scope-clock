@@ -24,9 +24,11 @@ Seven stages in series (Cockcroft-Walton): each cap, diode and pair of bleeders 
 - Focus from N3 and N5, 750 and 250 V above K: 510k + 1M trimmer + 510k: 380-630 V.
 
 Cathode side at -1375 V (to -1480 V while the ultor's 4.7 uF charges, ~1 s; with tolerances to ~-1560 V). What crosses to it:
-PS1 (10 kVDC for 1 s, 5 kVAC for 1 min; RECOM gives no continuous DC rating), U6 ISO7710DW and U9 ISO1640DW (2121 V DC
+PS1 Murata MGJ6 (3000 V DC continuous, as functional isolation), U6 ISO7710DW and U9 ISO1640DW (2121 V DC
 continuous). The 74a board's 6N137 and 3 W module aren't rated for this voltage.
-- Heater 6.1 V / 0.6 A = 3.7 W, 4.2 W from PS1's 6 W. Cold it would pull ~27 W: Q23 starts the buck slowly.
+- PS1's three outputs in series, 15 + 5 + 5 V, give V25K, 25 V 0.24 A. Below 10 % load they rise to 17 + 6 + 6 = 29 V: U4
+  is an AP63200 (32 V). V5K comes from the 10 V tap (12 V at most). R20 / R109 start U4 at ~16 V and stop it at ~13 V.
+- Heater 6.1 V / 0.6 A = 3.7 W, ~4.5 W from PS1's 6 W. Cold it would pull ~27 W: Q23 starts the buck slowly.
 
 Fail-dark: the beam is on only while U11 holds ISO_IN low: BLANK high and DEFL_OK, which U13 pulls down when +12 V is below ~9.8 V or HT
 below ~205 V, so while the deflection still works. With tolerances: 9.3-10.8 V (the L78L12 gives 11.5 V at least) and 195-227 V (HT is
@@ -74,7 +76,7 @@ FP_IDC10 = "Connector_IDC:IDC-Header_2x05_P2.54mm_Vertical"
 FP_HDR2 = "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
 FP_JST5 = "Connector_JST:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical"
 FP_VH4 = "Connector_JST:JST_VH_B4P-VH_1x04_P3.96mm_Vertical"     # J3 only: keyed apart from J4
-FP_REC6 = "ScopeClock:Converter_DCDC_RECOM_REC6-R_A"                   # to be drawn with the PCB
+FP_MGJ6 = "ScopeClock:Converter_DCDC_Murata_MGJ6DxxxxxxSC_THT"         # to be drawn with the PCB
 FP_QFN20 = "Package_DFN_QFN:QFN-20-1EP_3x3mm_P0.4mm_EP1.65x1.65mm"
 FP_C1812 = "Capacitor_SMD:C_1812_4532Metric"                  # 100 nF 1 kV for the ladder
 FP_HDR4 = "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"
@@ -251,30 +253,34 @@ for i, net in enumerate(("HT", "K", "G_NEG", "ULTOR")):
     TP(f"TP{(2, 3, 4, 6)[i]}", net, 104 + 4 * i, 55)
 
 # ================================================================ cathode side (at K)
-part("PS1", "ScopeClock:ISO_DCDC_REC6_A", "REC6-1212SRW/R10/A", FP_REC6,
-     58, 68, {"22": "VIN15", "23": "VIN15", "2": "GND", "14": "V12K", "16": "K", "11": None})
+part("PS1", "ScopeClock:ISO_DCDC_MGJ6_SIP", "MGJ6D121510SC", FP_MGJ6,
+     58, 68, {"2": "VIN15", "1": "VIN15", "7": "GND", "8": "GND", "3": "V25K", "6": "V10K", "5": None, "4": "K"})
 C("C21", "10uF 50V", 50, 74, "VIN15", fp=FP_C1206)
-C("C22", "10uF 50V", 66, 74, "V12K", "K", fp=FP_C1206)
-# heater buck, 12 V -> 6.1 V / 0.6 A
-part("U4", "Regulator_Switching:TPS54202DDC", "TPS54202H", FP_TSOT6, 80, 68,
-     {"3": "V12K", "1": "K", "2": "HSW", "6": "HBST", "4": "HFB", "5": "HEN"})
-R("R20", "510k", 72, 66, "V12K", "HEN")
+C("C22", "10uF 50V", 62, 76, "V25K", "K", fp=FP_C1206)
+C("C79", "10uF 50V", 66, 76, "V25K", "K", fp=FP_C1206)     # two: at 25 V each has about half its value
+# heater buck, 25 V -> 6.1 V / 0.6 A
+part("U4", "Regulator_Switching:AP63200WU", "AP63200WU", FP_TSOT6, 80, 68,
+     {"3": "V25K", "4": "K", "5": "HSW", "6": "HBST", "1": "HFB", "2": "HEN"})
+R("R20", "510k", 72, 66, "V25K", "HEN")
+R("R109", "39k", 72, 74, "HEN", "K")                        # on at ~16 V, off at ~13 V
 C("C23", "100nF", 88, 64, "HBST", "HSW")
 L("L2", "15uH", 92, 68, "HSW", "HTR", fp=FP_L15)
 C("C24", "22uF 25V", 96, 72, "HTR", "K", fp=FP_C1206)
-R("R21", "47k", 88, 74, "HTR", "HFB")
-R("R22", "5.1k", 88, 78, "HFB", "K")
-# slow start: C49 pulls Q23's base up to V5K at power-on and lets go with R107 (5 s). Q23's current into the
-# feedback pin holds the output at 0 for ~1 s, then the heater ramps up over ~6 s. D20 resets C49 at switch-off
+C("C82", "22uF 25V", 100, 76, "HTR", "K", fp=FP_C1206)
+R("R21", "100k", 88, 74, "HTR", "HFB")
+C("C83", "220pF", 92, 76, "HTR", "HFB")
+R("R22", "15k", 88, 78, "HFB", "K")
+# slow start: C49 pulls Q23's base up to V5K at power-on and lets go with R107 (10 s). Q23's current into the
+# feedback pin holds the output at 0 for ~2 s, then the heater ramps up over ~11 s. D20 resets C49 at switch-off
 C("C49", "10uF 50V", 58, 106, "V5K", "SS", fp=FP_C1206)
-R("R107", "510k", 64, 106, "SS", "K")
+R("R107", "1M", 64, 106, "SS", "K")
 part("D20", "Device:D", "BAS21", "Diode_SMD:D_SOD-323", 71, 106, {"1": "SS", "2": "K"})
 part("Q23", "Transistor_BJT:MMBT3904", "MMBT3904", FP_SOT23, 79, 106, {"1": "SS", "2": "SS_E", "3": "V5K"})
-R("R108", "22k", 86, 107, "SS_E", "HFB")
+R("R108", "47k", 86, 107, "SS_E", "HFB")
 # +5 V at K for the isolators and the grid driver
 part("U5", "Regulator_Linear:XC6206PxxxMR", "HT7550", FP_SOT23, 108, 68,
-     {"3": "V12K", "1": "K", "2": "V5K"})
-C("C25", "1uF 50V", 102, 72, "V12K", "K")
+     {"3": "V10K", "1": "K", "2": "V5K"})
+C("C25", "1uF 50V", 102, 72, "V10K", "K")
 C("C26", "1uF 50V", 114, 72, "V5K", "K")
 # blanking: opto, PNP switch, push-pull driver for DRV (current source up, clamp, pulse down),
 # emitter followers to the grid
@@ -428,6 +434,9 @@ JLC = {
     ('1k', FP_R0603): ('C21190', '0603WAF1001T5E'),
     ('10k', FP_R0603): ('C25804', '0603WAF1002T5E'),
     ('510k', FP_R0603): ('C23192', '0603WAF5103T5E'),
+    ('1M', FP_R0603): ('C22935', '0603WAF1004T5E'),
+    ('15k', FP_R0603): ('C22809', '0603WAF1502T5E'),
+    ('39k', FP_R0603): ('C23153', '0603WAF3902T5E'),
     ('47k', FP_R0603): ('C25819', '0603WAF4702T5E'),
     ('2.2k', FP_R0603): ('C4190', '0603WAF2201T5E'),
     ('100k', FP_R0603): ('C25803', '0603WAF1003T5E'),
@@ -475,7 +484,7 @@ BY_REF = {
     'L1': ('', 'Würth 7687480121, WE-TI HV, 120 uH 2.7 A 400 V radial (DigiKey 732-7687480121-ND)'),
     'D3': ('C412437', 'US1M'),
     'D10': ('C362293', 'BZD27C120P'),
-    'PS1': ('', 'RECOM REC6-1212SRW/R10/A, 9-18 V -> 12 V 6 W, 10 kVDC isolation (DigiKey 2256358)'),
+    'PS1': ('', 'Murata MGJ6D121510SC, 9-18 V -> 15 + 5 + 5 V 0.24 A, 3 kVDC continuous isolation'),
     'U6': ('C2859830', 'ISO7710DWR'),       # only 88 at LCSC on 2026-12-24
     'U11': ('C473380', 'SN74AHCT1G00DBVR'),
     'U12': ('C5279053', 'HT7550'),
@@ -483,7 +492,7 @@ BY_REF = {
     'D20': ('C12742', 'LBAS21HT1G'),
     'Q23': ('C20526', 'MMBT3904'),
     'C12': ('', 'EGS2GM4R7F12OT, 4.7 uF 400 V radial (LCSC C112470)'),
-    'U4': ('C527684', 'TPS54202HDDCR'),
+    'U4': ('C2071868', 'AP63200WU-7'),
     'L2': ('C6364795', 'ANR4020T150M'),
     'U5': ('C5279053', 'HT7550'),
     'Q3': ('C20069146', 'MMBTA92'),

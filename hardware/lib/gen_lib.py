@@ -50,15 +50,16 @@ SYMBOLS = [
         right=[("6", "+VO", "power_out"), None, ("4", "0V", "power_out")],
     ),
     dict(
-        name="ISO_DCDC_REC6_A",
+        name="ISO_DCDC_MGJ6_SIP",
         ref="PS",
-        footprint="ScopeClock:Converter_DCDC_RECOM_REC6-R_A",
-        datasheet="https://recom-power.com/pdf/Econoline/REC6-RW_R.pdf",
-        description="Isolated 6 W DC-DC module, DIP24 32 x 20.3 mm (RECOM REC6-xxxxSRW/R8 or /R10, \"A\" pinning): "
-                    "8 or 10 kVDC isolation (1 s), 5 kVAC (1 min, R10), 14.2 mm between the pins",
-        width=10,
-        left=[("22", "+VIN", "power_in"), ("23", "+VIN", "passive"), ("2", "-VIN", "power_in")],
-        right=[("14", "+VO", "power_out"), ("11", "NC", "no_connect"), ("16", "-VO", "power_out")],
+        footprint="ScopeClock:Converter_DCDC_Murata_MGJ6DxxxxxxSC_THT",
+        datasheet="https://pim.murata.com/asset/pim4/isolatedGateDrivePower/KDC_MGJ6SCDC_PDF_ISOLATEDGATEDRIVEPOWER",
+        description="Isolated 6 W DC-DC module, SIP (Murata MGJ6DxxxxxxSC): 3000 V DC across the barrier continuously "
+                    "(as functional isolation), 5.7 kVDC (1 min), 8 mm creepage. Three outputs in series, 15 V + 5 V + 5 V, 0.24 A",
+        width=12,
+        left=[("2", "+VIN", "power_in"), None, ("1", "DIS/SYNC", "input"), None, ("7", "-VIN", "power_in"), ("8", "-VIN", "passive")],
+        right=[("3", "15V", "power_out"), ("6", "15V_RTN/5VA", "power_out"), ("5", "5VA_RTN/5VB", "passive"),
+               ("4", "5VB_RTN", "power_out")],
     ),
     dict(
         name="ISO7710DW",

@@ -217,72 +217,84 @@
 		)
 		(embedded_fonts no)
 	)
-	(symbol "ISO_DCDC_REC6_A"
+	(symbol "ISO_DCDC_MGJ6_SIP"
 		(pin_names (offset 1.016))
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(property "Reference" "PS" (at -12.7 6.35 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Value" "ISO_DCDC_REC6_A"
-			(at -12.7 -6.35 0)
+		(property "Reference" "PS" (at -15.24 10.16 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Value" "ISO_DCDC_MGJ6_SIP"
+			(at -15.24 -10.16 0)
 			(effects (font (size 1.27 1.27)) (justify left))
 		)
-		(property "Footprint" "ScopeClock:Converter_DCDC_RECOM_REC6-R_A"
+		(property "Footprint" "ScopeClock:Converter_DCDC_Murata_MGJ6DxxxxxxSC_THT"
 			(at 0 0 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Datasheet" "https://recom-power.com/pdf/Econoline/REC6-RW_R.pdf"
+		(property "Datasheet" "https://pim.murata.com/asset/pim4/isolatedGateDrivePower/KDC_MGJ6SCDC_PDF_ISOLATEDGATEDRIVEPOWER"
 			(at 0 0 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Description" "Isolated 6 W DC-DC module, DIP24 32 x 20.3 mm (RECOM REC6-xxxxSRW/R8 or /R10, \"A\" pinning): 8 or 10 kVDC isolation (1 s), 5 kVAC (1 min, R10), 14.2 mm between the pins"
+		(property "Description" "Isolated 6 W DC-DC module, SIP (Murata MGJ6DxxxxxxSC): 3000 V DC across the barrier continuously (as functional isolation), 5.7 kVDC (1 min), 8 mm creepage. Three outputs in series, 15 V + 5 V + 5 V, 0.24 A"
 			(at 0 0 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(symbol "ISO_DCDC_REC6_A_0_1"
+		(symbol "ISO_DCDC_MGJ6_SIP_0_1"
 			(rectangle
-				(start -12.7 5.08)
-				(end 12.7 -5.08)
+				(start -15.24 8.89)
+				(end 15.24 -8.89)
 				(stroke (width 0.254) (type default))
 				(fill (type background))
 			)
 		)
-		(symbol "ISO_DCDC_REC6_A_1_1"
+		(symbol "ISO_DCDC_MGJ6_SIP_1_1"
 			(pin power_in line
-				(at -15.24 2.54 0)
+				(at -17.78 6.35 0)
 				(length 2.54)
 				(name "+VIN" (effects (font (size 1.27 1.27))))
-				(number "22" (effects (font (size 1.27 1.27))))
-			)
-			(pin passive line
-				(at -15.24 0 0)
-				(length 2.54)
-				(name "+VIN" (effects (font (size 1.27 1.27))))
-				(number "23" (effects (font (size 1.27 1.27))))
-			)
-			(pin power_in line
-				(at -15.24 -2.54 0)
-				(length 2.54)
-				(name "-VIN" (effects (font (size 1.27 1.27))))
 				(number "2" (effects (font (size 1.27 1.27))))
 			)
-			(pin power_out line
-				(at 15.24 2.54 180)
+			(pin input line
+				(at -17.78 1.27 0)
 				(length 2.54)
-				(name "+VO" (effects (font (size 1.27 1.27))))
-				(number "14" (effects (font (size 1.27 1.27))))
+				(name "DIS/SYNC" (effects (font (size 1.27 1.27))))
+				(number "1" (effects (font (size 1.27 1.27))))
 			)
-			(pin no_connect line
-				(at 15.24 0 180)
+			(pin power_in line
+				(at -17.78 -3.81 0)
 				(length 2.54)
-				(name "NC" (effects (font (size 1.27 1.27))))
-				(number "11" (effects (font (size 1.27 1.27))))
+				(name "-VIN" (effects (font (size 1.27 1.27))))
+				(number "7" (effects (font (size 1.27 1.27))))
+			)
+			(pin passive line
+				(at -17.78 -6.35 0)
+				(length 2.54)
+				(name "-VIN" (effects (font (size 1.27 1.27))))
+				(number "8" (effects (font (size 1.27 1.27))))
 			)
 			(pin power_out line
-				(at 15.24 -2.54 180)
+				(at 17.78 6.35 180)
 				(length 2.54)
-				(name "-VO" (effects (font (size 1.27 1.27))))
-				(number "16" (effects (font (size 1.27 1.27))))
+				(name "15V" (effects (font (size 1.27 1.27))))
+				(number "3" (effects (font (size 1.27 1.27))))
+			)
+			(pin power_out line
+				(at 17.78 3.81 180)
+				(length 2.54)
+				(name "15V_RTN/5VA" (effects (font (size 1.27 1.27))))
+				(number "6" (effects (font (size 1.27 1.27))))
+			)
+			(pin passive line
+				(at 17.78 1.27 180)
+				(length 2.54)
+				(name "5VA_RTN/5VB" (effects (font (size 1.27 1.27))))
+				(number "5" (effects (font (size 1.27 1.27))))
+			)
+			(pin power_out line
+				(at 17.78 -1.27 180)
+				(length 2.54)
+				(name "5VB_RTN" (effects (font (size 1.27 1.27))))
+				(number "4" (effects (font (size 1.27 1.27))))
 			)
 		)
 		(embedded_fonts no)
