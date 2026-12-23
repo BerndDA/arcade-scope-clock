@@ -1,0 +1,290 @@
+/* A file from the server into RAM, see fetch.h. The callbacks run in lwIP's context (the CYW43 driver's background);
+ * the main loop touches the state only between cyw43_arch_lwip_begin and _end. */
+#include "fetch.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+#include "app.h"
+#include "digi_play.h"
+#include "hardware/watchdog.h"
+#include "lwip/dns.h"
+#include "lwip/tcp.h"
+#include "mode.h"
+#include "pico/cyw43_arch.h"
+#include "pico/stdlib.h"
+#include "sidtest.h"
+#include "sound.h"
+#include "store.h"
+#include "timesync.h"
+
+#define QUIET_MS 5000
+
+static volatile enum fetch_state state = FETCH_IDLE;
+static char host[64], path[96], error[48];
+static u16_t port;
+static struct tcp_pcb *pcb;
+static uintptr_t turn;          /* which fetch: an old one's DNS answer may still come */
+static uint8_t *dest;
+static uint32_t room, got, size;
+static volatile uint32_t heard_at;
+static char hline[128];         /* a header line; a longer one is cut */
+static uint32_t hlen;
+static int code;                /* the status; 0: its line is still to come */
+static bool in_body, has_size;
+
+static uint32_t ms_now(void) { return to_ms_since_boot(get_absolute_time()); }
+
+/* True: it had to be aborted, and a callback of this connection must return ERR_ABRT */
+static bool drop(void)
+{
+	struct tcp_pcb *p = pcb;
+
+	pcb = NULL;
+	if (!p) return false;
+	tcp_arg(p, NULL);
+	tcp_recv(p, NULL);
+	tcp_err(p, NULL);
+	if (tcp_close(p) == ERR_OK) return false;
+	tcp_abort(p);
+	return true;
+}
+
+static bool fail(const char *why)
+{
+	snprintf(error, sizeof error, "%s", why);
+	state = FETCH_FAILED;
+	return drop();
+}
+
+/* A number of digits only, at most 32 bits */
+static bool number(const char *s, uint32_t *v)
+{
+	uint64_t n = 0;
+
+	if (*s < '0' || *s > '9') return false;
+	for (; *s >= '0' && *s <= '9'; s++)
+		if ((n = n * 10 + (uint64_t)(*s - '0')) > UINT32_MAX) return false;
+	while (*s == ' ') s++;
+	*v = (uint32_t)n;
+	return !*s;
+}
+
+/* One header line. NULL: fine; else why it failed */
+static const char *header_line(void)
+{
+	static char what[40];
+
+	hline[hlen] = 0;
+	if (!code) {   /* "HTTP/1.0 200 OK" */
+		const char *sp = strchr(hline, ' ');
+		code = sp && !strncmp(hline, "HTTP/", 5) ? atoi(sp + 1) : 0;
+		if (code == 200) return NULL;
+		if (code) snprintf(what, sizeof what, "the server answered %d", code);
+		return code ? what : "that isn't a web server";
+	}
+	if (!hlen) {
+		if (!has_size) return "the server doesn't say the length";
+		in_body = true;
+	} else if (!strncasecmp(hline, "content-length:", 15)) {
+		const char *v = hline + 15;
+		while (*v == ' ') v++;
+		if (!number(v, &size)) return "an odd length";
+		if (size > room) {
+			snprintf(what, sizeof what, "%lu bytes, too large", (unsigned long)size);
+			return what;
+		}
+		has_size = true;
+	} else if (!strncasecmp(hline, "transfer-encoding:", 18)) {
+		return "sent in chunks";
+	}
+	return NULL;
+}
+
+static err_t on_recv(void *arg, struct tcp_pcb *p, struct pbuf *b, err_t err)
+{
+	const char *why = NULL;
+
+	(void)arg;
+	(void)err;
+	if (!b) return fail("the server hung up") ? ERR_ABRT : ERR_OK;
+	heard_at = ms_now();
+	for (struct pbuf *q = b; q && !why; q = q->next) {
+		const uint8_t *d = q->payload;
+		uint32_t n = q->len, k = 0;
+		while (!in_body && k < n && !why) {
+			const char c = (char)d[k++];
+			if (c == '\n') {
+				why = header_line();
+				hlen = 0;
+			} else if (c != '\r' && hlen < sizeof hline - 1) {
+				hline[hlen++] = c;
+			}
+		}
+		if (why || !in_body) continue;
+		n -= k;
+		if (n > size - got) n = size - got;
+		memcpy(dest + got, d + k, n);
+		got += n;
+	}
+	tcp_recved(p, b->tot_len);
+	pbuf_free(b);
+	if (why) return fail(why) ? ERR_ABRT : ERR_OK;
+	if (in_body && got == size) {
+		state = FETCH_DONE;
+		return drop() ? ERR_ABRT : ERR_OK;
+	}
+	return ERR_OK;
+}
+
+static void on_err(void *arg, err_t err)
+{
+	char why[40];
+
+	(void)arg;
+	pcb = NULL;   /* lwIP has freed it */
+	snprintf(why, sizeof why, "no connection (%d)", err);
+	fail(why);
+}
+
+static err_t on_connected(void *arg, struct tcp_pcb *p, err_t err)
+{
+	char req[sizeof path + sizeof host + 80];
+
+	(void)arg;
+	(void)err;   /* always ERR_OK: a failure goes to on_err */
+	heard_at = ms_now();
+	const int n = snprintf(req, sizeof req, "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: ScopeClock/1.0\r\nConnection: close\r\n\r\n", path, host);
+	if (tcp_write(p, req, (u16_t)n, TCP_WRITE_FLAG_COPY) != ERR_OK) return fail("no memory to ask") ? ERR_ABRT : ERR_OK;
+	tcp_output(p);
+	return ERR_OK;
+}
+
+static void connect_to(const ip_addr_t *addr)
+{
+	pcb = tcp_new_ip_type(IPADDR_TYPE_V4);
+	if (!pcb) {
+		fail("no memory for a connection");
+		return;
+	}
+	tcp_recv(pcb, on_recv);
+	tcp_err(pcb, on_err);
+	if (tcp_connect(pcb, addr, port, on_connected) != ERR_OK) fail("could not connect");
+}
+
+static void on_dns(const char *name, const ip_addr_t *addr, void *arg)
+{
+	(void)name;
+	if ((uintptr_t)arg != turn || state != FETCH_BUSY) return;
+	if (addr) connect_to(addr);
+	else fail("no such server");
+}
+
+static bool parse(const char *u)
+{
+	if (strncmp(u, "http://", 7)) return false;
+	u += 7;
+	const size_t hl = strcspn(u, ":/");
+	const char *p = u + hl;
+	uint32_t n = 80;
+	if (!hl || hl >= sizeof host) return false;
+	memcpy(host, u, hl);
+	host[hl] = 0;
+	if (*p == ':') {
+		char digits[6];
+		const size_t dl = strcspn(++p, "/");
+		if (dl >= sizeof digits) return false;
+		memcpy(digits, p, dl);
+		digits[dl] = 0;
+		if (!number(digits, &n) || !n || n > 65535) return false;
+		p += dl;
+	}
+	port = (u16_t)n;
+	if (strlen(p) >= sizeof path || strchr(p, ' ')) return false;
+	strcpy(path, *p ? p : "/");
+	return true;
+}
+
+void fetch_start(const char *url, uint8_t *to, uint32_t max)
+{
+	ip_addr_t addr;
+
+	cyw43_arch_lwip_begin();
+	drop();
+	turn++;
+	dest = to;
+	room = max;
+	got = size = hlen = 0;
+	code = 0;
+	in_body = has_size = false;
+	heard_at = ms_now();
+	state = FETCH_BUSY;
+	if (!parse(url)) {
+		fail("not an address like http://server:8766/file");
+	} else {
+		const err_t e = dns_gethostbyname(host, &addr, on_dns, (void *)turn);
+		if (e == ERR_OK) connect_to(&addr);
+		else if (e != ERR_INPROGRESS) fail("can't look up the server");
+	}
+	cyw43_arch_lwip_end();
+}
+
+enum fetch_state fetch_poll(void)
+{
+	cyw43_arch_lwip_begin();
+	if (state == FETCH_BUSY && ms_now() - heard_at > QUIET_MS) fail("the server doesn't answer");
+	const enum fetch_state s = state;
+	cyw43_arch_lwip_end();
+	return s;
+}
+
+void fetch_stop(void)
+{
+	cyw43_arch_lwip_begin();
+	drop();
+	turn++;
+	state = FETCH_IDLE;
+	cyw43_arch_lwip_end();
+}
+
+uint32_t fetch_got(void) { return got; }
+uint32_t fetch_size(void) { return size; }
+const char *fetch_error(void) { return error; }
+
+/* As files_upload(): no scene that needs the shared RAM */
+void fetch_command(const char *url)
+{
+	if (strcmp(timesync_state(), "CONNECTED")) {
+		printf("fetch: no Wi-Fi (%s; @wifi)\n", timesync_state());
+		return;
+	}
+	const enum scene was = app_scene();
+	size_t max;
+
+	app_set_scene(SCENE_DIGITAL, true);
+	sidtest_stop();
+	digi_stop();
+	sound_pause();
+	uint8_t *to = mode_ram_rest(0, &max);
+	const uint32_t t = time_us_32();
+	uint32_t first = 0;
+	enum fetch_state s;
+	fetch_start(url, to, (uint32_t)max);
+	while ((s = fetch_poll()) == FETCH_BUSY) {
+		if (!first && fetch_got()) first = time_us_32() - t;
+		watchdog_update();
+		sleep_us(100);
+	}
+	const uint32_t us = time_us_32() - t;
+	if (s == FETCH_DONE)
+		printf("fetch: %lu bytes in %lu ms (the first after %lu), %lu KB/s, crc32 %08lx, room for %lu\n", (unsigned long)fetch_size(),
+		       (unsigned long)(us / 1000), (unsigned long)((first ? first : us) / 1000), (unsigned long)((uint64_t)fetch_size() * 1000000u / 1024u / (us ? us : 1)),
+		       (unsigned long)store_crc(0, to, fetch_size()), (unsigned long)max);
+	else
+		printf("fetch: %s\n", fetch_error());
+	fetch_stop();
+	sound_resume();
+	app_set_scene(was == SCENE_VIDEO || was == SCENE_TRAILER ? SCENE_DIGITAL : was, true);
+}

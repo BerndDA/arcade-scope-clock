@@ -77,6 +77,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | [cards.c](src/system/cards.c), [cards.h](src/system/cards.h) | The pad's cards: each scene's, the menu's, `@cal`'s, `@letters'`, `@strokes'`, `@tilt`'s and `@spiral`'s |
 | [console.c](src/system/console.c), [console.h](src/system/console.h) | The serial console's line after `@` (`@wifi`, `@tz`, `@cal`, `@radio`, ...) and the help |
 | [files.c](src/system/files.c), [files.h](src/system/files.h) | The files in the flash ([../common/store](../common/store/README.md)): where they lie, and the upload from the Mac |
+| [fetch.c](src/system/fetch.c), [fetch.h](src/system/fetch.h) | A file from a server in the home network into RAM, over HTTP; `@fetch` ([below](#files-from-a-server)) |
 | [settings.c](src/system/settings.c), [settings.h](src/system/settings.h) | The settings in the flash: the Wi-Fi network, the time zone, the scene and the rest |
 | [timesync.c](src/system/timesync.c), [timesync.h](src/system/timesync.h) | Wi-Fi, NTP and the clock |
 | [pad.c](src/system/pad.c), [pad.h](src/system/pad.h) | The gamepad: search, pairing, HID over GATT (BTstack), the cards for its screen |
@@ -118,6 +119,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `picotool loa
 | **Elsewhere** | |
 | [third_party/minimp3](third_party/minimp3/README.md) | The MP3 decoder (public domain), one change: its scratch is static |
 | [tools/store.py](tools/store.py) | Lists, sends and removes the files in the flash over USB (`make ls`, `put`, `rm`, `tunes`, `giana`, ...) |
+| [tools/serve.py](tools/serve.py) | The tunes and comics with an index, over HTTP (`make serve`); its test: [test/serve_test.py](test/serve_test.py) |
 | [tools/mode_ram.py](tools/mode_ram.py) | How much of the shared RAM each mode takes, after every build |
 | [tools/pack_comics.js](tools/pack_comics.js), [tools/comics.txt](tools/comics.txt) | Converts and packs the comics in the list (`make comics`) |
 | [test/stream_test.c](test/stream_test.c), [test/vfill_test.c](test/vfill_test.c) | Host tests (`make check`) |
@@ -237,6 +239,21 @@ make rm NAME="gameboy/TETRIS"       # as make ls shows it; NAME="tunes/*" for al
 Meanwhile the clock shows the digital face, flickering: the beam is dark for about 50 ms for each 4 KB, as nothing may read the flash while it is written. Then it goes back to its scene. If the USB cable comes out or the power goes, the files from before are still there; the one on its way isn't.
 
 `make flash` leaves the files alone. Until 2026-12-23 each kind had its own place, written by picotool: the store doesn't read those, so after the first `make flash` with it, load everything once again (`make tunes giana bubble vectrex comics`, and `make gameboy`).
+
+## Files from a server
+
+The start of [the plan](../../docs/network-files-plan.md): the clock can fetch a file into RAM, no scene uses it yet.
+
+```sh
+make serve                          # tunes/ and the comics (build/comics.bin) from this Mac; Ctrl+C stops
+make serve FILES="a.sid folder"     # others
+python3 tools/serve.py --write --out DIR   # only the folder, for any web server (a NAS)
+```
+
+- **The folder** (`build/www` in the repo's root, not in git): for each kind an index, `tunes.txt`: `SCOPE1 <files>`, then a line for each file with its bytes, crc32 and name. The file is at `tunes/<crc32>`, so a changed file has another address. A comic is a pack of its own.
+- **On the clock:** `@fetch http://192.168.178.141:8766/tunes.txt` on the console fetches a file into the modes' shared RAM and prints the time and the crc32. The scene waits meanwhile and starts again after. The server has to say the length; after 5 s without an answer it gives up.
+- **Measured** (2026-12-24, a tune of 56 KB from the Mac, 20 times): 0.1 to 0.9 s, half of them under 0.25 s, all without an error.
+- **No login:** whoever is in the home network can read what is served.
 
 ## The modes' shared RAM
 

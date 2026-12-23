@@ -8,6 +8,7 @@
 #                 (build-sidkick/scope_clock.uf2; make flash-sidkick loads it). TUBE= as for build
 #   make ls       the files on the clock (tunes, ROMs, games, comics), over USB while it runs, as all these:
 #   make put FILE=game.gb   one more; make rm NAME="gameboy/TETRIS" takes it away
+#   make serve    tunes/ and the comics from this Mac over HTTP, for the clock (tools/serve.py; FILES="a.sid dir" for others)
 #   make tunes    the .sid files in tunes/ to the flash, for SID TUNES (replaces the ones there)
 #   make random-tunes  N random tunes from HVSC into tunes/random/, then make tunes (N=20, FROM=MUSICIANS)
 #   make top-tunes     the 100 classics in tools/top_tunes.txt into tunes/top/, then make tunes
@@ -49,6 +50,7 @@ check: build-host/stream_test build-host/vfill_test build-host/snes_test build-h
 	build-host/stream_test
 	build-host/vfill_test
 	build-host/snes_test build-host/snes.alb
+	python3 test/serve_test.py
 
 # SNES TUNES with sid_bus.c, simulated hardware and a SIDKick's model, on a song of our own; your own songs:
 # build-host/snes_test ALBUM (tools/spc_album.py ALBUM *.spc)
@@ -132,6 +134,10 @@ NAME ?=
 rm:
 	@[ -n "$(NAME)" ] || { echo 'make rm NAME="gameboy/TETRIS", as make ls shows it; NAME="tunes/*" for all of a kind'; exit 1; }
 	$(STORE) rm "$(NAME)"
+
+FILES ?=
+serve:
+	python3 tools/serve.py $(FILES)
 
 tunes:
 	@[ -d tunes ] || { echo '.sid files in tunes/ first'; exit 1; }
@@ -262,4 +268,4 @@ build-host/preview: test/preview.c test/svg.h src/scenes/menu.c src/scenes/menu.
 clean:
 	rm -rf build-host build build-sidkick
 
-.PHONY: ls put rm ard zdf play check build flash sidkick flash-sidkick size comics giana giana-state bubble bubble-state frogger frogger-state boulder boulder-state thrust thrust-state vectrex gameboy clip tunes random-tunes top-tunes monitor viewer preview clean
+.PHONY: ls put rm serve ard zdf play check build flash sidkick flash-sidkick size comics giana giana-state bubble bubble-state frogger frogger-state boulder boulder-state thrust thrust-state vectrex gameboy clip tunes random-tunes top-tunes monitor viewer preview clean

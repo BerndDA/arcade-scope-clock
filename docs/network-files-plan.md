@@ -1,6 +1,6 @@
 # Plan: files and firmwares from a server
 
-Status 2026-12-24: discussed with the owner, nothing built or tested. Written in a cloud session without the Mac, the clock or the builds: numbers marked "guess" have to be measured.
+Status 2026-12-24: step 1 begun: the server and the fetch into RAM work ([controller README](../firmware/controller/README.md#files-from-a-server)), no scene uses them yet. Numbers marked "guess" have to be measured.
 
 ## Goal
 
@@ -18,16 +18,16 @@ Status 2026-12-24: discussed with the owner, nothing built or tested. Written in
 
 ## What goes where
 
-A mode has 116 KB of shared RAM, and 106 KB more are free ([controller README](../firmware/controller/README.md#the-modes-shared-ram)): 222 KB for a mode with its file. Check with `make build`.
+A mode has 116 KB of shared RAM, and about 103 KB more are free ([controller README](../firmware/controller/README.md#the-modes-shared-ram)): 219 KB for a mode with its file. Check with `make build`.
 
 | File | Mode uses | Left | Place |
 | --- | --- | --- | --- |
 | Comics, 1 to 4 KB each (sent one by one, not as today's pack) | little | plenty | RAM |
 | SID tunes, up to about 64 KB | the C64 emulator | enough | RAM, the next one ahead |
-| C64 games: a state with 64 KB; FROGGER 83 KB with the ROMs | up to 114 KB | 108 KB | RAM, the state straight into the emulator |
-| Vectrex, usually up to 32 KB | 83 KB | 139 KB | RAM |
-| SNES songs, about 66 KB as one `.spc` (an album is too large) | 116 KB | 106 KB | RAM |
-| Game Boy up to 128 KB | 75 KB | 147 KB | RAM |
+| C64 games: a state with 64 KB; FROGGER 83 KB with the ROMs | up to 114 KB | 105 KB | RAM, the state straight into the emulator |
+| Vectrex, usually up to 32 KB | 83 KB | 136 KB | RAM |
+| SNES songs, about 66 KB as one `.spc` (an album is too large) | 116 KB | 103 KB | RAM |
+| Game Boy up to 128 KB | 75 KB | 144 KB | RAM |
 | Game Boy 256 KB to 1 MB | 75 KB | too little | one slot in the flash, written only when another one is chosen |
 | Doom, about 4 MB | | | flash, at each switch |
 
@@ -46,7 +46,7 @@ Each is useful by itself.
 
 | Firmware | Place |
 | --- | --- |
-| Clock | program 0.95 MB from 0; files 0x150000 to 0x3FC000 (`src/system/files.h`) |
+| Clock | program 1.09 MB from 0; files 0x150000 to 0x3FC000 (`src/system/files.h`) |
 | Kart | program 0.6 MB from 0; ROM at 0x100000, tracks at 0x190000 (0.3 MB); best times 0x3F8000 to 0x3FC000, inside the clock's file area |
 | Doom | program from 0; WAD from 0xDA000, may reach to 0x3FC000 |
 | All | settings (with the Wi-Fi password) and the pad's pairing from 0x3FC000 on: every firmware leaves them alone, and so must the loader |
@@ -57,12 +57,12 @@ Each is useful by itself.
 - The Kart image has the ROM in it: only on the home server, never in the repo.
 - HTTP without a login: anyone in the home network can read the files or pose as the server.
 
-## To measure first, on the Mac
+## Measured (2026-12-24)
 
-- `make ls` in `firmware/controller`: how much the files take now.
-- `make build` there: the RAM really free per mode.
-- `make wad` in `firmware/doom`, then `ls -l build/scope_doom.bin ../../build/doom/wad/flash.bin`: Doom's room for the loader. Loader: 60 to 100 KB (guess), without the blob. The songs (201 KB) could be thinned.
-- The speed of an HTTP fetch into RAM with the pad connected.
+- **Files on the clock:** 112, 748 KB of the 2.67 MB free.
+- **Clock program:** 1.09 MB, 229 KB below the files.
+- **Doom's room for the loader:** 52 KB below the WAD and 19 KB above it, not in one piece. A loader of 60 to 100 KB (guess, without the blob) doesn't fit: thin the songs (201 KB), or TFTP.
+- **HTTP into RAM:** 56 KB in 0.1 to 0.9 s, median 222 KB/s, the scene waiting. Still to measure: with the pad surely connected and played.
 
 ## Open
 
