@@ -4263,7 +4263,7 @@
 		(dnp no)
 		(uuid "36fc1471-7fd3-5455-af4a-6876f2c3302f")
 		(property "Reference" "F1" (at 60.96 22.8 90) (effects (font (size 1.27 1.27))))
-		(property "Value" "1.1A 33V" (at 60.96 28.6 90) (effects (font (size 1.27 1.27))))
+		(property "Value" "1.5A 24V" (at 60.96 28.6 90) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Fuse:Fuse_1812_4532Metric"
 			(at 66.04 24.13 90)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
@@ -4273,8 +4273,8 @@
 			(at 60.96 25.4 90)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C21000" (at 60.96 25.4 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "SMD1812P110TF/33" (at 60.96 25.4 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C142805" (at 60.96 25.4 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "1812L150/24MR" (at 60.96 25.4 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "9d23c9ba-bb25-54be-a5e4-7bbf16fd7a8f"))
 		(pin "2" (uuid "0b46247d-28e9-5e4a-9bf8-a1ae9c4e17f6"))
 		(instances

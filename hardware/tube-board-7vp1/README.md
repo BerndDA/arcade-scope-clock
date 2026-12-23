@@ -29,6 +29,7 @@ From [RCA's data sheet](https://frank.pocnet.net/sheets/049/7/7VP1.pdf) (1952), 
 | --- | --- | --- |
 | High voltage | A ladder of seven 252 V stages, its foot on the ultor (+126 V) instead of GND. Stage 6 is the cathode, about −1375 V, stage 7 feeds the grid rail. The a2 supply is gone | Counted from GND, no stage lands on −1375 V; from the ultor, six give 1500 V. Every capacitor and diode sees only 252 V |
 | Boost | R6–R8 3 × 1.8 Ω (limit 1.7 A) | More load: 4.5 W in place of 3.7 W |
+| Input fuse F1 | 1.5 A (Littelfuse 1812L150/24) instead of 1.1 A | The board takes about 0.85 A at 15 V (estimated). A 1.1 A fuse of that series holds 0.83 A at 50 °C and 0.73 A at 60 °C, this one 1.08 and 0.95 A. It trips at 3 A |
 | Ultor | A divider with RV3, 76–176 V | Astigmatism. The beam current returns through the ladder, so the divider carries almost none of it, and the accelerating voltage stays the same when RV3 turns |
 | Deflection | Gains 80 (X) and 64 (Y); followers on 0.95 mA current sinks (Q24–Q27) instead of 480k | Three times the swing. With a resistor, a plate that is already low falls too slowly |
 | Plate loads | Two strings of four 24.9 kΩ (1206) per plate, 49.8 kΩ, instead of 2 × 100 kΩ | A plate held low puts up to ~236 V and 1.1 W on its load. That is 59 V and 0.14 W per resistor, of 200 V and 0.25 W; the two 100 kΩ would each see all of the voltage and ~0.55 W |

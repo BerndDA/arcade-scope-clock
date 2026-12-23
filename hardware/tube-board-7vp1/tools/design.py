@@ -111,7 +111,7 @@ part("J1", "Connector:USB_C_Receptacle_USB2.0_16P", "USB-C (15 V PD)", FP_USBC, 
 })
 R("R1", "5.1k", 22, 44, "CC1", "GND")
 R("R2", "5.1k", 26, 44, "CC2", "GND")
-part("F1", "Device:Polyfuse", "1.1A 33V", FP_FUSE, 24, 10, {"1": "VBUS", "2": "VPD"}, rot=90)
+part("F1", "Device:Polyfuse", "1.5A 24V", FP_FUSE, 24, 10, {"1": "VBUS", "2": "VPD"}, rot=90)   # ~0.85 A flows; holds 1.08 A at 50 C, 0.95 A at 60 C
 part("D1", "Device:D_Zener", "SMF15A", FP_SOD123F, 30, 16, {"1": "VPD", "2": "GND"})
 # power switch: a jumper, or two wires to one pole of the case's switch
 part("J5", "Connector_Generic:Conn_01x02", "Power switch", FP_HDR2, 42, 10, {"1": "VPD", "2": "VIN15"})
@@ -474,7 +474,7 @@ JLC = {
 }
 BY_REF = {
     'J1': ('C165948', 'TYPE-C-31-M-12'),
-    'F1': ('C21000', 'SMD1812P110TF/33'),
+    'F1': ('C142805', '1812L150/24MR'),
     'D1': ('C707471', 'SMF15A'),
     'U1': ('C3975094', 'CH224D'),
     'D2': ('C2286', 'KT-0603R'),     # red: JLC's basic 0603 LED (the green C2986011 is extended)

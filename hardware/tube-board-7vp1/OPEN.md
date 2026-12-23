@@ -5,9 +5,8 @@ Kept here for now instead of as GitHub issues.
 ## 7VP1 board
 
 - [ ] **Heater supply PS1: stock.** Murata's current data sheet lists the MGJ6D121510SC, but on 2026-12-24 no confirmed stock was found. By the data sheet's terminal table the MGJ6D122005SC and MGJ6D121505SC have the same outputs on the same pins: ask Murata whether they are interchangeable here (RS has dropped the first; DigiKey had none of the second). The DIP versions (…DC) have other pins.
-- [ ] **Fuse F1.** The board takes about 0.85 A at 15 V (estimated), F1 holds 1.1 A at room temperature and less when warm. Check its derating curve, or measure.
 - [ ] **Grid rail lost** (R19, R78 or the ladder's seventh stage open). The gate doesn't notice: the dark level drifts up over tens of ms, and the beam can't be blanked any more. It is still deflected, so no burn while a picture runs, but the circle generator's spot killer would have no effect either. Decide whether to watch the rail too.
-- [ ] **At the first power-on, before the tube is connected:** HT, +12 V and DEFL_OK on a scope at switch-off, and with the boost stopped (U3 pin 1 to GND): DEFL_OK has to fall at about 205 V. V25K without the heater: at most 29 V.
+- [ ] **At the first power-on, before the tube is connected:** HT, +12 V and DEFL_OK on a scope at switch-off, and with the boost stopped (U3 pin 1 to GND): DEFL_OK has to fall at about 205 V. V25K without the heater: at most 29 V. The current from the 15 V input: ~0.85 A is an estimate, and F1 is chosen by it.
 - [ ] **PCB.**
   - Clearances and slots for up to 1.65 kV to ground (1.75 kV while starting), and between the ladder and the plates.
   - A footprint for PS1 (`Converter_DCDC_Murata_MGJ6DxxxxxxSC_THT`; drawing in its data sheet, with an area that must stay free of copper on every layer).
