@@ -398,14 +398,16 @@ int smk_karts(struct smk_kart k[SMK_KARTS], const uint8_t *ram, const int16_t in
 	int hero = 0;
 	float best = 0.0f;
 	for (int i = 0; i < 8; i++) {
-		const uint8_t *p = ram + 0x1000 + 0x100 * i;   /* + 18 x, 1C y, 20 the height (1E its fraction), 2A the way it faces, 12 who */
+		const uint8_t *p = ram + 0x1000 + 0x100 * i;   /* + 18 x, 1C y, 20 the height (17, 1B, 1F their fractions), 2A the way it faces, 12 who */
 #define W(o) (float)(int16_t)(p[o] | p[(o) + 1] << 8)
-		k[i] = (struct smk_kart){W(0x18), W(0x1C), W(0x20) + (float)p[0x1F] / 256.0f, W(0x2A) * (6.2831853f / 65536.0f), p[0x12] >> 1 & 7, false};
+		k[i] = (struct smk_kart){W(0x18) + (float)p[0x17] / 256.0f, W(0x1C) + (float)p[0x1B] / 256.0f, W(0x20) + (float)p[0x1F] / 256.0f, W(0x2A) * (6.2831853f / 65536.0f), p[0x12] >> 1 & 7, false};
 #undef W
 		const float dx = 4.0f * k[i].x - (float)in[0], dy = 4.0f * k[i].y - (float)in[1], q = dx * dx + dy * dy;
 		if (!i || q < best) { best = q; hero = i; }
 	}
 	k[hero].hero = true;
+	/* The camera follows the player in whole quarters of a pixel: from exactly there the kart stands still in the picture */
+	if (best < 2.0f) { k[hero].x = 0.25f * (float)in[0]; k[hero].y = 0.25f * (float)in[1]; }
 	/* The track's objects: four of 128 bytes, laid out as the karts, the game puts the next ones in as the player
 	 * comes round. 04: what it is, the address of its code */
 	int n = 8;
@@ -420,7 +422,7 @@ int smk_karts(struct smk_kart k[SMK_KARTS], const uint8_t *ram, const int16_t in
 		if (W(0x04) != 0xF243 || !W(0x12)) continue;
 		const int pic = W(0x7C);
 		const uint8_t what = pic == 0x8000 ? 3 : pic == 0x8280 || pic == 0x8500 ? (W(0x14) & 0x600 ? 5 : 4) : pic == 0x8780 ? 0 : SMK_ITEMS;
-		k[n++] = (struct smk_kart){(float)W(0x18), (float)W(0x1C), (float)(int16_t)W(0x20) + (float)p[0x1F] / 256.0f, 0.0f, (uint8_t)(SMK_THROWN + what), false};
+		k[n++] = (struct smk_kart){(float)W(0x18) + (float)p[0x17] / 256.0f, (float)W(0x1C) + (float)p[0x1B] / 256.0f, (float)(int16_t)W(0x20) + (float)p[0x1F] / 256.0f, 0.0f, (uint8_t)(SMK_THROWN + what), false};
 #undef W
 	}
 	return n;
