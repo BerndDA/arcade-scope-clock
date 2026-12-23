@@ -7,6 +7,7 @@
 #   make flash-measure, make measure   the processors alone: times over USB, the checksums compared with the Mac's
 #   make flash PROFILE=1   with src/profile.c: where a picture's time goes
 #   make viewer    the picture live over USB, in Chrome (../controller's viewer page); Ctrl+C stops it
+#   make viewer-check   what that page gets: whole packets, the SID's writes the Mac's
 #   make restore   the clock as it was, from the backup
 ROOT = $(abspath ../..)
 SNES = ../common/snes
@@ -59,6 +60,9 @@ flash-measure: build
 	$(PICO) picotool load build/kart_measure.uf2 -u -v -x -f
 viewer:
 	$(MAKE) -C ../controller viewer
+viewer-check: $(H)/sound
+	$(H)/sound $(H)/kart.sfc $(H)/ipl.bin 1200 1 $(H)/on
+	python3 tools/viewer.py 15 $(H)/on.sid
 measure: $(H)/run $(H)/ipl.bin
 	python3 tools/measure.py $(H)/run $(H)/kart.sfc $(H)/ipl.bin
 restore:
@@ -66,4 +70,4 @@ restore:
 	$(PICO) picotool load $(BACKUP) -t bin -o 0x10000000 -u -v -F && picotool reboot
 
 
-.PHONY: build check viewer flash-measure backup flash measure restore
+.PHONY: build check viewer viewer-check flash-measure backup flash measure restore

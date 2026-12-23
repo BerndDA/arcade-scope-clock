@@ -32,3 +32,6 @@ int smk_menu(const uint8_t *ram, const struct smk_ppu *p, const uint16_t *vram, 
 /* What is written over a race: call it before smk_draw, which leaves room for it, then smk_over_end appends it */
 void smk_over(const uint8_t *ram, const struct smk_ppu *p, const uint16_t *vram, unsigned t, bool wide);
 int smk_over_end(struct smk_shape *out, int n, int max);
+/* The scene between two screens by itself: the hero drives by, SMK_PASS frames from edge to edge */
+#define SMK_PASS 110
+int smk_between(const uint8_t *ram, unsigned t, bool wide, struct smk_shape *out, int max);

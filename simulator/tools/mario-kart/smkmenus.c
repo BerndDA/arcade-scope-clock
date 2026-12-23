@@ -590,7 +590,7 @@ static void winners(const uint8_t *ram, unsigned t)
 /* ---- Between two screens: the hero is on the way */
 static void between(const uint8_t *ram, unsigned t)
 {
-	smk_kart_at(3.4f * frac((float)t / 110.0f) - 1.7f, -0.12f, 0.016f, RIGHT, ram[0x1012] >> 1 & 7, SMK_HERO);
+	smk_kart_at(3.4f * frac((float)t / (float)SMK_PASS) - 1.7f, -0.12f, 0.016f, RIGHT, ram[0x1012] >> 1 & 7, SMK_HERO);
 	smk_line(-1.3f, -0.13f, 1.3f, -0.13f, SMK_BACK);
 	for (int i = 0; i < 4; i++) {
 		const float x = 2.6f * frac((float)i * 0.25f - (float)t * 0.02f) - 1.3f;
@@ -618,6 +618,13 @@ int smk_menu(const uint8_t *ram, const struct smk_ppu *p, const uint16_t *vram, 
 	case 0x18: winners(ram, t); break;
 	default: between(ram, t);
 	}
+	return fit(out, smk_end(), wide);
+}
+
+int smk_between(const uint8_t *ram, unsigned t, bool wide, struct smk_shape *out, int max)
+{
+	smk_begin(out, max, 1.3f, 1.04f);
+	between(ram, t);
 	return fit(out, smk_end(), wide);
 }
 

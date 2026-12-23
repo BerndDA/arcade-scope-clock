@@ -58,7 +58,7 @@ static uint16_t buttons(void)
 /* To the SID's bus, which sends each write at its time. The sound begins LEAD after its frame: the game may take
    that long to work it out, and the picture isn't there earlier, either */
 #define LEAD 20000
-static void to_sid(uint32_t us, uint8_t reg, uint8_t val) { sid_bus_queue(us, reg, val); }
+static void to_sid(uint32_t us, uint8_t reg, uint8_t val) { sid_bus_queue(us, reg, val); usbview_sid(us, reg, val); }
 
 static void power_on(void)
 {
@@ -116,7 +116,7 @@ static void stats(void)
 	struct sid_bus_stats bus;
 	sid_bus_get_stats(&bus, true);
 	printf("sound: writes %u, late at most %u us, dropped %u, queued at most %u\n", (unsigned)bus.writes, (unsigned)bus.late_max, (unsigned)bus.dropped, (unsigned)bus.queued_max);
-	printf("viewer: frames sent %u, skipped %u, hurried %u\n", (unsigned)sent, (unsigned)skipped, (unsigned)cut);
+	printf("viewer: frames sent %u, skipped %u, hurried %u, SID writes lost %u\n", (unsigned)sent, (unsigned)skipped, (unsigned)cut, (unsigned)usbview_sid_lost());
 	memset(work, 0, sizeof work);
 	left_out = 0;
 }
@@ -156,6 +156,7 @@ static void play(void)
 		console();
 		pad_poll();
 		uint16_t pad = buttons();
+		if (scene_waits()) pad = 0;
 		if (pressed) { pressed--; pad |= press; }
 		if (run || track >= 0) pad = keys((int)frame + 1);
 		const uint32_t a = time_us_32();
@@ -223,6 +224,7 @@ int main(void)
 	picture_text("MARIO KART", "LOADING");
 	sid_bus_speaker(!settings.speaker_off);
 	sid_bus_init();                         /* the SIDKick starts anew, half a second */
+	usbview_sid_chip(settings.sid_auto || settings.sid8580);
 	sid_bus_model(settings.sid_auto || settings.sid8580);   /* AUTO: smksid.c is written for the 8580 */
 	if (cyw43_arch_init()) printf("no radio\n");
 	else { pad_init(); card(); }

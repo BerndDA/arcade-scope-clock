@@ -11,3 +11,10 @@ void usbview_frame(const struct scope_dl *dl, bool wide);   /* a list just publi
 void usbview_reuse(const struct scope_dl *dl);  /* a list about to be drawn anew: no longer sent */
 void usbview_idle(uint32_t us);                 /* sends for so long; 0: a packet begun is finished (before a printf) */
 void usbview_stats(uint32_t *sent, uint32_t *skipped, uint32_t *cut);
+
+#ifdef USBVIEW_SID                              /* how many writes may wait; not in Doom, which has no RAM left */
+/* The SID's writes, too: each with the time it is due, reg above 24 ignored; the page's SID runs at 1 MHz */
+void usbview_sid(uint32_t due_us, uint8_t reg, uint8_t val);
+void usbview_sid_chip(bool is8580);
+uint32_t usbview_sid_lost(void);                /* since the last call */
+#endif

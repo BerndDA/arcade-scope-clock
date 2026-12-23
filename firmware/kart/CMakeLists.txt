@@ -38,7 +38,7 @@ pico_generate_pio_header(scope_kart ${CLOCK}/output/beam.pio)
 pico_btstack_make_gatt_header(scope_kart PRIVATE ${CLOCK}/system/clock_gatt.gatt)
 target_include_directories(scope_kart PRIVATE src ${CMAKE_CURRENT_BINARY_DIR} ${SNES} ${SNES}/test ${TOOL} ${GAME}/dsp1 ${DOOM} ${CLOCK}/output ${CLOCK}/system ${CLOCK}/sound ${COMMON}/scope)
 target_compile_definitions(scope_kart PRIVATE W65_HOT SPC_HOT STACK_KB=8 SMK_LINES=300 SMK_VERTS=1800 SMK_TEXT_LIST=picture_list
-    PICO_USE_STACK_GUARDS=0 USBD_PRODUCT="Arcade Scope Kart" SCOPE_DL_MAX=1100 VIDEO_CHUNK=4 PIC_SHAPES=1 QSIZE=256 SID_KICK SID_KICK_SOCKET CFG_TUD_CDC_TX_BUFSIZE=1024)
+    PICO_USE_STACK_GUARDS=0 USBD_PRODUCT="Arcade Scope Kart" SCOPE_DL_MAX=1100 VIDEO_CHUNK=4 PIC_SHAPES=1 QSIZE=256 USBVIEW_SID=256 SID_KICK SID_KICK_SOCKET CFG_TUD_CDC_TX_BUFSIZE=1024)
 if(PROFILE)
     target_compile_definitions(scope_kart PRIVATE KART_PROFILE)
 endif()

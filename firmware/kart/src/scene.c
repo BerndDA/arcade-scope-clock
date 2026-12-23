@@ -12,6 +12,7 @@ static uint8_t screen;
 static unsigned t;
 static bool camera, race;
 static uint32_t cameras;
+static unsigned way;            /* the scene of the loading, for so many frames; 0: another one */
 
 static void read_ppu(const struct console *c)
 {
@@ -33,9 +34,15 @@ void scene_frame(struct console *c)
 	t++;
 	camera |= moved;
 	race = smk_is_race(c->ram) && camera;   /* (its mode 7 comes by HDMA, which our console leaves out) */
+	/* Loading often takes only a few frames: the kart drives on to the edge, over the next scene, whose music plays */
+	const bool lit = !(c->ppu[0x00] & 0x80) && c->ppu[0x00] & 15;
+	const bool loads = !race && screen != 0x16 && !(lit && (screen == 4 || screen == 6 || screen == 8 || screen == 0x0A || screen == 0x18));
+	if (loads || way % SMK_PASS) way++;
+	else way = 0;
 	if (screen == 4) { read_ppu(c); smk_learn(c->ram, (const uint16_t *)(const void *)c->vram, &ppu); }
 }
 bool scene_race(void) { return race; }
+bool scene_waits(void) { return way > 0; }
 
 /* The track of now, in the RAM: a picture reads its points several times, and the flash is slow */
 static const struct smk_track *track(const struct console *c)
@@ -57,6 +64,7 @@ int scene_draw(struct console *c, bool wide, struct smk_shape *out, int max)
 	const struct smk_track *const now = track(c);
 
 	read_ppu(c);
+	if (way) return smk_between(ram, way, wide, out, max);
 	if (!race || !now) return smk_menu(ram, &ppu, vram, now, t, wide, out, max);
 	const struct smk_dsp *d = smk_dsp();
 	const struct smk_camera *cam = &d->camera[(d->cameras - 1) % SMK_CAMERAS];   /* the lower half's */

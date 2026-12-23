@@ -7,7 +7,7 @@ make backup    # the clock's whole flash (firmware, settings, pairing, files) to
 make flash     # the game instead; refuses without the backup
 make restore   # the clock as it was
 make check     # on the Mac: every scene and all twenty tracks drawn from our console, stills in build/kart/stills (WIDE=1: for a scope); its sound's notes beside LakeSnes'
-make viewer    # the picture live on the Mac, over USB, in Chrome: the clock's viewer page
+make viewer    # the picture and the SID live on the Mac, over USB, in Chrome: the clock's viewer page
 ```
 
 Needs `make get` and the ROM as in [simulator/tools/mario-kart](../../simulator/tools/mario-kart/README.md), and the Pico SDK ([../controller/env.sh](../controller/env.sh)). The game is the owner's (`build/snes`) and never in the repo; neither are the traced tracks, the built firmware, which has the game in it, and **the backup, which holds the Wi-Fi password**. An existing backup is never written over: after changing settings or files on the clock, move the old one away and make a new one. The game uses the clock's settings (calibration, tube or scope, the SID's chip, AUTO: an 8580, the speaker) and the pad's pairing, above 0x3FC000 in the flash, and changes no settings.
@@ -34,7 +34,7 @@ Needs `make get` and the ROM as in [simulator/tools/mario-kart](../../simulator/
 | [src/profile.c](src/profile.c), [tools/profile.py](tools/profile.py) | Where a picture's time goes: `make flash PROFILE=1` |
 | [src/measure.c](src/measure.c), [tools/measure.py](tools/measure.py) | The processors alone, the first measurement: `make flash-measure`, `make measure` |
 
-The beam, the pad, the SID's bus and the settings are the clock's own files, from [../controller/src](../controller/src), the picture over USB is Doom's.
+The beam, the pad, the SID's bus and the settings are the clock's own files, from [../controller/src](../controller/src), the picture over USB is Doom's ([usbview.c](../doom/src/usbview.c)), here with the SID's writes besides, for the page's SID.
 
 The console, by `PRODUCT="Arcade Scope Kart" python3 ../doom/tools/say.py SECONDS TEXT ...`: `s` statistics, `tA` to `tT` straight to a track's race (about 9 s), `n` switched off and on, `kB` a button (B Y s select S start u d l r A X L R), `T` and `W` the picture for the tube or a scope until the next start, `p` the picture as text (`| node ../doom/tools/shot.js out.png`), `m` the tests' run (3,000 frames, not waiting, with checksums). After a crash it starts again by itself, and `s` says where it was. The tracks, as the game numbers them:
 
@@ -66,4 +66,6 @@ The game takes longer than alone (4.4 ms), because its ROM is read from the flas
 
 **Sound:** the game's sound program runs in our console and writes to a sound chip, of which there is only what the SID needs: how loud each of the eight voices is ([../common/snes/sdsp.c](../common/snes/sdsp.c)). 200 times a second `smksid.c` makes writes for the SID's three voices of it, about 460 a second; the SID's bus sends each at its time, 20 ms after the frame's begin, when the picture is there, too. It takes about 0.2 ms a frame. On the clock no write was more than 32 us late in a race. Against the Mac's version, from LakeSnes: of the title's notes, bass and melody, 97 % are the same, of the first race's 94 % (`make check`); the third voice takes turns between several notes, and which one it has when depends on the start.
 
-**Memory:** 493 of 512 KB of the RAM: the console 276, the processors' code 42 (the instructions the game uses often, the others are in the flash), the beam's lists 53, the picture's shapes and the track 51, the rest is radio, USB, the SDK and 16 KB of buffers. The flash: 0.6 MB program, 0.5 the game, 0.3 the tracks.
+**Loading** takes only 14 to 20 frames between two menus. So that the kart driving by is seen, it always drives on to the edge (110 frames), over the next scene, whose music plays already; the pad's buttons count again when it is through.
+
+**Memory:** 495 of 512 KB of the RAM: the console 276, the processors' code 42 (the instructions the game uses often, the others are in the flash), the beam's lists 53, the picture's shapes and the track 51, the rest is radio, USB, the SDK and 16 KB of buffers. The flash: 0.6 MB program, 0.5 the game, 0.3 the tracks.
