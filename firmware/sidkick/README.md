@@ -2,7 +2,7 @@
 
 The SIDKick pico in the SID board's socket (an RP2350 with 2 MB of flash, the DAC version) keeps its own firmware, the SID, and gets a second one: the sound chip of the SNES, for Super Mario Kart ([../kart](../kart)). The clock switches between them over the SID's bus. State and what is open: [#19](https://github.com/BerndDA/arcade-scope-clock/issues/19).
 
-**On the chip so far** (2026-12-24): the tryout firmware reads all writes of the clock's `@sidtest`, each once and in order, and the sound chip calculates the same as on the Mac: a second of its hardest sound in 0.85 s at 150 MHz; the DAC plays a tone. The second firmware is written, tested on the Mac, and runs from the RAM: in races on the clock none of 670,000 writes lost, core 1 busy 40 to 49 %, the sound never late. Loader and second firmware are in its flash, and the game switches it over. **Not yet tried:** back to the SID by the clock's own firmware, and `make unflash` on the chip.
+**On the chip so far** (2026-12-24): the tryout firmware reads all writes of the clock's `@sidtest`, each once and in order, and the sound chip calculates the same as on the Mac: a second of its hardest sound in 0.85 s at 150 MHz; the DAC plays a tone. The second firmware is written, tested on the Mac, and runs from the RAM: in races on the clock none of 670,000 writes lost, core 1 busy 40 to 49 %, the sound never late. Loader and second firmware are in its flash, the game switches it over, and the clock's own firmware back to the SID, whose tunes and radio sound as before. **Not yet tried:** `make unflash` on the chip.
 
 | Where in the flash | What |
 | --- | --- |
