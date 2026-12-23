@@ -5,7 +5,7 @@ Super Mario Kart played on the clock's own Pico 2 W: both of the SNES' processor
 ```
 make backup    # the clock's whole flash (firmware, settings, pairing, files) to build/kart/clock.bin, checked
 make flash     # the game instead; refuses without the backup
-make restore   # the clock as it was
+make restore   # the clock as it was; the best times to build/kart/times.bin, from where the next make flash puts them back
 make check     # on the Mac: every scene and all twenty tracks drawn from our console, stills in build/kart/stills (WIDE=1: for a scope); its sound's notes beside LakeSnes'
 make viewer    # the picture and the SID live on the Mac, over USB, in Chrome: the clock's viewer page
 ```
@@ -31,6 +31,7 @@ Needs `make get` and the ROM as in [simulator/tools/mario-kart](../../simulator/
 | [tools/tracks.c](tools/tracks.c) | The twenty tracks traced on the Mac beforehand |
 | [tools/stills.js](tools/stills.js), [tools/alltracks.js](tools/alltracks.js), [test/scene.c](test/scene.c) | The scenes on the Mac |
 | [tools/sound.js](tools/sound.js), [test/sound.c](test/sound.c) | The sound on the Mac beside LakeSnes'; `WAV=1 node tools/sound.js`: to be heard, in `build/kart/sound` |
+| [src/saves.c](src/saves.c), [tools/times.py](tools/times.py), [test/saves.c](test/saves.c) | The best times in the flash; read on the Mac; tested there with power cuts at random |
 | [src/profile.c](src/profile.c), [tools/profile.py](tools/profile.py) | Where a picture's time goes: `make flash PROFILE=1` |
 | [src/measure.c](src/measure.c), [tools/measure.py](tools/measure.py) | The processors alone, the first measurement: `make flash-measure`, `make measure` |
 
@@ -45,7 +46,7 @@ The console, by `PRODUCT="Arcade Scope Kart" python3 ../doom/tools/say.py SECOND
 | Star | N Koopa Beach 1, K Choco Island 2, M Vanilla Lake 1, J Bowser Castle 3, O Mario Circuit 4 |
 | Special | L Donut Plains 3, G Koopa Beach 2, I Ghost Valley 3, E Vanilla Lake 2, F Rainbow Road |
 
-Not there: what the game saves (its best times are lost when it is switched off); the battle and the second player's half.
+Not there: the battle and the second player's half.
 
 GPL-3.0, for the DSP-1 (bsnes) in it.
 
@@ -67,5 +68,7 @@ The game takes longer than alone (4.4 ms), because its ROM is read from the flas
 **Sound:** the game's sound program runs in our console and writes to a sound chip, of which there is only what the SID needs: how loud each of the eight voices is ([../common/snes/sdsp.c](../common/snes/sdsp.c)). 200 times a second `smksid.c` makes writes for the SID's three voices of it, about 460 a second; the SID's bus sends each at its time, 20 ms after the frame's begin, when the picture is there, too. It takes about 0.2 ms a frame. On the clock no write was more than 32 us late in a race. Against the Mac's version, from LakeSnes: of the title's notes, bass and melody, all are the same, of the first race's 98 % (`make check`); the third voice takes turns between several notes, and which one it has when depends on the start.
 
 **Loading** takes only 14 to 20 frames between two menus. So that the kart driving by is seen, it always drives on to the edge (110 frames), over the next scene, whose music plays already; the pad's buttons count again when it is through.
+
+**Best times** and won cups: what the cartridge keeps with its battery, 2 KB, is written to the flash a second after the game changed it, and is there again when it is switched on. It lies in four sectors in turn from 0x3F8000 on, below the clock's settings; the old ones are erased at the start, so a save stops the beam and the sound for only 4.5 ms (measured; from the fourth save since the start on, for an erasing besides, about 50 ms). A power cut while writing leaves the save before. `make flash` leaves them alone. The tests' run (`m`) neither reads nor writes them.
 
 **Memory:** 495 of 512 KB of the RAM: the console 276, the processors' code 42 (the instructions the game uses often, the others are in the flash), the beam's lists 53, the picture's shapes and the track 51, the rest is radio, USB, the SDK and 16 KB of buffers. The flash: 0.6 MB program, 0.5 the game, 0.3 the tracks.

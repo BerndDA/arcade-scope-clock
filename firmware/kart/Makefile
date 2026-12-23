@@ -3,18 +3,22 @@
 #   make check     on the Mac: the scenes' strokes drawn from our console, stills in build/kart/stills; its sound's notes beside LakeSnes'
 #   make backup    the clock's whole flash to build/kart/clock.bin in the repo's root, as in ../doom. Not in git: it
 #                  has the Wi-Fi password. An existing one is kept: move it away for a new one
-#   make flash     the game instead of the clock's firmware and files (needs the backup)
+#   make flash     the game instead of the clock's firmware and files (needs the backup); the best times stay
 #   make flash-measure, make measure   the processors alone: times over USB, the checksums compared with the Mac's
 #   make flash PROFILE=1   with src/profile.c: where a picture's time goes
 #   make viewer    the picture live over USB, in Chrome (../controller's viewer page); Ctrl+C stops it
 #   make viewer-check   what that page gets: whole packets, the SID's writes the Mac's
-#   make restore   the clock as it was, from the backup
+#   make restore   the clock as it was, from the backup; the best times to build/kart/times.bin
 ROOT = $(abspath ../..)
 SNES = ../common/snes
 TOOL = $(ROOT)/simulator/tools/mario-kart
 GAME = $(ROOT)/build/snes
 ROM = $(GAME)/Super Mario Kart (USA).sfc
 BACKUP = $(ROOT)/build/kart/clock.bin
+# The best times (src/saves.c): `restore` keeps them here, `flash` puts them back if the clock has none
+TIMES = $(ROOT)/build/kart/times.bin
+TIMES_AT = 0x103F8000
+times = @$(PICO) picotool save -r $(TIMES_AT) 0x103FC000 $(TIMES).$(1) -t bin -F > /dev/null
 H = build-host
 PROFILE = 0
 PICO = . ../controller/env.sh &&
@@ -40,7 +44,12 @@ $(H)/scene: test/scene.c src/scene.c $(CONSOLE) $(TOOL)/smkmenus.c $(H)/dsp1.o $
 	$(HOST) test/scene.c src/scene.c $(CONSOLE) $(TOOL)/smkmenus.c ../common/scope/dlist.c $(H)/dsp1.o -lc++ -lm -o $@
 $(H)/sound: test/sound.c src/sound.c $(CONSOLE) $(SNES)/sdsp.c $(TOOL)/smksid.c $(H)/dsp1.o $(wildcard $(SNES)/*.h $(TOOL)/*.h src/*.h)
 	$(HOST) test/sound.c src/sound.c $(CONSOLE) $(SNES)/sdsp.c $(TOOL)/smksid.c $(H)/dsp1.o -lc++ -lm -o $@
-check: $(H)/scene $(H)/sound $(H)/tracks.bin
+$(H)/saves: test/saves.c src/saves.c src/saves.h $(wildcard test/fake/*/*.h)
+	@mkdir -p $(H)
+	cc -std=gnu11 -O1 -g -Wall -Wextra -fsanitize=address,undefined -I test/fake test/saves.c -o $@
+check: $(H)/scene $(H)/sound $(H)/tracks.bin $(H)/saves
+	$(H)/saves $(H)/times.bin
+	python3 tools/times.py $(H)/times.bin $(H)/times.sram && cmp $(H)/times.sram $(H)/times.bin.sram
 	node tools/sound.js
 	node tools/stills.js
 	node tools/alltracks.js
@@ -54,6 +63,9 @@ backup:
 	picotool verify $(BACKUP).new -t bin -o 0x10000000 -f && mv $(BACKUP).new $(BACKUP); fi
 flash: build
 	@[ -f $(BACKUP) ] || { echo "make backup first: this writes over the clock's firmware and files"; exit 1; }
+	$(call times,now)
+	@if ! python3 tools/times.py $(TIMES).now && [ -f $(TIMES) ]; then $(PICO) picotool load $(TIMES) -t bin -o $(TIMES_AT) -v -F; fi
+	@rm -f $(TIMES).now
 	$(PICO) picotool load build/scope_kart.uf2 -u -v -x -f
 flash-measure: build
 	@[ -f $(BACKUP) ] || { echo "make backup first: this writes over the clock's firmware and files"; exit 1; }
@@ -67,6 +79,8 @@ measure: $(H)/run $(H)/ipl.bin
 	python3 tools/measure.py $(H)/run $(H)/kart.sfc $(H)/ipl.bin
 restore:
 	@[ -f $(BACKUP) ] || { echo "no $(BACKUP)"; exit 1; }
+	$(call times,now)
+	@if python3 tools/times.py $(TIMES).now; then mv $(TIMES).now $(TIMES); else rm -f $(TIMES).now; fi
 	$(PICO) picotool load $(BACKUP) -t bin -o 0x10000000 -u -v -F && picotool reboot
 
 

@@ -21,6 +21,7 @@
 #include "game.h"
 #include "picture.h"
 #include "profile.h"
+#include "saves.h"
 #include "scene.h"
 #include "sound.h"
 #include "sum.h"
@@ -66,6 +67,7 @@ static void power_on(void)
 	memset(ram, 0, sizeof ram); memset(vram, 0, sizeof vram); memset(aram, 0, sizeof aram);
 	con.rom = kart_rom; con.ram = ram; con.vram = vram; con.aram = aram;
 	con_reset(&con, kart_ipl);
+	if (!run) saves_load(con.sram);         /* the tests' run begins with none, as on the Mac */
 	sound_start(&con, to_sid);
 	frame = 0;
 }
@@ -117,6 +119,7 @@ static void stats(void)
 	sid_bus_get_stats(&bus, true);
 	printf("sound: writes %u, late at most %u us, dropped %u, queued at most %u\n", (unsigned)bus.writes, (unsigned)bus.late_max, (unsigned)bus.dropped, (unsigned)bus.queued_max);
 	printf("viewer: frames sent %u, skipped %u, hurried %u, SID writes lost %u\n", (unsigned)sent, (unsigned)skipped, (unsigned)cut, (unsigned)usbview_sid_lost());
+	saves_stats();
 	memset(work, 0, sizeof work);
 	left_out = 0;
 }
@@ -166,6 +169,7 @@ static void play(void)
 		frame++;
 		if (track >= 0 && frame >= 1240 && ram[0x36] != 2) { ram[0x124] = (uint8_t)track; ram[0x126] = kart_rom[TRACK_KINDS + track]; }
 		if (frame == THERE) track = -1;
+		if (!run) saves_frame(con.sram);
 		scene_frame(&con);
 		const uint32_t b = time_us_32();
 		const bool late = (int32_t)(b - next) >= (int32_t)tick || (track >= 0 && frame % 4);     /* the picture left out, to catch up */
@@ -184,7 +188,7 @@ static void play(void)
 			usbview_idle(0);
 			printf("%u %08x\n", (unsigned)frame, (unsigned)sum(&con));
 			if (frame % 1000 == 0) stats();
-			if (frame == 3000) { run = false; printf("end\n"); }
+			if (frame == 3000) { printf("end\n"); run = false; power_on(); }
 		}
 		if (run || track >= 0) { next = time_us_32(); continue; }     /* these don't wait */
 		next += tick;
@@ -229,6 +233,7 @@ int main(void)
 	if (cyw43_arch_init()) printf("no radio\n");
 	else { pad_init(); card(); }
 	printf("kart: %u MHz, settings %s\n", (unsigned)(clock_get_hz(clk_sys) / 1000000), stored ? "from the flash" : "default");
+	saves_begin();
 	power_on();
 	for (size_t i = 0; i < sizeof stack / sizeof stack[0]; i++) stack[i] = UNUSED;
 	__asm volatile("msr msplim, %1\n msr msp, %0\n bx %2" : : "r"(stack + sizeof stack / sizeof stack[0]), "r"(stack), "r"(play));
