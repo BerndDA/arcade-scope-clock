@@ -334,6 +334,7 @@ int main(int argc, char **argv)
 	unsigned held = 0;    /* on the keyboard */
 	bool race = false, quiet = false;   /* the clock has the sound */
 	for (bool run = true; run;) {
+		const bool behind = (double)SDL_GetPerformanceCounter() - next > 0.25 * tick;
 		SDL_Event e;
 		while (SDL_PollEvent(&e)) {
 			pad_event(&e);
@@ -364,8 +365,9 @@ int main(int argc, char **argv)
 
 		SDL_UpdateTexture(tex, NULL, pix, 512 * 4);
 		/* The window waits for the Mac's display, 60.0 a second, a little slower than the game: left out when that has
-		   put us behind, or everything would reach the clock later and later */
-		if ((double)SDL_GetPerformanceCounter() - next < 0.4 * tick) {
+		   made this frame start late, or everything would reach the clock later and later. (Not by the time now: the
+		   frame's own work takes up to 7 ms, when macOS runs us slowly) */
+		if (!behind) {
 			SDL_RenderClear(ren);
 			SDL_RenderCopy(ren, tex, &(SDL_Rect){0, 16, 512, 448}, NULL);
 			SDL_RenderPresent(ren);
