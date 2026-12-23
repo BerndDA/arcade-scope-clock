@@ -12,7 +12,7 @@
 
 #define MAGIC   0x53434C4Bu   /* "SCLK" */
 #define VERSION 12
-/* The sector below BTstack's two (its pairing keys), which sit below the
+/* The sector below BTstack's two (unused: pad.c stores no pairing), which sit below the
  * last sector: that one stays free for erratum RP2350-E10 (a UF2 copied onto
  * the drive may write there). */
 #define OFFSET     (PICO_FLASH_BANK_STORAGE_OFFSET - FLASH_SECTOR_SIZE)

@@ -266,10 +266,10 @@ void beam_resume(void)
 }
 
 /*
- * flash_safe_execute() (the settings, BTstack's pairing keys) with the
+ * flash_safe_execute() (the settings) with the
  * output paused: the SDK's default would stop core 1 without warning, and
  * its DMA blocks would run dry. Core 0's interrupts go off first, so a
- * second writer (BTstack runs in an interrupt) can't cut in.
+ * second writer (from an interrupt) can't cut in.
  */
 static uint32_t safe_irq;
 

@@ -3,10 +3,12 @@
  *
  * Search: an active scan for the name "Scope Clock Pad" (it may only be in
  * the scan response), so no other HID device nearby gets picked. Then
- * connect, pair ("Just Works", bonding: the pad has no display), find the
- * HID service and take its input reports. The pad's address goes into
- * BTstack's flash storage (TLV), so the next start connects to it directly;
- * a lost connection is retried, after 10 s without luck it searches again.
+ * connect, pair ("Just Works": the pad has no display), find the HID service
+ * and take its input reports. Nothing about the pad is stored: every start
+ * searches, every connection pairs anew, without bonding. A flash write would
+ * darken the beam, and "Just Works" proves nothing about the pad anyway. Its
+ * address stays in RAM: a lost connection is retried, after 10 s without luck
+ * it searches again.
  * Connection timing: 7.5 to 15 ms, latency 0, 4 s timeout (BTstack's own
  * 10-30 ms with latency 4 made the pad ask for 30-45 ms, meant for macOS).
  *
@@ -43,30 +45,24 @@
 
 #include "btstack.h"
 #include "btstack_tlv.h"
+#include "ble/le_device_db_tlv.h"
 #include "ble/gatt-service/hids_host.h"
 #include "clock_gatt.h"
 #include "pico/cyw43_arch.h"
 #include "scope.h"
 
 static const char PAD_NAME[] = "Scope Clock Pad";
-#define TLV_TAG_PAD (((uint32_t)'P' << 24) | ((uint32_t)'A' << 16) | ((uint32_t)'D' << 8) | 'S')
 
 static enum { W4_WORKING, SCANNING, W4_CONNECTED, W4_ENCRYPTED, W4_HID, READY, W4_RETRY, ASLEEP } state = W4_WORKING;
 
-typedef struct {
-	bd_addr_t addr;
-	bd_addr_type_t addr_type;
-} pad_addr_t;
-
-static pad_addr_t pad_addr, stored;
-static bool have_addr, stored_ok;
+static bd_addr_t pad_addr;   /* the pad found last */
+static bd_addr_type_t pad_addr_type;
+static bool have_addr;
 static hci_con_handle_t con = HCI_CON_HANDLE_INVALID;
 static uint16_t hids_cid;
 static uint8_t descriptor_storage[300];
 static btstack_timer_source_t timer;
 static btstack_packet_callback_registration_t hci_cb, sm_cb;
-static const btstack_tlv_t *tlv;
-static void *tlv_ctx;
 static int connect_tries;
 static bool ready, asleep;   /* BTstack is up; pad_sleep() */
 
@@ -153,12 +149,12 @@ static void set_timer(uint32_t ms)
 	btstack_run_loop_add_timer(&timer);
 }
 
-static void connect_stored(void)
+static void connect_pad(void)
 {
 	state = W4_CONNECTED;
 	connect_tries++;
 	set_timer(10000);
-	gap_connect(pad_addr.addr, pad_addr.addr_type);
+	gap_connect(pad_addr, pad_addr_type);
 }
 
 /* No connection within 10 s, or the pause after a disconnect */
@@ -167,22 +163,11 @@ static void retry_timeout(btstack_timer_source_t *ts)
 	(void)ts;
 	if (state == W4_CONNECTED) {
 		gap_connect_cancel();
-		note("not found at %s", bd_addr_to_str(pad_addr.addr));
+		note("not found at %s", bd_addr_to_str(pad_addr));
 		start_scan();
 	} else if (state == W4_RETRY) {
-		if (have_addr && connect_tries < 2) connect_stored();
+		if (have_addr && connect_tries < 2) connect_pad();
 		else start_scan();
-	}
-}
-
-static void start(void)
-{
-	connect_tries = 0;
-	if (have_addr) {
-		note("connecting to %s", bd_addr_to_str(pad_addr.addr));
-		connect_stored();
-	} else {
-		start_scan();
 	}
 }
 
@@ -308,13 +293,6 @@ static void hid_event(uint8_t packet_type, uint16_t channel, uint8_t *packet, ui
 			gap_disconnect(con);
 			break;
 		}
-		/* Stored only when new: every flash write pauses the beam */
-		if (tlv && (!stored_ok || memcmp(&stored, &pad_addr, sizeof pad_addr))) {
-			tlv->store_tag(tlv_ctx, TLV_TAG_PAD, (const uint8_t *)&pad_addr, sizeof pad_addr);
-			stored = pad_addr;
-			stored_ok = true;
-		}
-		have_addr = true;
 		connect_tries = 0;
 		state = READY;
 		struct pad_state s = {true, false, false, false, false, 0};
@@ -344,17 +322,18 @@ static void hci_event(uint8_t packet_type, uint16_t channel, uint8_t *packet, ui
 		if (btstack_event_state_get_state(packet) == HCI_STATE_WORKING && state == W4_WORKING) {
 			ready = true;
 			if (asleep) state = ASLEEP;
-			else start();
+			else start_scan();
 		}
 		break;
 	case GAP_EVENT_ADVERTISING_REPORT:
 		if (state != SCANNING || !adv_has_name(packet)) break;
 		gap_stop_scan();
-		gap_event_advertising_report_get_address(packet, pad_addr.addr);
-		pad_addr.addr_type = (bd_addr_type_t)gap_event_advertising_report_get_address_type(packet);
-		note("found %s", bd_addr_to_str(pad_addr.addr));
+		gap_event_advertising_report_get_address(packet, pad_addr);
+		pad_addr_type = (bd_addr_type_t)gap_event_advertising_report_get_address_type(packet);
+		have_addr = true;
+		note("found %s", bd_addr_to_str(pad_addr));
 		connect_tries = 0;
-		connect_stored();
+		connect_pad();
 		break;
 	case HCI_EVENT_LE_META:
 		if (hci_event_le_meta_get_subevent_code(packet) != HCI_SUBEVENT_LE_CONNECTION_UPDATE_COMPLETE) break;
@@ -384,7 +363,7 @@ static void hci_event(uint8_t packet_type, uint16_t channel, uint8_t *packet, ui
 		     gap_subevent_le_connection_complete_get_conn_interval(packet) * 125 % 100,
 		     gap_subevent_le_connection_complete_get_conn_latency(packet));
 		state = W4_ENCRYPTED;
-		sm_request_pairing(con);   /* the bond's keys if it has one, else pairing */
+		sm_request_pairing(con);
 		break;
 	case HCI_EVENT_DISCONNECTION_COMPLETE: {
 		uint8_t reason = hci_event_disconnection_complete_get_reason(packet);
@@ -429,15 +408,6 @@ static void sm_event(uint8_t packet_type, uint16_t channel, uint8_t *packet, uin
 			gap_disconnect(con);
 		}
 		break;
-	case SM_EVENT_REENCRYPTION_COMPLETE:
-		if (sm_event_reencryption_complete_get_status(packet) == ERROR_CODE_SUCCESS) go = true;
-		else {
-			/* The pad lost its bond (reflashed?): forget ours and pair anew */
-			note("old pairing refused, pairing anew");
-			gap_delete_bonding(pad_addr.addr_type, pad_addr.addr);
-			sm_request_pairing(con);
-		}
-		break;
 	default:
 		break;
 	}
@@ -447,13 +417,43 @@ static void sm_event(uint8_t packet_type, uint16_t channel, uint8_t *packet, uin
 	}
 }
 
+/* BTstack's storage, instead of the SDK's in the flash: empty, and what
+ * BTstack stores (its own keys, made at every start) goes nowhere. */
+static int no_tag(void *ctx, uint32_t tag, uint8_t *buffer, uint32_t size)
+{
+	(void)ctx;
+	(void)tag;
+	(void)buffer;
+	(void)size;
+	return 0;
+}
+
+static int no_store(void *ctx, uint32_t tag, const uint8_t *data, uint32_t size)
+{
+	(void)ctx;
+	(void)tag;
+	(void)data;
+	(void)size;
+	return 0;
+}
+
+static void no_delete(void *ctx, uint32_t tag)
+{
+	(void)ctx;
+	(void)tag;
+}
+
+static const btstack_tlv_t no_storage = {no_tag, no_store, no_delete};
+
 void pad_init(void)
 {
 	cyw43_thread_enter();
+	btstack_tlv_set_instance(&no_storage, NULL);
+	le_device_db_tlv_configure(&no_storage, NULL);   /* reads it again: no old pairings */
 	l2cap_init();
 	sm_init();
 	sm_set_io_capabilities(IO_CAPABILITY_NO_INPUT_NO_OUTPUT);
-	sm_set_authentication_requirements(SM_AUTHREQ_SECURE_CONNECTION | SM_AUTHREQ_BONDING);
+	sm_set_authentication_requirements(SM_AUTHREQ_SECURE_CONNECTION);   /* no bonding */
 	sm_set_secure_connections_only_mode(false);   /* BTstack's default; the pad pairs legacy */
 	/* 7.5-15 ms, latency 0, 4 s supervision timeout; scan values as BTstack's */
 	gap_set_connection_parameters(0x0060, 0x0030, 6, 12, 0, 400, 0, 0);
@@ -465,12 +465,6 @@ void pad_init(void)
 	sm_cb.callback = sm_event;
 	sm_add_event_handler(&sm_cb);
 
-	btstack_tlv_get_instance(&tlv, &tlv_ctx);
-	memset(&pad_addr, 0, sizeof pad_addr);   /* padding too: it is compared and stored */
-	if (tlv && tlv->get_tag(tlv_ctx, TLV_TAG_PAD, (uint8_t *)&pad_addr, sizeof pad_addr) == (int)sizeof pad_addr) {
-		have_addr = stored_ok = true;
-		stored = pad_addr;
-	}
 	hci_power_control(HCI_POWER_ON);
 	cyw43_thread_exit();
 }
@@ -508,19 +502,6 @@ void pad_sleep(bool on)
 			set_timer(500);
 		}
 	}
-	cyw43_thread_exit();
-}
-
-void pad_forget(void)
-{
-	cyw43_thread_enter();
-	if (con != HCI_CON_HANDLE_INVALID) gap_disconnect(con);
-	if (have_addr) gap_delete_bonding(pad_addr.addr_type, pad_addr.addr);
-	if (tlv) tlv->delete_tag(tlv_ctx, TLV_TAG_PAD);
-	have_addr = stored_ok = false;
-	state = SCANNING;   /* the disconnect event then leaves it alone */
-	btstack_run_loop_remove_timer(&timer);
-	start_scan();
 	cyw43_thread_exit();
 }
 

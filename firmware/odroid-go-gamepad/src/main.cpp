@@ -1,6 +1,6 @@
 // ODROID-GO as a Bluetooth LE gamepad (HID over GATT) for the Arcade Scope Clock.
 //
-// The clock's Pico 2 W pairs with it through Bluepad32; macOS, Windows and Linux see a standard
+// The clock's Pico 2 W pairs with it through BTstack; macOS, Windows and Linux see a standard
 // gamepad too (System Settings > Bluetooth), so it also drives the simulator in a browser.
 //
 // Reported as: X/Y axes from the d-pad (plus the same as a hat switch) and six buttons:

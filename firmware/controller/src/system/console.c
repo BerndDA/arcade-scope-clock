@@ -58,7 +58,6 @@ void console_help(void)
 	       "  @  the clock, then enter: @ alone shows it, @18:30[:15] or @2026-12-24 [18:30] sets it\n"
 	       "     @wifi  store a Wi-Fi network (the time comes from NTP, every hour)\n"
 	       "     @sync  connect again now     @tz [POSIX TZ]  show or set the time zone\n"
-	       "     @forgetpad  forget the paired pad and search again\n"
 	       "     @scene [NAME|N]  the scenes, or straight into one (a game at once)\n"
 	       "     @server [HOST[:PORT]|off]  where the games, tunes and comics come from (make serve on the Mac)\n"
 	       "     @fetch URL  a file from the server (make serve on the Mac) into RAM, and how fast it came\n"
@@ -231,7 +230,6 @@ static void command(const char *s)
 	if (!strncmp(s, "vectrex", 7) && (!s[7] || s[7] == ' ')) { cart_command("vectrex", ROM_VECTREX, SCENE_VECTREX, s[7] ? s + 8 : ""); return; }
 	if (!strncmp(s, "fetch ", 6)) { fetch_command(s + 6); return; }
 	if (!strcmp(s, "wifi")) { ask(LINE_SSID, "Wi-Fi network (SSID; empty forgets it): "); return; }
-	if (!strcmp(s, "forgetpad")) { pad_forget(); return; }
 	if (!strcmp(s, "sidtest")) {
 		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_RADIO || app_scene() == SCENE_TRAILER || mode_of(app_scene())) printf("sidtest: not in SID TUNES, WEB RADIO, TRAILER, COMICS, VIDEO or a game (they have the SID)\n");
 		else sidtest_command();

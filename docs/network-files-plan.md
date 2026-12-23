@@ -12,7 +12,7 @@ Status 2026-12-24: steps 1 to 3 are done: tunes, comics, songs and games come fr
 
 - **Into RAM, not into the flash,** wherever a file fits. No automatic cache in the flash.
 - **HTTP for everything,** if the loader with TCP fits beside Doom; otherwise TFTP for the loader alone. The clock has a small HTTP client already (`controller/src/sound/radio.c`). A script writes an index file, because the menu needs a list.
-- **In the end the flash holds only the programs and the settings the clock needs to run and that rarely change** (the owner, 2026-12-24): Wi-Fi, time zone, server, calibration, screen, SID chip and speaker, 12 hours, drift, the pad's pairing. No files, no favourites. Without the server the clock has its faces, its own games and the radio. **Done.**
+- **In the end the flash holds only the programs and the settings the clock needs to run and that rarely change** (the owner, 2026-12-24): Wi-Fi, time zone, server, calibration, screen, SID chip and speaker, 12 hours, drift. No files, no favourites. Without the server the clock has its faces, its own games and the radio. **Done.**
 - **What changes often is kept on the server** (the owner's idea, 2026-12-24): `PUT /state/<name>`, up to 4 KB. If it is lost, it doesn't matter. The scene and the radio's station: done.
 - **Clock and Kart lie in the flash side by side,** a bootloader only chooses. Doom needs nearly the whole flash, so it is loaded from the server each time, and the clock and Kart after it.
 - **The CYW43 blob once, in a fixed slot** (231 KB; the SDK's `pico_use_wifi_firmware_partition`), shared by all firmwares and the loader, never overwritten.
@@ -51,7 +51,7 @@ Each is useful by itself.
 | Clock | program 1.09 MB from 0; the rest up to 0x3FC000 is free |
 | Kart | program 0.6 MB from 0; ROM at 0x100000, tracks at 0x190000 (0.3 MB); best times 0x3F8000 to 0x3FC000 |
 | Doom | program from 0; WAD from 0xDA000, may reach to 0x3FC000 |
-| All | settings (with the Wi-Fi password) and the pad's pairing from 0x3FC000 on: every firmware leaves them alone, and so must the loader |
+| All | settings (with the Wi-Fi password) at 0x3FC000, then BTstack's two sectors (unused since the pad's pairing isn't stored) and a free one: every firmware leaves them alone, and so must the loader |
 
 - Clock and Kart are both linked to address 0, so at least one has to move. Kart's best times need a place of their own.
 - `make flash`, `make backup` and `make restore` must not harm the loader or the blob.

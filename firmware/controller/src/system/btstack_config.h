@@ -1,6 +1,6 @@
 /*
  * BTstack for the gamepad: BLE central, GATT client with the HID host
- * (HID over GATT), Security Manager with bonding. No Classic Bluetooth.
+ * (HID over GATT), Security Manager without bonding. No Classic Bluetooth.
  */
 #ifndef BTSTACK_CONFIG_H
 #define BTSTACK_CONFIG_H
@@ -30,12 +30,12 @@
 #define MAX_NR_HIDS_HOSTS                  1
 #define MAX_NR_SM_LOOKUP_ENTRIES           3
 #define MAX_NR_WHITELIST_ENTRIES           4
-#define MAX_NR_LE_DEVICE_DB_ENTRIES        4
+#define MAX_NR_LE_DEVICE_DB_ENTRIES        1
 #define MAX_ATT_DB_SIZE                    512
 
-/* Pairing keys in flash (the SDK's flash bank, through flash_safe_execute) */
-#define NVM_NUM_DEVICE_DB_ENTRIES          4
-#define NVM_NUM_LINK_KEYS                  4
+/* No pairing is stored (pad.c); BTstack wants a number */
+#define NVM_NUM_DEVICE_DB_ENTRIES          1
+#define NVM_NUM_LINK_KEYS                  1
 
 #define HAVE_EMBEDDED_TIME_MS
 #define HAVE_ASSERT

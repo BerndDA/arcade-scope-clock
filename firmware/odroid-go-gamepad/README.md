@@ -33,7 +33,7 @@ Flashing over USB replaces the ODROID-GO's own firmware, including its SD card l
 ## Pairing
 
 - **macOS:** System Settings > Bluetooth, then connect "Scope Clock Pad". Chrome and Firefox show it to web pages through the Gamepad API (open the simulator, start a game, press a button). Games built on Apple's Game Controller framework may ignore it, since that framework only accepts the controllers Apple supports.
-- **The clock:** the Pico 2 W finds it by name, pairs (Just Works, legacy pairing) and reconnects by itself after a restart; `@forgetpad` there pairs anew. Pair one host at a time: once connected to the Mac, the pad doesn't advertise for the clock. Unpair or switch Bluetooth off on the Mac first.
+- **The clock:** the Pico 2 W finds it by name, pairs (Just Works, legacy pairing) and reconnects by itself after a restart. It pairs anew each time and asks for no bond, so neither side stores anything (a bond from an earlier clock firmware is dropped by the pad); the Mac's bond stays. Pair one host at a time: once connected to the Mac, the pad doesn't advertise for the clock. Unpair or switch Bluetooth off on the Mac first.
 
 ## Pins
 
