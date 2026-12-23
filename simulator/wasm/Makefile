@@ -9,7 +9,7 @@ BUBBLE = ../../firmware/common/bubble
 VICE = ../../vice/vice/src
 EMCC = emcc -O2 --no-entry -sSTANDALONE_WASM -sALLOW_MEMORY_GROWTH=0 -sFILESYSTEM=0
 
-all: ../js/c64-wasm.js ../js/scope-wasm.js ../js/giana-wasm.js ../js/bubble-wasm.js
+all: ../js/c64-wasm.js ../js/scope-wasm.js ../js/giana-wasm.js ../js/bubble-wasm.js ../js/kart-wasm.js
 
 ../js/c64-wasm.js: c64-glue.c $(C64)/c64.c $(C64)/c64.h $(C64)/cpu6502.c $(C64)/cpu6502.h $(SOUND)/sid_driver.c $(SOUND)/sid_driver.h $(SOUND)/trailer_cues.h pack.cjs
 	$(EMCC) -DC64_RAW_SID -DC64_SID_IN -I$(C64) -I$(SOUND) c64-glue.c $(C64)/c64.c $(SOUND)/sid_driver.c -o c64.wasm \
@@ -38,7 +38,20 @@ BUBBLE_SRC = $(BUBBLE)/bubble_boot.c $(BUBBLE)/bubble_game.c $(BUBBLE)/ember.c $
 	node pack.cjs bubble.wasm $@ BUBBLE_WASM "BUBBLE BOBBLE without the game: the C64 emulator, its start from a disk image, the clock's picture of level 1 (firmware/common/bubble)"
 	rm -f bubble.wasm
 
+# Needs the DSP-1's emulation in ../../build/snes/dsp1 (make get in ../tools/mario-kart)
+SNES = ../../firmware/common/snes
+KART = ../../firmware/kart/src
+SMK = ../tools/mario-kart
+DSP1 = ../../build/snes/dsp1
+KART_FLAGS = -DSMK_LINES=300 -DSMK_VERTS=1800 -DSMK_TEXT_LIST=picture_list -DSCOPE_DL_MAX=1100 -Ikart -I$(KART) -I$(SNES) -I$(SNES)/test -I$(SMK) -I$(SCOPE)
+KART_SRC = kart-glue.c $(KART)/picture.c $(KART)/scene.c $(KART)/sound.c $(SNES)/console.c $(SNES)/w65.c $(SNES)/spc.c $(SNES)/sdsp.c $(SMK)/smklines.c $(SMK)/smkmenus.c $(SMK)/smkdrivers.c $(SMK)/smksid.c $(SCOPE)/dlist.c
+../js/kart-wasm.js: $(KART_SRC) $(SMK)/dsp1.cpp $(wildcard kart/*.h $(KART)/*.h $(SNES)/*.h $(SNES)/test/*.h $(SMK)/*.h) $(SCOPE)/scope.h pack.cjs
+	em++ -O2 -w -std=c++11 -fno-exceptions -fno-rtti -I$(DSP1) -I$(SMK) -c $(SMK)/dsp1.cpp -o dsp1.o
+	$(EMCC) $(KART_FLAGS) $(KART_SRC) dsp1.o -o kart.wasm -sINITIAL_MEMORY=2097152 -sSTACK_SIZE=131072
+	node pack.cjs kart.wasm $@ KART_WASM "Super Mario Kart without the game: our SNES, the strokes, the SID's writes (firmware/kart, GPL-3.0: with bsnes' DSP-1)"
+	rm -f kart.wasm dsp1.o
+
 clean:
-	rm -f *.wasm ../js/c64-wasm.js ../js/scope-wasm.js ../js/giana-wasm.js ../js/bubble-wasm.js
+	rm -f *.wasm *.o ../js/c64-wasm.js ../js/scope-wasm.js ../js/giana-wasm.js ../js/bubble-wasm.js ../js/kart-wasm.js
 
 .PHONY: all clean

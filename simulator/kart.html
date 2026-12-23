@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Arcade Scope Clock – Kart</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<style>
+  :root { --bg:#0b0d0c; --panel:#141816; --line:#232a26; --text:#cfd8d2; --dim:#7f8c84; --acc:#7dffa0; --warn:#e0b070; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 13px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #app { display: flex; height: 100%; }
+  #stage { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 24px; }
+  #screenArea { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #bezel { padding: 18px; background: linear-gradient(#2b2f2d, #1a1d1c); border-radius: 18px; box-shadow: 0 1px 0 #3a3f3c inset, 0 24px 60px #000a; }
+  #bezel.tube { border-radius: 50%; padding: 22px; background: radial-gradient(circle at 35% 30%, #3a3e3c, #151716 70%); }
+  #screen { position: relative; background: #020302; border-radius: 8px; overflow: hidden; }
+  #bezel.tube #screen { border-radius: 50%; }
+  #screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #caption, #stats { color: var(--dim); font-size: 12px; text-align: center; }
+  #stats { font-variant-numeric: tabular-nums; }
+  #panel { width: 400px; flex: none; display: flex; flex-direction: column; gap: 8px; background: var(--panel); border-left: 1px solid var(--line); padding: 14px 16px; overflow-y: auto; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 6px 0 0; font-weight: 600; }
+  .row { display: grid; grid-template-columns: 118px 1fr 56px; gap: 8px; align-items: center; }
+  .row input { width: 100%; }
+  .row .val { text-align: right; color: var(--acc); font-variant-numeric: tabular-nums; font-size: 12px; }
+  .row .lbl { cursor: help; }
+  button.small { padding: 4px 8px; font-size: 12px; align-self: flex-start; }
+  h1 { font-size: 16px; margin: 0; color: #e8f0ea; }
+  h1 .sub { color: var(--dim); font-weight: 400; font-size: 13px; margin-left: 6px; }
+  .hint { color: var(--dim); font-size: 12px; margin: 0; }
+  .warn { color: var(--warn); font-size: 12px; margin: 0; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  button, select { background: #1c221f; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer; }
+  button:hover, select:hover { border-color: #3c4842; }
+  button.on { background: #1f3a2a; border-color: #3f7a55; color: #e6ffee; }
+  button:disabled { opacity: .5; cursor: default; }
+  label { display: flex; gap: 6px; align-items: center; color: var(--dim); font-size: 12px; }
+  input[type=range] { accent-color: #4fc077; width: 90px; }
+  #drop.over { outline: 2px dashed #3f7a55; outline-offset: 6px; border-radius: 6px; }
+  table { border-collapse: collapse; font-size: 12px; color: var(--dim); } td { padding: 2px 12px 2px 0; }
+  kbd { background: #1c221f; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 11px ui-monospace, Menlo, monospace; }
+  @media (max-width: 800px) { #app { flex-direction: column; height: auto; } #panel { width: auto; height: 60vh; border-left: 0; border-top: 1px solid var(--line); } #stage { min-height: 80vh; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="stage">
+    <div id="screenArea"><div id="bezel"><div id="screen"><canvas id="gl"></canvas><canvas id="overlay"></canvas></div></div></div>
+    <div id="caption"></div>
+    <div id="stats"></div>
+  </main>
+  <aside id="panel">
+    <h1>Arcade Scope Clock <span class="sub">Kart</span></h1>
+    <p class="hint">A Super Nintendo without its picture and sound chips, as on the clock's Pico: the race is drawn with strokes of an oscilloscope's beam, the music played on a C64's SID. The game isn't here: bring your own <b>Super Mario Kart (USA)</b> as a .sfc or .smc file. It is read in this page and sent nowhere.</p>
+    <div class="bar" id="drop">
+      <button id="load">Load the ROM ...</button>
+      <input type="file" id="file" accept=".sfc,.smc,.bin" hidden>
+      <button id="reset" disabled>Off and on</button>
+    </div>
+    <label><input type="checkbox" id="keep"> Keep the ROM in this browser for the next time</label>
+    <p class="warn" id="say" role="status"></p>
+    <div class="bar">
+      <button id="sound">Sound off</button>
+      <label>Volume <input type="range" id="vol" min="0" max="1" step="0.05"></label>
+    </div>
+    <div class="bar">
+      <select id="display" aria-label="Screen"><option value="scope">Oscilloscope</option><option value="tube">DG7-32 tube</option><option value="tube74">DG7-74A tube</option></select>
+      <select id="phos" aria-label="Phosphor"><option value="green">Green</option><option value="blue">Blue</option><option value="amber">Amber</option><option value="white">White</option></select>
+      <select id="chip" aria-label="SID chip"><option value="8580">SID 8580</option><option value="6581">SID 6581</option></select>
+    </div>
+    <div class="bar">
+      <label>Brightness <input type="range" id="bright" min="0.05" max="1.5" step="0.01"></label>
+      <label>Glow <input type="range" id="bloom" min="0" max="1.5" step="0.01"></label>
+    </div>
+    <h2>Keys</h2>
+    <table>
+      <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>steer, choose</td></tr>
+      <tr><td><kbd>X</kbd></td><td>accelerate, OK (B)</td></tr>
+      <tr><td><kbd>Y</kbd> or <kbd>Z</kbd></td><td>brake (Y)</td></tr>
+      <tr><td><kbd>Space</kbd></td><td>hop, drift (R)</td></tr>
+      <tr><td><kbd>A</kbd></td><td>hop, drift (L)</td></tr>
+      <tr><td><kbd>C</kbd></td><td>use the item (A)</td></tr>
+      <tr><td><kbd>S</kbd></td><td>back, rear view (X)</td></tr>
+      <tr><td><kbd>Enter</kbd></td><td>Start, pause</td></tr>
+      <tr><td><kbd>Backspace</kbd></td><td>Select</td></tr>
+    </table>
+    <p class="hint">A gamepad works, too, its buttons by their places as on the SNES'. The best times and cups are kept in this browser. While the page isn't seen, the game waits.</p>
+    <p class="hint">Program: GPL-3.0, with <a href="https://github.com/bsnes-emu/bsnes" style="color:inherit">bsnes</a>' DSP-1; <a href="https://github.com/BerndDA/arcade-scope-clock" style="color:inherit">source</a>. Not by Nintendo.</p>
+  </aside>
+</div>
+<script src="js/scope-wasm.js"></script>
+<script src="js/kart-wasm.js"></script>
+<script src="js/sid-worklet.js"></script>
+<script src="js/display.js"></script>
+<script src="js/beam.js"></script>
+<script src="js/render.js"></script>
+<script src="js/kart.js"></script>
+</body>
+</html>

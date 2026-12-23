@@ -50,6 +50,8 @@ Not there: the battle and the second player's half.
 
 GPL-3.0, for the DSP-1 (bsnes) in it.
 
+The same in the browser, with the user's own ROM: [simulator/kart.html](../../simulator/kart.html).
+
 ## Result (2026-12-24)
 
 **The same game:** after 3,000 frames through the menus and into a race, with the picture drawn beside it, the console's memory is the same as in the Mac's run, at each of six checksums.
