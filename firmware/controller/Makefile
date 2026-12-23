@@ -6,19 +6,18 @@
 #                 a real SID there). Kept in the build folder, as TUBE=
 #   make sidkick  the same firmware for a bare Pico 2 W with a SIDKick pico wired straight to it
 #                 (build-sidkick/scope_clock.uf2; make flash-sidkick loads it). TUBE= as for build
-#   make serve    everything the clock plays, from this Mac over HTTP (tools/serve.py): tunes/, the comics, build/spc/'s songs that
-#                 tools/snes_songs.txt names, the games below; on the clock, once: @server HOST. FILES="a.sid dir" for others
-#   make random-tunes  N random tunes from HVSC into tunes/random/ (N=20, FROM=MUSICIANS)
-#   make top-tunes     the 100 classics in tools/top_tunes.txt into tunes/top/
-#   make comics   the xkcd comics in tools/comics.txt, converted, into build/comics.bin
-#   make giana D64=game.d64    The Great Giana Sisters from your own disk image, for GIANA SISTERS, into build/orbit-game at
-#                 the repo's root
+#   make serve    everything the clock plays, from this Mac over HTTP (tools/serve.py): what is in server/ at the repo's root,
+#                 of its spc/ the songs that tools/snes_songs.txt names; on the clock, once: @server HOST. FILES="a.sid dir" for others
+#   make random-tunes  N random tunes from HVSC into server/tunes/random/ (N=20, FROM=MUSICIANS)
+#   make top-tunes     the 100 classics in tools/top_tunes.txt into server/tunes/top/
+#   make comics   the xkcd comics in tools/comics.txt, converted, into server/comics.bin
+#   make giana D64=game.d64    The Great Giana Sisters from your own disk image, for GIANA SISTERS, into server/c64
 #   make bubble D64=game.d64   Bubble Bobble, level 1, the same way, for BUBBLE BOBBLE
 #   make frogger D64=game.d64  Frogger (1983), the same way, for FROGGER; it takes the C64's ROMs from our VICE
 #                 (make vice in ../vice; ROMS=dir for others)
 #   make boulder D64=game.d64  Boulder Dash, the same way, for BOULDER DASH (the ROMs stay on the Mac)
 #   make thrust D64=game.d64   Thrust, the same way, for THRUST
-#                 VECTREX: your files in build/vectrex/ (bios.bin, carts/*); GAME BOY: in build/gameboy/ (*.gb, up to 128 KB)
+#                 VECTREX: your files in server/vectrex/ (bios.bin, carts/*); GAME BOY: in server/gameboy/ (*.gb, up to 128 KB)
 #   make monitor  the Pico's serial console here; Ctrl+C stops (PORT=/dev/cu.usbmodem... to pick one)
 #   make viewer   the picture and the sound in Chrome (simulator/pico.html on localhost); Ctrl+C stops
 #   make flash CLIP=1   with @digi's test clip (474 KB of flash; kept in the build folder, CLIP=0 goes back)
@@ -136,20 +135,20 @@ serve:
 
 # GIANA SISTERS: the state of a C64 that has loaded the game and reached stage 1, taken from our own emulator
 # (../common/giana)
-GIANA = ../../build/orbit-game/giana.c64
+GIANA = ../../server/c64/giana.c64
 D64 ?=
 giana:
 	@[ -n "$(D64)" ] || [ -f $(GIANA) ] || { echo 'the first time it needs your disk image: make giana D64="GIANA SISTERS.D64"'; exit 1; }
 	@[ -z "$(D64)" ] || { $(MAKE) --no-print-directory -C ../common/giana && mkdir -p $(dir $(GIANA)) && ../common/giana/build-host/giana_state "$(D64)" $(GIANA); }
 
 # BUBBLE BOBBLE: the same for level 1 (../common/bubble)
-BUBBLE = ../../build/orbit-game/bubble.c64
+BUBBLE = ../../server/c64/bubble.c64
 bubble:
 	@[ -n "$(D64)" ] || [ -f $(BUBBLE) ] || { echo 'the first time it needs your disk image: make bubble D64=Bubble_Bobble.d64'; exit 1; }
 	@[ -z "$(D64)" ] || { $(MAKE) --no-print-directory -C ../common/bubble && mkdir -p $(dir $(BUBBLE)) && ../common/bubble/build-host/bubble_state "$(D64)" $(BUBBLE); }
 
 # FROGGER: the same (../common/frogger). It is compiled BASIC, so the C64's BASIC and KERNAL ROM go along: from our VICE
-FROGGER = ../../build/orbit-game/frogger.c64
+FROGGER = ../../server/c64/frogger.c64
 ROMS ?= ../vice/build-vice/data/C64
 frogger:
 	@[ -n "$(D64)" ] || [ -f $(FROGGER) ] || { echo 'the first time it needs your disk image: make frogger D64=../vice/d64/frogger.d64'; exit 1; }
@@ -157,14 +156,14 @@ frogger:
 	@[ -z "$(D64)" ] || { $(MAKE) --no-print-directory -C ../common/frogger && mkdir -p $(dir $(FROGGER)) && ../common/frogger/build-host/frogger_state "$(D64)" "$(ROMS)/basic-901226-01.bin" "$(ROMS)/kernal-901227-03.bin" $(FROGGER); }
 
 # BOULDER DASH: the same (../common/boulder); only the way to its title needs the ROMs, they stay on the Mac
-BOULDER = ../../build/orbit-game/boulder.c64
+BOULDER = ../../server/c64/boulder.c64
 boulder:
 	@[ -n "$(D64)" ] || [ -f $(BOULDER) ] || { echo 'the first time it needs your disk image: make boulder D64=../vice/d64/Boulder_Dash.d64'; exit 1; }
 	@[ -z "$(D64)" ] || [ -f "$(ROMS)/kernal-901227-03.bin" ] || { echo "no C64 ROMs in $(ROMS): make vice in ../vice first, or ROMS=dir"; exit 1; }
 	@[ -z "$(D64)" ] || { $(MAKE) --no-print-directory -C ../common/boulder && mkdir -p $(dir $(BOULDER)) && ../common/boulder/build-host/boulder_state "$(D64)" "$(ROMS)/basic-901226-01.bin" "$(ROMS)/kernal-901227-03.bin" $(BOULDER); }
 
 # THRUST: the same (../common/thrust), the ROMs only for the way to its title
-THRUST = ../../build/orbit-game/thrust.c64
+THRUST = ../../server/c64/thrust.c64
 thrust:
 	@[ -n "$(D64)" ] || [ -f $(THRUST) ] || { echo 'the first time it needs your disk image: make thrust D64=../vice/d64/Thrust.D64'; exit 1; }
 	@[ -z "$(D64)" ] || [ -f "$(ROMS)/kernal-901227-03.bin" ] || { echo "no C64 ROMs in $(ROMS): make vice in ../vice first, or ROMS=dir"; exit 1; }
@@ -174,8 +173,7 @@ thrust:
 # Comics: converted on this Mac (simulator/tools/comic.js, macOS's text recognition, autotrace if
 # there), packed into one file
 comics:
-	@mkdir -p build
-	node tools/pack_comics.js tools/comics.txt build/comics.bin
+	node tools/pack_comics.js tools/comics.txt ../../server/comics.bin
 
 clip:
 	python3 tools/make_clip.py

@@ -8,10 +8,10 @@
 #   PRESS=200,250: no input but button 4 for 5 frames at those frames (otherwise a player's now and then);
 #   PERSEC=1: each second's time a frame, its lines and the PC, to find the heavy parts
 #   SIDOUT=file: the AY as SID writes (ay2sid.c) into it, a line each: cycle, register, value
-# The ROMs aren't in the repo (build/vectrex/ is a good place for yours).
+# The ROMs aren't in the repo (server/vectrex/ is a good place for yours).
 CFLAGS = -std=c11 -Wall -Wextra -Wdouble-promotion -Werror -I.
 SRC = vectrex.c e6809.c ay2sid.c
-BIOS ?= ../../../build/vectrex/bios.bin
+BIOS ?= ../../../server/vectrex/bios.bin
 CART ?=
 SECONDS ?= 60
 SVG ?=

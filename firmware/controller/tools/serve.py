@@ -2,10 +2,10 @@
 """The clock's files from a server in the home network (docs/network-files-plan.md): writes them with an index for
 each kind into a folder, then serves it over HTTP until Ctrl+C.
 
-    serve.py [FILE or FOLDER ...]   without any: tunes/, build/comics.bin, and at the repo's root in build/: the C64 games
-                                    (orbit-game/giana.c64, ...), the programs in boot/images/ (as last flashed), vectrex/ (bios.bin, carts/*), gameboy/*.gb, and the SNES
-                                    songs in spc/ that tools/snes_songs.txt names, in its order
-    --out DIR      the folder (default: build/www at the repo's root, not in git)
+    serve.py [FILE or FOLDER ...]   without any, from server/ at the repo's root (not in git): tunes/, comics.bin, c64/ (the
+                                    games' states), vectrex/ (bios.bin, carts/*), gameboy/, firmware/ (the programs as last
+                                    flashed), and the SNES songs in spc/ that tools/snes_songs.txt names, in its order
+    --out DIR      the folder (default: server/www); only this one is served
     --port N       default 8766
     --write        only write the folder: any web server can serve it, on a NAS for example
 
@@ -33,14 +33,14 @@ import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONTROLLER = os.path.dirname(HERE)
-OUT = os.path.join(CONTROLLER, "..", "..", "build", "www")
-BUILD = os.path.join(CONTROLLER, "..", "..", "build")
+SERVER = os.path.join(CONTROLLER, "..", "..", "server")
+OUT = os.path.join(SERVER, "www")
 C64_GAMES = ("giana", "bubble", "frogger", "boulder", "thrust")
-DEFAULT = [os.path.join(CONTROLLER, "tunes"), os.path.join(CONTROLLER, "build", "comics.bin"),
-           *(os.path.join(BUILD, "orbit-game", g + ".c64") for g in C64_GAMES),
-           *(os.path.join(BUILD, "boot", "images", p + ".bin") for p in ("clock", "kart", "doom")),
-           os.path.join(BUILD, "vectrex", "bios.bin"), os.path.join(BUILD, "vectrex", "carts"), os.path.join(BUILD, "gameboy")]
-SPC = os.path.join(BUILD, "spc")
+DEFAULT = [os.path.join(SERVER, "tunes"), os.path.join(SERVER, "comics.bin"),
+           *(os.path.join(SERVER, "c64", g + ".c64") for g in C64_GAMES),
+           *(os.path.join(SERVER, "firmware", p + ".bin") for p in ("clock", "kart", "doom")),
+           os.path.join(SERVER, "vectrex", "bios.bin"), os.path.join(SERVER, "vectrex", "carts"), os.path.join(SERVER, "gameboy")]
+SPC = os.path.join(SERVER, "spc")
 SONGS = os.path.join(HERE, "snes_songs.txt")
 STATE_MAX, STATES = 4096, 32
 MAGIC = "SCOPE1"
@@ -332,7 +332,7 @@ def main():
     if not a.files and os.path.isdir(SPC):
         paths += listed([SPC], SONGS)
     if not paths:
-        raise Failed("no files: .sid files in tunes/, make comics, make giana D64=..., or name some")
+        raise Failed("no files: .sid files in server/tunes/, make comics, make giana D64=..., or name some")
     kinds = collect(paths)
     if not kinds:
         raise Failed("no file to serve")

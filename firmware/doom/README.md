@@ -3,7 +3,7 @@
 Doom (the shareware episode) played on the clock's own Pico 2 W: the engine and [its view as strokes](../../simulator/tools/doom/README.md) on core 0, the beam on core 1, the ODROID-GO gamepad over Bluetooth, Doom's sampled sounds and its music, in the manner of a SID, through the SIDKick's DAC mode. A program of its own that takes the place of the clock and Kart: the WAD, even cut, takes 3.3 of the 4 MB. **DOOM in the clock's menu** loads it from the clock's server, QUIT GAME brings the clock and Kart back from there ([../boot](../boot/README.md)), each in about 25 s. Doom itself has no Wi-Fi: it would take RAM that it needs.
 
 ```
-make image     # Doom for the server, to build/boot/images; then make serve in ../controller (a running one: start it again)
+make image     # Doom for the server, to server/firmware; then make serve in ../controller (a running one: start it again)
 make flash     # the same over USB, instead of the clock and Kart (../boot first, once)
 make check     # on the Mac: the lean engine draws what the original draws; every screen once
 make measure   # its times over USB, beside the Mac's checksums (2 min); WIDE=1: with the picture for a scope

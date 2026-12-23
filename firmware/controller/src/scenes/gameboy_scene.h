@@ -2,7 +2,7 @@
  * GAME BOY: an ordinary Game Boy emulator (../common/gameboy: Peanut-GB), its sound on the SID (gb2sid.h). Its 160 x 144 screen is
  * drawn as lines, as VIDEO's pictures are (vfill.h). One game is drawn as strokes instead, in ordinary lists:
  * Super Mario Land (../common/marioland). The cartridges are your own files
- * (build/gameboy/), from the server (system/roms.h; the menu's choice is there, too).
+ * (server/gameboy/), from the server (system/roms.h; the menu's choice is there, too).
  */
 #pragma once
 

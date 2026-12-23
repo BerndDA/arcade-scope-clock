@@ -11,9 +11,9 @@ make flash TUBE=DG7-32              # for the DG7-32 instead of the DG7-74A (har
 make flash WINDOW=5                 # text lit only near its lines' middles, in the scenes and the menu (below, @strokes); the build folder keeps it, WINDOW=0 (the default) goes back
 make flash WINDOW_BRIGHT=1.5        # windowed text brighter by that factor (1, the default; judge it on @strokes, up/down)
 make serve                          # what the clock plays, from this Mac over the home network (below): tunes, comics, songs, games
-make random-tunes                   # 20 random tunes from HVSC into tunes/random/ (N=40 FROM=GAMES ...)
-make top-tunes                      # 100 hand-picked classics (tools/top_tunes.txt) into tunes/top/
-make comics                         # the xkcd comics in tools/comics.txt, converted on this Mac, into build/comics.bin
+make random-tunes                   # 20 random tunes from HVSC into server/tunes/random/ (N=40 FROM=GAMES ...)
+make top-tunes                      # 100 hand-picked classics (tools/top_tunes.txt) into server/tunes/top/
+make comics                         # the xkcd comics in tools/comics.txt, converted on this Mac, into server/comics.bin
 make giana D64=game.d64             # a C64 game from your disk image (below); also bubble, frogger, boulder, thrust
 make monitor                        # the serial console below in this terminal; Ctrl+C stops it
 make viewer                         # the picture and the sound on the Mac, in Chrome (below); Ctrl+C stops it
@@ -237,19 +237,19 @@ make serve FILES="a.sid folder"     # others
 python3 tools/serve.py --write --out DIR   # only the folder, for any web server (a NAS)
 ```
 
-| What | From (`build/` in the repo's root, never in git) |
+| What | From (`server/` in the repo's root, never in git) |
 | --- | --- |
-| SID TUNES | `tunes/` here, all folders in it |
-| COMICS | `build/comics.bin` here (`make comics`) |
-| SNES TUNES | `build/spc/`, the songs [tools/snes_songs.txt](tools/snes_songs.txt) names |
-| The C64's games | `build/orbit-game/giana.c64`, `bubble.c64`, `frogger.c64`, `boulder.c64`, `thrust.c64` (`make giana` ...) |
-| VECTREX | `build/vectrex/bios.bin` and `build/vectrex/carts/*` |
-| GAME BOY | `build/gameboy/*.gb`, up to 128 KB each |
-| DOOM, and the clock and Kart after it | `build/boot/images/doom.bin` (`make image` in [../doom](../doom/README.md)), `clock.bin` and `kart.bin` (as last flashed) |
+| SID TUNES | `server/tunes/`, all folders in it |
+| COMICS | `server/comics.bin` (`make comics`) |
+| SNES TUNES | `server/spc/`, the songs [tools/snes_songs.txt](tools/snes_songs.txt) names |
+| The C64's games | `server/c64/giana.c64`, `bubble.c64`, `frogger.c64`, `boulder.c64`, `thrust.c64` (`make giana` ...) |
+| VECTREX | `server/vectrex/bios.bin` and `server/vectrex/carts/*` |
+| GAME BOY | `server/gameboy/*.gb`, up to 128 KB each |
+| DOOM, and the clock and Kart after it | `server/firmware/doom.bin` (`make image` in [../doom](../doom/README.md)), `clock.bin` and `kart.bin` (as last flashed) |
 
 What is new in them the server finds at its next start, and the clock when its menu opens.
 
-- **The folder** (`build/www` in the repo's root, not in git): for each kind an index, `tunes.txt`: `SCOPE1 <files>`, then a line for each file with its bytes, crc32 and name. The file is at `tunes/<crc32>`, so a changed file has another address. A comic is a pack of its own; a SNES song's name is `GAME/TITLE`, a game's songs one after the other.
+- **What goes out** is only `server/www`, which `make serve` writes anew from the folders above. The clock's notes and Mario Kart's best times are in its `state/`: the one thing there that can't be made again. In it for each kind an index, `tunes.txt`: `SCOPE1 <files>`, then a line for each file with its bytes, crc32 and name. The file is at `tunes/<crc32>`, so a changed file has another address. A comic is a pack of its own; a SNES song's name is `GAME/TITLE`, a game's songs one after the other.
 - **The games** have one list, `games.txt` (`c64/GIANA`, `vectrex/MINE STORM`, which is the BIOS, `gameboy/TETRIS`): the clock keeps it, up to 64 names, so the menu can show the cartridges ([roms.c](src/system/roms.c)). The chosen one's file goes behind the mode's own part of the [shared RAM](#the-modes-shared-ram) and stays there while it plays, so a new game starts at once. The programs for the [boot loader](../boot/README.md) are in this list, too (`firmware/DOOM` and its SHA-256); the clock only looks whether they are there.
 - **The scene and the radio's station** are kept there, too, not in the flash ([notes.c](src/system/notes.c)): 3 s after a change the clock sends them (`PUT /state/clock`), and after a start it asks for them once the Wi-Fi is there, about 10 s in. Until then, without a server, or if they are lost: the digital clock. The server takes up to 32 such notes of 4 KB; a server without PUT does as well.
 - **Mario Kart's best times** are there, too (`state/kart`, the cartridge's 2 KB as they are; [times.c](src/system/times.c)). The clock fetches them after its start and hands them to [Kart](../kart/README.md); what comes back it sends on, again every 5 s and later 30 s until the server has it. Chosen right after a start, Kart waits for them (LOADING, at most 15 s). Is the server off since the clock's start, Kart begins without them, and what was driven then is stored only if the server has none.
@@ -283,7 +283,7 @@ The C64 game itself, without VICE or the Mac: the shared C64 emulator ([../commo
 make giana D64="GIANA SISTERS.D64"   # D64= only the first time
 ```
 
-Our own emulator loads the game on the Mac, without VICE, and runs it to its title (and on to stage 1, to see that it plays) in a fraction of a second ([how](../common/giana/README.md#from-the-disk-to-the-title)); the state of that C64 (registers and 64 KB of RAM, `build/orbit-game/giana.c64`) is what the clock gets [from the server](#files-from-a-server). Without it the scene says "NOT ON THE SERVER", and Start on the pad skips it.
+Our own emulator loads the game on the Mac, without VICE, and runs it to its title (and on to stage 1, to see that it plays) in a fraction of a second ([how](../common/giana/README.md#from-the-disk-to-the-title)); the state of that C64 (registers and 64 KB of RAM, `server/c64/giana.c64`) is what the clock gets [from the server](#files-from-a-server). Without it the scene says "NOT ON THE SERVER", and Start on the pad skips it.
 
 **To play:** chosen in the menu (C64) it shows the title, THE GREAT GIANA SISTERS rolling by, with its music; A starts the game, B one for two players. Left and right run, A or up jumps, B fires. The menu pauses it. Left alone it plays itself, silently, after a minute without a button, or at the title when its song has played twice (2:26): the title once, a minute of the game, the title again; A or B then goes straight to stage 1. When the clock comes to it by itself, it starts that way. (Game data from before the title was drawn starts at stage 1: run `make giana D64=...` again.) A high score gets the name CLOCK, as there is no keyboard; high scores last until the game starts anew. The status line isn't drawn; the stage stands below GET READY, the score comes at GAME OVER.
 
@@ -303,7 +303,7 @@ Level 1 of the C64 game, the same way: the original program on the shared C64 em
 make bubble D64=Bubble_Bobble.d64   # your own disk image; D64= only the first time
 ```
 
-That writes the state of a C64 at the start of level 1 to `build/orbit-game/bubble.c64`, for the [server](#files-from-a-server). Without it Start on the pad skips it.
+That writes the state of a C64 at the start of level 1 to `server/c64/bubble.c64`, for the [server](#files-from-a-server). Without it Start on the pad skips it.
 
 **To play:** C64 in the menu, left/right to BUBBLE BOBBLE, A. Left and right run, A or up jumps, B blows a bubble (the serial console's space does both). Catch a monster in a bubble, then burst it with a touch; three make the level. Then, or after the last life, the score shows and level 1 starts again. The menu pauses it. Left alone for a minute it plays itself, silently, until A or B. `s` on the console shows the time a frame takes: on the clock 5.7 ms on average while playing with sound (SIDKick), 11.5 ms at most, of the 20 ms there are; none of 1,348 frames over 17 ms, the SID writes at most 18 µs late and none dropped, about 210 orbits a picture, 0 late blocks. With the traced sprites (2026-12-20): 3.7 ms on average, 5.8 ms at most, none of 1,249 frames over 17 ms, 0 late blocks.
 
@@ -315,7 +315,7 @@ The C64 game of 1983 (Interceptor Software, by Andrew Challis), the same way: th
 make frogger D64=../vice/d64/frogger.d64   # your own disk image; D64= only the first time
 ```
 
-The game is compiled BASIC and calls the C64's own BASIC and KERNAL ROM. Those are Commodore's and not in the repo: they come from our VICE's build ([../vice](../vice/README.md), `make vice`; `ROMS=dir` for another place) and go to the clock with the game, as one file, `build/orbit-game/frogger.c64` (83 KB), [from the server](#files-from-a-server). Without it Start on the pad skips it.
+The game is compiled BASIC and calls the C64's own BASIC and KERNAL ROM. Those are Commodore's and not in the repo: they come from our VICE's build ([../vice](../vice/README.md), `make vice`; `ROMS=dir` for another place) and go to the clock with the game, as one file, `server/c64/frogger.c64` (83 KB), [from the server](#files-from-a-server). Without it Start on the pad skips it.
 
 **To play:** C64 in the menu, left/right to FROGGER, A. Each press of the d-pad is a hop, holding it doesn't repeat; A and B hop up, too. Five frogs over the road and the river into the five bays make a level. From level 2 a crocodile swims among the logs, from level 3 a snake is on the median. After the last life the score shows and a new game starts, without the game's title and hall of fame (which wants a name typed). The menu pauses it. Left alone for a minute it plays itself, silently, until A or B. The serial console has no "down".
 
@@ -329,7 +329,7 @@ The C64 game of 1984 (First Star Software, by Peter Liepa with Chris Gray), the 
 make boulder D64=../vice/d64/Boulder_Dash.d64   # your own disk image; D64= only the first time
 ```
 
-Loading the game on the Mac needs the C64's ROMs, from our VICE's build as for [FROGGER](#frogger); they stay there. The state of the C64 at the game's title goes to the clock [from the server](#files-from-a-server) (`build/orbit-game/boulder.c64`, 67 KB). Without it Start on the pad skips it.
+Loading the game on the Mac needs the C64's ROMs, from our VICE's build as for [FROGGER](#frogger); they stay there. The state of the C64 at the game's title goes to the clock [from the server](#files-from-a-server) (`server/c64/boulder.c64`, 67 KB). Without it Start on the pad skips it.
 
 **To play:** C64 in the menu, left/right to BOULDER DASH, A. At the title left and right choose the cave (A, E, I, M), up and down the level, A starts. The d-pad digs and pushes; A with a direction takes the earth or diamond there without a step. Above the cave stand the diamonds he has and needs, and the time; with enough of them it says EXIT and the way out opens. Stuck behind boulders: B held for a second gives up the life. VOLUME zooms in, from 17 tiles across to 12, then 9, then out again; the zoom stays until the clock restarts. The menu pauses it. Left alone for a minute it goes back to its title, silently, and shows its own demo of cave A, until A or B; there the view stays on Rockford and changes between the three zooms every 6 s. The serial console has left, right and A only.
 
@@ -343,7 +343,7 @@ The C64 game of 1986 (Firebird), as it is: the original program on the shared C6
 make thrust D64=../vice/d64/Thrust.D64   # your own disk image; D64= only the first time
 ```
 
-Loading it on the Mac needs the C64's ROMs, as for [BOULDER DASH](#boulder-dash); they stay there. The state at the title goes to the clock [from the server](#files-from-a-server) (`build/orbit-game/thrust.c64`, 67 KB). Without it Start on the pad skips it.
+Loading it on the Mac needs the C64's ROMs, as for [BOULDER DASH](#boulder-dash); they stay there. The state at the title goes to the clock [from the server](#files-from-a-server) (`server/c64/thrust.c64`, 67 KB). Without it Start on the pad skips it.
 
 **To play:** C64 in the menu, left/right to THRUST, A. A starts a game from the title. Left and right turn the ship, A or up thrusts, B fires, down is the shield and the beam that takes fuel and the pod. For a high score the game asks for a name: B ends that. The menu pauses it. Left alone for a minute at its title, which plays by itself, it goes silent until A, B or up. The serial console turns and thrusts only.
 
@@ -355,7 +355,7 @@ Loading it on the Mac needs the C64's ROMs, as for [BOULDER DASH](#boulder-dash)
 
 A Vectrex on the clock: the shared emulator ([../common/vectrex](../common/vectrex/README.md), after Vectrex_EMU, GPL-3.0) runs the BIOS and a cartridge, its beam's lines go to the tube as they were drawn, and its sound plays on the SID: the AY's registers as the SID's ([how](../common/vectrex/README.md#the-ay-on-a-sid)), or, for a game that plays samples through the DAC, the samples as a digi, the way the radio's are.
 
-The ROMs are your own files and aren't in the repo: `build/vectrex/bios.bin` (8 KB) and the cartridges in `build/vectrex/carts/`, [from the server](#files-from-a-server), each named by the title in its own header. Without the BIOS the scene is skipped by Start on the pad.
+The ROMs are your own files and aren't in the repo: `server/vectrex/bios.bin` (8 KB) and the cartridges in `server/vectrex/carts/`, [from the server](#files-from-a-server), each named by the title in its own header. Without the BIOS the scene is skipped by Start on the pad.
 
 **To play:** VECTREX in the menu, left/right choose the cartridge (the first is the BIOS alone: Mine Storm), A starts it. The d-pad is the joystick, and SELECT, VOLUME, B and A are the buttons 1 to 4; in this scene SELECT doesn't open the menu, MENU does. On the console, left/right is the stick and space is button 4; `@vectrex` lists the cartridges and `@vectrex NAME` starts one. When the clock comes to it by itself, it plays in attract mode, silent until a button is pressed. The menu pauses it.
 
@@ -367,7 +367,7 @@ The ROMs are your own files and aren't in the repo: `build/vectrex/bios.bin` (8 
 
 An ordinary Game Boy emulator: [Peanut-GB](../common/gameboy/README.md) runs the game, its sound plays on the SID, and its 160 × 144 screen with its four shades is drawn as lines, the way VIDEO draws a picture.
 
-The ROMs are your own files and aren't in the repo: `build/gameboy/*.gb`, [from the server](#files-from-a-server), each named by the title in its own header. **Up to 128 KB:** more than that doesn't fit into the RAM, so `make serve` leaves larger ones out and says so.
+The ROMs are your own files and aren't in the repo: `server/gameboy/*.gb`, [from the server](#files-from-a-server), each named by the title in its own header. **Up to 128 KB:** more than that doesn't fit into the RAM, so `make serve` leaves larger ones out and says so.
 
 **To play:** GAME BOY in the menu, left/right choose the cartridge, A starts it. The pad is the Game Boy's: d-pad, A, B, SELECT and START; only MENU opens the menu, and the game waits behind it. So Start doesn't lead to this scene from the others, nor out of it. On the console: the arrows, `x` or space for A, `z` for B, enter for Start, backspace for Select. **Saved games are lost** when the scene is left or the clock restarts: the cartridge's RAM isn't stored anywhere. The clock doesn't come back to this scene after a restart.
 
@@ -385,11 +385,11 @@ The ROMs are your own files and aren't in the repo: `build/gameboy/*.gb`, [from 
 
 Plays `.sid` files with the shared C64 emulator ([../common/c64](../common/c64/README.md)) on the SID board's bus and shows the clock's Sound scene with them: per voice the waveform, note and envelope, the filter, and a digi's samples. Left/right (pad or arrow keys) pick the tune, fire the next song in it. The tunes come in a random order, new each time the scene starts (left goes back to the one before); the log shows the place in that order, "tune 5/99". The picture needs no SID board: it comes from the register writes and an envelope model ([../common/sound/sid_env.c](../common/sound/sid_env.c)).
 
-**From the server** ([how](#files-from-a-server)): put `.sid` files in `tunes/` here (it stays out of git: HVSC tunes belong to their composers). While a tune plays the next one in the order is fetched, so it is there when you press right. The two share 72 KB, one at each end; if they don't fit together, or for the tune before, it shows "LOADING" for about a quarter of a second. Up to 1,024 tunes.
+**From the server** ([how](#files-from-a-server)): put `.sid` files in `server/tunes/` (it stays out of git: HVSC tunes belong to their composers). While a tune plays the next one in the order is fetched, so it is there when you press right. The two share 72 KB, one at each end; if they don't fit together, or for the tune before, it shows "LOADING" for about a quarter of a second. Up to 1,024 tunes.
 
-**Random tunes:** `make random-tunes` ([tools/random_tunes.py](tools/random_tunes.py)) picks 20 tunes at random from the High Voltage SID Collection, downloads them from a mirror ([hafnium.prg.dtu.dk](https://hafnium.prg.dtu.dk/HVSC/C64Music/); `HVSC_MIRROR=...` for another) into `tunes/random/` (replacing the last ones), keeps only those the simulator's copy of the C64 emulator plays ([sid-check.js](../../simulator/tools/sid-check.js): not silent, not stuck; a warning such as "loads below $07E8" doesn't count). `make serve` has them with the ones in `tunes/` itself. `N=40` for more, `FROM=GAMES`, `DEMOS` or `ALL` instead of `MUSICIANS`. HVSC has no API: the list of every tune (`DOCUMENTS/Songlengths.md5`, 52,327 tunes, kept in `tunes/` after the first run) gives the paths. Each run brings a new set.
+**Random tunes:** `make random-tunes` ([tools/random_tunes.py](tools/random_tunes.py)) picks 20 tunes at random from the High Voltage SID Collection, downloads them from a mirror ([hafnium.prg.dtu.dk](https://hafnium.prg.dtu.dk/HVSC/C64Music/); `HVSC_MIRROR=...` for another) into `server/tunes/random/` (replacing the last ones), keeps only those the simulator's copy of the C64 emulator plays ([sid-check.js](../../simulator/tools/sid-check.js): not silent, not stuck; a warning such as "loads below $07E8" doesn't count). `make serve` has them with the ones in `tunes/` itself. `N=40` for more, `FROM=GAMES`, `DEMOS` or `ALL` instead of `MUSICIANS`. HVSC has no API: the list of every tune (`DOCUMENTS/Songlengths.md5`, 52,327 tunes, kept in `tunes/` after the first run) gives the paths. Each run brings a new set.
 
-**Classics:** `make top-tunes` does the same with the list in [tools/top_tunes.txt](tools/top_tunes.txt), into `tunes/top/`: 100 well-known game tunes, by Rob Hubbard, Martin Galway, Jeroen Tel, Ben Daglish, Matt Gray, Chris Hülsbeck, Tim Follin and others, among them the most remixed (Remix64's statistics of RKO). There is no voted chart to download (HVSC's own Top 100 from 2000 isn't online, CSDb ranks releases, not single tunes), so the list is hand-picked; every path is checked against HVSC's list, and it's easy to edit. 99 play: Chris Hülsbeck's Shades stays silent in the emulator.
+**Classics:** `make top-tunes` does the same with the list in [tools/top_tunes.txt](tools/top_tunes.txt), into `server/tunes/top/`: 100 well-known game tunes, by Rob Hubbard, Martin Galway, Jeroen Tel, Ben Daglish, Matt Gray, Chris Hülsbeck, Tim Follin and others, among them the most remixed (Remix64's statistics of RKO). There is no voted chart to download (HVSC's own Top 100 from 2000 isn't online, CSDb ranks releases, not single tunes), so the list is hand-picked; every path is checked against HVSC's list, and it's easy to edit. 99 play: Chris Hülsbeck's Shades stays silent in the emulator.
 
 **How:** the emulator has the whole 64 KB of C64 RAM (no `C64_PAGED`), in the [shared RAM](#the-modes-shared-ram). The main loop runs the emulator 25 ms ahead of time, the play calls of each frame together (at most 16, so even a 16× multi-speed tune keeps up); a tune plays on behind the menu. Core 0's share, in the statistics: Rob Hubbard's Commando (a play call 50 times a second) 2 to 4 %, Martin Galway's Arkanoid (real time, with digi drums) 18 to 21 %. The ESP32 needed 7 and 38 % for them. The output stayed clean (0 late blocks, the self-check passes), and in over a minute of Arkanoid the Pico logged no drop of the pad's link (on the ESP32 it dropped after 13 to 20 s; still to confirm with buttons pressed). 
 **Timing** ([src/sound/sid_bus.c](src/sound/sid_bus.c)): every write goes into a queue with its due time, the period's start plus its cycle stamp, and a hardware alarm sends each at that moment, as a C64 would space them: a digi's volume writes all through the period, not in a burst at frame time. A write takes about 4 µs: 16 bits at 10 MHz into the two 595s, the latch, then CS# low for 2 µs (a whole PHI2 cycle). The statistics show the writes, how late the latest went out, the queue's peak and dropped writes. Measured: at most 28 µs late (the interrupt's own latency), Arkanoid about 2,200 writes a second with up to 250 waiting, nothing dropped, also across tune changes. Two things hold core 0's interrupts and make writes late: a settings save (about 30 ms, after a scene or option change) and the self-check (`k`, about 90 ms). The bus works without the SID board, so the scope shows it: [CS# on J4 pin 8](../../docs/hm412/10-controller-sid-writes.svg). The picture runs the 25 ms ahead of the sound.
@@ -406,7 +406,7 @@ Plays `.spc` files, the SNES' counterpart to `.sid`: a snapshot of the console's
 
 **From the server** ([how](#files-from-a-server)): the songs [tools/snes_songs.txt](tools/snes_songs.txt) names, in its order, each its `.spc`, straight into the sound RAM; so there is no room for the next one ahead. A song comes in 0.1 to 0.3 s and plays about 2.3 s after the press (measured 2026-12-24). `@snes N` plays song N of `http://<server>/spc.txt`. For other songs: change the list, `make serve` again.
 
-**Songs:** your own files, in `build/spc/` in the repo's root, never in the repo.
+**Songs:** your own files, in `server/spc/` in the repo's root, never in the repo.
 
 **The switch** (`sid_bus_snes` in [sid_bus.c](src/sound/sid_bus.c)): on entry the clock starts the SIDKick anew and says the word its loader waits for; on leaving it starts it anew without, and it is the SID again. That takes 0.7 and 0.5 s; whoever comes in between waits for his turn. Nothing can be read back, so without the second firmware the scene shows the song, and the SIDKick makes noises or nothing.
 
@@ -422,9 +422,9 @@ xkcd comics on the tube ([../common/scope/comic.c](../common/scope/comic.c)): fo
 
 **From the server** ([how](#files-from-a-server)): the comics come one by one, in their numbers' order, the next one ahead; the scene goes on where it was, until the clock restarts. For new comics: the list below, `make comics`, and `make serve` again.
 
-**Comics:** list them in [tools/comics.txt](tools/comics.txt), one a line, the number and options for the converter if a comic needs any, and run `make comics`. [tools/pack_comics.js](tools/pack_comics.js) converts each on this Mac with [simulator/tools/comic.js](../../simulator/tools/comic.js) (`--trace --pages --font`: autotrace's centre lines, the text apart from the picture with macOS's text recognition, see [../common/scope](../common/scope/README.md)), prints the pages and their orbits, packs them in the format comic.c describes (lines and ellipses as 16-bit coordinates, the text as strings: about 1 to 4 KB a comic) into `build/comics.bin`; the server takes it apart again. The conversions stay in `build/comics/xkcd-N/` with their preview pictures (`pages.png`); delete one to convert it again. A strip of several panels, each with its own border (2219), comes panel by panel: each without its border, as large as the round screen allows, with its own speeches on its own pages; the title page comes once, before the first panel. (The whole strip at once would get too small to read; `--panels whole` in the list keeps it whole anyway.) The text recognition can misread a word (2347's "A PROJECT" comes out "A PROTECT").
+**Comics:** list them in [tools/comics.txt](tools/comics.txt), one a line, the number and options for the converter if a comic needs any, and run `make comics`. [tools/pack_comics.js](tools/pack_comics.js) converts each on this Mac with [simulator/tools/comic.js](../../simulator/tools/comic.js) (`--trace --pages --font`: autotrace's centre lines, the text apart from the picture with macOS's text recognition, see [../common/scope](../common/scope/README.md)), prints the pages and their orbits, packs them in the format comic.c describes (lines and ellipses as 16-bit coordinates, the text as strings: about 1 to 4 KB a comic) into `server/comics.bin`; the server takes it apart again. The conversions stay in `build/comics/xkcd-N/` with their preview pictures (`pages.png`); delete one to convert it again. A strip of several panels, each with its own border (2219), comes panel by panel: each without its border, as large as the round screen allows, with its own speeches on its own pages; the title page comes once, before the first panel. (The whole strip at once would get too small to read; `--panels whole` in the list keeps it whole anyway.) The text recognition can misread a word (2347's "A PROJECT" comes out "A PROTECT").
 
-The simulator plays the same pack: its Comics scene, `build/comics.bin` loaded or dropped on the page.
+The simulator plays the same pack: its Comics scene, `server/comics.bin` loaded or dropped on the page.
 
 ## A SIDKick pico in the SID board's socket
 

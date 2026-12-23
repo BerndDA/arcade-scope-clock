@@ -21,7 +21,7 @@ Run it from this folder. The C64 state `bubble.c64` comes from `make bubble D64=
 python3 sprites.py [frames [stages]]   # Giana: about 25 minutes in VICE
 cc -O2 -std=c11 -DC64_GAME -I../../../firmware/common/c64 -I../../../firmware/common/scope -I../../../firmware/common/bubble bubble_sprites.c \
   ../../../firmware/common/bubble/bubble_game.c ../../../firmware/common/bubble/ember.c ../../../firmware/common/c64/c64.c ../../../firmware/common/scope/*.c -lm -o ../../../build/orbit-game/bubble_sprites
-../../../build/orbit-game/bubble_sprites ../../../build/orbit-game/bubble.c64 > ../../../build/orbit-game/bubble-sprites.json
+../../../build/orbit-game/bubble_sprites ../../../server/c64/bubble.c64 > ../../../build/orbit-game/bubble-sprites.json
 node shapes.js sheet                   # sheet-giana.png, sheet-others.png
 node shapes.js sheet bubble            # sheet-bubble.png
 ```

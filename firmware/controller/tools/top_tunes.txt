@@ -1,7 +1,7 @@
 # SID classics for make top-tunes: one HVSC path per line (from C64Music/), # comments.
 # Hand-picked, not a voted chart: famous game and demo tunes, the most remixed among them
 # (Remix64's RKO statistics), by the best-known composers. Edit freely: every path must be in
-# HVSC's DOCUMENTS/Songlengths.md5 (tunes/ keeps a copy after the first run).
+# HVSC's DOCUMENTS/Songlengths.md5 (server/tunes/ keeps a copy after the first run).
 /MUSICIANS/H/Hubbard_Rob/Commando.sid
 /MUSICIANS/H/Hubbard_Rob/Monty_on_the_Run.sid
 /MUSICIANS/H/Hubbard_Rob/Delta.sid

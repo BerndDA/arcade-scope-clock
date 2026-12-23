@@ -9,7 +9,8 @@ ROOT = $(abspath ../../..)
 TOOL = $(ROOT)/simulator/tools/mario-kart
 GAME = $(ROOT)/build/snes
 LAKE = $(GAME)/lakesnes/snes
-SPC = $(ROOT)/build/spc
+SPC = $(ROOT)/server/spc
+WAVS = $(ROOT)/build/spc-wav
 ROM = $(GAME)/Super Mario Kart (USA).sfc
 B = build
 CC = cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -Wdouble-promotion -isystem $(LAKE) -I $(TOOL)
@@ -41,8 +42,8 @@ wave_fuzz:
 	@$(B)/wave fuzz 300
 link0 link1 link2 link3: link%:   # the sound chip over the SID's bus: as it is, writes lost, writes doubled, the chip started anew
 	@$(B)/link "$(ROM)" $(B)/theirs.bin 6000 $*
-tunes: $(B)/stune $(SPC)/kart/title.spc     # songs against LakeSnes'; WAV=1: also to be heard, in build/spc/wav
-	@mkdir -p $(SPC)/wav; find $(SPC) -name '*.spc' -print0 | xargs -0 -n 3 -P 8 $(B)/stune $(or $(SECONDS),30) $(if $(WAV),$(SPC)/wav,-)
+tunes: $(B)/stune $(SPC)/kart/title.spc     # songs against LakeSnes'; WAV=1: also to be heard, in build/spc-wav
+	@mkdir -p $(WAVS); find $(SPC) -name '*.spc' -print0 | xargs -0 -n 3 -P 8 $(B)/stune $(or $(SECONDS),30) $(if $(WAV),$(WAVS),-)
 songs: $(B)/stune $(B)/voices   # one that waits for ENDX (test/song.py), without the game
 	@$(B)/stune 20 - $(B)/endx.spc; $(B)/voices $(B)/endx.spc
 theirs: $(B)/theirs.bin
@@ -74,7 +75,7 @@ $(B)/spchotd.o $(B)/spcstepd.o: $(B)/spc%d.o: spc.c $(HEAD)
 	$(CC) -DSPC_$(if $(findstring hot,$*),HOT,STEP) -DSPC_DIRTY -c $< -o $@
 $(B)/link: test/link.c slink.c schip.c console.c $(B)/w65hot.o $(B)/w65step.o $(B)/spchotd.o $(B)/spcstepd.o $(HEAD) $(B)/dsp1.o
 	$(CC) $(filter %.c %.o,$^) -lc++ -lm -o $@
-# songs (.spc, stune.c): the owner's own in build/spc in the repo's root, never in the repo; and some made from the game
+# songs (.spc, stune.c): the owner's own in server/spc in the repo's root, never in the repo; and some made from the game
 $(B)/snap: test/snap.c test/plain.c test/game.h $(THEIRS)
 	$(CC) test/snap.c test/plain.c $(TOOL)/cart1.c $(TOOL)/sound1.c $(THEIRS) -lc++ -lm -o $@
 $(SPC)/kart/title.spc: $(B)/snap

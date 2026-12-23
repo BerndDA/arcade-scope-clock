@@ -1,4 +1,4 @@
-# make serve: which of the songs in build/spc the clock gets, in this order (a part of the file's path each)
+# make serve: which of the songs in server/spc the clock gets, in this order (a part of the file's path each)
 Aquatic Ambiance
 DK Island Swing
 Fear Factory

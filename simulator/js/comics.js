@@ -10,7 +10,7 @@ const comics = {
     if (data.length > SW.comic_max()) { alert(`comics.bin: ${data.length} bytes, more than the ${SW.comic_max()} there is room for`); return; }
     new Uint8Array(SW.memory.buffer, SW.comic_buf(), data.length).set(data);
     this.count = SW.comic_load(data.length);
-    if (!this.count) alert('Not a comics pack (make comics in firmware/controller writes build/comics.bin)');
+    if (!this.count) alert('Not a comics pack (make comics in firmware/controller writes server/comics.bin)');
     SW.cx_reset();
     document.getElementById('comicinfo').textContent = this.count ? `${this.count} comics loaded` : '';
   },

@@ -43,7 +43,7 @@ It sounds similar, not the same, as the AY and the SID differ:
 
 ## The test on the Mac
 
-The ROMs aren't in the repo. `build/vectrex/bios.bin` (8 KB) is where the test looks first.
+The ROMs aren't in the repo. `server/vectrex/bios.bin` (8 KB) is where the test looks first.
 
 ```sh
 make check [SECONDS=60] [CART=game.bin]   # with the sanitizers: what it draws, the sound, unknown opcodes

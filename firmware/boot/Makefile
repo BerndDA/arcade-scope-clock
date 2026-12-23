@@ -17,7 +17,7 @@ flash: build
 	$(PICO) picotool load build/scope_boot_wifi_firmware.bin -t bin -p 0 -u -v $(CLOCK)
 	$(MAKE) load N=1 BIN=$(abspath ../controller/build/scope_clock.bin)
 # What is flashed is what the server has for the way back from Doom. The record (src/main.c): erased, the clock and Kart
-IMAGES = ../../build/boot/images
+IMAGES = ../../server/firmware
 NAME = $(if $(filter 1,$(N)),clock,kart)
 there = @$(PICO) picotool info $(CLOCK) -F > /dev/null; picotool partition info $(CLOCK) 2>/dev/null | grep -q '00051000->00200000' || \
 	{ picotool reboot $(CLOCK); echo "no boot loader on this Pico, or an older one: make flash in firmware/boot first"; exit 1; }

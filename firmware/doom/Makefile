@@ -42,7 +42,7 @@ wad: build $(H)/packed.bin
 
 # Program and WAD in one, as the boot loader wants it
 IMAGE = build/doom.bin
-IMAGES = ../../build/boot/images
+IMAGES = ../../server/firmware
 image: wad
 	python3 -c "import sys; p = open('build/scope_doom.bin', 'rb').read(); open('$(IMAGE)', 'wb').write(p.ljust($(WAD_OFFSET), b'\xff') + open('$(FLASH)', 'rb').read())"
 	@mkdir -p $(IMAGES)

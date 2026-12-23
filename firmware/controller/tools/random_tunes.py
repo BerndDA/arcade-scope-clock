@@ -3,14 +3,14 @@
 a list (make top-tunes: tools/top_tunes.txt).
 
 Picks N tunes at random from HVSC's list of every tune (DOCUMENTS/Songlengths.md5
-on a mirror, kept in tunes/ after the first run), downloads them into
-tunes/random/ (replacing the ones there), and keeps only those the simulator's
+on a mirror, kept in server/tunes/ after the first run), downloads them into
+server/tunes/random/ (replacing the ones there), and keeps only those the simulator's
 emulator plays (not silent, not stuck) (simulator/tools/sid-check.js: the controller
 runs the same C64 emulator). `make serve` has them for the clock, with the ones
-in tunes/ itself.
+in server/tunes/ itself.
 
 Usage: random_tunes.py [N] [folder]   folder: MUSICIANS (default), GAMES, DEMOS or ALL
-       random_tunes.py --list FILE      the HVSC paths in FILE, into tunes/<FILE's name>/
+       random_tunes.py --list FILE      the HVSC paths in FILE, into server/tunes/<FILE's name>/
        HVSC_MIRROR=https://.../C64Music to use another mirror.
 Standard library only. The tunes belong to their composers: they stay out of git.
 """
@@ -24,7 +24,7 @@ import urllib.request
 
 MIRROR = os.environ.get('HVSC_MIRROR', 'https://hafnium.prg.dtu.dk/HVSC/C64Music').rstrip('/')
 HERE = os.path.dirname(os.path.abspath(__file__))
-TUNES = os.path.join(HERE, '..', 'tunes')
+TUNES = os.path.join(HERE, '..', '..', '..', 'server', 'tunes')
 LIST = os.path.join(TUNES, 'Songlengths.md5')
 CHECK = os.path.join(HERE, '..', '..', '..', 'simulator', 'tools', 'sid-check.js')
 
@@ -115,7 +115,7 @@ def main():
                 os.remove(f)
                 if f not in good:
                     print(f'  {p}: skipped (the emulator has trouble with it)')
-    print(f'{len(kept)} tunes, {size} bytes in tunes/{os.path.basename(out)}/')
+    print(f'{len(kept)} tunes, {size} bytes in server/tunes/{os.path.basename(out)}/')
 
 
 main()

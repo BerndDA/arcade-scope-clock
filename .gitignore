@@ -28,3 +28,7 @@ case/logo/
 
 # C64 disk images (games, not ours to publish)
 *.d64
+
+# What the clock's server serves (firmware/controller, make serve): games, tunes, songs, comics, programs with ROMs in
+# them, and the clock's notes. Not ours to publish
+/server/
