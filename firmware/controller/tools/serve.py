@@ -131,13 +131,15 @@ def mod_name(data, path):
 def xm_song(data, path):
     """(name, packed)"""
     try:
-        out = xm.convert(data)[0]
+        out, _, song = xm.convert(data, MOD_MAX)
     except xm.Failed as e:
         raise Failed(e)
     if len(out) > MOD_MAX:
         raise Failed(f"{-(-len(out) // 1024)} KB when packed, the clock has room for {MOD_MAX // 1024}")
-    if not out[26:46].strip(b" \0"):            # no title: the file's name, without "whoever - "
-        out = out[:26] + stem(path).split(" - ", 1)[-1].encode("ascii", "replace")[:20].ljust(20) + out[46:]
+    if song.fours:
+        print(f"{stem(path)}: {song.fours} samples in 4 bits, so that it fits")
+    if not out[30:50].strip(b" \0"):            # no title: the file's name, without "whoever - "
+        out = out[:30] + stem(path).split(" - ", 1)[-1].encode("ascii", "replace")[:20].ljust(20) + out[50:]
     return stem(path)[:TUNE_MAX], out
 
 

@@ -4,9 +4,14 @@
 #include <math.h>
 #include <string.h>
 
+#ifndef XMC_RAM
+#define XMC_RAM                 /* on the clock what runs most lies in the RAM */
+#endif
+
 #define GLIDE 160               /* a change of volume takes so many samples: 3.6 ms */
-#define HEAD 46
-#define INSTRUMENT 208
+#define HEAD 50
+#define INSTRUMENT 112          /* 96 the map, 16 more: see set() */
+#define ENVELOPE 48
 #define SAMPLE 21
 
 #define DIES 0.97f              /* what is cut off, from sample to sample */
@@ -14,14 +19,92 @@
 static uint32_t u16(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8; }
 static uint32_t u32(const uint8_t *p) { return u16(p) | u16(p + 2) << 16; }
 
+/* ---- samples in 4 bits: IMA's ADPCM in blocks (xm.py) */
+
+#define BLOCK 256
+#define BLOCK_BYTES (3 + BLOCK / 2)
+#define ELSEWHERE 0x80000000u   /* a window's place: none yet */
+
+static const int16_t steps[89] = {
+	7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173,
+	190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066,
+	2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818,
+	18500, 20350, 22385, 24623, 27086, 29794, 32767 };
+
+static const int8_t next_step[8] = { -1, -1, -1, -1, 2, 4, 6, 8 };
+
+static inline int within(int v) { return v < -32768 ? -32768 : v > 32767 ? 32767 : v; }
+static inline int8_t top(int v) { return (int8_t)(v >= 32640 ? 127 : (v + 128) >> 8); }
+static inline int decode_one(const uint8_t *block, uint32_t i, int v, int *k)   /* i: from 1 */
+{
+	const int h = block[3 + (i - 1) / 2] >> (((i - 1) & 1) * 4), d = (steps[*k] * (2 * (h & 7) + 1)) >> 3, n = *k + next_step[h & 7];
+
+	*k = n < 0 ? 0 : n > 88 ? 88 : n;
+	return within(h & 8 ? v - d : v + d);
+}
+
+/* n more values from the i-th of the block on, into out unless it is NULL */
+XMC_RAM static void decode(struct xmc_channel *c, const uint8_t *block, uint32_t i, uint32_t n, int8_t *out)
+{
+	const uint32_t end = i + n;
+	int v = c->value, k = c->index;
+
+	if (!i) {
+		v = (int16_t)u16(block);
+		k = block[2] > 88 ? 88 : block[2];
+		if (out) *out++ = top(v);
+		i++;
+	}
+	if (out) for (; i < end; i++) { v = decode_one(block, i, v, &k); *out++ = top(v); }
+	else for (; i < end; i++) v = decode_one(block, i, v, &k);
+	c->value = (int16_t)v;
+	c->index = (uint8_t)k;
+}
+
+/* The window where pos is: cheap for the next one, else from the kept place before it. Behind its last value the one after it */
+XMC_RAM static void window(struct xmc_channel *c)
+{
+	const uint32_t base = c->pos & ~(uint32_t)(XMC_WINDOW - 1), in = base % BLOCK;
+	const uint8_t *const block = (const uint8_t *)c->data + base / BLOCK * BLOCK_BYTES;
+	const uint32_t n = c->len - base < XMC_WINDOW ? c->len - base : XMC_WINDOW;
+
+	if (base != c->from + XMC_WINDOW && in) {
+		if (c->block != (uint16_t)(base / BLOCK)) {
+			c->block = (uint16_t)(base / BLOCK);
+			c->keeps = 0;
+		}
+		uint32_t k = in / 64 < c->keeps ? in / 64 : c->keeps;
+		if (k) {
+			c->value = c->kept[k - 1];
+			c->index = c->kept_index[k - 1];
+		}
+		for (; k < in / 64; k++) {
+			decode(c, block, k * 64, 64, NULL);
+			c->kept[k] = c->value;
+			c->kept_index[k] = c->index;
+			c->keeps = (uint8_t)(k + 1);
+		}
+		decode(c, block, k * 64, in - k * 64, NULL);
+	}
+	decode(c, block, in, n, c->win);
+	c->from = base;
+	if (base + n >= c->len) return;
+	if ((base + n) % BLOCK == 0) c->win[n] = top((int16_t)u16(block + BLOCK_BYTES));
+	else {
+		int k = c->index;
+		c->win[n] = top(decode_one(block, in + n, c->value, &k));
+	}
+}
+static inline void at_hand(struct xmc_channel *c) { if (c->four && c->pos - c->from >= XMC_WINDOW) window(c); }
+
 static const uint8_t *track_of(const struct xmc *m, int pattern, int c)
 {
-	return m->file + u32(m->tracks_at + 4 * u16(m->numbers_at + 2 * (pattern * m->channels + c)));
+	return m->samples_at + SAMPLE * m->samples + u16(m->tracks_at + 2 * u16(m->numbers_at + 2 * (pattern * m->channels + c)));
 }
 
 static void enter(struct xmc *m, int order, int row);
 
-bool xmc_is(const uint8_t *file, size_t size) { return size > HEAD && !memcmp(file, "XMC1", 4); }
+bool xmc_is(const uint8_t *file, size_t size) { return size > HEAD && !memcmp(file, "XMC2", 4); }
 
 bool xmc_load(struct xmc *m, const uint8_t *f, size_t size, uint32_t rate)
 {
@@ -39,7 +122,7 @@ bool xmc_load(struct xmc *m, const uint8_t *f, size_t size, uint32_t rate)
 	m->linear = f[16] & 1;
 	m->speed = (int)u16(f + 18);
 	m->tempo = (int)u16(f + 20);
-	m->length = (uint32_t)((uint64_t)u32(f + 22) * rate / 1000);
+	m->length = (uint32_t)((uint64_t)u32(f + 26) * rate / 1000);
 	if (m->channels < 1 || m->channels > XMC_CHANNELS || !m->orders || m->restart >= m->orders || !m->speed || m->tempo < 32) return false;
 	m->order_at = f + HEAD;
 	size_t at = HEAD + (size_t)m->orders;
@@ -48,19 +131,24 @@ bool xmc_load(struct xmc *m, const uint8_t *f, size_t size, uint32_t rate)
 	m->rows_at = f + at + 2;
 	m->numbers_at = m->rows_at + 2 * m->patterns;
 	m->tracks_at = m->numbers_at + 2 * m->patterns * m->channels;
-	m->instruments_at = m->tracks_at + 4 * tracks;
-	m->samples_at = m->instruments_at + INSTRUMENT * m->instruments;
+	const int sounding = (int)u16(f + 22);
+	m->envelopes = (int)u16(f + 24);
+	m->which_at = m->tracks_at + 2 * tracks;
+	m->instruments_at = m->which_at + m->instruments;
+	m->envelopes_at = m->instruments_at + INSTRUMENT * sounding;
+	m->samples_at = m->envelopes_at + ENVELOPE * m->envelopes;
 	if ((size_t)(m->samples_at - f) + (size_t)(SAMPLE * m->samples) > size) return false;
 	for (int i = 0; i < m->orders; i++) if (m->order_at[i] >= m->patterns) return false;
 	for (int i = 0; i < m->patterns; i++) if (!u16(m->rows_at + 2 * i) || u16(m->rows_at + 2 * i) > 256) return false;
 	for (int i = 0; i < m->patterns * m->channels; i++) if (u16(m->numbers_at + 2 * i) >= tracks) return false;
-	for (uint32_t i = 0; i < tracks; i++) if (u32(m->tracks_at + 4 * i) >= size) return false;
+	for (int i = 0; i < m->instruments; i++) if (m->which_at[i] != 255 && m->which_at[i] >= sounding) return false;
 	for (int i = 0; i < m->samples; i++) {
 		const uint8_t *const s = m->samples_at + SAMPLE * i;
 		const uint32_t from = u32(s), len = u32(s + 4), loop = u32(s + 8), loop_len = u32(s + 12);
-		if (from > size || len > size - from || loop > len || loop_len > len - loop) return false;
+		const uint32_t left = len % BLOCK, bytes = s[18] & 4 ? len / BLOCK * BLOCK_BYTES + (left ? 3 + left / 2 : 0) : len;
+		if (len > 0x7FFFFFFF || from > size || bytes > size - from || loop > len || loop_len > len - loop) return false;
 	}
-	for (int i = 0; i < 20; i++) m->title[i] = f[26 + i] >= 32 && f[26 + i] < 127 ? (char)f[26 + i] : ' ';
+	for (int i = 0; i < 20; i++) m->title[i] = f[30 + i] >= 32 && f[30 + i] < 127 ? (char)f[30 + i] : ' ';
 	for (int i = 19; i >= 0 && m->title[i] == ' '; i--) m->title[i] = 0;
 	m->volume = 64;
 	for (int i = 0; i < m->channels; i++) m->ch[i].held = true;
@@ -127,7 +215,11 @@ int xmc_rows_now(const struct xmc *m) { return (int)u16(m->rows_at + 2 * m->orde
 
 /* ---- the notes */
 
-static const uint8_t *instrument(const struct xmc *m, int ins) { return ins >= 1 && ins <= m->instruments ? m->instruments_at + INSTRUMENT * (ins - 1) : NULL; }
+static const uint8_t *instrument(const struct xmc *m, int ins)
+{
+	const int k = ins >= 1 && ins <= m->instruments ? m->which_at[ins - 1] : 255;
+	return k != 255 ? m->instruments_at + INSTRUMENT * k : NULL;
+}
 
 static float period_of(const struct xmc *m, float note, int fine)      /* note 48: C-4 */
 {
@@ -166,7 +258,19 @@ static bool begin(struct xmc *m, struct xmc_channel *c, int note, uint32_t from)
 	c->frac = 0;
 	c->back = false;
 	c->pos = from;
-	if (from < c->len) c->data = (const int8_t *)m->file + u32(s);
+	c->four = s[18] & 4;
+	c->from = c->four ? ELSEWHERE : 0;
+	c->keeps = 0;                   /* (another sample) */
+	c->first = 0;
+	if (from < c->len) {
+		c->data = (const int8_t *)m->file + u32(s);
+		if (c->kind == 1) {                     /* (what comes after its last value) */
+			c->pos = c->loop;
+			at_hand(c);
+			c->first = (c->four ? c->win : c->data)[c->loop - c->from];
+			c->pos = from;
+		}
+	}
 	c->gain = -1.0f;                /* at once as loud as it shall be */
 	c->period = c->out = limit(period_of(m, (float)(note - 1 + c->rel), c->fine));
 	return true;
@@ -183,7 +287,7 @@ static void anew(const struct xmc *m, struct xmc_channel *c)
 	if (!(c->vib_wave & 4)) c->vib_at = 0;
 	if (!(c->trem_wave & 4)) c->trem_at = 0;
 	c->auto_at = 0;
-	c->auto_amp = i && !i[96 + 107] ? (uint16_t)(i[96 + 108] << 8) : 0;
+	c->auto_amp = i && !i[96 + 11] ? (uint16_t)(i[96 + 12] << 8) : 0;
 }
 
 static void let_go(const struct xmc *m, struct xmc_channel *c)
@@ -191,7 +295,7 @@ static void let_go(const struct xmc *m, struct xmc_channel *c)
 	const uint8_t *const i = instrument(m, c->plays);
 
 	c->held = false;
-	if (!i || !(i[96 + 104] & 1)) c->volume = 0;
+	if (!i || !(i[96 + 8] & 1)) c->volume = 0;
 }
 
 static void louder(struct xmc_channel *c, int by)
@@ -347,11 +451,12 @@ static void set(struct xmc *m, struct xmc_channel *c, float period, float volume
 	float v = volume * (float)m->volume * (1.0f / 64.0f / 64.0f / 128.0f);
 
 	if (i) {
-		const uint8_t *const r = i + 96, *const more = r + 96;    /* points; count, 2: sustain, loop's begin, end; 8: type; 10: vibrato */
-		const int n = more[0] > 12 ? 12 : more[0];
+		const uint8_t *const more = i + 96;     /* count of points, 2: sustain, loop's begin, end; 8: type; 10: vibrato */
+		const uint8_t *const r = m->envelopes_at + ENVELOPE * more[9];
+		const int n = more[9] >= m->envelopes ? 0 : more[0] > 12 ? 12 : more[0];
 		if (!c->held) {
-			const int32_t out = (int32_t)u16(more + 14);
-			c->fade = c->fade > out ? c->fade - out : 0;
+			const uint32_t out = u16(more + 14);
+			c->fade = (uint16_t)(c->fade > out ? c->fade - out : 0);
 		}
 		v *= (float)c->fade * (1.0f / 32768.0f);
 		if (more[8] & 1 && n) {
@@ -494,55 +599,66 @@ static void turn(struct xmc_channel *c)         /* past an end */
 	c->back = !c->back;
 }
 
-static void mix(struct xmc *m, struct xmc_channel *c, float *out, int n)
+XMC_RAM static void mix(struct xmc *m, struct xmc_channel *c, float *out, int n)
 {
-	float gain = c->gain, v = c->last;
+	float last = 0.0f;
 
+	if (c->ramp == 0) c->gain = c->to;
 	while (n > 0 && c->data) {
-		const int8_t *const d = c->data;
-		if (c->pos + 1 >= c->len || c->back || c->ramp) {          /* one by one */
-			const float a = (float)d[c->pos];
-			const float b = c->pos + 1 < c->len ? (float)d[c->pos + 1] : c->kind == 1 ? (float)d[c->loop] : c->kind ? a : 0.0f;
-			v = (a + (b - a) * ((float)c->frac * (1.0f / 65536.0f))) * gain;
-			*out++ += v;
+		at_hand(c);
+		const int8_t *const d = c->four ? c->win : c->data;
+		const uint32_t base = c->from;
+		if (c->pos + 1 >= c->len) {     /* the last value, before what the loop has next */
+			const int a = d[c->pos - base], b = c->kind == 1 ? c->first : c->kind ? a : 0;
+			last = (float)(a * 65536 + (b - a) * (int)c->frac) * (1.0f / 65536.0f) * c->gain;
+			*out++ += last;
 			n--;
-			if (c->ramp) {
-				gain += c->by;
-				if (!--c->ramp) gain = c->to;
-			}
-			if (!c->back) {
-				c->frac += c->step;
-				c->pos += c->frac >> 16;
-				c->frac &= 0xFFFF;
-				if (c->pos >= c->len) turn(c);
-			} else {
-				const int32_t f = (int32_t)c->frac - (int32_t)c->step;
-				c->pos = (uint32_t)((int32_t)c->pos + (f >> 16));
-				c->frac = (uint32_t)f & 0xFFFF;
-				if ((int32_t)c->pos < (int32_t)c->loop) turn(c);
-			}
+			if (c->ramp) c->gain = --c->ramp ? c->gain + c->by : c->to;
+			if (c->back) c->frac -= c->step;
+			else c->frac += c->step;
+			c->pos += (uint32_t)((int32_t)c->frac >> 16);
+			c->frac &= 0xFFFF;
+			if (c->back ? (int32_t)c->pos < (int32_t)c->loop : c->pos >= c->len) turn(c);
 			continue;
 		}
-		const uint32_t end = c->len - 1, step = c->step;
-		uint32_t pos = c->pos, frac = c->frac;
-		for (; n > 0 && pos < end; n--) {
-			const float a = (float)d[pos], b = (float)d[pos + 1];
-			v = (a + (b - a) * ((float)frac * (1.0f / 65536.0f))) * gain;
-			*out++ += v;
-			frac += step;
-			pos += frac >> 16;
-			frac &= 0xFFFF;
+		/* as many as come from what is at hand, up to an end, in the same direction and with the same change of volume */
+		uint32_t low = !c->back ? c->pos : c->loop > base ? c->loop : base, high = c->four && base + XMC_WINDOW < c->len ? base + XMC_WINDOW : c->len - 1;
+		if (c->pos - low > 0x3FFF) low = c->pos - 0x3FFF;
+		if (high - c->pos > 0x3FFF) high = c->pos + 0x3FFF;
+		const int8_t *const from = d + (low - base);
+		uint32_t at = (c->pos - low) << 16 | c->frac, k = (uint32_t)n;
+		const uint32_t step = c->step;
+		if (step) {
+			const uint32_t most = c->back ? at / step + 1 : (((high - low) << 16) - at + step - 1) / step;
+			if (most < k) k = most;
 		}
-		c->pos = pos;
-		c->frac = frac;
-		if (pos >= c->len) turn(c);
+		if (c->ramp && c->ramp < k) k = c->ramp;
+		const uint32_t by = c->back ? 0u - step : step, count = k;
+		const float change = c->ramp ? c->by * (1.0f / 65536.0f) : 0.0f;
+		float gain = c->gain * (1.0f / 65536.0f), v = 0.0f;
+		for (; k; k--) {
+			const int8_t *const p = from + (at >> 16);
+			const int a = p[0];
+			v = (float)(a * 65536 + (p[1] - a) * (int)(at & 0xFFFF)) * gain;
+			*out++ += v;
+			gain += change;
+			at += by;
+		}
+		last = v;
+		n -= (int)count;
+		if (c->ramp) {
+			c->ramp = (uint8_t)(c->ramp - count);
+			c->gain = c->ramp ? gain * 65536.0f : c->to;
+		}
+		c->pos = low + (uint32_t)((int32_t)at >> 16);
+		c->frac = at & 0xFFFF;
+		if (c->back ? (int32_t)c->pos < (int32_t)c->loop : c->pos >= c->len) turn(c);
 	}
-	c->gain = gain;
-	c->last = v;
+	c->last = last;
 	if (c->data) return;
-	for (; n > 0; n--) *out++ += v *= DIES;         /* it ended here */
+	for (; n > 0; n--) *out++ += last *= DIES;      /* it ended here */
 	c->last = 0.0f;
-	m->tail += v;
+	m->tail += last;
 }
 
 void xmc_run(struct xmc *m, float *out, int n)
@@ -580,7 +696,8 @@ void xmc_look(const struct xmc *m, int channel, float *out, int n, float samples
 	const uint32_t by = (uint32_t)((float)c.step * samples / (float)n);
 
 	for (int i = 0; i < n; i++) {
-		out[i] = c.data ? (float)c.data[c.pos] * c.gain : 0.0f;
+		if (c.data) at_hand(&c);
+		out[i] = c.data ? (float)(c.four ? c.win : c.data)[c.pos - c.from] * c.gain : 0.0f;
 		if (!c.data) continue;
 		if (!c.back) {
 			c.frac += by & 0xFFFF;

@@ -122,7 +122,7 @@ int main(int argc, char **argv)
 	int n = snprintf(server_list, sizeof server_list, "SCOPE1 %d\n", SONGS);
 	for (int i = 0; i < SONGS; i++) {
 		memcpy(server_file[i], server_file[0], size);
-		server_file[i][xmc_is(server_file[0], size) ? 26 : 0] = (uint8_t)('1' + i);
+		server_file[i][xmc_is(server_file[0], size) ? 30 : 0] = (uint8_t)('1' + i);
 		server_size[i] = i == 1 ? MOD_ROOM : size;      /* one that fills the memory: none beside it */
 		server_crc[i] = crc32(server_file[i], server_size[i]);
 		n += snprintf(server_list + n, sizeof server_list - (size_t)n, "%u %08x %d\n", server_size[i], server_crc[i], i + 1);

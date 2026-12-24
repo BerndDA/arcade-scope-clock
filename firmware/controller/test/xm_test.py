@@ -49,6 +49,10 @@ n = len(r.instruments[1].samples[0].data)
 assert len(r.instruments[1].samples) <= 2 and 0.48 * 8363 < n < 0.8 * 8363, n
 assert len(out) < 1000 + samples and samples == sum(len(a.data) for i in r.instruments for a in i.samples)
 
+# too large: samples in 4 bits, as many as it takes
+small, _, r4 = xm.convert(f, len(out) - 1000)
+assert r4.fours == 1 and len(small) <= len(out) - 1000 and xm.convert(f, len(out))[2].fours == 0
+
 # damaged: refused or converted, nothing else
 refused = 0
 for k in range(400):

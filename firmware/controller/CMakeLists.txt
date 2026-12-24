@@ -29,6 +29,7 @@ set_source_files_properties(${COMMON}/snes/spc.c ${COMMON}/snes/stune.c ${COMMON
 
 # MOD TUNES: the player
 set_source_files_properties(${COMMON}/mod/mod.c ${COMMON}/mod/xmc.c PROPERTIES COMPILE_OPTIONS "-O2")
+set_property(SOURCE ${COMMON}/mod/xmc.c PROPERTY COMPILE_DEFINITIONS "XMC_RAM=__attribute__((section(\".time_critical.xmc\")))")
 
 # GIANA SISTERS' picture: VICE's own file, from the submodule
 set(VICE_SRC ${CMAKE_CURRENT_LIST_DIR}/../../vice/vice/src)

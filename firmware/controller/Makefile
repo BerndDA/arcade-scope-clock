@@ -47,7 +47,7 @@ check: build-host/remote_test build-host/stream_test build-host/vfill_test build
 	build-host/snes_test build-host/song.spc build-host/snes-view
 	build-host/snes_wire_test build-host/song.spc
 	$(MAKE) -C ../common/mod check
-	for s in song.mod song.xmc; do build-host/mod_test ../common/mod/build-host/$$s build-host/$$s.svg > build-host/mod_test.log || { tail -3 build-host/mod_test.log; exit 1; }; tail -1 build-host/mod_test.log; done
+	for s in song.mod song.xmc song4.xmc; do build-host/mod_test ../common/mod/build-host/$$s build-host/$$s.svg > build-host/mod_test.log || { tail -3 build-host/mod_test.log; exit 1; }; tail -1 build-host/mod_test.log; done
 	node ../../simulator/tools/snes-check.js build-host/snes-view
 	build-host/roms_test > build-host/roms_test.log || { tail -3 build-host/roms_test.log; exit 1; }; tail -1 build-host/roms_test.log
 	build-host/times_test

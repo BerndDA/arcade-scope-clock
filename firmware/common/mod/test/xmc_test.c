@@ -40,7 +40,7 @@ int main(int argc, char **argv)
 
 	int played = 0;
 	for (int r = 0; r < 4000; r++) {
-		const size_t s = r % 4 ? size : (size_t)rand() % size, head = r % 2 ? s : s < 3500 ? s : 3500;
+		const size_t s = r % 4 ? size : (size_t)rand() % size, head = r % 2 ? s : s < 2500 ? s : 2500;
 		uint8_t *const bad = malloc(s ? s : 1);         /* its own size: the sanitizer sees a byte too far */
 		memcpy(bad, file, s);
 		for (int k = rand() % 30; k-- && s;) bad[(size_t)rand() % head] = (uint8_t)rand();

@@ -11,10 +11,12 @@ XM ?= ../../../server/mod
 B = build-host
 CONVERT = python3 ../../controller/tools/xm.py
 
-check: $(B)/mod_test $(B)/song.mod $(B)/song8.mod $(B)/xmc_test $(B)/song.xmc $(B)/amiga.xmc $(if $(XMP),$(B)/against $(B)/xm_against)
+check: $(B)/mod_test $(B)/song.mod $(B)/song8.mod $(B)/xmc_test $(B)/song.xmc $(B)/amiga.xmc $(B)/four_test $(B)/song4.xmc $(if $(XMP),$(B)/against $(B)/xm_against)
 	$(B)/mod_test $(B)/song.mod
 	$(B)/mod_test $(B)/song8.mod
 	$(B)/xmc_test $(B)/song.xmc
+	$(B)/xmc_test $(B)/song4.xmc
+	$(B)/four_test $(B)/song4.xmc $(B)/song48.xmc
 	$(if $(XMP),$(B)/against $(B)/song.mod $(B)/song8.mod,@echo "without libxmp: not compared")
 	$(if $(XMP),$(B)/xm_against $(B)/song.xmc $(B)/song.xm $(B)/amiga.xmc $(B)/amiga.xm)
 against: $(B)/against $(B)/song.mod
@@ -32,6 +34,11 @@ $(B)/song.mod $(B)/song8.mod: test/song.py
 $(B)/song.xmc $(B)/amiga.xmc: test/xm_song.py ../../controller/tools/xm.py
 	@mkdir -p $(B)
 	python3 test/xm_song.py $(basename $@).xm $@ $(if $(findstring amiga,$@),--amiga)
+$(B)/song4.xmc: $(B)/song.xmc test/four_test.py
+	python3 test/four_test.py $(B)/song.xm $@ $(B)/song48.xmc
+$(B)/four_test: test/four_test.c xmc.c xmc.h
+	@mkdir -p $(B)
+	cc $(FLAGS) -fsanitize=address,undefined -fno-sanitize-recover -o $@ test/four_test.c xmc.c -lm
 $(B)/mod_test: test/mod_test.c mod.c mod.h
 	@mkdir -p $(B)
 	cc $(FLAGS) -fsanitize=address,undefined -fno-sanitize-recover -o $@ test/mod_test.c mod.c -lm

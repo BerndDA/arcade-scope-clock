@@ -14,11 +14,12 @@ Two players for MOD TUNES on the clock ([../../controller](../../controller/READ
 ## .xm
 
 - **Not the file itself**, but what [xm.py](../../controller/tools/xm.py) packs from it (its format is described there): the clock has room for 162 KB, and only what is heard stays.
+- **Samples in 4 bits** (ADPCM), if the song doesn't fit otherwise: in blocks of 256, each with its own beginning, since a loop to and fro is played backwards as well. A channel decodes 32 values at a time, and keeps the decoder's state at three places in a block for the way back. `make check` compares them with the same samples decoded beforehand: the same to the bit.
 - **Plays:** up to 32 channels, linear and the Amiga's periods, volume envelopes, fadeout, the instruments' vibrato, loops to and fro, the volume column, and FastTracker's effects.
 - **Leaves out:** panning and its envelopes (one speaker), glissando (E3x), and the filters and effects other trackers added.
 - **FastTracker's own rules**, which songs count on: a glide or an instrument without a note keeps the envelopes of the instrument that sounds, and a glide starts nothing on a silent channel; vibrato and tremolo stay where they are on a row's first tick; after tremor a channel stays silent until its next volume.
 - **No clicks:** a volume glides for 3.6 ms, a note that is cut off dies away within about 5 ms.
-- **On the clock** (2026-12-25) mixing takes 4 to 7 % of a core for most songs with up to 10 channels, up to 19 % with 16.
+- **On the clock** (2026-12-25) mixing takes 14 % of a core for a song with 16 channels, up to 29 % for another with some samples in 4 bits, and up to 41 % for one with 18 channels and all samples in 4 bits. The most is spent on decoding and on loops played backwards, so that code lies in the RAM (`XMC_RAM`); before, the last one had gaps at 60 %.
 
 `make check` plays a song of our own ([test/xm_song.py](test/xm_song.py)) with 12 channels and nearly all effects, with both kinds of periods, and some 2,000 damaged files. It compares each channel with libxmp, tick by tick: volume, pitch, and how loud the sound comes out. `make xm-against XM=folder` does that with any songs. Of 13 (2026-12-25), 12 have another volume in at most 0.6 % of the ticks and another pitch in at most 1.8 %: mostly the instruments' vibrato, whose slow start libxmp shapes in another way than FastTracker. The 13th was made by ModPlug, for which libxmp has another loudness; its volumes and pitches are the same.
 

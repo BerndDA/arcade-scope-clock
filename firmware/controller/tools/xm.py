@@ -9,22 +9,33 @@
 What goes, without a difference to be heard: patterns and rows the song never comes to, samples and instruments it never
 plays, of a sample what lies behind its loop or later than any note lasts. The song is played through for that, its notes
 and times only. Then 16-bit samples become 8-bit ones (the clock's output has 8), and the patterns are packed.
+If it is still too large, samples get 4 bits (ADPCM), first those that lose least by it, until the song fits.
 
-The format, little-endian. "XMC1", then u16: channels, orders, restart, tracks, instruments, samples, flags (1: linear
-periods), speed, tempo; the length in ms (u32); the title (20). The orders: a pattern's number each (u8). u16 the number of patterns, their rows
-(u16 each) and their tracks (u16 for each channel). For each track its place (u32), then the instruments (its map of 96
-notes to samples, 255: none; both envelopes; vibrato; fadeout), for each sample its place, length, loop, loop length (u32),
-volume, finetune, type (bits 0-1: the loop, 1 forward, 2 to and fro), panning, note (u8); the tracks; the samples.
+The format, little-endian. "XMC2", then u16: channels, orders, restart, tracks, instruments, samples, flags (1: linear
+periods), speed, tempo, the number of sounding instruments, of envelopes; the length in ms (u32); the title (20). The orders: a pattern's number each (u8). u16 the number of patterns, their rows
+(u16 each) and their tracks (u16 for each channel). For each track its place behind the first (u16); for each instrument which of the
+sounding ones it is (u8, 255: none), then those, 112 bytes each (its map of 96 notes to samples, 255: none; 16 bytes as in
+the .xm: how many points and so on, vibrato, fadeout, but the tenth is its volume envelope's number), the envelopes, 48
+bytes each; for each sample its place, length, loop, loop length (u32),
+volume, finetune, type (bits 0-1: the loop, 1 forward, 2 to and fro; 4: in 4 bits), panning, note (u8); the tracks; the samples.
 A track is one channel of a pattern: 1 to 127: so many empty rows; else 0x80 | what follows (1 note, 2 instrument, 4 volume,
 8 effect, 16 its parameter) | 32 * (so many more rows with the same, 0 to 3), and that. The same track is there once.
+A sample in 4 bits is ADPCM, IMA's but for the rounding (a step * (2 * half + 1) / 8), in blocks of 256 values, 131 bytes: the first value (i16), the step's index (u8), then the
+other 255, the low half of a byte first. The last block is as long as it has to be. 8 bits of the 16 are played.
 """
 import argparse
+import math
 import os
 import struct
 import sys
 
 ROOM = 162 * 1024           # MOD_ROOM in src/scenes/mod_tunes.c
-SIDKICK = 400 * 1024
+BLOCK = 256
+STEPS = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173,
+         190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066,
+         2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818,
+         18500, 20350, 22385, 24623, 27086, 29794, 32767]
+NEXT = (-1, -1, -1, -1, 2, 4, 6, 8)
 
 
 class Failed(Exception):
@@ -32,7 +43,8 @@ class Failed(Exception):
 
 
 class Sample:
-    """data: a list of values, 8 or 16 bits"""
+    """data: a list of values, 8 or 16 bits; four: the same in 4 bits, if it goes into the file so"""
+    four = None
 
 
 class Instrument:
@@ -318,6 +330,68 @@ def narrow(a):
     return [min(127, (v + 128) >> 8) for v in a.data] if a.wide else a.data
 
 
+def code(values, index):
+    """values after the first one, in 4 bits: (the halves, the sum of the errors' squares, the step's index then)"""
+    p, out, wrong = values[0], [], 0
+    for v in values[1:]:
+        step, d = STEPS[index], v - p
+        n = min(7, 4 * abs(d) // step)
+        q = step * (2 * n + 1) >> 3
+        p = max(-32768, p - q) if d < 0 else min(32767, p + q)
+        index = max(0, min(88, index + NEXT[n]))
+        wrong += (v - p) ** 2
+        out.append(n | 8 if d < 0 else n)
+    return out, wrong, index
+
+
+def four_bits(a):
+    """(the sample in 4 bits, how far its noise lies below it in dB)"""
+    d = a.data if a.wide else [v * 256 for v in a.data]
+    out, wrong, index = bytearray(), 1, 0
+    for at in range(0, len(d), BLOCK):
+        b = d[at:at + BLOCK]
+        first = min([index, *range(0, 89, 8)], key=lambda i: code(b[:33], i)[1])
+        halves, e, index = code(b, first)
+        wrong += e
+        out += struct.pack("<hB", b[0], first) + bytes(x | y << 4 for x, y in zip(halves[::2], halves[1::2] + [0]))
+    return bytes(out), 10 * math.log10((sum(v * v for v in d) + 1) / wrong)
+
+
+def from_four(raw, n):
+    """n values again, as the player has them: 8 bits"""
+    out = []
+    for at in range(0, n, BLOCK):
+        k = at // BLOCK * (BLOCK // 2 + 3)
+        p, index = struct.unpack_from("<hB", raw, k)
+        out.append(p)
+        for i in range(min(BLOCK, n - at) - 1):
+            h, step = raw[k + 3 + i // 2] >> 4 * (i & 1) & 15, STEPS[index]
+            q = step * (2 * (h & 7) + 1) >> 3
+            p = max(-32768, p - q) if h & 8 else min(32767, p + q)
+            index = max(0, min(88, index + NEXT[h & 7]))
+            out.append(p)
+    return [min(127, (v + 128) >> 8) for v in out]
+
+
+def squeeze(s, size, room):
+    """Samples in 4 bits until the song fits: how many (all, if it doesn't even then)"""
+    same = {}
+    for i in s.instruments:
+        for a in i.samples:
+            if len(a.data) >= 2 * BLOCK:
+                same.setdefault(bytes(v & 255 for v in narrow(a)), []).append(a)
+    ways = sorted(((*four_bits(its[0]), len(raw), its) for raw, its in same.items()), key=lambda w: -w[1])
+    done = 0
+    for four, _, was, its in ways:
+        if size <= room:
+            break
+        size -= was - len(four)
+        done += 1
+        for a in its:
+            a.four = four
+    return done
+
+
 def pack(s):
     """(the file, bytes of it that are samples)"""
     tracks, numbers, table = {}, [], bytearray()
@@ -325,48 +399,63 @@ def pack(s):
         for c in range(s.channels):
             t = pack_track([row[c] for row in p])
             numbers.append(tracks.setdefault(t, len(tracks)))
-    samples, datas, instruments = bytearray(), bytearray(), bytearray()
+    samples, datas, instruments, which = bytearray(), bytearray(), [], bytearray()
+    envelopes = []
     count, there = 0, {}
     for i in s.instruments:
-        instruments += bytes(k if k == 255 else k + count for k in i.map) + i.rest
+        if not i.samples:
+            which.append(255)
+            continue
+        which.append(len(instruments))
+        points, more = i.rest[:48], bytearray(i.rest[96:112])
+        more[9] = 255
+        if more[8] & 1 and more[0]:
+            if points not in envelopes:
+                envelopes.append(points)
+            more[9] = envelopes.index(points)
+        instruments.append(bytes(k if k == 255 else k + count for k in i.map) + more)
         count += len(i.samples)
     if count > 255:
         raise Failed("more than 255 samples")
-    head = struct.pack("<4s9HI", b"XMC1", s.channels, len(s.orders), s.restart, len(tracks), len(s.instruments), count, s.flags & 1, s.speed, s.tempo, round(s.length * 1000)) + s.name
+    head = struct.pack("<4s11HI", b"XMC2", s.channels, len(s.orders), s.restart, len(tracks), len(s.instruments), count, s.flags & 1, s.speed, s.tempo, len(instruments), len(envelopes), round(s.length * 1000)) + s.name
     head += bytes(s.orders) + struct.pack(f"<H{len(s.patterns)}H{len(numbers)}H", len(s.patterns), *(len(p) for p in s.patterns), *numbers)
-    body = b"".join(tracks)
-    first = len(head) + 4 * len(tracks) + len(instruments) + 21 * count
-    at = first
+    body, instruments = b"".join(tracks), bytes(which) + b"".join(instruments) + b"".join(envelopes)
+    if len(body) > 0xFFFF:
+        raise Failed("too many notes")
+    first = len(head) + 2 * len(tracks) + len(instruments) + 21 * count
+    at = 0
     for t in tracks:
-        table += struct.pack("<I", at)
+        table += struct.pack("<H", at)
         at += len(t)
+    at += first
     for i in s.instruments:
         for a in i.samples:
-            raw = bytes(v & 255 for v in narrow(a))
+            raw = a.four or bytes(v & 255 for v in narrow(a))
             if raw not in there:                        # the same sample in two instruments
                 there[raw] = at + len(datas)
                 datas += raw
-            samples += struct.pack("<IIIIBbBBb", there[raw], len(raw), a.loop, a.loop_len, a.volume, a.fine, a.kind, a.pan, a.note)
-    return head + bytes(table) + bytes(instruments) + bytes(samples) + body + bytes(datas), len(datas)
+            samples += struct.pack("<IIIIBbBBb", there[raw], len(a.data), a.loop, a.loop_len, a.volume, a.fine, a.kind | (4 if a.four else 0), a.pan, a.note)
+    return head + bytes(table) + instruments + bytes(samples) + body + bytes(datas), len(datas)
 
 
 def unpack(f):
     """What the player will read, to check it: (orders, patterns, samples)"""
-    tag, channels, orders, _, tracks, instruments, samples, *_ = struct.unpack_from("<4s9HI", f)
-    at = 46
+    tag, channels, orders, _, tracks, instruments, samples, _, _, _, sounding, envelopes, _ = struct.unpack_from("<4s11HI", f)
+    at = 50
     order = list(f[at:at + orders])
     at += orders
     n = struct.unpack_from("<H", f, at)[0]
     rows = struct.unpack_from(f"<{n}H", f, at + 2)
     numbers = struct.unpack_from(f"<{n * channels}H", f, at + 2 + 2 * n)
     at += 2 + 2 * n + 2 * n * channels
-    place = struct.unpack_from(f"<{tracks}I", f, at)
-    at += 4 * tracks + 208 * instruments
+    place = struct.unpack_from(f"<{tracks}H", f, at)
+    at += 2 * tracks + instruments + 112 * sounding + 48 * envelopes
+    body = at + 21 * samples
     patterns = []
     for p in range(n):
         cols = []
         for c in range(channels):
-            k, cells = place[numbers[p * channels + c]], []
+            k, cells = body + place[numbers[p * channels + c]], []
             while len(cells) < rows[p]:
                 w = f[k]
                 k += 1
@@ -383,16 +472,22 @@ def unpack(f):
     out = []
     for i in range(samples):
         a = struct.unpack_from("<IIIIBbBBb", f, at + 21 * i)
-        out.append((f[a[0]:a[0] + a[1]], *a[2:]))
+        data = bytes(v & 255 for v in from_four(f[a[0]:], a[1])) if a[6] & 4 else f[a[0]:a[0] + a[1]]
+        out.append((data, *a[2:]))
     return order, patterns, out
 
 
-def convert(f):
-    """An .xm file's bytes: (packed, bytes of samples in it, the reduced song)"""
+def convert(f, room=ROOM):
+    """An .xm file's bytes: (packed, bytes of samples in it, the reduced song); .fours of it: how many samples have 4 bits"""
     s = read(f)
     reduce(s)
     out, samples = pack(s)
-    want = [(bytes(v & 255 for v in narrow(a)), a.loop, a.loop_len, a.volume, a.fine, a.kind, a.pan, a.note) for i in s.instruments for a in i.samples]
+    s.fours = 0
+    if len(out) > room:
+        s.fours = squeeze(s, len(out), room)
+        out, samples = pack(s)
+    want = [(bytes(v & 255 for v in (from_four(a.four, len(a.data)) if a.four else narrow(a))), a.loop, a.loop_len, a.volume, a.fine,
+             a.kind | (4 if a.four else 0), a.pan, a.note) for i in s.instruments for a in i.samples]
     if unpack(out) != (s.orders, s.patterns, want):
         raise Failed("a mistake in this program: packed and unpacked it is another")
     return out, samples, s
@@ -415,8 +510,8 @@ def main():
         except Failed as e:
             print(f"{name}: {e}")
             continue
-        fits = "fits" if len(out) <= ROOM else "SIDKick" if samples <= SIDKICK else "no"
-        print(f"{'':5} {len(raw) / 1024:6.0f} {len(out) / 1024:6.0f} {(len(out) - samples) / 1024:6.0f} {samples / 1024:7.0f}  ({before / 1024:.0f}) {fits:8}{s.channels:2} ch  {name}")
+        fits = ("fits" if len(out) <= ROOM else "no") + (f", {s.fours} samples in 4 bits" if s.fours else "")
+        print(f"{'':5} {len(raw) / 1024:6.0f} {len(out) / 1024:6.0f} {(len(out) - samples) / 1024:6.0f} {samples / 1024:7.0f}  ({before / 1024:.0f}) {s.channels:2} ch  {name}: {fits}")
         for folder, data, ext in ((a.out, out, ".xmc"), (a.xm, a.xm and to_xm(s), ".xm")):
             if folder:
                 os.makedirs(folder, exist_ok=True)

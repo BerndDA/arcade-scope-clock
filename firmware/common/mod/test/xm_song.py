@@ -39,6 +39,8 @@ s.instruments = [
     instrument([sample(saw, 2, volume=50)], [(0, 64), (10, 30), (40, 20), (60, 0)], 1, kind=3, fade=600),
     instrument([sample(sine, 2, 8)], [(0, 10), (4, 64), (10, 20), (30, 0)], 0, (1, 2), 5, (0, 20, 8, 20), 1500),
     instrument([sample(sine, 1, note=12)], vibrato=(0, 0, 6, 30)),
+    instrument([sample([v >> 8 for v in ring[:3000]], 2, 1100)]),       # long loops, for samples in 4 bits
+    instrument([sample(ring[:5001], 1, 4100, wide=True)]),
 ]
 A, B = [[[(0,) * 5] * CHANNELS for _ in range(ROWS)] for _ in range(2)]
 
@@ -126,7 +128,7 @@ put(B, 5, 12, 56, 3, e=21, x=20)
 put(B, 9, 8, e=16, x=0x40)
 put(B, 7, 90, e=11, x=0)
 for k in range(CHANNELS):
-    put(B, k, 20 + 2 * k, 37 + 2 * k, 1 + k % 5)
+    put(B, k, 20 + 2 * k, 37 + 2 * k, 1 + k % len(s.instruments))
 s.orders, s.patterns = [0, 1], [A, B]
 f = xm.to_xm(s)
 with open(sys.argv[1], "wb") as out:
