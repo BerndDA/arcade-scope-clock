@@ -596,8 +596,59 @@ def reuse(board, ctx):
     print(f"{len(new)} of {total} tracks and vias taken over from tube-board-74a")
 
 
+# ---------------------------------------------------------------- the empty places: what this board taught, and the unicorn
+# Silkscreen only, all on the front: nobody sees the back. None of it in the barrier or on the ladder: no ink where the voltage could creep
+UNICORN = (71.2, 82.6, 1.75)                # its corner and its size, against the DG7-74A board's (whose drawing it is)
+ART = [   # text, x, y, size, side, angle
+    ("Claude", 76.5, 100.9, 1.5, "F", 0),
+    ("FORMER TOASTER: 93 K, NOW 63 K", 46.0, 107.2, 1.3, "F", 0),
+    ("SAME CHIP, BIGGER PACKAGE: CHECK PINS 2 AND 3 AGAIN", 54.5, 110.6, 1.2, "F", 0),
+    ("1 um TOO CLOSE\nIS TOO CLOSE", 11.5, 110.2, 1.1, "F", 0),
+    ("45 ROUTING RUNS ON THE LAST BOARD, 4 ON THE FIRST OF THIS SIZE", 69.0, 125.2, 1.2, "F", 0),
+    ("DRAW THE\nHIGH VOLTAGE\nYOURSELF.\nLEAVE THE REST\nTO THE ROUTER.", 80.6, 62.0, 1.1, "F", 0),
+    ("A TRIMMER IS NOT\nA SAFETY FEATURE.\nA RESISTOR IS.", 124.0, 89.5, 1.3, "F", 0),
+    ("8 MM OF NOTHING: THE BEST INSULATOR ON THIS BOARD", 148.0, 121.8, 1.3, "F", 0),
+    ("EVERYTHING HERE WAS SIMULATED. REALITY IS NEXT.", 148.0, 125.0, 1.3, "F", 0),
+    ("NOT A TOUCH SCREEN", 170.5, 85.0, 2.0, "F", 90),
+    ("STEEL SCREWS CONDUCT. KEEP YOUR DISTANCE.", 184.0, 82.0, 1.5, "F", 90),
+]
+
+
+def art(board, ctx):
+    import importlib.util
+    pcbnew = ctx.pcbnew
+    spec = importlib.util.spec_from_file_location("unicorn", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tube-board-74a", "tools", "unicorn.py"))
+    unicorn = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(unicorn)
+    ux, uy, k = UNICORN
+
+    def shape(kind, a, b, width):
+        g = pcbnew.PCB_SHAPE(board, kind)
+        g.SetLayer(pcbnew.F_SilkS)
+        g.SetStart(ctx.mm(ux + k * a[0], uy + k * a[1]))
+        g.SetEnd(ctx.mm(ux + k * b[0], uy + k * b[1]))
+        g.SetWidth(pcbnew.FromMM(k * width))
+        board.Add(g)
+    for pts in unicorn.lines():
+        for a, b in zip(pts, pts[1:]):
+            shape(pcbnew.SHAPE_T_SEGMENT, a, b, unicorn.WIDTH)
+    for x, y, r in unicorn.DOTS:
+        shape(pcbnew.SHAPE_T_CIRCLE, (x, y), (x + r / 2, y), r)      # a ring as wide as its radius: a dot
+    for s, x, y, size, side, angle in ART:
+        t = pcbnew.PCB_TEXT(board)
+        t.SetText(s)
+        t.SetPosition(ctx.mm(x, y))
+        t.SetLayer(pcbnew.B_SilkS if side == "B" else pcbnew.F_SilkS)
+        t.SetTextSize(pcbnew.VECTOR2I(pcbnew.FromMM(size), pcbnew.FromMM(size)))
+        t.SetTextThickness(pcbnew.FromMM(size * 0.15))
+        t.SetMirrored(side == "B")
+        t.SetTextAngleDegrees(angle)
+        board.Add(t)
+
+
 def customize(board, ctx):
     pcbnew = ctx.pcbnew
+    art(board, ctx)
     ladder(ctx)
     loads(board, ctx)
     ultor(ctx)

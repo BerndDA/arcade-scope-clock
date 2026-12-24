@@ -126,6 +126,7 @@ At power-on with the heater still hot, g1 is above the cut-off for 2.5 ms, befor
 
 - **Clearances on the finished copper** (`gaps.py`): all as IPC-2221B asks. 8.0 mm between ground and the cathode side, where 1.58 kV needs 7.9.
 - **Heat** (`heat.py`, still air): 7.3 W in all. The deflection transistors stay at or below 63 K above the air, with the largest circle and with the spot held at the edge (before: 93 K). At 40 °C in the case that is 103 °C, of 150 °C allowed. The followers sit on an HT copper column on both sides of the board, tied together by vias; each sink has its own copper on top. The plate loads reach 58 K, 68 K with the spot held. The warmest part is now Q2, 82 K with 0.9 W assumed for it.
+- **Silkscreen:** the DG7-74A board's unicorn, and what the board taught, in the empty areas on the front (`ART` and `art()` in `placement.py`). None of it lies in the isolation gap or on the ladder.
 
 ![Placement and drawn tracks](tube-board-d13-621gh-placement.png)
 
