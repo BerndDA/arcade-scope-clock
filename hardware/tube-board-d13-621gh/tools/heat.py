@@ -22,6 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ap = argparse.ArgumentParser()
 ap.add_argument("--air", type=float, default=10.0)
 ap.add_argument("--held", action="store_true")
+ap.add_argument("--top", type=int, default=12, help="how many of the warmest parts to print")
 ap.add_argument("--board", default=os.path.join(HERE, "..", "tube-board-d13-621gh.kicad_pcb"))
 A = ap.parse_args()
 H, CU, T = 0.5, 35e-6, 1.6e-3
@@ -32,7 +33,7 @@ P = {"Q2": 0.9, "D3": 0.15, "L1": 0.3, "R6": 0.07, "R7": 0.07, "R8": 0.07, "U3":
      "PS1": 0.6, "U4": 0.25, "L2": 0.03, "U5": 0.11, "R148": 0.07,                             # 2.4 W out of PS1 at ~80 %; buck 87 %
      "D10": 0.08, "R18": 0.02, "R19": 0.04, "R78": 0.04, "Q15": 0.05,
      **{f"R{n}": 0.016 for n in range(110, 124)}}                                            # bleeders: 126 V on 1M
-OWN = {"R_1206": 25, "SOT-223": 12, "SOT-23": 150, "TSOT-23-6": 40, "TO-252": 3, "SOT-89": 40}      # K/W, part to pads, typical
+OWN = {"R_1206": 25, "R_2010": 15, "SOT-223": 12, "SOT-23": 150, "TSOT-23-6": 40, "TO-252": 3, "SOT-89": 40}      # K/W, part to pads, typical
 I0, IF, HT, RL = 2.47e-3, 0.95e-3, 252.0, 49.8e3
 
 
@@ -142,7 +143,7 @@ for ref, (ps, fp) in where.items():
     rows.append((tp + own * P[ref], tp, P[ref], ref, fp, own))
 rows.sort(reverse=True)
 print(f"{'part':>6} {'W':>6} {'pads K':>7} {'part K':>7}")
-for tot, tp, w, ref, fp, own in rows[:12]:
+for tot, tp, w, ref, fp, own in rows[:A.top]:
     print(f"{ref:>6} {w:6.3f} {tp:7.0f} {tot:7.0f}{'' if own else '   (own rise not counted)'}")
 for p, refs in loads.items():
     r = [x for x in rows if x[3] in refs]

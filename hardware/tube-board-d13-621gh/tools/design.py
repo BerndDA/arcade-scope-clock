@@ -46,6 +46,7 @@ COMMENTS = ["Telefunken D13-621GH: cathode -1375 V, ACC +126 V, deflection ampli
 POWER_NETS = {"GND", "+12V", "+5V"}
 
 FP_R1206 = "Resistor_SMD:R_1206_3216Metric"
+FP_R2010 = "Resistor_SMD:R_2010_5025Metric"
 FP_USBC = "Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12"
 FP_FUSE = "Fuse:Fuse_1812_4532Metric"
 FP_SOD123F = "Diode_SMD:D_SOD-123F"
@@ -187,8 +188,8 @@ R("R11", "1M", 108, 10, "HT", "FB_M", fp=FP_R1206)
 R("R12", "1M", 108, 16, "FB_M", "FB_HT", fp=FP_R1206)
 R("R13", "20k", 108, 22, "FB_HT", "GND")
 # ACC: HT / 2. Almost no DC flows in it: the beam's current returns through the ladder
-R("R99", "100k", 119, 10, "HT", "ACC", fp=FP_R1206)          # 0.16 W each
-R("R100", "100k", 119, 18, "ACC", "GND", fp=FP_R1206)
+R("R99", "100k", 119, 10, "HT", "ACC", fp=FP_R2010)          # 0.16 W each: 2010 (0.75 W), warm surroundings
+R("R100", "100k", 119, 18, "ACC", "GND", fp=FP_R2010)
 # astigmatism: HT / 2 +-50 V through a follower
 R("R14", "68k", 114, 8, "HT", "AST_T", fp=FP_R1206)
 part("RV3", "Device:R_Potentiometer_Trim", "100k astigmatism", FP_TRIM, 114, 14,
@@ -422,6 +423,7 @@ JLC = {
     ('5.1k', FP_R0603): ('C23186', '0603WAF5101T5E'),
     ('56k', FP_R0603): ('C23206', '0603WAF5602T5E'),
     ('82k', FP_R0603): ('C23254', '0603WAF8202T5E'),
+    ('100k', FP_R2010): ('C2974088', 'FRC2010F1003TS'),      # 0.75 W, 200 V; 84,000 in stock on 2026-12-25
     ('33k', FP_R0603): ('C4216', '0603WAF3302T5E'),
     ('1k', FP_R0603): ('C21190', '0603WAF1001T5E'),
     ('10k', FP_R0603): ('C25804', '0603WAF1002T5E'),

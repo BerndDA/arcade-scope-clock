@@ -7453,14 +7453,14 @@
 		(uuid "944bc61d-6472-5e42-bbbf-1afec30b5db3")
 		(property "Reference" "R99" (at 304.292 25.4 90) (effects (font (size 1.27 1.27))))
 		(property "Value" "100k" (at 302.26 25.4 90) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "Resistor_SMD:R_1206_3216Metric"
+		(property "Footprint" "Resistor_SMD:R_2010_5025Metric"
 			(at 300.482 25.4 90)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
 		(property "Datasheet" "" (at 302.26 25.4 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Description" "Resistor" (at 302.26 25.4 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "LCSC" "C17900" (at 302.26 25.4 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "1206W4F1003T5E" (at 302.26 25.4 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C2974088" (at 302.26 25.4 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "FRC2010F1003TS" (at 302.26 25.4 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "bf8a2c61-39b5-543d-b8bc-5aef1a83c541"))
 		(pin "2" (uuid "e9dae6ea-9fc5-5b5b-b6d0-58a6e53f98b3"))
 		(instances
@@ -7490,7 +7490,7 @@
 		(uuid "a8ddbb91-a485-5fc7-bbaa-ed30d0eab040")
 		(property "Reference" "R100" (at 304.292 45.72 90) (effects (font (size 1.27 1.27))))
 		(property "Value" "100k" (at 302.26 45.72 90) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "Resistor_SMD:R_1206_3216Metric"
+		(property "Footprint" "Resistor_SMD:R_2010_5025Metric"
 			(at 300.482 45.72 90)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -7499,8 +7499,8 @@
 			(at 302.26 45.72 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C17900" (at 302.26 45.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "1206W4F1003T5E" (at 302.26 45.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C2974088" (at 302.26 45.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "FRC2010F1003TS" (at 302.26 45.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "4517eda7-b6ad-509b-9282-57dd26a364b5"))
 		(pin "2" (uuid "ca4c91f3-a0eb-57dd-8080-f1952267fd1e"))
 		(instances

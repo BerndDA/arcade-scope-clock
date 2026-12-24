@@ -33,14 +33,14 @@ From [Telefunken's data sheet](https://frank.pocnet.net/sheets/151/d/D13-621GH.p
 | Block | Change | Why |
 | --- | --- | --- |
 | Astigmatism | Its own output, AST: RV3 → Q29 (emitter follower) → R159, C81 → J4 | A separate electrode on this tube. The sheet asks for a source of low resistance; RV3 alone has ~50 kΩ |
-| ACC | R99, R100 now 100k: a fixed 126 V, HT / 2 | On the 7VP1 this was the ultor, moved by RV3. Here ACC stays at the plates' mean, as the sheet has it |
+| ACC | R99, R100 now 100k: a fixed 126 V, HT / 2. Size 2010, 0.16 W each: 48 K above the air | On the 7VP1 this was the ultor, moved by RV3. Here ACC stays at the plates' mean, as the sheet has it |
 | Deflection | R43 2.4k (gain 40), R58 4.3k (gain 23), were 1.2k and 1.5k | A more sensitive tube. The plate loads stay: they set the plates' 126 V at rest |
 | Focus | From ladder stage 4 and the cathode: R30, RV2, R31 + R155 | A lower focus voltage |
 | Brightness, dimmest | R156 in series with R84: 2 × 620k | A deeper cut-off. Two, because one 0603 would carry 67 of its 75 V |
 | Brightness, ceiling | R79 82k, was 47k | At most 30 V above the cut-off, wherever RV1 stands: [Brightness](#brightness-r79-sets-the-ceiling) |
-| Followers and sinks | Q19–Q22, Q24–Q27: PZTA42 (SOT-223) on cooling copper, were MMBTA42 (SOT-23) | [Heat](#pcb): 63 K in place of 93 K above the air |
+| Followers and sinks | Q19–Q22, Q24–Q27: PZTA42 (SOT-223) on cooling copper, were MMBTA42 (SOT-23) | [Heat](#pcb): 64 K in place of 93 K above the air |
 | J4 | 6 pins (was 5) | AST |
-| Heater | Nothing | 0.3 A in place of 0.6 A: PS1 has 6 W and gives 2.3 W. A smaller supply would do if it is rated for the voltage: [OPEN.md](OPEN.md) |
+| Heater | Nothing | 0.3 A in place of 0.6 A: PS1 has 6 W and gives 2.3 W. Smaller ones were checked, none is better: [OPEN.md](OPEN.md) |
 
 ## Connections
 
@@ -125,7 +125,8 @@ At power-on with the heater still hot, g1 is above the cut-off for 2.5 ms, befor
 190 × 128 mm, 2 layers, laid out like the 7VP1 board ([its README](../tube-board-7vp1/README.md#pcb)). New: the astigmatism follower between the boost and RV3, with its output on the back down to J4; the focus chain, one ladder cell further right.
 
 - **Clearances on the finished copper** (`gaps.py`): all as IPC-2221B asks. 8.0 mm between ground and the cathode side, where 1.58 kV needs 7.9.
-- **Heat** (`heat.py`, still air): 7.3 W in all. The deflection transistors stay at or below 63 K above the air, with the largest circle and with the spot held at the edge (before: 93 K). At 40 °C in the case that is 103 °C, of 150 °C allowed. The followers sit on an HT copper column on both sides of the board, tied together by vias; each sink has its own copper on top. The plate loads reach 58 K, 68 K with the spot held. The warmest part is now Q2, 82 K with 0.9 W assumed for it.
+- **Heat** (`heat.py`, still air): 7.3 W in all. The deflection transistors stay at or below 64 K above the air, with the largest circle and with the spot held at the edge (before: 93 K). At 40 °C in the case that is 104 °C, of 150 °C allowed. The followers sit on an HT copper column on both sides of the board, tied together by vias; each sink has its own copper on top. The plate loads reach 58 K, 68 K with the spot held. The warmest part is now Q2, 82 K with 0.9 W assumed for it.
+- **J7** (I2C for the brightness) is at the front edge, not beside the isolators: the cable from the controller is shorter and stays off the board, away from the cathode side.
 - **Silkscreen:** the DG7-74A board's unicorn, and what the board taught, in the empty areas on the front (`ART` and `art()` in `placement.py`). None of it lies in the isolation gap or on the ladder.
 
 ![Placement and drawn tracks](tube-board-d13-621gh-placement.png)

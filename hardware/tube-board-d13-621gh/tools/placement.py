@@ -129,7 +129,7 @@ def _dru():
             rules.append(f'(rule "{a} {mm}"\n  (constraint clearance (min {mm}mm))\n  (condition "A.NetName == \'/{a}\' && ({" || ".join(terms)})"))')
     # a part is rated for the voltage on it: between its own pads, and from its own tracks to its pads, its own
     # spacing is enough. (Two capacitors of 1 kV carry 750 V each at 2.7 mm; the isolators and PS1 are not exempt.)
-    own = {"C_1812_4532Metric": 2.6, "D_SMA": 1.4, "R_1206_3216Metric": 1.5}
+    own = {"C_1812_4532Metric": 2.6, "D_SMA": 1.4, "R_1206_3216Metric": 1.5, "R_2010_5025Metric": 1.5}
     for p in design.PARTS:
         nets = sorted({n for n in p["nets"].values() if n})
         if not set(nets) & set(V) or p["ref"] in ("U6", "U9", "PS1"):
@@ -165,7 +165,7 @@ PLACE = {
     "C10": (38.0, 31.0, 0), "C11": (55.0, 33.0, 0), "R11": (28.0, 30.5, 90), "R12": (31.0, 30.5, 90), "R13": (25.4, 11.0, 180),
     "TP2": (66.0, 29.0, 0),
     # ACC: divider and astigmatism, its capacitors, the plug
-    "R14": (63.6, 37.7, 270), "RV3": (62.5, 42.9, 180), "R15": (72.5, 42.9, 0), "R99": (70.0, 32.5, 270), "R100": (75.5, 28.5, 180),
+    "R14": (63.6, 37.7, 270), "RV3": (62.5, 42.9, 180), "R15": (72.5, 42.9, 0), "R99": (69.2, 33.0, 270), "R100": (74.8, 28.6, 180),
     "C46": (75.0, 32.5, 180), "C12": (81.0, 43.5, 270), "TP6": (84.0, 37.0, 0), "J4": (66.0, 78.2, 90),
     # the astigmatism follower
     "Q29": (53.5, 38.0, 90), "R157": (50.2, 37.4, 270), "R158": (57.6, 41.0, 0), "R159": (58.0, 37.6, 0), "C81": (61.0, 56.2, 270),
@@ -180,7 +180,7 @@ PLACE = {
     "R149": (36.3, 38.5, 270), "Q28": (31.5, 38.5, 180), "R150": (33.3, 41.05, 180), "D36": (27.15, 38.5, 180), "R151": (28.4, 41.5, 0),
     "R152": (89.8, 68.9, 180), "C78": (89.8, 70.5, 180),
     "U11": (94.0, 66.0, 0), "R23": (89.0, 65.0, 90), "C45": (94.0, 62.0, 180), "C28": (100.5, 64.0, 90),
-    "J7": (90.0, 76.0, 0), "C39": (100.5, 76.0, 90),
+    "J7": (94.0, 122.8, 90), "C39": (100.5, 76.0, 90),
     "U6": (BARRIER_X, 66.0, 0), "U9": (BARRIER_X, 77.6, 0),
     "PS1": (BARRIER_X - 20.3, 103.0, 0), "C21": (83.0, 102.0, 270),
     # heater supply and +5 V at K
@@ -395,6 +395,8 @@ def ultor(ctx):
     hx, hy = P("TP2", "1")
     t("/HT", [(hx, hy), (P("R99", "1")[0] - 1.5, hy), P("R99", "1")], 0.4)
     t("/HT", [(hx, hy), (hx, P("R14", "1")[1] - hx + P("R14", "1")[0]), P("R14", "1")], 0.4)
+    cool(ctx, "/HT", ctx.pcbnew.F_Cu, 64.5, 26.0, 71.2, 31.8)         # R99 and R100, 0.16 W each: copper at their ends
+    cool(ctx, u, ctx.pcbnew.F_Cu, 67.5, 33.6, 87.0, 40.5)
     t("/AST_T", [P("R14", "2"), (P("RV3", "1")[0], P("R14", "2")[1] + 1.1), P("RV3", "1")], 0.4)
     t("/AST_B", [P("RV3", "3"), P("R15", "1")], 0.4)
     # astigmatism: the wiper on B.Cu to Q29's base, its output on B.Cu down to the plug
@@ -601,10 +603,10 @@ def reuse(board, ctx):
 UNICORN = (71.2, 82.6, 1.75)                # its corner and its size, against the DG7-74A board's (whose drawing it is)
 ART = [   # text, x, y, size, side, angle
     ("Claude", 76.5, 100.9, 1.5, "F", 0),
-    ("FORMER TOASTER: 93 K, NOW 63 K", 46.0, 107.2, 1.3, "F", 0),
+    ("FORMER TOASTER: 93 K, NOW 64 K", 46.0, 107.2, 1.3, "F", 0),
     ("SAME CHIP, BIGGER PACKAGE: CHECK PINS 2 AND 3 AGAIN", 54.5, 110.6, 1.2, "F", 0),
     ("1 um TOO CLOSE\nIS TOO CLOSE", 11.5, 110.2, 1.1, "F", 0),
-    ("45 ROUTING RUNS ON THE LAST BOARD, 4 ON THE FIRST OF THIS SIZE", 69.0, 125.2, 1.2, "F", 0),
+    ("45 ROUTING RUNS ON THE LAST BOARD, 4 ON THE FIRST OF THIS SIZE", 58.5, 125.2, 1.2, "F", 0),
     ("DRAW THE\nHIGH VOLTAGE\nYOURSELF.\nLEAVE THE REST\nTO THE ROUTER.", 80.6, 62.0, 1.1, "F", 0),
     ("A TRIMMER IS NOT\nA SAFETY FEATURE.\nA RESISTOR IS.", 124.0, 89.5, 1.3, "F", 0),
     ("8 MM OF NOTHING: THE BEST INSULATOR ON THIS BOARD", 148.0, 121.8, 1.3, "F", 0),
