@@ -145,6 +145,9 @@ SW_BACK_X = pick([], [-84, -68], []);
 // (up to 1.6 kV) at the back edge, 9 mm behind the wall
 VENT_NONE = pick([0, 0], [0, 0], [-60, 60]);
 VENT_X = pick(84, 84, 108);        // the outermost slots
+// D13-621GH: vent slots in both side walls instead, beside the tube board (their y, first and last; []: none). The
+// board has only low voltage near its left edge, and 57 mm of air on its right
+VENT_SIDE = pick([], [], [122, 202]);
 SW_BODY = 13;            // a switch's body, width and height (the usual 2-pole miniature toggle)
 FLOOR = WALL;
 FLOOR_LIFT = ACRYLIC_BASE ? 3 : 0;      // acrylic base: floor underside above the walls' bottom edges
@@ -379,9 +382,10 @@ function ctl_holes(s) = [[s * PICO_USB[0], BOARD_Z + PICO_USB[1], "slot", PICO_U
                          [s * SID_SLOT_MID, BOARD_Z + SID_SLOT_V, "slot", SID_SLOT]];
 function ctl_labels(s) = [["USB", s * PICO_USB[0], BOARD_Z + PICO_USB[1] + PICO_USB_CUT[1] / 2 + 5, 4.5],
                           ["SID", s * SID_SLOT_MID, BOARD_Z + SID_SLOT_V + SID_SLOT_R + 5, 4.5]];
-function right_holes() = T13 ? ctl_holes(1) : board_holes(1, USB_RIGHT);
+function side_vents(s) = len(VENT_SIDE) == 0 ? [] : [for (y = [VENT_SIDE[0] : 8 : VENT_SIDE[1]]) [s * y, VENT_Z, "slot", VENT]];
+function right_holes() = T13 ? concat(ctl_holes(1), side_vents(1)) : board_holes(1, USB_RIGHT);
 function right_labels() = T13 ? ctl_labels(1) : board_labels(1, USB_RIGHT);
-function left_holes() = T13 ? board_holes(-1, USB_LEFT) : ctl_holes(-1);
+function left_holes() = T13 ? concat(board_holes(-1, USB_LEFT), side_vents(-1)) : ctl_holes(-1);
 function left_labels() = T13 ? board_labels(-1, USB_LEFT) : ctl_labels(-1);
 // back: both USB-C inputs (power board 5 V, tube board 15 V; DG7-74A: none), vent slots across the whole wall except
 // around them; the outer ones stay clear of the corner blocks behind the wall's top corners. The switch

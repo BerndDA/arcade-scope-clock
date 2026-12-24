@@ -16,7 +16,7 @@ What is different from the DG7-74A's case:
 - **The boards are turned round** (`PLACE_D13` in [case_layout.py](../tools/case_layout.py)). The circle generator, the power board and the [tube board](../../hardware/tube-board-d13-621gh/) are at the left wall, the controller and the SID board at the right one. So the circle generator's output faces the tube board's input: their ribbon is about 15 cm instead of 31, and the analog signals stay on the left, away from the controller.
 - **Openings**: X, Y, Z, 5 V and 15 V on the left, USB and SID on the right. On the front, the encoder is on the right, near the controller, the power switch on the left with the LED left of it.
 - **The speaker** is in the right rear corner, beside the tube board.
-- **High voltage and the back wall.** The tube board's high-voltage ladder (up to about 1.6 kV) lies in the middle of its back edge, 9 mm behind the wall. The case's screws are steel and their heads can be touched, so the wall has no screw in the middle (`TS_X`): the two at ±90 mm stay 16 mm or more from any high voltage. Nor are there vent slots there (`VENT_NONE`), only seven on each side.
+- **High voltage and the back wall.** The tube board's high-voltage ladder (up to about 1.6 kV) lies in the middle of its back edge, 9 mm behind the wall. The case's screws are steel and their heads can be touched, so the wall has no screw in the middle (`TS_X`): the two at ±90 mm stay 16 mm or more from any high voltage. Nor are there vent slots there (`VENT_NONE`), only seven on each side. Eleven more are in each side wall instead, beside the tube board (`VENT_SIDE`), where only its low-voltage edge is near.
 - **The HV cap is 84 mm wide and 118 mm high** (60 × 86). Its neck hole is 67 mm, to pass over the band, which it then holds with 3 mm all round, less the edge trim.
 - **Saddles**: the front one on the rim, 20 mm behind the face, 163 mm wide; the rear one on the neck, 60 mm behind the funnel. O-ring 130 × 4 mm, stretched by a third like the others'.
 - **The grommet** is 16 mm: eleven wires go through it, to J3 and J6 (up to −1375 V) and J4.
@@ -30,7 +30,7 @@ Wires, straight from plug to plug (cut them longer):
 | Circle generator J6 | Tube board J2, 10-way ribbon | 15 cm |
 | Controller J1 | Circle generator J2, 20-way ribbon | 9 cm |
 | Controller J4 | SID board J1, 16-way ribbon | 11 cm |
-| Controller J3 | Tube board J7, brightness | 22 cm |
+| Controller J3 | Tube board J7, brightness | 18 cm |
 | Power board J2 | Circle generator J1 | 16 cm |
 | Power board J2 | SID board J2 | 17 cm |
 | Power switch | Power board J3 | 19 cm |
