@@ -139,7 +139,7 @@ SW_X = -ENC_X;
 // (their x, every second slot; []: none). DG7-74A: in the left rear corner (seen from the front), beside the tube
 // board and under the speaker's rim. Elsewhere the tube board lies 3 mm behind the wall, its parts at the
 // cathode's -760 V at the back edge. Empty, they are vents like the others.
-// The D13-621GH's tube board covers the whole back: none there, but SW_LEFT_Y
+// The D13-621GH's tube board covers the whole back: none there, but SW_RIGHT_Y
 SW_BACK_X = pick([], [-84, -68], []);
 // no vent slots in the back wall between these x: there the D13-621GH's board has its high-voltage ladder
 // (up to 1.6 kV) at the back edge, 9 mm behind the wall
@@ -148,10 +148,12 @@ VENT_X = pick(84, 84, 108);        // the outermost slots
 // D13-621GH: vent slots in both side walls instead, beside the tube board (their y, first and last; []: none). The
 // board has only low voltage near its left edge, and 57 mm of air on its right
 VENT_SIDE = pick([], [], [122, 202]);
-// D13-621GH: places for three more switches in the left wall's rear vent slots (their y, every second slot). A body's
-// underside is 8 mm above the tube board there, over flat low-voltage parts only. Further forward the trimmers RV4 (y 157 to 162)
-// and RV5 (127 to 132) stand 10 mm high
-SW_LEFT_Y = pick([], [], [170, 186, 202]);
+// D13-621GH: places for three more switches in the right wall's rearmost vent slots (their y, every second slot), under
+// the speaker: no board there, the tube board's edge is 40 mm from the lugs. Their holes sit SW_RIGHT_DZ from
+// the slots' middle, near their lower ends: a body's top is then 1.5 mm below the speaker's magnet (SPK_DEPTH below the plate)
+SW_RIGHT_Y = pick([], [], [170, 186, 202]);
+SW_RIGHT_DZ = -6;
+SPK_DEPTH = 21;          // Visaton FRWS 4 ND, from the plate's underside to the magnet's end
 SW_BODY = 13;            // a switch's body, width and height (the usual 2-pole miniature toggle)
 FLOOR = WALL;
 FLOOR_LIFT = ACRYLIC_BASE ? 3 : 0;      // acrylic base: floor underside above the walls' bottom edges
@@ -402,9 +404,9 @@ function ctl_holes(s) = [[s * PICO_USB[0], BOARD_Z + PICO_USB[1], "slot", PICO_U
 function ctl_labels(s) = [["USB", s * PICO_USB[0], BOARD_Z + PICO_USB[1] + PICO_USB_CUT[1] / 2 + 5, 4.5],
                           ["SID", s * SID_SLOT_MID, BOARD_Z + SID_SLOT_V + SID_SLOT_R + 5, 4.5]];
 function side_vents(s) = len(VENT_SIDE) == 0 ? [] : [for (y = [VENT_SIDE[0] : 8 : VENT_SIDE[1]]) [s * y, VENT_Z, "slot", VENT]];
-function right_holes() = T13 ? concat(ctl_holes(1), side_vents(1)) : board_holes(1, USB_RIGHT);
+function right_holes() = T13 ? concat(ctl_holes(1), side_vents(1), [for (y = SW_RIGHT_Y) [y, VENT_Z + SW_RIGHT_DZ, "round", SW_HOLE]]) : board_holes(1, USB_RIGHT);
 function right_labels() = T13 ? ctl_labels(1) : board_labels(1, USB_RIGHT);
-function left_holes() = T13 ? concat(board_holes(-1, USB_LEFT), side_vents(-1), [for (y = SW_LEFT_Y) [-y, VENT_Z, "round", SW_HOLE]]) : ctl_holes(-1);
+function left_holes() = T13 ? concat(board_holes(-1, USB_LEFT), side_vents(-1)) : ctl_holes(-1);
 function left_labels() = T13 ? board_labels(-1, USB_LEFT) : ctl_labels(-1);
 // back: both USB-C inputs (power board 5 V, tube board 15 V; DG7-74A: none), vent slots across the whole wall except
 // around them; the outer ones stay clear of the corner blocks behind the wall's top corners. The switch
@@ -413,8 +415,9 @@ VENT = [2.5, 20];
 VENT_Z = FLOOR_TOP + 12 + VENT[1] / 2;
 assert(len([for (x = SW_BACK_X, b = BOARDS) if (b[4] > BASE_Y1 - WALL - 20 && x + SW_BODY / 2 > b[1] && x - SW_BODY / 2 < b[3]) 1]) == 0,
        "SW_BACK_X: a switch sits over a board");
-assert(len([for (y = SW_LEFT_Y) if (y < VENT_SIDE[0] || y > VENT_SIDE[1] || (y - VENT_SIDE[0]) % 8 != 0) 1]) == 0, "SW_LEFT_Y: not on a vent slot");
-assert(len([for (a = SW_LEFT_Y, b = SW_LEFT_Y) if (a < b && b - a < SW_BODY + 1) 1]) == 0, "SW_LEFT_Y: switches too close");
+assert(len([for (y = SW_RIGHT_Y) if (y < VENT_SIDE[0] || y > VENT_SIDE[1] || (y - VENT_SIDE[0]) % 8 != 0) 1]) == 0, "SW_RIGHT_Y: not on a vent slot");
+assert(len([for (a = SW_RIGHT_Y, b = SW_RIGHT_Y) if (a < b && b - a < SW_BODY + 1) 1]) == 0, "SW_RIGHT_Y: switches too close");
+assert(len(SW_RIGHT_Y) == 0 || VENT_Z + SW_RIGHT_DZ + SW_BODY / 2 < PLATE_Z - SPK_DEPTH - 1, "SW_RIGHT_DZ: a switch touches the speaker's magnet");
 assert(len([for (a = SW_BACK_X, b = SW_BACK_X) if (a < b && b - a < SW_BODY + 1) 1]) == 0, "SW_BACK_X: switches too close");
 function back_holes() = concat([for (u = USB_BACK) [-u[1], BOARD_Z + u[2], "slot", USB_C_CUT]],
                                [for (x = [-VENT_X : 8 : VENT_X]) if (len([for (u = USB_BACK) if (abs(x - u[1]) <= 12) 1]) == 0
