@@ -16,7 +16,7 @@
 //   part = "laser_3mm"                       clear parts: top plate + HV cap
 //   part = "top_plate" | "saddle_front" | "saddle_rear" | "cap_side" | "cap_end" | "cap_front"
 //          | "cap_top"
-//          | "floor" | "wall_front" | "wall_back" | "wall_left" | "wall_right"    single parts (2D)
+//          | "support" (D13-621GH) | "floor" | "wall_front" | "wall_back" | "wall_left" | "wall_right"    single parts (2D)
 //   part = "asm_black" | "asm_engrave" | "asm_plate" | "asm_saddles" | "asm_cap"
 //                                            the assembled acrylic case in 3D (STL), for the Blender
 //                                            renders (tools/render_case.sh)
@@ -260,6 +260,20 @@ function tube_r_at(d) = d <= TUBE_CYL_L ? TUBE_R
     : TUBE_R - (TUBE_R - TUBE_NECK_D / 2) * min(1, (d - TUBE_CYL_L) / TUBE_FUNNEL_L);
 SADDLES = [[TUBE_FACE_Y + FRONT_SADDLE_D, tube_r_at(FRONT_SADDLE_D)],    // [y, radius]: front on the funnel,
            [TUBE_FACE_Y + TUBE_CYL_L + TUBE_FUNNEL_L + REAR_SADDLE_D, TUBE_NECK_D / 2]];   // rear on the neck
+// D13-621GH: a black bridge on the floor under the top plate, SUP_Y its middle, just in front of the rear saddle
+// and of the tube board. The 0.7 kg tube's rear saddle stands in the middle of the 3 mm plate: without it that would
+// sag about 0.8 mm, twice that over the years. Two legs with tabs glued into the floor, the cables (J7's, the
+// power switch's) pass between them; its top ends FELT below the plate, with a strip of the saddles' felt on it, so
+// the plate lifts off
+SUP = T13;
+SUP_Y = 95;
+SUP_W = 120;             // wider than the rear saddle
+SUP_LEG = 16;
+SUP_OPEN = [86, 36];     // the opening, a part circle: its width at the floor and its height (7 mm stay over its top)
+SUP_R = (pow(SUP_OPEN[0] / 2, 2) + pow(SUP_OPEN[1], 2)) / (2 * SUP_OPEN[1]);
+SUP_X = [-(SUP_W - SUP_LEG) / 2, (SUP_W - SUP_LEG) / 2];        // the legs, and their tabs
+for (b = BOARDS) assert(!SUP || b[4] < SUP_Y - 5 || b[2] > SUP_Y + 5 || b[3] < -SUP_W / 2 || b[1] > SUP_W / 2,
+                        str("the plate's support stands on or too near the board ", b[0]));
 CAP_NECK_HOLE = max(TUBE_NECK_D, TUBE_BAND_D) + 6;                                         // with an edge-trim grommet
 // vent slots in the cap: the heater (1.9 W) sits in the neck under the cap. A low row in both sides
 // lets cool air in, a high row in the sides and the back lets the warm air out. None in the lid
@@ -292,6 +306,7 @@ CAP_VENT_CLEAR = BRK + 2 + CAP_VENT_W / 2;
 IX0 = BASE_X0 + WALL; IX1 = BASE_X1 - WALL; IY0 = BASE_Y0 + WALL; IY1 = BASE_Y1 - WALL;   // inside
 FEET = [for (x = [IX0 + FOOT_IN, IX1 - FOOT_IN], y = [IY0 + FOOT_IN, IY1 - FOOT_IN]) [x, y]];   // acrylic base
 PLATE_Z = BASE_H - PLATE_T;
+SUP_H = PLATE_Z - FELT - FLOOR_TOP;     // the D13-621GH's plate support, without its tabs (SUP above)
 FRONT_Z = (FLOOR_TOP + PLATE_Z) / 2 + 1;     // encoder and LED: middle of the front
 SW_Z = BOARD_Z + BNC[0][2];                  // power switch: in line with the BNCs on the same wall
 CORNERS = [[IX0 + GUSSET / 2, IY0 + GUSSET / 2], [IX1 - GUSSET / 2, IY0 + GUSSET / 2],
@@ -561,7 +576,17 @@ module floor_2d() {
         }
         for (h = HOLES) translate([h[2], h[3]]) circle(d = M3);      // nylon standoffs, screwed from below
         for (f = FEET) translate(f) circle(d = M3);                   // rubber feet: stud through, nut on top
+        if (SUP) for (x = SUP_X) translate([x, SUP_Y]) square([TAB_L + FIT, WALL + FIT], center = true);   // the support's tabs
     }
+}
+
+// the top plate's support, standing: y = 0 is the floor's top, the tabs go down through the floor
+module support_2d() {
+    difference() {
+        translate([-SUP_W / 2, 0]) square([SUP_W, SUP_H]);
+        translate([0, SUP_OPEN[1] - SUP_R]) circle(r = SUP_R, $fn = 180);
+    }
+    for (x = SUP_X) translate([x - TAB_L / 2, -FLOOR]) square([TAB_L, FLOOR + 1]);
 }
 
 // corner blocks: GUSSET squares of black acrylic, stacked 3 high and glued into each inner
@@ -699,7 +724,7 @@ module laser_3mm() kerf(KERF_3) {
     }
 }
 // black sheet: floor, the four walls (outside face up, so the labels engrave on the outside),
-// 12 corner blocks, the two saddles. laser_black is the cut file, laser_black_engrave the labels at the same spots.
+// 12 corner blocks, the two saddles, the D13-621GH's plate support. laser_black is the cut file, laser_black_engrave the labels at the same spots.
 // Packed tight (shops charge by the sheet): the side walls stand on end beside the floor, the front
 // and back walls above the floor, and beside them the saddles, one over the other, and the blocks.
 // D13-621GH: its front saddle (163 mm) is too wide for that: it goes above the two walls, the blocks
@@ -716,12 +741,15 @@ LB_BLOCKS_X = LB_X0 + saddle_w(SADDLES[1][1]) + GAP;            // the blocks be
 LB_BLOCKS_N = T13 ? 2 : 3;                                      // across: 3 x 4 or 2 x 6
 LB_FRONT = T13 ? [0, wall_row(2) - FLOOR_TOP] : [LB_X0, LB_Y0];   // the front saddle's place, its lower left corner
 LB_BLOCKS_Y = T13 ? LB_Y0 : LB_Y0 + saddle_tall(SADDLES[0][1]) + GAP;
+LB_SUP = [LB_FRONT[0] + saddle_w(SADDLES[0][1]) + GAP, LB_FRONT[1]];   // the top plate's support beside the front saddle
 module laser_black(engrave = false) {
     if (engrave) laser_black_parts(true);
     else kerf(KERF_5) laser_black_parts(false);
 }
 module laser_black_parts(engrave) {
     assert(LB_FRONT[0] + saddle_w(SADDLES[0][1]) <= LB_W, "black sheet: the front saddle is wider than its place");
+    assert(!SUP || LB_SUP[0] + SUP_W <= LB_W, "black sheet: no room for the top plate's support");
+    assert(!SUP || SUP_H + FLOOR <= saddle_tall(SADDLES[0][1]), "black sheet: the support is taller than the front saddle");
     assert(LB_BLOCKS_X + LB_BLOCKS_N * BLOCK_PITCH - 3 <= LB_W, "black sheet: no room for the corner blocks");
     assert(LB_BLOCKS_Y + 12 / LB_BLOCKS_N * BLOCK_PITCH - 3 <= LB_Y0 + 2 * WALL_TALL + GAP, "black sheet: no room for the corner blocks");
     assert(LB_BLOCKS_Y + saddle_tall(SADDLES[1][1]) <= LB_Y0 + 2 * WALL_TALL + GAP + 1, "black sheet: the saddles are too tall");
@@ -734,6 +762,7 @@ module laser_black_parts(engrave) {
     translate([LB_X0 + 2 * WALL_TALL + GAP - FLOOR_TOP, 0]) rotate(90)
         if (engrave) wall_engrave_2d(left_labels(), -BASE_Y1); else wall_left_2d();
     if (!engrave) {
+        if (SUP) translate([LB_SUP[0] + SUP_W / 2, LB_SUP[1] + FLOOR]) support_2d();
         translate([LB_FRONT[0] + saddle_w(SADDLES[0][1]) / 2, LB_FRONT[1] + PLATE_T]) saddle_2d(SADDLES[0][1], posts = true);
         translate([LB_X0 + saddle_w(SADDLES[1][1]) / 2, LB_BLOCKS_Y + PLATE_T]) saddle_2d(SADDLES[1][1], lead = TUBE_A2 > 0);
         for (i = [0 : 11])
@@ -782,6 +811,10 @@ module acrylic_base_3d() {
     translate([BASE_X1 - WALL, BASE_Y0, FLOOR_TOP]) rotate([90, 0, 90]) linear_extrude(WALL) wall_right_2d();
     translate([BASE_X0 + WALL, BASE_Y1, FLOOR_TOP]) rotate([90, 0, -90]) linear_extrude(WALL) wall_left_2d();
     for (c = CORNERS) translate([c[0], c[1], PLATE_Z - 3 * WALL]) linear_extrude(3 * WALL) corner_block_2d();
+    if (SUP) translate([0, SUP_Y + WALL / 2, FLOOR_TOP]) rotate([90, 0, 0]) linear_extrude(WALL) {
+        support_2d();
+        translate([-SUP_W / 2, SUP_H]) square([SUP_W, FELT - 0.05]);      // the felt on it
+    }
 }
 
 // the engraved labels of the acrylic base, 0.3 mm into each wall's outside face
@@ -823,6 +856,7 @@ module assembly() {
 
 if (part == "base") base();
 else if (part == "floor") floor_2d();
+else if (part == "support") support_2d();
 else if (part == "wall_front") wall_front_2d();
 else if (part == "wall_back") wall_back_2d();
 else if (part == "wall_left") wall_left_2d();
