@@ -22,6 +22,7 @@ enum mode_part {
 	MODE_VECTREX = 0x40, MODE_GAMEBOY = 0x80, MODE_VIDEO = 0x100, MODE_RADIO = 0x200, MODE_VICE = 0x400,
 	MODE_TUNES = 0x1000, MODE_RUNNER = 0x2000, MODE_RING_DIVER = 0x4000, MODE_CORE_GUARD = 0x8000,
 	MODE_SPC = 0x10000, MODE_REMOTE = 0x20000, MODE_REMOTE_BUF = 0x40000,
+	MODE_MOD = 0x80000,
 };
 
 /* A variable in a part of it, starting as 0: static uint8_t buf[1000] MODE_VAR(video); */

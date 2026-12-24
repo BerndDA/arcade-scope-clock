@@ -319,6 +319,22 @@ struct scope_snes {
 };
 void scope_scene_snes(struct scope_dl *dl, const struct scope_snes *s);
 
+/* MOD TUNES (tracker.c) */
+#define SCOPE_MOD_WAVE 19
+#define SCOPE_MOD_ROWS 7                        /* of the pattern; the one that plays in the middle */
+struct scope_mod_cell { int note; uint8_t sample; };    /* as MIDI, 60: C-2, the trackers' name; -1: none */
+struct scope_mod {
+	int channels;           /* 1..8 */
+	float wave[8][SCOPE_MOD_WAVE];          /* what each plays, -1..1 */
+	struct scope_mod_cell cell[SCOPE_MOD_ROWS][8];
+	int row;                /* 0..63 */
+	const char *title;
+	const char *state;      /* NULL while it plays; else "LOADING", ... */
+	int index, count;       /* song index of count, from 1 */
+	int seconds, length;
+};
+void scope_scene_mod(struct scope_dl *dl, const struct scope_mod *s);
+
 /* A menu page (menu.c): the title, up to 9 lines at a time (the list scrolls
  * to keep sel in view; *top, kept by the caller, is the first line shown),
  * the cursor on sel, arrows around sel's value when it can be changed, and a

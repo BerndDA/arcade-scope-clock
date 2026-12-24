@@ -23,6 +23,7 @@
 #include "sidtest.h"
 #include "timesync.h"
 #include "snes_tunes.h"
+#include "mod_tunes.h"
 
 #include <ctype.h>
 #include <stdlib.h>
@@ -45,6 +46,7 @@ void console_help(void)
 	       "  g  next game      arrows left/right, space: play (up arrow: fire)\n"
 	       "     SID TUNES: left/right the tune, fire the next song (from the server, @server, or make tunes)\n"
 	       "     SNES TUNES: left/right the song, fire the next game (from the server, @server, or make snes-tunes)\n"
+	       "     MOD TUNES: left/right the song, fire from its start (from the server, @server)\n"
 	       "     COMICS: left/right the comic, fire the next page (from the server, @server, or make comics)\n"
 	       "     GIANA SISTERS: arrows left/right, space jumps (make giana loads it)\n"
 	       "     BUBBLE BOBBLE: arrows left/right, space jumps and blows (make bubble loads it)\n"
@@ -65,6 +67,7 @@ void console_help(void)
 	       "     @fetch URL  a file from the server (make serve on the Mac) into RAM, and how fast it came\n"
 	       "     @vectrex [NAME|N]  the Vectrex's cartridges, or VECTREX with one at once\n"
 	       "     @snes N  SNES TUNES with song N of the server's list\n"
+	       "     @mod N  MOD TUNES with song N of the server's list\n"
 	       "     @gameboy [NAME|N]  the Game Boy's cartridges, or GAME BOY with one at once; @gameboy phase D: a double picture\n"
 	       "     @gameboy strokes|picture  SUPER MARIO LAND drawn as strokes, or its screen as the other games'\n"
 #ifdef WITH_CLIP
@@ -194,6 +197,16 @@ static void snes_command(const char *a)
 	app_set_scene(SCENE_SNES, false);
 }
 
+/* @mod N: the same for MOD TUNES */
+static void mod_command(const char *a)
+{
+	if (!settings.server[0]) { printf("mod: no server (@server)\n"); return; }
+	if (atoi(a) < 1) { printf("mod: the list is at http://%s/mod.txt; @mod N plays its song N\n", settings.server); return; }
+	if (app_scene() == SCENE_MOD) app_set_scene(SCENE_DIGITAL, true);
+	mod_tunes_choose(atoi(a) - 1);
+	app_set_scene(SCENE_MOD, false);
+}
+
 /* @server [HOST[:PORT]|off]: where the games, tunes and comics come from (make serve) */
 static void server_command(const char *a)
 {
@@ -228,6 +241,7 @@ static void command(const char *s)
 {
 	if (!strncmp(s, "server", 6) && (!s[6] || s[6] == ' ')) { server_command(s[6] ? s + 7 : ""); return; }
 	if (!strncmp(s, "snes", 4) && (!s[4] || s[4] == ' ')) { snes_command(s[4] ? s + 5 : ""); return; }
+	if (!strncmp(s, "mod", 3) && (!s[3] || s[3] == ' ')) { mod_command(s[3] ? s + 4 : ""); return; }
 	if (!strncmp(s, "gameboy", 7) && (!s[7] || s[7] == ' ')) { gameboy_command(s[7] ? s + 8 : ""); return; }
 	if (!strncmp(s, "scene", 5) && (!s[5] || s[5] == ' ')) { scene_command(s[5] ? s + 6 : ""); return; }
 	if (!strncmp(s, "vectrex", 7) && (!s[7] || s[7] == ' ')) { cart_command("vectrex", ROM_VECTREX, SCENE_VECTREX, s[7] ? s + 8 : ""); return; }

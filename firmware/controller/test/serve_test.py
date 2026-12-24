@@ -91,6 +91,17 @@ with tempfile.TemporaryDirectory() as d:
     assert got["GAME B/Z first"] == long[:0x10200]
     assert got["GAME A/one"] == short + bytes(64) + short[0x100C0:0x10100]
 
+    # the Amiga's songs, both ways to name them; what the clock can't play stays away
+    def mod(tag, size):
+        return (bytes(1080) + tag).ljust(size, b"x")
+
+    said = write(file("b.mod", mod(b"M.K.", 5000)), file("mod.Axel", mod(b"8CHN", 164 * 1024)), file("big.mod", mod(b"M.K.", 164 * 1024 + 1)),
+                 file("old.mod", mod(b"\0\0\0\0", 5000)), file("packed.mod", b"PP20" + bytes(5000)))
+    assert "big.mod: 165 KB, the clock has room for 164" in said and "old.mod: not a" in said and "packed.mod: packed" in said
+    assert list(index(disk, "mod")) == ["Axel", "b"]
+    for n in ("b.mod", "mod.Axel", "big.mod", "old.mod", "packed.mod"):
+        os.remove(os.path.join(d, "in", n))
+
     # the games: the Vectrex's BIOS first, the Game Boy's names from their headers, nothing the clock has no room for
     def gb(title, size, fill):
         d = bytearray(bytes([fill]) * size)

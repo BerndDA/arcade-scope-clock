@@ -34,16 +34,19 @@
 #   make play V=clip.mp4    a video file, the same; V=life: Conway's game of life, V=test: a test card,
 #                 V=grid ARGS=--lines: a double image? left/right arrow keys until it's gone, then
 #                 ARGS="--lines --phase -1.0" with the value it printed (default -1.2)
-#   make check    host test of stream.c, vfill.c and SNES TUNES, no Pico needed
+#   make check    host test of stream.c, vfill.c, SNES TUNES and MOD TUNES, no Pico needed
 #   make snes-still SONG=file.spc AT=20  SNES TUNES' picture of a song, build-host/snes-still.png
+#   make mod-still MOD=file.mod AT=20   MOD TUNES' picture of a song, build-host/mod-still.png
 #   make preview  the menu, @cal and @strokes as the beam draws them
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc/output -Isrc/sound -Isrc/scenes -Isrc/system -I../common/scope
 
-check: build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/snes_wire_test build-host/song.spc build-host/roms_test build-host/times_test
+check: build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/snes_wire_test build-host/song.spc build-host/roms_test build-host/times_test build-host/mod_test
 	build-host/stream_test
 	build-host/vfill_test
 	build-host/snes_test build-host/song.spc build-host/snes-view
 	build-host/snes_wire_test build-host/song.spc
+	$(MAKE) -C ../common/mod check
+	build-host/mod_test ../common/mod/build-host/song.mod build-host/mod.svg > build-host/mod_test.log || { tail -3 build-host/mod_test.log; exit 1; }; tail -1 build-host/mod_test.log
 	node ../../simulator/tools/snes-check.js build-host/snes-view
 	build-host/roms_test > build-host/roms_test.log || { tail -3 build-host/roms_test.log; exit 1; }; tail -1 build-host/roms_test.log
 	build-host/times_test
@@ -63,6 +66,20 @@ build-host/song.spc: $(SNES)/test/song.py
 	@mkdir -p build-host
 	python3 $< $@
 
+# MOD TUNES from the server to the bus, and its picture (build-host/mod.svg)
+build-host/mod_test: test/mod_test.c test/svg.h src/scenes/mod_tunes.c src/scenes/mod_tunes.h src/sound/digi_play.c src/sound/digi_play.h src/system/remote.c src/system/remote.h ../common/mod/mod.c ../common/mod/mod.h ../common/scope/tracker.c ../common/scope/scope.h
+	@mkdir -p build-host
+	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -DSID_KICK -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/mod -I../common/snes -I../common/sound '-DMODE_VAR(x)=' -o $@ test/mod_test.c src/sound/digi_play.c src/system/remote.c src/system/crc32.c ../common/mod/mod.c ../common/sound/digi.c ../common/sound/digi_levels.c $(wildcard ../common/scope/*.c) -lm
+
+# MOD TUNES' picture of a song after AT seconds: build-host/mod-still.png
+MOD ?=
+mod-still: build-host/mod_still
+	@[ -n "$(MOD)" ] || { echo 'make mod-still MOD=file.mod AT=20'; exit 1; }
+	@build-host/mod_still "$(MOD)" $(AT) build-host/mod-still.svg && rsvg-convert build-host/mod-still.svg -o build-host/mod-still.png
+build-host/mod_still: test/mod_still.c test/svg.h ../common/mod/mod.c ../common/mod/mod.h $(wildcard ../common/scope/*.c ../common/scope/*.h)
+	@mkdir -p build-host
+	cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -I../common/mod -I../common/scope -o $@ test/mod_still.c ../common/mod/mod.c $(wildcard ../common/scope/*.c) -lm
+
 # The games from the server, on a simulated network
 build-host/roms_test: test/roms_test.c src/system/roms.c src/system/roms.h src/system/remote.c src/system/remote.h src/system/crc32.c src/system/fetch.h
 	@mkdir -p build-host
@@ -76,7 +93,7 @@ build-host/times_test: test/times_test.c src/system/times.c src/system/times.h .
 # SID TUNES, COMICS and the notes from the server, on a simulated network
 build-host/remote_test: test/remote_test.c src/sound/tunes.c src/scenes/comics.c src/scenes/comics.h src/system/remote.c src/system/remote.h src/system/notes.c src/system/notes.h src/system/fetch.h src/system/settings.h ../common/scope/comic.c ../common/c64/c64.c ../common/c64/cpu6502.c
 	@mkdir -p build-host
-	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -Wno-initializer-overrides -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/c64 -I../common/sound -o $@ test/remote_test.c src/system/crc32.c ../common/c64/c64.c ../common/sound/sid_env.c ../common/scope/comic.c -lm
+	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -Wno-initializer-overrides -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/c64 -I../common/snes -I../common/sound -o $@ test/remote_test.c src/system/crc32.c ../common/c64/c64.c ../common/sound/sid_env.c ../common/scope/comic.c -lm
 
 build-host/stream_test: test/stream_test.c src/output/stream.c src/output/stream.h ../common/scope/dlist.c
 	@mkdir -p build-host
@@ -218,9 +235,9 @@ preview: build-host/preview
 
 build-host/preview: test/preview.c test/svg.h src/scenes/menu.c src/scenes/menu.h src/output/calib.c src/output/calib.h src/output/strokes.c src/output/strokes.h src/output/spirals.c src/output/spirals.h src/output/stream.c $(wildcard ../common/scope/*.c ../common/scope/*.h)
 	@mkdir -p build-host
-	cc $(CFLAGS) -o $@ test/preview.c src/scenes/menu.c src/output/calib.c src/output/strokes.c src/output/spirals.c src/output/stream.c $(wildcard ../common/scope/*.c) -lm
+	cc $(CFLAGS) -I../common/snes -o $@ test/preview.c src/scenes/menu.c src/output/calib.c src/output/strokes.c src/output/spirals.c src/output/stream.c $(wildcard ../common/scope/*.c) -lm
 
 clean:
 	rm -rf build-host build build-sidkick
 
-.PHONY: serve ard zdf play check build flash sidkick flash-sidkick size comics giana bubble frogger boulder thrust clip random-tunes top-tunes monitor viewer preview clean snes-still
+.PHONY: serve ard zdf play check build flash sidkick flash-sidkick size comics giana bubble frogger boulder thrust clip random-tunes top-tunes monitor viewer preview clean snes-still mod-still

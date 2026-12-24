@@ -30,7 +30,7 @@ void card_scene(enum scene s, bool attract)
 	                                    "August", "September", "October", "November", "December"};
 	const char *nav = "START: next scene   MENU or SELECT: the menu";
 
-	if (s == SCENE_TUNES || s == SCENE_RADIO || (s == SCENE_SNES && mode_there(s))) return;   /* their picture a second in, when it plays */
+	if (s == SCENE_TUNES || s == SCENE_RADIO || ((s == SCENE_SNES || s == SCENE_MOD) && mode_there(s))) return;   /* their picture a second in, when it plays */
 	if (s == SCENE_DIGITAL || s == SCENE_ANALOG || s == SCENE_TRAILER || s == SCENE_GAMEBOY || s == SCENE_THRUST) pad_picture_none();   /* the time would stand still; GAME BOY and THRUST have no strokes */
 	else pad_picture_later(0);   /* this frame's */
 	pad_card_begin();
@@ -142,6 +142,11 @@ void card_scene(enum scene s, bool attract)
 		pad_card_line('K', "SNES TUNES");
 		pad_card_line('T', "Not here");
 		pad_card_line('X', "It needs a server (@server) and the SIDKick with the SNES' sound chip.");
+		break;
+	case SCENE_MOD:    /* (the same) */
+		pad_card_line('K', "MOD TUNES");
+		pad_card_line('T', "Not here");
+		pad_card_line('X', "It needs a server (@server) with .mod files.");
 		break;
 	case SCENE_TRAILER:
 		pad_card_line('K', "CINEMA");

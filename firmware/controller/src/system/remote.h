@@ -1,7 +1,7 @@
 /*
  * One kind of files from the server in the settings (@server; tools/serve.py): its index, then the files one by one
  * into the modes' shared RAM (MODE_REMOTE). While one is used the next is fetched, too, so it is there when it is
- * chosen: one lies at the buffer's start, the other at its end, if they fit. For SID TUNES, COMICS and SNES TUNES. A lost server:
+ * chosen: one lies at the buffer's start, the other at its end, if they fit. For SID TUNES, COMICS, SNES TUNES and MOD TUNES. A lost server:
  * everything from the index on again, every few seconds.
  */
 #pragma once

@@ -4,7 +4,7 @@ each kind into a folder, then serves it over HTTP until Ctrl+C.
 
     serve.py [FILE or FOLDER ...]   without any, from server/ at the repo's root (not in git): tunes/, comics.bin, c64/ (the
                                     games' states), vectrex/ (bios.bin, carts/*), gameboy/, firmware/ (the programs as last
-                                    flashed), and the SNES songs in spc/ that tools/snes_songs.txt names, in its order
+                                    flashed), the Amiga's songs in mod/, and the SNES songs in spc/ that tools/snes_songs.txt names, in its order
     --out DIR      the folder (default: server/www); only this one is served
     --port N       default 8766
     --write        only write the folder: any web server can serve it, on a NAS for example
@@ -15,6 +15,7 @@ What the clock asks for:
     /games.txt           all games: c64/GIANA, vectrex/MINE STORM (the BIOS, first), vectrex/..., gameboy/...,
                          firmware/DOOM <sha256>, firmware/CLOCK, firmware/KART: for the boot loader (../../boot)
     /spc/<crc32>         a song of the SNES by itself; its name in the index: GAME/TITLE, a game's one after the other
+    /mod/<crc32>         an Amiga module (.mod), up to MOD_MAX bytes
     /state/<name>        what the clock wants to find again (its scene, ...): PUT stores up to 4 KB, GET reads it. It
                          is in the folder's state/; a server without PUT does, the clock then starts with its clock face
 What a file is it tells from its ending and its head, a cartridge's name from its header. The comics come one by one, each as a pack of its own (comic.c reads it
@@ -39,7 +40,7 @@ C64_GAMES = ("giana", "bubble", "frogger", "boulder", "thrust")
 DEFAULT = [os.path.join(SERVER, "tunes"), os.path.join(SERVER, "comics.bin"),
            *(os.path.join(SERVER, "c64", g + ".c64") for g in C64_GAMES),
            *(os.path.join(SERVER, "firmware", p + ".bin") for p in ("clock", "kart", "doom")),
-           os.path.join(SERVER, "vectrex", "bios.bin"), os.path.join(SERVER, "vectrex", "carts"), os.path.join(SERVER, "gameboy")]
+           os.path.join(SERVER, "vectrex", "bios.bin"), os.path.join(SERVER, "vectrex", "carts"), os.path.join(SERVER, "gameboy"), os.path.join(SERVER, "mod")]
 SPC = os.path.join(SERVER, "spc")
 SONGS = os.path.join(HERE, "snes_songs.txt")
 STATE_MAX, STATES = 4096, 32
@@ -48,6 +49,7 @@ TUNE_MAX = 45
 LABEL_MAX = 23              # what the clock keeps of a game's name (ROMS_NAME in src/system/roms.h),
 GAMES_MAX = 64              # and how many games
 GAMEBOY_MAX = 0x20000       # it has room for a cartridge of 128 KB
+MOD_MAX = 164 * 1024        # MOD_ROOM in src/scenes/mod_tunes.c
 MINE_STORM = "vectrex/MINE STORM"      # the BIOS, with this game in it: always there, always first
 
 
@@ -105,6 +107,25 @@ def spc_game(data):
     return "".join(chr(c) if 32 <= c < 127 else " " for c in raw).strip()
 
 
+def is_mod(path):
+    """Also the Amiga's way: mod.name"""
+    base = os.path.basename(path).lower()
+    return base.endswith(".mod") or base.startswith("mod.")
+
+
+def mod_name(data, path):
+    """The file's name: the title inside is often empty, or a greeting"""
+    if data[:4] == b"PP20":
+        raise Failed("packed (PowerPacker), unpack it first")
+    tag = data[1080:1084]
+    if tag not in (b"M.K.", b"M!K!", b"FLT4", b"4CHN") and not re.fullmatch(rb"[1-8]CHN", tag):
+        raise Failed("not a .mod file with 31 samples and up to 8 channels")
+    if len(data) > MOD_MAX:
+        raise Failed(f"{-(-len(data) // 1024)} KB, the clock has room for {MOD_MAX // 1024}")
+    base = os.path.basename(path)
+    return (base[4:] if base.lower().startswith("mod.") else base[:-4])[:TUNE_MAX] or base
+
+
 def name_of(path, data):
     """(kind, name)"""
     base, ext = os.path.basename(path).lower(), os.path.splitext(path)[1].lower()
@@ -114,6 +135,8 @@ def name_of(path, data):
         if data[:4] not in (b"PSID", b"RSID"):
             raise Failed("not a SID tune")
         return "tunes", os.path.basename(path).encode("ascii", "replace").decode()[:TUNE_MAX]
+    if is_mod(path):
+        return "mod", mod_name(data, path)
     if ext in (".gb", ".gbc"):
         name = gameboy_name(data, path)[:LABEL_MAX]
         if len(data) > GAMEBOY_MAX:
@@ -144,7 +167,7 @@ def in_folders(paths):
     for p in paths:
         if os.path.isdir(p):
             yield from sorted((os.path.join(d, f) for d, _, fs in os.walk(p) for f in fs if not f.startswith(".")
-                               and (os.path.basename(d) == "carts" or f.lower().endswith((".sid", ".gb", ".gbc", ".vec", ".spc")))),
+                               and (os.path.basename(d) == "carts" or f.lower().endswith((".sid", ".gb", ".gbc", ".vec", ".spc")) or is_mod(f))),
                               key=str.lower)
         else:
             yield p
