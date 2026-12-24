@@ -13,6 +13,7 @@ static unsigned t;
 static bool camera, race;
 static uint32_t cameras;
 static unsigned way;            /* the scene of the loading, for so many frames; 0: another one */
+static bool seen;               /* a picture of it was drawn */
 
 static void read_ppu(const struct console *c)
 {
@@ -38,7 +39,7 @@ void scene_frame(struct console *c)
 	const bool lit = !(c->ppu[0x00] & 0x80) && c->ppu[0x00] & 15;
 	const bool loads = !race && screen != 0x16 && !(lit && (screen == 4 || screen == 6 || screen == 8 || screen == 0x0A || screen == 0x18));
 	if (loads || way % SMK_PASS) way++;
-	else way = 0;
+	else { way = 0; seen = false; }
 	if (screen == 4) { read_ppu(c); smk_learn(c->ram, (const uint16_t *)(const void *)c->vram, &ppu); }
 }
 bool scene_race(void) { return race; }
@@ -64,7 +65,12 @@ int scene_draw(struct console *c, bool wide, struct smk_shape *out, int max)
 	const struct smk_track *const now = track(c);
 
 	read_ppu(c);
-	if (way) return smk_between(ram, way, wide, out, max);
+	if (way) {
+		/* From the edge: at the start the Pico is late and leaves out the first pictures */
+		if (!seen) way = 1;
+		seen = true;
+		return smk_between(ram, way, wide, out, max);
+	}
 	if (!race || !now) return smk_menu(ram, &ppu, vram, now, t, wide, out, max);
 	const struct smk_dsp *d = smk_dsp();
 	const struct smk_camera *cam = &d->camera[(d->cameras - 1) % SMK_CAMERAS];   /* the lower half's */
