@@ -4,12 +4,25 @@
 #   make tryout     loads it into the SIDKick's RAM (in its boot mode) and starts it; its flash stays as it is
 #   make run        the same with the sound chip, build/pico/snes.uf2 (ours or the tryout already in it: sent to boot mode first)
 #   make image      build/flash.bin, the whole flash as it shall be: the original, ours, the loader. Nothing is sent
-#   make flash      ours and the loader into the SIDKick's flash (boot mode); make unflash: out again, all as in the backup
+#   make flash      ours and the loader into the SIDKick's flash (boot mode); make unflash: out again, only its own left
+#                   SKPICO=0.30: with its own firmware as it came, instead of 0.31 beta; both also change the version
 #   make check-loader   the loader's code in an emulated processor; flash.py against a file
 #   make check      the game's sound over the bus and through player.c beside a chip told directly (WAV=1: build/player.wav); what the tryout's `s` must say
 SHELL = /bin/bash
 ROOT = $(abspath ../..)
 BACKUP = $(ROOT)/build/sidkick/sidkick-original.bin
+# Its own firmware: 0.31 beta, from the release's file (U64_C64U/UF2/SKpico2350_DAC_RGB.uf2), or 0.30, the backup
+SKPICO ?= 0.31
+UF2 = $(ROOT)/build/sidkick/SKpico2350_DAC_RGB-0.31b-U64.uf2
+ifeq ($(SKPICO),0.31)
+BASE = $(B)/skpico-0.31.bin
+OTHER = $(BACKUP)
+else ifeq ($(SKPICO),0.30)
+BASE = $(BACKUP)
+OTHER = $(B)/skpico-0.31.bin
+else
+$(error SKPICO is 0.31 or 0.30)
+endif
 ENV = . ../controller/env.sh > /dev/null &&
 SNES = ../common/snes
 B = build
@@ -23,8 +36,13 @@ $(B)/loader.elf: src/loader.c src/loader.ld $(SNES)/slink.h $(SNES)/schip.h
 	$$CC -mcpu=cortex-m33 -mthumb -mfloat-abi=soft -Os -std=gnu11 -Wall -Wextra -ffreestanding -nostdlib -fno-pic \
 	  -I$(SNES) -I$$PICO_SDK_PATH/src/rp2350/hardware_regs/include -I$$PICO_SDK_PATH/src/rp2350/pico_platform/include \
 	  -T src/loader.ld src/loader.c -lgcc -o $@ && $${CC%gcc}objcopy -O binary $@ $(B)/loader.raw && $${CC%gcc}objdump -d $@ > $(B)/loader.lst
-$(B)/start.bin: $(B)/loader.elf tools/image.py
-	python3 tools/image.py $(BACKUP) $(B)/loader.raw $(B)
+$(B)/skpico-0.31.bin: tools/version.py $(UF2) $(BACKUP)
+	@mkdir -p $(B)
+	python3 tools/version.py $(BACKUP) $(UF2) $@
+$(UF2):
+	@echo "missing: $@, see README.md, Its own firmware"; exit 1
+$(B)/start.bin: $(B)/loader.elf tools/image.py $(BASE) FORCE
+	python3 tools/image.py $(BASE) $(B)/loader.raw $(B)
 
 build:
 	$(ENV) cd $(CURDIR) && unset PICO_BOARD && cmake -S . -B $(B)/pico > /dev/null && ninja -C $(B)/pico
@@ -42,17 +60,17 @@ $(B)/player: test/player.c src/player.c $(KART)/src/sound_snes.c $(SNES)/slink.c
 	@$(MAKE) --no-print-directory -s -C $(SNES) $(PARTS:$(SNES)/%=%) theirs
 	@cc -std=gnu11 -O2 -Wall -Wextra -Wdouble-promotion -Isrc -I$(SNES) -I$(SNES)/test -I$(KART)/src -I$(TOOL) $(filter %.c,$^) $(PARTS) -lc++ -lm -o $@
 FORCE:
-image: build $(B)/loader.elf
-	python3 tools/image.py $(BACKUP) $(B)/loader.raw $(B) $(B)/pico/snes_flash.bin
+image: build $(B)/loader.elf $(BASE) $(OTHER)
+	python3 tools/image.py $(BASE) $(B)/loader.raw $(B) $(B)/pico/snes_flash.bin
 flash: image check-loader
-	$(ENV) cd $(CURDIR) && python3 tools/flash.py install $(BACKUP) $(B)/flash.bin $(CHIP)
+	$(ENV) cd $(CURDIR) && python3 tools/flash.py install $(BASE) $(B)/flash.bin $(CHIP) $(OTHER)
 unflash: image
-	$(ENV) cd $(CURDIR) && python3 tools/flash.py remove $(BACKUP) $(B)/flash.bin $(CHIP)
+	$(ENV) cd $(CURDIR) && python3 tools/flash.py remove $(BASE) $(B)/flash.bin $(CHIP) $(OTHER)
 $(B)/venv/ok:
 	python3.11 -m venv $(B)/venv && $(B)/venv/bin/pip -q install unicorn==2.1.3 && touch $@
 check-loader: image $(B)/venv/ok
-	$(B)/venv/bin/python test/loader.py $(B)/flash.bin $(BACKUP)
-	test/flash.sh $(BACKUP) $(B)/flash.bin
+	$(B)/venv/bin/python test/loader.py $(B)/flash.bin $(BASE)
+	test/flash.sh $(BASE) $(B)/flash.bin $(OTHER)
 check: $(B)/player
 	@$(B)/player "$(ROM)" $(THEIRS)/theirs.bin 6000 $(if $(WAV),$(B)/player.pcm)
 	@$(if $(WAV),python3 -c "import wave; w = wave.open('$(B)/player.wav', 'wb'); w.setparams((2, 2, 32000, 0, 'NONE', '')); w.writeframes(open('$(B)/player.pcm', 'rb').read())")

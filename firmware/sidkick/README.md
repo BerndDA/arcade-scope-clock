@@ -2,7 +2,7 @@
 
 The SIDKick pico in the SID board's socket (an RP2350 with 2 MB of flash, the DAC version) keeps its own firmware, the SID, and gets a second one: the sound chip of the SNES, for Super Mario Kart ([../kart](../kart)). The clock switches between them over the SID's bus. State and what is open: [#19](https://github.com/BerndDA/arcade-scope-clock/issues/19).
 
-**On the chip so far** (2026-12-24): the tryout firmware reads all writes of the clock's `@sidtest`, each once and in order, and the sound chip calculates the same as on the Mac: a second of its hardest sound in 0.85 s at 150 MHz; the DAC plays a tone. The second firmware is written, tested on the Mac, and runs from the RAM: in races on the clock none of 670,000 writes lost, core 1 busy 40 to 49 %, the sound never late. Loader and second firmware are in its flash, the game switches it over, and the clock's own firmware back to the SID, whose tunes and radio sound as before. **Not yet tried:** `make unflash` on the chip.
+**On the chip so far** (2026-12-24): the tryout firmware reads all writes of the clock's `@sidtest`, each once and in order, and the sound chip calculates the same as on the Mac: a second of its hardest sound in 0.85 s at 150 MHz; the DAC plays a tone. The second firmware is written, tested on the Mac, and runs from the RAM: in races on the clock none of 670,000 writes lost, core 1 busy 40 to 49 %, the sound never late. Loader and second firmware are in its flash, the game switches it over, and the clock's own firmware back to the SID, whose tunes and radio sound as before. Since 2026-12-25 its own firmware is 0.31 beta ([below](#its-own-firmware)): the switching works both ways with it, three times of three, no write lost. **Not yet tried:** `make unflash` on the chip.
 
 | Where in the flash | What |
 | --- | --- |
@@ -10,7 +10,7 @@ The SIDKick pico in the SID board's socket (an RP2350 with 2 MB of flash, the DA
 | `0x10100000` | Ours, up to 960 KB |
 | `0x101F0000` | The loader ([src/loader.c](src/loader.c)), one sector |
 
-**Which one starts:** after power on always the SID, at once. To the SNES: the clock starts the chip anew (`$FF`, `$FB` to `$D41F`; `$FC`, `$F9`, as at the end of the web radio, only sets firmware 0.30 up anew, without the loader: found in its code), and the loader then looks at the bus for 60 ms; if the clock says `SNES` there, ours starts. The game says it for 0.65 s at its start (`SID_BUS_SNES` in [sid_bus.c](../controller/src/sound/sid_bus.c); the clock's SNES TUNES by `sid_bus_snes`), and after power on once more at 1.2 s, when the SIDKick is up for sure. Back: `$FC`, `$F9`, which start the chip anew when ours runs. So the clock's own firmware, which sends them at its start, needs no change.
+**Which one starts:** after power on always the SID, at once. To the SNES: the clock starts the chip anew (`$FF`, `$FB` to `$D41F`; `$FC`, `$F9`, as at the end of the web radio, only sets firmware 0.30 and 0.31 up anew, without the loader: found in their code), and the loader then looks at the bus for 60 ms; if the clock says `SNES` there, ours starts. The game says it for 0.65 s at its start (`SID_BUS_SNES` in [sid_bus.c](../controller/src/sound/sid_bus.c); the clock's SNES TUNES by `sid_bus_snes`), and after power on once more at 1.2 s, when the SIDKick is up for sure. Back: `$FC`, `$F9`, which start the chip anew when ours runs. So the clock's own firmware, which sends them at its start, needs no change.
 
 **The protocol** is in [slink.h](../common/snes/slink.h), both ends of it, tested on the Mac (`make check` in [../common/snes](../common/snes)). Nothing comes back over the bus: a lost write is noticed by the count in the address, and everything is repeated within 11 s.
 
@@ -22,19 +22,28 @@ The SIDKick pico in the SID board's socket (an RP2350 with 2 MB of flash, the DA
 
 | Command | What |
 | --- | --- |
-| `make loader` | To `build/`: `start.bin` (the first 4 KB with the new start address), `loader.bin`, and `original.bin` (the first 4 KB as they were). From the backup; nothing is sent |
-| `make image` | `build/flash.bin`: the whole flash as it shall be, from the backup, ours and the loader. Nothing is sent |
+| `make loader` | To `build/`: `start.bin` (the first 4 KB with the new start address), `loader.bin`, and `original.bin` (the first 4 KB as they were). Nothing is sent |
+| `make image` | `build/flash.bin`: the whole flash as it shall be, its own firmware, ours and the loader. Nothing is sent |
 | `make check-loader` | The loader's code in an emulated processor ([test/loader.py](test/loader.py)): which firmware starts in which case, pins and clocks left as they were; and `flash.py` against a file, cut off at each write |
-| `make flash` | Ours and the loader into the flash, the SIDKick in its boot mode ([tools/flash.py](tools/flash.py)). It writes only if the flash is what the backup has, the start address last, and reads all again |
-| `make unflash` | Out again: the flash as in the backup |
+| `make flash` | Ours and the loader into the flash, the SIDKick in its boot mode ([tools/flash.py](tools/flash.py)). It writes only if the flash is as expected, the start address last, and reads all again. `SKPICO=0.30`: with its own firmware as it came |
+| `make unflash` | Out again: only its own firmware left, 0.31 beta or with `SKPICO=0.30` the flash as in the backup |
 | `make tryout` | Loads [src/tryout.c](src/tryout.c) into the SIDKick's RAM (in its boot mode) and starts it; its flash stays untouched, and switched off and on it is the SID again. Over USB, a letter each: `d` and `p` the pins, `w` the bus' writes, `t` a tone on the DAC, `s` the sound chip's speed, `b` back to the boot mode |
 | `make run` | Loads the sound chip into the RAM and starts it, the flash untouched as well; if a firmware of ours is running, it is sent to the boot mode first. Over USB: `s` writes, losses, load, loudest sample since the last `s`; `m` one side or two; `+` `-` the volume; `b`; `?`. From the RAM it ignores the clock's call back to the SID: it would be gone |
 | `make check` | The game in our console, the clock's end ([../kart/src/sound_snes.c](../kart/src/sound_snes.c)), the bus with its times and `player.c`, beside a chip told directly; `WAV=1`: to be heard, `build/player.wav`. And the checksum the tryout's `s` must report |
 
 [tools/image.py](tools/image.py) checks the backup first: the right firmware, nothing in the upper half, no hash or signature over the start address.
 
+## Its own firmware
+
+0.31 beta (`SKpico_v0.31b`, 2026-10-24): the DAC with 32 bits, better and faster filters. Its source isn't published either, and we don't need it: only the start address in the finished file is changed, as before. The file is `U64_C64U/UF2/SKpico2350_DAC_RGB.uf2` of [the release's zip](https://github.com/frntc/SIDKick-pico/releases/tag/SKpico_v0.31b), to be put to `build/sidkick/SKpico2350_DAC_RGB-0.31b-U64.uf2` (not in the repo).
+
+- **The right one of 56:** the same file of 0.30 is what the chip came with, all but the settings; no other is. The name in the code (`UDAC64`) is the same for other boards, so [tools/version.py](tools/version.py) takes only the file with the known checksum. A newer version: compare as before, then add its checksum there.
+- **What the clock needs is the same** in the code of both: the commands to `$D41F` (`$FF`, `$FB`; `$FC`, `$F9` to `$FB`), the settings' place and layout, their defaults.
+- **Its settings are the defaults** now. The chip came with 6581 and with bus timings of its own (7 and 11, the defaults are 3 and 12), which are in the backup: should it misread the bus, those are the first to try.
+- **Back to 0.30:** `make flash SKPICO=0.30`, boot mode as always. While one version replaces the other the first sector is empty: cut off there, the chip comes up in its boot mode, and the same command goes on.
+
 ## Backup and boot mode
 
-The whole flash as it came (SKpico 0.30, whose source isn't published) is in `build/sidkick/sidkick-original.bin`, not in the repo. **Boot mode:** the BOOT jumper on when the SID board gets its power, the SIDKick on USB (its 5 V pin stays open); afterwards jumper off, power off and on. It is in the chip's ROM, so no firmware can lock it. The SID firmware itself doesn't use USB.
+The whole flash as it came (SKpico 0.30, whose source isn't published) is in `build/sidkick/sidkick-original.bin`, not in the repo. **Boot mode:** the BOOT jumper on when the SID board gets its power, the SIDKick on USB (its 5 V pin stays open); afterwards jumper off, power off and on. Without the jumper: SNES TUNES on the clock (`@snes 1`), then `python3 tools/boot.py`; back with `picotool reboot --ser FE07A113D0193951`. It is in the chip's ROM, so no firmware can lock it. The SID firmware itself doesn't use USB.
 
 Always name the chip to picotool, since the clock is a Pico, too, and never `-f`: `picotool load -v build/sidkick/sidkick-original.bin -t bin -o 0x10000000 --ser FE07A113D0193951` writes everything back.

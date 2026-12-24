@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The SIDKick's original firmware with the loader in front of it, from the backup of its whole flash:
+"""The SIDKick's original firmware with the loader in front of it, from the backup of its whole flash (or another version in its place, version.py):
   image.py BACKUP LOADER.bin OUT_DIR [OURS.bin]
 writes start.bin (the flash's first 4 KB: the original's, only the start address another), original.bin (the same as it
 was, the way back) and loader.bin (with where the original starts). With OURS.bin also flash.bin, the whole flash as it shall be (flash.py). Nothing is sent to the chip. It refuses whatever
