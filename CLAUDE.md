@@ -45,7 +45,7 @@ A clock drawn on an oscilloscope (XY mode) or a DG7-32 CRT by an analog circle g
 
 - **To-dos go in GitHub issues, not in READMEs.** Open work lives in the repo's issues (`gh issue create -R BerndDA/arcade-scope-clock`), each added to the project "Arcade Scope Clock" (`gh project item-add 1 --owner BerndDA --url <issue>`) with its Board, Area and, for next-version hardware, Version set. READMEs keep the design and the reasons, and link to the issue where something is open. Close an issue with `Fixes #n` in the commit that finishes it.
 - **Edit the source, not the output.** Schematics come from `design.py`, the case and laser files from the `.scad`, the GLBs and PNGs from the render scripts. After a change, regenerate what depends on it (fab files, exports, renders, the system model) and update the README that describes it.
-- **The controller board is built.** Don't propose changes to it. Its J4 GPIOs GP20-22 and GP26-28 belong to the SID board.
+- **The controller board is built.** Don't propose changes to it. Its J4 GPIOs GP20-22 and GP26-28 belong to the SID board, GP1 to the SIDKick's wire back (always an input, pulled up).
 - **The tube board may get wider** if HV clearance or routing needs it. Then update its stand-in in the case.
 - **Scope settings as a picture.** When the owner has to set up the oscilloscope (a Hameg HM 412), add a setup in `docs/hm412/setups/`, render it with `node hm412.js` and show the picture, not only text.
 - **C64 emulator** (`firmware/common/c64/`): one copy for the controller and the simulator. Keep it free of platform code. After a change, run its `make test` and rebuild `simulator/js/c64-wasm.js`, `giana-wasm.js` and `bubble-wasm.js` (`make` in `simulator/wasm`).

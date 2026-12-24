@@ -37,7 +37,8 @@ Every connector and jumper on the board. "Controller J4" is the pin at the other
 | | 12 | SER (GP27) | SPI1 TX into U2, the first 595 in the chain |
 | | 13 | RCLK (GP28) | Latch of both 595s |
 | **J5** free GPIOs, 1×6 pin header | 1 | +3V3 | For buttons or pull-ups |
-| | 2, 3 | GP0, GP1 | Buttons, or the Pico's debug UART (UART0 TX, RX) |
+| | 2 | GP0 | A button, or the Pico's debug UART's TX (UART0) |
+| | 3 | GP1 | The wire back from a SIDKick's `A8/IO` ([firmware/sidkick](../../firmware/sidkick/README.md#the-way-back)), UART0 RX; it can go to the controller's J4 pin 4 instead |
 | | 4, 5 | GP9, GP13 | Buttons |
 | | 6 | GND | |
 | **J2** +5 V in, JST XH 2-pin | 1 | +5 V | Wire to the underside of the power board's J2 pin 1, or to its J3 pin 2, or from the [I/O board](../io-board/README.md)'s J7 (used with JP4 on 1–2) |

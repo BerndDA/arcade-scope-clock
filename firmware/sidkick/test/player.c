@@ -152,7 +152,7 @@ int main(int argc, char **argv)
 #define MUST(x) do { if (!(x)) { printf("  wrong: %s\n", #x); fail = 1; } } while (0)
 	MUST(blocks > 1000); MUST(after * 25 <= blocks);    /* (loops struck again stand differently to each other) */
 	MUST(differ * 25 <= blocks); MUST(alike > 0.8); MUST(best >= 2 && best <= 4);
-	MUST(!dropped); MUST(!backwards); MUST(player.rx.gaps == 1); MUST(player.late == 1 && jumps == 1);
+	MUST(!dropped); MUST(!backwards); MUST(!player.rx.gaps); MUST(player.late == 1 && jumps == 1);
 	MUST(player.on && !events);
 	if (argc > 4) { FILE *o = fopen(argv[4], "wb"); fwrite(b, 4, end, o); fclose(o); }
 

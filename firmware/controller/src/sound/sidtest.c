@@ -9,6 +9,8 @@
 
 #include "c64.h"
 #include "digi_play.h"
+#include "hardware/gpio.h"
+#include "hardware/uart.h"
 #include "pico/stdlib.h"
 #include "sid_bus.h"
 #include "sound.h"
@@ -137,4 +139,40 @@ void sidtest_update(void)
 			sidtest_stop();
 		}
 	}
+}
+
+void sidline_command(unsigned baud)
+{
+#ifdef SID_BUS_PARALLEL
+	(void)baud;
+	printf("sidline: GP1 is a data line here\n");
+#else
+	uint32_t edges = 0, bytes = 0, wrong = 0, broken = 0, overrun = 0;
+	bool was = gpio_get(SID_BUS_BACK);
+	int last = -1;
+
+	const uint32_t a = time_us_32();
+	while (time_us_32() - a < 100000) {
+		const bool is = gpio_get(SID_BUS_BACK);
+		edges += is != was;
+		was = is;
+	}
+	const unsigned real = uart_init(uart0, baud ? baud : 1000000);
+	gpio_set_function(SID_BUS_BACK, GPIO_FUNC_UART);
+	gpio_pull_up(SID_BUS_BACK);
+	const uint32_t b = time_us_32();
+	while (time_us_32() - b < 1000000) {
+		if (!uart_is_readable(uart0)) continue;
+		const uint32_t dr = uart_get_hw(uart0)->dr;
+		if (dr & UART_UARTDR_OE_BITS) { overrun++; last = -1; }   /* bytes are missing before the next */
+		if (dr & (UART_UARTDR_FE_BITS | UART_UARTDR_BE_BITS)) { broken++; last = -1; continue; }
+		const int c = (int)(dr & 0xFF);
+		if (last >= 0 && c != ((last + 1) & 0xFF)) wrong++;
+		last = c;
+		bytes++;
+	}
+	uart_init(uart0, SBACK_BAUD);           /* as sid_bus.c has it */
+	printf("sidline: at first %lu changes in 0.1 s, then %s; at %u baud %lu bytes in 1 s, %lu out of order, %lu broken, %lu times too fast for us\n",
+	       (unsigned long)edges, was ? "high" : "low", real, (unsigned long)bytes, (unsigned long)wrong, (unsigned long)broken, (unsigned long)overrun);
+#endif
 }

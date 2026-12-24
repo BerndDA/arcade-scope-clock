@@ -13,6 +13,7 @@
 #include "pico/stdlib.h"
 #include "pico/unique_id.h"
 
+#include "back.h"
 #include "bus.h"
 #include "dac.h"
 #include "glow.h"
@@ -24,6 +25,7 @@ static struct player player;
 static uint8_t __attribute__((aligned(4))) ram[0x10000];
 static volatile enum slink_event wanted;
 static volatile uint32_t busy, most;    /* us */
+static volatile bool begun;             /* core 1 takes the writes */
 static volatile int loudest;            /* since the LED last looked */
 
 static void __not_in_flash_func(put)(uint32_t at, int16_t left, int16_t right)
@@ -38,6 +40,7 @@ static void sound(void)
 {
 	dac_start();
 	player_start(&player, ram, bus_take, put, dac_played());
+	begun = true;
 	for (;;) {
 		enum slink_event e;
 		const uint32_t a = time_us_32();
@@ -64,6 +67,29 @@ static void stats(void)
 	player.peak = 0;
 }
 
+/* To the clock, for as long as it is there (../../common/snes/sback.h) */
+static void tell(void)
+{
+	static uint32_t last, from, was_busy;
+	static struct sback s;
+	const uint32_t now = time_us_32(), b = busy;
+
+	if (!back_ready() || !begun || now - last < SBACK_EVERY_US) return;
+	last = now;
+	if (now - from >= 500000) {
+		s.busy = (uint8_t)((uint64_t)(b - was_busy) * 100 / (now - from));
+		from = now;
+		was_busy = b;
+	}
+	const struct bus_stats bus = bus_stats();
+	s.on = player.on;
+	s.up_ms = (uint32_t)(time_us_64() / 1000);
+	s.gaps = (uint16_t)player.rx.gaps;
+	s.lost = (uint16_t)(bus.lost + bus.late);
+	s.late = (uint16_t)player.late;
+	back_send(&s);
+}
+
 int main(void)
 {
 	/* what isn't ours stays an input */
@@ -76,6 +102,7 @@ int main(void)
 	uint32_t lit = time_us_32();
 	for (;;) {
 		const int c = getchar_timeout_us(1000);
+		tell();
 		if (time_us_32() - lit >= 1000000 / GLOW_HZ) {
 			const int m = loudest;
 			loudest = 0;
@@ -94,6 +121,7 @@ int main(void)
 		if (c == 'b' || wanted == SLINK_TO_BOOT) {
 			sleep_us(500);
 			led_set(0);
+			back_off();
 			sleep_us(500);
 			reset_usb_boot(0, 0);
 		}

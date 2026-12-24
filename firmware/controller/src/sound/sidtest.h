@@ -20,3 +20,7 @@ void sidtest_command(void);   /* start; while it runs: stop */
 void sidtest_stop(void);
 bool sidtest_running(void);
 void sidtest_update(void);    /* every frame */
+
+/* "@sidline": listens for a second on the wire back from the SIDKick (GP1) while its tryout firmware (firmware/sidkick,
+ * key a) sends bytes that count up; baud 0: 1,000,000. The picture stands still meanwhile */
+void sidline_command(unsigned baud);

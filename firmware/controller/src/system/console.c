@@ -72,6 +72,7 @@ void console_help(void)
 #endif
 	       "     @radio  web radio on the SID: the stations and options; @radio N [options] plays one, @radio off\n"
 	       "     @sidtest  voices, data bits and volume in turn, to find a bad bus line (again: stop)\n"
+	       "     @sidline [BAUD]  what comes back from the SIDKick on GP1, for a second\n"
 	       "     @cal  calibrate the circle generator: arrows up/down choose SIZE, Y/X, PHASE or SETTLE,\n"
 	       "           left/right change it (stored); @cal again: the test pattern; @cal reset\n"
 	       "     @letters  the letters' brightness: left/right THIN (short strokes on fewer passes), up/down the\n"
@@ -234,6 +235,7 @@ static void command(const char *s)
 	if (!strcmp(s, "kart")) { if (app_kart_there()) app_kart(); else printf("no Mario Kart in the flash (make flash in firmware/kart)\n"); return; }
 	if (!strcmp(s, "doom")) { if (roms_firmware("DOOM") && roms_firmware("CLOCK")) app_doom(); else printf("Doom isn't on the server (make image in firmware/doom, make serve), or the clock for the way back isn't\n"); return; }
 	if (!strcmp(s, "wifi")) { ask(LINE_SSID, "Wi-Fi network (SSID; empty forgets it): "); return; }
+	if (!strncmp(s, "sidline", 7) && (!s[7] || s[7] == ' ')) { sidline_command(s[7] ? (unsigned)atoi(s + 8) : 0); return; }
 	if (!strcmp(s, "sidtest")) {
 		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_RADIO || app_scene() == SCENE_TRAILER || mode_of(app_scene())) printf("sidtest: not in SID TUNES, WEB RADIO, TRAILER, COMICS, VIDEO or a game (they have the SID)\n");
 		else sidtest_command();

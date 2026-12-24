@@ -117,7 +117,10 @@ void slink_frame(struct slink_tx *x, uint32_t us, uint32_t lasts, uint32_t dirty
 
 void slink_start(struct slink_tx *x, const uint8_t *aram, void (*out)(uint32_t us, uint8_t adr, uint8_t val), uint32_t us)
 {
+	const uint8_t seq = x->seq & 7;
+
 	memset(x, 0, sizeof *x);
+	x->seq = seq;           /* counts on: else each song would look like a loss */
 	x->aram = aram;
 	x->out = out;
 	x->last = us;

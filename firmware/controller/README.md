@@ -51,6 +51,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | `@digi [6581\|8580] [16\|22\|32\|44] [s0\|s1\|s2] [dac\|sid]` | a sampled test clip on the SID (below; only in a build with `CLIP=1`; `dac`/`sid` only with a SIDKick: `SID=SIDKICK` or `make sidkick`); again: stop |
 | `@radio`, `@radio N [options]`, `@radio http://...`, `@radio off` | web radio on the SID (below): the stations, play one, stop |
 | `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
+| `@sidline [BAUD]` | what comes over the SIDKick's wire back to GP1 ([../sidkick](../sidkick/README.md#the-way-back)), for a second: 1 Mbaud unless said otherwise. It counts the errors in the bytes that the tryout firmware sends (key `a`); the SNES firmware's packets, 800 bytes a second, are all "out of order" |
 | `@cal`, `@cal reset` | calibrating the circle generator ([below](#calibrating-the-circle-generator)): arrows up/down choose SIZE, Y/X, PHASE or SETTLE, left/right change it; `@cal` again: the test pattern |
 | `@letters` | the letters' brightness test page ([below](#the-letters-brightness)): left/right THIN, up/down the list's length; again: the test pattern |
 | `@spiral` | a spiral of quarter ellipses ([below](#spirals)): left/right the DAC loads earlier/later (0.5 µs), up/down the turns; again: the test pattern |
@@ -409,7 +410,7 @@ Plays `.spc` files, the SNES' counterpart to `.sid`: a snapshot of the console's
 
 **Songs:** your own files, in `server/spc/` in the repo's root, never in the repo.
 
-**The switch** (`sid_bus_snes` in [sid_bus.c](src/sound/sid_bus.c)): on entry the clock starts the SIDKick anew and says the word its loader waits for; on leaving it starts it anew without, and it is the SID again. That takes 0.7 and 0.5 s; whoever comes in between waits for his turn. Nothing can be read back, so without the second firmware the scene shows the song, and the SIDKick makes noises or nothing.
+**The switch** (`sid_bus_snes` in [sid_bus.c](src/sound/sid_bus.c)): on entry the clock starts the SIDKick anew and says the word its loader waits for; on leaving it starts it anew without, and it is the SID again. That takes 0.7 and 0.5 s; whoever comes in between waits for his turn. With the SIDKick's wire back ([../sidkick](../sidkick/README.md#the-way-back)) the first ends as soon as it says it is up, and `s` shows how it is. Without the wire nothing is known: if the second firmware is missing, the scene shows the song, and the SIDKick makes noises or nothing.
 
 **How** ([snes_tunes.c](src/scenes/snes_tunes.c)): first the song's 64 KB of sound RAM go over the bus, 1.7 s ("LOADING"), then its registers, and the program starts, 25 ms ahead of the sound as in SID TUNES. The sound processor's code and memory are in the [shared RAM](#the-modes-shared-ram). The [viewer](#on-the-mac-the-viewer) on the Mac plays it, too.
 

@@ -4,6 +4,7 @@
  * is), OUT.raw what the SIDKick plays meanwhile, for simulator/tools/snes-check.js */
 #define SID_KICK
 #define SID_BUS_PARALLEL        /* its pins are the easiest to read; the rest is the same */
+/* (-DSID_BUS_WIRE: with the SIDKick's wire back) */
 #include "../src/sound/sid_bus.c"
 #define stats scene_stats
 #include "../src/scenes/snes_tunes.c"
@@ -32,6 +33,29 @@ static uint64_t heard_from;             /* samples made */
 static int16_t *rec;
 static uint32_t rec_n, rec_max;
 
+/* its wire back, and the clock's UART */
+static uint8_t fifo[32];
+static uint32_t fifo_n;
+static uint64_t told_us;
+static uint32_t lose, lost_n;           /* one of so many writes, */
+bool uart_is_readable(int u) { (void)u; return fifo_n; }
+struct fake_uart *uart_get_hw(int u)
+{
+	static struct fake_uart f;
+	(void)u;
+	f.dr = fifo[0];
+	memmove(fifo, fifo + 1, --fifo_n);
+	return &f;
+}
+static void kick_tells(void)
+{
+	uint8_t b[SBACK_SIZE];
+	if (fake_us - told_us < SBACK_EVERY_US) return;
+	told_us = fake_us;
+	sback_pack(b, &(struct sback){ .on = true, .busy = 50, .up_ms = (uint32_t)((fake_us - since) / 1000), .gaps = (uint16_t)rx.gaps });
+	for (int i = 0; i < SBACK_SIZE; i++) if (fifo_n < sizeof fifo) fifo[fifo_n++] = b[i];
+}
+
 static void kick_time(void)
 {
 	if (kickp == LOADER && fake_us > since + 60000) { kickp = STARTS_SID; since = fake_us; }
@@ -43,6 +67,7 @@ static void kick_time(void)
 		heard_from = fake_us * 32 / 1000;
 	}
 	if (kickp != SNES) return;
+	kick_tells();
 	for (uint64_t to = fake_us * 32 / 1000; heard_from < to; heard_from++) {
 		int16_t s[2];
 		schip_run(&chip, s, 1);
@@ -55,7 +80,9 @@ static void kick_hears(uint8_t adr, uint8_t val)
 	kick_time();
 	switch (kickp) {
 	case LOADER: if (fake_us >= since && slink_word(&word, adr, val)) { kickp = STARTS_SNES; since = fake_us; } break;
-	case SNES: if (slink_heard(&rx, adr, val) == SLINK_TO_SID) reboot(); break;
+	case SNES:
+		if (lose && rand() % lose == 0) { lost_n++; break; }
+		if (slink_heard(&rx, adr, val) == SLINK_TO_SID) reboot(); break;
 	case SIDS:
 		if (adr == 0x1F && val == 0xFF) config_us = fake_us;
 		else if (adr == 0x1F && val == 0xFB && config_us && fake_us - config_us < 25000) reboot();
@@ -238,6 +265,34 @@ static void song_right(int i)
 	rec = ref_out = NULL;
 }
 
+static uint32_t up_took, heal_ms;
+/* Writes lost for a while: how long until the SIDKick's RAM is the song's again, where that rests */
+static uint32_t apart(void)
+{
+	uint32_t n = 0;
+	for (uint32_t k = 0x200; k < 0xFFC0; k++) n += chip_ram[k] != ram[k];
+	return n;
+}
+static void loss_test(void)
+{
+	while (state != PLAY) passes(0.02f, nothing);
+	passes(4, nothing);
+	const uint32_t before = apart();
+	lost_n = 0;
+	lose = 20;
+	for (uint32_t k = 0x9000; k < 0x9800; k++) ram[k] ^= 0x55;      /* (else little is on its way) */
+	for (int k = 0x9000 >> 5; k < 0x9800 >> 5; k++) spc_dirty[k >> 5] |= 1u << (k & 31);
+	passes(0.5f, nothing);
+	lose = 0;
+	const uint64_t from = fake_us;
+	CHECK(lost_n > 20 && apart() > before + 100, "nothing lost: %u, %u", lost_n, apart());
+	while (apart() > before) { passes(0.02f, nothing); CHECK(fake_us - from < 15000000, "never whole again: %u, before %u", apart(), before); }
+	heal_ms = (uint32_t)(fake_us - from) / 1000;
+#ifdef SID_BUS_WIRE
+	CHECK(heal_ms < 4000, "the loss was told, and still %u ms", heal_ms);
+#endif
+}
+
 static void server_test(const char *spc)
 {
 	FILE *f = fopen(spc, "rb");
@@ -254,6 +309,9 @@ static void server_test(const char *spc)
 	strcpy(settings.server, "mac:8766");
 	cur = 0;
 	enter(true);
+	const uint64_t asked = fake_us;
+	while (!sid_bus_up()) until(fake_us + 1000);
+	up_took = (uint32_t)(fake_us - asked) / 1000;
 	for (int i = 0; i < SONGS; i++) {
 		song_right(i);
 		CHECK(tune.title[0] == '1' + i, "the title of another");
@@ -263,6 +321,7 @@ static void server_test(const char *spc)
 		passes(1.0f, nothing); press(right);
 	}
 	song_right(0);
+	loss_test();
 	press(fire); song_right(2);                     /* the next game, and round */
 	press(fire); song_right(0);
 	settings.sound_off = true; sid_bus_mute(true);  /* the same again has to come again: it has changed its RAM */
@@ -343,7 +402,16 @@ int main(int argc, char **argv)
 	struct sid_bus_stats st;
 	sid_bus_get_stats(&st, true);
 	CHECK(!st.dropped, "%u writes dropped", st.dropped);
-	printf("snes_test: %d songs from the server, at most %u writes wait, latest %u us late", SONGS, st.queued_max, st.late_max);
+#ifdef SID_BUS_WIRE
+	CHECK(up_took < 300, "it said it was up, and still %u ms", up_took);
+#endif
+	printf("snes_test%s: %d songs from the server, at most %u writes wait, latest %u us late; the SNES in %u ms, writes lost made good in %u ms",
+#ifdef SID_BUS_WIRE
+		" with the wire back",
+#else
+		"",
+#endif
+		SONGS, st.queued_max, st.late_max, up_took, heal_ms);
 	enter(true);
 
 	/* in and out at random, the radio's DAC mode in between */

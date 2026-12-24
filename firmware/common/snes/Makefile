@@ -24,8 +24,8 @@ ONLY_cart = -Dcart_read=lake_cart_read -Dcart_write=lake_cart_write
 ONLY_dsp = -Ddsp_write=lake_dsp_write -Ddsp_cycle=lake_dsp_cycle
 NAMES = $(basename $(notdir $(wildcard $(LAKE)/*.c)))
 
-check: $(B)/check $(B)/check_one $(B)/whole $(B)/sound $(B)/wave $(B)/link $(B)/stune $(B)/theirs.bin
-	@$(MAKE) --no-print-directory -j10 fuzz fuzz_one game1 game2 game3 whole sound wave wave_fuzz link0 link1 link2 link3 songs
+check: $(B)/check $(B)/check_one $(B)/whole $(B)/sound $(B)/wave $(B)/link $(B)/stune $(B)/sback $(B)/theirs.bin
+	@$(MAKE) --no-print-directory -j10 fuzz fuzz_one game1 game2 game3 whole sound wave wave_fuzz link0 link1 link2 link3 back songs
 fuzz:
 	@$(B)/check fuzz 1000
 fuzz_one:   # the processors in one piece
@@ -42,6 +42,8 @@ wave_fuzz:
 	@$(B)/wave fuzz 300
 link0 link1 link2 link3: link%:   # the sound chip over the SID's bus: as it is, writes lost, writes doubled, the chip started anew
 	@$(B)/link "$(ROM)" $(B)/theirs.bin 6000 $*
+back:       # what the SIDKick tells the clock
+	@$(B)/sback
 tunes: $(B)/stune $(SPC)/kart/title.spc     # songs against LakeSnes'; WAV=1: also to be heard, in build/spc-wav
 	@mkdir -p $(WAVS); find $(SPC) -name '*.spc' -print0 | xargs -0 -n 3 -P 8 $(B)/stune $(or $(SECONDS),30) $(if $(WAV),$(WAVS),-)
 songs: $(B)/stune $(B)/voices   # one that waits for ENDX (test/song.py), without the game
@@ -73,6 +75,8 @@ $(B)/%step.o: %.c $(HEAD)
 $(B)/spchotd.o $(B)/spcstepd.o: $(B)/spc%d.o: spc.c $(HEAD)
 	@mkdir -p $(B)
 	$(CC) -DSPC_$(if $(findstring hot,$*),HOT,STEP) -DSPC_DIRTY -c $< -o $@
+$(B)/sback: test/sback.c sback.h
+	$(CC) test/sback.c -o $@
 $(B)/link: test/link.c slink.c schip.c console.c $(B)/w65hot.o $(B)/w65step.o $(B)/spchotd.o $(B)/spcstepd.o $(HEAD) $(B)/dsp1.o
 	$(CC) $(filter %.c %.o,$^) -lc++ -lm -o $@
 # songs (.spc, stune.c): the owner's own in server/spc in the repo's root, never in the repo; and some made from the game

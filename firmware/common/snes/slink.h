@@ -1,6 +1,6 @@
 /*
- * The SNES' sound chip on a SIDKick pico (schip.c), told by the clock over the SID's bus: 32 addresses, 8 bits, nothing
- * comes back. Both ends, without hardware; test/link.c.
+ * The SNES' sound chip on a SIDKick pico (schip.c), told by the clock over the SID's bus: 32 addresses, 8 bits. The bus
+ * brings nothing back; the SIDKick has a wire of its own for that (sback.h), and all works without it. Both ends, without hardware; test/link.c.
  *
  * Address: two bits say what the byte is, three count the writes, so that a lost or a doubled one is noticed
  * (up to six lost in a row). What was half told then is dropped, never put in the wrong place, and comes again: the
@@ -44,6 +44,7 @@ struct slink_tx {
 	uint32_t next, gap;             /* the next one's time (us, 8 bits of fraction in part) */
 	uint32_t part, last;
 };
+/* x: as the last one left it, or zero */
 void slink_start(struct slink_tx *x, const uint8_t *aram, void (*out)(uint32_t us, uint8_t adr, uint8_t val), uint32_t us);
 /* After it, in the middle of a game: the RAM's lines that aren't empty, and the registers, if there are any yet;
  * then the notes that are held (a bit each), from their beginning */

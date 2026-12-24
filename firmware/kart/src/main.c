@@ -129,6 +129,11 @@ static void stats(void)
 	struct sid_bus_stats bus;
 	sid_bus_get_stats(&bus, true);
 	printf("sound: writes %u, late at most %u us, dropped %u, queued at most %u\n", (unsigned)bus.writes, (unsigned)bus.late_max, (unsigned)bus.dropped, (unsigned)bus.queued_max);
+#ifdef KART_SNES
+	struct sback back;
+	if (sid_bus_back(&back)) printf("the SIDKick: up for %u s, core 1 busy %u %%, gaps %u, lost %u, late %u\n", (unsigned)(back.up_ms / 1000), back.busy, back.gaps, back.lost, back.late);
+	else printf("the SIDKick says nothing\n");
+#endif
 	printf("viewer: frames sent %u, skipped %u, hurried %u, SID writes lost %u\n", (unsigned)sent, (unsigned)skipped, (unsigned)cut, (unsigned)usbview_sid_lost());
 	saves_stats();
 	memset(work, 0, sizeof work);
@@ -200,6 +205,7 @@ static void play(void)
 		sound_end(&con);
 #ifdef KART_SNES
 		if (usbview_snes_again()) sound_again();
+		if (sid_bus_missed()) sound_again();
 #endif
 		frame++;
 		if (track >= 0 && frame >= 1240 && ram[0x36] != 2) { ram[0x124] = (uint8_t)track; ram[0x126] = kart_rom[TRACK_KINDS + track]; }
@@ -274,10 +280,10 @@ int main(void)
 	else { pad_init(); card(); }
 	printf("kart: %u MHz, settings %s\n", (unsigned)(clock_get_hz(clk_sys) / 1000000), stored ? "from the flash" : "default");
 #ifdef KART_SNES
-	/* Switched on together with the clock, the SIDKick wasn't listening yet: once more */
+	/* Switched on together with the clock, the SIDKick wasn't listening yet: once more, unless it answers */
 	if (!watchdog_caused_reboot()) {
-		while (time_us_32() < 1200000) tight_loop_contents();
-		sid_bus_restart();
+		while (time_us_32() < 1200000 && !sid_bus_back(NULL)) tight_loop_contents();
+		if (!sid_bus_back(NULL)) sid_bus_restart();
 	}
 	chip_from = time_us_32() | 1;
 #endif

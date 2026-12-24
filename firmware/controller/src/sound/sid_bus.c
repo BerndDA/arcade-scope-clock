@@ -47,8 +47,12 @@
 #include "hardware/irq.h"
 #include "hardware/sync.h"
 #include "hardware/timer.h"
+#include "hardware/uart.h"
 #include "pico/stdlib.h"
 
+#ifdef SID_KICK_SOCKET
+#define SID_BUS_WIRE    /* the SIDKick's wire back */
+#endif
 #define PHI2_WRAP 151   /* the SIDKick: 152 clocks a cycle, 986842 Hz */
 
 #ifdef SID_BUS_PARALLEL
@@ -79,6 +83,7 @@ static void __not_in_flash_func(bus_write)(uint8_t reg, uint8_t val)
 #define PIN_SCK  26
 #define PIN_SER  27
 #define PIN_RCLK 28
+#define PIN_BACK SID_BUS_BACK
 
 /* The upper byte's control bits; below them the register number */
 #define CTL_AMP_EN (1u << 14)
@@ -189,6 +194,27 @@ static volatile uint64_t kick_us; /* when the next step is due */
 static volatile bool in_dac;      /* it got $FC */
 static volatile bool image_dac;   /* the DAC mode is wanted again */
 static uint8_t image[0x19];
+static uint64_t begun_us;         /* its last restart */
+
+#ifdef SID_BUS_WIRE
+static struct sback_rx back_rx;
+static struct sback back;         /* what it said last, */
+static uint64_t back_us;          /* and when; 0: nothing since its restart */
+
+/* What came on the wire back (locked). True: it said something */
+static bool __not_in_flash_func(listen)(void)
+{
+	bool said = false;
+
+	while (uart_is_readable(uart0)) {
+		const uint32_t c = uart_get_hw(uart0)->dr;
+		if (c & (UART_UARTDR_FE_BITS | UART_UARTDR_BE_BITS)) continue;
+		if (sback_heard(&back_rx, (uint8_t)c, &back)) said = true;
+	}
+	if (said) back_us = time_us_64();
+	return said;
+}
+#endif
 
 static void __not_in_flash_func(send_model)(void)
 {
@@ -217,6 +243,11 @@ static void restart(void)
 	model = -1;                            /* it starts with the chip in its flash */
 	held = false;
 	kick = RESTARTING;
+	begun_us = time_us_64();
+#ifdef SID_BUS_WIRE
+	listen();
+	back_us = 0;
+#endif
 	kick_us = time_us_64() + (snes ? SNES_US : RESTART_US);
 	armed = true;
 	hardware_alarm_set_target((uint)alarm, from_us_since_boot(snes ? time_us_64() + 500 : kick_us));
@@ -239,6 +270,11 @@ static bool __not_in_flash_func(kick_up)(uint alarm_num)
 {
 	while (kick != UP) {
 		const uint64_t now = time_us_64();
+#ifdef SID_BUS_WIRE
+		/* It says it is up. (One that didn't start anew has been up for longer than that: the one before, in its last
+		 * moment, or one in the RAM, which doesn't obey) */
+		if (snes && kick == RESTARTING && now < kick_us && listen() && back.up_ms < (uint32_t)((now - begun_us) / 1000)) kick_us = now;
+#endif
 		if (now < kick_us) {
 			uint64_t next = kick_us;
 			/* Beside its firmware it may have the SNES' sound chip: its loader looks for this word while it starts
@@ -461,6 +497,34 @@ bool sid_bus_up(void)
 #endif
 }
 
+bool sid_bus_back(struct sback *b)
+{
+#ifdef SID_BUS_WIRE
+	uint32_t irq = lock();
+	listen();
+	const bool there = snes && back_us && time_us_64() - back_us < 100000;
+	if (b) *b = back;
+	unlock(irq);
+	return there;
+#else
+	(void)b;
+	return false;
+#endif
+}
+
+bool sid_bus_missed(void)
+{
+	static uint32_t up;
+	static uint16_t gaps;
+	struct sback b;
+
+	if (!sid_bus_back(&b)) return false;
+	const bool missed = b.gaps != gaps && b.up_ms >= up && up;
+	up = b.up_ms;
+	gaps = b.gaps;
+	return missed;
+}
+
 void sid_bus_fade(void)
 {
 	uint32_t irq = lock();
@@ -545,6 +609,14 @@ void sid_bus_init(void)
 	busy_wait_us(20);
 	for (uint8_t r = 0; r <= 0x18; r++) bus_write(r, 0);   /* silent, whatever it held */
 #else
+	/* The SIDKick's way back (../sidkick/README.md): a wire from its A8/IO. High before PHI2 runs: its own firmware takes
+	 * a low there for a second SID's select. Never an output */
+	gpio_init(PIN_BACK);
+	gpio_pull_up(PIN_BACK);
+#ifdef SID_BUS_WIRE
+	uart_init(uart0, SBACK_BAUD);
+	gpio_set_function(PIN_BACK, GPIO_FUNC_UART);
+#endif
 	gpio_init(PIN_CS);
 	gpio_put(PIN_CS, 1);
 	gpio_set_dir(PIN_CS, GPIO_OUT);

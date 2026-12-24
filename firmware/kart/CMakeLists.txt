@@ -64,7 +64,7 @@ if(TUBE STREQUAL "DG7-74A")
 endif()
 set_property(SOURCE ${TOOL}/smklines.c PROPERTY COMPILE_DEFINITIONS "SMK_RAM=__attribute__((section(\".time_critical.smk\")))")
 target_compile_options(scope_kart PRIVATE -O2 $<$<COMPILE_LANGUAGE:CXX>:-w>)
-target_link_libraries(scope_kart pico_stdlib pico_multicore hardware_pio hardware_dma hardware_flash hardware_spi hardware_pwm hardware_watchdog
+target_link_libraries(scope_kart pico_stdlib pico_multicore hardware_pio hardware_dma hardware_flash hardware_spi hardware_pwm hardware_uart hardware_watchdog
     pico_cyw43_arch_none pico_btstack_ble pico_btstack_cyw43)
 # The Wi-Fi firmware from its partition, shared with the clock (../boot)
 pico_use_wifi_firmware_partition(scope_kart NO_EMBEDDED_PT)

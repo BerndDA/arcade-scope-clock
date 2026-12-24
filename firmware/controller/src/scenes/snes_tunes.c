@@ -157,6 +157,7 @@ static void frame(void)
 		page = viewer_began();
 		slink_again(&tx);
 	}
+	if (sid_bus_missed() && state == PLAY) slink_again(&tx);
 	slink_frame(&tx, base_us, STEP_US, spc_dirty);
 	if (state == PLAY) {
 		if (!t) stune_registers(&tune);
@@ -225,7 +226,7 @@ static void update(bool paused, struct scope_input in, struct pad_state pad)
 	if (state == WAIT) {
 		if (!sid_bus_up()) { up_us = 0; return; }
 		if (!up_us) up_us = now;
-		if (now - up_us < SETTLE_US) return;
+		if (now - up_us < SETTLE_US && !sid_bus_back(NULL)) return;
 		next_us = now + LEAD_US;                /* behind what the last song still has in the queue */
 		if ((int32_t)(tx.last - (uint32_t)next_us) > 0 && tx.last - (uint32_t)next_us < 100000) next_us += tx.last - (uint32_t)next_us;
 		page = viewer_began();
@@ -282,14 +283,18 @@ static void draw(struct scope_dl *dl)
 
 static const char *stats(void)
 {
-	static char s[200];
+	static char s[320];
 	struct sid_bus_stats sb;
+	struct sback b;
 
 	if (state == NONE || state == FETCH) return "";
 	sid_bus_get_stats(&sb, true);
 	snprintf(s, sizeof s, "a frame of the song takes %lu us, at most %lu, of %u, %lu times fell behind; bus: %lu writes, latest %lu us late, %lu waiting at most, %lu dropped",
 	         (unsigned long)(took.n ? took.sum / took.n : 0), (unsigned long)took.max, STEP_US, (unsigned long)took.slips,
 	         (unsigned long)sb.writes, (unsigned long)sb.late_max, (unsigned long)sb.queued_max, (unsigned long)sb.dropped);
+	const size_t n = strlen(s);
+	if (sid_bus_back(&b)) snprintf(s + n, sizeof s - n, "; the SIDKick: up for %lu s, core 1 busy %u %%, gaps %u, lost %u, late %u", (unsigned long)(b.up_ms / 1000), b.busy, b.gaps, b.lost, b.late);
+	else snprintf(s + n, sizeof s - n, "; the SIDKick says nothing");
 	memset(&took, 0, sizeof took);
 	return s;
 }

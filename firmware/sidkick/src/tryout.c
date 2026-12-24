@@ -6,6 +6,8 @@
  *   w  the bus: what the clock wrote since the last w
  *   t  a tone: a second on the left, one on the right, one on both
  *   s  the sound chip's speed, and whether it calculates right
+ *   a  A8/IO, the way back to the clock: 3 s of bytes that count up, 1 Mbaud (the clock: @sidline); A: 3 Mbaud
+ *   5  A5/A6: 3 s of 1 kHz, to see which of the two the wire is on
  *   b  the boot mode, for picotool
  */
 #include <stdio.h>
@@ -14,11 +16,13 @@
 #include "hardware/clocks.h"
 #include "hardware/gpio.h"
 #include "hardware/structs/sio.h"
+#include "hardware/uart.h"
 #include "pico/bootrom.h"
 #include "pico/stdlib.h"
 #include "pico/unique_id.h"
 
 #include "bench.h"
+#include "back.h"
 #include "bus.h"
 #include "dac.h"
 #include "pins.h"
@@ -126,6 +130,33 @@ static void speed(void)
 	printf("speed: a second of sound in %u us, 1 ms of it at most in %u us; checksum %08x\n", (unsigned)us, (unsigned)most, (unsigned)sum);
 }
 
+static void back(uint pin, uint baud)
+{
+	uint32_t sent = 0;
+	const uint32_t from = time_us_32();
+
+	gpio_pull_up(pin);
+	sleep_us(100);
+	const bool high = gpio_get(pin);
+	if (!back_phi2()) { printf("back: no PHI2, the clock is off: nothing sent\n"); gpio_disable_pulls(pin); return; }
+	if (baud) {
+		baud = uart_init(uart1, baud);
+		gpio_set_function(pin, GPIO_FUNC_UART);
+	} else {
+		gpio_put(pin, 1);
+		gpio_set_dir(pin, GPIO_OUT);
+	}
+	bool there = true;
+	while (time_us_32() - from < 3000000 && (there = back_phi2())) {
+		if (baud) for (int i = 0; i < 16; i++) uart_putc_raw(uart1, (char)sent++);
+		else { gpio_put(pin, sent++ & 1); sleep_us(500); }
+	}
+	gpio_init(pin);         /* an input again */
+	if (baud) uart_deinit(uart1);
+	gpio_disable_pulls(pin);
+	printf("back: pin %u was %s; %u %s%s\n", pin, high ? "high" : "LOW", (unsigned)sent, baud ? "bytes sent" : "changes", there ? "" : "; PHI2 stopped");
+}
+
 int main(void)
 {
 	seen.shortest = UINT32_MAX;
@@ -140,6 +171,9 @@ int main(void)
 		if (c == 'w') { if (!on_bus) bus_start(); on_bus = true; bus(); }
 		if (c == 't') { if (!on_dac) dac_start(); on_dac = true; tone(); }
 		if (c == 's') speed();
+		if (c == 'a') back(PIN_A8, 1000000);
+		if (c == 'A') back(PIN_A8, 3000000);
+		if (c == '5') back(PIN_A5, 0);
 		if (c == 'b') reset_usb_boot(0, 0);
 		if (c == '?') {
 			char id[2 * PICO_UNIQUE_BOARD_ID_SIZE_BYTES + 1];

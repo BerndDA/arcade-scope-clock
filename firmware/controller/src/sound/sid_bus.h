@@ -5,6 +5,9 @@
  * at its own moment, from a hardware alarm's interrupt, as a C64 would
  * space them. Without the board the pins just toggle (the scope shows them).
  *
+ * GP1 is an input, pulled up: the SIDKick's way back, a wire from its A8/IO (J4 pin 4, or hardware/sid's J5 pin 3).
+ * As the SNES' sound chip it tells how it is (../../../common/snes/sback.h). Without the wire all works as before.
+ *
  * SID_BUS_PARALLEL (make sidkick): a SIDKick pico on a bare Pico 2 W's pins
  * instead, without 595s; see sid_bus.c. SID_KICK (that, or SID_BUS=SIDKICK:
  * the SIDKick in the SID board's socket): its chip switch and DAC mode.
@@ -13,6 +16,10 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+
+#include "sback.h"
+
+#define SID_BUS_BACK 1      /* GP1; not with SID_BUS_PARALLEL, it is a data line there */
 
 /* Start PHI2, reset the SID, enable the 595s, then the amplifier (10 ms) */
 void sid_bus_init(void);
@@ -33,10 +40,14 @@ void sid_bus_flush(void);
 void sid_bus_restart(void);
 /* The SIDKick as the SNES' sound chip, if that is in its flash beside its own firmware (../../../sidkick), or as the
  * SID again: started anew, 0.7 or 0.5 s, silent; may be called while it still starts. From sid_bus_up on it takes
- * writes, with SID_BUS_CMD in the register's number (../../../common/snes/slink.h). Nothing can be read back: whether
- * it has that firmware isn't known. A real SID: nothing */
+ * writes, with SID_BUS_CMD in the register's number (../../../common/snes/slink.h). With the wire back it is up
+ * as soon as it says so, a fraction of that; without, whether it has that firmware isn't known. A real SID: nothing */
 void sid_bus_snes(bool on);
 bool sid_bus_up(void);
+/* As the SNES' sound chip, by the wire back: did it say something in the last 0.1 s, and what (or NULL)? */
+bool sid_bus_back(struct sback *b);
+/* Once a frame: did it miss a write since the last call? The writer then repeats sooner (slink_again) */
+bool sid_bus_missed(void);
 /* Between tunes, without the click of a flush: drop what is queued, the
  * gates off with a short release (about 20 ms down), the volume and the
  * SIDKick's chip as they are. Writes queued 25 ms on find the voices quiet.

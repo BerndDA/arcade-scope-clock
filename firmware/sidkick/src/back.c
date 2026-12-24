@@ -1,0 +1,44 @@
+/* back.h */
+#include "back.h"
+
+#include "hardware/gpio.h"
+#include "hardware/structs/sio.h"
+#include "hardware/uart.h"
+
+#include "pins.h"
+
+static bool on;
+
+bool back_phi2(void)
+{
+	uint32_t n = 0, was = 1;
+	for (int i = 0; i < 400; i++) { const uint32_t in = sio_hw->gpio_in >> PIN_PHI2 & 1; n += in & ~was; was = in; }
+	return n > 3;
+}
+
+void back_off(void)
+{
+	if (!on) return;
+	on = false;
+	gpio_init(PIN_A8);              /* an input again */
+	uart_deinit(uart1);
+}
+
+bool back_ready(void)
+{
+	if (!back_phi2()) { back_off(); return false; }
+	if (!on) {
+		uart_init(uart1, SBACK_BAUD);
+		gpio_set_function(PIN_A8, GPIO_FUNC_UART);
+		on = true;
+	}
+	return uart_get_hw(uart1)->fr & UART_UARTFR_TXFE_BITS;  /* the last one is gone: this one has room, nobody waits */
+}
+
+void back_send(const struct sback *s)
+{
+	uint8_t b[SBACK_SIZE];
+
+	sback_pack(b, s);
+	for (int i = 0; i < SBACK_SIZE; i++) uart_get_hw(uart1)->dr = b[i];
+}
