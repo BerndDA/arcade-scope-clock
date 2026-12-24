@@ -61,19 +61,21 @@ V["acrylic"] = dict(V["long"], out="dg7-32/acrylic-case", floor=8.0, wall=5.0, b
 # generator, both USB-C through the right wall; the power switch on the front (SW_X), mirroring the
 # encoder. The cameras follow the base's middle forward
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from case_layout import TUBES, TUBE_BOARD_X1   # noqa: E402
+from case_layout import D13_X, TUBES, TUBE_BOARD_X1   # noqa: E402
 V["acrylic-dg7-74a"] = dict(V["acrylic"], out="dg7-74a/acrylic-case", tube="DG7-74A", y0=-114.0, face_y=-120.0,
                             place=dict(TUBES["DG7-74A"][1]), source=TUBES["DG7-74A"][2],
                             right=((600, -420, 330), (0, 70, 30), 60),     # the right wall: BNCs and both USB-C
                             sw_x=73.0, grommet=(-4.0, 205.0), ts_y=(-54.0, 24.33, 102.67, 181.0),
                             front=((-560, -640, 380), (-5, 30, 30), 60), inside=((-300, -420, 860), (0, 80, 20), 56))
-# the D13-621GH: the same with its numbers from the case (HV cap's width and neck hole, TS_X, speaker)
+# the D13-621GH: the same with its numbers from the case (HV cap's width and neck hole, TS_X, speaker),
+# wider and turned round (mirror): the board side with the BNCs on the left wall
 V["acrylic-d13-621gh"] = dict(V["acrylic-dg7-74a"], out="d13-621gh/acrylic-case", tube="D13-621GH", y0=-129.0, face_y=-135.0,
                               place=dict(TUBES["D13-621GH"][1]), source=TUBES["D13-621GH"][2], speaker=TUBES["D13-621GH"][3],
-                              grommet=(-4.0, 205.0), ts_y=(-69.0, 14.33, 97.67, 181.0), ts_x=(-96.0, 0.0, 77.0),
+                              x0=-D13_X, x1=D13_X, mirror=True, enc_x=93.0, led_x=-110.0, sw_x=-93.0,
+                              grommet=(-4.0, 205.0), ts_y=(-69.0, 14.33, 97.67, 181.0), ts_x=(-90.0, 90.0),
                               cap_w=84.0, cap_hole=67.0, lift=8.0,
-                              right=((680, -480, 380), (0, 55, 55), 60),
-                              front=((-620, -720, 430), (-5, 25, 55), 60), inside=((-330, -470, 960), (0, 65, 35), 56))
+                              right=((700, -500, 400), (0, 50, 50), 58),
+                              front=((-660, -720, 440), (-5, 22, 50), 58), inside=((-330, -470, 1010), (0, 60, 35), 56))
 V = V[VARIANT]
 if "sw_x" in V:                     # the switch on the front instead of the right wall
     V.pop("sw_y", None)
@@ -453,11 +455,12 @@ for name in PLACE:
 cg = verts["circle-generator"]
 cg_edge = PLACE["circle-generator"][0] + CONN["circle-generator"]["w"]
 bnc = []
+BNC_S = -1 if V.get("mirror") else 1             # the wall they go through: 1 right, -1 left
 for ref in ("J3", "J4", "J5"):
     y = pad("circle-generator", ref, "1").y
-    sel = cg[(cg[:, 0] > cg_edge + 2) & (abs(cg[:, 1] - y) < 8)]
+    sel = cg[(cg[:, 0] < PLACE["circle-generator"][0] - 2 if BNC_S < 0 else cg[:, 0] > cg_edge + 2) & (abs(cg[:, 1] - y) < 8)]
     bnc.append((y, float((sel[:, 2].min() + sel[:, 2].max()) / 2), float(sel[:, 0].max())))
-BASE_X1 = cg_edge + 2.0 + WALL                   # right wall just past the board edge, barrels poke through
+BASE_X1 = V["x1"] if "x1" in V else cg_edge + 2.0 + WALL                   # right wall just past the board edge, barrels poke through
 BASE_X0 = V["x0"] if V["x0"] is not None else -BASE_X1
 
 grab("Standoffs")
@@ -520,10 +523,11 @@ else:
 floor = box(-2000, -2000, TABLE_Z - 0.02, 2000, 2000, TABLE_Z, M["floor"])
 grab(None)
 
-# right side: BNC nuts and washers on the outside of the wall
+# BNC nuts and washers on the outside of the wall
 for y, z, tip in bnc:
-    cyl((BASE_X1, y, z), (BASE_X1 + 0.8, y, z), 7.5, M["nickel"])
-    cyl((BASE_X1 + 0.8, y, z), (BASE_X1 + 3.0, y, z), 7.6, M["nickel"], verts=6)
+    xw = BASE_X1 if BNC_S > 0 else BASE_X0
+    cyl((xw, y, z), (xw + BNC_S * 0.8, y, z), 7.5, M["nickel"])
+    cyl((xw + BNC_S * 0.8, y, z), (xw + BNC_S * 3.0, y, z), 7.6, M["nickel"], verts=6)
 for (y, z, _), lbl in zip(bnc, ("X", "Y", "Z")) if not ACR else ():      # acrylic: engraved, in asm_labels
     text(lbl, (BASE_X1 + 0.05, y, z + 13), 5, M["silk"], rot=(math.radians(90), 0, math.radians(90)), bold=True, depth=0.15)
 
@@ -564,10 +568,11 @@ if "sid" in PLACE:
     # KiCad has no model for the SID board's PJ-320D jack (J3): its body, 12 x 6 x 5 mm, from the
     # board edge it faces (the left wall) inwards, the plug axis on the footprint's origin
     j = part("sid", "J3")
-    x0 = PLACE["sid"][0]
-    box(x0, j.y - 3, BOARD_Z + 1.6, x0 + 12, j.y + 3, BOARD_Z + 6.6, M["plug"], bevel=0.3, name="jack_pj320d")
-    cyl((x0 + 0.5, j.y, BOARD_Z + 4.1), (x0 - 0.05, j.y, BOARD_Z + 4.1), 2.2, M["nickel"], name="jack_ring")
-    cyl((x0 + 0.5, j.y, BOARD_Z + 4.1), (x0 - 0.1, j.y, BOARD_Z + 4.1), 1.8, M["black"], name="jack_mouth")
+    sj = BNC_S                              # inwards: +x from the left wall, -x from the right one
+    x0 = PLACE["sid"][0] if sj > 0 else PLACE["sid"][0] + CONN["sid"]["w"]
+    box(min(x0, x0 + sj * 12), j.y - 3, BOARD_Z + 1.6, max(x0, x0 + sj * 12), j.y + 3, BOARD_Z + 6.6, M["plug"], bevel=0.3, name="jack_pj320d")
+    cyl((x0 + sj * 0.5, j.y, BOARD_Z + 4.1), (x0 - sj * 0.05, j.y, BOARD_Z + 4.1), 2.2, M["nickel"], name="jack_ring")
+    cyl((x0 + sj * 0.5, j.y, BOARD_Z + 4.1), (x0 - sj * 0.1, j.y, BOARD_Z + 4.1), 1.8, M["black"], name="jack_mouth")
     # nor for its ZIF socket (U1): a Reichelt TEX 28 (Textool type, 50.4 x 22.9 mm), its lever end
     # towards the board's top edge, the lever closed along one side; a 6581 in it
     zb = BOARD_Z + 1.6

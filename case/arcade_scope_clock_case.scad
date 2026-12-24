@@ -45,7 +45,8 @@ ACRYLIC_BASE = BASE_TYPE == "acrylic";
 //              contact in the bulb's side. The base grows 108 mm at the front
 //              (355 mm deep): the boards and the back wall stay, the tube moves forward
 //   "D13-621GH" Telefunken, 13 cm flat face, 317 mm long, no contact on the bulb. As the DG7-74A's
-//              case, another 15 mm deeper (370 mm) and 51 mm higher
+//              case, another 15 mm deeper (370 mm), 51 mm higher and 41 mm wider (260 mm), its boards and
+//              front turned round: BNCs and USB-C inputs on the left wall, Pico and SID on the right one
 TUBE = "DG7-32";
 assert(TUBE == "DG7-32" || TUBE == "DG7-74A" || TUBE == "D13-621GH", "TUBE: \"DG7-32\", \"DG7-74A\" or \"D13-621GH\"");
 T74 = TUBE == "DG7-74A";
@@ -113,8 +114,8 @@ WALL = ACRYLIC_BASE ? 5 : 3;            // wall and floor thickness
 // circle generator and SID board FRONT_GAP behind the front wall, with their openings in the side
 // walls; the tube board turned across the back under the socket, the power board behind the circle
 // generator, both USB-C through the right wall. The ribbon from the circle generator to the tube
-// board spans about 29 cm there (cut 40 cm). D13-621GH (D13_*): the same, with the bigger tube board, the
-// power board further forward and the speaker between the SID board and the tube board.
+// board spans about 29 cm there (cut 40 cm). D13-621GH (D13_*): turned round and wider,
+// see case_layout.py.
 FRONT_GAP = 18;          // DG7-74A, D13-621GH: front boards' front edge to the front wall's inside
 assert(!LONG || abs(pick(0, D74_FRONT_Y, D13_FRONT_Y) - (BASE_Y0 + WALL + FRONT_GAP)) < 0.01,
        "case_layout.py: FRONT_SHIFT_* doesn't put the front boards FRONT_GAP behind the front wall");
@@ -122,11 +123,14 @@ BOARDS = pick(D32_BOARDS, D74_BOARDS, D13_BOARDS);
 HOLES = pick(D32_HOLES, D74_HOLES, D13_HOLES);
 BNC = pick(D32_BNC, D74_BNC, D13_BNC);
 USB_BACK = pick(D32_USB_BACK, D74_USB_BACK, D13_USB_BACK);       // [label, x, dz]
+USB_LEFT = pick(D32_USB_LEFT, D74_USB_LEFT, D13_USB_LEFT);
 USB_RIGHT = pick(D32_USB_RIGHT, D74_USB_RIGHT, D13_USB_RIGHT);   // [label, y, dz]
 PICO_USB = pick(D32_PICO_USB, D74_PICO_USB, D13_PICO_USB);
 SID_JACK = pick(D32_SID_JACK, D74_SID_JACK, D13_SID_JACK);
 SID_USB_C = pick(D32_SID_USB_C, D74_SID_USB_C, D13_SID_USB_C);
 SPEAKER = pick(D32_SPEAKER, D74_SPEAKER, D13_SPEAKER);           // [x, y, cone diameter]
+ENC_X = pick(D32_ENC_X, D74_ENC_X, D13_ENC_X);
+LED_X = pick(D32_LED_X, D74_LED_X, D13_LED_X);
 // the power switch: on the right wall's rear part (SW_Y); in the deep bases it goes on the front
 // instead, mirroring the encoder, labelled POWER like the encoder's SET
 SW_FRONT = LONG;
@@ -137,9 +141,10 @@ SW_X = -ENC_X;
 // cathode's -760 V at the back edge. Empty, they are vents like the others.
 // The D13-621GH's tube board covers the whole back: none
 SW_BACK_X = pick([], [-84, -68], []);
-// no vent slots in the back wall between these x: there the D13-621GH's board has its cathode side (-1375 V)
-// at the back edge, 3 mm behind the wall
-VENT_NONE = pick([0, 0], [0, 0], [-80, -4]);
+// no vent slots in the back wall between these x: there the D13-621GH's board has its high-voltage ladder
+// (up to 1.6 kV) at the back edge, 9 mm behind the wall
+VENT_NONE = pick([0, 0], [0, 0], [-60, 60]);
+VENT_X = pick(84, 84, 108);        // the outermost slots
 SW_BODY = 13;            // a switch's body, width and height (the usual 2-pole miniature toggle)
 FLOOR = WALL;
 FLOOR_LIFT = ACRYLIC_BASE ? 3 : 0;      // acrylic base: floor underside above the walls' bottom edges
@@ -151,8 +156,11 @@ WALL_H = 45;             // acrylic base: walls between floor and plate
 BASE_H = ACRYLIC_BASE ? FLOOR_TOP + WALL_H + PLATE_T : 55;   // top of the plate
 BNC_GAP = 0.5;           // circle generator's edge to the right wall: the BNCs' 9 mm thread must reach
                          // through the gap and the wall and still take the washer and the nut
-BASE_X1 = CG_EDGE + BNC_GAP + WALL;     // right wall just past the circle generator (BNCs through it)
-BASE_X0 = -(CG_EDGE + 2 + WALL);        // left wall: the SID board's sockets reach it, 0.6 mm inside
+BASE_X1 = T13 ? D13_X : CG_EDGE + BNC_GAP + WALL;     // right wall just past the circle generator (BNCs through it)
+BASE_X0 = T13 ? -D13_X : -(CG_EDGE + 2 + WALL);        // left wall: the SID board's sockets reach it, 0.6 mm inside
+// D13-621GH: turned round, the BNCs through the left wall, the SID board's sockets at the right one
+assert(!T13 || (abs(BOARDS[2][1] - BASE_X0 - WALL - BNC_GAP) < 0.01 && abs(BASE_X1 - WALL - BOARDS[4][3] - 0.6) < 0.01),
+       "case_layout.py: the D13-621GH's circle generator or SID board isn't at its wall");
 CORNER_R = 4;            // printed base only
 PLATE_GAP = 0.3;         // printed base: plate to wall, all round
 LEDGE = 2.5;             // printed base: ledge under the plate, 45 degree underside (no supports)
@@ -191,8 +199,8 @@ SID_USB_C_CUT = [12, 8]; // SID board USB-C plug overmold
 // 9 mm high, its round ends centred on the jack and on the USB-C cut-out's far end, so it holds both
 SID_SLOT_R = 4.5;
 SID_SLOT_V = (SID_JACK[1] + SID_USB_C[1]) / 2;                           // above the boards' underside
-SID_SLOT_U = [-SID_JACK[0], -SID_USB_C[0] - (SID_USB_C_CUT[0] - SID_USB_C_CUT[1]) / 2];   // end centres
-SID_SLOT = [abs(SID_SLOT_U[0] - SID_SLOT_U[1]) + 2 * SID_SLOT_R, 2 * SID_SLOT_R];
+SID_SLOT_Y = [SID_JACK[0], SID_USB_C[0] + sign(SID_USB_C[0] - SID_JACK[0]) * (SID_USB_C_CUT[0] - SID_USB_C_CUT[1]) / 2];   // end centres
+SID_SLOT = [abs(SID_SLOT_Y[0] - SID_SLOT_Y[1]) + 2 * SID_SLOT_R, 2 * SID_SLOT_R];
 SPK_HOLE = 3;            // speaker grille in the top plate: 3 mm holes on a 5 mm hexagonal grid
 SPK_PITCH = 5;
 SPK_FRAME = 41;          // SID speaker, Visaton FRWS 4 ND (8 ohm): 41 mm square frame, 21 mm deep, magnet 22 mm;
@@ -223,9 +231,9 @@ TS_NUT_W = 5.8;          // cross bar for the nut, TS_NUT_AT from the floor's ed
 TS_NUT_T = 2.1;
 TS_NUT_AT = 4;
 TS_X_FRONT = [ENC_X, 0, -ENC_X];   // front wall: under the encoder, the logo and the switch's place (SW_X)
-// D13-621GH: the left one in the back wall sits in the corner. At -77 its nut would be 6 mm below, and 2 mm
-// beside, copper at the cathode's -1375 V, and its head can be touched from outside; here it is 19 mm away
-TS_X = [pick(-77, -77, -96), 0, 77];     // screws through the back wall (x) and the side walls (y), clear
+// D13-621GH: none in the back wall's middle, where its nut would sit under the high-voltage ladder and its head
+// can be touched from outside. At +-90 that is 16 mm away or more
+TS_X = T13 ? [-90, 90] : [-77, 0, 77];     // screws through the back wall (x) and the side walls (y), clear
 TS_LONG = BASE_Y1 - BASE_Y0 > 300;     // the deep bases
 TS_END = TS_LONG ? 60 : 31;  // side walls: the first and last screw this far from the base's ends, the rest
 TS_N = TS_LONG ? 4 : 3;  // evenly between: DG7-32 25, 117.5, 210; DG7-74A -54, 24.3, 102.7, 181; D13-621GH
@@ -356,19 +364,25 @@ function front_holes() = concat([[ENC_X, FRONT_Z, "round", ENC_HOLE], [LED_X, FR
                               SW_FRONT ? [[SW_X, FRONT_Z, "round", SW_HOLE]] : []);
 function front_labels() = concat([["@logo", LOGO_X, FRONT_Z, LOGO_H], ["SET", ENC_X, FRONT_Z - 13, 3.2]],
                                SW_FRONT ? [["POWER", SW_X, FRONT_Z - 13, 3.2]] : []);
-// right: the BNCs at the front, the power switch at the back (DG7-74A: both USB-C inputs instead), all in
-// one line, the labels above them
-function right_holes() = concat([for (b = BNC) [b[1], BOARD_Z + b[2], "round", BNC_HOLE]],
-                                [for (u = USB_RIGHT) [u[1], BOARD_Z + u[2], "slot", USB_C_CUT]],
-                                SW_FRONT ? [] : [[SW_Y, SW_Z, "round", SW_HOLE]]);
-function right_labels() = concat([for (b = BNC) [b[0], b[1], BOARD_Z + b[2] + 11, 5]],
-                                 [for (u = USB_RIGHT) [u[0], u[1], BOARD_Z + u[2] + USB_C_CUT[1] / 2 + 5, 4.5]],
-                                 SW_FRONT ? [] : [["POWER", SW_Y, SW_Z + 11, 3.6]]);
-// left: the Pico's micro-USB; the SID board's line out and USB-C (5 V) in one slot, labelled SID
-function left_holes() = [[-PICO_USB[0], BOARD_Z + PICO_USB[1], "slot", PICO_USB_CUT],
-                         [(SID_SLOT_U[0] + SID_SLOT_U[1]) / 2, BOARD_Z + SID_SLOT_V, "slot", SID_SLOT]];
-function left_labels() = [["USB", -PICO_USB[0], BOARD_Z + PICO_USB[1] + PICO_USB_CUT[1] / 2 + 5, 4.5],
-                          ["SID", (SID_SLOT_U[0] + SID_SLOT_U[1]) / 2, BOARD_Z + SID_SLOT_V + SID_SLOT_R + 5, 4.5]];
+// The board side: the BNCs at the front, the power switch at the back (deep cases: both USB-C inputs instead),
+// all in one line, the labels above them. The controller side: the Pico's micro-USB; the SID board's line out
+// and USB-C (5 V) in one slot, labelled SID. The board side is on the right, the controller side on the left;
+// D13-621GH: the other way round. s: a wall's direction of u, 1 right (u = y), -1 left (u = -y)
+function board_holes(s, usb) = concat([for (b = BNC) [s * b[1], BOARD_Z + b[2], "round", BNC_HOLE]],
+                                      [for (u = usb) [s * u[1], BOARD_Z + u[2], "slot", USB_C_CUT]],
+                                      SW_FRONT ? [] : [[s * SW_Y, SW_Z, "round", SW_HOLE]]);
+function board_labels(s, usb) = concat([for (b = BNC) [b[0], s * b[1], BOARD_Z + b[2] + 11, 5]],
+                                       [for (u = usb) [u[0], s * u[1], BOARD_Z + u[2] + USB_C_CUT[1] / 2 + 5, 4.5]],
+                                       SW_FRONT ? [] : [["POWER", s * SW_Y, SW_Z + 11, 3.6]]);
+SID_SLOT_MID = (SID_SLOT_Y[0] + SID_SLOT_Y[1]) / 2;
+function ctl_holes(s) = [[s * PICO_USB[0], BOARD_Z + PICO_USB[1], "slot", PICO_USB_CUT],
+                         [s * SID_SLOT_MID, BOARD_Z + SID_SLOT_V, "slot", SID_SLOT]];
+function ctl_labels(s) = [["USB", s * PICO_USB[0], BOARD_Z + PICO_USB[1] + PICO_USB_CUT[1] / 2 + 5, 4.5],
+                          ["SID", s * SID_SLOT_MID, BOARD_Z + SID_SLOT_V + SID_SLOT_R + 5, 4.5]];
+function right_holes() = T13 ? ctl_holes(1) : board_holes(1, USB_RIGHT);
+function right_labels() = T13 ? ctl_labels(1) : board_labels(1, USB_RIGHT);
+function left_holes() = T13 ? board_holes(-1, USB_LEFT) : ctl_holes(-1);
+function left_labels() = T13 ? board_labels(-1, USB_LEFT) : ctl_labels(-1);
 // back: both USB-C inputs (power board 5 V, tube board 15 V; DG7-74A: none), vent slots across the whole wall except
 // around them; the outer ones stay clear of the corner blocks behind the wall's top corners. The switch
 // holes (SW_BACK_X) are at the slots' mid-height: a switch's body passes under the speaker there
@@ -378,7 +392,7 @@ assert(len([for (x = SW_BACK_X, b = BOARDS) if (b[4] > BASE_Y1 - WALL - 20 && x 
        "SW_BACK_X: a switch sits over a board");
 assert(len([for (a = SW_BACK_X, b = SW_BACK_X) if (a < b && b - a < SW_BODY + 1) 1]) == 0, "SW_BACK_X: switches too close");
 function back_holes() = concat([for (u = USB_BACK) [-u[1], BOARD_Z + u[2], "slot", USB_C_CUT]],
-                               [for (x = [-84 : 8 : 84]) if (len([for (u = USB_BACK) if (abs(x - u[1]) <= 12) 1]) == 0
+                               [for (x = [-VENT_X : 8 : VENT_X]) if (len([for (u = USB_BACK) if (abs(x - u[1]) <= 12) 1]) == 0
                                                              && (x <= VENT_NONE[0] || x >= VENT_NONE[1]))
                                     [-x, VENT_Z, "slot", VENT]],
                                [for (x = SW_BACK_X) [-x, VENT_Z, "round", SW_HOLE]]);
@@ -753,7 +767,7 @@ module boards() {
     for (b = BOARDS) color(cols[search([b[0]], cols)[0]][1])
         translate([b[1], b[2], BOARD_Z]) cube([b[3] - b[1], b[4] - b[2], 1.6]);
     color([0.8, 0.8, 0.8]) for (b = BNC)                     // BNC barrels
-        translate([BASE_X1 - WALL - 5, b[1], BOARD_Z + b[2]]) rotate([0, 90, 0]) cylinder(d = 9.5, h = 21);
+        translate([T13 ? BASE_X0 - 11 : BASE_X1 - WALL - 5, b[1], BOARD_Z + b[2]]) rotate([0, 90, 0]) cylinder(d = 9.5, h = 21);
 }
 
 // the acrylic base, assembled: walls, the floor between them, corner blocks

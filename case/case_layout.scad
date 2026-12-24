@@ -6,8 +6,7 @@ CG_EDGE = 103.10;   // right edge of the circle generator
 LAYOUT_Y0 = -6.00;   // front of the base for the DG7-32; the case moves it forward for a longer tube
 BASE_Y1 = 241.00;
 LAYOUT_GROMMET = [-4.00, 167.00];   // socket wires down to the tube board (DG7-32)
-ENC_X = -73.0;
-LED_X = -90.0;
+D13_X = 130.00;   // D13-621GH: half the base's outside width
 SW_Y = 200.0;   // power switch, right wall (DG7-32)
 
 // ---- DG7-32 (D32_*): the case picks one set by TUBE
@@ -15,45 +14,54 @@ SW_Y = 200.0;   // power switch, right wall (DG7-32)
 D32_BOARDS = [["controller", -101.00, 4.00, -38.90, 86.10], ["power", -63.10, 173.00, -23.00, 233.10], ["circle-generator", -37.00, 2.00, 103.10, 90.10], ["tube-board", -20.00, 105.00, 68.10, 233.10], ["sid", -104.50, 98.00, -24.40, 170.10]];
 // M3 mounting holes: [board, ref, x, y]
 D32_HOLES = [["controller", "H1", -42.45, 82.55], ["controller", "H2", -42.45, 7.55], ["controller", "H3", -97.45, 82.55], ["controller", "H4", -97.45, 7.55], ["power", "H1", -26.55, 229.55], ["power", "H2", -26.55, 176.55], ["power", "H3", -59.55, 229.55], ["power", "H4", -59.55, 176.55], ["circle-generator", "H1", -33.45, 86.55], ["circle-generator", "H2", 99.55, 86.55], ["circle-generator", "H3", -33.45, 5.55], ["circle-generator", "H4", 99.55, 5.55], ["tube-board", "H1", 64.55, 229.55], ["tube-board", "H2", 64.55, 108.55], ["tube-board", "H3", -16.45, 229.55], ["tube-board", "H4", -16.45, 108.55], ["sid", "H1", -27.95, 101.55], ["sid", "H2", -100.95, 101.55], ["sid", "H3", -27.95, 166.55], ["sid", "H4", -100.95, 166.55]];
-// BNC sockets through the right wall: [label, y, dz]
+// BNC sockets through the right wall (D13-621GH: left): [label, y, dz]
 D32_BNC = [["X", 74.05, 10.35], ["Y", 56.05, 10.35], ["Z", 38.05, 10.35]];
-// USB-C inputs (power board J1 5 V, tube board J1 15 V PD): back wall [label, x, dz], right wall [label, y, dz]
+// USB-C inputs (power board J1 5 V, tube board J1 15 V PD): back wall [label, x, dz], right and left wall [label, y, dz]
 D32_USB_BACK = [["5V", -43.05, 3.20], ["15V", 54.05, 3.20]];
 D32_USB_RIGHT = [];
-D32_PICO_USB = [67.21, 6.50];   // Pico micro-USB, left wall: [y, dz] (Pico soldered flat)
-D32_SID_JACK = [138.05, 4.10];   // SID board J3 (line out), left wall: [y, dz]
-D32_SID_USB_C = [149.30, 3.20];  // SID board J6 (5 V), left wall: [y, dz]
+D32_USB_LEFT = [];
+D32_PICO_USB = [67.21, 6.50];   // Pico micro-USB, left wall (D13-621GH: right): [y, dz] (Pico soldered flat)
+D32_SID_JACK = [138.05, 4.10];   // SID board J3 (line out), the same wall: [y, dz]
+D32_SID_USB_C = [149.30, 3.20];  // SID board J6 (5 V), the same wall: [y, dz]
 D32_FRONT_Y = 2.00;   // front edge of the front boards (controller, circle generator, SID)
 D32_SPEAKER = [-83.00, 201.00, 36.00];   // top plate: [x, y, cone diameter]
+D32_ENC_X = -73.0;
+D32_LED_X = -90.0;
 
 // ---- DG7-74A (D74_*): the case picks one set by TUBE
 // boards: [name, x0, y0, x1, y1]
 D74_BOARDS = [["controller", -101.00, -89.00, -38.90, -6.90], ["power", 40.60, 82.62, 100.70, 122.72], ["circle-generator", -37.00, -91.00, 103.10, -2.90], ["tube-board", -57.40, 145.00, 100.70, 233.10], ["sid", -104.50, 5.00, -24.40, 77.10]];
 // M3 mounting holes: [board, ref, x, y]
 D74_HOLES = [["controller", "H1", -42.45, -10.45], ["controller", "H2", -42.45, -85.45], ["controller", "H3", -97.45, -10.45], ["controller", "H4", -97.45, -85.45], ["power", "H1", 97.15, 86.17], ["power", "H2", 44.15, 86.17], ["power", "H3", 97.15, 119.17], ["power", "H4", 44.15, 119.17], ["circle-generator", "H1", -33.45, -6.45], ["circle-generator", "H2", 99.55, -6.45], ["circle-generator", "H3", -33.45, -87.45], ["circle-generator", "H4", 99.55, -87.45], ["tube-board", "H1", 97.15, 148.55], ["tube-board", "H2", -53.85, 148.55], ["tube-board", "H3", 97.15, 229.55], ["tube-board", "H4", -53.85, 229.55], ["sid", "H1", -27.95, 8.55], ["sid", "H2", -100.95, 8.55], ["sid", "H3", -27.95, 73.55], ["sid", "H4", -100.95, 73.55]];
-// BNC sockets through the right wall: [label, y, dz]
+// BNC sockets through the right wall (D13-621GH: left): [label, y, dz]
 D74_BNC = [["X", -18.95, 10.35], ["Y", -36.95, 10.35], ["Z", -54.95, 10.35]];
-// USB-C inputs (power board J1 5 V, tube board J1 15 V PD): back wall [label, x, dz], right wall [label, y, dz]
+// USB-C inputs (power board J1 5 V, tube board J1 15 V PD): back wall [label, x, dz], right and left wall [label, y, dz]
 D74_USB_BACK = [];
 D74_USB_RIGHT = [["5V", 102.67, 3.20], ["15V", 159.05, 3.20]];
-D74_PICO_USB = [-25.79, 6.50];   // Pico micro-USB, left wall: [y, dz] (Pico soldered flat)
-D74_SID_JACK = [45.05, 4.10];   // SID board J3 (line out), left wall: [y, dz]
-D74_SID_USB_C = [56.30, 3.20];  // SID board J6 (5 V), left wall: [y, dz]
+D74_USB_LEFT = [];
+D74_PICO_USB = [-25.79, 6.50];   // Pico micro-USB, left wall (D13-621GH: right): [y, dz] (Pico soldered flat)
+D74_SID_JACK = [45.05, 4.10];   // SID board J3 (line out), the same wall: [y, dz]
+D74_SID_USB_C = [56.30, 3.20];  // SID board J6 (5 V), the same wall: [y, dz]
 D74_FRONT_Y = -91.00;   // front edge of the front boards (controller, circle generator, SID)
 D74_SPEAKER = [-83.00, 201.00, 36.00];   // top plate: [x, y, cone diameter]
+D74_ENC_X = -73.0;
+D74_LED_X = -90.0;
 
 // ---- D13-621GH (D13_*): the case picks one set by TUBE
 // boards: [name, x0, y0, x1, y1]
-D13_BOARDS = [["controller", -101.00, -104.00, -38.90, -21.90], ["power", 40.60, 52.00, 100.70, 92.10], ["circle-generator", -37.00, -106.00, 103.10, -17.90], ["tube-board", -89.40, 105.00, 100.70, 233.10], ["sid", -104.50, -10.00, -24.40, 62.10]];
+D13_BOARDS = [["controller", 58.90, -104.00, 121.00, -21.90], ["power", -122.10, 26.00, -62.00, 66.10], ["circle-generator", -124.50, -106.00, 15.60, -17.90], ["tube-board", -122.10, 105.00, 68.00, 233.10], ["sid", 44.30, -10.00, 124.40, 62.10]];
 // M3 mounting holes: [board, ref, x, y]
-D13_HOLES = [["controller", "H1", -42.45, -25.45], ["controller", "H2", -42.45, -100.45], ["controller", "H3", -97.45, -25.45], ["controller", "H4", -97.45, -100.45], ["power", "H1", 97.15, 55.55], ["power", "H2", 44.15, 55.55], ["power", "H3", 97.15, 88.55], ["power", "H4", 44.15, 88.55], ["circle-generator", "H1", -33.45, -21.45], ["circle-generator", "H2", 99.55, -21.45], ["circle-generator", "H3", -33.45, -102.45], ["circle-generator", "H4", 99.55, -102.45], ["tube-board", "H1", 97.15, 108.55], ["tube-board", "H2", -85.85, 108.55], ["tube-board", "H3", 97.15, 229.55], ["tube-board", "H4", -85.85, 229.55], ["sid", "H1", -27.95, -6.45], ["sid", "H2", -100.95, -6.45], ["sid", "H3", -27.95, 58.55], ["sid", "H4", -100.95, 58.55]];
-// BNC sockets through the right wall: [label, y, dz]
-D13_BNC = [["X", -33.95, 10.35], ["Y", -51.95, 10.35], ["Z", -69.95, 10.35]];
-// USB-C inputs (power board J1 5 V, tube board J1 15 V PD): back wall [label, x, dz], right wall [label, y, dz]
+D13_HOLES = [["controller", "H1", 62.45, -100.45], ["controller", "H2", 62.45, -25.45], ["controller", "H3", 117.45, -100.45], ["controller", "H4", 117.45, -25.45], ["power", "H1", -118.55, 62.55], ["power", "H2", -65.55, 62.55], ["power", "H3", -118.55, 29.55], ["power", "H4", -65.55, 29.55], ["circle-generator", "H1", 12.05, -102.45], ["circle-generator", "H2", -120.95, -102.45], ["circle-generator", "H3", 12.05, -21.45], ["circle-generator", "H4", -120.95, -21.45], ["tube-board", "H1", -118.55, 229.55], ["tube-board", "H2", 64.45, 229.55], ["tube-board", "H3", -118.55, 108.55], ["tube-board", "H4", 64.45, 108.55], ["sid", "H1", 47.85, 58.55], ["sid", "H2", 120.85, 58.55], ["sid", "H3", 47.85, -6.45], ["sid", "H4", 120.85, -6.45]];
+// BNC sockets through the right wall (D13-621GH: left): [label, y, dz]
+D13_BNC = [["X", -89.95, 10.35], ["Y", -71.95, 10.35], ["Z", -53.95, 10.35]];
+// USB-C inputs (power board J1 5 V, tube board J1 15 V PD): back wall [label, x, dz], right and left wall [label, y, dz]
 D13_USB_BACK = [];
-D13_USB_RIGHT = [["5V", 72.05, 3.20], ["15V", 119.05, 3.20]];
-D13_PICO_USB = [-40.79, 6.50];   // Pico micro-USB, left wall: [y, dz] (Pico soldered flat)
-D13_SID_JACK = [30.05, 4.10];   // SID board J3 (line out), left wall: [y, dz]
-D13_SID_USB_C = [41.30, 3.20];  // SID board J6 (5 V), left wall: [y, dz]
+D13_USB_RIGHT = [];
+D13_USB_LEFT = [["5V", 46.05, 3.20], ["15V", 219.05, 3.20]];
+D13_PICO_USB = [-85.11, 6.50];   // Pico micro-USB, left wall (D13-621GH: right): [y, dz] (Pico soldered flat)
+D13_SID_JACK = [22.05, 4.10];   // SID board J3 (line out), the same wall: [y, dz]
+D13_SID_USB_C = [10.80, 3.20];  // SID board J6 (5 V), the same wall: [y, dz]
 D13_FRONT_Y = -106.00;   // front edge of the front boards (controller, circle generator, SID)
-D13_SPEAKER = [-83.00, 83.50, 36.00];   // top plate: [x, y, cone diameter]
+D13_SPEAKER = [102.90, 201.00, 36.00];   // top plate: [x, y, cone diameter]
+D13_ENC_X = 93.0;
+D13_LED_X = -110.0;

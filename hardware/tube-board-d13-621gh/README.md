@@ -113,17 +113,16 @@ The case is drawn from the sheet: [case/d13-621gh](../../case/d13-621gh/README.m
 
 | | Tube | Case, outside | Why |
 | --- | --- | --- | --- |
-| Width | 133 ± 2 mm face | **about 220 mm** | Set by the front boards, not by the tube |
+| Width | 133 ± 2 mm face | **260 mm** | Proportions, and the speaker beside the board |
 | Depth | at most 334.5 mm with pins, 320 mm without | **about 370 mm** (DG7-74A: 355) | Tube + 20 mm socket + 30 mm behind it for the wires |
 | Height | 135 mm face, 51 ± 1 mm neck | **about 199 mm** | 56 mm base + 8 mm under the face + the face |
 
-**The board fits.** It lies across the back under the socket, turned 180°, its USB-C to the right wall:
+**The board fits.** It lies across the back under the socket, not turned, its USB-C to the left wall and its input J2 towards the front, facing the circle generator's output (15 cm of ribbon):
 
-- Inside, the base is about 210 mm wide: 16 mm stay free beside the board's 190 mm.
-- 43 mm between it and the SID board, 123 mm between it and the circle generator. The power board (60 × 40 mm) goes in the second gap.
-- The case's back wall has no floor screw and no vent slots next to the cathode side, which lies at the board's back edge.
+- Inside, the base is 250 mm wide: 57 mm stay free to the board's right, where the speaker hangs.
+- 43 mm between it and the SID board, 123 mm between it and the circle generator. The power board (60 × 40 mm) sits in the second gap.
+- The high-voltage ladder is at the back edge: the case's back wall has no floor screw and no vent slots there.
 - PS1, the tallest part at 28 mm, has 37 mm under the top plate.
-- The speaker sits in the first gap.
 - With Telefunken's shield (141 mm across, 286 mm long) the case would get about 6 mm higher and need other saddles.
 
 The socket's length is assumed (20 mm, as the DG7-74A's).

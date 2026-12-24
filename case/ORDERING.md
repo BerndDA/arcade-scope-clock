@@ -9,9 +9,9 @@ The case (acrylic variant) is made of two laser-cut sheets: **black acrylic (PMM
 | | DG7-32 | DG7-74A | D13-621GH |
 | --- | --- | --- | --- |
 | Folder | [dg7-32/export/](dg7-32/export/) | [dg7-74a/export/](dg7-74a/export/) | [d13-621gh/export/](d13-621gh/export/) |
-| Black 5 mm, layout | 349 × 377 mm | 349 × 485 mm | 349 × 576 mm |
-| Clear 3 mm, layout | 347 × 354 mm | 347 × 369 mm | 408 × 372 mm |
-| Top plate (to check the scale) | 220 × 247 mm | 220 × 355 mm | 220 × 370 mm |
+| Black 5 mm, layout | 349 × 377 mm | 349 × 485 mm | 390 × 576 mm |
+| Clear 3 mm, layout | 347 × 354 mm | 347 × 369 mm | 450 × 372 mm |
+| Top plate (to check the scale) | 220 × 247 mm | 220 × 355 mm | 260 × 370 mm |
 
 - **Black sheet**: floor, 4 walls (the side walls on end beside the floor), 12 corner blocks, 2 tube saddles, packed tight since shops charge by the sheet. `laser-black-5mm.svg` (cut + engrave in one file), or `laser-black-5mm-cut.dxf` + `laser-black-5mm-engrave.dxf`. Check the shop's largest sheet for the two long ones.
 - **Clear sheet**: top plate, 5 HV cap panels. `laser-clear-3mm.dxf` or `.svg`.
@@ -42,12 +42,12 @@ The table is for the DG7-32. What differs for the other two:
 
 | | DG7-74A | D13-621GH |
 | --- | --- | --- |
-| T-slot screws and square nuts | 14 | 14 |
+| T-slot screws and square nuts | 14 | 13 |
 | O-ring | 75 × 4 mm | 130 × 4 mm |
 | Grommet | 16 mm | 16 mm |
 | Edge trim for the cap's neck hole | ~15 cm | ~22 cm |
 | Felt | ~20 cm | ~35 cm |
-| 10-way ribbon, circle generator to tube board | cut 40 cm | cut 42 cm |
+| 10-way ribbon, circle generator to tube board | cut 40 cm | cut 25 cm |
 | Power switch | On the front | On the front |
 | Only here | For the a2 contact: a silicone boot, about 40 cm of 3 mm silicone HV wire (at least 3 kV), two small cable ties (2.5 mm) either side of the rear saddle | |
 
