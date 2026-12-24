@@ -6,6 +6,8 @@
 const BEAM_DEFAULTS = { bright: .28, focus: .8, bloom: .19, persist: .025, quad: 0, dxy: 0, h3db: -44, blank: 0, leak: 0 };
 const S = { display: 'scope', phos: 'green', vol: .7, chip: '6581', ...BEAM_DEFAULTS };
 const S_DEFAULTS = { ...S };
+// The scope at 0.5 V/cm, as the Pico draws for it (SCREEN SCOPE): ±1 (±2.5 V) over all 10 divisions, not index.html's 6.4
+view.zoom = 1.5625;
 for (const [k, v] of new URLSearchParams(location.hash.slice(1))) if (k in S && v !== '') S[k] = typeof S[k] === 'number' ? +v : v;
 function saveHash() {   // what differs from the defaults, as index.html keeps its settings
   const q = new URLSearchParams();
@@ -350,7 +352,6 @@ function closed() {
 const LIVE = new URLSearchParams(location.search).has('live');
 async function fromServer() {
   connectBtn.hidden = soundBtn.hidden = true;
-  view.zoom = 1.5625;   // +-1 over 10 divisions instead of 6.4
   for (;;) {
     try {
       const rd = (await fetch('/live')).body.getReader();
