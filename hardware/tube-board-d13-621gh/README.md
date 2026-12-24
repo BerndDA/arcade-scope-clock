@@ -16,8 +16,8 @@ From [Telefunken's data sheet](https://frank.pocnet.net/sheets/151/d/D13-621GH.p
 | --- | --- | --- | --- |
 | ACC to cathode | 2000 V | | 1500 V (1585 V at most) |
 | Focus, above the cathode | 340–500 V | 255–375 V | 200–400 V |
-| Grid g1, cut-off | −45 to −75 V | −34 to −56 V | −11 to −62 V lit, −118 V dark |
-| Grid, limits | −200 to −3 V, 30 V above cut-off | the same | see [Brightness](#brightness-start-with-rv1-at-its-dim-end) |
+| Grid g1, cut-off | −45 to −75 V | −34 to −56 V | −32 to −62 V lit, −118 V dark |
+| Grid, limits | −200 to −3 V, 30 V above cut-off | the same | see [Brightness](#brightness-r79-sets-the-ceiling) |
 | Astigmatism, against the plates' mean | ±40 V | ±30 V | ±50 V (RV3) |
 | Deflection Y (D3–D4) | 11.3–13.7 V/cm | 8.5–10.3 V/cm | ±57 V |
 | Deflection X (D1–D2) | 20–25 V/cm | 15–18.8 V/cm | ±101 V |
@@ -36,7 +36,9 @@ From [Telefunken's data sheet](https://frank.pocnet.net/sheets/151/d/D13-621GH.p
 | ACC | R99, R100 now 100k: a fixed 126 V, HT / 2 | On the 7VP1 this was the ultor, moved by RV3. Here ACC stays at the plates' mean, as the sheet has it |
 | Deflection | R43 2.4k (gain 40), R58 4.3k (gain 23), were 1.2k and 1.5k | A more sensitive tube. The plate loads stay: they set the plates' 126 V at rest |
 | Focus | From ladder stage 4 and the cathode: R30, RV2, R31 + R155 | A lower focus voltage |
-| Brightness | R156 in series with R84: 2 × 620k | A deeper cut-off. Two, because one 0603 would carry 67 of its 75 V |
+| Brightness, dimmest | R156 in series with R84: 2 × 620k | A deeper cut-off. Two, because one 0603 would carry 67 of its 75 V |
+| Brightness, ceiling | R79 82k, was 47k | At most 30 V above the cut-off, wherever RV1 stands: [Brightness](#brightness-r79-sets-the-ceiling) |
+| Followers and sinks | Q19–Q22, Q24–Q27: PZTA42 (SOT-223) on cooling copper, were MMBTA42 (SOT-23) | [Heat](#pcb): 63 K in place of 93 K above the air |
 | J4 | 6 pins (was 5) | AST |
 | Heater | Nothing | 0.3 A in place of 0.6 A: PS1 has 6 W and gives 2.3 W. A smaller supply would do if it is rated for the voltage: [OPEN.md](OPEN.md) |
 
@@ -60,9 +62,29 @@ Tube pins 9, 12 and 14 aren't labelled in the sheet: leave them free. J1, J2, J5
 
 ±2.5 V at J2 moves the spot 60 mm from the centre on a middling tube, 54 mm on the least sensitive one, the same in X and Y, so circles stay round. The sheet guarantees only ±40 mm in Y and ±50 mm in X: a round clock face can be 80 mm across for certain. That is about ±1.7 V on a middling tube, set in the firmware. The glass shows at least 115 mm.
 
-### Brightness: start with RV1 at its dim end
+### Brightness: R79 sets the ceiling
 
-The sheet allows the grid at most 30 V above the cut-off, and 0.3 W (cathode current × ACC voltage, so 0.2 mA). With RV1 at 0 Ω and the DAC at 0 V, g1 is at −11 V. A tube that cuts off at −56 V would get 45 V. With RV1 at 50 kΩ it is at −37 V, within the limit for every tube. So turn RV1 to 50 kΩ before the first power-on, then only as far as needed.
+The sheet allows the grid at most 30 V above the cut-off, and 0.3 W (cathode current × ACC voltage, so 0.2 mA). For the deepest cut-off, −56 V, g1 must stay below −26 V. R79 sees to that, not RV1. g1 with the DAC at 0 V (brightest), from `blank_spice.py --trim`; "worst" has the grid rail's zener 6 V low, V5K 3 % high and the resistors 1 % off, all the bad way:
+
+| R79 | RV1 at 0: typical | RV1 at 0: worst | RV1 at 25k | RV1 at 50k | Within 30 V for cut-offs down to |
+| --- | --- | --- | --- | --- | --- |
+| 47k (until now) | −10 V | −3.5 V | −28 V | −37 V | −33 V |
+| 56k | −18 V | −12 V | −32 V | −39 V | −42 V |
+| 62k | −22 V | −16 V | −34 V | −40 V | −46 V |
+| 75k | −29 V | −23.5 V | −37 V | −42 V | −53 V |
+| **82k** | **−32 V** | **−26.6 V** | **−39 V** | **−43 V** | **−56 V: every tube** |
+
+The dimmest level stays at −61 V. RV1 may stand anywhere now; it only lowers the ceiling further.
+
+**The price: a tube with a shallow cut-off is dim with 82k**, and one that cuts off at −34 V shows almost nothing. No fixed value suits both ends of the sheet's range. So measure the tube first, with 82k and RV1 at 0: turn the brightness down (DAC up) until the picture just disappears, then read the cut-off from the DAC's output:
+
+| Picture disappears at | Cut-off about | R79 |
+| --- | --- | --- |
+| below 1.5 V, or no picture at all | above −42 V | 56k |
+| 1.5–2.1 V | −42 to −46 V | 62k |
+| above 2.1 V | below −46 V | stays 82k |
+
+No picture at all can also mean a fault: check focus, heater and the voltages before changing R79. R79 is at the cathode's −1375 V: change it only with the power off and the capacitors discharged.
 
 ## Simulations
 
@@ -78,9 +100,9 @@ All of these are models. The scripts are the 7VP1 board's, with this board's val
 
 A little more load on HT than on the 7VP1 board, from ACC's divider and Q29. Start-up (`--start`): HT reaches 245 V in 48 ms, 80 ms with every tolerance the bad way, at most 259 V; L1 peaks at 1.9 A.
 
-**Deflection** (`xy_spice.py`). Distortion 0.02 %, lag 2.4°, the same on both axes within 0.1°. A 41 mm jump is within 0.1 mm of its place after 2.2 µs, a 60 mm jump after 2.9 µs, both 0.1 µs later than on the HM 412 (assumed). That is with the board's own capacitances from the finished copper (`stray.py`, `--stray`): 2.1 pF at each collector. With the least sensitive tube, HT at 240 V and the spot 6 mm off centre, the largest circle is still undistorted.
+**Deflection** (`xy_spice.py`). Distortion 0.02 %, lag 2.5°, the same on both axes within 0.1°. A 41 mm jump is within 0.1 mm of its place after 2.3 µs, a 60 mm jump after 3.0 µs, both 0.14 µs later than on the HM 412 (assumed). That is with the board's own capacitances from the finished copper (`stray.py`, `--stray`): 2.1–2.2 pF at each collector, 3.5 pF at each follower's output with the sinks' cooling copper. With the least sensitive tube, HT at 240 V and the spot 6 mm off centre, the largest circle is still undistorted.
 
-**Grid driver** (`blank_spice.py`). The beam comes on 0.14–0.18 µs late and goes off within 0.04 µs. The dimmest level, −62 V, is past the highest cut-off.
+**Grid driver** (`blank_spice.py`). The beam comes on 0.15–0.21 µs late and goes off within 0.04 µs. The dimmest level, −62 V, is past the highest cut-off.
 
 **Heater** (`heater_sim.py`). PS1 gives at most 2.5 W while it warms up, 2.8 W with C49 40 % low, then 2.3 W. Warm after ~12 s.
 
@@ -103,7 +125,7 @@ At power-on with the heater still hot, g1 is above the cut-off for 2.5 ms, befor
 190 × 128 mm, 2 layers, laid out like the 7VP1 board ([its README](../tube-board-7vp1/README.md#pcb)). New: the astigmatism follower between the boost and RV3, with its output on the back down to J4; the focus chain, one ladder cell further right.
 
 - **Clearances on the finished copper** (`gaps.py`): all as IPC-2221B asks. 8.0 mm between ground and the cathode side, where 1.58 kV needs 7.9.
-- **Heat** (`heat.py`, still air): 7.3 W in all. Q2 81 K above the air, the followers up to 78 K, 93 K with the spot held at the edge. The plate loads 55 K.
+- **Heat** (`heat.py`, still air): 7.3 W in all. The deflection transistors stay at or below 63 K above the air, with the largest circle and with the spot held at the edge (before: 93 K). At 40 °C in the case that is 103 °C, of 150 °C allowed. The followers sit on an HT copper column on both sides of the board, tied together by vias; each sink has its own copper on top. The plate loads reach 58 K, 68 K with the spot held. The warmest part is now Q2, 82 K with 0.9 W assumed for it.
 
 ![Placement and drawn tracks](tube-board-d13-621gh-placement.png)
 

@@ -22,8 +22,9 @@ HT 252 V, the HV ladder, the grid rail, the cathode side's supplies, blanking an
 - AST, its own pin on this tube: 76-176 V from RV3 through the follower Q29, because the sheet asks for a low source
   resistance. R159 and C81 against arcs and ripple; R158 takes a current out of the electrode.
 - Focus from N4 (504 V above K) and K: 510k + 1M trimmer + 2 x 510k: 200-400 V.
-- Brightness: R84 + R156 (2 x 620k) take the dimmest level to about -61 V, past the highest cut-off. DAC 0 V: g1 -11 V with RV1 at 0, -36 V
-  with RV1 at 50k. START WITH RV1 AT 50k: at 0 a tube with a high cut-off gets more than its 30 V.
+- Brightness: R84 + R156 (2 x 620k) take the dimmest level to about -61 V, past the highest cut-off. DAC 0 V: g1 -32 V with RV1 at 0,
+  -26.6 V with every tolerance the bad way: within 30 V of the deepest cut-off, wherever RV1 stands. R79 82k sets that. A tube with a
+  shallow cut-off needs a smaller R79 (62k, 56k) once its cut-off is measured.
 - Dark: g1 -118 V.
 - Heater 6.1 V / 0.3 A, 2.4 W from PS1 with V5K. PS1 stays the 6 W part: its isolation is what counts. The slow start stays.
 
@@ -321,7 +322,7 @@ R("R80", "1k", 82, 146, "BRT_DAC", "BRT_B")
 C("C35", "100nF", 86, 150, "BRT_B", "K")
 part("RV1", "Device:R_Potentiometer_Trim", "50k max brightness", FP_TRIM, 102, 132,
      {"1": "V5K", "2": "QS_R", "3": "QS_R"}, mpn="Bourns 3296W-1-503LF")
-R("R79", "47k", 102, 138, "QS_R", "QS_E")
+R("R79", "82k", 102, 138, "QS_R", "QS_E")                    # the brightness ceiling: README, "Brightness"
 part("Q14", "Transistor_BJT:MMBTA92", "MMBTA92", FP_SOT23, 100, 146, {"1": "BRT_B", "2": "QS_E", "3": "REF"})
 # REF: the beam-on level (the clamp's base), a DC level from V5K, G_NEG and Q14's current
 R("R156", "620k", 108, 118, "V5K", "REF_M")                  # two: 0603, 34 V each
@@ -382,10 +383,10 @@ def deflection(ax, u, qa, y, ree, fol, cen):
     qf, qs, rf = fol
     for side in (1, 2):                                       # follower on a 0.95 mA sink
         ys = y + 2 + 10 * (side - 1)
-        part(qf[side - 1], "Transistor_BJT:MMBTA42", "MMBTA42", FP_SOT23, 166, ys,
-             {"1": f"{ax}_C{side}", "2": f"{ax}_F{side}", "3": "HT_D"})
-        part(qs[side - 1], "Transistor_BJT:MMBTA42", "MMBTA42", FP_SOT23, 174, ys + 3,
-             {"1": "VBIAS", "2": f"{ax}_FE{side}", "3": f"{ax}_F{side}"})
+        part(qf[side - 1], "Transistor_BJT:PZTA42", "PZTA42", FP_SOT223, 166, ys,        # SOT-223 for the heat: 0.17 W
+             {"1": f"{ax}_C{side}", "2": "HT_D", "3": f"{ax}_F{side}"})
+        part(qs[side - 1], "Transistor_BJT:PZTA42", "PZTA42", FP_SOT223, 174, ys + 3,
+             {"1": "VBIAS", "2": f"{ax}_F{side}", "3": f"{ax}_FE{side}"})
         R(rf[side - 1], "2.7k", 180, ys + 5, f"{ax}_FE{side}", "GND")
     rv, r1, r2, r3, cf = cen                                  # centring: +-0.37 V at the second base
     part(rv, "Device:R_Potentiometer_Trim", f"10k {ax} centre", FP_TRIM, 164, y + 26,
@@ -420,6 +421,7 @@ PWR_FLAGS = {
 JLC = {
     ('5.1k', FP_R0603): ('C23186', '0603WAF5101T5E'),
     ('56k', FP_R0603): ('C23206', '0603WAF5602T5E'),
+    ('82k', FP_R0603): ('C23254', '0603WAF8202T5E'),
     ('33k', FP_R0603): ('C4216', '0603WAF3302T5E'),
     ('1k', FP_R0603): ('C21190', '0603WAF1001T5E'),
     ('10k', FP_R0603): ('C25804', '0603WAF1002T5E'),
@@ -486,7 +488,7 @@ BY_REF = {
     'Q28': ('C20069146', 'MMBTA92'),
     'D36': ('C362293', 'BZD27C120P'),
     'Q4': ('C20069138', 'MMBTA42'),
-    **{q: ('C20069138', 'MMBTA42') for q in ('Q19', 'Q20', 'Q21', 'Q22', 'Q24', 'Q25', 'Q26', 'Q27', 'Q29')},   # followers and their sinks
+    'Q29': ('C20069138', 'MMBTA42'),
     'Q5': ('C20069146', 'MMBTA92'),
     'C10': ('', 'EGS2GM4R7F12OT, 4.7 uF 400 V radial (LCSC C112470)'),
     'J2': ('', '2x5 box header 2.54 (LCSC C5665)'),
@@ -509,7 +511,7 @@ BY_REF = {
 for n in range(22, 36):
     BY_REF[f"D{n}"] = ('C412437', 'US1M')
 BY_REF["C11"] = ('', 'RDER73A104K5E1H03A, 100 nF 1 kV X7R, 5 mm (LCSC C1620052)')
-for ref in ("Q6", "Q7", "Q10", "Q11"):
+for ref in ("Q6", "Q7", "Q10", "Q11", "Q19", "Q20", "Q21", "Q22", "Q24", "Q25", "Q26", "Q27"):   # pairs, followers, sinks
     BY_REF[ref] = ('C82085', 'PZTA42T1G')
 for ref in ("Q8", "Q9", "Q12", "Q13"):
     BY_REF[ref] = ('C20526', 'MMBT3904')

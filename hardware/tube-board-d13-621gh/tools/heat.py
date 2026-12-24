@@ -114,7 +114,8 @@ for f in b.GetFootprints():
     ref = f.GetReference()
     if ref not in P:
         continue
-    ps = [n for p in f.Pads() if p.GetNumber() for n in nodes(shape(p, LAYERS[0]))]
+    # a SOT-223's heat leaves by its collector: tab and middle pin
+    ps = [n for p in f.Pads() if p.GetNumber() and ("SOT-223" not in str(f.GetFPID().GetLibItemName()) or p.GetNumber() == "2") for n in nodes(shape(p, LAYERS[0]))]
     assert ps, ref
     where[ref] = (ps, str(f.GetFPID().GetLibItemName()))
     for n in ps:

@@ -13543,7 +13543,7 @@
 		(dnp no)
 		(uuid "7f666839-56dd-5c12-8b7b-ab371bd39705")
 		(property "Reference" "R79" (at 261.112 350.52 90) (effects (font (size 1.27 1.27))))
-		(property "Value" "47k" (at 259.08 350.52 90) (effects (font (size 1.27 1.27))))
+		(property "Value" "82k" (at 259.08 350.52 90) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 257.302 350.52 90)
 			(effects (font (size 1.27 1.27)) (hide yes))
@@ -13553,8 +13553,8 @@
 			(at 259.08 350.52 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C25819" (at 259.08 350.52 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "0603WAF4702T5E" (at 259.08 350.52 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C23254" (at 259.08 350.52 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "0603WAF8202T5E" (at 259.08 350.52 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "33b1a734-551b-5b73-bae8-4675b130ddbf"))
 		(pin "2" (uuid "381b4580-4eb4-5c32-a0ed-4a6efbd7f862"))
 		(instances
@@ -15785,7 +15785,7 @@
 		(uuid "e65353c1-1c35-51af-9b40-e824a23c1f97")
 	)
 	(symbol
-		(lib_id "Transistor_BJT:MMBTA42")
+		(lib_id "Transistor_BJT:PZTA42")
 		(at 421.64 55.88 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -15794,21 +15794,21 @@
 		(dnp no)
 		(uuid "9db902f1-22b5-538d-a644-4a17e37e0747")
 		(property "Reference" "Q19" (at 426.72 53.975 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Value" "MMBTA42" (at 426.72 55.88 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Value" "PZTA42" (at 426.72 55.88 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-223-3_TabPin2"
 			(at 426.72 57.785 0)
 			(effects (font (size 1.27 1.27) (italic yes)) (justify left) (hide yes))
 		)
-		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/MMBTA42LT1-D.PDF"
+		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/PZTA42T1-D.PDF"
 			(at 421.64 55.88 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Description" "0.5A Ic, 300V Vce, NPN High Voltage Transistor, SOT-23"
+		(property "Description" "0.5A Ic, 300V Vce, NPN High Voltage Transistor, SOT-223"
 			(at 421.64 55.88 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C20069138" (at 421.64 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "MMBTA42" (at 421.64 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C82085" (at 421.64 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "PZTA42T1G" (at 421.64 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "8d63e69a-656a-5c2b-a205-74936e55a753"))
 		(pin "2" (uuid "a3361e50-1eb6-594b-9234-9eac3c3d3776"))
 		(pin "3" (uuid "8e703e57-7f4f-5e21-83d8-443f47637aab"))
@@ -15823,18 +15823,18 @@
 		(effects (font (size 1.27 1.27)) (justify right bottom))
 		(uuid "25f4ee0d-ceff-5285-ab4e-87ca4e1536f1")
 	)
-	(label "X_F1"
-		(at 424.18 60.96 270)
-		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "9189f51d-89c8-5489-8f10-c3daf77434c2")
-	)
 	(label "HT_D"
 		(at 424.18 50.8 90)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
 		(uuid "8f2751f2-d08c-52c6-8949-6b16f1759cee")
 	)
+	(label "X_F1"
+		(at 424.18 60.96 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "9189f51d-89c8-5489-8f10-c3daf77434c2")
+	)
 	(symbol
-		(lib_id "Transistor_BJT:MMBTA42")
+		(lib_id "Transistor_BJT:PZTA42")
 		(at 441.96 63.5 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -15843,21 +15843,21 @@
 		(dnp no)
 		(uuid "694a1237-e74f-5fb2-8a0f-05c6d0232878")
 		(property "Reference" "Q24" (at 447.04 61.595 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Value" "MMBTA42" (at 447.04 63.5 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Value" "PZTA42" (at 447.04 63.5 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-223-3_TabPin2"
 			(at 447.04 65.405 0)
 			(effects (font (size 1.27 1.27) (italic yes)) (justify left) (hide yes))
 		)
-		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/MMBTA42LT1-D.PDF"
+		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/PZTA42T1-D.PDF"
 			(at 441.96 63.5 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Description" "0.5A Ic, 300V Vce, NPN High Voltage Transistor, SOT-23"
+		(property "Description" "0.5A Ic, 300V Vce, NPN High Voltage Transistor, SOT-223"
 			(at 441.96 63.5 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C20069138" (at 441.96 63.5 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "MMBTA42" (at 441.96 63.5 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C82085" (at 441.96 63.5 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "PZTA42T1G" (at 441.96 63.5 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "058c156a-e60d-5bfe-a0b0-b407948358f2"))
 		(pin "2" (uuid "ed3d585e-6ea9-5ed9-b3db-a72eaf74a0d0"))
 		(pin "3" (uuid "d95b72f7-cb83-5184-aadf-1eb120b37915"))
@@ -15872,15 +15872,15 @@
 		(effects (font (size 1.27 1.27)) (justify right bottom))
 		(uuid "5794ca6a-cbb2-571d-8e97-ef4662ba9606")
 	)
-	(label "X_FE1"
-		(at 444.5 68.58 270)
-		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "4f822be3-7dd5-5a57-ae40-6c6fad6dfd26")
-	)
 	(label "X_F1"
 		(at 444.5 58.42 90)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
 		(uuid "472d0d61-609d-5f70-937d-ab661c67d11b")
+	)
+	(label "X_FE1"
+		(at 444.5 68.58 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "4f822be3-7dd5-5a57-ae40-6c6fad6dfd26")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -15935,7 +15935,7 @@
 		)
 	)
 	(symbol
-		(lib_id "Transistor_BJT:MMBTA42")
+		(lib_id "Transistor_BJT:PZTA42")
 		(at 421.64 81.28 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -15944,21 +15944,21 @@
 		(dnp no)
 		(uuid "a374d99b-bc40-5580-98f1-8586e45dcebb")
 		(property "Reference" "Q20" (at 426.72 79.375 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Value" "MMBTA42" (at 426.72 81.28 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Value" "PZTA42" (at 426.72 81.28 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-223-3_TabPin2"
 			(at 426.72 83.185 0)
 			(effects (font (size 1.27 1.27) (italic yes)) (justify left) (hide yes))
 		)
-		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/MMBTA42LT1-D.PDF"
+		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/PZTA42T1-D.PDF"
 			(at 421.64 81.28 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Description" "0.5A Ic, 300V Vce, NPN High Voltage Transistor, SOT-23"
+		(property "Description" "0.5A Ic, 300V Vce, NPN High Voltage Transistor, SOT-223"
 			(at 421.64 81.28 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C20069138" (at 421.64 81.28 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "MMBTA42" (at 421.64 81.28 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C82085" (at 421.64 81.28 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "PZTA42T1G" (at 421.64 81.28 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "e066ca1f-8a08-5d07-9851-75c3593cdb3f"))
 		(pin "2" (uuid "64ca695d-8b71-5f64-9c3e-6c0c5fdf84e6"))
 		(pin "3" (uuid "e66e9b50-49ca-5490-a8f7-172d39bbfb67"))
@@ -15973,18 +15973,18 @@
 		(effects (font (size 1.27 1.27)) (justify right bottom))
 		(uuid "5c19956c-72b7-592e-9fda-b4778ecd8a54")
 	)
-	(label "X_F2"
-		(at 424.18 86.36 270)
-		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "7271df46-3394-5785-b69d-7f1a0e26b637")
-	)
 	(label "HT_D"
 		(at 424.18 76.2 90)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
 		(uuid "2a27983e-ab5f-5563-adbe-7e6597ecaf13")
 	)
+	(label "X_F2"
+		(at 424.18 86.36 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "7271df46-3394-5785-b69d-7f1a0e26b637")
+	)
 	(symbol
-		(lib_id "Transistor_BJT:MMBTA42")
+		(lib_id "Transistor_BJT:PZTA42")
 		(at 441.96 88.9 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -15993,21 +15993,21 @@
 		(dnp no)
 		(uuid "ca36d593-b255-5cbb-b2fb-9fee1f18443f")
 		(property "Reference" "Q25" (at 447.04 86.995 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Value" "MMBTA42" (at 447.04 88.9 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Value" "PZTA42" (at 447.04 88.9 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-223-3_TabPin2"
 			(at 447.04 90.805 0)
 			(effects (font (size 1.27 1.27) (italic yes)) (justify left) (hide yes))
 		)
-		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/MMBTA42LT1-D.PDF"
+		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/PZTA42T1-D.PDF"
 			(at 441.96 88.9 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Description" "0.5A Ic, 300V Vce, NPN High Voltage Transistor, SOT-23"
+		(property "Description" "0.5A Ic, 300V Vce, NPN High Voltage Transistor, SOT-223"
 			(at 441.96 88.9 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C20069138" (at 441.96 88.9 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "MMBTA42" (at 441.96 88.9 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C82085" (at 441.96 88.9 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "PZTA42T1G" (at 441.96 88.9 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "ab6083a1-1f2b-5726-b432-834417a3b624"))
 		(pin "2" (uuid "bfab25b9-84f8-5157-8b6b-822963acde26"))
 		(pin "3" (uuid "0dea6f2a-ac6e-55e3-8fc1-3a4095608def"))
@@ -16022,15 +16022,15 @@
 		(effects (font (size 1.27 1.27)) (justify right bottom))
 		(uuid "f0ef2027-17c4-5212-aa87-8eb0bcbb192a")
 	)
-	(label "X_FE2"
-		(at 444.5 93.98 270)
-		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "174a9f3a-867e-504e-a771-9cfe3ec41036")
-	)
 	(label "X_F2"
 		(at 444.5 83.82 90)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
 		(uuid "10e4b61b-2178-5d18-9054-76de384c87c6")
+	)
+	(label "X_FE2"
+		(at 444.5 93.98 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "174a9f3a-867e-504e-a771-9cfe3ec41036")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -17898,7 +17898,7 @@
 		(uuid "9a8d74b8-d19d-5019-8353-1d54c2ac5f21")
 	)
 	(symbol
-		(lib_id "Transistor_BJT:MMBTA42")
+		(lib_id "Transistor_BJT:PZTA42")
 		(at 421.64 167.64 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -17907,21 +17907,21 @@
 		(dnp no)
 		(uuid "13d2eca5-8aab-51b3-849b-2ce7eb143f10")
 		(property "Reference" "Q21" (at 426.72 165.735 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Value" "MMBTA42" (at 426.72 167.64 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Value" "PZTA42" (at 426.72 167.64 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-223-3_TabPin2"
 			(at 426.72 169.545 0)
 			(effects (font (size 1.27 1.27) (italic yes)) (justify left) (hide yes))
 		)
-		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/MMBTA42LT1-D.PDF"
+		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/PZTA42T1-D.PDF"
 			(at 421.64 167.64 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Description" "0.5A Ic, 300V Vce, NPN High Voltage Transistor, SOT-23"
+		(property "Description" "0.5A Ic, 300V Vce, NPN High Voltage Transistor, SOT-223"
 			(at 421.64 167.64 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C20069138" (at 421.64 167.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "MMBTA42" (at 421.64 167.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C82085" (at 421.64 167.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "PZTA42T1G" (at 421.64 167.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "a780d6bb-edca-5e4a-9d87-c80bb6413fc3"))
 		(pin "2" (uuid "060ffc98-a2cd-574f-b119-2532b37a36e1"))
 		(pin "3" (uuid "ea27ecea-3246-59c0-b9a0-9178e2bed756"))
@@ -17936,18 +17936,18 @@
 		(effects (font (size 1.27 1.27)) (justify right bottom))
 		(uuid "27565f21-2d81-545e-998c-310815803838")
 	)
-	(label "Y_F1"
-		(at 424.18 172.72 270)
-		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "26edaa91-3df8-58f3-9730-62fe622bf051")
-	)
 	(label "HT_D"
 		(at 424.18 162.56 90)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
 		(uuid "ac20dee1-3851-5eb1-9d97-ccaf4daa9d56")
 	)
+	(label "Y_F1"
+		(at 424.18 172.72 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "26edaa91-3df8-58f3-9730-62fe622bf051")
+	)
 	(symbol
-		(lib_id "Transistor_BJT:MMBTA42")
+		(lib_id "Transistor_BJT:PZTA42")
 		(at 441.96 175.26 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -17956,21 +17956,21 @@
 		(dnp no)
 		(uuid "3dbb0a4c-588e-5224-a9f2-a4d3b86fad9b")
 		(property "Reference" "Q26" (at 447.04 173.355 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Value" "MMBTA42" (at 447.04 175.26 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Value" "PZTA42" (at 447.04 175.26 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-223-3_TabPin2"
 			(at 447.04 177.165 0)
 			(effects (font (size 1.27 1.27) (italic yes)) (justify left) (hide yes))
 		)
-		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/MMBTA42LT1-D.PDF"
+		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/PZTA42T1-D.PDF"
 			(at 441.96 175.26 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Description" "0.5A Ic, 300V Vce, NPN High Voltage Transistor, SOT-23"
+		(property "Description" "0.5A Ic, 300V Vce, NPN High Voltage Transistor, SOT-223"
 			(at 441.96 175.26 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C20069138" (at 441.96 175.26 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "MMBTA42" (at 441.96 175.26 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C82085" (at 441.96 175.26 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "PZTA42T1G" (at 441.96 175.26 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "c629a814-281e-569c-8285-023f0aff0ae0"))
 		(pin "2" (uuid "7faaa493-418b-5de2-8fff-aecc332a2b95"))
 		(pin "3" (uuid "31b1d090-41a3-5c2a-9cd9-b8de25b045d3"))
@@ -17985,15 +17985,15 @@
 		(effects (font (size 1.27 1.27)) (justify right bottom))
 		(uuid "c640193b-40dd-5405-9713-7ac00c2feb8d")
 	)
-	(label "Y_FE1"
-		(at 444.5 180.34 270)
-		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "72520f7f-1c43-5580-850c-3dc7de62310b")
-	)
 	(label "Y_F1"
 		(at 444.5 170.18 90)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
 		(uuid "513f418c-ed9a-5586-ad0e-d15feebf9a26")
+	)
+	(label "Y_FE1"
+		(at 444.5 180.34 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "72520f7f-1c43-5580-850c-3dc7de62310b")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -18051,7 +18051,7 @@
 		)
 	)
 	(symbol
-		(lib_id "Transistor_BJT:MMBTA42")
+		(lib_id "Transistor_BJT:PZTA42")
 		(at 421.64 193.04 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -18060,21 +18060,21 @@
 		(dnp no)
 		(uuid "56f5fa9e-ef8a-59cd-857e-8c4273986d81")
 		(property "Reference" "Q22" (at 426.72 191.135 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Value" "MMBTA42" (at 426.72 193.04 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Value" "PZTA42" (at 426.72 193.04 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-223-3_TabPin2"
 			(at 426.72 194.945 0)
 			(effects (font (size 1.27 1.27) (italic yes)) (justify left) (hide yes))
 		)
-		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/MMBTA42LT1-D.PDF"
+		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/PZTA42T1-D.PDF"
 			(at 421.64 193.04 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Description" "0.5A Ic, 300V Vce, NPN High Voltage Transistor, SOT-23"
+		(property "Description" "0.5A Ic, 300V Vce, NPN High Voltage Transistor, SOT-223"
 			(at 421.64 193.04 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C20069138" (at 421.64 193.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "MMBTA42" (at 421.64 193.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C82085" (at 421.64 193.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "PZTA42T1G" (at 421.64 193.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "b1f7c55a-11ca-532b-bf1b-46b5855a1513"))
 		(pin "2" (uuid "d9501b22-3cb5-5a03-ac9b-d2f2c7543d33"))
 		(pin "3" (uuid "d02ba788-37be-521d-9e5e-86d1e0028844"))
@@ -18089,18 +18089,18 @@
 		(effects (font (size 1.27 1.27)) (justify right bottom))
 		(uuid "321ff429-73e2-5a52-b843-10da4ce82155")
 	)
-	(label "Y_F2"
-		(at 424.18 198.12 270)
-		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "cebfc302-41ad-59b5-83a7-c62017c78e1b")
-	)
 	(label "HT_D"
 		(at 424.18 187.96 90)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
 		(uuid "965df651-2344-5339-8a55-7bd07cde5a20")
 	)
+	(label "Y_F2"
+		(at 424.18 198.12 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "cebfc302-41ad-59b5-83a7-c62017c78e1b")
+	)
 	(symbol
-		(lib_id "Transistor_BJT:MMBTA42")
+		(lib_id "Transistor_BJT:PZTA42")
 		(at 441.96 200.66 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -18109,21 +18109,21 @@
 		(dnp no)
 		(uuid "c08added-194f-53be-b4a0-acdcdc660e6a")
 		(property "Reference" "Q27" (at 447.04 198.755 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Value" "MMBTA42" (at 447.04 200.66 0) (effects (font (size 1.27 1.27)) (justify left)))
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Value" "PZTA42" (at 447.04 200.66 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-223-3_TabPin2"
 			(at 447.04 202.565 0)
 			(effects (font (size 1.27 1.27) (italic yes)) (justify left) (hide yes))
 		)
-		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/MMBTA42LT1-D.PDF"
+		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/PZTA42T1-D.PDF"
 			(at 441.96 200.66 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Description" "0.5A Ic, 300V Vce, NPN High Voltage Transistor, SOT-23"
+		(property "Description" "0.5A Ic, 300V Vce, NPN High Voltage Transistor, SOT-223"
 			(at 441.96 200.66 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C20069138" (at 441.96 200.66 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "MMBTA42" (at 441.96 200.66 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C82085" (at 441.96 200.66 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "PZTA42T1G" (at 441.96 200.66 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "a5a262a4-ae31-597f-a90e-b99bc9b63766"))
 		(pin "2" (uuid "aeac09a6-8766-50a5-a3f3-f7d5c85cd809"))
 		(pin "3" (uuid "5801d3fd-8645-5d2b-ab47-f4309e30135e"))
@@ -18138,15 +18138,15 @@
 		(effects (font (size 1.27 1.27)) (justify right bottom))
 		(uuid "b5cd6377-1cdc-5002-bf17-78bd20e9af7c")
 	)
-	(label "Y_FE2"
-		(at 444.5 205.74 270)
-		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "e9a2ed3e-8e97-5fc7-8ccc-4ba11a531a30")
-	)
 	(label "Y_F2"
 		(at 444.5 195.58 90)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
 		(uuid "8752b180-5398-5dc4-a57d-bc6fbcd22e55")
+	)
+	(label "Y_FE2"
+		(at 444.5 205.74 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "e9a2ed3e-8e97-5fc7-8ccc-4ba11a531a30")
 	)
 	(symbol
 		(lib_id "Device:R")

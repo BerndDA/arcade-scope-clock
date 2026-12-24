@@ -137,7 +137,7 @@ RDN2 drvm gneg 1Meg
 RA v5k ref 1.24Meg
 RB ref gneg 1Meg
 CREF ref 0 100n
-R79 v5k qse 47k
+R79 v5k qse 82k
 XQ14 ref 0 qse MMBTA92_PH
 DCL drv cle BAS21
 RCL cle ref 1Meg

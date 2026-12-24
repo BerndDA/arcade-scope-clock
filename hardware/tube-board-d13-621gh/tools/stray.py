@@ -138,7 +138,7 @@ def board():
     for zone in b.Zones():
         for lay, k in layers:
             if not zone.GetIsRuleArea() and zone.IsOnLayer(lay):
-                fill(zone.GetFilledPolysList(lay), k, 0)
+                fill(zone.GetFilledPolysList(lay), k, idx.get(zone.GetNetname(), 0))      # the sinks' cooling copper is a plate's net
     for item in [p for _, p in pads] + list(b.GetTracks()):
         for lay, k in layers:
             if item.IsOnLayer(lay):
@@ -183,8 +183,8 @@ def board():
             block(cx - 1.6, cx - 1.1, ya, yb, kf, top, lambda i: [(nl, 1.0)])
             block(cx + 1.1, cx + 1.6, ya, yb, kf, top, lambda i: [(nr, 1.0)])
         elif name.startswith("SOT-223"):
-            tab = max((p for p in ps if p.GetNetname() in idx), key=lambda p: p.GetBoundingBox().GetHeight())
-            n, cy, cx = idx[tab.GetNetname()], mm(tab.GetPosition().y), mm(fp.GetPosition().x)
+            tab = max((p for p in ps if p.GetNumber() == "2"), key=lambda p: p.GetBoundingBox().GetHeight())
+            n, cy, cx = idx.get(tab.GetNetname(), 0), mm(tab.GetPosition().y), mm(fp.GetPosition().x)
             tx = mm(tab.GetPosition().x)
             assert tx > cx, "the tab points right here"
             dielectric(cx - 1.75, cx + 1.75, cy - 3.25, cy + 3.25, 1.6, MOLD)

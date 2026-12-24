@@ -250,13 +250,16 @@ LOAD_REFS = {   # string A and B from HT to the collector, follower, sink, sink'
     "Y2": (("R64", "R142", "R143", "R144"), ("R65", "R145", "R146", "R147"), "Q22", "Q27", "R94", "R66", "Q11"),
 }
 ROW_A, ROW_B = -6.2, -3.6
-HT_L, HT_R, VBIAS_X = 36.3, 58.5, 40.6    # B.Cu trunks
+HT_L, HT_R, VBIAS_X = 36.3, 58.5, 46.9    # B.Cu: HT comes down at HT_L, its trunk for the strings, the sinks' bias
+VBIAS_L, VBIAS_Y = 32.0, 105.2            # the sinks' bias on its way round the HT copper
+# copper that cools the followers (HT_D, both sides, tied by vias) and the sinks (the output F, top side only): x0, x1 and y0, y1 from LOAD_Y
+HT_POUR, F_POUR = (33.5, 44.5), (50.2, 59.2)
 for _p, (_a, _b, _qf, _qs, _rs, _r1, _) in LOAD_REFS.items():
     _y = LOAD_Y[_p]
     for _row, _dy in ((_a, ROW_A), (_b, ROW_B)):
         for _i, _ref in enumerate(_row):
             PLACE[_ref] = (53.8 - 4.9 * _i, _y + _dy, 180)
-    PLACE.update({_qf: (38.0, _y + 1.2, 90), _r1: (44.0, _y + 0.3, 0), _qs: (43.0, _y + 4.7, 90), _rs: (47.5, _y + 5.64, 0)})
+    PLACE.update({_qf: (39.8, _y + 2.6, 0), _r1: (60.0, _y + 0.3, 0), _qs: (52.0, _y + 2.6, 0), _rs: (46.1, _y + 3.3, 90)})
 PLACE = {r: (*p, "F") for r, p in PLACE.items()}
 
 # ---------------------------------------------------------------- areas
@@ -298,6 +301,11 @@ def ladder(ctx):
         t(f"/BL{n}", [P(ra, "2"), P(rb, "1")], 0.4)
 
 
+def cool(ctx, net, layer, x0, y0, x1, y1):
+    z = ctx.add_zone(layer, net, ctx.rect_poly(x0, y0, x1, y1), priority=2, name="cooling")
+    z.SetPadConnection(ctx.pcbnew.ZONE_CONNECTION_FULL)
+
+
 def loads(board, ctx):
     P, t, B_Cu = ctx.pad, ctx.track, ctx.pcbnew.B_Cu
     for p, (a, b, qf, qs, rs, r1, qp) in LOAD_REFS.items():
@@ -319,25 +327,34 @@ def loads(board, ctx):
         t(c, [P(a[3], "2"), P(b[3], "2")], 0.3)
         bx, by = P(qf, "1")
         t(c, [(34.2, ty), (34.2, by), (bx, by)], 0.3)
-        # the follower: HT from the trunk, its output to the sink and the 1k
-        hx, hy = P(qf, "3")
-        t("/HT_D", [(hx, hy), (hx, y - 0.5), (HT_L, y - 0.5)], 0.4)
-        ctx.via(HT_L, y - 0.5, "/HT_D", 0.8, 0.4)
-        ex, ey = P(qf, "2")
+        # the follower: its tab on the HT copper; its output along the bottom to the sink's tab and the 1k
+        ex, ey = P(qf, "3")
+        sx, sy = P(qs, "2")
         rx, ry = P(r1, "1")
-        sx, sy = P(qs, "3")
-        t(f, [(ex, ey), (rx - 1.3, ey), (rx, ey - 1.3), (rx, ry)], 0.3)
-        t(f, [(rx - 1.3, ey), (rx - 0.3, ey), (sx, sy)], 0.3)
-        # the sink: its base bias on the left (a via to the trunk), its resistor on the right
+        fx = PLACE[qf][0] + 3.15
+        t("/HT_D", [P(qf, "2"), (fx, PLACE[qf][1])], 0.3)
+        for vx, vy in [(x, y + d) for x in (39.6, 40.8) for d in (-0.6, 0.9, 2.4, 3.9)] + [(42.3, y - 0.5), (43.6, y - 0.5)]:
+            ctx.via(vx, vy, "/HT_D")
+        tx = PLACE[qs][0] + 3.15
+        t(f, [(ex, ey), (ex, y + 6.1), (tx - 1.5, y + 6.1), (tx, y + 4.6), (tx, sy)], 0.3)
+        t(f, [(sx, sy), (tx, sy)], 0.3)
+        t(f, [(tx, sy), (tx, ry + 1.2), (rx - 1.2, ry + 1.2), (rx, ry)], 0.4)
+        # the sink: its base bias on the left (a via to the trunk), its resistor below that
         gx, gy = P(qs, "1")
         t("/VBIAS", [(gx, gy), (VBIAS_X, gy)], 0.25)
         ctx.via(VBIAS_X, gy, "/VBIAS")
-        t(f"/{ax}_FE{s}", [P(qs, "2"), P(rs, "1")], 0.25)
+        (qx, qy), (rx, ry) = P(qs, "3"), P(rs, "1")
+        t(f"/{ax}_FE{s}", [(qx, qy - 0.5), (rx, ry)], 0.25)
         qx, qy = P(rs, "2")
-        t("GND", [(qx, qy), (qx, qy - 1.3)], 0.4)
-        ctx.via(qx, qy - 1.3)
+        t("GND", [(qx, qy), (qx, y + 1.3)], 0.4)
+        ctx.via(qx, y + 1.3)
+        cool(ctx, "/HT_D", ctx.pcbnew.F_Cu, HT_POUR[0], y - 2.0, HT_POUR[1], y + 6.6)
+        cool(ctx, f, ctx.pcbnew.F_Cu, F_POUR[0], y - 2.0, F_POUR[1], y + 6.6)
     ys = sorted(LOAD_Y.values())
-    t("/VBIAS", [(VBIAS_X, y + 5.65) for y in (ys[0], ys[-1])], 0.25, B_Cu)
+    cool(ctx, "/HT_D", B_Cu, HT_POUR[0], 41.0, HT_POUR[1], VBIAS_Y - 1.5)
+    ctx.add_track_keepout(ctx.rect_poly(HT_POUR[0], 44.0, HT_POUR[1], VBIAS_Y - 1.5), B_Cu, "HT copper: no tracks")
+    t("/VBIAS", [(VBIAS_X, ys[0] + 0.3), (VBIAS_X, VBIAS_Y), (VBIAS_L, VBIAS_Y), (VBIAS_L, LOAD_Y["X2"] + 5.64)], 0.25, B_Cu)
+    ctx.via(VBIAS_L, LOAD_Y["X2"] + 5.64, "/VBIAS")
     hx, hy = P("C10", "1")
     # HT through the monitor's R149 (Q28 beside it), then the trunk
     (sx, sy), (dx, dy) = P("R149", "1"), P("R149", "2")
@@ -352,7 +369,6 @@ def loads(board, ctx):
     t("/MON_C", [P("Q28", "3"), P("D36", "1")], 0.3)
     (zx, zy), (rx, ry) = P("D36", "2"), P("R151", "1")
     t("/MON_Z", [(zx, zy), (rx, zy + rx - zx), (rx, ry)], 0.3)
-    t("/HT_D", [(HT_L, 41.8), (HT_L, ys[-1] - 0.5)], 0.6, B_Cu)
     t("/HT_D", [(HT_L, 43.3), (HT_R, 43.3), (HT_R, ys[-1] - 4.9)], 0.6, B_Cu)
     # to the plug: the outer rows round the right of it, the inner ones straight in from the left
     for p, r1, pin, side in (("X1", "R48", "5", 1), ("X2", "R51", "6", 0), ("Y1", "R63", "1", 0), ("Y2", "R66", "2", 1)):
@@ -619,6 +635,12 @@ def customize(board, ctx):
     # the four links the router left open
     cx, cy = P("Q23", "3")
     ctx.track("/V5K", [(cx, cy), (cx, cy - 1.0), (cx + 1.5, cy - 2.5), (163.0, cy - 2.5), (163.0, P("C26", "1")[1])], 0.4)
+    # and two more since the followers' copper: V5K up to R156, the sinks' bias to the Y pair's
+    (x, y), (cx, cy) = P("R156", "1"), P("C26", "1")
+    ctx.track("/V5K", [(x, y), (153.72, y + 0.8), (153.72, 86.44), (153.62, 86.54), (153.62, cy - 0.88), (cx, cy)], 0.3)
+    x, y = P("Q12", "1")
+    ctx.track("/VBIAS", [(x, y), (20.368, 85.342), (22.926, 87.9), (26.34, 87.9), (26.69, 87.55), (VBIAS_L, 87.55)], 0.24)
+    ctx.via(VBIAS_L, 87.55, "/VBIAS")
     heater(ctx)
     cx, cy = P("C29", "1")
     ctx.track("/VBIAS", [(cx, cy), (cx, cy + 1.6)], 0.25)
@@ -642,7 +664,7 @@ def customize(board, ctx):
     ctx.track("+12V", [(x, y), (1.3, y + 1.4), (1.3, ry - 2.0), (3.3, ry), (rx, ry)], 0.4)
     ctx.track("+12V", [(1.3, 49.5), (1.3 + cy - 49.5, cy), (cx, cy)], 0.4)
     (x, y), vy = P("Q9", "1"), LOAD_Y["X2"] + 5.64
-    ctx.track("/VBIAS", [(x, y), (19.85, y), (19.3, y + 0.55), (19.3, vy - 1.2), (20.5, vy), (VBIAS_X, vy)], 0.25)
+    ctx.track("/VBIAS", [(x, y), (19.85, y), (19.3, y + 0.55), (19.3, vy - 1.2), (20.5, vy), (VBIAS_L, vy)], 0.25)
     for ref in ("U6", "U9"):                                     # their names, off the slot
         board.FindFootprintByReference(ref).Reference().SetPosition(ctx.mm(102.4, PLACE[ref][1]))
     reuse(board, ctx)

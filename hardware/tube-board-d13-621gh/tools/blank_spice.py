@@ -1,6 +1,7 @@
 """The blanking driver in ngspice, for the D13-621GH: tube-board-74a-old's push-pull driver, now behind a digital isolator.
 
     python3 hardware/tube-board-d13-621gh/tools/blank_spice.py [--dac V] [--cg1 pF] [--rail V] [--keep]
+    python3 hardware/tube-board-d13-621gh/tools/blank_spice.py --trim [R79 ...]      the brightness range over RV1, with tolerances
 
 Needs ngspice. Models: tube-board-74a-old's spice/models.lib. Voltages against the cathode K. What differs
 from that board's script: BLK_O is the ISO7710's push-pull output (5 V behind 40 ohm, 20 ns late) in place of
@@ -13,6 +14,7 @@ Then the currents from V5K and into G_NEG (dark; an edge every 4 us; beam on).
 """
 import argparse
 import os
+import re
 import subprocess
 import tempfile
 
@@ -24,6 +26,7 @@ ap.add_argument("--dac", type=float, nargs="*", help="DAC volts (default: bright
 ap.add_argument("--cg1", type=float, default=20.0, help="g1 and its wire, pF")
 ap.add_argument("--set", nargs="*", default=[], help="override a value, e.g. CS=100p RDN=2.2Meg")
 ap.add_argument("--unit", type=float, default=4.0, help="the short arcs' length and the busy pattern's period / 2, us (4: an octant)")
+ap.add_argument("--trim", nargs="*", help="only g1's level with the beam on, over RV1 and the DAC, for these values of R79")
 ap.add_argument("--keep", action="store_true", help="print the netlist")
 A = ap.parse_args()
 
@@ -34,7 +37,7 @@ T_END = 170
 BUSY = (100, 164)
 
 NEW = dict(R24="10k", R25="2.2k", CB="0", RQ3="4.7k", RH="33k", CP="440p", RDN="2Meg", RA="1.24Meg",
-           RB="1Meg", CREF="100n", RV1="1m", R79="47k", CPD="220p", RPD="1k", RCL="1Meg")
+           RB="1Meg", CREF="100n", RV1="1m", R79="82k", CPD="220p", RPD="1k", RCL="1Meg", V5="5")
 
 
 def pwl():
@@ -49,8 +52,8 @@ def netlist(vdac, p):
     common = f"""* blanking driver
 .include {MODELS}
 .model SW6N SW(VT=0.5 VH=0.05 RON=25 ROFF=1e9)
-V5K v5k 0 5
-VGN gneg 0 {A.rail}
+V5K v5k 0 {p['V5']}
+VGN gneg 0 {p.get('RAIL', A.rail)}
 VBL bl 0 PWL({pwl()})
 BISO isoo 0 V=5*(1-v(bl))
 RISO isoo blko 40
@@ -159,10 +162,43 @@ def avg(rows, col, a, b):
     return tot / (seg[-1][0] - seg[0][0])
 
 
+def level(vdac, p):
+    """g1 with the beam on, steady"""
+    with tempfile.TemporaryDirectory() as d:
+        cir = netlist(vdac, p).replace(f"PWL({pwl()})", "1") + "\n.control\nop\nprint v(g1)\n.endc\n.end\n"
+        path = os.path.join(d, "c.cir")
+        open(path, "w").write(cir)
+        r = subprocess.run(["ngspice", "-b", path], capture_output=True, text=True)
+    m = re.search(r"v\(g1\) = (\S+)", r.stdout)
+    if not m:
+        raise SystemExit(r.stdout[-2000:] + r.stderr[-2000:])
+    return float(m.group(1))
+
+
+def trim(values):
+    """The sheet's limits: g1 at most 30 V above the tube's cut-off and never above -3 V. The tolerances the bad way: the
+    grid rail's zener 114 V in place of 120 V, V5K +3 %, the resistors 1 %; "low": all of them the other way"""
+    k = lambda v, f: f"{float(v.rstrip('Megk')) * f:g}{v.lstrip('0123456789.')}"
+    print("g1 with the beam on, V against K. High, low: the tolerances. 30 V: the deepest cut-off that DAC 0 V, high, may meet")
+    print(f"{'R79':>5} {'RV1':>4}  {'DAC 0 V':>8} {'high':>6} {'low':>6}   {'4.5 V':>6}   {'30 V':>6}")
+    for r in values:
+        for rv in ("1m", "25k", "50k"):
+            q = dict(p, R79=r, RV1=rv)
+            hi = dict(q, R79=k(r, 0.99), RA=k(q["RA"], 0.99), RB=k(q["RB"], 1.01), V5="5.15", RAIL=A.rail + 6)
+            lo = dict(q, R79=k(r, 1.01), RA=k(q["RA"], 1.01), RB=k(q["RB"], 0.99), V5="4.85", RAIL=A.rail - 6)
+            a, b, c, d = level(0, q), level(0, hi), level(0, lo), level(4.5, q)
+            print(f"{r:>5} {'0' if rv == '1m' else rv:>4}  {a:8.1f} {b:6.1f} {c:6.1f}   {d:6.1f}   {b - 30:6.1f}")
+    q = dict(p, R79=values[0], RV1="1m")
+    print(f"R79 {values[0]}, RV1 at 0: " + ", ".join(f"DAC {v:g} V {level(v, q):.1f}" for v in (0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4)))
+
+
 p = dict(NEW)
 for kv in A.set:
     k, v = kv.split("=")
     p[k] = v
+if A.trim is not None:
+    trim(A.trim or [p["R79"]])
+    raise SystemExit
 dacs = A.dac if A.dac is not None else [0.0, 2.5, 3.6, 4.5]
 print("push-pull driver" + f", g1 load {A.cg1:g} pF"
       + ", " + " ".join(f"{k}={v}" for k, v in p.items()))

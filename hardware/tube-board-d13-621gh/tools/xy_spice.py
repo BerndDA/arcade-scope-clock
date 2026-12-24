@@ -5,7 +5,7 @@
 
 From tube-board-74a-old's script (its docstring has the method), with its transistor models. Here: the D13-621GH's plate
 capacitances (D1-D2 2.1 pF, D3-D4 1.1 pF; each plate to the rest 5 and 4 pF) and deflection factors at 1500 V (typ: the middle
-of the range, 16.9 and 9.4 V/cm; stiff: its upper end, 18.75 and 10.3); the followers on current sinks (an MMBTA42 with its base at
+of the range, 16.9 and 9.4 V/cm; stiff: its upper end, 18.75 and 10.3); the followers on current sinks (a PZTA42, the MMBTA42's chip in a SOT-223, with its base at
 VBIAS and the given emitter resistor), or on a plain resistor; the centring as an offset at the second base.
 
 A circle: gain, lag, distortion. Jumps at the position DAC's slew: how far the spot still is from its place when the beam
