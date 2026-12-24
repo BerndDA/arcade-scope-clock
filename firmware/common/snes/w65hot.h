@@ -145,7 +145,7 @@ ww_eb: { A = (A >> 8 | A << 8) & 0xFFFF; NZ8(A); NEXT(T_(1, 0, 2)); }   /* xba *
 ww_ec: { const uint32_t e = s->db + *(const u16 *)ip; ip += 2; const uint32_t b = (X8 ? R8(e) : R16(e)); if (X8) { const uint32_t r = (X & 0xFF) + (b ^ 0xFF) + 1; c = r >> 8; NZ8(r); } else { const uint32_t r = X + (b ^ 0xFFFF) + 1; c = r >> 16; NZ16(r); } NEXT(T_(3, 0 + 1 * (2 - X8), 0)); }
 ww_ed: { const uint32_t e = s->db + *(const u16 *)ip; ip += 2; const uint32_t b = (M8 ? R8(e) : R16(e)); if (RARE(s->dec)) { uint32_t o; const uint32_t r = dec_sub(M8 ? A & 0xFF : A, b, c, 2 - M8, &o); c = r >> 16; v = o; if (M8) { A = (A & 0xFF00) | (r & 0xFF); NZ8(r); } else { A = r & 0xFFFF; nz = A; } } else if (M8) { const uint32_t a = A & 0xFF, n = b ^ 0xFF, r = a + n + c; v = ~(a ^ n) & (a ^ r) & 0x80; c = r >> 8; A = (A & 0xFF00) | (r & 0xFF); NZ8(r); } else { const uint32_t n = b ^ 0xFFFF, r = A + n + c; v = ~(A ^ n) & (A ^ r) & 0x8000; c = r >> 16; A = r & 0xFFFF; nz = A; } NEXT(T_(3, 0 + 1 * (2 - M8), 0)); }   /* sbc abs */
 ww_ee: { const uint32_t e = s->db + *(const u16 *)ip; ip += 2; const uint32_t b = (M8 ? R8(e) : R16(e)); const uint32_t r = b + 1; if (M8) W8(e, r); else W16(e, r); if (M8) NZ8(r); else NZ16(r); NEXT(T_(3, 0 + 2 * (2 - M8), 0 + 1)); }   /* inc abs */
-ww_f0: { const int o = (int8_t)*ip++; if (IS_Z) { ip += o; if (o == -4 && *ip == 0xA5) { s->idle += (uint32_t)cyc; cyc = 0; goto out; } NEXT(T_(2, 0, 1)); } NEXT(T_(2, 0, 0)); }   /* beq */
+ww_f0: { const int o = (int8_t)*ip++; if (IS_Z) { ip += o; if (o == -4 && *ip == 0xA5 && !(M8 ? RZ8((D + ip[1]) & 0xFFFF) : RZ16((D + ip[1]) & 0xFFFF))) { s->idle += (uint32_t)cyc; cyc = 0; goto out; } NEXT(T_(2, 0, 1)); } NEXT(T_(2, 0, 0)); }   /* beq */
 ww_f4: { const uint32_t b = *(const u16 *)ip; ip += 2; PUSH16(b); NEXT(T_(3, 2, 0)); }   /* pea */
 ww_f5: { const uint32_t e = (D + *ip++ + X) & 0xFFFF; const uint32_t b = (M8 ? RZ8(e) : RZ16(e)); if (RARE(s->dec)) { uint32_t o; const uint32_t r = dec_sub(M8 ? A & 0xFF : A, b, c, 2 - M8, &o); c = r >> 16; v = o; if (M8) { A = (A & 0xFF00) | (r & 0xFF); NZ8(r); } else { A = r & 0xFFFF; nz = A; } } else if (M8) { const uint32_t a = A & 0xFF, n = b ^ 0xFF, r = a + n + c; v = ~(a ^ n) & (a ^ r) & 0x80; c = r >> 8; A = (A & 0xFF00) | (r & 0xFF); NZ8(r); } else { const uint32_t n = b ^ 0xFFFF, r = A + n + c; v = ~(A ^ n) & (A ^ r) & 0x8000; c = r >> 16; A = r & 0xFFFF; nz = A; } NEXT(T_(2, 0 + 1 * (2 - M8), 1)); }   /* sbc dpx */
 ww_f6: { const uint32_t e = (D + *ip++ + X) & 0xFFFF; const uint32_t b = (M8 ? RZ8(e) : RZ16(e)); const uint32_t r = b + 1; if (M8) WZ8(e, r); else WZ16(e, r); if (M8) NZ8(r); else NZ16(r); NEXT(T_(2, 0 + 2 * (2 - M8), 1 + 1)); }   /* inc dpx */
@@ -166,7 +166,7 @@ wb_a9: { const uint32_t b = M8 ? *ip : *(const u16 *)ip; ip += 2 - M8; if (M8) {
 wb_bd: { const uint32_t e = s->db + *(const u16 *)ip + X; ip += 2; const uint32_t b = (M8 ? R8(e) : R16(e)); if (M8) { A = (A & 0xFF00) | b; NZ8(b); } else { A = b; nz = b; } NEXT(T_(3, 0 + 1 * (2 - M8), !X8)); }   /* lda abx */
 wb_c2: { const uint32_t f = FLAGS() & ~(uint32_t)*ip++; SETFLAGS(f); NEXT_I(T_(2, 0, 1)); }   /* rep */
 wb_ca: { X = (X - 1) & (X8 ? 0xFF : 0xFFFF); if (X8) NZ8(X); else nz = X; NEXT(T_(1, 0, 1)); }
-wb_f0: { const int o = (int8_t)*ip++; if (IS_Z) { ip += o; if (o == -4 && *ip == 0xA5) { s->idle += (uint32_t)cyc; cyc = 0; goto out; } NEXT(T_(2, 0, 1)); } NEXT(T_(2, 0, 0)); }   /* beq */
+wb_f0: { const int o = (int8_t)*ip++; if (IS_Z) { ip += o; if (o == -4 && *ip == 0xA5 && !(M8 ? RZ8((D + ip[1]) & 0xFFFF) : RZ16((D + ip[1]) & 0xFFFF))) { s->idle += (uint32_t)cyc; cyc = 0; goto out; } NEXT(T_(2, 0, 1)); } NEXT(T_(2, 0, 0)); }   /* beq */
 #undef M8
 #undef X8
 #define M8 1
@@ -262,7 +262,7 @@ bw_ea: {  NEXT(T_(1, 0, 1)); }
 bw_eb: { A = (A >> 8 | A << 8) & 0xFFFF; NZ8(A); NEXT(T_(1, 0, 2)); }   /* xba */
 bw_ec: { const uint32_t e = s->db + *(const u16 *)ip; ip += 2; const uint32_t b = (X8 ? R8(e) : R16(e)); if (X8) { const uint32_t r = (X & 0xFF) + (b ^ 0xFF) + 1; c = r >> 8; NZ8(r); } else { const uint32_t r = X + (b ^ 0xFFFF) + 1; c = r >> 16; NZ16(r); } NEXT(T_(3, 0 + 1 * (2 - X8), 0)); }
 bw_ed: { const uint32_t e = s->db + *(const u16 *)ip; ip += 2; const uint32_t b = (M8 ? R8(e) : R16(e)); if (RARE(s->dec)) { uint32_t o; const uint32_t r = dec_sub(M8 ? A & 0xFF : A, b, c, 2 - M8, &o); c = r >> 16; v = o; if (M8) { A = (A & 0xFF00) | (r & 0xFF); NZ8(r); } else { A = r & 0xFFFF; nz = A; } } else if (M8) { const uint32_t a = A & 0xFF, n = b ^ 0xFF, r = a + n + c; v = ~(a ^ n) & (a ^ r) & 0x80; c = r >> 8; A = (A & 0xFF00) | (r & 0xFF); NZ8(r); } else { const uint32_t n = b ^ 0xFFFF, r = A + n + c; v = ~(A ^ n) & (A ^ r) & 0x8000; c = r >> 16; A = r & 0xFFFF; nz = A; } NEXT(T_(3, 0 + 1 * (2 - M8), 0)); }   /* sbc abs */
-bw_f0: { const int o = (int8_t)*ip++; if (IS_Z) { ip += o; if (o == -4 && *ip == 0xA5) { s->idle += (uint32_t)cyc; cyc = 0; goto out; } NEXT(T_(2, 0, 1)); } NEXT(T_(2, 0, 0)); }   /* beq */
+bw_f0: { const int o = (int8_t)*ip++; if (IS_Z) { ip += o; if (o == -4 && *ip == 0xA5 && !(M8 ? RZ8((D + ip[1]) & 0xFFFF) : RZ16((D + ip[1]) & 0xFFFF))) { s->idle += (uint32_t)cyc; cyc = 0; goto out; } NEXT(T_(2, 0, 1)); } NEXT(T_(2, 0, 0)); }   /* beq */
 bw_fa: { const uint32_t b = X8 ? PULL8() : PULL16(); X = b; if (X8) NZ8(b); else nz = b; NEXT(T_(1, 2 - X8, 2)); }
 #undef M8
 #undef X8
@@ -317,6 +317,6 @@ bb_e0: { const uint32_t b = X8 ? *ip : *(const u16 *)ip; ip += 2 - X8; if (X8) {
 bb_e2: { const uint32_t f = FLAGS() | *ip++; SETFLAGS(f); NEXT(T_(2, 0, 1)); }   /* sep */
 bb_e8: { X = (X + 1) & (X8 ? 0xFF : 0xFFFF); if (X8) NZ8(X); else nz = X; NEXT(T_(1, 0, 1)); }
 bb_e9: { const uint32_t b = M8 ? *ip : *(const u16 *)ip; ip += 2 - M8; if (RARE(s->dec)) { uint32_t o; const uint32_t r = dec_sub(M8 ? A & 0xFF : A, b, c, 2 - M8, &o); c = r >> 16; v = o; if (M8) { A = (A & 0xFF00) | (r & 0xFF); NZ8(r); } else { A = r & 0xFFFF; nz = A; } } else if (M8) { const uint32_t a = A & 0xFF, n = b ^ 0xFF, r = a + n + c; v = ~(a ^ n) & (a ^ r) & 0x80; c = r >> 8; A = (A & 0xFF00) | (r & 0xFF); NZ8(r); } else { const uint32_t n = b ^ 0xFFFF, r = A + n + c; v = ~(A ^ n) & (A ^ r) & 0x8000; c = r >> 16; A = r & 0xFFFF; nz = A; } NEXT(T_(3 - M8, 0, 0)); }   /* sbc imm */
-bb_f0: { const int o = (int8_t)*ip++; if (IS_Z) { ip += o; if (o == -4 && *ip == 0xA5) { s->idle += (uint32_t)cyc; cyc = 0; goto out; } NEXT(T_(2, 0, 1)); } NEXT(T_(2, 0, 0)); }   /* beq */
+bb_f0: { const int o = (int8_t)*ip++; if (IS_Z) { ip += o; if (o == -4 && *ip == 0xA5 && !(M8 ? RZ8((D + ip[1]) & 0xFFFF) : RZ16((D + ip[1]) & 0xFFFF))) { s->idle += (uint32_t)cyc; cyc = 0; goto out; } NEXT(T_(2, 0, 1)); } NEXT(T_(2, 0, 0)); }   /* beq */
 bb_fc: { PUSH16(PC + 1); const uint32_t t = R16(s->k | ((*(const u16 *)ip + X) & 0xFFFF)); JUMP(s->k | t); NEXT(T_(5, 2, 1)); }   /* jsr iax */
 #endif

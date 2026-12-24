@@ -72,9 +72,12 @@ void FAST spc_run(struct spc *s)
 	static const void *const
 	TABLE_AT
 	T[256] =
+#ifndef SPC_HOT_H
+#define SPC_HOT_H "spchot.h"   /* another game has its own */
+#endif
 #ifdef SPC_HOT
 #define SPC_TABLE
-#include "spchot.h"
+#include SPC_HOT_H
 #undef SPC_TABLE
 	;
 #else
@@ -91,7 +94,7 @@ void FAST spc_run(struct spc *s)
 	GO;
 #endif
 #ifdef SPC_HOT
-#include "spchot.h"
+#include SPC_HOT_H
 cold:
 	ip--;
 	s->a = A; s->x = X; s->y = Y; s->sp = SP;

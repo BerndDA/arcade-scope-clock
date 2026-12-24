@@ -3,7 +3,9 @@
 #include <string.h>
 
 #include "console.h"
+#ifndef CON_LOROM
 #include "smk.h"
+#endif
 
 #ifdef PICO_BUILD
 #include "pico.h"
@@ -38,19 +40,48 @@ static int32_t irq_at(const struct console *c)
 	if (!(c->mode & 0x20) || c->vtime >= LINES) return FRAME * 2;
 	return c->vtime * LINE + (c->mode & 0x10 ? c->htime * 4 : 0);
 }
+static const uint8_t bytes[8] = { 1, 2, 2, 4, 4, 4, 2, 4 };
+#ifdef CON_LOROM
+/* What the HDMA takes of a line, on average over the picture: its tables say on which lines it writes. (F-Zero leaves
+ * little of a frame unused: as below, each channel writing on each line, it would run at half its speed) */
+static void hdma_cost(struct console *c)
+{
+	int sum = 0;
+	for (int i = 0; i < 8; i++) if (c->hdma >> i & 1) {
+		const struct con_dma *d = &c->dma[i];
+		const uint32_t each = 8u * bytes[d->mode & 7];
+		uint32_t at = (uint32_t)d->bank << 16 | d->adr;
+		for (int line = 0; line < VBLANK - 1; ) {
+			const uintptr_t p = c->cpu.rd[at >> 13];
+			const uint32_t n = p ? *(const uint8_t *)(p + at) : 0;
+			if (!n) break;
+			uint32_t lines = n & 0x7F ? n & 0x7F : 128;
+			if (lines > (uint32_t)(VBLANK - 1 - line)) lines = (uint32_t)(VBLANK - 1 - line);
+			const uint32_t writes = n & 0x80 ? lines : 1;
+			sum += (int)(writes * each + lines * 8) + (d->mode & 0x40 ? 16 : 0);
+			at += 1 + (d->mode & 0x40 ? 2 : writes * bytes[d->mode & 7]);
+			line += (int)lines;
+		}
+	}
+	c->hline = c->hdma ? 8 + sum / (VBLANK - 1) : 0;
+}
+#endif
 static void plan(struct console *c)
 {
-	static const uint8_t bytes[8] = { 1, 2, 2, 4, 4, 4, 2, 4 };
 	const int32_t t = c->now;
 	int32_t next = c->vblank ? FRAME : VBLANK * LINE;
 	const int32_t q = irq_at(c);
 	if (q > t && q < next) next = q;
 	c->rate = CPU_LINE;
+#ifdef CON_LOROM
+	if (!c->vblank) c->rate -= c->hline;
+#else
 	if (!c->vblank && c->hdma) {
 		int cost = 8;
 		for (int i = 0; i < 8; i++) if (c->hdma >> i & 1) cost += 8 + 8 * bytes[c->dma[i].mode & 7];
 		c->rate -= cost;
 	}
+#endif
 	c->next = next;
 	const int32_t left = next - t;
 	c->cpu.cyc = c->given = left > 0 ? (int32_t)((int64_t)left * c->rate / LINE) + 1 : 0;
@@ -232,11 +263,16 @@ uint32_t w65_in(struct w65 *s, uint32_t adr)
 {
 	struct console *c = CON(s);
 	const uint32_t bank = adr >> 16 & 0x7F, a = adr & 0xFFFF;
+#ifdef CON_LOROM
+	if (bank >= 0x70 && a < 0x8000) return c->sram[a & 0x7FF];
+	if (bank >= 0x40) return 0;
+#else
 	if (bank >= 0x40) return 0;
 	if (a >= 0x6000) {
 		if (bank < 0x20) return a < 0x7000 ? smk_dsp_read() : smk_dsp_status();
 		return c->sram[a & 0x7FF];
 	}
+#endif
 	if (a >= 0x2100 && a < 0x2200) return b_in(c, a & 0xFF);
 	switch (a) {
 	case 0x4016: { const uint32_t v = c->latch >> 15; if (!c->strobe) c->latch = (uint16_t)(c->latch << 1 | 1); return v; }
@@ -275,6 +311,10 @@ void w65_out(struct w65 *s, uint32_t adr, uint32_t v)
 {
 	struct console *c = CON(s);
 	const uint32_t bank = adr >> 16 & 0x7F, a = adr & 0xFFFF;
+#ifdef CON_LOROM
+	if (bank >= 0x70 && a < 0x8000) { c->sram[a & 0x7FF] = (uint8_t)v; return; }
+	if (bank >= 0x40) return;
+#else
 	if (bank >= 0x40) return;
 	if (a >= 0x6000) {
 		if (a >= 0x8000) return;
@@ -282,6 +322,7 @@ void w65_out(struct w65 *s, uint32_t adr, uint32_t v)
 		else if (a < 0x7000) smk_dsp_write((uint8_t)v);
 		return;
 	}
+#endif
 	if (a >= 0x2100 && a < 0x2200) { b_out(c, a & 0xFF, v); return; }
 	if (a >= 0x4300 && a < 0x4380) {
 		struct con_dma *d = &c->dma[a >> 4 & 7];
@@ -321,7 +362,12 @@ void w65_out(struct w65 *s, uint32_t adr, uint32_t v)
 	case 0x420A: c->vtime = (uint16_t)((c->vtime & 0xFF) | (v & 1) << 8);
 	when: sync(c); plan(c); break;
 	case 0x420B: if (v) dma(c, v); break;
-	case 0x420C: sync(c); c->hdma = (uint8_t)v; plan(c); break;
+	case 0x420C: sync(c); c->hdma = (uint8_t)v;
+#ifdef CON_LOROM
+		if (!c->vblank) hdma_cost(c);
+#endif
+		plan(c);
+		break;
 	}
 }
 
@@ -341,6 +387,9 @@ static void event(struct console *c)
 		c->heard -= (int32_t)((uint64_t)FRAME * SPC_RATE >> 32);
 		c->ticks0 += (uint32_t)((uint64_t)FRAME * SPC_RATE >> 32);
 		c->vblank = false;
+#ifdef CON_LOROM
+		hdma_cost(c);
+#endif
 		c->nmi = 0;
 		c->frames++;
 		if (irq_at(c) == 0) { c->irq = 1; c->cpu.irq = 1; }
@@ -366,7 +415,11 @@ void con_pages(struct console *c)
 		bool w = true;
 		if (bank == 0x7E || bank == 0x7F) m = c->ram + (a & 0x1FFFF);
 		else if ((bank & 0x7F) < 0x40 && lo < 0x2000) m = c->ram;
+#ifdef CON_LOROM
+		else if (lo >= 0x8000) { m = c->rom + ((bank & 0x0F) << 15 | (lo & 0x7FFF)); w = false; }
+#else
 		else if ((bank & 0x7F) >= 0x40 || lo >= 0x8000) { m = c->rom + (a & 0x7FFFF); w = false; }
+#endif
 		c->cpu.rd[p] = m ? (uintptr_t)m - (p << 13) : 0;
 		c->cpu.wr[p] = m && w ? (uintptr_t)m - (p << 13) : 0;
 	}
@@ -389,6 +442,8 @@ void con_reset(struct console *c, const uint8_t *ipl)
 	c->vtime = c->htime = 0x1FF;
 	c->quot = 0x101;
 	c->prod = 0xFE01;
+#ifndef CON_LOROM
 	smk_dsp_reset();
+#endif
 	plan(c);
 }

@@ -84,8 +84,8 @@ for h, m, e in ((0x04, 'dp', 'b | A'), (0x0c, 'abs', 'b | A'), (0x14, 'dp', 'b &
     op(h, f'{ea} const uint32_t b = {rd(k, "M8")}; nz = (nz & 0x18000 ? 0x10000 : 0) | ((A & b) != 0); {wr(k, "M8", e)} {cost(t, "M8", 2, True, 1)}', 'tsb, trb')
 for h, cond in ((0x10, '!IS_N'), (0x30, 'IS_N'), (0x50, '!v'), (0x70, 'v'), (0x90, '!c'), (0xb0, 'c'), (0xd0, '!IS_Z')):
     op(h, f'const int o = (int8_t)*ip++; if ({cond}) {{ ip += o; NEXT(T_(2, 0, 1)); }} NEXT(T_(2, 0, 0));')
-# LDA dp, BEQ back to it: nothing but an interrupt can change it
-op(0xf0, 'const int o = (int8_t)*ip++; if (IS_Z) { ip += o; if (o == -4 && *ip == 0xA5) { s->idle += (uint32_t)cyc; cyc = 0; goto out; } NEXT(T_(2, 0, 1)); } NEXT(T_(2, 0, 0));', 'beq')
+# LDA dp, BEQ back to it: nothing but an interrupt can change it (and one between the two may just have: so look again)
+op(0xf0, 'const int o = (int8_t)*ip++; if (IS_Z) { ip += o; if (o == -4 && *ip == 0xA5 && !(M8 ? RZ8((D + ip[1]) & 0xFFFF) : RZ16((D + ip[1]) & 0xFFFF))) { s->idle += (uint32_t)cyc; cyc = 0; goto out; } NEXT(T_(2, 0, 1)); } NEXT(T_(2, 0, 0));', 'beq')
 op(0x80, 'const int o = (int8_t)*ip++; ip += o; NEXT(T_(2, 0, 1));', 'bra')
 op(0x82, 'const int o = (int16_t)*(const u16 *)ip; JUMP(s->k | ((PC + 2 + (uint32_t)o) & 0xFFFF)); NEXT(T_(3, 0, 1));', 'brl')
 op(0x4c, 'const uint32_t t = s->k | *(const u16 *)ip; JUMP(t); NEXT(T_(3, 0, 0));', 'jmp')

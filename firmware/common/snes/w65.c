@@ -68,8 +68,11 @@ extern uint32_t w65_count[1024];
 #define NEXT(n) do { cyc -= (n); if (RARE(cyc <= 0)) goto out; GO; } while (0)
 /* an interrupt may be let in now */
 #define NEXT_I(n) do { cyc -= (n); if (RARE(cyc <= 0 || (s->irq && !(s->p & W65_I)))) goto out; GO; } while (0)
-/* fetches (fast ROM, as the game sets it), bytes of memory, cycles inside */
-#define T_(f, m, i) ((f) * 6 + (m) * 8 + (i) * 6)
+/* fetches (fast ROM, as Super Mario Kart sets it; W65_FETCH=8: slow, as F-Zero), bytes of memory, cycles inside */
+#ifndef W65_FETCH
+#define W65_FETCH 6
+#endif
+#define T_(f, m, i) ((f) * W65_FETCH + (m) * 8 + (i) * 6)
 
 static uint32_t FAST __attribute__((noinline)) flags(const struct w65 *s, uint32_t c, uint32_t nz, uint32_t v) { return FLAGS_(c, nz, v); }
 
@@ -121,6 +124,9 @@ static uint32_t __attribute__((noinline)) dec_sub(uint32_t a, uint32_t b, uint32
  * On the Pico the handlers a game uses often are in the RAM (W65_HOT: w65hot.h, chosen by hot65.txt), and for the others
  * there is this file a second time, whole and in the flash (W65_STEP: w65_step, one instruction).
  */
+#ifndef W65_HOT_H
+#define W65_HOT_H "w65hot.h"   /* another game has its own */
+#endif
 #ifdef W65_HOT
 void w65_step(struct w65 *s);
 #endif
@@ -139,7 +145,7 @@ void FAST w65_run(struct w65 *s)
 	T[4][256] =   /* [M X] */
 #ifdef W65_HOT
 #define W65_TABLE
-#include "w65hot.h"
+#include W65_HOT_H
 #undef W65_TABLE
 	;
 #else
@@ -180,7 +186,7 @@ void FAST w65_run(struct w65 *s)
 #endif
 
 #ifdef W65_HOT
-#include "w65hot.h"
+#include W65_HOT_H
 cold:
 	ip--;
 	s->a = A & 0xFFFF; s->x = X; s->y = Y; s->s = S & 0xFFFF; s->d = D;
