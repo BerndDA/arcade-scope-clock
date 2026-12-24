@@ -179,10 +179,10 @@ PLACE = {
     "U6": (BARRIER_X, 66.0, 0), "U9": (BARRIER_X, 77.6, 0),
     "PS1": (BARRIER_X - 20.3, 103.0, 0), "C21": (83.0, 102.0, 270),
     # heater supply and +5 V at K
-    "C22": (131.0, 105.0, 0), "C79": (131.0, 109.0, 0), "U4": (141.0, 104.05, 0), "R20": (136.5, 100.0, 180), "R109": (136.5, 98.0, 0),
-    "C23": (145.0, 100.5, 180), "L2": (148.0, 104.5, 0), "C24": (153.0, 105.0, 270), "C82": (156.5, 105.0, 270),
-    "C83": (141.0, 97.2, 180), "R21": (141.0, 95.4, 180), "R22": (145.0, 97.2, 0),
-    "C49": (131.0, 115.0, 180), "R107": (136.0, 113.0, 90), "D20": (139.0, 113.0, 90), "Q23": (143.0, 113.0, 0), "R108": (147.0, 113.0, 0),
+    "C22": (141.0, 110.0, 0), "C79": (141.0, 107.2, 0), "U4": (141.0, 104.05, 0), "R20": (136.3, 105.4, 0), "R109": (136.3, 103.6, 180),
+    "C23": (143.6, 101.7, 0), "L2": (147.4, 104.05, 0), "C24": (151.6, 105.5, 270), "C82": (154.4, 105.5, 270),
+    "C83": (139.12, 99.9, 0), "R21": (139.08, 98.4, 0), "R22": (139.08, 101.4, 180),
+    "C49": (131.0, 115.0, 180), "R107": (136.0, 113.0, 90), "D20": (139.0, 113.0, 90), "Q23": (143.0, 113.0, 0), "R108": (140.72, 96.9, 180),
     "R148": (141.0, 91.5, 0),
     # ladder's customers
     "R18": (160.5, 23.5, 270), "C19": (90.0, 34.0, 0), "C47": (99.5, 38.5, 270), "R101": (99.5, 31.5, 90),
@@ -407,6 +407,54 @@ def cathode_hv(ctx):
     t("/G_NEG", [(cx, vy), (157.5, vy), (157.5, 56.77), (151.36, 62.91), (146.7384, 62.9125)], 0.4, ctx.pcbnew.B_Cu)
 
 
+def heater(ctx):
+    """The heater's buck. The router had made a poor one: its input capacitor 10 mm away, the feedback under the coil.
+    Here C79 sits right at U4's pins 3 and 4, the switch node is only as long as its parts, and the feedback's parts are on
+    the other side of U4, with the output's voltage taken at the capacitors and led round the top."""
+    P, t = ctx.pad, ctx.track
+    # 20 V in: PS1 -> C22, C79 -> pin 3
+    (x, y), (cx, cy) = P("PS1", "3"), P("C79", "1")
+    my = 108.6
+    t("/V20K", [(x, y), (x + my - y, my), (cx, my)], 0.8)
+    t("/V20K", [P("C22", "1"), (cx, my), (cx, cy)], 1.0)
+    t("/V20K", [(cx, cy), (cx, cy - 1.2), P("U4", "3")], 0.6)
+    t("/K", [P("C79", "2"), (P("C79", "2")[0], cy - 1.2), P("U4", "4")], 0.6)
+    for vy in (106.6, 107.4, 109.4, 110.2):
+        ctx.via(143.7, vy, "/K")
+    # to the enable divider and V5K's regulator
+    rx, ry = P("R20", "1")
+    t("/V20K", [(rx, my), (rx, ry), (134.3, ry - rx + 134.3), (134.3, 93.0), (135.8, 91.5), P("R148", "1")], 0.4)
+    ex, ey = P("U4", "2")
+    t("/HEN", [P("R20", "2"), (P("R20", "2")[0], ey), P("R109", "1")], 0.3)
+    t("/HEN", [(P("R20", "2")[0], ey), (ex, ey)], 0.3)
+    # switch node
+    sx, sy = P("U4", "5")
+    t("/HSW", [(sx, sy), P("L2", "1")], 0.8)
+    t("/HSW", [(P("C23", "2")[0], sy), P("C23", "2")], 0.6)
+    (bx, by), (cx, cy) = P("U4", "6"), P("C23", "1")
+    t("/HBST", [(bx, by), (bx, cy + cx - bx), (cx, cy)], 0.4)
+    # 6.1 V out, 0.6 A: over the capacitors, then on B.Cu to J3
+    (lx, ly), (ox, oy), (cx, cy) = P("L2", "2"), P("C24", "1"), P("C82", "1")
+    t("/HTR", [(lx, oy), (ox, oy), (cx, cy), (157.3, cy)], 1.0)
+    hx, hy = P("J3", "3")
+    ctx.via(157.3, cy, "/HTR", 0.8, 0.4)
+    ctx.via(156.2, cy, "/HTR", 0.8, 0.4)
+    t("/HTR", [(156.2, cy), (157.3, cy), (161.0, cy - 3.7), (161.0, hy + 161.0 - hx), (hx, hy)], 1.0, ctx.pcbnew.B_Cu)
+    # feedback
+    fx, fy = P("U4", "1")
+    t("/HFB", [(fx, fy), P("R22", "1"), P("C83", "2"), P("R21", "2"), P("R108", "2")], 0.3)
+    (rx, ry), (cx, cy) = P("R21", "1"), P("C83", "1")
+    t("/HTR", [(ox, oy), (ox, 96.9), (ox - 1.5, 95.4), (138.0, 95.4), (136.9, 96.5), (136.9, ry), (rx, ry), (cx, cy)], 0.3)
+    # slow start: Q23's emitter to R108, on B.Cu round the left
+    (rx, ry), (qx, qy) = P("R108", "1"), P("Q23", "2")
+    ctx.via(rx + 1.2, ry, "/SS_E")
+    t("/SS_E", [(rx, ry), (rx + 1.2, ry)], 0.3)
+    t("/SS_E", [(rx + 1.2, ry), (rx + 1.2, 95.2), (rx + 0.2, 94.2), (134.0, 94.2), (133.0, 95.2), (133.0, 111.0), (137.2, 115.2), (qx - 1.25, 115.2)],
+      0.3, ctx.pcbnew.B_Cu)
+    ctx.via(qx - 1.25, 115.2, "/SS_E")
+    t("/SS_E", [(qx - 1.25, 115.2), (qx, qy)], 0.3)
+
+
 # (box on the 74A board, shift, nets left out): its tracks with both ends in the box
 REUSE = [
     ((0.0, 0.0, 66.5, 42.2), (0.0, 0.0), ("ANODE", "X_IN", "Y_IN", "BLANK_IN")),
@@ -510,6 +558,11 @@ def customize(board, ctx):
     ctx.track("/VIN15", [ctx.pad("L1", "1"), (51.15, 9.6), (53.2, 11.65), (63.65, 11.65), (75.0, 23.0), (75.0, py - px + 75.0), (px, py)],
               0.6, pcbnew.B_Cu)
     ctx.track("/VIN15", [(px, py), ctx.pad("PS1", "2")], 0.6)
+    # the whole board's 0.85 A, and the coil's peaks: over the 74A board's narrow tracks
+    ctx.track("/VIN15", [ctx.pad("J5", "2"), (24.27, 3.85), (34.2, 3.85), (36.6, 6.25), (36.6, 8.5), ctx.pad("L1", "1")], 0.6)
+    (x, y), (cx, cy) = ctx.pad("L1", "2"), ctx.pad("Q2", "2")
+    ctx.track("/SW_HT", [(x, y), (59.0, y), (59.0, 16.74), (cx, 17.0), (cx, cy)], 0.8)
+    ctx.track("/SW_HT", [(cx, 17.0), ctx.pad("D3", "2")], 0.8)
     # U6's side 2, at the barrier: the router doesn't start there
     P = ctx.pad
     (x, y), (cx, cy) = P("U6", "14"), P("C27", "1")
@@ -529,8 +582,7 @@ def customize(board, ctx):
     # the four links the router left open
     cx, cy = P("Q23", "3")
     ctx.track("/V5K", [(cx, cy), (cx, cy - 1.0), (cx + 1.5, cy - 2.5), (163.0, cy - 2.5), (163.0, P("C26", "1")[1])], 0.4)
-    (x, y), (cx, cy) = P("PS1", "3"), P("C22", "1")
-    ctx.track("/V20K", [(x, y), (x + cy - y, cy), (cx, cy), P("C79", "1")], 0.6)
+    heater(ctx)
     cx, cy = P("C29", "1")
     ctx.track("/VBIAS", [(cx, cy), (cx, cy + 1.6)], 0.25)
     ctx.via(cx, cy + 1.6, "/VBIAS")

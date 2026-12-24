@@ -75,9 +75,9 @@ All of these are models. The scripts are in [tools/](tools/), and each says what
 - L1 peaks at 1.7 A, 1.9 A with the tolerances the bad way. The Würth coil takes 2.7 A; the 74a board's Fastron alternative (1.45 A) doesn't fit here.
 - Start-up (`--start`): HT reaches 245 V in 45 ms, with every tolerance the bad way in 73 ms, and then holds 252 V. It goes to 259 V at most, without load. The ultor takes about a second; until then the cathode sits near −1480 V.
 
-**Deflection** (`xy_spice.py`). The largest circle reaches 90 mm from the centre on a middling tube. With the least sensitive tube, the spot 10 mm off and HT at 240 V it still reaches 80 mm (the screen needs 76). Distortion 0.4 % at most, 0.2 % typical; lag 3.2–3.3° on both axes, 0.1° apart. A 37 mm jump is within 0.12 mm when the beam comes on after 2 µs; a 75 mm jump needs 3 µs (the HM 412, assumed: 2.45 µs).
+**Deflection** (`xy_spice.py --stray`). The largest circle reaches 91 mm from the centre on a middling tube. With the least sensitive tube, the spot 10 mm off and HT at 240 V it still reaches 80 mm (the screen needs 76). Distortion 0.4 % at most, 0.2 % typical; lag 2.5° on both axes, less than 0.1° apart. A 37 mm jump is within 0.01 mm when the beam comes on after 2 µs, a 75 mm jump within 0.1 mm after 2.6 µs (the HM 412, assumed: 2.45 µs).
 
-This takes 4 pF of board capacitance at each collector, a guess for the eight load resistors and their tracks. With 2 pF the same jumps take 1.5 and 2.4 µs, so on the PCB the collector nodes have to stay small. In the layout only the tab, two resistor pads and the follower's base hang on each; not calculated yet.
+This has the board's own capacitances in it, calculated from the copper with a field solver (`stray.py`): 2.2 pF at each collector, another 2.1 pF spread along its resistors, 1.5 to 2.9 pF on the track to J4. The earlier assumption, 4 pF at each collector, was slower (3.0 µs for the large jump). The socket wires are assumed at 4 pF each; with 8 pF the large jump takes 3.1 µs in X.
 
 **Grid driver** (`blank_spice.py`). The beam comes on 0.15–0.2 µs late and goes off within 0.04 µs, at every brightness.
 
@@ -97,13 +97,15 @@ Before the router, with everything the script draws:
 
 190 × 128 mm, 2 layers, on purpose larger than it has to be. The voltage falls from left to right, so neighbours are never far apart in voltage. Everything is in [tools/placement.py](tools/placement.py).
 
-- **Drawn by script, not by the router:** all high voltage. The ladder is one cell repeated seven times, the plate loads one row repeated four times; then the cathode filter, focus, grid rail and ultor.
+- **Drawn by script, not by the router:** all high voltage. The ladder is one cell repeated seven times, the plate loads one row repeated four times; then the cathode filter, focus, grid rail and ultor. Also the heater's buck (`heater()`): its input capacitor sits right at U4, the feedback on the side away from the coil, and the 0.6 A run on 1 mm wide tracks.
 - **Taken over from the DG7-74A board:** the tracks of the 15 V input, the boost, the op-amps, the grid driver and the brightness circuit (~670 tracks and vias). A piece goes in only if it keeps clear of everything here.
 - **Left to the router:** the rest of the low-voltage nets and the cathode side's logic.
 - **Clearances:** `V` in `placement.py` gives every high-voltage net as a function of the ultor, HT and the switch node. The DRC rules follow from the largest voltage two nets can have at the same moment, by IPC-2221B (B2, uncoated). A part's own pads are exempt: it is rated for its voltage.
 - **The barrier:** 8.1 mm between ground and the cathode side, where 1.58 kV needs 7.9. The isolators have TI's high-voltage pads for it (KiCad's standard ones leave 7.3 mm) and a slot under them; PS1 has 22.8 mm without copper. `tools/gaps.py` measures the gaps on the finished copper, without using the DRC's rules.
 
-`gen_pcb.py`, then `route.py --first` (4 to 5 minutes; the first board that came out complete was the fourth run); see [../README.md](../README.md#pipeline).
+- **Heat** (`heat.py`, a model of the copper with still air on both faces, 10 W/m²K): 7.6 W in all, the board on average 16 K above the air around it. With the largest circle the plate loads' resistors reach 58 K at 0.05 W each, the followers and their sinks (SOT-23) 75 K, Q2 77 K. With the spot held at the edge: the resistors 84 K at 0.12 W, a follower 104 K. Q2's, PS1's and U4's losses are estimates, and the air in a closed case is warmer than the room.
+
+`gen_pcb.py`, then `route.py --first` (about 4 minutes); see [../README.md](../README.md#pipeline).
 
 ## Isolation
 

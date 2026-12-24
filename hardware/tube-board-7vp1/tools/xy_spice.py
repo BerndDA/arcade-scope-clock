@@ -1,7 +1,7 @@
 """The 7VP1's deflection amplifiers in ngspice: X and Y as design.py has them, into the tube's plates.
 
     python3 hardware/tube-board-7vp1/tools/xy_spice.py [--tube stiff] [--center 0.33] [--amp 2.5] [--wire pF]
-        [--follower 200k | sink:2.7k] [--set REE_X=1.2k HT=240] [--jumps V ...] [--keep]
+        [--stray] [--follower 200k | sink:2.7k] [--set REE_X=1.2k HT=240] [--jumps V ...] [--keep]
 
 From tube-board-74a-old's script (its docstring has the method), with its transistor models. Here: the 7VP1's plate
 capacitances (DJ1-DJ2 3 pF, DJ3-DJ4 2 pF; each plate to all others 9 and 7 pF) and deflection factors at 1500 V (typ: the middle
@@ -12,6 +12,7 @@ A circle: gain, lag, distortion. Jumps at the position DAC's slew: how far the s
 comes on, against an amplifier with one pole at 1 MHz (the HM 412, assumed).
 """
 import argparse
+import json
 import math
 import os
 import subprocess
@@ -22,6 +23,7 @@ MODELS = os.path.join(HERE, "..", "..", "tube-board-74a-old", "tools", "spice", 
 ap = argparse.ArgumentParser()
 ap.add_argument("--wire", type=float, default=4.0, help="each socket wire, pF")
 ap.add_argument("--pcb", type=float, default=4.0, help="each collector node on the board, pF")
+ap.add_argument("--stray", action="store_true", help="the finished layout's capacitances (stray.json, by stray.py) in place of --pcb")
 ap.add_argument("--set", nargs="*", default=[], help="override, e.g. RL=25k RS=510 (load and sink resistor)")
 ap.add_argument("--jumps", type=float, nargs="*", default=[0.1, 0.5, 1.0, 2.0, 2.75], help="jumps at J6, V")
 ap.add_argument("--ref", type=float, default=1.0, help="the reference amplifier's bandwidth, MHz (the HM 412's XY, assumed)")
@@ -36,6 +38,7 @@ F = 31250.0
 SLEW = 1.1            # V/us at J6
 VPI = {"typ": (54.0, 44.25), "stiff": (62.0, 51.0)}[A.tube]          # V per inch at 1500 V (7VP1 sheet)
 MM_PER_V = {"X": 25.4 / VPI[0], "Y": 25.4 / VPI[1]}
+STRAY = json.load(open(os.path.join(HERE, "stray.json")))["pF"] if A.stray else []
 P = dict(RL="49.8k", RS="1k", REE_X="1.2k", REE_Y="1.5k", HT="252")
 for kv in A.set:
     k, v = kv.split("=")
@@ -68,9 +71,33 @@ def out_stage(ax):
     return s
 
 
+def node(n):
+    """a net of the board -> its node here"""
+    if n == "0":
+        return n
+    if n.startswith("PLATE_"):
+        return f"{n[6]}p{n[7]}"
+    ax, m = n.split("_")
+    return ax + m.lower()
+
+
+def loads(ax):
+    """The collectors' resistors and capacitance: a lump, or with --stray the two strings with all that hangs on them"""
+    if not A.stray:
+        return (f"RL1{ax} ht {ax}c1 {P['RL']}\nRL2{ax} ht {ax}c2 {P['RL']}\n"
+                f"CC1{ax} {ax}c1 0 {A.pcb}p\nCC2{ax} {ax}c2 0 {A.pcb}p\n")
+    s, r = "", float(P["RL"].rstrip("k")) / 2
+    for n in (1, 2):
+        for k in "ab":
+            nodes = ["ht"] + [f"{ax}l{n}{k}{i}" for i in (1, 2, 3)] + [f"{ax}c{n}"]
+            s += "".join(f"RL{ax}{n}{k}{i} {nodes[i]} {nodes[i + 1]} {r}k\n" for i in range(4))
+    return s + "".join(f"CS{ax}{i} {node(a)} {node(b)} {c}p\n" for i, (a, b, c) in enumerate(STRAY)
+                       if a.replace("PLATE_", "")[0] == ax and (b == "0" or b.replace("PLATE_", "")[0] == ax))
+
+
 def axis(ax, vin):
     cpp, ca, cb = PLATES[ax]
-    w, pcb = A.wire, A.pcb
+    w = A.wire
     return f"""* ---- {ax}
 VIN{ax} {ax}in 0 {vin}
 RSRC{ax} {ax}in {ax}j 100
@@ -92,11 +119,7 @@ QS1{ax} {ax}m1 vbias {ax}se1 Q3904
 QS2{ax} {ax}m2 vbias {ax}se2 Q3904
 RS1{ax} {ax}se1 0 {P['RS']}
 RS2{ax} {ax}se2 0 {P['RS']}
-RL1{ax} ht {ax}c1 {P['RL']}
-RL2{ax} ht {ax}c2 {P['RL']}
-CC1{ax} {ax}c1 0 {pcb}p
-CC2{ax} {ax}c2 0 {pcb}p
-{out_stage(ax)}CPP{ax} {ax}p1 {ax}p2 {cpp}p
+{loads(ax)}{out_stage(ax)}CPP{ax} {ax}p1 {ax}p2 {cpp}p
 CG1{ax} {ax}p1 0 {ca - cpp + w}p
 CG2{ax} {ax}p2 0 {cb - cpp + w}p
 """
@@ -164,8 +187,8 @@ vecs = ["v(Xin)", "v(Yin)", "v(Xp1)-v(Xp2)", "v(Yp1)-v(Yp2)", "v(Xc1)", "v(Yc1)"
         "i(VM1X)", "i(VM2X)", "i(VM1Y)", "i(VM2Y)", "i(VHT)"]
 cir = netlist(f"SIN(0 {AMP} {F:g} 0 0 0)", f"SIN(0 {AMP} {F:g} 0 0 90)")
 t, xin, yin, xo, yo, xc, yc, ix1, ix2, iy1, iy2, iht = run(cir, 0.005, T1, vecs)
-print(f"Deflection amplifiers, plates from the 7VP1 sheet, wire {A.wire:g} pF per plate, board {A.pcb:g} pF "
-      f"per collector, " + (f"emitter followers ({A.follower} to GND), " if A.follower else "") + " ".join(f"{k}={v}" for k, v in P.items()))
+print(f"Deflection amplifiers, plates from the 7VP1 sheet, wire {A.wire:g} pF per plate, "
+      + ("the layout's capacitances, " if A.stray else f"board {A.pcb:g} pF per collector, ") + (f"emitter followers ({A.follower} to GND), " if A.follower else "") + " ".join(f"{k}={v}" for k, v in P.items()))
 sel = [i for i, x in enumerate(t) if T0 <= x < T1]
 print(f"Collectors at rest: X {sum(xc[i] for i in sel) / len(sel):.0f} V, Y {sum(yc[i] for i in sel) / len(sel):.0f} V; "
       f"HT {-sum(iht[i] for i in sel) / len(sel) * 1e3:.1f} mA for both axes; "

@@ -20,15 +20,16 @@ Kept here for now instead of as GitHub issues.
   - Taken out: comparators on +12 V and HT in front of U6 (`U13` and `faildark_sim.py` in commit `f0bdfce`). They worked in the simulation, with 15 parts. Never committed: a switch in the cathode lead (a 240 V MOSFET that opens when the grid rail is above −75 V, the cathode pulled up and clamped at ~70 V). It covers the grid rail, and can turn the beam off without it, so it could be the "off" of any monitor.
   - Ideas: watch the result, not each supply, for example that the plates really move; or let the controller watch and pull BLANK low. U11's second input is free for either.
 - [ ] **At the first power-on, before the tube is connected:** HT and +12 V on a scope at switch-off. V20K without the heater: at most 23 V. The current from the 15 V input: ~0.85 A is an estimate, and F1 is chosen by it.
-- [ ] **PCB: check the first layout.** It is routed, without DRC errors (README, "PCB"), but nobody has looked it over yet:
-  - The plate loads' heat: 32 resistors in four tight double rows, together ~1.5 W with a large circle.
-  - The capacitance at the collectors: the simulation assumes 4 pF each.
-  - The return currents of the boost and of the heater supply, and the width of their tracks. The boost is the DG7-74A board's layout, the heater supply came from the router.
+- [x] **PCB: check the first layout.** Done on 2026-12-25, by calculation; results in the README ("PCB", "Deflection"). The collectors' capacitance is below what was assumed. The heater supply was poor (input capacitor 10 mm from U4, feedback under the coil, 0.25 mm tracks) and is drawn by script now; the 15 V input and the boost's switch node got wider tracks.
+- [ ] **PCB: what the check leaves open.**
+  - The followers and their sinks (Q19–Q22, Q24–Q27, SOT-23) are the tightest parts in heat: about 75 K above the air around the board with the largest circle, about 104 K if the spot is held at the edge for minutes (150 °C is their limit). Fine in normal use up to about 45 °C around the board. Measure them on the first board; PZTA42 in SOT-223, already used for the pairs, would be the remedy.
+  - Q2 at ~77 K above the air, with 0.9 W assumed for it. Measure it too.
+  - The boost keeps the DG7-74A board's layout; its return currents are not calculated. Look at Q2's drain on a scope.
   - RV1 and RV2 sit at up to −1.4 kV and need an insulated trimming tool, and room for it.
   - PS1's copper-free area is measured from the picture in its data sheet, which gives no dimensions for it.
 - [ ] **PCB: decide before ordering.** The size (190 × 128 mm, generous on purpose) and the mounting holes, with the case; room for a fail-dark monitor (free now: between J4 and U11); then fab files, and the CPL rotations in JLC's preview.
-- [ ] **PCB: small things.** Five short copied track ends lead nowhere (harmless), some labels overlap.
-- [x] **Routing without 40 loops.** Four router runs here, about 45 for the DG7-74A board. What helped, for the next board too: freeze the circuit first; start with too much room and one block per voltage; draw all high voltage by script, repeated cells once; take over tracks of blocks that exist already; clean DRC before the first run; draw what stays open instead of trying again.
+- [ ] **PCB: small things.** Seven track ends lead nowhere (harmless), some labels overlap.
+- [x] **Routing without 40 loops.** Four router runs here for the first complete board, one more after the heater supply was redrawn; about 45 for the DG7-74A board. What helped, for the next board too: freeze the circuit first; start with too much room and one block per voltage; draw all high voltage by script, repeated cells once; take over tracks of blocks that exist already; clean DRC before the first run; draw what stays open instead of trying again.
 
 ## DG7-74A board
 
