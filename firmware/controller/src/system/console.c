@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "app.h"
+#include "boot.h"
 #include "calib.h"
 #include "digi_play.h"
 #include "fetch.h"
@@ -61,7 +62,7 @@ void console_help(void)
 	       "     @wifi  store a Wi-Fi network (the time comes from NTP, every hour)\n"
 	       "     @sync  connect again now     @tz [POSIX TZ]  show or set the time zone\n"
 	       "     @scene [NAME|N]  the scenes, or straight into one (a game at once)\n"
-	       "     @kart  Super Mario Kart, a program of its own (back: START held there)\n"
+	       "     @kart, @fzero  Super Mario Kart, F-Zero, programs of their own (back: START held there)\n"
 	       "     @doom  Doom from the server (a minute; back: QUIT GAME there)\n"
 	       "     @server [HOST[:PORT]|off]  where the games, tunes and comics come from (make serve on the Mac)\n"
 	       "     @fetch URL  a file from the server (make serve on the Mac) into RAM, and how fast it came\n"
@@ -246,7 +247,12 @@ static void command(const char *s)
 	if (!strncmp(s, "scene", 5) && (!s[5] || s[5] == ' ')) { scene_command(s[5] ? s + 6 : ""); return; }
 	if (!strncmp(s, "vectrex", 7) && (!s[7] || s[7] == ' ')) { cart_command("vectrex", ROM_VECTREX, SCENE_VECTREX, s[7] ? s + 8 : ""); return; }
 	if (!strncmp(s, "fetch ", 6)) { fetch_command(s + 6); return; }
-	if (!strcmp(s, "kart")) { if (app_kart_there()) app_kart(); else printf("no Mario Kart in the flash (make flash in firmware/kart)\n"); return; }
+	if (!strcmp(s, "kart") || !strcmp(s, "fzero")) {
+		const unsigned game = s[0] == 'k' ? BOOT_KART : BOOT_FZERO;
+		if (app_game_may(game)) app_game(game);
+		else printf("neither in the flash nor on the server (make flash in firmware/%s, make serve)\n", s);
+		return;
+	}
 	if (!strcmp(s, "doom")) { if (roms_firmware("DOOM") && roms_firmware("CLOCK")) app_doom(); else printf("Doom isn't on the server (make image in firmware/doom, make serve), or the clock for the way back isn't\n"); return; }
 	if (!strcmp(s, "wifi")) { ask(LINE_SSID, "Wi-Fi network (SSID; empty forgets it): "); return; }
 	if (!strncmp(s, "sidline", 7) && (!s[7] || s[7] == ' ')) { sidline_command(s[7] ? (unsigned)atoi(s + 8) : 0); return; }

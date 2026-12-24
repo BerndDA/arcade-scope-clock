@@ -18,6 +18,7 @@
 
 #define PORT "8766"
 #define LOOK_MS 45000                /* so long for the Wi-Fi and the list, then back */
+#define GAME_MS 90000                /* a game: so long from the first byte on, then the clock */
 #define QUIET_MS 6000                /* the server says nothing */
 #define RING 0x20000u                /* what came and isn't in the flash yet */
 #define BLOCK 0x10000u               /* erased and written at once */
@@ -195,10 +196,12 @@ static bool wait_for(uint32_t n)
 
 /* ---- The list */
 struct file { const char *name; uint32_t at, end, size; char path[24]; uint8_t sum[32]; bool there; };
-static struct file files[3] = {
+#define FILES 4
+static struct file files[FILES] = {
 	{.name = "CLOCK", .at = BOOT_CLOCK_AT, .end = BOOT_KART_AT},
 	{.name = "KART", .at = BOOT_KART_AT, .end = BOOT_KART_END},
 	{.name = "DOOM", .at = BOOT_DOOM_AT, .end = BOOT_KART_END},
+	{.name = "FZERO", .at = BOOT_KART_AT, .end = BOOT_KART_END},
 };
 
 /* A line: bytes, crc32, "firmware/NAME", the SHA-256 */
@@ -207,7 +210,7 @@ static void line(char *l)
 	char *size = strtok(l, " "), *crc = strtok(NULL, " "), *name = strtok(NULL, " "), *sum = strtok(NULL, " ");
 
 	if (!sum || strlen(sum) != 64 || strlen(crc) != 8 || strncmp(name, "firmware/", 9)) return;
-	for (int i = 0; i < 3; i++) {
+	for (int i = 0; i < FILES; i++) {
 		struct file *f = &files[i];
 		if (strcmp(name + 9, f->name)) continue;
 		f->size = strtoul(size, NULL, 10);
@@ -223,7 +226,7 @@ static enum boot_failed list(void)
 {
 	static char text[16384];
 
-	for (int i = 0; i < 3; i++) files[i].there = false;
+	for (int i = 0; i < FILES; i++) files[i].there = false;
 	ask("/games.txt");
 	if (!wait_for(sizeof text)) return BOOT_NO_SERVER;
 	if (web.size >= sizeof text) return BOOT_NO_FILE;
@@ -236,12 +239,14 @@ static enum boot_failed list(void)
 		else next = l + strlen(l);
 		line(l);
 	}
-	for (int i = 0; i < 3; i++) if (files[i].there && (files[i].size < 4096 || files[i].size > files[i].end - files[i].at)) return BOOT_TOO_LARGE;
+	for (int i = 0; i < FILES; i++) if (files[i].there && (files[i].size < 4096 || files[i].size > files[i].end - files[i].at)) return BOOT_TOO_LARGE;
 	return BOOT_OK;
 }
+static struct file *game(unsigned set) { return set == BOOT_KART ? &files[1] : set == BOOT_FZERO ? &files[3] : NULL; }
 static enum boot_failed look(unsigned set)
 {
 	const enum boot_failed e = list();
+	if (!e && game(set)) return game(set)->there ? BOOT_OK : BOOT_NO_FILE;
 	return e ? e : files[0].there && (set != BOOT_DOOM || files[2].there) ? BOOT_OK : BOOT_NO_FILE;
 }
 
@@ -262,7 +267,10 @@ static void program(uint32_t at, const uint8_t *d, uint32_t n)
 }
 static uint8_t page[FLASH_PAGE_SIZE];
 
-static bool fetch(const struct file *f)
+static uint8_t first[FLASH_SECTOR_SIZE];
+
+/* last: its first sector is written when all else is there and right */
+static bool fetch(const struct file *f, bool last)
 {
 	uint32_t at = f->at;
 
@@ -277,7 +285,8 @@ static bool fetch(const struct file *f)
 			const uint32_t m = n - k < FLASH_PAGE_SIZE ? n - k : FLASH_PAGE_SIZE;
 			memset(page, 0xFF, sizeof page);
 			for (uint32_t i = 0; i < m; i++) page[i] = ring[(web.used + i) % RING];
-			program(at + k, page, FLASH_PAGE_SIZE);
+			if (last && at + k - f->at < sizeof first) memcpy(first + (at + k - f->at), page, sizeof page);
+			else program(at + k, page, FLASH_PAGE_SIZE);
 			web.used += m;
 			room();
 			if (k % 4096 == 0) idle();
@@ -291,12 +300,36 @@ static bool fetch(const struct file *f)
 	if (pico_sha256_try_start(&s, SHA256_BIG_ENDIAN, false)) return false;
 	for (uint32_t k = 0; k < f->size; k += FLASH_PAGE_SIZE) {
 		const uint32_t m = f->size - k < FLASH_PAGE_SIZE ? f->size - k : FLASH_PAGE_SIZE;
-		memcpy(page, flash(f->at + k), m);
+		memcpy(page, last && k < sizeof first ? first + k : flash(f->at + k), m);
 		pico_sha256_update_blocking(&s, page, m);
 		if (k % 65536 == 0) idle();
 	}
 	pico_sha256_finish(&s, &r);
-	return !memcmp(r.bytes, f->sum, 32);
+	if (memcmp(r.bytes, f->sum, 32)) return false;
+	if (last) {
+		/* the vectors in the very first page: the last of all */
+		for (int k = (int)sizeof first - FLASH_PAGE_SIZE; k >= 0; k -= FLASH_PAGE_SIZE) program(f->at + (uint32_t)k, first + k, FLASH_PAGE_SIZE);
+		if (memcmp(flash(f->at), first, sizeof first)) { erase(f->at, sizeof first); return false; }
+	}
+	return true;
+}
+
+/* A game into Kart's place; the record stays: the clock is whole */
+static enum boot_failed load_game(unsigned set)
+{
+	const uint32_t from = ms();
+	enum boot_failed e = BOOT_OK;
+
+	for (;;) {
+		if (!e && fetch(game(set), true)) { BOOT_TOOK = ms() - from; return BOOT_OK; }
+		hang_up();
+		led = AGAIN;
+		if (ms() - from > GAME_MS) return e ? e : BOOT_NO_SERVER;
+		rest(2000);
+		join();
+		e = online() ? look(set) : BOOT_NO_WIFI;       /* the list may have changed */
+		if (!e) led = LOADS;
+	}
 }
 
 enum boot_failed load(unsigned set, bool stay)
@@ -321,15 +354,16 @@ enum boot_failed load(unsigned set, bool stay)
 		}
 	}
 	led = LOADS;
+	if (game(set)) return load_game(set);
 	uint32_t t = ms();
 	memset(page, 0xFF, sizeof page);
 	*(uint32_t *)page = BOOT_MAGIC | set;
 	erase(BOOT_RECORD_AT, FLASH_SECTOR_SIZE);        /* from here on what was there is gone */
 	program(BOOT_RECORD_AT, page, sizeof page);
-	for (int i = 0; i < 3; i++) {
+	for (int i = 0; i < 3; i++) {                    /* (F-Zero only by itself) */
 		struct file *f = &files[i];
 		if ((set == BOOT_DOOM) != (i == 2) || !f->there) continue;
-		while (!fetch(f)) {
+		while (!fetch(f, false)) {
 			LOG("%s: failed at %lu of %lu, state %d\n", f->name, (unsigned long)web.got, (unsigned long)f->size, web.state);
 			hang_up();
 			led = AGAIN;

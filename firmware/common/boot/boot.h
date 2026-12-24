@@ -6,6 +6,9 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <string.h>
+
+#include "programs.h"
 
 #include "hardware/flash.h"
 #include "hardware/regs/addressmap.h"
@@ -16,14 +19,13 @@
 #define BOOT_TOOK  powman_hw->scratch[6]     /* us from the loader's start to the program's */
 #define BOOT_FAILED powman_hw->scratch[5]    /* the loader could not fetch it, the program that asked starts again: enum boot_failed */
 #define BOOT_MAGIC 0xB0075C00u              /* the low byte: the program */
-enum { BOOT_CLOCK = 0, BOOT_KART = 1, BOOT_DOOM = 2 };
 
 enum boot_failed { BOOT_OK, BOOT_NO_WIFI, BOOT_NO_SERVER, BOOT_NO_FILE, BOOT_TOO_LARGE };
 
 /* As in firmware/boot/partitions.json */
 #define BOOT_RECORD_AT 0x017000u            /* the loader's own: what lies in the flash, firmware/boot/src/main.c */
 #define BOOT_CLOCK_AT  0x051000u
-#define BOOT_KART_AT   0x200000u
+#define BOOT_KART_AT   0x200000u            /* Mario Kart or F-Zero, one at a time */
 #define BOOT_DOOM_AT   0x051000u            /* over the clock and Kart, from the server */
 #define BOOT_KART_END  0x3F8000u            /* also Doom's; then 16 KB free, the settings: outside the partitions */
 
@@ -40,4 +42,12 @@ static inline bool boot_has(uint32_t at)
 {
 	const uint32_t *v = (const uint32_t *)(XIP_NOCACHE_NOALLOC_NOTRANSLATE_BASE + at);
 	return v[0] >> 20 == 0x200 && v[1] >> 24 == 0x10;
+}
+/* Which game is in Kart's place, by its cartridge's title: both programs have the ROM 1 MB behind their start.
+ * BOOT_NONE while one is being loaded, too: its start comes last (firmware/boot/src/load.c) */
+static inline unsigned boot_game(void)
+{
+	const char *rom = (const char *)(XIP_NOCACHE_NOALLOC_NOTRANSLATE_BASE + BOOT_KART_AT + 0x100000u);
+	if (!boot_has(BOOT_KART_AT)) return BOOT_NONE;
+	return !memcmp(rom + 0xFFC0, "SUPER MARIO KART ", 17) ? BOOT_KART : !memcmp(rom + 0x7FC0, "F-ZERO  ", 8) ? BOOT_FZERO : BOOT_NONE;
 }

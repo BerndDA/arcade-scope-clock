@@ -49,10 +49,10 @@ $(H)/run: $(wildcard $(SNES)/*.[ch] $(SNES)/test/*.[ch]) $(H)/dsp1.o
 
 flash: build
 	$(MAKE) -C ../boot load N=2 BIN=$(CURDIR)/build/scope_kart.bin
-	python3 tools/start.py
+	python3 tools/start.py kart
 flash-measure: build
 	$(MAKE) -C ../boot load N=2 BIN=$(CURDIR)/build/kart_measure.bin
-	python3 tools/start.py
+	python3 tools/start.py kart
 viewer:
 	$(MAKE) -C ../controller viewer
 viewer-check: $(H)/sound

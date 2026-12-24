@@ -2,12 +2,13 @@
 
 F-Zero played on the clock's own Pico 2 W, the way of [Super Mario Kart](../kart/README.md): the SNES' processors ([../common/snes](../common/snes)) and [the game as strokes](../../simulator/tools/f-zero/README.md) on core 0, 60 times a second, the beam on core 1, the ODROID-GO gamepad over Bluetooth, the game's own sound by a SIDKick with [our SNES firmware](../sidkick/README.md). A program of its own.
 
-**State (2026-12-25): runs on the clock at full speed.** Not in its menu yet: MARIO KART there starts what lies in Kart's place.
+**State (2026-12-25): runs on the clock at full speed.** F-ZERO in the clock's menu starts it. It takes Mario Kart's place in the flash: the one that isn't there comes from [the clock's server](../controller/README.md#files-from-a-server) ([../boot](../boot/README.md)).
 
 ```
 make check     # on the Mac: every scene and all fifteen courses drawn from our console, on one sheet: build/fzero/stills/all.png (WIDE=1: for a scope); the processors as split for the Pico
 make build     # build/scope_fzero.uf2, build/fzero_measure.uf2
-make flash     # the game into Mario Kart's place, and start it; make flash in ../kart brings Kart back. The clock stays
+make flash     # the game into Mario Kart's place, and start it; the clock stays. And a copy for the clock's server
+make image     # only that copy: the clock loads it when F-ZERO is chosen and Kart is in the flash
 make flash-measure, make measure   # the processors alone, timed, the checksums beside the Mac's
 make viewer    # the picture and the sound live on the Mac, over USB, in Chrome
 ```
@@ -32,7 +33,7 @@ Needs `make get` in [simulator/tools/mario-kart](../../simulator/tools/mario-kar
 | [hot65.txt](hot65.txt), [hotspc.txt](hotspc.txt) | Which of the processors' instructions stay in the RAM: `make hot` |
 | [tools/stills.js](tools/stills.js), [test/scene.c](test/scene.c), [test/run.c](test/run.c) | The checks on the Mac |
 
-From Mario Kart come `picture.c` and `sound_snes.c`, from Doom the picture over USB, from the clock the beam, the pad, the SID's bus and the settings.
+From Mario Kart come `picture.c`, `sound_snes.c` and `saves.c`, from Doom the picture over USB, from the clock the beam, the pad, the SID's bus and the settings.
 
 The console, by `PRODUCT="Arcade Scope F-Zero" python3 ../doom/tools/say.py SECONDS TEXT ...`: `s` statistics, `tA` to `tO` straight to a course's race, `n` switched off and on, `kB` a button (B Y s select S start u d l r A X L R), `T` and `W` the picture for the tube or a scope, `p` the picture as text, `m` the tests' run, `c` back to the clock.
 
@@ -41,8 +42,8 @@ The console, by `PRODUCT="Arcade Scope F-Zero" python3 ../doom/tools/say.py SECO
 - **The game's time:** F-Zero leaves its processor only some 8 % of a frame free in a race, and is slow now and then on the SNES, too. So the console has to count its time closely ([../common/snes](../common/snes/README.md)): over 1,100 frames of each course ours is slow about as often as LakeSnes on 13 of the 15; on the other two (1 and 9) the same keys lead to different drives.
 - **RAM:** 480 of 512 KB. **Flash:** 1.83 MB with the ROM and the courses, Mario Kart's place has 1.97. Both beside the clock don't fit.
 - **Orbits:** 84 to 479 a frame in the scenes of `make check`; 490 fit.
-- **The records** of the game are gone when it is switched off. They must not go by [../common/boot/carry.h](../common/boot/carry.h) as it is: the clock would send them to the server as Mario Kart's.
-- **`make flash`** leaves Kart's copy on the server as it is, which comes back after Doom.
+- **The records**, the cartridge's 2 KB, go the way of [Mario Kart's best times](../kart/README.md): on the clock's server (`state/fzero`), handed over in the RAM ([../common/boot/carry.h](../common/boot/carry.h), a place of its own). A power cut loses what the clock hasn't sent yet, about 10 s after the way back; so does Doom chosen before that, as its variables lie there. The tests' run (`m`) and a course reached by `t` neither read nor write them.
+- **After Doom** Mario Kart is in the flash, and F-ZERO loads the game again.
 
 ## Result (2026-12-25)
 

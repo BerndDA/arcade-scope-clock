@@ -1,11 +1,12 @@
 /*
- * The boot loader: starts the clock, Kart or Doom, as the last program noted (../common/boot/boot.h). The boot ROM maps
+ * The boot loader: starts the clock, Kart, F-Zero or Doom, as the last program noted (../common/boot/boot.h). The boot ROM maps
  * a partition to the start of the flash, so every program is linked to 0x10000000 as if it were alone. Runs from RAM.
  *
  * The clock and Kart lie side by side; Doom takes the room of both. What isn't there comes from the clock's server
  * (load.c). The record says what is there: erased, the clock and Kart as USB put them; else its first page names what
  * was begun, and its second page, written after the last check, says that it is whole. So a power cut while loading
- * goes on with it. Nothing that starts: the USB drive (BOOTSEL).
+ * goes on with it. Kart's place has one of the two games (boot_game()); the other one is loaded there when it is wanted,
+ * without the record: until it is whole there is none, and the clock starts. Nothing that starts: the USB drive (BOOTSEL).
  */
 #include "boot.h"
 #include "load.h"
@@ -33,7 +34,7 @@ static unsigned set_of(unsigned program) { return program == BOOT_DOOM ? BOOT_DO
 int main(void)
 {
 	const uint32_t note = BOOT_NOTE;
-	const bool noted = note >> 8 == BOOT_MAGIC >> 8 && (note & 255) <= BOOT_DOOM;
+	const bool noted = note >> 8 == BOOT_MAGIC >> 8 && (note & 255) <= BOOT_FZERO;
 	unsigned there = NOTHING, begun = NOTHING;
 
 	BOOT_NOTE = 0;
@@ -45,15 +46,18 @@ int main(void)
 	const unsigned want = begun != NOTHING ? (noted && set_of(note & 255) == begun ? note & 255 : begun) : noted ? note & 255 : there;
 	if (want == NOTHING) rom_reset_usb_boot(0, 0);
 	if (there == set_of(want)) {
-		if (want == BOOT_KART) start(BOOT_KART_AT, BOOT_KART_END);
+		const bool game = want == BOOT_KART || want == BOOT_FZERO;
+		if (game && boot_game() == want) start(BOOT_KART_AT, BOOT_KART_END);
 		if (want == BOOT_DOOM) start(BOOT_DOOM_AT, BOOT_KART_END);
-		start(BOOT_CLOCK_AT, BOOT_KART_AT);
-		rom_reset_usb_boot(0, 0);
+		if (!game || boot_game() == want) {     /* (a game that is there and doesn't start isn't loaded again and again) */
+			start(BOOT_CLOCK_AT, BOOT_KART_AT);
+			rom_reset_usb_boot(0, 0);
+		}
 	}
 	gpio_init(PIN_BLANK);
 	gpio_put(PIN_BLANK, 0);
 	gpio_set_dir(PIN_BLANK, GPIO_OUT);
-	const enum boot_failed why = load(set_of(want), there == NOTHING);   /* returns only before it erased anything, or done */
+	const enum boot_failed why = load(there == set_of(want) ? want : set_of(want), there == NOTHING);   /* returns only before it erased anything, or done */
 	BOOT_FAILED = why;
 	boot_into(why ? there : want);          /* started anew: the radio off */
 }

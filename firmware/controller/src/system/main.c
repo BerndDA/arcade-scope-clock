@@ -257,27 +257,45 @@ static void close_menu(void)
 
 static void cal_enter(void);
 
-/* Super Mario Kart, a program of its own beside this one (firmware/boot); it comes back the same way */
-bool app_kart_there(void) { return boot_has(BOOT_KART_AT); }
+/* Super Mario Kart and F-Zero, programs of their own; one of them is beside this one, the other comes from the server
+   (firmware/boot); they come back the same way */
+bool app_game_there(unsigned game) { return boot_game() == game || roms_firmware(game == BOOT_KART ? "KART" : "FZERO"); }
+bool app_game_may(unsigned game) { return app_game_there(game) || (!roms_known() && settings.server[0] && settings.ssid[0]); }
 static void leave_for(unsigned program)
 {
 	if (save_pending) settings_save();
 	sid_bus_mute(true);
 	pad_sleep(true);   /* else the pad holds on to this connection for its 4 s and takes no new one */
 	sleep_ms(150);
-	if (program == BOOT_KART) times_hand();
+	if (program != BOOT_DOOM) times_hand();
 	boot_into(program);
 }
-/* The best times first, if they are still on their way: right after the start, until the Wi-Fi is there */
-#define KART_WAIT_MS 15000
-static bool kart_waits;
-static uint32_t kart_from;
-void app_kart(void)
+/* Right after the start the Wi-Fi isn't there yet, often only at its second try. So a game waits for its best times,
+   and one that isn't in the flash for the server's list, which says whether it is there */
+#define GAME_WAIT_MS 15000
+#define LIST_WAIT_MS 45000
+static unsigned game_waits = BOOT_NONE;
+static uint32_t game_from;
+static bool game_ready(unsigned game) { return times_ready(game == BOOT_KART ? CARRY_KART : CARRY_FZERO); }
+static void game_poll(void)
 {
-	if (times_ready()) leave_for(BOOT_KART);
-	if (!kart_waits) { kart_waits = true; kart_from = ms_now(); }
+	if (game_waits == BOOT_NONE) return;
+	const uint32_t t = ms_now() - game_from;
+	if (app_game_there(game_waits)) {
+		if (game_ready(game_waits) || t > GAME_WAIT_MS) leave_for(game_waits);
+	} else if (roms_known() || t > LIST_WAIT_MS) {
+		printf("%s: neither in the flash nor on the server%s\n", game_waits == BOOT_KART ? "kart" : "fzero", roms_known() ? "" : ", which doesn't answer");
+		game_waits = BOOT_NONE;
+		menu_new = true;
+	}
 }
-bool app_kart_waits(void) { return kart_waits; }
+void app_game(unsigned game)
+{
+	if (game_waits == BOOT_NONE) game_from = ms_now();
+	game_waits = game;
+	game_poll();
+}
+bool app_game_waits(unsigned game) { return game_waits == game; }
 void app_doom(void) { leave_for(BOOT_DOOM); }
 
 static void menu_input(enum menu_key k)
@@ -285,11 +303,12 @@ static void menu_input(enum menu_key k)
 	menu_t = ms_now();
 	menu_new = true;
 	switch (menu_key(k)) {
-	case MENU_CLOSE: close_menu(); break;
-	case MENU_SCENE: set_scene(menu_scene(), false); close_menu(); break;
+	case MENU_CLOSE: game_waits = BOOT_NONE; close_menu(); break;
+	case MENU_SCENE: game_waits = BOOT_NONE; set_scene(menu_scene(), false); close_menu(); break;
 	case MENU_SETTING: save_later(); break;
 	case MENU_CAL: cal_enter(); close_menu(); break;
-	case MENU_KART: app_kart(); break;
+	case MENU_KART: app_game(BOOT_KART); break;
+	case MENU_FZERO: app_game(BOOT_FZERO); break;
 	case MENU_DOOM: app_doom(); break;
 	default: break;
 	}
@@ -589,7 +608,7 @@ int main(void)
 		       (unsigned long)watchdog_hw->scratch[2], (unsigned long)(watchdog_hw->scratch[3] >> 8 & 0xFF));
 		watchdog_hw->scratch[0] = 0;
 		sleep_ms(100);   /* out on USB, should it crash again at once */
-	} else if (watchdog_caused_reboot()) printf("started again by the watchdog: picotool, back from Kart, or the main loop had stopped\n");
+	} else if (watchdog_caused_reboot()) printf("started again by the watchdog: picotool, back from a game, or the main loop had stopped\n");
 	console_help();
 	static const char *const why[] = {"", "no Wi-Fi", "the server doesn't answer", "not on the server", "too large"};
 	if (BOOT_FAILED > BOOT_OK && BOOT_FAILED <= BOOT_TOO_LARGE) printf("boot loader: could not load it: %s\n", why[BOOT_FAILED]);
@@ -699,7 +718,7 @@ int main(void)
 		if (!vice_active() && scene != SCENE_VIDEO) roms_poll();
 		if (!menu_open && !vice_active()) notes_poll();
 		if (!vice_active() && scene != SCENE_VIDEO) times_poll();
-		if (kart_waits && (times_ready() || ms_now() - kart_from > KART_WAIT_MS)) leave_for(BOOT_KART);
+		game_poll();
 		radio_poll();
 		digi_update();
 		sidtest_update();

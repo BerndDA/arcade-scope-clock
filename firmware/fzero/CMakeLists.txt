@@ -34,14 +34,14 @@ set(COMMON ${CMAKE_CURRENT_LIST_DIR}/../common)
 set(DOOM ${CMAKE_CURRENT_LIST_DIR}/../doom/src)
 set(CLOCKS ${CLOCK}/output/beam.c ${CLOCK}/output/stream.c ${CLOCK}/output/vfill.c ${CLOCK}/output/calib.c ${CLOCK}/output/spirals.c
     ${CLOCK}/system/settings.c ${CLOCK}/system/pad.c ${CLOCK}/sound/sid_bus.c)
-add_executable(scope_fzero src/main.c src/scene.c ${KART}/picture.c ${KART}/sound_snes.c ${SNES}/slink.c ${SNES}/schip.c src/tracks.S ${DOOM}/usbview.c
+add_executable(scope_fzero src/main.c src/scene.c ${KART}/picture.c ${KART}/saves.c ${KART}/sound_snes.c ${SNES}/slink.c ${SNES}/schip.c src/tracks.S ${DOOM}/usbview.c
     ${CLOCKS} ${CONSOLE} ${TOOL}/fzlines.c ${TOOL}/fzmenus.c ${COMMON}/scope/dlist.c)
 pico_generate_pio_header(scope_fzero ${CLOCK}/output/beam.pio)
 pico_btstack_make_gatt_header(scope_fzero PRIVATE ${CLOCK}/system/clock_gatt.gatt)
 target_include_directories(scope_fzero PRIVATE src test ${KART} ${CMAKE_CURRENT_BINARY_DIR} ${SNES} ${SNES}/test ${TOOL} ${DOOM} ${CLOCK}/output ${CLOCK}/system ${CLOCK}/sound ${COMMON}/scope ${COMMON}/boot)
 target_compile_definitions(scope_fzero PRIVATE W65_HOT SPC_HOT STACK_KB=8 FZ_LINES=300 FZ_VERTS=1800 FZ_SHAPES=640 FZ_TEXT_LIST=picture_list
     PICO_USE_STACK_GUARDS=0 USBD_PRODUCT="Arcade Scope F-Zero" SCOPE_DL_MAX=1100 VIDEO_CHUNK=4 PIC_SHAPES=1 QSIZE=2048 SID_KICK SID_KICK_SOCKET CFG_TUD_CDC_TX_BUFSIZE=1024
-    KART_SNES SID_BUS_SNES=true USBVIEW_SNES)
+    SAVES_GAME=CARRY_FZERO KART_SNES SID_BUS_SNES=true USBVIEW_SNES)
 # The clock's hardware, as it is built: see ../controller/CMakeLists.txt
 set(TUBE "DG7-74A" CACHE STRING "The tube: DG7-74A or DG7-32")
 if(TUBE STREQUAL "DG7-74A")

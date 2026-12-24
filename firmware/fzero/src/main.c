@@ -22,6 +22,7 @@
 #include "console.h"
 #include "game.h"
 #include "picture.h"
+#include "saves.h"
 #include "scene.h"
 #include "sound.h"
 #include "sum.h"
@@ -34,6 +35,7 @@ static struct console con;
 static uint32_t frame;                  /* since the console was switched on */
 static bool run;                        /* the tests' keys (game.h) instead of the pad's */
 static int track = -1;                  /* on the way to this course's race: the tests' keys through the menus, not waiting */
+static bool shown;                      /* a course reached that way: nothing of it is kept */
 static bool leaving;                    /* back to the clock */
 static uint16_t press; static int pressed;   /* a key from USB, for so many frames */
 
@@ -67,13 +69,13 @@ static bool sounds(void) { return !settings.sound_off && (chip_from == 0 || time
 
 static void power_on(void)
 {
-	track = -1;
 	memset(ram, 0, sizeof ram); memset(vram, 0, sizeof vram); memset(aram, 0, sizeof aram);
 	con.rom = fz_rom; con.ram = ram; con.vram = vram; con.aram = aram;
 	con_reset(&con, fz_ipl);
-	/* The records don't outlast this. (Not by common/boot/carry.h: the clock would take them for Mario Kart's) */
-	memset(con.sram, 0, sizeof con.sram);
+	if (!run && track < 0) saves_load(con.sram);    /* the tests' run and the way to a course begin with none, as on the Mac */
+	else memset(con.sram, 0, sizeof con.sram);
 	sound_start(&con, to_sid);
+	shown = false;
 	frame = 0;
 }
 
@@ -85,7 +87,7 @@ void __attribute__((used)) fault_note(const uint32_t *f)
 	watchdog_hw->scratch[0] = FAULT;
 	watchdog_hw->scratch[1] = f[6];
 	watchdog_hw->scratch[2] = f[5];
-	boot_note(BOOT_KART);           /* it lies in Kart's place; else the clock starts */
+	boot_note(BOOT_FZERO);          /* else the clock starts */
 	watchdog_reboot(0, 0, 0);
 	for (;;) tight_loop_contents();
 }
@@ -128,6 +130,7 @@ static void stats(void)
 	if (sid_bus_back(&back)) printf("the SIDKick: up for %u s, core 1 busy %u %%, gaps %u, lost %u, late %u\n", (unsigned)(back.up_ms / 1000), back.busy, back.gaps, back.lost, back.late);
 	else printf("the SIDKick says nothing\n");
 	printf("viewer: frames sent %u, skipped %u, hurried %u, SID writes lost %u\n", (unsigned)sent, (unsigned)skipped, (unsigned)cut, (unsigned)usbview_sid_lost());
+	saves_stats();
 	memset(work, 0, sizeof work);
 	left_out = 0;
 }
@@ -147,7 +150,7 @@ static void console(void)
 	if (before) {
 		const char *k = c ? strchr(KEYS, c) : NULL;
 		if (before == 'k' && k) { press = (uint16_t)(0x8000 >> (k - KEYS)); pressed = 8; }
-		if (before == 't' && c >= 'A' && c < 'A' + FZ_COURSES) { run = false; power_on(); track = c - 'A'; }
+		if (before == 't' && c >= 'A' && c < 'A' + FZ_COURSES) { run = false; track = c - 'A'; power_on(); }
 		before = 0;
 		return;
 	}
@@ -156,17 +159,18 @@ static void console(void)
 	if (c == 's') stats();
 	if (c == 'p') picture_print();
 	if (c == 'c') leaving = true;
-	if (c == 'n') { run = false; power_on(); }
-	if (c == 'm') { run = true; power_on(); }               /* the tests' run, 3000 frames */
+	if (c == 'n') { run = false; track = -1; power_on(); }
+	if (c == 'm') { run = true; track = -1; power_on(); }               /* the tests' run, 3000 frames */
 }
 
-/* Back to the clock: START, SELECT or MENU held for a second and a half, or c over USB */
+/* Back to the clock: START, SELECT or MENU held for a second and a half, or c over USB; what the game keeps is written first */
 #define HOLD 90
 static void leave(void)
 {
 	static int held;
 	held = pad_get().buttons & (PAD_START | PAD_SELECT | PAD_MENU) ? held + 1 : 0;
-	if (held < HOLD && !leaving) return;
+	if (held >= HOLD) leaving = true;
+	if (!leaving || (!run && track < 0 && !shown && !saves_done())) return;
 	sid_bus_mute(true);
 	pad_sleep(true);                /* else the pad holds on to this connection for its 4 s and takes no new one */
 	sleep_ms(150);
@@ -194,7 +198,8 @@ static void play(void)
 		if (usbview_snes_again()) sound_again();
 		if (sid_bus_missed()) sound_again();
 		frame++;
-		if (frame == THERE) track = -1;
+		if (frame == THERE && track >= 0) { track = -1; shown = true; }
+		if (!run && track < 0 && !shown) saves_frame(con.sram);
 		leave();
 		const uint32_t b = time_us_32();
 		const bool late = (int32_t)(b - next) >= (int32_t)tick || (track >= 0 && frame % 4);     /* the picture left out, to catch up */
@@ -265,6 +270,7 @@ int main(void)
 		if (!sid_bus_back(NULL)) sid_bus_restart();
 	}
 	chip_from = time_us_32() | 1;
+	saves_begin();
 	power_on();
 	for (size_t i = 0; i < sizeof stack / sizeof stack[0]; i++) stack[i] = UNUSED;
 	__asm volatile("msr msplim, %1\n msr msp, %0\n bx %2" : : "r"(stack + sizeof stack / sizeof stack[0]), "r"(stack), "r"(play));

@@ -25,8 +25,9 @@ struct settings settings = {.drift = true, .round = true};
 
 bool roms_firmware(const char *name) { (void)name; return true; }
 bool roms_known(void) { return true; }
-bool app_kart_there(void) { return true; }
-bool app_kart_waits(void) { return false; }
+bool app_game_there(unsigned game) { (void)game; return true; }
+bool app_game_may(unsigned game) { (void)game; return true; }
+bool app_game_waits(unsigned game) { (void)game; return false; }
 const char *timesync_state(void) { return "CONNECTED"; }
 void sid_bus_speaker(bool on) { (void)on; }
 

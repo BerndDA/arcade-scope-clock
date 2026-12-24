@@ -1,6 +1,6 @@
 # Super Mario Kart on the clock
 
-Super Mario Kart played on the clock's own Pico 2 W: both of the SNES' processors ([../common/snes](../common/snes)) and [the game as strokes](../../simulator/tools/mario-kart/README.md) on core 0, 60 times a second, the beam on core 1, the ODROID-GO gamepad over Bluetooth, [its music and sounds on the SID](../../simulator/tools/mario-kart/README.md#the-sound). No Wi-Fi. A program of its own, because the console's memories alone take half of the RAM; it lies in the flash beside the clock, and the clock's menu starts it ([../boot](../boot/README.md)).
+Super Mario Kart played on the clock's own Pico 2 W: both of the SNES' processors ([../common/snes](../common/snes)) and [the game as strokes](../../simulator/tools/mario-kart/README.md) on core 0, 60 times a second, the beam on core 1, the ODROID-GO gamepad over Bluetooth, [its music and sounds on the SID](../../simulator/tools/mario-kart/README.md#the-sound). No Wi-Fi. A program of its own, because the console's memories alone take half of the RAM; it lies in the flash beside the clock, and the clock's menu starts it ([../boot](../boot/README.md)). [F-Zero](../fzero/README.md) takes the same place; chosen in the menu, Kart then comes back from the clock's server.
 
 ```
 make flash     # the game beside the clock (../boot first, once), and start it; the clock stays. SOUND=SNES: below, kept in the build folder
@@ -30,7 +30,7 @@ Needs `make get` and the ROM as in [simulator/tools/mario-kart](../../simulator/
 | [tools/stills.js](tools/stills.js), [tools/alltracks.js](tools/alltracks.js), [test/scene.c](test/scene.c) | The scenes on the Mac |
 | [src/sound_snes.c](src/sound_snes.c) | Instead of it with `SOUND=SNES`: the SNES' own sound, by a SIDKick with the firmware of [../sidkick](../sidkick): the sound chip's registers and the sound RAM over the SID's bus. The viewer page plays it with the SIDKick's firmware, compiled for it ([how](../controller/README.md#on-the-mac-the-viewer)); while a new song's samples load it gets no pictures. About 10,000 writes a second, at most 0.33 ms late in a race; game and picture together at most 15.5 ms of a frame's 16.6 |
 | [tools/sound.js](tools/sound.js), [test/sound.c](test/sound.c) | The sound on the Mac beside LakeSnes'; `WAV=1 node tools/sound.js`: to be heard, in `build/kart/sound` |
-| [src/saves.c](src/saves.c) | The best times, from the clock and back to it ([../common/boot/carry.h](../common/boot/carry.h)); tested with the clock's side by [../controller/test/times_test.c](../controller/test/times_test.c) |
+| [src/saves.c](src/saves.c) | The best times, from the clock and back to it ([../common/boot/carry.h](../common/boot/carry.h)); F-Zero's, too; tested with the clock's side by [../controller/test/times_test.c](../controller/test/times_test.c) |
 | [src/profile.c](src/profile.c), [tools/profile.py](tools/profile.py) | Where a picture's time goes: `make flash PROFILE=1` |
 | [src/measure.c](src/measure.c), [tools/measure.py](tools/measure.py) | The processors alone, the first measurement: `make flash-measure`, `make measure` |
 

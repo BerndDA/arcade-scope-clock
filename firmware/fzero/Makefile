@@ -2,7 +2,8 @@
 #   make check     on the Mac: the scenes' strokes drawn from our console, on one sheet: build/fzero/stills/all.png; the
 #                  races of all courses beside LakeSnes'
 #   make build     build/scope_fzero.uf2, the game; build/fzero_measure.uf2, its processors alone (the ROM is in both: never in the repo)
-#   make flash     the game into Kart's place beside the clock (../boot), and start it; make flash in ../kart brings Kart back
+#   make flash     the game into Kart's place beside the clock (../boot), and start it; and a copy for the clock's server
+#   make image     only that copy: F-ZERO in the clock's menu loads it
 #   make flash-measure, make measure   the processors alone: times over USB, the checksums compared with the Mac's
 #   make viewer    the picture live over USB, in Chrome (../controller's viewer page); Ctrl+C stops it
 #   make hot       hot65.txt, hotspc.txt anew: which instructions the game uses often
@@ -74,14 +75,18 @@ stills: $(H)/scene $(H)/tracks.bin
 check:
 	@$(MAKE) --no-print-directory -j6 split stills
 
+image: build
+	@mkdir -p $(ROOT)/server/firmware
+	cp build/scope_fzero.bin $(ROOT)/server/firmware/fzero.bin.new && mv $(ROOT)/server/firmware/fzero.bin.new $(ROOT)/server/firmware/fzero.bin
+	python3 ../controller/tools/serve.py --write > /dev/null
 flash: build
 	$(MAKE) -C ../boot load N=2 BIN=$(CURDIR)/build/scope_fzero.bin
-	python3 ../kart/tools/start.py
+	python3 ../kart/tools/start.py fzero
 flash-measure: build
 	$(MAKE) -C ../boot load N=2 BIN=$(CURDIR)/build/fzero_measure.bin
-	python3 ../kart/tools/start.py
+	python3 ../kart/tools/start.py fzero
 measure: $(H)/run $(H)/ipl.bin
 	PRODUCT="Arcade Scope F-Zero" python3 ../kart/tools/measure.py $(H)/run $(H)/fzero.sfc $(H)/ipl.bin
 viewer:
 	$(MAKE) -C ../controller viewer
-.PHONY: build hot check split stills flash flash-measure measure viewer
+.PHONY: build image hot check split stills flash flash-measure measure viewer
