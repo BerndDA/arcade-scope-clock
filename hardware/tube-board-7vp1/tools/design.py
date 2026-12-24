@@ -32,7 +32,8 @@ continuous). The 74a board's 6N137 and 3 W module aren't rated for this voltage.
 - Heater 6.1 V / 0.6 A = 3.7 W, ~4.5 W from PS1's 6 W. Cold it would pull ~27 W: Q23 starts the buck slowly.
 
 Blanking: BLANK high = beam on, through U11 (an inverter) and U6. No cable: R23, dark. No +5 V, no side 1: U6's output goes high, beam off.
-V5K gone: Q17 has no current, DRV falls to G_NEG. Nothing watches +12 V, HT or the grid rail: see OPEN.md.
+V5K gone: Q17 has no current, DRV falls to G_NEG. +12 V or HT gone: Q28 turns off, U11 blanks the beam. Nothing watches the
+grid rail: see OPEN.md.
 
 Brightness: as on the 74a board; R84 620k takes the dimmest level to -42 V, the tube's highest cut-off. DAC 0 V: g1 -6 V, 4.5 V: -41 V.
 
@@ -87,7 +88,7 @@ FP_HVWIRE = "Connector_Wire:SolderWire-1sqmm_1x01_D1.4mm_OD3.9mm"   # 3 mm HV wi
 GROUPS = [
     ("15 V in: USB-C PD, +12 V, +5 V", 4, 6, 46, 64),
     ("From the circle generator, to the tube", 4, 66, 46, 112),
-    ("Blanking input", 4, 116, 46, 138),
+    ("Blanking input, deflection monitor", 4, 116, 46, 150),
     ("HT boost +252 V, ultor +126 V (astigmatism)", 48, 6, 120, 36),
     ("Cathode filter, grid rail, focus", 48, 38, 120, 58),
     ("Cathode side (isolated, at -1375 V): heater with slow start, +5 V, blanking and grid driver", 48, 60, 120, 112),
@@ -153,11 +154,21 @@ for i in range(4):
     part(f"H{i + 1}", "Mechanical:MountingHole", "M3", "MountingHole:MountingHole_3.2mm_M3",
          8 + 5 * i, 106, {})
 # ---------------------------------------------------------------- blanking input
-# U11 only inverts: BLANK high = ISO_IN low = beam on. Its second input is free for a monitor later (OPEN.md)
+# U11: ISO_IN low = beam on, only while BLANK and DEFL_OK are high
 R("R23", "100k", 10, 124, "BLANK_IN", "GND")                 # no cable: dark
 part("U11", "74xGxx:74AHCT1G00", "74AHCT1G00", FP_SOT23_5, 24, 128,
-     {"1": "BLANK_IN", "2": "BLANK_IN", "3": "GND", "4": "ISO_IN", "5": "+5V"})
+     {"1": "BLANK_IN", "2": "DEFL_OK", "3": "GND", "4": "ISO_IN", "5": "+5V"})
 C("C45", "100nF", 36, 128, "+5V")
+# the monitor (faildark_sim.py): does the deflection work? All its current, a constant 13.5 mA, comes from HT through R149,
+# and flows only while +12 V holds the sinks' bias. Then Q28 conducts and hands HT on; D36 takes 120 V off it, so
+# DEFL_OK is above U11's 1.5 V only from ~196 V of HT (155-228 V with tolerances). C78 against pick-up on the way to U11
+R("R149", "62R", 8, 136, "HT", "HT_D", fp=FP_R1206)
+R("R150", "10k", 14, 142, "HT_D", "SEN_B")
+part("Q28", "Transistor_BJT:MMBTA92", "MMBTA92", FP_SOT23, 22, 137, {"1": "SEN_B", "2": "HT", "3": "MON_C"})
+part("D36", "Device:D_Zener", "BZD27C120P", FP_SOD123F, 30, 137, {"1": "MON_C", "2": "MON_Z"})
+R("R151", "1M", 37, 137, "MON_Z", "DEFL_OK", fp=FP_R1206)
+R("R152", "20k", 37, 144, "DEFL_OK", "GND")
+C("C78", "1nF C0G", 43, 144, "DEFL_OK")
 
 # ================================================================ HT boost
 part("U3", "Regulator_Controller:UC3843_SOIC8", "UCC28C53", FP_SOIC8, 62, 20, {
@@ -369,7 +380,7 @@ def deflection(ax, u, qa, y, ree, fol, cen):
     for side in (1, 2):                                       # load: two strings of 4 x 24.9k = 49.8k
         yl = y - 8 + 22 * (side - 1)
         for k in range(2):
-            nodes = ["HT"] + [f"{ax}_L{side}{'AB'[k]}{i}" for i in (1, 2, 3)] + [f"{ax}_C{side}"]
+            nodes = ["HT_D"] + [f"{ax}_L{side}{'AB'[k]}{i}" for i in (1, 2, 3)] + [f"{ax}_C{side}"]
             for i in range(4):
                 R(nr() if i == 0 else f"R{next(_load)}", "24.9k", 194 + 9 * i, yl + 9 * k, nodes[i], nodes[i + 1], fp=FP_R1206)
         R(nr(), "1k", 160, y + 6 + 10 * (side - 1), f"{ax}_F{side}", f"PLATE_{ax}{side}", fp=FP_R1206)
@@ -377,7 +388,7 @@ def deflection(ax, u, qa, y, ree, fol, cen):
     for side in (1, 2):                                       # follower on a 0.95 mA sink
         ys = y + 2 + 10 * (side - 1)
         part(qf[side - 1], "Transistor_BJT:MMBTA42", "MMBTA42", FP_SOT23, 166, ys,
-             {"1": f"{ax}_C{side}", "2": f"{ax}_F{side}", "3": "HT"})
+             {"1": f"{ax}_C{side}", "2": f"{ax}_F{side}", "3": "HT_D"})
         part(qs[side - 1], "Transistor_BJT:MMBTA42", "MMBTA42", FP_SOT23, 174, ys + 3,
              {"1": "VBIAS", "2": f"{ax}_FE{side}", "3": f"{ax}_F{side}"})
         R(rf[side - 1], "2.7k", 180, ys + 5, f"{ax}_FE{side}", "GND")
@@ -426,6 +437,7 @@ JLC = {
     ('2.7k', FP_R0603): ('C13167', '0603WAF2701T5E'),
     ('100R', FP_R0603): ('C22775', '0603WAF1000T5E'),
     ('1.8R', FP_R1206): ('C137356', 'RC1206FR-071R8L'),
+    ('62R', FP_R1206): ('C17971', '1206W4F620JT5E'),      # the monitor's sense resistor
     ('10R', FP_R1206): ('C17903', '1206W4F100JT5E'),
     ('10k', FP_R1206): ('C17902', '1206W4F1002T5E'),
     ('68k', FP_R1206): ('C25834', '1206W4F6802T5E'),
@@ -476,6 +488,8 @@ BY_REF = {
     'L2': ('C6364795', 'ANR4020T150M'),
     'U5': ('C5279053', 'HT7550'),
     'Q3': ('C20069146', 'MMBTA92'),
+    'Q28': ('C20069146', 'MMBTA92'),
+    'D36': ('C362293', 'BZD27C120P'),
     'Q4': ('C20069138', 'MMBTA42'),
     **{q: ('C20069138', 'MMBTA42') for q in ('Q19', 'Q20', 'Q21', 'Q22', 'Q24', 'Q25', 'Q26', 'Q27')},   # followers and their sinks
     'Q5': ('C20069146', 'MMBTA92'),

@@ -461,6 +461,22 @@
       },
       {
         "netclass": "HT",
+        "pattern": "/HT_D"
+      },
+      {
+        "netclass": "HT",
+        "pattern": "/SEN_B"
+      },
+      {
+        "netclass": "HT",
+        "pattern": "/MON_C"
+      },
+      {
+        "netclass": "HT",
+        "pattern": "/MON_Z"
+      },
+      {
+        "netclass": "HT",
         "pattern": "/FB_M"
       },
       {

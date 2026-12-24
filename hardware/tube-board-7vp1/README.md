@@ -35,7 +35,7 @@ From [RCA's data sheet](https://frank.pocnet.net/sheets/049/7/7VP1.pdf) (1952), 
 | Plate loads | Two strings of four 24.9 kΩ (1206) per plate, 49.8 kΩ, instead of 2 × 100 kΩ | A plate held low puts up to ~236 V and 1.1 W on its load. That is 59 V and 0.14 W per resistor, of 200 V and 0.25 W; the two 100 kΩ would each see all of the voltage and ~0.55 W |
 | Focus | Trimmer between stages 3 and 5 | 400–600 V above the cathode, from a source of ~0.5 MΩ: g3's own current moves it by ~7 V at most |
 | Heater | Murata MGJ6D121505SC (6 W), its outputs in series for 20 V; an AP63200 buck; a slow start (Q23) | Twice the current, three times the voltage across the isolation. Cold, the heater would ask for ~29 W |
-| Blanking | ISO7710 isolator in place of the 6N137, behind an inverter (U11) | The 6N137 isn't rated for this voltage. The ISO7710's output goes high (dark) when its input side has no power, so the signal is inverted |
+| Blanking | ISO7710 isolator in place of the 6N137, behind an inverter (U11) | The 6N137 isn't rated for this voltage. The ISO7710's output goes high (dark) when its input side has no power, so the signal is inverted. U11 also takes the monitor's signal: no deflection, no beam |
 | Brightness | R84 620k | The dimmest level reaches this tube's cut-off |
 | Tube wiring | J3 (4-pin JST VH) g1, k, h, h; J4 (JST XH) plates and ultor; J6, a soldered HV wire, g3 | g3 is up to 630 V above its neighbours, too much for the VH |
 
@@ -85,7 +85,16 @@ This has the board's own capacitances in it, calculated from the copper with a f
 
 **Switch-off and hot restart** (`hv_sim.py`). The dark grid stays at least 2.7 times past the highest cut-off, with RV3's wiper open too. Everything is below 60 V about 2 s after switch-off, 7 s with RV3 open. Without the bleeders the ladder still holds more than 60 V after 20 s.
 
-**Not protected for now: a still spot when a supply fails.** Without +12 V or HT the deflection stops, but the ladder keeps more than 1 kV on the tube for ~0.3 s. The beam goes dark by itself only if BLANK goes low, or when +5 V or the cathode side's supply is gone. An earlier version had a gate for this; it is out again, in favour of a simpler way to be found: [OPEN.md](OPEN.md).
+**When a supply fails** (`faildark_sim.py`). The ladder keeps more than 1 kV on the tube for ~0.3 s after HT is gone, so a beam without deflection would burn a spot. The deflection draws a constant 13.5 mA from HT (13.4–13.6 mA, in the largest jumps too), but only while HT and +12 V are both there. Q28, a PNP across R149 in that line, conducts just then, and U11 lets the beam on only with its signal. D36 makes it demand enough HT besides, ~196 V. How long a still spot stays lit, with BLANK high all the time:
+
+| Fault | Without | With the monitor | Its tolerances the bad way |
+| --- | --- | --- | --- |
+| 15 V gone, also every normal switch-off | > 11 ms | 0.04 ms | 0.6 ms |
+| +12 V regulator dead | 1.9 ms | none | 0.4 ms |
+| Boost dead | > 40 ms (until the ladder is empty, ~0.3 s) | none | none |
+| HT shorted | > 4 ms (the same) | none | none |
+
+With +5 V, the cathode side's supply or BLANK's cable gone it was dark already. It doesn't see the grid rail: [OPEN.md](OPEN.md).
 
 ## PCB
 

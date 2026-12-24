@@ -41,6 +41,7 @@ LADDER_N = {f"N{n}": n for n in range(1, 8)}
 V = {
     "ULTOR": [(1, 0, 0, 0)], "HT": [(0, 1, 0, 0)], "FB_M": [(0, .5, 0, 0)],
     "AST_T": [(0, 1, 0, 0), (0, .5, 0, 0)], "AST_B": [(0, .5, 0, 0), (0, 0, 0, 0)],
+    "HT_D": [(0, 1, 0, 0)], "SEN_B": [(0, 1, 0, 0)], "MON_C": [(0, 1, 0, 0), (0, 0, 0, 0)], "MON_Z": [(0, .57, 0, 0), (0, 0, 0, 0)],
     "SW_HT": [(0, 0, 1, 0)], "SW_L": [(0, 0, 1, 0)],
     "KF_M": [(1, -3, 0, 0)], "GN_M": [(1, -6.5, 0, -60)],
     "F_TOP": [(1, -3.5, 0, 0)], "F_BOT": [(1, -4.5, 0, 0)],
@@ -78,7 +79,7 @@ def delta_v(a, b):
     """The largest voltage between two nets at the same moment (None: a low-voltage net)."""
     if a in PLATE_NET and b in PLATE_NET and PLATE_NET[a][0] == PLATE_NET[b][0]:
         return abs(PLATE_NET[a][1] - PLATE_NET[b][1]) * H_MAX
-    if {a, b} <= {"HT", *PLATE_NET}:
+    if {a, b} <= {"HT", "HT_D", *PLATE_NET}:
         return max((PLATE_NET[n][1] for n in (a, b) if n in PLATE_NET), default=0) * H_MAX
     return max(abs((x[0] - y[0]) * u + (x[1] - y[1]) * h + (x[2] - y[2]) * h * s + x[3] - y[3])
                for x in V.get(a, LV) for y in V.get(b, LV) for u, h, s in STATES)
@@ -100,7 +101,7 @@ NET_CLASSES = [
     ("KSIDE", 0.3, 0.2, 0.6, 0.3), ("GRID", 0.3, 0.65, 0.6, 0.3),
 ]
 _CLASS = {
-    "HT": ["HT", "FB_M", "AST_T", "AST_B", "SW_HT", "SW_L", "ULTOR", *PLATE_NET],
+    "HT": ["HT", "HT_D", "SEN_B", "MON_C", "MON_Z", "FB_M", "AST_T", "AST_B", "SW_HT", "SW_L", "ULTOR", *PLATE_NET],
     "LADDER": [f"{c}{n}" for c in ("N", "P", "BL") for n in range(1, 8)] + ["KF_M", "GN_M"],
     "FOCUS": ["F_TOP", "F_WIP", "F_BOT", "G3_F", "G3_OUT"],
     "KSIDE": list(K_LOGIC), "GRID": [*GRID, "G_NEG", "PD_B"],
@@ -174,6 +175,8 @@ PLACE = {
     # inputs, bottom left
     "J2": (12.0, 118.5, 90), "TP1": (30.5, 116.0, 0), "U12": (40.0, 116.0, 0), "C44": (44.0, 116.0, 90),
     # side 1 of the isolators, and room for a monitor (OPEN.md) left of it
+    "R149": (36.3, 38.5, 270), "Q28": (31.5, 38.5, 180), "R150": (33.3, 41.05, 180), "D36": (27.15, 38.5, 180), "R151": (28.4, 41.5, 0),
+    "R152": (89.8, 68.9, 180), "C78": (89.8, 70.5, 180),
     "U11": (94.0, 66.0, 0), "R23": (89.0, 65.0, 90), "C45": (94.0, 62.0, 180), "C28": (100.5, 64.0, 90),
     "J7": (90.0, 76.0, 0), "C39": (100.5, 76.0, 90),
     "U6": (BARRIER_X, 66.0, 0), "U9": (BARRIER_X, 77.6, 0),
@@ -303,9 +306,9 @@ def loads(board, ctx):
             for i in range(3):
                 t(f"/{ax}_L{s}{k}{i + 1}", [P(row[i], "2"), P(row[i + 1], "1")], 0.4)
         # HT, right: both strings, down to the trunk
-        t("/HT", [P(a[0], "1"), (57.0, y + ROW_A), (57.0, y + ROW_B), P(b[0], "1")], 0.4)
-        t("/HT", [(57.0, y - 4.9), (HT_R, y - 4.9)], 0.4)
-        ctx.via(HT_R, y - 4.9, "/HT", 0.8, 0.4)
+        t("/HT_D", [P(a[0], "1"), (57.0, y + ROW_A), (57.0, y + ROW_B), P(b[0], "1")], 0.4)
+        t("/HT_D", [(57.0, y - 4.9), (HT_R, y - 4.9)], 0.4)
+        ctx.via(HT_R, y - 4.9, "/HT_D", 0.8, 0.4)
         # the collector: pin and tab, both strings, the follower's base
         tx, ty = PLACE[qp][0] + 3.15, PLACE[qp][1]
         t(c, [(PLACE[qp][0] - 3.15, ty), (tx, ty)], 0.3)
@@ -316,8 +319,8 @@ def loads(board, ctx):
         t(c, [(34.2, ty), (34.2, by), (bx, by)], 0.3)
         # the follower: HT from the trunk, its output to the sink and the 1k
         hx, hy = P(qf, "3")
-        t("/HT", [(hx, hy), (hx, y - 0.5), (HT_L, y - 0.5)], 0.4)
-        ctx.via(HT_L, y - 0.5, "/HT", 0.8, 0.4)
+        t("/HT_D", [(hx, hy), (hx, y - 0.5), (HT_L, y - 0.5)], 0.4)
+        ctx.via(HT_L, y - 0.5, "/HT_D", 0.8, 0.4)
         ex, ey = P(qf, "2")
         rx, ry = P(r1, "1")
         sx, sy = P(qs, "3")
@@ -334,8 +337,21 @@ def loads(board, ctx):
     ys = sorted(LOAD_Y.values())
     t("/VBIAS", [(VBIAS_X, y + 5.65) for y in (ys[0], ys[-1])], 0.25, B_Cu)
     hx, hy = P("C10", "1")
-    t("/HT", [(hx, hy), (HT_L, hy + 1.7), (HT_L, ys[-1] - 0.5)], 0.6, B_Cu)
-    t("/HT", [(HT_L, 43.3), (HT_R, 43.3), (HT_R, ys[-1] - 4.9)], 0.6, B_Cu)
+    # HT through the monitor's R149 (Q28 beside it), then the trunk
+    (sx, sy), (dx, dy) = P("R149", "1"), P("R149", "2")
+    t("/HT", [(hx, hy), (HT_L, hy + 1.7), (sx, sy)], 0.6)
+    ctx.via(HT_L, 41.8, "/HT_D", 0.8, 0.4)
+    t("/HT_D", [(dx, dy), (HT_L, 41.8)], 0.6)
+    ex, ey = P("Q28", "2")
+    t("/HT", [(sx, sy), (ex + 0.5, sy), (ex, ey)], 0.4)
+    (bx, by), (rx, ry), (cx, cy) = P("Q28", "1"), P("R150", "2"), P("R150", "1")
+    t("/SEN_B", [(bx, by), (bx, ry), (rx, ry)], 0.3)
+    t("/HT_D", [(cx, cy), (HT_L, cy)], 0.3)
+    t("/MON_C", [P("Q28", "3"), P("D36", "1")], 0.3)
+    (zx, zy), (rx, ry) = P("D36", "2"), P("R151", "1")
+    t("/MON_Z", [(zx, zy), (rx, zy + rx - zx), (rx, ry)], 0.3)
+    t("/HT_D", [(HT_L, 41.8), (HT_L, ys[-1] - 0.5)], 0.6, B_Cu)
+    t("/HT_D", [(HT_L, 43.3), (HT_R, 43.3), (HT_R, ys[-1] - 4.9)], 0.6, B_Cu)
     # to the plug: the outer rows round the right of it, the inner ones straight in from the left
     for p, r1, pin, side in (("X1", "R48", "4", 1), ("X2", "R51", "5", 0), ("Y1", "R63", "1", 0), ("Y2", "R66", "2", 1)):
         (rx, ry), (jx, jy) = P(r1, "2"), P("J4", pin)
@@ -588,6 +604,13 @@ def customize(board, ctx):
     ctx.track("/VBIAS", [(cx, cy), (cx, cy + 1.6)], 0.25)
     ctx.via(cx, cy + 1.6, "/VBIAS")
     ctx.track("/VBIAS", [(cx, cy + 1.6), (22.29, cy + 2.1), (22.29, 55.45)], 0.25, pcbnew.B_Cu)
+    # VB from its divider down the left edge to the X op-amp
+    (x, y), (cx, cy) = P("R33", "2"), P("R38", "1")
+    ctx.track("/VB", [(x, y), (x, 42.6)], 0.3)
+    ctx.via(x, 42.6, "/VB")
+    ctx.track("/VB", [(x, 42.6), (x, 49.2), (2.6, 49.2 + x - 2.6), (2.6, 60.0), (cx, 60.4)], 0.3, pcbnew.B_Cu)
+    ctx.via(cx, 60.4, "/VB")
+    ctx.track("/VB", [(cx, 60.4), (cx, cy)], 0.3)
     (x, y), (cx, cy) = P("R84", "2"), P("R85", "1")
     ctx.track("/REF", [(x, y), (x, y - 1.4)], 0.3)
     ctx.via(x, y - 1.4, "/REF")
