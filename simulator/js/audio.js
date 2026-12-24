@@ -17,11 +17,11 @@ async function ensureAudio() {
       if (!ctx.audioWorklet) throw new Error('this browser has no AudioWorklet');
       let node;
       try {
-        await ctx.audioWorklet.addModule('js/sid-worklet.js');
+        await addSidWorklet(ctx);
         node = new AudioWorkletNode(ctx, 'sid-player', { numberOfInputs: 0, outputChannelCount: [2] });
         node.port.onmessage = e => onAudioMsg(e.data);
       } catch (err) {
-        node = mainThreadSid(ctx);   // file:// pages may not load worklets: same code on the main thread
+        node = mainThreadSid(ctx);   // no worklets: the same code on the main thread
       }
       node.connect(ctx.destination);
       // The C64 emulator (firmware/common/c64, as WebAssembly) travels as base64 in js/c64-wasm.js:

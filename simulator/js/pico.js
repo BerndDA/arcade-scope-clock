@@ -59,9 +59,9 @@ async function startAudio() {
     const ctx = new AudioContext();
     let node;
     try {
-      await ctx.audioWorklet.addModule('js/sid-worklet.js');
+      await addSidWorklet(ctx);
       node = new AudioWorkletNode(ctx, 'sid-player', { numberOfInputs: 0, outputChannelCount: [2] });
-    } catch (err) { node = mainThreadSid(ctx); }   // file:// pages may not load worklets
+    } catch (err) { node = mainThreadSid(ctx); }   // no worklets: the same code on the main thread
     node.connect(ctx.destination);
     node.port.onmessage = e => fromWorklet(e.data);
     audio.ctx = ctx; audio.node = node;

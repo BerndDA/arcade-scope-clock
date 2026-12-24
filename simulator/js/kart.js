@@ -39,9 +39,9 @@ async function makeAudio() {
   const ctx = audio.ctx = new AudioContext();
   let node;
   try {
-    await ctx.audioWorklet.addModule('js/sid-worklet.js');
+    await addSidWorklet(ctx);
     node = new AudioWorkletNode(ctx, 'sid-player', { numberOfInputs: 0, outputChannelCount: [2] });
-  } catch (err) {   // file:// pages may not load worklets: the same code on the main thread
+  } catch (err) {   // no worklets: the same code on the main thread
     let Proc;
     class Shim { constructor() { this.port = { postMessage() {}, onmessage: null }; } }
     sidWorklet(ctx.sampleRate, Shim, (n, c) => { Proc = c; });

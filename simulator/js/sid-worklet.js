@@ -1,7 +1,8 @@
 // SID emulation for the display simulator: SID + PSID loader + the clock's sound driver; the C64
 // itself is the firmware's shared C64 emulator as WebAssembly (js/c64-wasm.js).
-// Normally loaded with audioWorklet.addModule(). Pages opened from file:// may not load worklets;
-// then index.html loads this file as a plain script and runs the same code on the main thread.
+// The pages load this file as a plain script and hand it on to the worklet (addSidWorklet, at the end): that
+// works from file:// too, where addModule('js/...') is refused. Without worklets (http:// from another
+// machine) the same code runs on the main thread, some 50 ms later.
 function sidWorklet(sampleRate, AudioWorkletProcessor, registerProcessor) {
 'use strict';
 
@@ -400,3 +401,8 @@ registerProcessor('sid-player', SidPlayer);
 return { SID, C64, parsePSID, SidPlayer };   // for tools/sid-check.js, snes-check.js
 }
 if (typeof registerProcessor === 'function') sidWorklet(sampleRate, AudioWorkletProcessor, registerProcessor);
+// For the pages: the worklet from the function above, as a data: URL (from file:// Chrome refuses blob: too)
+function addSidWorklet(ctx) {
+  const src = `(${sidWorklet})(sampleRate, AudioWorkletProcessor, registerProcessor);`;
+  return ctx.audioWorklet.addModule('data:text/javascript;charset=utf-8,' + encodeURIComponent(src));
+}
