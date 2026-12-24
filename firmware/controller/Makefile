@@ -42,7 +42,8 @@ CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc/output -Isr
 check: build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/song.spc build-host/roms_test build-host/times_test
 	build-host/stream_test
 	build-host/vfill_test
-	build-host/snes_test build-host/song.spc
+	build-host/snes_test build-host/song.spc build-host/snes-view
+	node ../../simulator/tools/snes-check.js build-host/snes-view
 	build-host/roms_test > build-host/roms_test.log || { tail -3 build-host/roms_test.log; exit 1; }; tail -1 build-host/roms_test.log
 	build-host/times_test
 	python3 test/serve_test.py
@@ -50,9 +51,9 @@ check: build-host/remote_test build-host/stream_test build-host/vfill_test build
 
 # SNES TUNES with sid_bus.c, simulated hardware and a SIDKick's model, on a song of our own (or another: build-host/snes_test FILE.spc)
 SNES = ../common/snes
-build-host/snes_test: test/snes_test.c src/system/remote.c src/system/remote.h test/fake/fake.h src/scenes/snes_tunes.c src/sound/sid_bus.c src/sound/sid_bus.h $(wildcard $(SNES)/*.c $(SNES)/*.h)
+build-host/snes_test: test/snes_test.c src/system/viewer.c src/system/viewer.h src/system/remote.c src/system/remote.h test/fake/fake.h src/scenes/snes_tunes.c src/sound/sid_bus.c src/sound/sid_bus.h $(wildcard $(SNES)/*.c $(SNES)/*.h)
 	@mkdir -p build-host
-	cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -Wdouble-promotion -DSPC_DIRTY -Itest/fake $(filter -I%,$(CFLAGS)) -I$(SNES) '-DMODE_VAR(x)=' -o $@ test/snes_test.c src/system/remote.c src/system/crc32.c $(addprefix $(SNES)/,stune.c sdsp.c slink.c schip.c spc.c svoices.c) -lm
+	cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -Wdouble-promotion -DSPC_DIRTY -Itest/fake $(filter -I%,$(CFLAGS)) -I$(SNES) '-DMODE_VAR(x)=' -o $@ test/snes_test.c src/system/viewer.c ../common/scope/dlist.c src/system/remote.c src/system/crc32.c $(addprefix $(SNES)/,stune.c sdsp.c slink.c schip.c spc.c svoices.c) -lm
 build-host/song.spc: $(SNES)/test/song.py
 	@mkdir -p build-host
 	python3 $< $@

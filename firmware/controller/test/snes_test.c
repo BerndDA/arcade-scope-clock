@@ -1,6 +1,7 @@
 /* SNES TUNES from the scene to the sound: snes_tunes.c and sid_bus.c as they are, simulated hardware (fake/), and a
  * SIDKick as far as we know it: its own firmware's restarts, the loader, our SNES firmware (common/snes).
- * `snes_test ALBUM [ALBUM]` */
+ * `snes_test SONG.spc [OUT]`: OUT.usb what the viewer's page gets over USB from the middle of the song on (viewer.c as it
+ * is), OUT.raw what the SIDKick plays meanwhile, for simulator/tools/snes-check.js */
 #define SID_KICK
 #define SID_BUS_PARALLEL        /* its pins are the easiest to read; the rest is the same */
 #include "../src/sound/sid_bus.c"
@@ -105,7 +106,28 @@ static void until(uint64_t to)
 /* ---- the rest of the clock */
 void sound_pause(void) {}
 void sound_resume(void) { sid_bus_queue(time_us_32(), 0x18, 0x0F); }
-void viewer_sid_reset(void) {}
+
+/* ---- USB, for viewer.c: its buffer, 800 bytes a millisecond; written down with the time */
+static FILE *usb;
+static uint32_t usb_full;
+static uint64_t usb_at;
+uint32_t tud_cdc_write_available(void)
+{
+	const uint64_t gone = (fake_us - usb_at) * 8 / 10;
+	usb_at = fake_us;
+	usb_full = gone < usb_full ? usb_full - (uint32_t)gone : 0;
+	return 16384 - usb_full;
+}
+void stdio_flush(void) {}
+int stdio_put_string(const char *s, int len, bool newline, bool cr)
+{
+	(void)newline; (void)cr;
+	const uint32_t head[2] = { (uint32_t)fake_us, (uint32_t)len };
+	CHECK((uint32_t)len <= tud_cdc_write_available(), "a packet cut");
+	usb_full += (uint32_t)len;
+	if (usb) { fwrite(head, 4, 2, usb); fwrite(s, 1, (size_t)len, usb); }
+	return len;
+}
 void pad_picture_later(uint32_t ms) { (void)ms; }
 void pad_card_begin(void) {}
 void pad_card_line(char k, const char *f, ...) { (void)k; (void)f; }
@@ -157,6 +179,8 @@ static void passes(float seconds, struct scope_input in)
 		until(begin + (uint64_t)(rand() % 6000));               /* (the scene's turn comes early or late) */
 		update(false, in, (struct pad_state){0});
 		if (state != NONE) draw(NULL);
+		static struct scope_dl empty;
+		viewer_frame(&empty, VIEWER_TUNES);
 		until(begin + 20000);
 	}
 }
@@ -273,9 +297,43 @@ static void server_test(const char *spc)
 	passes(1, nothing);
 }
 
+static void viewer_test(const char *to)
+{
+	char name[300];
+	uint32_t skipped, lost;
+
+	passes(2, nothing);
+	enter(true);
+	press(fire);
+	for (int p = 0; state != PLAY && p < 300; p++) passes(0.02f, nothing);
+	passes(3, nothing);
+	CHECK(state == PLAY, "it never plays");
+	snprintf(name, sizeof name, "%s.usb", to);
+	usb = fopen(name, "wb");
+	rec_max = 12 * 32000;
+	rec = calloc(rec_max, 4);
+	rec_n = 0;
+	const uint32_t from = (uint32_t)fake_us;
+	CHECK(viewer_key(0x02), "not its key");
+	passes(12.2f, nothing);
+	viewer_stats(&skipped, &lost);
+	CHECK(!skipped && !lost, "the page: %u frames skipped, %u writes lost", skipped, lost);
+	viewer_key(0x03);
+	fclose(usb);
+	snprintf(name, sizeof name, "%s.raw", to);
+	usb = fopen(name, "wb");
+	fwrite(&from, 4, 1, usb);
+	fwrite(rec, 4, rec_n, usb);
+	fclose(usb);
+	usb = NULL;
+	free(rec);
+	rec = NULL;
+	leave();
+}
+
 int main(int argc, char **argv)
 {
-	if (argc != 2) return 2;
+	if (argc != 2 && argc != 3) return 2;
 	freopen("/dev/null", "w", stderr);
 	sid_bus_init();
 	until(fake_us + 1500000);
@@ -311,5 +369,9 @@ int main(int argc, char **argv)
 		}
 	}
 	printf("; 300 times in and out: ok\n");
+	if (argc == 3) {
+		if (state != NONE) leave();
+		viewer_test(argv[2]);
+	}
 	return 0;
 }

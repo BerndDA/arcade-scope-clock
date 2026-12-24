@@ -61,7 +61,7 @@ static uint16_t buttons(void)
 /* To the SID's bus, which sends each write at its time. The sound begins LEAD after its frame: the game may take
    that long to work it out, and the picture isn't there earlier, either */
 #define LEAD 20000
-#ifdef KART_SNES                /* sound_snes.c: nothing for the viewer's SID in it; the bus' mute doesn't know these writes */
+#ifdef KART_SNES                /* sound_snes.c; the viewer's page gets it from the bus' queue (usbview.c). The bus' mute doesn't know these writes */
 #define QUIET_US 700000         /* the SIDKick starts anew, sid_bus_init */
 static void to_sid(uint32_t us, uint8_t reg, uint8_t val) { sid_bus_queue(us, SID_BUS_CMD | reg, val); }
 static uint32_t chip_from;               /* when it was sent for */
@@ -141,7 +141,13 @@ static void console(void)
 	static const char KEYS[] = "BYsSudlrAXLR";
 	const int c = getchar_timeout_us(0);
 
-	if (c == PICO_ERROR_TIMEOUT || usbview_key(c)) return;
+	if (c == PICO_ERROR_TIMEOUT) return;
+	if (usbview_key(c)) {
+#ifdef KART_SNES
+		if (c == 0x02) sound_again();
+#endif
+		return;
+	}
 	usbview_idle(0);                /* no line inside a packet */
 	if (before) {
 		const char *k = c ? strchr(KEYS, c) : NULL;
@@ -192,6 +198,9 @@ static void play(void)
 		sound_frame(&con, next + LEAD, !run && track < 0 && sounds());
 		con_frame(&con, pad);
 		sound_end(&con);
+#ifdef KART_SNES
+		if (usbview_snes_again()) sound_again();
+#endif
 		frame++;
 		if (track >= 0 && frame >= 1240 && ram[0x36] != 2) { ram[0x124] = (uint8_t)track; ram[0x126] = kart_rom[TRACK_KINDS + track]; }
 		if (frame == THERE) track = -1;
@@ -221,7 +230,10 @@ static void play(void)
 		next += tick;
 		const int32_t wait = (int32_t)(next - time_us_32());
 		if (wait > 0) usbview_idle((uint32_t)wait);
-		else if (wait < -100000) next = time_us_32();
+		else {
+			usbview_idle(300);              /* its buffer full again: else the page gets nothing while a song loads */
+			if (wait < -100000) next = time_us_32();
+		}
 	}
 }
 

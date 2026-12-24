@@ -36,6 +36,7 @@ struct slink_tx {
 	uint32_t todo[64];              /* the RAM's lines to be sent, a bit each */
 	uint32_t held[64], before[2][64];       /* those that wait; those written in the last two frames */
 	uint8_t seq, again_reg;
+	uint8_t quick;                  /* frames with more lines repeated: slink_again */
 	uint8_t strike;                 /* voices to start when the RAM is told */
 	uint16_t line, again, at;       /* where it looks for the next; the one to repeat; bytes of it sent */
 	bool busy;
@@ -47,6 +48,9 @@ void slink_start(struct slink_tx *x, const uint8_t *aram, void (*out)(uint32_t u
 /* After it, in the middle of a game: the RAM's lines that aren't empty, and the registers, if there are any yet;
  * then the notes that are held (a bit each), from their beginning */
 void slink_all(struct slink_tx *x, uint32_t us, const uint8_t dsp[128], uint8_t held);
+/* Someone listens in from now on (the viewer's page): the whole RAM repeated in 3 s instead of 11, the registers in
+ * half a second as always; who has it all already notices nothing */
+void slink_again(struct slink_tx *x);
 /* A frame begins at us and lasts so long. dirty: the RAM's lines written since the last one, a bit each; taken */
 void slink_frame(struct slink_tx *x, uint32_t us, uint32_t lasts, uint32_t dirty[64]);
 /* The game writes a register */

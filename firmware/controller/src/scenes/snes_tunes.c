@@ -44,7 +44,12 @@ static struct { uint32_t n, sum, max, slips; } took;
 
 void snes_tunes_choose(int i) { if (i >= 0) cur = i; }     /* (remote.c looks whether it is there) */
 
-static void to_sid(uint32_t us, uint8_t reg, uint8_t val) { sid_bus_queue(us, SID_BUS_CMD | reg, val); }
+static uint32_t page;            /* the viewer's start this song has told all to */
+static void to_sid(uint32_t us, uint8_t reg, uint8_t val)
+{
+	sid_bus_queue(us, SID_BUS_CMD | reg, val);
+	viewer_snes(us, reg, val);
+}
 
 static uint8_t faded(int k) { return (uint8_t)(int8_t)(volume[k] * gain / 256); }
 static void told(uint32_t at, uint8_t adr, uint8_t val)
@@ -148,6 +153,10 @@ static void frame(void)
 {
 	base_us = (uint32_t)next_us;
 	base_t = t;
+	if (page != viewer_began()) {   /* the page came in the middle */
+		page = viewer_began();
+		slink_again(&tx);
+	}
 	slink_frame(&tx, base_us, STEP_US, spc_dirty);
 	if (state == PLAY) {
 		if (!t) stune_registers(&tune);
@@ -174,7 +183,7 @@ static void enter(bool attract)
 	memset(&took, 0, sizeof took);
 	sid_bus_get_stats(&before, true);       /* the numbers from here on */
 	sound_pause();
-	viewer_sid_reset();             /* (the page can't play this) */
+	viewer_sid_reset();
 	sid_bus_snes(true);
 	state = FETCH;
 	remote_start("spc", false, cur, file, sizeof file);
@@ -185,6 +194,7 @@ static void leave(void)
 {
 	state = NONE;
 	remote_stop();
+	viewer_sid_reset();             /* the page's chip silent, too */
 	sid_bus_snes(false);            /* drops what is queued; the SID in half a second */
 	sound_resume();
 }
@@ -218,6 +228,7 @@ static void update(bool paused, struct scope_input in, struct pad_state pad)
 		if (now - up_us < SETTLE_US) return;
 		next_us = now + LEAD_US;                /* behind what the last song still has in the queue */
 		if ((int32_t)(tx.last - (uint32_t)next_us) > 0 && tx.last - (uint32_t)next_us < 100000) next_us += tx.last - (uint32_t)next_us;
+		page = viewer_began();
 		slink_start(&tx, ram, to_sid, (uint32_t)next_us);
 		slink_all(&tx, (uint32_t)next_us, NULL, 0);
 		memset(spc_dirty, 0, 64 * sizeof spc_dirty[0]);

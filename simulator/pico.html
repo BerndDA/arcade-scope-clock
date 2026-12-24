@@ -54,7 +54,7 @@
   </main>
   <aside id="panel">
     <h1>Arcade Scope Clock <span class="sub">Pico viewer</span></h1>
-    <p class="hint">The controller without its circle generator and SID board: over USB it sends each frame's display list and its SID writes, and this page draws and plays them with the simulator's parts. Close <code>make monitor</code> first: only one program can have the port.</p>
+    <p class="hint">The controller without its circle generator and SID board: over USB it sends each frame's display list and its SID writes, and this page draws and plays them with the simulator's parts. SNES TUNES and Mario Kart's own sound play on the SIDKick's firmware, compiled for the page. Close <code>make monitor</code> first: only one program can have the port.</p>
     <p class="warn" id="noSerial" hidden>This browser has no Web Serial: use Chrome or Edge.</p>
     <div class="bar">
       <button id="connect">Connect to the Pico</button>
@@ -77,6 +77,7 @@
 </div>
 <script src="js/scope-wasm.js"></script>
 <script src="js/sid-worklet.js"></script>
+<script src="js/sidkick-wasm.js"></script>
 <script src="js/display.js"></script>
 <script src="js/beam.js"></script>
 <script src="js/render.js"></script>

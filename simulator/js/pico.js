@@ -51,6 +51,9 @@ function logFlush() {
 // ---------------------------------------------------------------------------
 const audio = { ctx: null, node: null };
 const sidCmd = m => audio.node && audio.node.port.postMessage(m);
+// What the Pico sends while nothing plays is not kept: when the sound starts, it says all again (0x02: the
+// SID's registers, the SNES' sound RAM)
+let hears = false;
 async function startAudio() {
   if (!audio.ctx) {
     const ctx = new AudioContext();
@@ -60,17 +63,23 @@ async function startAudio() {
       node = new AudioWorkletNode(ctx, 'sid-player', { numberOfInputs: 0, outputChannelCount: [2] });
     } catch (err) { node = mainThreadSid(ctx); }   // file:// pages may not load worklets
     node.connect(ctx.destination);
-    node.port.onmessage = e => { if (e.data.type === 'stream') audio.lat = e.data.lat; };
+    node.port.onmessage = e => fromWorklet(e.data);
     audio.ctx = ctx; audio.node = node;
     sidCmd({ cmd: 'volume', v: S.vol }); sidCmd({ cmd: 'model', model: +S.chip });
+    sidCmd({ cmd: 'sidkick', bytes: Uint8Array.from(atob(SIDKICK_WASM), c => c.charCodeAt(0)).buffer });
     ctx.onstatechange = syncSound;
   }
   if (audio.ctx.state !== 'running') await audio.ctx.resume();
   syncSound();
 }
+function fromWorklet(m) {
+  if (m.type === 'stream') audio.lat = m.lat;
+  else if (m.type === 'sidkick') { audio.kick = true; syncSound(); }
+  else if (m.type === 'error') { note(m.msg); if (m.msg.startsWith('SIDKick')) { audio.kick = true; syncSound(); } }   // the SID plays without it
+}
 function mainThreadSid(ctx) {
   let Proc;
-  class Shim { constructor() { this.port = { postMessage: m => { if (m.type === 'stream') audio.lat = m.lat; }, onmessage: null }; } }
+  class Shim { constructor() { this.port = { postMessage: m => fromWorklet(m), onmessage: null }; } }
   sidWorklet(ctx.sampleRate, Shim, (n, c) => { Proc = c; });
   const proc = new Proc(), sp = ctx.createScriptProcessor(1024, 0, 2);
   sp.onaudioprocess = e => {
@@ -81,7 +90,12 @@ function mainThreadSid(ctx) {
   return sp;
 }
 const soundOn = () => audio.ctx && audio.ctx.state === 'running';
-function syncSound() { soundBtn.classList.toggle('on', soundOn()); soundBtn.textContent = soundOn() ? 'Sound on' : 'Sound off'; }
+function syncSound() {
+  const now = !!(soundOn() && audio.kick);
+  if (now && !hears && !LIVE) { hears = true; if (port.p) send(new Uint8Array([0x02])); }
+  hears = now;
+  soundBtn.classList.toggle('on', soundOn()); soundBtn.textContent = soundOn() ? 'Sound on' : 'Sound off';
+}
 soundBtn.onclick = () => soundOn() ? audio.ctx.suspend() : startAudio();
 $('vol').value = S.vol;
 $('vol').oninput = e => { S.vol = +e.target.value; sidCmd({ cmd: 'volume', v: S.vol }); saveHash(); };
@@ -131,7 +145,7 @@ $('resetBeam').onclick = () => { for (const [k, v] of Object.entries(BEAM_DEFAUL
 // ---------------------------------------------------------------------------
 // The packets (viewer.h): 0xFE 'V' type, then escaped (0xFD n for 0xFD + n): len(u16) payload sum(u8)
 // ---------------------------------------------------------------------------
-const stat = { frames: 0, bytes: 0, sid: 0, bad: 0 };
+const stat = { frames: 0, bytes: 0, sid: 0, snes: 0, bad: 0 };
 let frame = null;   // the display list drawn: { items, orbits, frameS, t (Pico µs), tunes }
 
 // SID TUNES (the frame's flag): the picture waits as long as the sound, so the two match. A game or
@@ -197,7 +211,7 @@ function onFrame(v, len) {
   if (flags & 2) followScreen(flags & 4 ? (flags & 8 ? 'tube74' : 'tube') : 'scope');
   if (flags & 16) followChip(flags & 32 ? '8580' : '6581');
   frameIn({ items, orbits, frameS: Math.max(FRAME_S, orbits * ORBIT_S), t, tunes });
-  sidCmd({ cmd: 'streamClock', now: t });   // the sound's timing follows every frame
+  if (hears) sidCmd({ cmd: 'streamClock', now: t });   // the sound's timing follows every frame
   stat.frames++;
   return true;
 }
@@ -207,7 +221,18 @@ function onSid(v, len) {
   const w = new Array(n * 2);
   for (let i = 0; i < n; i++) { const o = 10 + i * 6; w[2 * i] = v.getUint32(o, true); w[2 * i + 1] = v.getUint8(o + 4) << 8 | v.getUint8(o + 5); }
   stat.sid += n;
-  sidCmd({ cmd: 'streamWrites', now, clock, w });
+  if (hears) sidCmd({ cmd: 'streamWrites', now, clock, w });
+  return true;
+}
+
+// Writes to the SNES' sound chip: 4 us steps from now. In the worklet's queue beside the SID's, bit 15 set
+function onSnes(v, len) {
+  const now = v.getUint32(0, true), n = v.getUint16(4, true);
+  if (6 + n * 4 > len) return false;
+  const w = new Array(n * 2);
+  for (let i = 0; i < n; i++) { const o = 6 + i * 4; w[2 * i] = (now + 4 * v.getInt16(o, true)) >>> 0; w[2 * i + 1] = 0x8000 | (v.getUint8(o + 2) & 31) << 8 | v.getUint8(o + 3); }
+  stat.snes += n;
+  if (hears) sidCmd({ cmd: 'streamWrites', now, w });
   return true;
 }
 
@@ -237,7 +262,7 @@ function onBytes(chunk) {
     flushText(i);
     if (b.length - i < 3) break;   // the header isn't all here yet
     const type = String.fromCharCode(b[i + 2]);
-    if (b[i + 1] !== 0x56 || !'FSR'.includes(type)) { stat.bad++; textFrom = ++i; continue; }
+    if (b[i + 1] !== 0x56 || !'FSNR'.includes(type)) { stat.bad++; textFrom = ++i; continue; }
     at = i + 3;
     const lo = next(), hi = lo === null || lo < 0 ? lo : next();
     if (lo === null || hi === null) break;
@@ -255,7 +280,7 @@ function onBytes(chunk) {
     if (s === null) break;
     if (s !== (sum & 255)) { stat.bad++; textFrom = ++i; continue; }
     const v = new DataView(p.buffer);
-    const ok = type === 'F' ? onFrame(v, len) : type === 'S' ? onSid(v, len)
+    const ok = type === 'F' ? onFrame(v, len) : type === 'S' ? onSid(v, len) : type === 'N' ? onSnes(v, len)
       : (sidCmd({ cmd: 'streamReset' }), true);
     if (!ok) stat.bad++;
     if (lineBad) { line = ''; lineBad = false; }   // a packet is never inside a log line: a dropped line ends here
@@ -409,12 +434,12 @@ function draw(now) {
     const s = (now - statT) / 1000;
     statsEl.textContent = port.p
       ? `${(stat.frames / s).toFixed(0)} frames/s · ${frame ? frame.items.length : 0} shapes, ${frame ? frame.orbits : 0} orbits · ` +
-        `${(stat.sid / s).toFixed(0)} SID writes/s · ${(stat.bytes / s / 1024).toFixed(0)} KB/s` +
-        (!soundLagMs() ? '' : frame && frame.tunes ? ` · picture held back ${Math.round(pic.delay)} ms to the sound (SID TUNES)`
+        `${(stat.sid / s).toFixed(0)} SID writes/s · ${stat.snes ? (stat.snes / s).toFixed(0) + ' to the SNES chip/s · ' : ''}${(stat.bytes / s / 1024).toFixed(0)} KB/s` +
+        (!soundLagMs() ? '' : frame && frame.tunes ? ` · picture held back ${Math.round(pic.delay)} ms to the sound`
           : ` · sound ${Math.round(soundLagMs())} ms after the picture`) +
         (stat.bad ? ` · ${stat.bad} bad packets` : '')
       : 'not connected';
-    stat.frames = stat.bytes = stat.sid = 0;
+    stat.frames = stat.bytes = stat.sid = stat.snes = 0;
     statT = now;
   }
   requestAnimationFrame(draw);

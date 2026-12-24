@@ -1,11 +1,13 @@
 /*
  * The Mac viewer (simulator/pico.html): without the circle generator or the
  * SID board, the Pico sends what it would put out over the USB serial port
- * (the display list, every SID write: SID TUNES and the clock's own sounds),
+ * (the display list, every SID write: SID TUNES and the clock's own sounds;
+ * SNES TUNES' writes to the SIDKick as the SNES' sound chip),
  * and the browser draws the picture and plays the sound with the
  * simulator's parts.
  *
- * Off at the start. The page turns it on with byte 0x02 and off with 0x03;
+ * Off at the start. The page turns it on with byte 0x02 (again: everything
+ * from the start, for a page whose sound was off) and off with 0x03;
  * it also stops when the port closes. Binary packets go between the log
  * lines, never inside one:
  *
@@ -22,7 +24,9 @@
  *                  the 6581: SID CHIP, with AUTO the tune's). A page that reads
  *                  no flags ignores the byte; firmware that sends none means 0
  *   'S' SID writes: t_us(u32) clock_hz(u32) n(u16) then n x (due_us u32, reg u8, val u8)
- *   'R' SID reset (a new tune, or the tune stopped; when turned on, followed
+ *   'N' writes to the SNES' sound chip (../../../common/snes/slink.h):
+ *       t_us(u32) n(u16) then n x (due i16: 4 us each after t_us, adr u8, val u8)
+ *   'R' SID reset, the SNES' chip too (a new tune, or the tune stopped; when turned on, followed
  *       by the 25 registers as they are)
  *
  * All little-endian; t_us and due_us are time_us_32().
@@ -38,7 +42,7 @@
 bool viewer_key(int c);
 bool viewer_on(void);
 
-/* A frame's flag: SID TUNES or the web radio on screen, no game or menu to answer. The page
+/* A frame's flag: SID TUNES, SNES TUNES or the web radio on screen, no game or menu to answer. The page
  * then shows the picture as late as it plays the sound, so the two match;
  * otherwise as soon as it comes, so a game doesn't lag behind the pad. */
 #define VIEWER_TUNES   0x01   /* the picture waits for the sound */
@@ -55,5 +59,8 @@ void viewer_frame(const struct scope_dl *dl, uint8_t flags);
 /* A SID write as it goes to the bus (tunes.c, sound.c), the SID's reset */
 void viewer_sid(uint32_t due_us, uint8_t reg, uint8_t val, uint32_t clock_hz);
 void viewer_sid_reset(void);
+/* A write to the SNES' sound chip (snes_tunes.c) */
+void viewer_snes(uint32_t due_us, uint8_t adr, uint8_t val);
+uint32_t viewer_began(void);   /* counts each start: the page knows nothing of the sound RAM yet */
 /* Since it was turned on: frames not sent because the page fell behind, SID writes lost */
 void viewer_stats(uint32_t *frames_skipped, uint32_t *sid_lost);

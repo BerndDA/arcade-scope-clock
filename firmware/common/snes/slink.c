@@ -7,6 +7,7 @@ enum { SELECT = 0x00, VALUE = 0x08, DATA = 0x10, WHERE = 0x18 };
 #define LINE 32
 #define COST (LINE + 2)
 #define AGAIN 3         /* lines repeated in a frame: the whole RAM in 11 s */
+#define QUICK 12        /* the same after slink_again: in 3 s */
 
 /* ---- The clock's end */
 static void put(struct slink_tx *x, uint32_t us, uint8_t what, uint32_t val)
@@ -91,10 +92,11 @@ void slink_frame(struct slink_tx *x, uint32_t us, uint32_t lasts, uint32_t dirty
 		dirty[k] = 0;
 	}
 	x->todo[0] &= ~0xFFFFu;         /* the program's variables and its stack: no sound */
-	for (int k = 0; k < AGAIN; k++) {
+	for (int k = x->quick ? QUICK : AGAIN; k > 0; k--) {
 		do x->again = (x->again + 1) & 2047; while (x->again < 16 || echo(x, x->again));
 		x->todo[x->again >> 5] |= 1u << (x->again & 31);
 	}
+	if (x->quick) x->quick--;
 	for (int k = 0; k < 64; k++) lines += (uint32_t)__builtin_popcount(x->todo[k]);
 	uint32_t n = lines * COST + (x->busy ? (uint32_t)COST - x->at : 0u);
 	uint32_t most = lasts * 3 / 4 / SLINK_WRITE_US;         /* room for the registers; the rest in the next frame */
@@ -123,6 +125,8 @@ void slink_start(struct slink_tx *x, const uint8_t *aram, void (*out)(uint32_t u
 	slink_command(x, us, SLINK_RESET);
 	slink_command(x, us, SLINK_RESET);      /* the first may only tell it where the count is */
 }
+
+void slink_again(struct slink_tx *x) { x->quick = 2048 / QUICK + 1; }
 
 void slink_all(struct slink_tx *x, uint32_t us, const uint8_t dsp[128], uint8_t held)
 {

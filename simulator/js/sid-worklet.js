@@ -207,6 +207,33 @@ class Driver {
   get voices() { return this.ex ? this.ex.drv_voices() : 0; }
 }
 
+// ---------------------------------------------------------------- the SIDKick as the SNES' sound chip
+// pico.html: its firmware's own code (js/sidkick-wasm.js, built in simulator/wasm). It hears the writes
+// at their time and makes 32,000 samples a second, 32 at once, 4 ms behind, as on the chip.
+class SidKick {
+  constructor(fs, ex) { this.step = 32000 / fs; this.ex = ex; if (ex._initialize) ex._initialize(); this.start(); }
+  start() {
+    this.ex.start();
+    this.made = 0; this.at = 0;                  // samples taken from it; the output's time in them
+    this.l = new Float32Array(4); this.r = new Float32Array(4); this.block = null; this.i = 32;
+    this.outL = this.outR = 0;
+  }
+  heard(adr, val) { this.ex.heard(Math.floor(this.at), adr, val); }
+  sample() {   // cubic between its samples: the page's rate is another
+    this.at += this.step;
+    while (this.made < this.at) {
+      if (this.i === 32) { this.block = new Int16Array(this.ex.memory.buffer, this.ex.run(), 64); this.i = 0; }
+      const l = this.l, r = this.r;
+      l[0] = l[1]; l[1] = l[2]; l[2] = l[3]; l[3] = this.block[2 * this.i] / 32768;
+      r[0] = r[1]; r[1] = r[2]; r[2] = r[3]; r[3] = this.block[2 * this.i + 1] / 32768;
+      this.i++; this.made++;
+    }
+    const f = this.at - this.made + 1;
+    const cubic = a => a[1] + .5 * f * (a[2] - a[0] + f * (2 * a[0] - 5 * a[1] + 4 * a[2] - a[3] + f * (3 * (a[1] - a[2]) + a[3] - a[0])));
+    this.outL = cubic(this.l); this.outR = cubic(this.r);
+  }
+}
+
 // ---------------------------------------------------------------- the processor
 class SidPlayer extends AudioWorkletProcessor {
   constructor() {
@@ -235,6 +262,10 @@ class SidPlayer extends AudioWorkletProcessor {
         case 'wasm':   // the C64 emulator's WebAssembly, from js/c64-wasm.js
           if (m.sync) { this.c64.initSync(m.bytes); this.cmdWaiting(); }
           else this.c64.init(m.bytes).then(() => this.cmdWaiting(), err => this.port.postMessage({ type: 'error', msg: 'C64 emulator: ' + err.message }));
+          break;
+        case 'sidkick':   // the SNES' sound chip, from js/sidkick-wasm.js (pico.html)
+          WebAssembly.instantiate(m.bytes, {}).then(r => { this.kick = new SidKick(sampleRate, r.instance.exports); this.port.postMessage({ type: 'sidkick' }); },
+            err => this.port.postMessage({ type: 'error', msg: 'SIDKick: ' + err.message }));
           break;
         case 'load': this.tune = parsePSID(m.data); this.sid.model = this.tune.model; this.startSong(this.tune.start); break;
         case 'song': if (this.tune) this.startSong(Math.max(1, Math.min(this.tune.songs, m.n))); break;
@@ -271,6 +302,7 @@ class SidPlayer extends AudioWorkletProcessor {
   toStream(clock) {
     if (this.mode !== 'stream') { this.mode = 'stream'; this.info(); }
     this.sid.reset(); this.driver.clear(); this.sq = []; this.sqHead = 0;
+    if (this.kick) this.kick.start();
     if (clock) this.sid.cps = clock / sampleRate;
   }
   // Every packet's send time: x = arrival (audio time) − send time (Pico time, unwrapped)
@@ -301,7 +333,7 @@ class SidPlayer extends AudioWorkletProcessor {
     if (this.sqHead >= q.length) return;
     if (this.off === undefined) return;
     const now = (this.samples * 1e6 / sampleRate + this.off) >>> 0;
-    while (this.sqHead < q.length && ((q[this.sqHead] - now) | 0) <= 0) { const rv = q[this.sqHead + 1]; this.sid.write(rv >> 8, rv & 255); this.sqHead += 2; }
+    while (this.sqHead < q.length && ((q[this.sqHead] - now) | 0) <= 0) { const rv = q[this.sqHead + 1]; if (rv & 0x8000) { if (this.kick) this.kick.heard(rv >> 8 & 31, rv & 255); } else this.sid.write(rv >> 8, rv & 255); this.sqHead += 2; }
     if (this.sqHead > 4000) { q.splice(0, this.sqHead); this.sqHead = 0; }
   }
   startSong(n) {
@@ -327,7 +359,7 @@ class SidPlayer extends AudioWorkletProcessor {
     if (Math.abs(hz - this.tickHz) > .01) { this.tickHz = hz; this.info(); }
   }
   process(_, outputs) {
-    const out = outputs[0], L = out[0], n = L.length, c = this.c64;
+    const out = outputs[0], L = out[0], n = L.length, c = this.c64, R = out[1], kick = this.mode === 'stream' ? this.kick : null;
     for (let i = 0; i < n; i++) {
       this.samples++;
       if (this.mode === 'stream') this.streamFlush();
@@ -340,10 +372,12 @@ class SidPlayer extends AudioWorkletProcessor {
           this.driver.tick(); this.lendVoices();   // finished effects give their voices back
         }
       } else if (this.mode === 'driver' && --this.tickLeft <= 0) { this.driver.tick(); this.tickLeft += sampleRate / this.tickHz; }
-      L[i] = this.mode === 'idle' ? 0 : this.sid.sample() * this.vol;
+      const s = this.mode === 'idle' ? 0 : this.sid.sample() * this.vol;
+      L[i] = s; if (R) R[i] = s;
+      if (kick) { kick.sample(); L[i] += kick.outL * this.vol; if (R) R[i] += kick.outR * this.vol; }
       this.trace[this.traceAt] = this.sid.reg[0x18] & 15; this.traceAt = (this.traceAt + 1) & 511;
     }
-    for (let k = 1; k < out.length; k++) out[k].set(L);
+    for (let k = 2; k < out.length; k++) out[k].set(L);
     if ((this.vizLeft -= n) <= 0) {
       this.vizLeft += sampleRate / 60;
       // Only what the Pico itself knows: the registers it wrote, plus an envelope model.
@@ -363,6 +397,6 @@ class SidPlayer extends AudioWorkletProcessor {
   }
 }
 registerProcessor('sid-player', SidPlayer);
-return { SID, C64, parsePSID, SidPlayer };   // for tools/sid-check.js
+return { SID, C64, parsePSID, SidPlayer };   // for tools/sid-check.js, snes-check.js
 }
 if (typeof registerProcessor === 'function') sidWorklet(sampleRate, AudioWorkletProcessor, registerProcessor);

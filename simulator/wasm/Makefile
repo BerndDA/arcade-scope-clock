@@ -9,7 +9,7 @@ BUBBLE = ../../firmware/common/bubble
 VICE = ../../vice/vice/src
 EMCC = emcc -O2 --no-entry -sSTANDALONE_WASM -sALLOW_MEMORY_GROWTH=0 -sFILESYSTEM=0
 
-all: ../js/c64-wasm.js ../js/scope-wasm.js ../js/giana-wasm.js ../js/bubble-wasm.js ../js/kart-wasm.js
+all: ../js/c64-wasm.js ../js/scope-wasm.js ../js/giana-wasm.js ../js/bubble-wasm.js ../js/kart-wasm.js ../js/sidkick-wasm.js
 
 ../js/c64-wasm.js: c64-glue.c $(C64)/c64.c $(C64)/c64.h $(C64)/cpu6502.c $(C64)/cpu6502.h $(SOUND)/sid_driver.c $(SOUND)/sid_driver.h $(SOUND)/trailer_cues.h pack.cjs
 	$(EMCC) -DC64_RAW_SID -DC64_SID_IN -I$(C64) -I$(SOUND) c64-glue.c $(C64)/c64.c $(SOUND)/sid_driver.c -o c64.wasm \
@@ -51,7 +51,15 @@ KART_SRC = kart-glue.c $(KART)/picture.c $(KART)/scene.c $(KART)/sound.c $(SNES)
 	node pack.cjs kart.wasm $@ KART_WASM "Super Mario Kart without the game: our SNES, the strokes, the SID's writes (firmware/kart, GPL-3.0: with bsnes' DSP-1)"
 	rm -f kart.wasm dsp1.o
 
+# The SIDKick as the SNES' sound chip, for pico.html: its own firmware's code
+SIDKICK = ../../firmware/sidkick/src
+SIDKICK_SRC = sidkick-glue.c $(SIDKICK)/player.c $(SNES)/slink.c $(SNES)/schip.c
+../js/sidkick-wasm.js: $(SIDKICK_SRC) $(SIDKICK)/player.h $(SIDKICK)/bus.h $(SNES)/slink.h $(SNES)/schip.h pack.cjs
+	$(EMCC) -I$(SIDKICK) -I$(SNES) $(SIDKICK_SRC) -o sidkick.wasm -sINITIAL_MEMORY=262144 -sSTACK_SIZE=16384
+	node pack.cjs sidkick.wasm $@ SIDKICK_WASM "the SIDKick pico's firmware as the SNES' sound chip, without its bus and DAC (firmware/sidkick, firmware/common/snes)"
+	rm -f sidkick.wasm
+
 clean:
-	rm -f *.wasm *.o ../js/c64-wasm.js ../js/scope-wasm.js ../js/giana-wasm.js ../js/bubble-wasm.js ../js/kart-wasm.js
+	rm -f *.wasm *.o ../js/c64-wasm.js ../js/scope-wasm.js ../js/giana-wasm.js ../js/bubble-wasm.js ../js/kart-wasm.js ../js/sidkick-wasm.js
 
 .PHONY: all clean

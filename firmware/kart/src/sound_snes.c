@@ -62,4 +62,5 @@ void sound_frame(struct console *c, uint32_t us, bool play)
 	on = play;
 	if (on) slink_frame(&link, us, FRAME_US, spc_dirty);
 }
+void sound_again(void) { if (on) slink_again(&link); }
 void sound_end(struct console *c) { (void)c; if (on) slink_until(&link, begins + FRAME_US - 1); }

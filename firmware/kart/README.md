@@ -5,7 +5,7 @@ Super Mario Kart played on the clock's own Pico 2 W: both of the SNES' processor
 ```
 make flash     # the game beside the clock (../boot first, once), and start it; the clock stays. SOUND=SNES: below, kept in the build folder
 make check     # on the Mac: every scene and all twenty tracks drawn from our console, stills in build/kart/stills (WIDE=1: for a scope); its sound's notes beside LakeSnes'
-make viewer    # the picture and the SID live on the Mac, over USB, in Chrome: the clock's viewer page
+make viewer    # the picture and the sound live on the Mac, over USB, in Chrome: the clock's viewer page
 ```
 
 Needs `make get` and the ROM as in [simulator/tools/mario-kart](../../simulator/tools/mario-kart/README.md), and the Pico SDK ([../controller/env.sh](../controller/env.sh)). The game is the owner's (`build/snes`) and never in the repo; neither are the traced tracks or the built firmware, which has the game in it. The game uses the clock's settings (calibration, tube or scope, the SID's chip, AUTO: an 8580, the speaker) and changes none.
@@ -28,13 +28,13 @@ Needs `make get` and the ROM as in [simulator/tools/mario-kart](../../simulator/
 | [src/rom.S](src/rom.S), [src/tracks.S](src/tracks.S) | The game and the tracks, always at the same place in the flash, so a changed program is flashed in seconds |
 | [tools/tracks.c](tools/tracks.c) | The twenty tracks traced on the Mac beforehand |
 | [tools/stills.js](tools/stills.js), [tools/alltracks.js](tools/alltracks.js), [test/scene.c](test/scene.c) | The scenes on the Mac |
-| [src/sound_snes.c](src/sound_snes.c) | Instead of it with `SOUND=SNES`: the SNES' own sound, by a SIDKick with the firmware of [../sidkick](../sidkick): the sound chip's registers and the sound RAM over the SID's bus. The viewer page has no sound then. About 10,000 writes a second, at most 0.33 ms late in a race; game and picture together at most 15.5 ms of a frame's 16.6 |
+| [src/sound_snes.c](src/sound_snes.c) | Instead of it with `SOUND=SNES`: the SNES' own sound, by a SIDKick with the firmware of [../sidkick](../sidkick): the sound chip's registers and the sound RAM over the SID's bus. The viewer page plays it with the SIDKick's firmware, compiled for it ([how](../controller/README.md#on-the-mac-the-viewer)); while a new song's samples load it gets no pictures. About 10,000 writes a second, at most 0.33 ms late in a race; game and picture together at most 15.5 ms of a frame's 16.6 |
 | [tools/sound.js](tools/sound.js), [test/sound.c](test/sound.c) | The sound on the Mac beside LakeSnes'; `WAV=1 node tools/sound.js`: to be heard, in `build/kart/sound` |
 | [src/saves.c](src/saves.c) | The best times, from the clock and back to it ([../common/boot/carry.h](../common/boot/carry.h)); tested with the clock's side by [../controller/test/times_test.c](../controller/test/times_test.c) |
 | [src/profile.c](src/profile.c), [tools/profile.py](tools/profile.py) | Where a picture's time goes: `make flash PROFILE=1` |
 | [src/measure.c](src/measure.c), [tools/measure.py](tools/measure.py) | The processors alone, the first measurement: `make flash-measure`, `make measure` |
 
-The beam, the pad, the SID's bus and the settings are the clock's own files, from [../controller/src](../controller/src), the picture over USB is Doom's ([usbview.c](../doom/src/usbview.c)), here with the SID's writes besides, for the page's SID.
+The beam, the pad, the SID's bus and the settings are the clock's own files, from [../controller/src](../controller/src), the picture over USB is Doom's ([usbview.c](../doom/src/usbview.c)), here with the SID's writes besides, for the page's SID, or those to the SNES' sound chip, read from the bus' own queue (there is no RAM for a copy).
 
 The console, by `PRODUCT="Arcade Scope Kart" python3 ../doom/tools/say.py SECONDS TEXT ...`: `s` statistics, `tA` to `tT` straight to a track's race (about 9 s), `n` switched off and on, `kB` a button (B Y s select S start u d l r A X L R), `T` and `W` the picture for the tube or a scope until the next start, `p` the picture as text (`| node ../doom/tools/shot.js out.png`), `m` the tests' run (3,000 frames, not waiting, with checksums). After a crash it starts again by itself, and `s` says where it was. The tracks, as the game numbers them:
 

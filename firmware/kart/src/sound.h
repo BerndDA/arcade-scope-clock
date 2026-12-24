@@ -14,3 +14,5 @@ void sound_start(struct console *c, sound_out out);   /* after each con_reset */
 void sound_frame(struct console *c, uint32_t us, bool play);
 /* After it: the ticks up to its end */
 void sound_end(struct console *c);
+/* SOUND=SNES: the viewer's page listens in from now on, and needs all of the sound RAM */
+void sound_again(void);

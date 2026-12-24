@@ -377,6 +377,14 @@ bool __not_in_flash_func(sid_bus_queue)(uint32_t due_us, uint8_t reg, uint8_t va
 	return ok;
 }
 
+uint32_t sid_bus_queued(void) { return q_tail; }
+void sid_bus_look(uint32_t n, uint32_t *due_us, uint8_t *reg, uint8_t *val)
+{
+	*due_us = q[n % QSIZE].due;
+	*reg = q[n % QSIZE].reg;
+	*val = q[n % QSIZE].val;
+}
+
 void sid_bus_flush(void)
 {
 	uint32_t irq = lock();

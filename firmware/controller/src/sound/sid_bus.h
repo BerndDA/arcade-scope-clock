@@ -20,6 +20,10 @@ void sid_bus_init(void);
 /* Queue a write for time due_us (time_us_32()); false if the queue is full.
  * Due times must not go backwards. One caller: the main loop. */
 bool sid_bus_queue(uint32_t due_us, uint8_t reg, uint8_t val);
+/* The writes ever queued, counting on, and one of the last 2048 (QSIZE) of them, sent or not: for the viewer in
+ * Mario Kart, which has no RAM for a copy */
+uint32_t sid_bus_queued(void);
+void sid_bus_look(uint32_t n, uint32_t *due_us, uint8_t *reg, uint8_t *val);
 /* Drop what is queued, reset the SID (silence). The SIDKick: also out of
  * its DAC mode, by a restart: for half a second what is queued only sets the
  * registers it starts with. */

@@ -2,7 +2,8 @@
  * The picture over USB, in the format of the clock's viewer (../controller/src/system/viewer.h, a frame "F"). That one
  * keeps a whole packet twice, 33 KB; here there are 3 KB left. So a frame goes out in small pieces straight from the
  * display list, while Doom waits for its next tic: the beam's three lists give each one at least a frame's time.
- * With USBVIEW_SID the SID's writes go out between the frames ("R", "S"). GPL-2.0-or-later, as Doom.
+ * With USBVIEW_SID the SID's writes go out between the frames ("R", "S"), with USBVIEW_SNES those to the SNES' sound
+ * chip ("R", "N"). GPL-2.0-or-later, as Doom.
  */
 #include "usbview.h"
 
@@ -22,7 +23,7 @@ static const struct scope_dl *next, *now;       /* waiting, being sent */
 static uint32_t at, size;                       /* in the packet's payload */
 static uint8_t sum, head[10];
 static uint32_t sent, skipped, cut;
-static char kind;                               /* of the packet being sent: 'F' (now), 'S', 'R'; 0: none */
+static char kind;                               /* of the packet being sent: 'F' (now), 'S', 'N', 'R'; 0: none */
 
 #ifdef USBVIEW_SID
 static struct { uint32_t due; uint8_t reg, val; } sid[USBVIEW_SID];
@@ -49,6 +50,25 @@ static void sid_begin(void)
     reset = true;
     for (uint8_t r = 0; r < 25; r++) usbview_sid(time_us_32(), r, shadow[r]);
 }
+#elif defined USBVIEW_SNES
+#include "sid_bus.h"
+#define KEEP 1300                               /* of the queue's 2048: a frame's 740 may come while they go out */
+#define PACKET 400
+#define LOADS 600                               /* writes in a frame: a new song's samples. No picture then */
+static uint32_t sid_got, sid_n, lost, began;    /* in the bus' queue; in the packet; began: its time */
+static uint32_t frame_at, in_frame;             /* the queue at the last picture; writes since the one before */
+static uint8_t chip;
+static bool reset, holes;
+
+void usbview_sid_chip(bool is8580) { chip = is8580 ? 0x30 : 0x10; }
+uint32_t usbview_sid_lost(void) { const uint32_t n = lost; lost = 0; return n; }
+static void sid_begin(void) { sid_got = sid_bus_queued(); reset = true; holes = false; }
+bool usbview_snes_again(void)
+{
+    if (!on || !holes || in_frame > LOADS / 2) return false;    /* (what is repeated comes to 580 a frame: not again meanwhile) */
+    holes = false;
+    return true;
+}
 #else
 #define chip 0
 #endif
@@ -59,7 +79,7 @@ bool usbview_key(int c)
     usbview_idle(0);
     on = c == 0x02;
     next = NULL;
-#ifdef USBVIEW_SID
+#if defined USBVIEW_SID || defined USBVIEW_SNES
     if (on) sid_begin();
 #endif
     printf("viewer %s\n", on ? "on: packets follow" : "off");
@@ -69,6 +89,10 @@ bool usbview_key(int c)
 void usbview_frame(const struct scope_dl *dl, bool scope)
 {
     wide = scope;
+#ifdef USBVIEW_SNES
+    in_frame = sid_bus_queued() - frame_at;
+    frame_at += in_frame;
+#endif
     if (!on) return;
     if (next) skipped++;
     next = dl;
@@ -89,6 +113,20 @@ static uint8_t byte(uint32_t i)
         if (i < 10) return head[i];
         const uint32_t k = (sid_got + (i - 10) / 6) % USBVIEW_SID, b = (i - 10) % 6;
         return b < 4 ? (uint8_t)(sid[k].due >> 8 * b) : b == 4 ? sid[k].reg : sid[k].val;
+    }
+#elif defined USBVIEW_SNES
+    if (kind == 'N') {
+        if (i < 6) return head[i];
+        uint32_t due;
+        uint8_t reg, val;
+        sid_bus_look(sid_got + (i - 6) / 4, &due, &reg, &val);
+        const int32_t after = (int32_t)(due - began) / 4;       /* (never 131 ms away) */
+        switch ((i - 6) % 4) {
+        case 0: return (uint8_t)after;
+        case 1: return (uint8_t)(after >> 8);
+        case 2: return reg & 0x1F;
+        default: return val;
+        }
     }
 #endif
     if (i < 8) return head[i];
@@ -125,6 +163,27 @@ static bool some(void)
             head[8] = (uint8_t)sid_n; head[9] = (uint8_t)(sid_n >> 8);
             size = 10 + 6 * sid_n;
         } else
+#elif defined USBVIEW_SNES
+        sid_n = sid_bus_queued() - sid_got;
+        if (sid_n > KEEP) {
+            uint32_t n = sid_n - KEEP;
+            if (!(n & 7)) n++;                  /* the count in their addresses shall show it (slink.h) */
+            lost += n;
+            sid_got += n;
+            holes = true;
+        }
+        if (sid_n > PACKET) sid_n = PACKET;
+        if (reset) {
+            reset = false;
+            kind = 'R';
+            size = 0;
+        } else if (sid_n) {
+            kind = 'N';
+            began = t;
+            head[4] = (uint8_t)sid_n; head[5] = (uint8_t)(sid_n >> 8);
+            size = 6 + 4 * sid_n;
+        } else if (in_frame > LOADS) return false;
+        else
 #endif
         if (next) {
             const uint32_t orbits = (uint32_t)scope_dl_orbits(next), k = (uint32_t)next->n;
@@ -151,8 +210,8 @@ static bool some(void)
     if (at == size && (uint32_t)n + 2 <= room) {
         n += esc(p + n, sum);
         if (kind == 'F') sent++;
-#ifdef USBVIEW_SID
-        if (kind == 'S') sid_got += sid_n;
+#if defined USBVIEW_SID || defined USBVIEW_SNES
+        if (kind == 'S' || kind == 'N') sid_got += sid_n;
 #endif
         now = NULL;
         kind = 0;

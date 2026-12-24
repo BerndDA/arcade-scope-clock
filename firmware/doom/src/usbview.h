@@ -18,3 +18,8 @@ void usbview_sid(uint32_t due_us, uint8_t reg, uint8_t val);
 void usbview_sid_chip(bool is8580);
 uint32_t usbview_sid_lost(void);                /* since the last call */
 #endif
+#ifdef USBVIEW_SNES                             /* instead: the SNES' sound chip's writes, read from the SID bus' queue */
+void usbview_sid_chip(bool is8580);
+uint32_t usbview_sid_lost(void);
+bool usbview_snes_again(void);                  /* once, after writes were lost and no song loads any more: the page needs the sound RAM again */
+#endif

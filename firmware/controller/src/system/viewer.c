@@ -33,20 +33,24 @@ static uint8_t pay[PAY_MAX];                /* a packet's payload */
 static uint8_t out[512];                    /* the escaped packet on its way out, a piece at a time */
 static uint32_t nout;
 
+#define SNES 0x80            /* in reg: a write to the SNES' sound chip */
+
 static struct { uint32_t due; uint8_t reg, val; } sid[SID_MAX];
 static int nsid;
 static uint32_t sid_clock = 985248;
 static bool sid_reset;
 static uint8_t shadow[25];   /* the SID's registers as last written: the page's SID starts from them */
 static uint32_t shadow_clock = 985248;
-static uint32_t skipped, sid_dropped;
+static uint32_t skipped, sid_dropped, began;
 
 bool viewer_on(void) { return on; }
+uint32_t viewer_began(void) { return began; }
 
 static void set(bool v)
 {
-	if (v == on) return;
+	if (!v && !on) return;
 	on = v;
+	if (v) began++;
 	nsid = 0;
 	skipped = sid_dropped = 0;
 	sid_reset = v;   /* the page's SID: reset, then the registers as they are (a theme may be playing) */
@@ -124,6 +128,46 @@ static bool send(char type, uint32_t len)
 	return true;
 }
 
+/* The writes collected, each kind in packets of its own, in their order; what doesn't fit waits for the next frame */
+static void send_writes(uint32_t t0)
+{
+	int from = 0;
+
+	while (from < nsid) {
+		const bool snes = sid[from].reg & SNES;
+		int to = from;
+		uint8_t *p = pay;
+
+		while (to < nsid && !(sid[to].reg & SNES) == !snes) to++;
+		put32(p, t0);
+		p += 4;
+		if (!snes) {
+			put32(p, sid_clock);
+			p += 4;
+		}
+		put16(p, (uint32_t)(to - from));
+		p += 2;
+		for (int i = from; i < to; i++) {
+			if (snes) {
+				int32_t after = (int32_t)(sid[i].due - t0) / 4;
+				if (after > 32767) after = 32767;
+				if (after < -32768) after = -32768;
+				put16(p, (uint32_t)after);
+				p += 2;
+			} else {
+				put32(p, sid[i].due);
+				p += 4;
+			}
+			*p++ = sid[i].reg & (uint8_t)~SNES;
+			*p++ = sid[i].val;
+		}
+		if (!send(snes ? 'N' : 'S', (uint32_t)(p - pay))) break;
+		from = to;
+	}
+	if (from) memmove(sid, sid + from, (size_t)(nsid - from) * sizeof sid[0]);
+	nsid -= from;
+}
+
 void viewer_frame(const struct scope_dl *dl, uint8_t flags)
 {
 	if (!on) return;
@@ -138,19 +182,7 @@ void viewer_frame(const struct scope_dl *dl, uint8_t flags)
 		if (!send('R', 0)) { skipped++; return; }
 		sid_reset = false;
 	}
-	if (nsid) {
-		uint8_t *p = pay;
-		put32(p, t0);
-		put32(p + 4, sid_clock);
-		put16(p + 8, (uint32_t)nsid);
-		p += 10;
-		for (int i = 0; i < nsid; i++, p += 6) {
-			put32(p, sid[i].due);
-			p[4] = sid[i].reg;
-			p[5] = sid[i].val;
-		}
-		if (send('S', (uint32_t)(p - pay))) nsid = 0;   /* or they wait for the next frame */
-	}
+	send_writes(t0);
 	if (!dl) return;
 	int n = dl->n < VIEW_MAX ? dl->n : VIEW_MAX;
 	put32(pay, t0);
@@ -167,12 +199,8 @@ void viewer_frame(const struct scope_dl *dl, uint8_t flags)
 	}
 }
 
-void viewer_sid(uint32_t due_us, uint8_t reg, uint8_t val, uint32_t clock_hz)
+static void collect(uint32_t due_us, uint8_t reg, uint8_t val)
 {
-	if (reg < 25) shadow[reg] = val;
-	shadow_clock = clock_hz;
-	if (!on) return;
-	sid_clock = clock_hz;
 	if (nsid < SID_MAX) {
 		sid[nsid].due = due_us;
 		sid[nsid].reg = reg;
@@ -180,6 +208,20 @@ void viewer_sid(uint32_t due_us, uint8_t reg, uint8_t val, uint32_t clock_hz)
 	} else {
 		sid_dropped++;
 	}
+}
+
+void viewer_sid(uint32_t due_us, uint8_t reg, uint8_t val, uint32_t clock_hz)
+{
+	if (reg < 25) shadow[reg] = val;
+	shadow_clock = clock_hz;
+	if (!on) return;
+	sid_clock = clock_hz;
+	collect(due_us, reg & 0x1F, val);
+}
+
+void viewer_snes(uint32_t due_us, uint8_t adr, uint8_t val)
+{
+	if (on) collect(due_us, SNES | adr, val);
 }
 
 void viewer_sid_reset(void)
