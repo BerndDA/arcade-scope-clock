@@ -1,7 +1,7 @@
 /*
  * MOD TUNES' scene, see scope.h, after the Amiga's trackers: a small oscilloscope for each channel, below them the
  * pattern, which moves up a row at a time through the two lines in the middle. A row's cell is its note, on the row that
- * plays also the sample's number. Nothing is kept from picture to picture.
+ * plays also the sample's number; with more than 8 channels a stroke, as high as the note. Nothing is kept from picture to picture.
  */
 #include <math.h>
 #include <stdio.h>
@@ -36,6 +36,10 @@ static void cell(struct scope_dl *dl, const struct scope_mod_cell *c, float x, f
 	static const char names[12][3] = { "C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-" };
 	char txt[16];
 
+	if (c->note == SCOPE_MOD_OFF) {                 /* the trackers' two strokes */
+		for (int i = -1; i <= 1; i += 2) scope_line(dl, x - 0.6f * h, y + 0.2f * h * (float)i, x + 0.6f * h, y + 0.2f * h * (float)i);
+		return;
+	}
 	if (c->note < 12 || c->note > 131) {
 		scope_line(dl, x - 0.4f * h, y, x + 0.4f * h, y);
 		return;
@@ -46,32 +50,49 @@ static void cell(struct scope_dl *dl, const struct scope_mod_cell *c, float x, f
 	scope_text(dl, txt, x, y, h);
 }
 
-static void song(struct scope_dl *dl, const struct scope_mod *s)
+/* n channels' oscilloscopes, in rows of 8 */
+static void waves(struct scope_dl *dl, const struct scope_mod *s, int n)
 {
-	const int n = s->channels < 1 ? 1 : s->channels > 8 ? 8 : s->channels;
-	const float wide = 2.0f * WIDE / (float)(n < 4 ? 4 : n), left = -wide * (float)(n - 1) / 2.0f;
-	const int step = n > 4 ? 2 : 1;                 /* narrow ones with fewer strokes */
+	const int lines = (n + 7) / 8, each = (n + lines - 1) / lines;
+	const float wide = 2.0f * WIDE / (float)(each < 4 ? 4 : each), high = lines > 1 ? 0.42f / (float)lines : 0.30f;
+	const int step = lines > 1 ? 3 : each > 4 ? 2 : 1;      /* narrow ones with fewer strokes */
 
 	for (int c = 0; c < n; c++) {
-		const float x0 = left + wide * ((float)c - 0.44f), w = wide * 0.88f / (float)(SCOPE_MOD_WAVE - 1);
-		const float *const v = s->wave[c];
+		const int line = c / each, here = line < lines - 1 ? each : n - each * line;
+		const float x0 = wide * ((float)(c - each * line) - (float)(here - 1) / 2.0f - 0.44f), w = wide * 0.88f / (float)(SCOPE_MOD_WAVE - 1);
+		const float y = WAVES + high * ((float)(lines - 1) / 2.0f - (float)line), up = high / 2.0f / 127.0f;
+		const int8_t *const v = s->wave[c];
 		bool still = true;
-		for (int i = 1; i < SCOPE_MOD_WAVE && still; i++) still = fabsf(v[i]) < 0.01f;
+		for (int i = 1; i < SCOPE_MOD_WAVE && still; i++) still = v[i] < 2 && v[i] > -2;
 		if (still) {
-			scope_line(dl, x0, WAVES, x0 + wide * 0.88f, WAVES);
+			scope_line(dl, x0, y, x0 + wide * 0.88f, y);
 			continue;
 		}
 		for (int i = step; i < SCOPE_MOD_WAVE; i += step)
-			scope_line(dl, x0 + w * (float)(i - step), WAVES + 0.15f * clampf(v[i - step], -1.0f, 1.0f), x0 + w * (float)i, WAVES + 0.15f * clampf(v[i], -1.0f, 1.0f));
+			scope_line(dl, x0 + w * (float)(i - step), y + up * (float)v[i - step], x0 + w * (float)i, y + up * (float)v[i]);
 	}
+}
+
+static void song(struct scope_dl *dl, const struct scope_mod *s)
+{
+	const int n = s->channels < 1 ? 1 : s->channels > SCOPE_MOD_CHANNELS ? SCOPE_MOD_CHANNELS : s->channels;
+	const float wide = 2.0f * WIDE / (float)(n < 4 ? 4 : n), left = -wide * (float)(n - 1) / 2.0f;
 	const float h = n > 6 ? 0.036f : n > 4 ? 0.045f : 0.055f;
+
+	waves(dl, s, n);
 	for (int r = 0; r < SCOPE_MOD_ROWS; r++) {
 		const int off = r - SCOPE_MOD_ROWS / 2;
-		if (s->row + off < 0 || s->row + off > 63) continue;     /* the pattern begins and ends */
+		if (s->row + off < 0 || s->row + off >= s->rows) continue;       /* the pattern begins and ends */
 		dl->bright = off ? 0.6f : 1.0f;
 		for (int c = 0; c < n; c++) {
-			if (off && s->cell[r][c].note < 0) continue;     /* (a stroke only where it plays) */
-			cell(dl, &s->cell[r][c], left + wide * (float)c, NOW - ROW * (float)off, off ? h : h * 1.1f, !off && n <= 4);
+			const struct scope_mod_cell *const e = &s->cell[r][c];
+			const float x = left + wide * (float)c, y = NOW - ROW * (float)off;
+			if (off && !e->note) continue;                  /* (a stroke only where it plays) */
+			if (n <= 8) cell(dl, e, x, y, off ? h : h * 1.1f, !off && n <= 4);
+			else if (e->note > SCOPE_MOD_OFF) {             /* no room for its name: a stroke, higher for a higher note */
+				const float at = y + ROW * 0.36f * clampf(((float)e->note - 84.0f) / 30.0f, -1.0f, 1.0f);
+				scope_line(dl, x - 0.36f * wide, at, x + 0.36f * wide, at);
+			}
 		}
 	}
 	dl->bright = 1.0f;

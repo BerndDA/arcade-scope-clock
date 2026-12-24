@@ -95,11 +95,17 @@ with tempfile.TemporaryDirectory() as d:
     def mod(tag, size):
         return (bytes(1080) + tag).ljust(size, b"x")
 
-    said = write(file("b.mod", mod(b"M.K.", 5000)), file("mod.Axel", mod(b"8CHN", 164 * 1024)), file("big.mod", mod(b"M.K.", 164 * 1024 + 1)),
-                 file("old.mod", mod(b"\0\0\0\0", 5000)), file("packed.mod", b"PP20" + bytes(5000)))
-    assert "big.mod: 165 KB, the clock has room for 164" in said and "old.mod: not a" in said and "packed.mod: packed" in said
-    assert list(index(disk, "mod")) == ["Axel", "b"]
-    for n in ("b.mod", "mod.Axel", "big.mod", "old.mod", "packed.mod"):
+    song = os.path.join(d, "in", "a song.xm")
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(TOOL), "..", "..", "common", "mod", "test", "xm_song.py"), song, song + "c"], check=True)
+    with open(song + "c", "rb") as f:
+        packed = f.read()
+    said = write(file("b.mod", mod(b"M.K.", 5000)), file("mod.Axel", mod(b"8CHN", 162 * 1024)), file("big.mod", mod(b"M.K.", 162 * 1024 + 1)),
+                 file("old.mod", mod(b"\0\0\0\0", 5000)), file("packed.mod", b"PP20" + bytes(5000)),
+                 song, file("bad.xm", b"Extended Module: " + bytes(1000)))
+    assert "big.mod: 163 KB, the clock has room for 162" in said and "old.mod: not a" in said and "packed.mod: packed" in said and "bad.xm: version 0" in said
+    got = index(disk, "mod")
+    assert list(got) == ["a song", "Axel", "b"] and got["a song"] == packed       # FastTracker's as xm.py makes it
+    for n in ("b.mod", "mod.Axel", "big.mod", "old.mod", "packed.mod", "a song.xm", "a song.xmc", "bad.xm"):
         os.remove(os.path.join(d, "in", n))
 
     # the games: the Vectrex's BIOS first, the Game Boy's names from their headers, nothing the clock has no room for

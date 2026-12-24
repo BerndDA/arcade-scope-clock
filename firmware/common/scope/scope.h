@@ -322,12 +322,14 @@ void scope_scene_snes(struct scope_dl *dl, const struct scope_snes *s);
 /* MOD TUNES (tracker.c) */
 #define SCOPE_MOD_WAVE 19
 #define SCOPE_MOD_ROWS 7                        /* of the pattern; the one that plays in the middle */
-struct scope_mod_cell { int note; uint8_t sample; };    /* as MIDI, 60: C-2, the trackers' name; -1: none */
+#define SCOPE_MOD_CHANNELS 32
+#define SCOPE_MOD_OFF 1         /* a note's end */
+struct scope_mod_cell { uint8_t note, sample; };        /* as MIDI, 60: C-2, the trackers' name; 0: none */
 struct scope_mod {
-	int channels;           /* 1..8 */
-	float wave[8][SCOPE_MOD_WAVE];          /* what each plays, -1..1 */
-	struct scope_mod_cell cell[SCOPE_MOD_ROWS][8];
-	int row;                /* 0..63 */
+	int channels;           /* 1..32; the notes' names only up to 8 */
+	int8_t wave[SCOPE_MOD_CHANNELS][SCOPE_MOD_WAVE];        /* what each plays */
+	struct scope_mod_cell cell[SCOPE_MOD_ROWS][SCOPE_MOD_CHANNELS];
+	int row, rows;          /* the one that plays, of so many */
 	const char *title;
 	const char *state;      /* NULL while it plays; else "LOADING", ... */
 	int index, count;       /* song index of count, from 1 */

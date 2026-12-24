@@ -36,7 +36,8 @@
 #                 ARGS="--lines --phase -1.0" with the value it printed (default -1.2)
 #   make check    host test of stream.c, vfill.c, SNES TUNES and MOD TUNES, no Pico needed
 #   make snes-still SONG=file.spc AT=20  SNES TUNES' picture of a song, build-host/snes-still.png
-#   make mod-still MOD=file.mod AT=20   MOD TUNES' picture of a song, build-host/mod-still.png
+#   make xm-same XM=folder   how small tools/xm.py makes FastTracker's songs, and whether they still sound the same
+#   make mod-still MOD=file AT=20   MOD TUNES' picture (.mod or .xm) of a song, build-host/mod-still.png
 #   make preview  the menu, @cal and @strokes as the beam draws them
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc/output -Isrc/sound -Isrc/scenes -Isrc/system -I../common/scope
 
@@ -46,11 +47,12 @@ check: build-host/remote_test build-host/stream_test build-host/vfill_test build
 	build-host/snes_test build-host/song.spc build-host/snes-view
 	build-host/snes_wire_test build-host/song.spc
 	$(MAKE) -C ../common/mod check
-	build-host/mod_test ../common/mod/build-host/song.mod build-host/mod.svg > build-host/mod_test.log || { tail -3 build-host/mod_test.log; exit 1; }; tail -1 build-host/mod_test.log
+	for s in song.mod song.xmc; do build-host/mod_test ../common/mod/build-host/$$s build-host/$$s.svg > build-host/mod_test.log || { tail -3 build-host/mod_test.log; exit 1; }; tail -1 build-host/mod_test.log; done
 	node ../../simulator/tools/snes-check.js build-host/snes-view
 	build-host/roms_test > build-host/roms_test.log || { tail -3 build-host/roms_test.log; exit 1; }; tail -1 build-host/roms_test.log
 	build-host/times_test
 	python3 test/serve_test.py
+	python3 test/xm_test.py
 	build-host/remote_test > build-host/remote_test.log || { tail -3 build-host/remote_test.log; exit 1; }; tail -1 build-host/remote_test.log
 
 # SNES TUNES with sid_bus.c, simulated hardware and a SIDKick's model, on a song of our own (or another: build-host/snes_test FILE.spc)
@@ -66,19 +68,29 @@ build-host/song.spc: $(SNES)/test/song.py
 	@mkdir -p build-host
 	python3 $< $@
 
-# MOD TUNES from the server to the bus, and its picture (build-host/mod.svg)
-build-host/mod_test: test/mod_test.c test/svg.h src/scenes/mod_tunes.c src/scenes/mod_tunes.h src/sound/digi_play.c src/sound/digi_play.h src/system/remote.c src/system/remote.h ../common/mod/mod.c ../common/mod/mod.h ../common/scope/tracker.c ../common/scope/scope.h
+# MOD TUNES from the server to the bus, and its picture (build-host/song.*.svg)
+build-host/mod_test: test/mod_test.c test/svg.h src/scenes/mod_tunes.c src/scenes/mod_tunes.h src/sound/digi_play.c src/sound/digi_play.h src/system/remote.c src/system/remote.h $(wildcard ../common/mod/*.c ../common/mod/*.h) ../common/scope/tracker.c ../common/scope/scope.h
 	@mkdir -p build-host
-	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -DSID_KICK -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/mod -I../common/snes -I../common/sound '-DMODE_VAR(x)=' -o $@ test/mod_test.c src/sound/digi_play.c src/system/remote.c src/system/crc32.c ../common/mod/mod.c ../common/sound/digi.c ../common/sound/digi_levels.c $(wildcard ../common/scope/*.c) -lm
+	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -DSID_KICK -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/mod -I../common/snes -I../common/sound '-DMODE_VAR(x)=' -o $@ test/mod_test.c src/sound/digi_play.c src/system/remote.c src/system/crc32.c $(addprefix ../common/mod/,mod.c xmc.c song.c) ../common/sound/digi.c ../common/sound/digi_levels.c $(wildcard ../common/scope/*.c) -lm
+
+# tools/xm.py: do the songs in XM (a folder) sound the same after it? (brew install libxmp)
+XM ?= ../../server/mod/xm
+xm-same: build-host/xm_same
+	python3 tools/xm.py --xm build-host/xm $(XM)/*.xm
+	for f in $(XM)/*.xm; do build-host/xm_same "$$f" "build-host/xm/$$(basename "$$f")"; done
+build-host/xm_same: test/xm_same.c
+	@mkdir -p build-host
+	cc -O2 -Wall -o $@ test/xm_same.c $(shell pkg-config --cflags --libs libxmp 2>/dev/null)
 
 # MOD TUNES' picture of a song after AT seconds: build-host/mod-still.png
 MOD ?=
 mod-still: build-host/mod_still
 	@[ -n "$(MOD)" ] || { echo 'make mod-still MOD=file.mod AT=20'; exit 1; }
-	@build-host/mod_still "$(MOD)" $(AT) build-host/mod-still.svg && rsvg-convert build-host/mod-still.svg -o build-host/mod-still.png
-build-host/mod_still: test/mod_still.c test/svg.h ../common/mod/mod.c ../common/mod/mod.h $(wildcard ../common/scope/*.c ../common/scope/*.h)
+	@case "$(MOD)" in *.xm) python3 tools/xm.py --out build-host/xmc "$(MOD)" > /dev/null; f="build-host/xmc/$$(basename "$(MOD)" .xm).xmc";; *) f="$(MOD)";; esac; \
+	build-host/mod_still "$$f" $(AT) build-host/mod-still.svg && rsvg-convert build-host/mod-still.svg -o build-host/mod-still.png
+build-host/mod_still: test/mod_still.c test/svg.h $(wildcard ../common/mod/*.c ../common/mod/*.h) $(wildcard ../common/scope/*.c ../common/scope/*.h)
 	@mkdir -p build-host
-	cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -I../common/mod -I../common/scope -o $@ test/mod_still.c ../common/mod/mod.c $(wildcard ../common/scope/*.c) -lm
+	cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -I../common/mod -I../common/scope -o $@ test/mod_still.c $(addprefix ../common/mod/,mod.c xmc.c song.c) $(wildcard ../common/scope/*.c) -lm
 
 # The games from the server, on a simulated network
 build-host/roms_test: test/roms_test.c src/system/roms.c src/system/roms.h src/system/remote.c src/system/remote.h src/system/crc32.c src/system/fetch.h
@@ -240,4 +252,4 @@ build-host/preview: test/preview.c test/svg.h src/scenes/menu.c src/scenes/menu.
 clean:
 	rm -rf build-host build build-sidkick
 
-.PHONY: serve ard zdf play check build flash sidkick flash-sidkick size comics giana bubble frogger boulder thrust clip random-tunes top-tunes monitor viewer preview clean snes-still mod-still
+.PHONY: serve ard zdf play check build flash sidkick flash-sidkick size comics giana bubble frogger boulder thrust clip random-tunes top-tunes monitor viewer preview clean snes-still mod-still xm-same

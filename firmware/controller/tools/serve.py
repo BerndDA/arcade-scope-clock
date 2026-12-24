@@ -4,7 +4,7 @@ each kind into a folder, then serves it over HTTP until Ctrl+C.
 
     serve.py [FILE or FOLDER ...]   without any, from server/ at the repo's root (not in git): tunes/, comics.bin, c64/ (the
                                     games' states), vectrex/ (bios.bin, carts/*), gameboy/, firmware/ (the programs as last
-                                    flashed), the Amiga's songs in mod/, and the SNES songs in spc/ that tools/snes_songs.txt names, in its order
+                                    flashed), the Amiga's and FastTracker's songs in mod/, and the SNES songs in spc/ that tools/snes_songs.txt names, in its order
     --out DIR      the folder (default: server/www); only this one is served
     --port N       default 8766
     --write        only write the folder: any web server can serve it, on a NAS for example
@@ -15,7 +15,7 @@ What the clock asks for:
     /games.txt           all games: c64/GIANA, vectrex/MINE STORM (the BIOS, first), vectrex/..., gameboy/...,
                          firmware/DOOM <sha256>, firmware/CLOCK, firmware/KART: for the boot loader (../../boot)
     /spc/<crc32>         a song of the SNES by itself; its name in the index: GAME/TITLE, a game's one after the other
-    /mod/<crc32>         an Amiga module (.mod), up to MOD_MAX bytes
+    /mod/<crc32>         an Amiga module (.mod), or FastTracker's (.xm) as xm.py packs it, up to MOD_MAX bytes
     /state/<name>        what the clock wants to find again (its scene, ...): PUT stores up to 4 KB, GET reads it. It
                          is in the folder's state/; a server without PUT does, the clock then starts with its clock face
 What a file is it tells from its ending and its head, a cartridge's name from its header. The comics come one by one, each as a pack of its own (comic.c reads it
@@ -31,6 +31,8 @@ import socket
 import struct
 import sys
 import zlib
+
+import xm
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONTROLLER = os.path.dirname(HERE)
@@ -49,7 +51,7 @@ TUNE_MAX = 45
 LABEL_MAX = 23              # what the clock keeps of a game's name (ROMS_NAME in src/system/roms.h),
 GAMES_MAX = 64              # and how many games
 GAMEBOY_MAX = 0x20000       # it has room for a cartridge of 128 KB
-MOD_MAX = 164 * 1024        # MOD_ROOM in src/scenes/mod_tunes.c
+MOD_MAX = 162 * 1024        # MOD_ROOM in src/scenes/mod_tunes.c
 MINE_STORM = "vectrex/MINE STORM"      # the BIOS, with this game in it: always there, always first
 
 
@@ -126,6 +128,19 @@ def mod_name(data, path):
     return (base[4:] if base.lower().startswith("mod.") else base[:-4])[:TUNE_MAX] or base
 
 
+def xm_song(data, path):
+    """(name, packed)"""
+    try:
+        out = xm.convert(data)[0]
+    except xm.Failed as e:
+        raise Failed(e)
+    if len(out) > MOD_MAX:
+        raise Failed(f"{-(-len(out) // 1024)} KB when packed, the clock has room for {MOD_MAX // 1024}")
+    if not out[26:46].strip(b" \0"):            # no title: the file's name, without "whoever - "
+        out = out[:26] + stem(path).split(" - ", 1)[-1].encode("ascii", "replace")[:20].ljust(20) + out[46:]
+    return stem(path)[:TUNE_MAX], out
+
+
 def name_of(path, data):
     """(kind, name)"""
     base, ext = os.path.basename(path).lower(), os.path.splitext(path)[1].lower()
@@ -167,7 +182,7 @@ def in_folders(paths):
     for p in paths:
         if os.path.isdir(p):
             yield from sorted((os.path.join(d, f) for d, _, fs in os.walk(p) for f in fs if not f.startswith(".")
-                               and (os.path.basename(d) == "carts" or f.lower().endswith((".sid", ".gb", ".gbc", ".vec", ".spc")) or is_mod(f))),
+                               and (os.path.basename(d) == "carts" or f.lower().endswith((".sid", ".gb", ".gbc", ".vec", ".spc", ".xm")) or is_mod(f))),
                               key=str.lower)
         else:
             yield p
@@ -234,7 +249,10 @@ def collect(paths):
                 game = (spc_game(data) or "Songs").replace("/", "-")
                 spcs.setdefault(game, []).append((title or stem(path), song(data)))
                 continue
-            kind, label = name_of(path, data)
+            if path.lower().endswith(".xm"):
+                kind, (label, data) = "mod", xm_song(data, path)
+            else:
+                kind, label = name_of(path, data)
         except (Failed, OSError) as e:
             print(f"{path}: {e.strerror if isinstance(e, OSError) else e}, left out")
             continue

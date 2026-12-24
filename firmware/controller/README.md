@@ -117,7 +117,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | [boulder.c](src/scenes/boulder.c), [boulder.h](src/scenes/boulder.h) | BOULDER DASH: the same (`make boulder`) |
 | [thrust.c](src/scenes/thrust.c), [thrust.h](src/scenes/thrust.h) | THRUST: the C64's own screen as lines (`make thrust`) |
 | [vectrex_scene.c](src/scenes/vectrex_scene.c), [vectrex_scene.h](src/scenes/vectrex_scene.h) | VECTREX: the shared Vectrex ([../common/vectrex](../common/vectrex/README.md)) with the ROMs from the server, its analog side on core 1, its lines and its sound |
-| [mod_tunes.c](src/scenes/mod_tunes.c), [mod_tunes.h](src/scenes/mod_tunes.h) | MOD TUNES: the Amiga's modules from the server, mixed on the clock ([../common/mod](../common/mod/README.md)), played as the radio is |
+| [mod_tunes.c](src/scenes/mod_tunes.c), [mod_tunes.h](src/scenes/mod_tunes.h) | MOD TUNES: the Amiga's modules and FastTracker's songs from the server, mixed on the clock ([../common/mod](../common/mod/README.md)), played as the radio is |
 | [snes_tunes.c](src/scenes/snes_tunes.c), [snes_tunes.h](src/scenes/snes_tunes.h) | SNES TUNES: the songs from the server, their program on our sound processor ([../common/snes](../common/snes/README.md)), the sound from the SIDKick |
 | [gameboy_scene.c](src/scenes/gameboy_scene.c), [gameboy_scene.h](src/scenes/gameboy_scene.h) | GAME BOY: the shared Game Boy ([../common/gameboy](../common/gameboy/README.md)) with the ROMs from the server, its screen as lines (vfill.c), or Super Mario Land as strokes ([../common/marioland](../common/marioland/README.md)) |
 | [video.c](src/scenes/video.c), [video.h](src/scenes/video.h) | VIDEO: the frames over Wi-Fi (the packet format), their buffer, start and end |
@@ -247,7 +247,7 @@ python3 tools/serve.py --write --out DIR   # only the folder, for any web server
 | SID TUNES | `server/tunes/`, all folders in it |
 | COMICS | `server/comics.bin` (`make comics`) |
 | SNES TUNES | `server/spc/`, the songs [tools/snes_songs.txt](tools/snes_songs.txt) names |
-| MOD TUNES | `server/mod/`, all folders in it: `*.mod` or the Amiga's `mod.*`, up to 164 KB each |
+| MOD TUNES | `server/mod/`, all folders in it: `*.mod` or the Amiga's `mod.*`, and `*.xm`, which it packs; up to 162 KB each |
 | The C64's games | `server/c64/giana.c64`, `bubble.c64`, `frogger.c64`, `boulder.c64`, `thrust.c64` (`make giana` ...) |
 | VECTREX | `server/vectrex/bios.bin` and `server/vectrex/carts/*` |
 | GAME BOY | `server/gameboy/*.gb`, up to 128 KB each |
@@ -273,7 +273,7 @@ The code runs from the flash and takes no RAM, but every scene's variables did, 
 - **On entry** a mode's parts get their initial values: the initialised variables from the flash, the rest 0. So a mode starts as after a restart, and nothing in there outlasts it. What should (BOULDER DASH's zoom) belongs into the scene's own file in `src/scenes/`, which isn't shared.
 - **Nothing runs beside a mode:** it stops `@radio`, `@digi` and `@sidtest` when it is entered, and the console refuses them while it runs. VICE sends the scene away first, and it comes back after it. The radio plays on beside the clock faces and the test pictures.
 - **The display lists' 96 KB** aren't in there: core 1 needs them all the time. VIDEO and GAME BOY's screen as a picture still get them from [beam.c](src/output/beam.c) while they play, because nobody draws a list then.
-- **`make build`** prints the parts' sizes. The biggest is GIANA SISTERS, 179 KB with the emulator and the game's file (65 KB); SID TUNES has 151 KB with its files from the server (`remote`, 82 KB, COMICS' too), SNES TUNES 116 KB (42 of them code), MOD TUNES 167 KB (164 of them for the files), the radio 106 KB, VECTREX 51 KB and a cartridge, GAME BOY 65 KB and its ROM. The core's 292 KB are above all the display lists (96), lwIP's buffers, USB, the viewer and the beam's blocks.
+- **`make build`** prints the parts' sizes. The biggest is GIANA SISTERS, 179 KB with the emulator and the game's file (65 KB); SID TUNES has 151 KB with its files from the server (`remote`, 82 KB, COMICS' too), SNES TUNES 116 KB (42 of them code), MOD TUNES 167 KB (162 of them for the files), the radio 106 KB, VECTREX 51 KB and a cartridge, GAME BOY 65 KB and its ROM. The core's 292 KB are above all the display lists (96), lwIP's buffers, USB, the viewer and the beam's blocks.
 
 **A new mode:** its two sections in `link/modes.incl` (always with an address, and its name in `__modes_end`), its part and its row in `mode.h` and `mode.c`. Nothing outside the mode may use its files: they hold another mode's data then. The link fails if the shared RAM and the ordinary variables overlap.
 
@@ -424,15 +424,17 @@ Plays `.spc` files, the SNES' counterpart to `.sid`: a snapshot of the console's
 
 ## MOD TUNES
 
-Plays the Amiga's `.mod` files: notes and 8-bit samples, usually four channels. The clock mixes them itself ([../common/mod](../common/mod/README.md)) and plays them as the radio does: 8 bits, mono, 44.1 kHz through the SIDKick's DAC mode, or as digis on a real SID at 32 kHz. So the SIDKick needs no other firmware.
+Plays the Amiga's `.mod` files, notes and 8-bit samples, usually four channels, and FastTracker 2's `.xm`. The clock mixes them itself ([../common/mod](../common/mod/README.md)) and plays them as the radio does: 8 bits, mono, 44.1 kHz through the SIDKick's DAC mode, or as digis on a real SID at 32 kHz. So the SIDKick needs no other firmware.
 
 ![MOD TUNES](docs/mod-tunes.png)
 
 **To play:** left/right the song, A from its start. At its end a song fades out over 6 s, while it begins again, and the next one follows. It plays on behind the menu; with SOUND OFF it waits.
 
-**The picture** ([../common/scope/tracker.c](../common/scope/tracker.c)), after the trackers of the time: an oscilloscope for each channel, and below them the pattern, moving up through the two lines in the middle. The row there plays: each channel's note, and its sample's number (up to four channels). `make mod-still MOD=file.mod AT=20` draws it on the Mac.
+**The picture** ([../common/scope/tracker.c](../common/scope/tracker.c)), after the trackers of the time: an oscilloscope for each channel, and below them the pattern, moving up through the two lines in the middle. The row there plays: each channel's note, and its sample's number (up to four channels). `make mod-still MOD=file AT=20` draws it on the Mac.
 
-**Songs:** your own files in `server/mod/` in the repo's root, never in the repo; `make serve` lists them by name, and says which it leaves out: over 164 KB, with 15 samples, or packed. `@mod N` plays song N of `http://<server>/mod.txt`. The next song is fetched while one plays, if both fit into the 164 KB.
+**Songs:** your own files in `server/mod/` in the repo's root, never in the repo; `make serve` lists them by name, and says which it leaves out: over 162 KB, a `.mod` with 15 samples, or packed. `@mod N` plays song N of `http://<server>/mod.txt`. The next song is fetched while one plays, if both fit into the 162 KB.
+
+**FastTracker 2's songs** (`.xm`, up to 32 channels) play from the same folder. `make serve` packs each with [tools/xm.py](tools/xm.py): it plays the song's notes through, keeps only what is heard, turns 16-bit samples into 8 bits, and packs the patterns. Without that few would fit. Of 13 songs from 19 to 683 KB, 8 fit into the 162 KB. The others need 179, 202, 298, 462 and 564 KB; `make serve` names what it leaves out. `make xm-same` compares a song before and after by libxmp, with 16-bit samples left as they are: the same to the sample (2026-12-25), but for one made by ModPlug, which libxmp plays by other rules than any copy. With more than 8 channels the picture shows a stroke for a note, higher for a higher one, instead of its name.
 
 **Loudness:** two channels at their loudest fill the 8 bits. A song that gets louder is turned down at that moment, and stays so: no compressor as for the radio, which would pump.
 

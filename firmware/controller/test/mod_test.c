@@ -1,5 +1,5 @@
 /* MOD TUNES from the server to the bus: mod_tunes.c, digi_play.c and remote.c as they are, a simulated clock and network.
- * `mod_test SONG.mod OUT.svg`: checks, and its picture */
+ * `mod_test SONG.mod|SONG.xmc OUT.svg`: checks, and its picture */
 #include "../src/scenes/mod_tunes.c"
 #include "crc32.h"
 
@@ -122,7 +122,7 @@ int main(int argc, char **argv)
 	int n = snprintf(server_list, sizeof server_list, "SCOPE1 %d\n", SONGS);
 	for (int i = 0; i < SONGS; i++) {
 		memcpy(server_file[i], server_file[0], size);
-		server_file[i][0] = (uint8_t)('1' + i);
+		server_file[i][xmc_is(server_file[0], size) ? 26 : 0] = (uint8_t)('1' + i);
 		server_size[i] = i == 1 ? MOD_ROOM : size;      /* one that fills the memory: none beside it */
 		server_crc[i] = crc32(server_file[i], server_size[i]);
 		n += snprintf(server_list + n, sizeof server_list - (size_t)n, "%u %08x %d\n", server_size[i], server_crc[i], i + 1);
@@ -133,10 +133,10 @@ int main(int argc, char **argv)
 	passes(4, nothing);
 
 	/* what is heard is what the player makes */
-	static struct mod ref;
+	static struct song ref;
 	static float a[44100 * 3];
-	mod_load(&ref, server_file[0], size, 44100);
-	mod_run(&ref, a, 44100 * 3);
+	song_load(&ref, server_file[0], size, 44100);
+	song_run(&ref, a, 44100 * 3);
 	float g = LOUD;
 	int off = 0;
 	for (int i = 0; i < 44100 * 3; i++) {
@@ -151,28 +151,28 @@ int main(int argc, char **argv)
 
 	passes(8, nothing);
 	CHECK(svg_list(argv[2], &dl, 800), "%s", argv[2]);
-	press(right); until_plays(1); CHECK(mod.title[0] == '2', "the title of another");
+	press(right); until_plays(1); CHECK(song_title(&song)[0] == '2', "the title of another");
 	passes(2, nothing);
 	press(left); until_plays(0);
 	press(left); until_plays(2);
 	press(right); until_plays(0);
-	press(fire); CHECK(mod.played < 44100 / 5, "not from its start");
+	press(fire); CHECK(song_played(&song) < 44100 / 5, "not from its start");
 	/* in the middle of a fetch */
 	press(right); press(right); press(left); until_plays(1);
 	/* the end: the next one */
 	passes((float)length / 44100.0f + 1.0f, nothing);
-	CHECK(cur == 1 && mod.played > length, "it doesn't fade");
+	CHECK(cur == 1 && song_played(&song) > length, "it doesn't fade");
 	passes(FADE + 1, nothing);
 	until_plays(2);
 	/* sound off and on: it goes on where it was */
 	settings.sound_off = true;
 	passes(0.1f, nothing);
-	const uint32_t at = mod.played;
+	const uint32_t at = song_played(&song);
 	passes(2, nothing);
-	CHECK(!on && !dac_mode && mod.played == at, "it plays on without sound");
+	CHECK(!on && !dac_mode && song_played(&song) == at, "it plays on without sound");
 	settings.sound_off = false;
 	passes(0.5f, nothing);
-	CHECK(on && mod.played > at, "it doesn't go on");
+	CHECK(on && song_played(&song) > at, "it doesn't go on");
 	dead = true;
 	press(right); press(right);
 	passes(2, nothing);

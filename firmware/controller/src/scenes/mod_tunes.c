@@ -8,13 +8,13 @@
 #include <string.h>
 
 #include "digi_play.h"
-#include "mod.h"
 #include "pico/stdlib.h"
 #include "remote.h"
 #include "settings.h"
 #include "sid_bus.h"
+#include "song.h"
 
-#define MOD_ROOM (164 * 1024)   /* the largest file; tools/serve.py knows it, too */
+#define MOD_ROOM (162 * 1024)   /* the largest file; tools/serve.py knows it, too */
 #define LEAD_US 40000           /* as the radio: a pass with the menu takes up to 28 ms */
 #define FADE 6                  /* seconds, while the song begins again */
 #define LOUD 0.5f               /* two channels at their loudest fill it; what is louder turns the song down */
@@ -22,7 +22,7 @@
 static int cur;                 /* the song: its place in the list */
 static enum { NONE, FETCH, BAD, PLAY } state;
 static bool on;                 /* digi_play has our samples */
-static struct mod mod MODE_VAR(mod);
+static struct song song MODE_VAR(mod);
 static uint8_t room[MOD_ROOM] MODE_VAR(mod);
 static float loud;
 static uint32_t length;         /* samples; the fading begins there */
@@ -36,10 +36,11 @@ static int samples(float *buf, int max, uint32_t *hz)
 	*hz = opts.rate;
 	if (state != PLAY) return 0;
 	const uint32_t from = time_us_32();
-	mod_run(&mod, buf, max);
+	song_run(&song, buf, max);
 	float gain = loud;
-	if (mod.played > length) {
-		const float gone = (float)(mod.played - length) / (float)(FADE * opts.rate);
+	const uint32_t played = song_played(&song);
+	if (played > length) {
+		const float gone = (float)(played - length) / (float)(FADE * opts.rate);
 		gain *= gone < 1.0f ? 1.0f - gone : 0.0f;
 	}
 	for (int i = 0; i < max; i++) {
@@ -63,8 +64,8 @@ static void card(void)
 	pad_picture_later(500);
 	pad_card_begin();
 	pad_card_line('K', "MOD TUNES   %d of %d", cur + 1, remote_count());
-	pad_card_line('T', "%s", mod.title[0] ? mod.title : "?");
-	pad_card_line('L', "Channels\t%d", mod.channels);
+	pad_card_line('T', "%s", song_title(&song)[0] ? song_title(&song) : "?");
+	pad_card_line('L', "Channels\t%d", song_channels(&song));
 	pad_card_line('L', "Length\t%lu:%02lu", (unsigned long)(length / opts.rate / 60), (unsigned long)(length / opts.rate % 60));
 	pad_card_line('H', "LEFT / RIGHT: the song   A: from its start");
 	pad_card_line('H', "START: next scene   MENU or SELECT: the menu");
@@ -90,17 +91,17 @@ static void begin(void)
 	const uint8_t *const file = remote_file(&size);
 
 	cur = remote_place();
-	if (!mod_load(&mod, file, size, opts.rate)) {
+	if (!song_load(&song, file, size, opts.rate)) {
 		state = BAD;                    /* until another is chosen */
 		printf("mod: %d/%d isn't a song\n", cur + 1, remote_count());
 		card_wait("Not a song");
 		return;
 	}
-	length = mod_length(&mod);
+	length = song_length(&song);
 	loud = LOUD;
 	state = PLAY;
 	card();
-	printf("mod: %d/%d: %s, %d channels, %lu s, %lu KB\n", cur + 1, remote_count(), mod.title, mod.channels, (unsigned long)(length / opts.rate), (unsigned long)(size / 1024));
+	printf("mod: %d/%d: %s, %d channels, %lu s, %lu KB\n", cur + 1, remote_count(), song_title(&song), song_channels(&song), (unsigned long)(length / opts.rate), (unsigned long)(size / 1024));
 }
 
 static void step(int by)
@@ -152,7 +153,7 @@ static void update(bool paused, struct scope_input in, struct pad_state pad)
 	if (in.left && !prev.left) step(-1);
 	else if (in.right && !prev.right) step(1);
 	else if (in.fire && !prev.fire && state == PLAY) begin();
-	else if (state == PLAY && mod.played >= length + FADE * opts.rate) {
+	else if (state == PLAY && song_played(&song) >= length + FADE * opts.rate) {
 		if (remote_count() > 1) step(1);
 		else begin();
 	}
@@ -178,22 +179,13 @@ static void draw(struct scope_dl *dl)
 	}
 	else if (state == BAD) s.state = "NOT A SONG";
 	else if (settings.sound_off) s.state = "SOUND OFF";
-	s.title = state == PLAY ? mod.title[0] ? mod.title : "?" : "";
+	s.title = state == PLAY ? song_title(&song)[0] ? song_title(&song) : "?" : "";
 	s.index = cur + 1;
 	s.count = remote_count();
 	if (state == PLAY) {
-		s.channels = mod.channels;
-		s.row = mod.row;
-		s.seconds = (int)(mod.played / opts.rate);
+		song_picture(&song, &s);
+		s.seconds = (int)(song_played(&song) / opts.rate);
 		s.length = (int)(length / opts.rate) + FADE;
-		for (int c = 0; c < mod.channels; c++) {
-			mod_look(&mod, c, s.wave[c], SCOPE_MOD_WAVE, (float)opts.rate * 0.008f);
-			for (int r = 0; r < SCOPE_MOD_ROWS; r++) {
-				const int row = mod.row + r - SCOPE_MOD_ROWS / 2;
-				const struct mod_cell m = row >= 0 && row < 64 ? mod_cell(&mod, row, c) : (struct mod_cell){ .note = -1 };
-				s.cell[r][c] = (struct scope_mod_cell){ m.note, m.sample };
-			}
-		}
 	}
 	scope_scene_mod(dl, &s);
 }
