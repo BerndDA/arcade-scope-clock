@@ -24,3 +24,15 @@ bits_l:
     out pins, 1         side 0b10
 public start:
     set x, 14           side 0b11
+
+; The RGB LED (WS2812): ten steps a bit, 3 high for a 0, 7 for a 1
+.program led
+.side_set 1
+.wrap_target
+each:
+    out x, 1        side 0 [2]
+    jmp !x, short    side 1 [2]
+    jmp each        side 1 [3]
+short:
+    nop             side 0 [3]
+.wrap

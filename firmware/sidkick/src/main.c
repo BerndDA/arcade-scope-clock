@@ -7,7 +7,6 @@
 
 #include "hardware/clocks.h"
 #include "hardware/gpio.h"
-#include "hardware/sync.h"
 #include "hardware/watchdog.h"
 #include "pico/bootrom.h"
 #include "pico/multicore.h"
@@ -16,6 +15,8 @@
 
 #include "bus.h"
 #include "dac.h"
+#include "glow.h"
+#include "led.h"
 #include "pins.h"
 #include "player.h"
 
@@ -23,11 +24,20 @@ static struct player player;
 static uint8_t __attribute__((aligned(4))) ram[0x10000];
 static volatile enum slink_event wanted;
 static volatile uint32_t busy, most;    /* us */
+static volatile int loudest;            /* since the LED last looked */
+
+static void __not_in_flash_func(put)(uint32_t at, int16_t left, int16_t right)
+{
+	const int l = left < 0 ? -left : left, r = right < 0 ? -right : right, m = l > r ? l : r;
+
+	if (m > loudest) loudest = m;
+	dac_put(at, left, right);
+}
 
 static void sound(void)
 {
 	dac_start();
-	player_start(&player, ram, bus_take, dac_put, dac_played());
+	player_start(&player, ram, bus_take, put, dac_played());
 	for (;;) {
 		enum slink_event e;
 		const uint32_t a = time_us_32();
@@ -54,35 +64,24 @@ static void stats(void)
 	player.peak = 0;
 }
 
-/* The RGB LED (WS2812) keeps its colour until it is told another: 24 zeros, each 0.3 us high and 0.9 low */
-static void __no_inline_not_in_flash_func(led_off)(void)
-{
-	const uint32_t mhz = clock_get_hz(clk_sys) / 1000000;
-
-	gpio_put(PIN_LED, 0);
-	gpio_set_dir(PIN_LED, GPIO_OUT);
-	busy_wait_us(300);              /* a new message */
-	const uint32_t irq = save_and_disable_interrupts();
-	for (int i = 0; i < 24; i++) {
-		gpio_put(PIN_LED, 1);
-		busy_wait_at_least_cycles(mhz * 3 / 10);
-		gpio_put(PIN_LED, 0);
-		busy_wait_at_least_cycles(mhz * 9 / 10);
-	}
-	restore_interrupts(irq);
-	busy_wait_us(300);
-}
-
 int main(void)
 {
 	/* what isn't ours stays an input */
 	for (uint p = 0; p < 30; p++) { gpio_init(p); gpio_disable_pulls(p); }
-	led_off();
+	led_start();
 	stdio_init_all();
 	bus_start();
 	multicore_launch_core1(sound);
+	static struct glow glow;
+	uint32_t lit = time_us_32();
 	for (;;) {
 		const int c = getchar_timeout_us(1000);
+		if (time_us_32() - lit >= 1000000 / GLOW_HZ) {
+			const int m = loudest;
+			loudest = 0;
+			lit += 1000000 / GLOW_HZ;
+			led_set(glow_next(&glow, m));
+		}
 		if (c == 's') stats();
 		if (c == 'm') player.stereo = !player.stereo;
 		if (c == '+' && player.volume < 1024) player.volume += player.volume / 4;
@@ -92,7 +91,12 @@ int main(void)
 			pico_get_unique_board_id_string(id, sizeof id);
 			printf("SIDKick as the SNES' sound chip, %s, %u MHz\n", id, (unsigned)(clock_get_hz(clk_sys) / 1000000));
 		}
-		if (c == 'b' || wanted == SLINK_TO_BOOT) reset_usb_boot(0, 0);
+		if (c == 'b' || wanted == SLINK_TO_BOOT) {
+			sleep_us(500);
+			led_set(0);
+			sleep_us(500);
+			reset_usb_boot(0, 0);
+		}
 #ifndef FROM_RAM        /* (there it would be gone, and the clock says this whenever it starts) */
 		if (wanted == SLINK_TO_SID) watchdog_reboot(0, 0, 0);
 #endif

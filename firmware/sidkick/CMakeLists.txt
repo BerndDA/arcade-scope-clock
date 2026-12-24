@@ -7,10 +7,10 @@ set(CMAKE_C_STANDARD 11)
 pico_sdk_init()
 set(SNES ${CMAKE_CURRENT_LIST_DIR}/../common/snes)
 # The sound chip, for now only for the RAM: the flash stays as it is
-add_executable(snes src/main.c src/player.c src/bus.c src/dac.c ${SNES}/schip.c ${SNES}/slink.c)
+add_executable(snes src/main.c src/player.c src/bus.c src/dac.c src/led.c src/glow.c ${SNES}/schip.c ${SNES}/slink.c)
 target_compile_definitions(snes PRIVATE FROM_RAM USBD_PRODUCT="SIDKick SNES")
 # The same for the flash, beside the original (src/loader.c starts it); it copies itself to the RAM
-add_executable(snes_flash src/main.c src/player.c src/bus.c src/dac.c ${SNES}/schip.c ${SNES}/slink.c)
+add_executable(snes_flash src/main.c src/player.c src/bus.c src/dac.c src/led.c src/glow.c ${SNES}/schip.c ${SNES}/slink.c)
 target_compile_definitions(snes_flash PRIVATE USBD_PRODUCT="SIDKick SNES")
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/ours/pico_flash_region.ld "FLASH(rx) : ORIGIN = 0x10100000, LENGTH = 960k\n")
 pico_add_linker_script_override_path(snes_flash ${CMAKE_CURRENT_BINARY_DIR}/ours FILES pico_flash_region.ld)

@@ -74,6 +74,7 @@ check-loader: image $(B)/venv/ok
 check: $(B)/player
 	@$(B)/player "$(ROM)" $(THEIRS)/theirs.bin 6000 $(if $(WAV),$(B)/player.pcm)
 	@$(if $(WAV),python3 -c "import wave; w = wave.open('$(B)/player.wav', 'wb'); w.setparams((2, 2, 32000, 0, 'NONE', '')); w.writeframes(open('$(B)/player.pcm', 'rb').read())")
+	@cc -std=gnu11 -O2 -Wall -Wextra -Wdouble-promotion -Isrc test/glow.c src/glow.c -lm -o $(B)/glow && $(B)/glow
 	@cc -std=gnu11 -O2 -Wall -Wextra -Isrc -I$(SNES) test/bench.c src/bench.c $(SNES)/schip.c -o $(B)/bench && $(B)/bench
 
 .PHONY: loader build tryout run image flash unflash check-loader check FORCE
