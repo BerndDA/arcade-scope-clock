@@ -2,3 +2,4 @@
 #pragma once
 #include <stdbool.h>
 extern struct settings { bool round; } settings;
+static inline bool settings_edge(void) { return false; }

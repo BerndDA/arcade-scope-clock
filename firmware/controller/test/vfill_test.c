@@ -28,7 +28,7 @@ int main(void)
 	struct vfill v;
 
 	/* Ring i: octant i lit */
-	struct vframe f = {N, VF_STEPS, false, 0.9f, 1.0f, 1.0f, bits[0], 0.0f, 0.0f};
+	struct vframe f = {N, VF_STEPS, false, 0.9f, 1.0f, 1.0f, bits[0], 0.0f, 0.0f, VF_EDGE_NONE, 0.0f, 0.0f};
 	for (int i = 0; i < N; i++) memset(bits[0] + i * VF_STEPS / 8 + i * 8, 0xFF, 8);
 	/* The same in half the steps */
 	struct vframe h = f;
@@ -62,7 +62,7 @@ int main(void)
 	}
 
 	/* Lines: the first at the top, each where the display list would put it */
-	struct vframe l = {N, VF_STEPS, true, 0.9f, 0.8f, 0.01f, bits[0], 0.0f, 0.0f};
+	struct vframe l = {N, VF_STEPS, true, 0.9f, 0.8f, 0.01f, bits[0], 0.0f, 0.0f, VF_EDGE_NONE, 0.0f, 0.0f};
 	now = &l;
 	vfill_init(&v, frame, NULL);
 	vfill(&v, &cfg, pins, spi, N);
@@ -87,6 +87,29 @@ int main(void)
 	for (int s = 0; s < VF_STEPS; s++) lit += !!(pin(pins + 8 * VF_PIN_WORDS, s) & PIN_BLANK);
 	CHECK(lit == VF_STEPS / 8, "the old frame stopped early (%d steps lit)", lit);
 	for (int s = 0; s < VF_STEPS; s++) CHECK(!(pin(pins + (2 * N - 1) * VF_PIN_WORDS, s) & PIN_BLANK), "lit without a frame at %d", s);
+
+	/* The screen's edge after a sweep: dark and lit in turn, each dark orbit already with the next one's
+	 * DAC words; the last one with those of the picture's first */
+	for (int rect = 0; rect < 2; rect++) {
+		const int parts = rect ? 6 : 1, extra = 2 * parts + 1;
+		static const struct stream_cfg plain = {53, 0, 0, 0, 0, 0, 0};
+		struct vframe e = l;
+		e.edge = rect ? VF_EDGE_RECT : VF_EDGE_ROUND;
+		e.ex = rect ? 0.995f : 0.88f;
+		e.ey = rect ? 0.796f : 0.9f;
+		now = &e;
+		calls = 0;
+		vfill_init(&v, frame, NULL);
+		vfill(&v, &plain, pins, spi, 2 * N + extra + 1);   /* (an orbit's pins come one later) */
+		CHECK(calls == 2, "edge %d: %d sweeps", rect, calls);
+		for (int k = 0; k < extra; k++) {
+			int n = 0, o = 2 * N + k;
+			for (int s = 0; s < VF_STEPS; s++) n += !!(pin(pins + (o + 1) * VF_PIN_WORDS, s) & PIN_BLANK);
+			CHECK(n == (k & 1 ? VF_STEPS : 0), "edge %d: orbit %d has %d steps lit", rect, k, n);
+			if (!(k & 1)) CHECK(!memcmp(spi + o * STREAM_SPI_WORDS, spi + (k == extra - 1 ? 0 : o + 1) * STREAM_SPI_WORDS, STREAM_SPI_WORDS * 4),
+			                    "edge %d: dark orbit %d isn't where the next one is", rect, k);
+		}
+	}
 
 	printf(fails ? "vfill: %d FAILED\n" : "vfill: ok\n", fails);
 	return fails != 0;

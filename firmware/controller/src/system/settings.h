@@ -12,6 +12,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define SETTINGS_EDGE 0xED
 #define TZ_DEFAULT "CET-1CEST,M3.5.0,M10.5.0/3"   /* Germany */
 
 struct settings {
@@ -19,7 +20,10 @@ struct settings {
 	char pass[65];
 	char tz[64];
 	/* version 2 */
-	uint8_t scene;   /* not used any more: notes.h */
+	uint8_t edge;    /* SETTINGS_EDGE: the screen's edge is drawn faintly (SCREEN EDGE), any other value: not.
+	                  * Was the scene's number, 0..19 (now in notes.h). Its byte is used, not a new version,
+	                  * because Kart, Doom and the boot loader read these settings too, and an older build
+	                  * of them refuses a newer version */
 	bool h12;        /* the digital face in 12 hours */
 	bool drift;      /* burn-in drift */
 	/* version 3 */
@@ -50,4 +54,6 @@ extern struct settings settings;
 
 /* Load (or the defaults); true if the flash held valid settings */
 bool settings_load(void);
+/* The screen's edge is drawn: scope_edge_mark */
+static inline bool settings_edge(void) { return settings.edge == SETTINGS_EDGE; }
 void settings_save(void);

@@ -21,7 +21,7 @@ const char *roms_label(enum rom_kind k) { return k == ROM_VECTREX ? "MINE STORM"
 void roms_step(enum rom_kind k, int dir) { (void)k; (void)dir; }
 void sid_bus_mute(bool on) { (void)on; }
 
-struct settings settings = {.scene = 1, .drift = true};
+struct settings settings = {.drift = true, .round = true};
 
 bool roms_firmware(const char *name) { (void)name; return true; }
 bool roms_known(void) { return true; }

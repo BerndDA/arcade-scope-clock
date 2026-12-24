@@ -146,6 +146,14 @@ void scope_dl_round(struct scope_dl *dl, float r);
  * Centres (the drift too) and sizes are scaled; the round edge and the
  * brightness (path_len) stay in picture units. */
 void scope_dl_gain(struct scope_dl *dl, float gx, float gy);
+/* The screen's edge, faint, to see where it ends; it stays put, whatever the drift. Round: a
+ * circle at SCOPE_TUBE_R, sized by the list's gain, in SCOPE_EDGE_ORBITS orbits (a long shape has
+ * 16). Else a scope's 10 x 8 cm at 0.5 V/cm: the outputs' ±1 and ±0.8, whatever the gain. */
+#define SCOPE_EDGE_IN      0.995f   /* just inside: at the edge itself the circle would be cut */
+#define SCOPE_EDGE_ORBITS  3
+#define SCOPE_SCREEN_X     1.0f
+#define SCOPE_SCREEN_Y     0.8f
+void scope_edge_mark(struct scope_dl *dl, bool round);
 /* A list over max_orbits (SCOPE_THIN_MAX_ORBITS) shows every shape on every
  * pass: its passes are too slow to leave some out (thin) without flicker */
 void scope_dl_thin_limit(struct scope_dl *dl, int max_orbits);

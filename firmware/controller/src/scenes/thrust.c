@@ -16,6 +16,7 @@
 #include "sound.h"
 #include "thrust_game.h"
 #include "vfill.h"
+#include "video.h"
 #include "viewer.h"
 
 _Static_assert(C64PIC_STEPS == VF_STEPS && C64PIC_H <= VF_ORBIT_MAX, "the picture as a video frame");
@@ -62,6 +63,7 @@ static void place(struct vframe *f)
 	f->c = 2.0f * LINE_E / (float)C64PIC_H * f->b;
 	f->ox = settings.drift ? 0.03f * gx * sinf((float)(ms % 609469u) * (6.2831853f / 609469.0f)) : 0.0f;
 	f->oy = settings.drift ? 0.03f * gy * sinf((float)(ms % 823097u) * (6.2831853f / 823097.0f) + 1.0f) : 0.0f;
+	video_edge(f);
 }
 
 /* The emulator's: the beam starts a line */

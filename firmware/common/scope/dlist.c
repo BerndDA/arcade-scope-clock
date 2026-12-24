@@ -390,6 +390,35 @@ void scope_line(struct scope_dl *dl, float x1, float y1, float x2, float y2)
 	push(dl, mux, 0, sx, sy, (x1 + x2) / 2.0f, (y1 + y2) / 2.0f, 0xFF, 4.0f * hypotf(dx, dy));
 }
 
+void scope_edge_mark(struct scope_dl *dl, bool round)
+{
+	const float bright = dl->bright, gx = dl->gain_x, gy = dl->gain_y, round_r = dl->round_r;
+	const int thin = dl->thin;
+
+	dl->thin = 0;   /* on every pass */
+	if (round) {
+		const float r = SCOPE_TUBE_R * SCOPE_EDGE_IN;
+		dl->bright = (float)SCOPE_EDGE_ORBITS * SCOPE_LREF / (SCOPE_TAU * r);
+		scope_circle(dl, -dl->ox, -dl->oy, r, 0xFF);
+	} else {
+		/* Each side in halves, an orbit each: a whole one is longer than a size goes (SCOPE_SIZE_FULL) */
+		const float x = SCOPE_SCREEN_X * SCOPE_EDGE_IN, y = SCOPE_SCREEN_Y * SCOPE_EDGE_IN;
+		dl->bright = 0.0f;
+		dl->round_r = 0.0f;
+		dl->gain_x = dl->gain_y = 1.0f;
+		for (int i = 0; i < 4; i++) {
+			const float sx = i & 1 ? -x : x, sy = i & 2 ? -y : y;
+			scope_line(dl, -dl->ox, sy - dl->oy, sx - dl->ox, sy - dl->oy);
+			scope_line(dl, sx - dl->ox, -dl->oy, sx - dl->ox, sy - dl->oy);
+		}
+		dl->round_r = round_r;
+		dl->gain_x = gx;
+		dl->gain_y = gy;
+	}
+	dl->thin = thin;
+	dl->bright = bright;
+}
+
 void scope_ble_mark(struct scope_dl *dl, float x, float y, float h)
 {
 	float a = h / 2.0f, b = h / 4.0f;

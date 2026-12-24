@@ -3,6 +3,7 @@
  */
 #include "vfill.h"
 
+#include <stdint.h>
 #include <string.h>
 
 /* From RAM on the Pico, as stream.c */
@@ -56,11 +57,25 @@ static uint16_t RAM_FUNC(centre_code)(float v)   /* as the display list's positi
 	return (uint16_t)(c < 0.0f ? 0.0f : c > 4095.0f ? 4095.0f : c);
 }
 
+/* The edge's parts: the middle and the size, X in halves of ex. The circle, then the rectangle's */
+static const int8_t RAM_DATA parts[7][4] = {
+	{0, 0, 2, 1}, {1, 1, 1, 0}, {-1, 1, 1, 0}, {-2, 0, 0, 1}, {-1, -1, 1, 0}, {1, -1, 1, 0}, {2, 0, 0, 1},
+};
+static inline int edge_orbits(const struct vframe *f) { return f->edge == VF_EDGE_ROUND ? 3 : f->edge == VF_EDGE_RECT ? 13 : 0; }
+
 static void RAM_FUNC(orbit_spi)(const struct stream_cfg *cfg, const struct vframe *f, int i, uint32_t *spi)
 {
 	struct stream_orbit o = dark;
 
-	if (f && f->lines) {
+	const int e = -1 - i;             /* the edge's orbits: 0 dark, 1 its first part, 2 dark, ... */
+	if (f && i < 0 && e == edge_orbits(f) - 1) i = 0;   /* the last: back at the picture's first */
+	if (f && i < 0) {
+		const int8_t *p = parts[f->edge == VF_EDGE_RECT ? 1 + e / 2 : 0];
+		o.px = centre_code(f->ex * 0.5f * (float)p[0]);
+		o.py = centre_code(f->ey * (float)p[1]);
+		o.sx = size_code(f->ex * 0.5f * (float)p[2]);
+		o.sy = size_code(f->ey * (float)p[3]);
+	} else if (f && f->lines) {
 		float y = f->b * (1.0f - (2.0f * (float)i + 1.0f) / (float)f->n);
 		o.sx = size_code(f->a);
 		o.sy = size_code(f->c);
@@ -81,8 +96,12 @@ static void RAM_FUNC(orbit_pins)(const struct vfill *v, const struct stream_cfg 
 {
 	const struct vframe *f = v->cur_f;
 
-	if (!f) {   /* (not memcpy: that is in the flash, which core 0 may be reading for ms at the switch to video) */
+	if (!f || (v->cur < 0 && (v->cur & 1))) {   /* (not memcpy: that is in the flash, which core 0 may be reading for ms at the switch to video) */
 		for (int w = 0; w < VF_PIN_WORDS; w++) pins[w] = v->base_w[w] & ~0x10101010u;   /* BLANK off, as it is: else the compiler makes it memcpy */
+		return;
+	}
+	if (v->cur < 0) {   /* a part of the edge: lit all round */
+		for (int w = 0; w < VF_PIN_WORDS; w++) pins[w] = v->base_w[w] | 0x10101010u;
 		return;
 	}
 	/* Bit k goes out at step k + SUB blank_phase: word w holds steps 4w .. 4w + 3 */
@@ -106,8 +125,9 @@ void RAM_FUNC(vfill)(struct vfill *v, const struct stream_cfg *cfg, uint32_t *pi
 	for (int i = 0; i < n; i++) {
 		if (v->pos == 0) v->f = v->frame(v->ctx);
 		int rings = v->f ? v->f->n : 1;
-		int next = v->pos < rings ? v->pos : 2 * rings - 1 - v->pos;
-		if (++v->pos >= 2 * rings) v->pos = 0;
+		int extra = v->f ? edge_orbits(v->f) : 0;
+		int next = v->pos < rings ? v->pos : v->pos < 2 * rings ? 2 * rings - 1 - v->pos : -1 - (v->pos - 2 * rings);
+		if (++v->pos >= 2 * rings + extra) v->pos = 0;
 
 		orbit_pins(v, cfg, pins + i * VF_PIN_WORDS);
 		orbit_spi(cfg, v->f, next, spi + i * STREAM_SPI_WORDS);

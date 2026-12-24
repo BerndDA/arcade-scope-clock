@@ -501,6 +501,7 @@ static struct scope_dl *list_begin(void)
 static void list_end(struct scope_dl *dl)
 {
 	if (!(scene == SCENE_TEST && (letters || strokes) && !menu_open)) scope_dl_thin_limit(dl, SCOPE_THIN_MAX_ORBITS);   /* @letters: unlimited, to see the flicker */
+	if (settings_edge() && (scene != SCENE_TEST || menu_open)) scope_edge_mark(dl, settings.round);   /* (the test pattern has its own marks) */
 	last_n = dl->n;
 	last_orbits = scope_dl_orbits(dl);
 	beam_frame_publish(dl);
@@ -593,8 +594,8 @@ int main(void)
 	if (BOOT_FAILED > BOOT_OK && BOOT_FAILED <= BOOT_TOO_LARGE) printf("boot loader: could not load it: %s\n", why[BOOT_FAILED]);
 	BOOT_FAILED = BOOT_OK;
 	printf("boot loader: %lu us\n", (unsigned long)BOOT_TOOK);
-	printf("settings %s; time zone %s, 12 hours %s, drift %s, screen %s\n", stored ? "from the flash" : "default (none stored)",
-	       settings.tz, settings.h12 ? "on" : "off", settings.drift ? "on" : "off", settings.round ? "tube (round)" : "scope");
+	printf("settings %s; time zone %s, 12 hours %s, drift %s, screen %s%s\n", stored ? "from the flash" : "default (none stored)",
+	       settings.tz, settings.h12 ? "on" : "off", settings.drift ? "on" : "off", settings.round ? "tube (round)" : "scope", settings_edge() ? ", its edge drawn" : "");
 	if (wifi) {
 		if (settings.ssid[0]) timesync_connect();
 		else printf("no Wi-Fi network stored: @wifi\n");

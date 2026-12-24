@@ -32,7 +32,7 @@ _Static_assert(offsetof(struct stored, check) == ((8 + sizeof(struct settings) +
  * settings, this many bytes, and its checksum follows at the next multiple of 4 */
 static const size_t version_size[] = {
 	0,
-	offsetof(struct settings, scene),   /* 1: the network and the time zone */
+	offsetof(struct settings, edge),   /* 1: the network and the time zone */
 	offsetof(struct settings, round),   /* 2: + scene, 12 hours, drift */
 	offsetof(struct settings, station), /* 3: + the screen */
 	offsetof(struct settings, sid8580), /* 4: + the radio's station */
@@ -65,7 +65,6 @@ static void defaults(void)
 {
 	memset(&settings, 0, sizeof settings);
 	strcpy(settings.tz, TZ_DEFAULT);
-	settings.scene = 1;   /* the digital clock */
 	settings.drift = true;
 	settings.round = true;   /* the clock's own screen is the tube */
 }

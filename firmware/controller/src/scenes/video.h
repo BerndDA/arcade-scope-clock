@@ -61,5 +61,8 @@ bool video_over(void);
 bool video_show(void);
 void video_shapes_draw(struct scope_dl *dl);
 bool video_playing(void);
+/* A filled picture's (vfill.h) edge, by the settings: also for GAME BOY and THRUST */
+struct vframe;
+void video_edge(struct vframe *f);
 /* A sender asked for the scene while it was closed: true once. The main loop opens it */
 bool video_called(void);

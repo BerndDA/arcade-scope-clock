@@ -12,7 +12,7 @@ const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "
                                               "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO", "COMICS",
                                               "KIWI DES SCHICKSALS", "VIDEO", "GIANA SISTERS", "TRAILER", "BUBBLE BOBBLE", "VECTREX", "GAME BOY", "FROGGER", "BOULDER DASH", "THRUST", "SNES TUNES"};
 
-enum kind { SCENE, C64GAME, VXCART, GBCART, KART, DOOM, H12, DRIFT, SCREEN, SIDCHIP, SOUND, SPEAKER, WIFI, CAL, SUB };
+enum kind { SCENE, C64GAME, VXCART, GBCART, KART, DOOM, H12, DRIFT, SCREEN, EDGE, SIDCHIP, SOUND, SPEAKER, WIFI, CAL, SUB };
 struct item {
 	const char *label;
 	enum kind kind;
@@ -48,6 +48,7 @@ static const struct item settings_items[] = {
 	{"12 HOURS", H12, 0},
 	{"DRIFT", DRIFT, 0},
 	{"SCREEN", SCREEN, 0},
+	{"SCREEN EDGE", EDGE, 0},
 	{"WI-FI", WIFI, 0},
 };
 /* The C64's games, each a scene of its own */
@@ -90,6 +91,7 @@ static bool change(enum kind k, int dir)
 	case H12: settings.h12 = !settings.h12; return true;
 	case DRIFT: settings.drift = !settings.drift; return true;
 	case SCREEN: settings.round = !settings.round; return true;
+	case EDGE: settings.edge = settings_edge() ? 0 : SETTINGS_EDGE; return true;
 	case SOUND:
 		settings.sound_off = !settings.sound_off;
 		sid_bus_mute(settings.sound_off);
@@ -170,6 +172,7 @@ int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
 		case H12: snprintf(v, 16, "%s", settings.h12 ? "ON" : "OFF"); break;
 		case DRIFT: snprintf(v, 16, "%s", settings.drift ? "ON" : "OFF"); break;
 		case SCREEN: snprintf(v, 16, "%s", settings.round ? "TUBE" : "SCOPE"); break;
+		case EDGE: snprintf(v, 16, "%s", settings_edge() ? "ON" : "OFF"); break;
 		case SIDCHIP: snprintf(v, 16, "%s", settings.sid_auto ? "AUTO" : settings.sid8580 ? "8580" : "6581"); break;
 		case SOUND: snprintf(v, 16, "%s", settings.sound_off ? "OFF" : "ON"); break;
 		case SPEAKER: snprintf(v, 16, "%s", settings.speaker_off ? "OFF" : "ON"); break;

@@ -81,6 +81,7 @@ void picture_frame(struct console *c)
 		for (int j = k; j < dl->n; j++) dl->items[j].every = !dim;   /* until fit() is done */
 	}
 	fit();
+	if (settings_edge()) scope_edge_mark(dl, settings.round);
 	beam_frame_publish(dl);
 	usbview_frame(dl, picture_wide);
 	last = dl;

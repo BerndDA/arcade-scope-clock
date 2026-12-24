@@ -22,6 +22,10 @@
 #define VF_ORBIT_MAX  256
 #define VF_BYTES      (VF_ORBIT_MAX * VF_STEPS / 8)
 
+/* The screen's edge, drawn after each sweep: a circle in one orbit, or a rectangle in six (its long
+ * sides in halves). Before each a dark orbit, while the beam jumps there, and one for the way back */
+enum vf_edge { VF_EDGE_NONE, VF_EDGE_ROUND, VF_EDGE_RECT };
+
 struct vframe {
 	int n;                /* orbits: 1 .. VF_ORBIT_MAX */
 	int steps;            /* in bits: VF_STEPS or half of it */
@@ -30,6 +34,8 @@ struct vframe {
 	                       * ellipse's half height. Picture units, ±1 = ±2.5 V */
 	const uint8_t *bits;
 	float ox, oy;         /* the middle's place, as a, b, c (GAME BOY's burn-in drift; VIDEO: 0) */
+	enum vf_edge edge;
+	float ex, ey;         /* its half width and height, round 0, 0 */
 };
 
 /* At the start of a sweep: the frame to draw (the same again, or a new one); NULL: dark */
@@ -39,7 +45,7 @@ struct vfill {
 	vfill_frame_fn frame;
 	void *ctx;
 	const struct vframe *f, *cur_f;   /* the sweep's; the orbit's whose pins go out next */
-	int pos, cur;                     /* in the sweep; that orbit's number */
+	int pos, cur;                     /* in the sweep; that orbit's number, or -1, -2, ...: the edge's */
 	uint32_t base_w[VF_PIN_WORDS];    /* the fixed signals, as pin words */
 };
 

@@ -630,6 +630,13 @@ static void update(bool paused, struct scope_input in, struct pad_state pad)
 	}
 }
 
+void video_edge(struct vframe *f)   /* as scope_edge_mark */
+{
+	f->edge = !settings_edge() ? VF_EDGE_NONE : settings.round ? VF_EDGE_ROUND : VF_EDGE_RECT;
+	f->ex = SCOPE_EDGE_IN * (settings.round ? SCOPE_TUBE_R * SCOPE_TUBE_GAIN_X : SCOPE_SCREEN_X);
+	f->ey = SCOPE_EDGE_IN * (settings.round ? SCOPE_TUBE_R * SCOPE_TUBE_GAIN_Y : SCOPE_SCREEN_Y);
+}
+
 /* The newest frame whose time has come */
 bool video_show(void)
 {
@@ -677,6 +684,7 @@ bool video_show(void)
 		}
 		s->use = SHOWN;
 		last = s;   /* before the output gets it: slot_for leaves it alone */
+		video_edge(&s->f);
 		beam_video_show(&s->f);
 		st.shown++;
 		shown_no = s->no;
