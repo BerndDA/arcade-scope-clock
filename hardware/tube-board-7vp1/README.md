@@ -1,10 +1,10 @@
-# Tube board for the RCA 7VP1 (v0.1, circuit only)
+# Tube board for the RCA 7VP1 (v0.1)
 
 **This board carries up to about 1650 V (1750 V while it starts), at currents that can kill.** Measure only with the power off and the capacitors discharged: 10 s after switch-off, and check.
 
 The driver for a 7-inch 7VP1 (or 7VP31), for a future version of the clock. It starts from [../tube-board-74a/](../tube-board-74a/) and takes the same signals from the circle generator and the same I2C from the controller.
 
-**Status:** schematic and simulations. It matches `design.py`. No placement, no PCB, no case, nothing built or measured. Open points: [OPEN.md](OPEN.md).
+**Status:** schematic, simulations and a first PCB layout (fully routed, the DRC reports no errors and no open connections). No fab files, no case, nothing built or measured. Open points: [OPEN.md](OPEN.md).
 
 ![Schematic](tube-board-7vp1.png)
 
@@ -77,7 +77,7 @@ All of these are models. The scripts are in [tools/](tools/), and each says what
 
 **Deflection** (`xy_spice.py`). The largest circle reaches 90 mm from the centre on a middling tube. With the least sensitive tube, the spot 10 mm off and HT at 240 V it still reaches 80 mm (the screen needs 76). Distortion 0.4 % at most, 0.2 % typical; lag 3.2–3.3° on both axes, 0.1° apart. A 37 mm jump is within 0.12 mm when the beam comes on after 2 µs; a 75 mm jump needs 3 µs (the HM 412, assumed: 2.45 µs).
 
-This takes 4 pF of board capacitance at each collector, a guess for the eight load resistors and their tracks. With 2 pF the same jumps take 1.5 and 2.4 µs, so on the PCB the collector nodes have to stay small: the strings' HT ends may spread out, their collector ends not.
+This takes 4 pF of board capacitance at each collector, a guess for the eight load resistors and their tracks. With 2 pF the same jumps take 1.5 and 2.4 µs, so on the PCB the collector nodes have to stay small. In the layout only the tab, two resistor pads and the follower's base hang on each; not calculated yet.
 
 **Grid driver** (`blank_spice.py`). The beam comes on 0.15–0.2 µs late and goes off within 0.04 µs, at every brightness.
 
@@ -86,6 +86,24 @@ This takes 4 pF of board capacitance at each collector, a guess for the eight lo
 **Switch-off and hot restart** (`hv_sim.py`). The dark grid stays at least 2.7 times past the highest cut-off, with RV3's wiper open too. Everything is below 60 V about 2 s after switch-off, 7 s with RV3 open. Without the bleeders the ladder still holds more than 60 V after 20 s.
 
 **Not protected for now: a still spot when a supply fails.** Without +12 V or HT the deflection stops, but the ladder keeps more than 1 kV on the tube for ~0.3 s. The beam goes dark by itself only if BLANK goes low, or when +5 V or the cathode side's supply is gone. An earlier version had a gate for this; it is out again, in favour of a simpler way to be found: [OPEN.md](OPEN.md).
+
+## PCB
+
+![Top](tube-board-7vp1-top.png)
+
+Before the router, with everything the script draws:
+
+![Placement and drawn tracks](tube-board-7vp1-placement.png)
+
+190 × 128 mm, 2 layers, on purpose larger than it has to be. The voltage falls from left to right, so neighbours are never far apart in voltage. Everything is in [tools/placement.py](tools/placement.py).
+
+- **Drawn by script, not by the router:** all high voltage. The ladder is one cell repeated seven times, the plate loads one row repeated four times; then the cathode filter, focus, grid rail and ultor.
+- **Taken over from the DG7-74A board:** the tracks of the 15 V input, the boost, the op-amps, the grid driver and the brightness circuit (~670 tracks and vias). A piece goes in only if it keeps clear of everything here.
+- **Left to the router:** the rest of the low-voltage nets and the cathode side's logic.
+- **Clearances:** `V` in `placement.py` gives every high-voltage net as a function of the ultor, HT and the switch node. The DRC rules follow from the largest voltage two nets can have at the same moment, by IPC-2221B (B2, uncoated). A part's own pads are exempt: it is rated for its voltage.
+- **The barrier:** 8.1 mm between ground and the cathode side, where 1.58 kV needs 7.9. The isolators have TI's high-voltage pads for it (KiCad's standard ones leave 7.3 mm) and a slot under them; PS1 has 22.8 mm without copper. `tools/gaps.py` measures the gaps on the finished copper, without using the DRC's rules.
+
+`gen_pcb.py`, then `route.py --first` (4 to 5 minutes; the first board that came out complete was the fourth run); see [../README.md](../README.md#pipeline).
 
 ## Isolation
 

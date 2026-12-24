@@ -1,7 +1,7 @@
 """The arcade scope clock tube board for the RCA 7VP1 (7 inch, electrostatic), as data: every part, its pin -> net
 map and its place on the sheet. hardware/tools/gen_schematic.py turns this into tube-board-7vp1.kicad_sch.
 
-The circuit only: no placement, no PCB yet. It starts from hardware/tube-board-74a/ (power in, boost controller, grid
+The layout is in placement.py. The circuit starts from hardware/tube-board-74a/ (power in, boost controller, grid
 driver, brightness, deflection pairs: explained in that board's design.py and its first version's README). Why and what
 changed, with the simulations: ../README.md. Here the numbers.
 
@@ -76,11 +76,11 @@ FP_IDC10 = "Connector_IDC:IDC-Header_2x05_P2.54mm_Vertical"
 FP_HDR2 = "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
 FP_JST5 = "Connector_JST:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical"
 FP_VH4 = "Connector_JST:JST_VH_B4P-VH_1x04_P3.96mm_Vertical"     # J3 only: keyed apart from J4
-FP_MGJ6 = "ScopeClock:Converter_DCDC_Murata_MGJ6DxxxxxxSC_THT"         # to be drawn with the PCB
+FP_MGJ6 = "ScopeClock:Converter_DCDC_Murata_MGJ6DxxxxxxSC_THT" 
 FP_QFN20 = "Package_DFN_QFN:QFN-20-1EP_3x3mm_P0.4mm_EP1.65x1.65mm"
 FP_C1812 = "Capacitor_SMD:C_1812_4532Metric"                  # 100 nF 1 kV for the ladder
 FP_HDR4 = "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"
-FP_SOIC16W = "Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm"         # the I2C isolator, across the slot
+FP_SOIC16W = "ScopeClock:SOIC-16W_HV_7.5x10.3mm_P1.27mm_Clearance8.1mm"   # both isolators: TI's HV pads, 8.1 mm apart (KiCad's leave 7.3)
 FP_SOT23_6 = "Package_TO_SOT_SMD:SOT-23-6"
 FP_HVWIRE = "Connector_Wire:SolderWire-1sqmm_1x01_D1.4mm_OD3.9mm"   # 3 mm HV wire, soldered in (held at the case grommet)
 
