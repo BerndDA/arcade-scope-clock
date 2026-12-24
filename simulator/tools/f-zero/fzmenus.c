@@ -19,9 +19,16 @@ bool fz_racing(const uint8_t *ram) { return ram[0x54] == RACE && ram[0x55] >= 2;
 bool fz_course(const uint8_t *ram) { return ram[0x54] == RACE && ram[0x55] < 2; }
 
 /* ---- Text: the clock's own font, by a list of its own, as shapes */
+#ifdef FZ_TEXT_LIST
+struct scope_dl *FZ_TEXT_LIST(void);
+#endif
 static void text(const char *s, float x, float y, float h, int part)
 {
+#ifdef FZ_TEXT_LIST   /* the Pico: a list of the beam's that is free */
+	struct scope_dl *const dl = FZ_TEXT_LIST();
+#else
 	static struct scope_dl own, *const dl = &own;
+#endif
 	scope_dl_begin(dl, 0.0f, 0.0f);
 	scope_dl_round(dl, 0.0f);
 	scope_dl_gain(dl, 0.5f, 0.5f);

@@ -1,12 +1,13 @@
 # F-Zero as lines
 
-F-Zero (SNES, 1990) as a vector game, the way of [Super Mario Kart](../mario-kart/README.md): the track's edges with their lamps in perspective, the cars, the map above the horizon. The game runs on the Mac in a window, its strokes beside it on the simulated clock (the simulator's viewer page). Not on the clock yet.
+F-Zero (SNES, 1990) as a vector game, the way of [Super Mario Kart](../mario-kart/README.md): the track's edges with their lamps in perspective, the cars, the map above the horizon. The game runs on the Mac in a window, its strokes beside it on the simulated clock (the simulator's viewer page) or on the clock's VIDEO scene over Wi-Fi. For the clock's own Pico: [firmware/fzero](../../../firmware/fzero/README.md).
 
 ```
 make get                 # once: the emulator, to build/snes (Mario Kart's)
 make play                # straight to the first race, Mute City I; beside it the simulated clock in Chrome
 make play COURSE=3       # alone on one of PRACTICE's seven courses
 make play MENUS=1        # from the title on
+make play CLOCK=1        # also on the clock over Wi-Fi (or CLOCK=its address), by Doom's sender; the sound stays on the Mac
 make scenes              # the menus, the words over a race, its end: all beside the game's on one sheet, build/snes/fzero/scenes/all.png
 make stills              # stills beside the game's own picture: build/snes/fzero/still; COURSE=3, ROUND=1 for the round screen
 node still.js 1800 2100 --course=2 2060=B70,00   # other frames; 1955:Br presses buttons, 2060=B70,00 writes a byte to the RAM
@@ -34,6 +35,7 @@ node still.js 1800 2100 --course=2 2060=B70,00   # other frames; 1955:Br presses
 - **The cars**, five, two bytes each: x `$0B70` (fraction `$0B80`), y `$0B90` (`$0BA0`), heading `$0BD0` (`$C000` a turn, clockwise from north), height `$0BC0` (256 a pixel, 5 to 6 on the ground), there or not `$0B00` bit 7, colours `$0C40` (palette 4 blue, 5 green, 6 gold, 7 pink). From behind they are drawn by hand after the sprites, from other sides as a small solid. The player's own has its body ahead of the back, too: shoulders, nose and canopy in depth, seen from above and turning with it.
 - **Beside the map:** place `$0DC8`, speed `$0A58` (three digits), time `$C0` (BCD), power `$C9` (`$0800`: full), laps completed `$0F53` (drawn: the lap one is on, of five), the boosts left as marks above it.
 - **Past the finish** the player's slot is only the camera, which looks around; the car drives on in a sixth slot (`$0B0A`, `$0B7A`, `$0B9A`, ...). Bit 5 of `$0B0A`: it broke, drawn as splinters flying apart.
+- **The jets glow** while the throttle is held, as in the game: its sprites 60 to 63 (tiles `62`, `63`, `72`, then none, a frame each) say how, drawn as rings in the player's jets.
 - **Fire:** `$0CF4` counts a boost down from 255: flames from the lower jets. While the power falls, sparks, on the side where the map has a barrier beside the car.
 - **The skyline** turns with the heading, 48 fields around, one kind for each place by the course's number `$53` (0 to 14, the three leagues' five each): roofs, islands and clouds, dunes, a ridge, pillars, masts, pyramids, tables. Drawn anew after the game's, not read from it.
 

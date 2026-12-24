@@ -7,7 +7,7 @@
 #include "scope.h"
 #include "settings.h"
 
-#include "scene.h"
+#include <scene.h>      /* F-Zero (../../fzero) has its own */
 #include "usbview.h"
 
 #define BRIGHT 3.0f             /* the strokes' repeats, times the usual; the dim ones 1, dim ellipses 2: as in the clock's VIDEO scene */

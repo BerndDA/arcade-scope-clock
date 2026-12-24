@@ -12,14 +12,18 @@
 enum { FZ_LINE = 0, FZ_ELLIPSE = 1 };
 enum { FZ_HERO = 0, FZ_OTHERS = 1, FZ_FIELD = 2, FZ_BACK = 3 };   /* BACK: dim */
 struct fz_shape { uint8_t kind, mask, part; float v[4]; };
+#ifndef FZ_SHAPES
 #define FZ_SHAPES 1024   /* the clock's VIDEO scene takes as many a frame */
+#endif
 
 /* What is traced, in the order it is drawn */
 enum { FZ_EDGE, FZ_JUMP, FZ_DASH, FZ_MINE, FZ_START, FZ_PIT, FZ_HOLE, FZ_ROUGH, FZ_ICE, FZ_KINDS };
 
 /* The track: polylines in the map's pixels (8192 x 4096, y down). Two courses can share a map */
+#ifndef FZ_LINES   /* the Pico has less room: 300 and 1800, as much as the game's own need */
 #define FZ_LINES 700
 #define FZ_VERTS 7000
+#endif
 struct fz_track {
 	uint16_t n, verts;
 	struct { uint16_t from, n; uint8_t kind; int16_t x0, x1, y0, y1; } line[FZ_LINES];
@@ -42,6 +46,7 @@ struct fz_race {
 	bool alone, over, lost;   /* PRACTICE without a rival: no place; past the finish; YOU LOST */
 	uint8_t course;           /* 0 to 14: the three leagues' five each */
 	bool boost;
+	uint8_t glow;             /* the jets, the throttle held: 1, 2 larger, 3 a flare, 0 dark; in turn, a frame each */
 	int8_t spark;             /* the power falls: at a barrier to the left -1 or right 1, 2: elsewhere */
 	unsigned frame;           /* counts on, for what flickers */
 	uint8_t burst;            /* frames since the car broke, 0: it didn't */

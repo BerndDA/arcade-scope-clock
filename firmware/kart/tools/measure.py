@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from say import port
 
 mac = dict(l.split() for l in subprocess.run(sys.argv[1:] + ["3000"], capture_output=True, text=True, check=True).stdout.splitlines())
-fd, line, on, bad, seen, last = port("Arcade Scope Kart"), b"", False, 0, 0, time.time()
+fd, line, on, bad, seen, last = port(os.environ.get("PRODUCT", "Arcade Scope Kart")), b"", False, 0, 0, time.time()
 while time.time() - last < 60:
     if not select.select([fd], [], [], 1)[0]: continue
     b = os.read(fd, 4096)

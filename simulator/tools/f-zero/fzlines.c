@@ -253,6 +253,9 @@ void fz_race(struct fz_race *r, const uint8_t *ram, const uint16_t *color)
 	r->burst = burst;
 	r->course = ram[0x53];
 	r->boost = ram[0xCF4] && r->car[0].here;   /* counts down from 255 */
+	/* The glow in the jets is sprites, 60 on: three tiles in turn, then parked at 128, 128 */
+	const uint8_t *jet = ram + 0x200 + 4 * 60;
+	r->glow = !r->car[0].here || jet[1] >= 0xE0 || (jet[0] == 128 && jet[1] == 128) ? 0 : jet[2] == 98 ? 1 : jet[2] == 99 ? 2 : jet[2] == 114 ? 3 : 0;
 	/* Sparks for as long as the power falls (every other frame), on the side where the barrier is */
 	static unsigned had;
 	static uint8_t rub;
@@ -441,6 +444,8 @@ static void around(float x1, float y1, float x2, float y2, const float (*p)[2], 
 
 static const uint8_t face[5][4] = {{0, 1, 2, 3}, {5, 4, 7, 6}, {1, 5, 6, 2}, {4, 0, 3, 7}, {3, 2, 6, 7}};   /* back, front, right, left, top */
 
+static uint8_t glow;   /* fz_race's, for the player's car */
+
 /* A car around cx, cy, a map pixel being unit wide, turned by rel from being seen from behind */
 void fz_solid(int type, float cx, float cy, float unit, float rel, int part)
 {
@@ -493,6 +498,11 @@ void fz_solid(int type, float cx, float cy, float unit, float rel, int part)
 		for (q++; *q != 99 && px44 > 14.0f; q += 5) for (int s = q[0] ? -1 : 1; s <= 1; s += 2) {
 			const float a = (float)(s * q[0]);
 			fz_ellipse(QX(a, q[1]), QY(a, q[1]), u * (float)q[2], u * (float)q[3], q[4] == 1 ? 0xFF : 0x0F, part);
+			/* the throttle's glow: rings in the ring, as one bright spot; the flare hangs out below */
+			static const float ring[4][3] = {{0}, {0.25f, 0.0f, 0.0f}, {0.3f, 0.7f, 0.0f}, {0.4f, 0.8f, 1.15f}};
+			const float low = glow == 3 ? 3.0f : 0.0f;
+			for (int i = 0; i < 3 && part == FZ_HERO && q[4] == 1 && ring[glow][i] > 0.0f; i++)
+				fz_ellipse(QX(a, q[1] - low), QY(a, q[1] - low), u * (float)q[2] * ring[glow][i], u * ((float)q[3] + 0.3f * low) * ring[glow][i], 0xFF, part);
 		}
 #undef QX
 #undef QY
@@ -790,7 +800,9 @@ void fz_view(const struct fz_track *t, const struct fz_race *r, bool wide)
 		}
 		left &= ~(1u << near);
 		if (d < BACK - 12.0f) continue;   /* behind the player: it would cover the picture's front */
+		glow = near ? 0 : r->glow;
 		car(&r->car[near], !near || near == 5);
+		glow = 0;
 	}
 
 	int loose = 30;   /* stones a frame */
@@ -865,12 +877,13 @@ void fz_view(const struct fz_track *t, const struct fz_race *r, bool wide)
 	fz_map(t, r, hz + high + 0.015f, 0.95f, wide ? Y_HIGH - hz - high - 0.03f : 0.44f, FZ_BACK);
 	const float xl = wide ? -1.24f : -0.98f, xr = wide ? 0.62f : 0.60f;
 	if (r->rank >= 1 && r->rank <= 20 && !r->alone) {   /* left: the place */
-		if (r->rank > 9) number(r->rank / 10, xl, up + 0.24f, 0.22f, FZ_OTHERS);
-		number(r->rank % 10, xl + (r->rank > 9 ? 0.16f : 0.0f), up + 0.24f, 0.22f, FZ_OTHERS);
+		const float x = wide ? xl : -0.89f, y = up + (wide ? 0.24f : 0.20f), h = wide ? 0.22f : 0.17f;   /* round: inside the edge */
+		if (r->rank > 9) number(r->rank / 10, x, y, h, FZ_OTHERS);
+		number(r->rank % 10, x + (r->rank > 9 ? 0.72f * h : 0.0f), y, h, FZ_OTHERS);
 	}
 	for (int i = 0, z = 1; i < 3; i++) {   /* right: the speed, below it the time */
 		z = z && !r->speed[i] && i < 2;
-		if (!z) number(r->speed[i], xr + 0.12f * (float)i, up + 0.26f, 0.17f, FZ_OTHERS);
+		if (!z) number(r->speed[i], xr + 0.12f * (float)i - (wide ? 0.0f : 0.04f), up + (wide ? 0.26f : 0.215f), 0.17f, FZ_OTHERS);
 	}
 	for (int i = 0; i < 5; i++) number(r->time[i], xr + 0.075f * (float)i + (i > 2 ? 0.10f : i ? 0.05f : 0.0f), up + 0.07f, 0.09f, FZ_FIELD);
 	/* beside the place: which lap of the five, and a mark for each boost */

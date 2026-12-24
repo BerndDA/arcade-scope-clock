@@ -15,6 +15,7 @@
 
 #include <SDL.h>
 
+#include "clock.h"
 #include "fzmenus.h"
 #include "scope.h"
 #include "ppu.h"
@@ -86,15 +87,18 @@ static void trace(void)
 	if (!fz_trace(&track, snes->ram)) fprintf(stderr, "a track with more edges than there is room for\n");
 }
 
-static void strokes(void)
+/* clock: also to the clock, at that time; its tube's picture is then the page's, too (each picture counts as a frame) */
+static void strokes(bool clock, uint32_t ms)
 {
 	static struct fz_shape s[FZ_SHAPES];
 	static unsigned frame;
+	const bool wide = !clock || clock_wide();
 	if (fz_racing(snes->ram) || fz_course(snes->ram)) trace();
-	const int n = fz_picture(&track, snes->ram, snes->ppu->cgram, frame, true, s, FZ_SHAPES);
+	const int n = fz_picture(&track, snes->ram, snes->ppu->cgram, frame, wide, s, FZ_SHAPES);
 	frame++;
+	if (clock) (wide ? clock_shapes_wide : clock_shapes)(ms, (const doomlines_shape_t *)s, n);
 	scope_dl_begin(&dl, 0.0f, 0.0f);
-	scope_dl_round(&dl, 0.0f);
+	scope_dl_round(&dl, wide ? 0.0f : SCOPE_TUBE_R);
 	scope_dl_gain(&dl, SCOPE_SIZE_FULL / SCOPE_TUBE_R, SCOPE_SIZE_FULL / SCOPE_TUBE_R);
 	for (int i = 0; i < n; i++) {
 		dl.bright = s[i].part != FZ_BACK ? 3.0f : s[i].kind == FZ_LINE ? 1.0f : 2.0f;   /* as the clock's VIDEO scene */
@@ -155,7 +159,8 @@ int main(int argc, char **argv)
 	if (snd) SDL_PauseAudioDevice(snd, 0);
 
 	if (argc > 3 && !strncmp(argv[3], "--to=", 5)) to_frame(atoi(argv[3] + 5), argv + 4, argc - 4);
-	const char *secs = getenv("FZ_SECONDS");
+	const char *secs = getenv("FZ_SECONDS"), *where = getenv("FZ_CLOCK");
+	const bool wifi = where && *where && !clock_start(strcmp(where, "1") ? where : NULL);
 	const uint32_t end = secs ? SDL_GetTicks() + 1000u * (uint32_t)atoi(secs) : 0;
 	const double tick = (double)SDL_GetPerformanceFrequency() / FPS;
 	double next = (double)SDL_GetPerformanceCounter(), work = 0.0, most = 0.0;
@@ -184,7 +189,8 @@ int main(int argc, char **argv)
 
 		snes_setPixels(snes, pix);
 		const double t0 = (double)SDL_GetPerformanceCounter();
-		strokes();
+		const uint32_t ms = (uint32_t)(next * 1000.0 / (double)SDL_GetPerformanceFrequency());   /* even, not when it was ready */
+		strokes(wifi && clock_poll(ms), ms);
 		const double t1 = ((double)SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency();
 		work += t1;
 		most = fmax(most, t1);
@@ -202,6 +208,7 @@ int main(int argc, char **argv)
 		if (now - next > 10 * tick) next = now;   /* the Mac was busy or asleep */
 		else if (next > now) SDL_Delay((Uint32)((next - now) * 1000.0 / (double)SDL_GetPerformanceFrequency()));
 	}
+	if (wifi) clock_stop();
 	if (secs) fprintf(stderr, "%u frames, the strokes %.2f ms each, at most %.1f\n", frames, work / frames, most);
 	const int n = snes_saveBattery(snes, sram);
 	if (n > 0 && n <= (int)sizeof sram && (f = fopen(argv[2], "wb"))) { fwrite(sram, 1, (size_t)n, f); fclose(f); }
