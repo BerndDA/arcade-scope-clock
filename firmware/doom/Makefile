@@ -47,6 +47,7 @@ image: wad
 	python3 -c "import sys; p = open('build/scope_doom.bin', 'rb').read(); open('$(IMAGE)', 'wb').write(p.ljust($(WAD_OFFSET), b'\xff') + open('$(FLASH)', 'rb').read())"
 	@mkdir -p $(IMAGES)
 	cp $(IMAGE) $(IMAGES)/doom.bin.new && mv $(IMAGES)/doom.bin.new $(IMAGES)/doom.bin
+	python3 ../controller/tools/serve.py --write > /dev/null   # what make serve serves, also while it runs
 
 flash: image
 	$(MAKE) -C ../boot load-doom BIN=$(CURDIR)/$(IMAGE)

@@ -26,7 +26,7 @@ load:
 	$(PICO) picotool load $(BIN) -t bin -p $(N) -u -v $(CLOCK)
 	$(PICO) picotool erase -r 10017000 10018000 $(CLOCK) > /dev/null && picotool reboot $(CLOCK)
 	@mkdir -p $(IMAGES)
-	@case $(BIN) in *measure*) ;; *) cp $(BIN) $(IMAGES)/$(NAME).bin.new && mv $(IMAGES)/$(NAME).bin.new $(IMAGES)/$(NAME).bin;; esac
+	@case $(BIN) in *measure*) ;; *) cp $(BIN) $(IMAGES)/$(NAME).bin.new && mv $(IMAGES)/$(NAME).bin.new $(IMAGES)/$(NAME).bin; python3 ../controller/tools/serve.py --write > /dev/null;; esac    # (what make serve serves, also while it runs)
 load-doom:
 	$(there)
 	$(PICO) picotool erase -r 10017000 10018000 $(CLOCK) > /dev/null

@@ -7,7 +7,7 @@ make flash     # once for a Pico: the loader, the Wi-Fi firmware, the clock. The
 make build     # only build; TALK=1: it tells over USB what it loads
 ```
 
-After that, `make flash` in [../controller](../controller), [../kart](../kart) or [../doom](../doom) writes only that program. For the clock and Kart it also keeps a copy in `server/firmware/` (not in git: Kart has the ROM in it), which `make serve` offers: what comes back after Doom is what was flashed last.
+After that, `make flash` in [../controller](../controller), [../kart](../kart) or [../doom](../doom) writes only that program. For the clock and Kart it also keeps a copy in `server/firmware/` (not in git: Kart has the ROM in it), which `make serve` offers, a running one at once: what comes back after Doom is what was flashed last.
 
 | From | Size | What |
 | --- | --- | --- |
