@@ -21,7 +21,7 @@ A wire from the SIDKick's `A8/IO`, one of the two pads on its top (meant for a s
 - **What it says:** every 20 ms 16 bytes ([sback.h](../common/snes/sback.h)): how long it has been up, how busy core 1 is, gaps in the writes, writes lost, sound late. [src/back.c](src/back.c) sends it by UART1; the clock's UART0 keeps two of them, so no interrupt is needed there.
 - **What it is for:** the clock knows when our firmware is up instead of waiting 0.65 s, and after a lost write it repeats the sound RAM in 3 s instead of 11. In the clock's test, simulated: up in 77 ms instead of 660, writes lost made good in 1.4 s instead of 7. On the clock (2026-12-25): three times to the SNES and back, and Mario Kart, no write lost; the clock went on some 10 to 20 ms after our firmware listened. Mario Kart starts the chip a second time after power on only if it hears nothing.
 - **Without the wire** all goes as before.
-- **Neither drives the other without power:** the SIDKick sends only while it sees the clock's PHI2; the clock's pin is always an input. Its pull-up has to be there before PHI2 runs: the SIDKick's own firmware takes a low on `A8` for a second SID's select.
+- **Neither drives the other without power:** the SIDKick sends only while it sees the clock's PHI2; the clock's pin is always an input. Its pull-up has to be there before PHI2 runs: the SIDKick's own firmware takes a low on `A8` for a second SID's select. A program for the clock from before the wire has no pull-up: Doom's sound was garbled with one (2026-12-25).
 - **Not in the SID mode:** its own firmware says nothing there; that needs its source, and 0.31's isn't published.
 
 ## Its parts
@@ -34,7 +34,7 @@ A wire from the SIDKick's `A8/IO`, one of the two pads on its top (meant for a s
 | --- | --- |
 | `make loader` | To `build/`: `start.bin` (the first 4 KB with the new start address), `loader.bin`, and `original.bin` (the first 4 KB as they were). Nothing is sent |
 | `make image` | `build/flash.bin`: the whole flash as it shall be, its own firmware, ours and the loader. Nothing is sent |
-| `make check-loader` | The loader's code in an emulated processor ([test/loader.py](test/loader.py)): which firmware starts in which case, pins and clocks left as they were; and `flash.py` against a file, cut off at each write |
+| `make check-loader` | The loader's code in an emulated processor ([test/loader.py](test/loader.py)): which firmware starts in which case, pins and clocks left as they were; the DAC mode's loudness; and `flash.py` against a file, cut off at each write |
 | `make flash` | Ours and the loader into the flash, the SIDKick in its boot mode ([tools/flash.py](tools/flash.py)). It writes only if the flash is as expected, the start address last, and reads all again. `SKPICO=0.30`: with its own firmware as it came |
 | `make unflash` | Out again: only its own firmware left, 0.31 beta or with `SKPICO=0.30` the flash as in the backup |
 | `make tryout` | Loads [src/tryout.c](src/tryout.c) into the SIDKick's RAM (in its boot mode) and starts it; its flash stays untouched, and switched off and on it is the SID again. Over USB, a letter each: `d` and `p` the pins, `w` the bus' writes, `t` a tone on the DAC, `s` the sound chip's speed, `a` and `A` the way back at 1 and 3 Mbaud (the clock: `@sidline`), `5` 1 kHz on `A5/A6`, to find a wire on the wrong pad, `b` back to the boot mode |
@@ -45,9 +45,10 @@ A wire from the SIDKick's `A8/IO`, one of the two pads on its top (meant for a s
 
 ## Its own firmware
 
-0.31 beta (`SKpico_v0.31b`, 2026-10-24): the DAC with 32 bits, better and faster filters. Its source isn't published either, and we don't need it: only the start address in the finished file is changed, as before. The file is `U64_C64U/UF2/SKpico2350_DAC_RGB.uf2` of [the release's zip](https://github.com/frntc/SIDKick-pico/releases/tag/SKpico_v0.31b), to be put to `build/sidkick/SKpico2350_DAC_RGB-0.31b-U64.uf2` (not in the repo).
+0.31 beta (`SKpico_v0.31b`, 2026-10-24): the DAC with 32 bits, better and faster filters. Its source isn't published either, and we don't need it: only the start address in the finished file is changed, as before, and one mistake made good (below). The file is `U64_C64U/UF2/SKpico2350_DAC_RGB.uf2` of [the release's zip](https://github.com/frntc/SIDKick-pico/releases/tag/SKpico_v0.31b), to be put to `build/sidkick/SKpico2350_DAC_RGB-0.31b-U64.uf2` (not in the repo).
 
 - **The right one of 56:** the same file of 0.30 is what the chip came with, all but the settings; no other is. The name in the code (`UDAC64`) is the same for other boards, so [tools/version.py](tools/version.py) takes only the file with the known checksum. A newer version: compare as before, then add its checksum there.
+- **Its DAC mode is silent as released:** the sound has 32 bits now, but the DAC mode (the web radio, VIDEO's sound, samples) still makes 16-bit samples, `(x - 128) << 7`, 90 dB too quiet. [tools/version.py](tools/version.py) makes that `<< 22` in its three places, as loud as 0.30; [test/dac.py](test/dac.py) runs the firmware's own code with all 256 values in an emulated processor, 0.30 and 0.31 before and after. A later version may have it right: look first.
 - **What the clock needs is the same** in the code of both: the commands to `$D41F` (`$FF`, `$FB`; `$FC`, `$F9` to `$FB`), the settings' place and layout, their defaults.
 - **Its settings are the defaults** now. The chip came with 6581 and with bus timings of its own (7 and 11, the defaults are 3 and 12), which are in the backup: should it misread the bus, those are the first to try.
 - **Back to 0.30:** `make flash SKPICO=0.30`, boot mode as always. While one version replaces the other the first sector is empty: cut off there, the chip comes up in its boot mode, and the same command goes on.

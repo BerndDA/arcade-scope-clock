@@ -49,17 +49,19 @@ def is_start(b):
     return have[:4] == b[:4] and have[8:SECTOR] == b[8:SECTOR] and have[4:8] in (b[4:8], new[4:8])
 
 
+def is_it(b): return is_start(b) and have[SECTOR:HALF] == b[SECTOR:HALF]
+
+
 have = read()
 if have[HALF:] != base[HALF:] and have[LOADER:LOADER + 8] not in (b"SKLOADER", b"\xff" * 8): sys.exit("something else is in the upper half: nothing written")
 swap = have[:SECTOR] == BLANK       # another version was being written, and cut off
 if swap:
     if have[SECTOR:3 * SECTOR] != base[SECTOR:3 * SECTOR]: sys.exit("its first 4 KB are empty, and the rest isn't a SIDKick's: nothing written")
-elif is_start(base):
-    if have[SECTOR:HALF] != base[SECTOR:HALF]:
+elif not is_it(base):
+    swap = any(is_it(b) for b in others)
+    if not swap and is_start(base):
         n = [i for i in range(SECTOR, HALF) if have[i] != base[i]]
         sys.exit(f"the original's part isn't as in the backup ({len(n)} bytes, from {FLASH + n[0]:#x} on; its settings?): nothing written")
-else:
-    swap = any(is_start(b) and have[SECTOR:HALF] == b[SECTOR:HALF] for b in others)
     if not swap: sys.exit("its own firmware is none of those known, or its settings were changed: nothing written")
 print("the chip is as expected" + (", with another version" if swap else "") + "; writing:", flush=True)
 want = new if what == "install" else base

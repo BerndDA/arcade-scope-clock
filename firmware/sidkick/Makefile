@@ -6,26 +6,28 @@
 #   make image      build/flash.bin, the whole flash as it shall be: the original, ours, the loader. Nothing is sent
 #   make flash      ours and the loader into the SIDKick's flash (boot mode); make unflash: out again, only its own left
 #                   SKPICO=0.30: with its own firmware as it came, instead of 0.31 beta; both also change the version
-#   make check-loader   the loader's code in an emulated processor; flash.py against a file
+#   make check-loader   the loader's code and the SIDKick's DAC mode in an emulated processor; flash.py against a file
 #   make check      the game's sound over the bus and through player.c beside a chip told directly (WAV=1: build/player.wav); what the tryout's `s` must say
 SHELL = /bin/bash
 ROOT = $(abspath ../..)
+B = build
 BACKUP = $(ROOT)/build/sidkick/sidkick-original.bin
 # Its own firmware: 0.31 beta, from the release's file (U64_C64U/UF2/SKpico2350_DAC_RGB.uf2), or 0.30, the backup
 SKPICO ?= 0.31
 UF2 = $(ROOT)/build/sidkick/SKpico2350_DAC_RGB-0.31b-U64.uf2
+# as the file is, its DAC mode silent (tools/version.py): only to be replaced
+PLAIN = $(B)/skpico-0.31-plain.bin
 ifeq ($(SKPICO),0.31)
 BASE = $(B)/skpico-0.31.bin
-OTHER = $(BACKUP)
+OTHER = $(BACKUP) $(PLAIN)
 else ifeq ($(SKPICO),0.30)
 BASE = $(BACKUP)
-OTHER = $(B)/skpico-0.31.bin
+OTHER = $(B)/skpico-0.31.bin $(PLAIN)
 else
 $(error SKPICO is 0.31 or 0.30)
 endif
 ENV = . ../controller/env.sh > /dev/null &&
 SNES = ../common/snes
-B = build
 # Never without: the clock is a Pico, too
 CHIP = FE07A113D0193951
 
@@ -38,7 +40,9 @@ $(B)/loader.elf: src/loader.c src/loader.ld $(SNES)/slink.h $(SNES)/schip.h
 	  -T src/loader.ld src/loader.c -lgcc -o $@ && $${CC%gcc}objcopy -O binary $@ $(B)/loader.raw && $${CC%gcc}objdump -d $@ > $(B)/loader.lst
 $(B)/skpico-0.31.bin: tools/version.py $(UF2) $(BACKUP)
 	@mkdir -p $(B)
-	python3 tools/version.py $(BACKUP) $(UF2) $@
+	python3 tools/version.py $(BACKUP) $(UF2) $@ $(PLAIN)
+$(PLAIN): $(B)/skpico-0.31.bin
+	@test -f $@ || python3 tools/version.py $(BACKUP) $(UF2) $< $@
 $(UF2):
 	@echo "missing: $@, see README.md, Its own firmware"; exit 1
 $(B)/start.bin: $(B)/loader.elf tools/image.py $(BASE) FORCE
@@ -70,7 +74,8 @@ $(B)/venv/ok:
 	python3.11 -m venv $(B)/venv && $(B)/venv/bin/pip -q install unicorn==2.1.3 && touch $@
 check-loader: image $(B)/venv/ok
 	$(B)/venv/bin/python test/loader.py $(B)/flash.bin $(BASE)
-	test/flash.sh $(BASE) $(B)/flash.bin $(OTHER)
+	$(B)/venv/bin/python test/dac.py $(BACKUP) $(PLAIN) $(B)/skpico-0.31.bin
+	set -e; for o in $(OTHER); do test/flash.sh $(BASE) $(B)/flash.bin $$o; done
 check: $(B)/player
 	@$(B)/player "$(ROM)" $(THEIRS)/theirs.bin 6000 $(if $(WAV),$(B)/player.pcm)
 	@$(if $(WAV),python3 -c "import wave; w = wave.open('$(B)/player.wav', 'wb'); w.setparams((2, 2, 32000, 0, 'NONE', '')); w.writeframes(open('$(B)/player.pcm', 'rb').read())")
