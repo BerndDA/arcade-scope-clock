@@ -28,7 +28,7 @@ const char *scope_sfx_name(int e)
 {
 	static const char *const N[SCOPE_SFX_COUNT] = {
 		"start", "shot", "explode", "bigboom", "shield", "wave", "jump", "ring", "stomp", "spring",
-		"die", "check", "clear", "squish", "trailer",
+		"die", "check", "clear", "squish", "trailer", "life", "crumble", "boss",
 	};
 	return e >= 0 && e < SCOPE_SFX_COUNT ? N[e] : "";
 }

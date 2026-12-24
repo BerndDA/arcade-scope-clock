@@ -61,7 +61,7 @@ The simulator:
 - **Klaus Dormann's [6502 functional test](https://github.com/Klaus2m5/6502_65C02_functional_tests):** used to check the 6502 emulation (not included here).
 - **[HVSC, the High Voltage SID Collection](https://www.hvsc.c64.org/):** the PSID/RSID file format documentation, and tunes used to test the player (not included here).
 - **The Westminster Quarters:** the traditional chime melody the clock plays every quarter hour.
-- The games, the vector font, the Beam Runner theme and the sound effects are original to this project.
+- The games, the vector font, the Beam Runner music and the sound effects are original to this project.
 
 ## License
 

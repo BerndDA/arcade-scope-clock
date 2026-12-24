@@ -166,10 +166,10 @@ NEW.scopeReady.then(() => {
   for (const [title, og, ng, player] of games) {
     const [oq, nq] = evOf[title];
     const runs = 60, secs = 40, lens = [];
-    let alike = 0, frames = 0, evBad = 0, brief = 0;
+    let beyond = 0, alike = 0, frames = 0, evBad = 0, brief = 0;
     for (let run = 0; run < runs; run++) {
       const seed = 1 + run * 7919;
-      RNG.srand_scope(seed); NEW.SW.srand_scope(seed);
+      RNG.srand_scope(seed); NEW.SW.srand_scope(seed); NEW.SW.br_scenery(0);   // the faint layer behind BEAM RUNNER's levels came after the port
       const attract = run % 3 === 0;
       og.reset(attract); ng.reset(attract); oq.events.length = nq.events.length = 0;
       // A difference for a frame or two (a rock crosses the edge of the picture a frame earlier) is
@@ -185,6 +185,9 @@ NEW.scopeReady.then(() => {
         const dt = run % 4 === 1 ? .012 + rnd() * .038 : .0201;
         og.update(dt, inp); ng.update(dt, inp);
         const a = new OLD_GAMES.DisplayList(), b = new NEW.DisplayList();
+        // BEAM RUNNER has more than the JavaScript's two levels since 2026-12-25, and goes on from the level reached
+        // after GAME OVER: compared up to there
+        if (ng === NEW.runner && (NEW.SW.br_level() > 1 || NEW.SW.br_level() === 1 && ng.state === 'over')) { beyond++; break; }
         og.draw(a); ng.draw(b);
         frames++;
         const sameEv = oq.events.join() === nq.events.join();
@@ -209,7 +212,7 @@ NEW.scopeReady.then(() => {
     }
     lens.sort((x, y) => x - y);
     const gameLine = `${title}: ${runs} runs of ${secs} s (${frames} frames): ${alike} alike throughout` +
-      (lens.length ? `, ${lens.length} parted after ${lens.map(x => x.toFixed(1)).join(', ')} s` : '') + `; ${brief} brief differences` + (evBad ? `; sound events differed in ${evBad} frames` : '');
+      (lens.length ? `, ${lens.length} parted after ${lens.map(x => x.toFixed(1)).join(', ')} s` : '') + `; ${brief} brief differences` + (beyond ? `; ${beyond} compared up to the levels added since` : '') + (evBad ? `; sound events differed in ${evBad} frames` : '');
     gameLines.push(gameLine);
     if (alike < runs * .8 || lens.some(x => x < 3)) fails.push(`${title}: parted too often or too early (a porting mistake?)`);
   }

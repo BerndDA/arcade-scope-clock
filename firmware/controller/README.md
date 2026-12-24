@@ -1,6 +1,6 @@
 # Controller firmware (Pico 2 W)
 
-The clock's firmware: plain Pico SDK, C. So far it drives the circle generator's inputs (square waves, SYNC, LDAC, BLANK, mux, the DACs over SPI) from the shared display list ([../common/scope](../common/scope/README.md)), with the test pattern, the clock faces, the three games, SID TUNES, a web radio and a menu, plays the clock's own sounds (the games' effects, BEAM RUNNER's theme, the Westminster chimes every quarter hour) as SID writes, checks its own output, gets the time over Wi-Fi (NTP), takes the ODROID-GO gamepad over Bluetooth LE ([../odroid-go-gamepad](../odroid-go-gamepad/README.md)) and shows its state on the Pico's LED. They are heard with the SID board, or on the Mac now (the viewer, below); the encoder for the menu comes later.
+The clock's firmware: plain Pico SDK, C. So far it drives the circle generator's inputs (square waves, SYNC, LDAC, BLANK, mux, the DACs over SPI) from the shared display list ([../common/scope](../common/scope/README.md)), with the test pattern, the clock faces, the three games, SID TUNES, a web radio and a menu, plays the clock's own sounds (the games' effects, BEAM RUNNER's music, the Westminster chimes every quarter hour) as SID writes, checks its own output, gets the time over Wi-Fi (NTP), takes the ODROID-GO gamepad over Bluetooth LE ([../odroid-go-gamepad](../odroid-go-gamepad/README.md)) and shows its state on the Pico's LED. They are heard with the SID board, or on the Mac now (the viewer, below); the encoder for the menu comes later.
 
 ```sh
 make build                          # build/scope_clock.uf2 (sources env.sh: Pico SDK 2.3.1 from the external drive, ../README.md); prints flash and RAM in use
@@ -99,7 +99,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | [tilted.c](src/output/tilted.c), [tilted.h](src/output/tilted.h) | `@tilt`: the atom of `common/scope/tilt.c`, WAIT on or off, turning or standing, its orbits on the console |
 | [strokes.c](src/output/strokes.c), [strokes.h](src/output/strokes.h) | `@strokes`: the same text and strokes OFF, THIN and WINDOW (`scope_dl_window`), each column's orbits, WINDOW's brightness, the list padded to 312 orbits |
 | **[src/sound/](src/sound)** | **the SID board and what plays on it** |
-| [sound.c](src/sound/sound.c), [sound.h](src/sound/sound.h) | The clock's own sounds with the shared driver ([../common/sound](../common/sound/README.md)): effects, BEAM RUNNER's theme, chimes |
+| [sound.c](src/sound/sound.c), [sound.h](src/sound/sound.h) | The clock's own sounds with the shared driver ([../common/sound](../common/sound/README.md)): effects, BEAM RUNNER's music (the level's), chimes |
 | [sid_bus.c](src/sound/sid_bus.c), [sid_bus.h](src/sound/sid_bus.h) | The SID board's bus (PHI2, the 595s on SPI1, CS#, OE#) and the timed queue of writes |
 | [sidtest.c](src/sound/sidtest.c), [sidtest.h](src/sound/sidtest.h) | `@sidtest`: voices, data bits and volume in turn, to find a bad bus line |
 | [tunes.c](src/sound/tunes.c), [tunes.h](src/sound/tunes.h) | SID TUNES: the tunes from the server, the C64 emulator's play calls, the Sound scene's input |

@@ -62,7 +62,7 @@ void card_scene(enum scene s, bool attract)
 	case SCENE_RUNNER:
 		pad_card_line('K', "GAME");
 		pad_card_line('T', "BEAM RUNNER");
-		pad_card_line('X', "Run, jump, stomp the sparks, grab the rings and reach the spinning exit.");
+		pad_card_line('X', "Run, jump, stomp what has no spines, grab the rings and reach the spinning exit. Eight levels, a boss in the last.");
 		pad_card_line('H', "LEFT / RIGHT: run   A, B or UP: jump (hold it: higher)");
 		break;
 	case SCENE_RING_DIVER:

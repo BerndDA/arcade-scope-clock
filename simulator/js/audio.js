@@ -110,13 +110,14 @@ addEventListener('drop', e => {   // a .sid file, a comics.bin (make comics) for
 });
 document.getElementById('songPrev').onclick = () => audio.info && sidCmd({ cmd: 'song', n: audio.info.song - 1 });
 document.getElementById('songNext').onclick = () => audio.info && sidCmd({ cmd: 'song', n: audio.info.song + 1 });
-let lastChime = -1, musicOn = false;
+let lastChime = -1, tuneOn = -1;   // tuneOn: which music plays, -1: none
 function audioFrame() {
   if (!audio.node) return;
-  // Beam Runner's theme while a game runs (not in attract mode, not over a loaded .sid tune)
+  // Beam Runner's music, the level's, while a game runs (not in attract mode, not over a loaded .sid tune)
   const wantMusic = audio.on && S.music && S.scene === 'runner' && runner.state !== 'attract' && runner.state !== 'over' &&
     !(audio.info && audio.info.mode === 'tune');
-  if (wantMusic !== musicOn) { musicOn = wantMusic; sidCmd({ cmd: 'music', on: wantMusic }); }
+  const tune = wantMusic ? runner.tune : -1;
+  if (tune !== tuneOn) { tuneOn = tune; sidCmd({ cmd: 'music', on: wantMusic, tune }); }
   if (S.vol !== audio.sentVol) { sidCmd({ cmd: 'volume', v: S.vol }); audio.sentVol = S.vol; }
   if (S.chip !== audio.sentChip) { sidCmd({ cmd: 'model', model: +S.chip }); audio.sentChip = S.chip; }
   const d = new Date(), m = d.getMinutes();

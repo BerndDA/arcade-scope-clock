@@ -18,6 +18,9 @@ Plain C, single-precision float, no platform code: the writes go to a callback.
 
 
 `trailer` is the sound of the [TRAILER](../scope/trailer.c), one effect of 44 s with all three voices, the filter and the volume; `sd_stop()` cuts it off when its scene is left early. It opens with the splash's ident: a low drone, a drop, a rush of noise that circles with the orb (the filter opens when it is near, `tc_orb_angle` in the cues); then the drone's triangle slides up to C while its saw opens, C-G-D when the title is face-on, then G and C as two high pings for 2Z, the second on its brightest frame. The swarm is eight parts on three voices: each voice changes between two or three of them from frame to frame, every part glides by itself, first wandering, then onto its note of a G7sus4 while the filter opens. When the missing orb is in its place it resolves to C major. The times of its cues are in [trailer_cues.h](trailer_cues.h), shared with the picture.
+
+**BEAM RUNNER's music:** the theme, and since 2026-12-25 three more, written for the game: `CAVE` (D minor, slow, the bass on tiptoe, a triangle lead), `SEA` (G major, bouncing) and `BOSS` (E minor, 187 BPM, a bass that never stops, a snare). They are data (`struct tune` in sid_driver.c): a chord, and the lead as text, per bar (`C#54`: C sharp, octave 5, 4 sixteenths; 16 a bar).
+
 ## Using it
 
 ```c
@@ -26,7 +29,8 @@ Plain C, single-precision float, no platform code: the writes go to a callback.
 sd_init(sid_bus_write);            // void (*)(uint8_t reg, uint8_t val)
 sd_sfx(SD_SFX_SHOT);               // the same numbers as enum scope_sfx (firmware/common/scope/game.h)
 sd_chime(SD_CHIME_HOUR, 7);        // or SD_CHIME_Q1, Q2, Q3
-sd_music();  sd_stop_music();      // BEAM RUNNER's theme, looping
+sd_music(SD_TUNE_CAVE);            // BEAM RUNNER's music, looping: _THEME, _CAVE, _SEA, _BOSS
+sd_stop_music();
 sd_tick();                         // every 20 ms, from a timer: the music keeps its tempo
 ```
 
@@ -60,7 +64,7 @@ The encoder takes the nearest level and feeds the error back (first or second or
 `digi_test.c` plays a 440 Hz tone through each table at 16 and 32 kHz with each noise shaping order, and fails if the second order at 32 kHz doesn't gain at least 9 dB below 4 kHz.
 
 
-`make check` compiles with `-Wdouble-promotion -Werror`, then runs [simulator/tools/port-check-sound.js](../../../simulator/tools/port-check-sound.js): it compares this driver, as the simulator's WebAssembly, with the JavaScript driver it replaced (taken from git), write for write and tick for tick. Each effect and chime (every hour) on its own (effects added since, `squish` for KIWI DES SCHICKSALS, have nothing to compare with: listed, not compared), the demo and the theme over three loops, and 120 random mixes of 3,000 ticks with effects over music, the music stopped and chimes cutting in. Rebuild the WebAssembly first (`make` in [simulator/wasm](../../../simulator/wasm/)).
+`make check` compiles with `-Wdouble-promotion -Werror`, then runs [simulator/tools/port-check-sound.js](../../../simulator/tools/port-check-sound.js): it compares this driver, as the simulator's WebAssembly, with the JavaScript driver it replaced (taken from git), write for write and tick for tick. Each effect and chime (every hour) on its own (effects and music added since, like `squish` for KIWI DES SCHICKSALS, have nothing to compare with: listed, not compared), the demo and the theme over three loops, and 120 random mixes of 3,000 ticks with effects over music, the music stopped and chimes cutting in. Rebuild the WebAssembly first (`make` in [simulator/wasm](../../../simulator/wasm/)).
 
 The envelope model has the same rates as the simulator's SID emulation (`envStep()` in js/sid-worklet.js), stepped in cycles: against it, 2,075 random ADSR and gate writes over 200,000 steps of 100 cycles gave the same levels at every step (a one-off check, not in `make check`).
 

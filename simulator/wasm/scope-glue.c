@@ -100,6 +100,9 @@ EXPORT void scene_core_guard(void) { core_guard_draw(&dl); }
 EXPORT void br_reset(int attract) { runner_reset(attract); }
 EXPORT void br_update(float dt, int left, int right, int fire) { runner_update(dt, input(left, right, fire)); }
 EXPORT int br_state(void) { return runner_state(); }
+EXPORT int br_level(void) { return runner_level(); }
+EXPORT int br_tune(void) { return runner_tune(); }
+EXPORT void br_scenery(int on) { runner_scenery(on); }
 EXPORT void scene_runner(void) { runner_draw(&dl); }
 
 /* COMICS: the simulator copies a comics.bin into comic_buf(), then comic_load(size) */

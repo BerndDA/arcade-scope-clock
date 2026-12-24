@@ -185,7 +185,7 @@ function parsePSID(buf) {
 
 // ---------------------------------------------------------------- the clock's own sound driver
 // firmware/common/sound/sid_driver.c, in the same WebAssembly as the C64 (js/c64-wasm.js): sound
-// effects, chimes, the demo loop and Beam Runner's theme as SID writes, 50 ticks a second. Its writes
+// effects, chimes, the demo loop and Beam Runner's music as SID writes, 50 ticks a second. Its writes
 // come back through drv_write() and go straight to the SID. Music keeps running under the effects:
 // an effect borrows its voices until it ends.
 const CHIME_KINDS = ['q1', 'q2', 'q3', 'hour'];
@@ -200,7 +200,7 @@ class Driver {
   sfx(name) { return this.has(name) ? this.ex.drv_sfx(this.names.indexOf(name)) : 0; }   // the voices it uses (bit mask)
   chime(kind, hour) { this.ex.drv_chime(Math.max(0, CHIME_KINDS.indexOf(kind)), hour || 0); }
   demo() { this.ex.drv_demo(); }
-  music() { this.ex.drv_music(); }
+  music(tune) { this.ex.drv_music(tune || 0); }
   stopMusic() { this.ex.drv_stop_music(); }
   clear() { if (this.ex) this.ex.drv_clear(); }
   tick() { this.ex.drv_tick(); }
@@ -279,7 +279,7 @@ class SidPlayer extends AudioWorkletProcessor {
         } break;
         case 'chime': this.toDriver(); this.driver.chime(m.kind, m.hour); break;
         case 'demo': this.toDriver(); this.driver.demo(); break;
-        case 'music': if (m.on) { this.toDriver(); this.driver.music(); } else if (this.mode === 'driver') this.driver.stopMusic(); break;
+        case 'music': if (m.on) { this.toDriver(); this.driver.music(m.tune); } else if (this.mode === 'driver') this.driver.stopMusic(); break;
         case 'stop': this.mode = 'idle'; this.sid.cps = CLOCK / sampleRate; this.sid.reset(); this.driver.clear(); this.info(); break;
         case 'model': this.sid.model = m.model; this.sid.fcCache = -1; break;
         case 'volume': this.vol = m.v; break;

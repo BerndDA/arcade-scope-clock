@@ -8,7 +8,7 @@ The clock itself runs on a Raspberry Pi Pico 2 W (RP2350, Pico SDK, C). Beside i
 - [odroid-go-gamepad/](odroid-go-gamepad/README.md): turns an ODROID-GO handheld into a Bluetooth LE gamepad for the games (ESP32, PlatformIO, Arduino). It also works with macOS, so it can play the simulator too.
 - [common/](common/): code shared between the firmwares and the simulator, which runs it as WebAssembly:
   - [common/c64/](common/c64/README.md): the C64 emulator that plays `.sid` files and runs the two C64 games.
-  - [common/sound/](common/sound/README.md): the clock's sound driver: game effects, chimes and BEAM RUNNER's theme as SID writes.
+  - [common/sound/](common/sound/README.md): the clock's sound driver: game effects, chimes and BEAM RUNNER's music as SID writes.
   - [common/scope/](common/scope/README.md): the picture: display list (orbits and their DAC codes), font, clock faces, test pattern, Sound scene and the games.
   - [common/giana/](common/giana/README.md), [common/bubble/](common/bubble/README.md), [common/frogger/](common/frogger/README.md), [common/boulder/](common/boulder/README.md): GIANA SISTERS, BUBBLE BOBBLE, FROGGER and BOULDER DASH from your own disk images.
   - [common/gameboy/](common/gameboy/README.md): a Game Boy (Peanut-GB), its screen as lines and its sound on the SID, for the clock's GAME BOY.

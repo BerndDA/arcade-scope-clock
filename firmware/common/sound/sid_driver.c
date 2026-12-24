@@ -163,6 +163,7 @@ static int sfx_seq(struct seq *s, int e)
 	static const char *const START[] = { "C5", "E5", "G5", "C6", "E6" };
 	static const char *const CLEAR[] = { "C5", "E5", "G5", "C6", "E6", "G6", "C7" };
 	static const char *const WAVE[] = { "G5", "C6", "E6", "G6" };
+	static const char *const LIFE[] = { "E5", "G5", "E6", "C6", "D6", "G6" };
 	static const char *const CHECK[] = { "G5", "D6" };
 	switch (e) {
 	case SD_SFX_SHOT:
@@ -234,6 +235,21 @@ static int sfx_seq(struct seq *s, int e)
 		w(s, SQUISH_LEN + 5, 0x17, 0);   /* after the release */
 		w(s, SQUISH_LEN + 5, 0x18, 0x0F);
 		return 3;
+	case SD_SFX_LIFE:
+		pw(s, 0, 2, 0x600);
+		for (int i = 0; i < 6; i++) if (at(s, i * 5, i * 5 + 4)) note(s, i * 5, 2, hz_of(LIFE[i]), 4, 0x40, 0x08, 0x00);
+		return 4;
+	case SD_SFX_CRUMBLE:   /* gravel; the boss' landing too */
+		env(s, 0, 1, 0x07, 0x00); ctrl(s, 0, 1, 0x81);
+		for (int i = lo(s, 0, 0); i < hi(s, 0, 13); i++) freq(s, i, 1, (i % 3 ? 320.0f : 900.0f) - 18.0f * (float)i);
+		ctrl(s, 12, 1, 0x80);
+		return 2;
+	case SD_SFX_BOSS:   /* hit: a yelp over a thud */
+		env(s, 0, 1, 0x08, 0x00); ctrl(s, 0, 1, 0x81); sweep(s, 0, 1, 14, 1200, 90); ctrl(s, 14, 1, 0x80);
+		pw(s, 0, 2, 0x500); env(s, 0, 2, 0x0A, 0x00); ctrl(s, 0, 2, 0x41);
+		for (int i = lo(s, 0, 0); i < hi(s, 0, 25); i++) freq(s, i, 2, (i / 3 % 2 ? 620.0f : 880.0f) * (1.0f - 0.022f * (float)i));
+		ctrl(s, 24, 2, 0x40);
+		return 6;
 	case SD_SFX_TRAILER:
 		trailer_seq(s);
 		return 7;
@@ -795,6 +811,131 @@ static void trailer_seq(struct seq *s)
 	note(s, TC_TSS, 1, 3900.0f, 12, 0x80, 0x0A, 0x09);
 }
 
+/* ---- BEAM RUNNER's other music ----
+ *
+ * The theme's three voices (chords and hi-hat, filtered bass, lead), but
+ * written shorter: a bar of the lead is notes of name, octave and length in
+ * sixteenths ("C#54": C sharp, octave 5, 4 long), 16 sixteenths in all. */
+struct tune {
+	int st;                    /* frames a sixteenth */
+	uint8_t lead, lead_ad, lead_sr;
+	uint8_t bass[8];           /* the bass' eighths in semitones above its root, 255: silent */
+	bool fast;                 /* bass in sixteenths, a snare on 2 and 4 */
+	int cut, sweep;            /* the filter: lowest cutoff, how far it opens */
+	const char *chords[16];    /* root, m: minor */
+	const char *bar[16];
+};
+
+/* Creeping along: D minor, the bass on tiptoe, a triangle for a lead */
+static const struct tune CAVE = {
+	7, 0x10, 0x0A, 0x99, { 0, 255, 7, 255, 12, 255, 7, 3 }, false, 0x120, 0x100,
+	{ "Dm", "Dm", "A#", "A", "Dm", "Gm", "A", "Dm", "F", "C", "Gm", "Dm", "A#", "Gm", "A", "A" },
+	{ "D44F42A42G#42A46", "D54C52A42F42D46", "A#44D52F52E52D56", "C#54E52C#52A48",
+	  "D44F42A42D52A46", "G44A#42D52F52D56", "E54C#52A42G42E46", "F44E42C#42D48",
+	  "A54C62A52F52C56", "G54E52C52G42C56", "A#54G52D52A#42D56", "A54F52D52A48",
+	  "F54D52A#42F42A#46", "G52F52D52A#42G48", "A42C#52E52G52F52E52C#54", "A52G52E52C#52A48" },
+};
+/* Out in the open: G major, bouncing */
+static const struct tune SEA = {
+	5, 0x40, 0x08, 0xA6, { 0, 12, 7, 12, 0, 12, 7, 12 }, false, 0x200, 0x180,
+	{ "G", "D", "Em", "C", "G", "D", "C", "D", "Em", "Bm", "C", "G", "Am", "C", "D", "D" },
+	{ "G54B52D62B52G52D54", "F#54A52D62A52F#52D54", "E53F#51G52B52E62D62B54", "C62B52A52G52E54G54",
+	  "G54B52D62G62D62B54", "A52F#52A52D62F#64D64", "E62D62C62B52A52G52E54", "F#52G52A52C62B54A54",
+	  "G56E52B52G52E54", "F#56D52B52F#52D54", "E52G52C62E62D62C62G54", "D62B52G52B52D68",
+	  "C64A52E52A52C62E64", "D62C62B52C62G54E54", "F#52A52D62F#62A64F#64", "E62D62C62A52F#52A52D54" },
+};
+/* The big noise: E minor with a flat second, fast, the bass never stops */
+static const struct tune BOSS = {
+	4, 0x20, 0x07, 0x85, { 0, 0, 12, 0, 0, 10, 12, 1 }, true, 0x180, 0x200,
+	{ "Em", "Em", "F", "Em", "G", "F", "Em", "B", "Am", "Am", "Em", "Em", "F", "F", "B", "B" },
+	{ "E52E51G51E52A#52A52G52E54", "E52E51G51E52B52A#52A52G54", "F52F51A51F52C62B52A52F54", "E54B44E58",
+	  "G52G51B51D62B52G52D52G54", "F52A52C62A52F52E52F54", "E52G52B52E62D62B52G54", "D#54F#54B54A54",
+	  "C66B52A54E54", "A52C62E62C62A52G#52A54", "B56A52G54E54", "G52B52E62B52G52F#52E54",
+	  "F54A54C64F64", "E62C62A52F52E52F52A54", "B52A52F#52D#52F#52A52B54", "D#62B52A52F#52D#52C52B44" },
+};
+static const struct tune *const TUNES[SD_TUNE_COUNT] = { [SD_TUNE_CAVE] = &CAVE, [SD_TUNE_SEA] = &SEA, [SD_TUNE_BOSS] = &BOSS };
+
+/* A note's name as semitones above C; moves *n past it */
+static int semi_of(const char **n)
+{
+	static const int8_t SEMI[] = { 9, 11, 0, 2, 4, 5, 7 };   /* A B C D E F G */
+	int k = SEMI[*(*n)++ - 'A'];
+	if (**n == '#') {
+		k++;
+		(*n)++;
+	}
+	return k;
+}
+
+static void tune_seq(struct seq *s, const struct tune *t)
+{
+	const int ST = t->st, BAR = 16 * ST, LOOP = 16 * BAR;
+	w(s, 0, 0x17, 0xA2);   /* as the theme: resonance 10, the bass through the low-pass, volume 15 */
+	w(s, 0, 0x18, 0x1F);
+	for (int bar = 0; bar < 16; bar++) {
+		int f0 = bar * BAR;
+		if (!at(s, f0, f0 + BAR)) {
+			continue;
+		}
+		const char *c = t->chords[bar];
+		int root = semi_of(&c), third = *c == 'm' ? 3 : 4;
+		const int arp[3] = { root, root + third, root + 7 };
+		/* Bass: its root from E1 to D#2 */
+		int low = 24 + root + (root < 4 ? 12 : 0), step = t->fast ? ST : 2 * ST;
+		for (int k = 0; k < (t->fast ? 16 : 8); k++) {
+			int f = f0 + k * step, up = t->bass[k % 8];
+			if (up != 255 && at(s, f, f + step - 2)) {
+				note(s, f, 1, midi_hz((float)(low + up)), step - (t->fast ? 1 : 3), 0x20, 0x08, 0x40);
+			}
+		}
+		/* Hi-hat (or snare) on the beats, the chord between them */
+		for (int b = 0; b < 4; b++) {
+			int f = f0 + b * 4 * ST, a = f + 2 * ST;
+			bool snare = t->fast && b % 2;
+			freq(s, f, 0, snare ? 2600.0f : 7000.0f);
+			env(s, f, 0, snare ? 0x05 : 0x00, 0x00);
+			ctrl(s, f, 0, 0x81);
+			ctrl(s, f + (snare ? 5 : 1), 0, 0x80);
+			pw(s, a, 0, 0x300);
+			env(s, a, 0, 0x00, 0x70);
+			ctrl(s, a, 0, 0x41);
+			for (int i = lo(s, a, 0); i < hi(s, a, 2 * ST - 1); i++) {
+				freq(s, a + i, 0, midi_hz((float)(60 + arp[i % 3])));
+			}
+			ctrl(s, a + 2 * ST - 1, 0, 0x40);
+		}
+		/* Lead */
+		int st = 0;
+		for (const char *n = t->bar[bar]; *n;) {
+			int m = semi_of(&n);
+			m += 12 * (*n++ - '0' + 1);
+			int len = *n++ - '0', f = f0 + st * ST;
+			st += len;
+			if (!at(s, f, f + len * ST)) {
+				continue;
+			}
+			float h = midi_hz((float)m);
+			note(s, f, 2, h, len * ST - 2, t->lead, t->lead_ad, t->lead_sr);
+			if (len >= 4) {
+				for (int i = lo(s, f, 8); i < hi(s, f, len * ST); i++) {
+					freq(s, f + i, 2, h * (1.0f + 0.005f * sinf((float)(i - 8) * 0.8f)));
+				}
+			}
+		}
+	}
+	/* The slow sweeps: lead pulse width, bass cutoff */
+	for (int i = lo(s, 0, 0); i < hi(s, 0, LOOP); i++) {
+		if (i % 2) {
+			continue;
+		}
+		float ph = (float)i / (float)LOOP * TAU;
+		pw(s, i, 2, 0x700 + round_half_up(0x500 * sinf(ph * 8.0f)));
+		int fc = t->cut + round_half_up((float)t->sweep * (0.5f + 0.5f * sinf(ph * 4.0f)));
+		w(s, i, 0x15, fc & 7);
+		w(s, i, 0x16, fc >> 3);
+	}
+}
+
 static void run(struct seq *s, const struct track *t)
 {
 	if (t->id < TR_CHIME) {
@@ -803,8 +944,10 @@ static void run(struct seq *s, const struct track *t)
 		chime_seq(s, t->kind, t->hour);
 	} else if (t->id == TR_DEMO) {
 		demo_seq(s);
-	} else {
+	} else if (t->kind == SD_TUNE_THEME) {
 		theme_seq(s);
+	} else {
+		tune_seq(s, TUNES[t->kind]);
 	}
 }
 
@@ -892,7 +1035,8 @@ int sd_sfx(int e)
 }
 
 static const char *const NAMES[SD_SFX_COUNT] = { "start", "shot", "explode", "bigboom", "shield", "wave", "jump",
-						 "ring", "stomp", "spring", "die", "check", "clear", "squish", "trailer" };
+						 "ring", "stomp", "spring", "die", "check", "clear", "squish", "trailer",
+						 "life", "crumble", "boss" };
 
 const char *sd_sfx_name(int e) { return e >= 0 && e < SD_SFX_COUNT ? NAMES[e] : ""; }
 
@@ -918,9 +1062,13 @@ int sd_demo(void)
 	return start(t);
 }
 
-int sd_music(void)
+int sd_music(int tune)
 {
-	struct track t = { TR_THEME, 0, 0, 7, true, false, THEME_LOOP, 0, 0 };
+	if (tune < 0 || tune >= SD_TUNE_COUNT) {
+		tune = SD_TUNE_THEME;
+	}
+	int loop = tune == SD_TUNE_THEME ? THEME_LOOP : 256 * TUNES[tune]->st;
+	struct track t = { TR_THEME, (uint8_t)tune, 0, 7, true, false, loop, 0, 0 };
 	return start(t);
 }
 

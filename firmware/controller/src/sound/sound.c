@@ -13,7 +13,8 @@
 
 #define PAL_HZ 985248   /* the driver's notes are for a PAL C64's clock */
 
-static bool paused, music;
+static bool paused;
+static int music = -1;   /* the tune that plays (SD_TUNE_*), or -1 */
 static int last_chime = -1;
 
 static void write(uint8_t reg, uint8_t val)
@@ -34,7 +35,7 @@ void sound_init(void)
 void sound_pause(void)
 {
 	paused = true;
-	music = false;
+	music = -1;
 	sd_clear();
 }
 
@@ -61,12 +62,12 @@ void sound_frame(bool runner, bool trailer, const struct scope_time *t)
 	sid_bus_model(settings.sid8580);
 	for (int e; (e = scope_sfx_take()) >= 0;) sd_sfx(e);   /* the same numbers as enum sd_sfx */
 
-	/* The theme while a game of BEAM RUNNER runs, not in attract mode or after it */
+	/* The level's music while a game of BEAM RUNNER runs, not in attract mode or after it */
 	int st = runner ? runner_state() : RUNNER_ATTRACT;
-	bool want = st != RUNNER_ATTRACT && st != RUNNER_OVER;
+	int want = st != RUNNER_ATTRACT && st != RUNNER_OVER ? runner_tune() : -1;
 	if (want != music) {
 		music = want;
-		if (want) sd_music();
+		if (want >= 0) sd_music(want);
 		else sd_stop_music();
 	}
 

@@ -17,6 +17,7 @@ enum scope_sfx {
 	SCOPE_SFX_START, SCOPE_SFX_SHOT, SCOPE_SFX_EXPLODE, SCOPE_SFX_BIGBOOM, SCOPE_SFX_SHIELD,
 	SCOPE_SFX_WAVE, SCOPE_SFX_JUMP, SCOPE_SFX_RING, SCOPE_SFX_STOMP, SCOPE_SFX_SPRING,
 	SCOPE_SFX_DIE, SCOPE_SFX_CHECK, SCOPE_SFX_CLEAR, SCOPE_SFX_SQUISH, SCOPE_SFX_TRAILER,
+	SCOPE_SFX_LIFE, SCOPE_SFX_CRUMBLE, SCOPE_SFX_BOSS,
 	SCOPE_SFX_COUNT
 };
 
@@ -35,7 +36,10 @@ enum { RUNNER_ATTRACT, RUNNER_PLAY, RUNNER_DEAD, RUNNER_OVER, RUNNER_CLEAR };
 void runner_reset(bool attract);
 void runner_update(float dt, struct scope_input in);
 void runner_draw(struct scope_dl *dl);
-int runner_state(void);   /* RUNNER_*: the theme music plays while a game runs */
+int runner_state(void);   /* RUNNER_*: the music plays while a game runs */
+int runner_level(void);   /* from 0 */
+int runner_tune(void);    /* the level's music, SD_TUNE_* */
+void runner_scenery(bool on);   /* the faint layer behind the levels; on at the start (the port check compares without) */
 
 /* RING DIVER: a 3D tunnel flight through gates (rings with octant blanking) */
 void ring_diver_reset(bool attract);

@@ -20,8 +20,12 @@ enum sd_sfx {
 	SD_SFX_WAVE, SD_SFX_JUMP, SD_SFX_RING, SD_SFX_STOMP, SD_SFX_SPRING,
 	SD_SFX_DIE, SD_SFX_CHECK, SD_SFX_CLEAR, SD_SFX_SQUISH,
 	SD_SFX_TRAILER,   /* 44 s, all three voices and the filter: ends with sd_stop() if it is left early */
+	SD_SFX_LIFE, SD_SFX_CRUMBLE, SD_SFX_BOSS,
 	SD_SFX_COUNT
 };
+
+/* BEAM RUNNER's music: the theme, one for caves, one for the open air, the boss' */
+enum sd_tune { SD_TUNE_THEME, SD_TUNE_CAVE, SD_TUNE_SEA, SD_TUNE_BOSS, SD_TUNE_COUNT };
 
 /* Chimes: the quarters (Westminster, in E) and the full hour with its strokes */
 enum sd_chime { SD_CHIME_Q1, SD_CHIME_Q2, SD_CHIME_Q3, SD_CHIME_HOUR };
@@ -41,7 +45,7 @@ int sd_sfx_by_name(const char *name);  /* "shot", ...: the simulator's names; -1
 const char *sd_sfx_name(int e);
 int sd_chime(int kind, int hour);      /* hour 1..12 (0: 12) for SD_CHIME_HOUR */
 int sd_demo(void);                     /* a short loop, for the Sound scene */
-int sd_music(void);                    /* BEAM RUNNER's theme, loops */
+int sd_music(int tune);                /* SD_TUNE_*, loops; in place of the one that plays */
 void sd_stop_music(void);              /* gates off, filter off, volume 15 */
 
 void sd_stop(void);                    /* everything: no tracks, gates off, filter off, volume 15 */

@@ -44,7 +44,7 @@ EXPORT int drv_sfx_count(void) { return SD_SFX_COUNT; }
 EXPORT const char *drv_sfx_name(int e) { return sd_sfx_name(e); }
 EXPORT int drv_chime(int kind, int hour) { return sd_chime(kind, hour); }
 EXPORT int drv_demo(void) { return sd_demo(); }
-EXPORT int drv_music(void) { return sd_music(); }
+EXPORT int drv_music(int tune) { return sd_music(tune); }
 EXPORT void drv_stop_music(void) { sd_stop_music(); }
 EXPORT void drv_tick(void) { sd_tick(); }
 EXPORT int drv_tracks(void) { return sd_tracks(); }

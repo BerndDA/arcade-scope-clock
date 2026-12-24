@@ -46,7 +46,7 @@ function pair() {
     sfx: n => both(() => od.start(OLD.SFX[n]()), () => ex.drv_sfx(NAMES.indexOf(n))),
     chime: (k, h) => both(() => od.start(OLD.chime(KINDS[k], h)), () => ex.drv_chime(k, h)),
     demo: () => both(() => od.start(OLD.demoTune()), () => ex.drv_demo()),
-    music: () => both(() => od.start(OLD.runnerTheme()), () => ex.drv_music()),
+    music: () => both(() => od.start(OLD.runnerTheme()), () => ex.drv_music(0)),
     stop: () => both(() => od.stopMusic(), () => ex.drv_stop_music()),
     clear: () => both(() => od.clear(), () => ex.drv_clear()),
     tick: () => both(() => od.tick(), () => ex.drv_tick()),
