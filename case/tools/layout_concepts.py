@@ -1,6 +1,6 @@
 """Rough case layouts for the 4-board scope clock with a 3-inch CRT: three concepts side by side.
 
-    /Applications/Blender.app/Contents/MacOS/Blender -b -P case/tools/layout_concepts.py -- "$PWD/case/layout-concepts.png"
+    /Applications/Blender.app/Contents/MacOS/Blender -b -P case/tools/layout_concepts.py -- "$PWD/case/concepts/layout-concepts.png"
 """
 import math, sys, bpy
 from mathutils import Vector

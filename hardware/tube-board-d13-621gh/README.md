@@ -109,21 +109,21 @@ At power-on with the heater still hot, g1 is above the cut-off for 2.5 ms, befor
 
 ## The tube in a case
 
-From the sheet's drawing, by the rules of the [DG7-74A case](../../case/README.md):
+The case is drawn from the sheet: [case/d13-621gh](../../case/d13-621gh/README.md). Its size and how the board sits in it:
 
 | | Tube | Case, outside | Why |
 | --- | --- | --- | --- |
 | Width | 133 ± 2 mm face | **about 220 mm** | Set by the front boards, not by the tube |
 | Depth | at most 334.5 mm with pins, 320 mm without | **about 370 mm** (DG7-74A: 355) | Tube + 20 mm socket + 30 mm behind it for the wires |
-| Height | 135 mm face, 51 ± 1 mm neck | **about 205 mm** | 56 mm base + 14 mm under the face + the face |
+| Height | 135 mm face, 51 ± 1 mm neck | **about 199 mm** | 56 mm base + 8 mm under the face + the face |
 
 **The board fits.** It lies across the back under the socket, turned 180°, its USB-C to the right wall:
 
 - Inside, the base is about 210 mm wide: 16 mm stay free beside the board's 190 mm.
-- 43 mm between it and the SID board, 123 mm between it and the circle generator. The power board (60 × 40 mm) goes in the second gap, 20 mm further forward than in the DG7-74A case.
+- 43 mm between it and the SID board, 123 mm between it and the circle generator. The power board (60 × 40 mm) goes in the second gap.
+- The case's back wall has no floor screw and no vent slots next to the cathode side, which lies at the board's back edge.
 - PS1, the tallest part at 28 mm, has 37 mm under the top plate.
-- The speaker has to move forward, off the board.
-- The HV cap has to be wider than its 60 mm: the neck is 11 mm thicker than the DG7-74A's.
-- With Telefunken's shield (141 mm across, 286 mm long) the case gets about 6 mm higher. The front saddle must then hold the shield.
+- The speaker sits in the first gap.
+- With Telefunken's shield (141 mm across, 286 mm long) the case would get about 6 mm higher and need other saddles.
 
-The socket's length is assumed (20 mm, as the DG7-74A's). There is no case design for this tube yet.
+The socket's length is assumed (20 mm, as the DG7-74A's).

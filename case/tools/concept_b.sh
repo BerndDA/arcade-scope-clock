@@ -1,9 +1,9 @@
 #!/bin/sh
 # Concept B (tube on top, boards in a base) as Cycles renders, two views per variant:
-#   case/tools/concept_b.sh    -> case/concept-b[-inside].png       (wide base, tube across it)
-#                                 case/concept-b-long[-inside].png  (narrow base, tube along it)
+#   case/tools/concept_b.sh    -> case/concepts/concept-b[-inside].png       (wide base, tube across it)
+#                                 case/concepts/concept-b-long[-inside].png  (narrow base, tube along it)
 # VARIANT=wide|long for one variant, VIEW=front|inside for one view, SAMPLES=64 for a quick look.
-#   case/tools/concept_b.sh glb -> case/concept-b-long.glb (3D model for hardware/pcb-viewer.html;
+#   case/tools/concept_b.sh glb -> case/concepts/concept-b-long.glb (3D model for hardware/pcb-viewer.html;
 #                                 VARIANT=wide for the other one)
 # Needs KiCad and Blender.
 set -e
@@ -14,8 +14,8 @@ BLENDER=${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
-"$KPY" hardware/tools/connectors_json.py "$WORK/conn.json" hardware/controller hardware/circle-generator hardware/power hardware/tube-board hardware/tube-board-74a hardware/sid 2>/dev/null
-for b in controller circle-generator power tube-board tube-board-74a sid; do
+"$KPY" hardware/tools/connectors_json.py "$WORK/conn.json" hardware/controller hardware/circle-generator hardware/power hardware/tube-board hardware/tube-board-74a hardware/tube-board-d13-621gh hardware/sid 2>/dev/null
+for b in controller circle-generator power tube-board tube-board-74a tube-board-d13-621gh sid; do
   origin=$(python3 -c "import json; o=json.load(open('$WORK/conn.json'))['$b']['origin']; print(f'{o[0]}x{o[1]}mm')")
   "$KICAD_CLI" pcb export glb -f --no-dnp --include-pads --include-silkscreen --include-soldermask \
     --user-origin "$origin" -o "$WORK/$b.glb" "hardware/$b/$b.kicad_pcb" >/dev/null 2>&1

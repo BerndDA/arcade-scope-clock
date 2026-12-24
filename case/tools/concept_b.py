@@ -3,11 +3,12 @@
     case/tools/concept_b.sh        (exports the board models from KiCad, then runs this in Blender)
 
 Inputs in the work folder given after `--`: conn.json (hardware/tools/connectors_json.py) and
-<board>.glb (KiCad 3D export, origin at the board's lower-left corner), then the output folder.
+<board>.glb (KiCad 3D export, origin at the origin at the board's lower-left corner), then the output folder (case/).
 Writes <name>.png (3/4 front view) and <name>-inside.png (top plate off), where <name> is
-concept-b (VARIANT=wide, the default), concept-b-long (VARIANT=long), acrylic-case
-(VARIANT=acrylic) or acrylic-case-dg7-74a (VARIANT=acrylic-dg7-74a: the same case drawn for the
-Telefunken DG7-74A, TUBE="DG7-74A" in the .scad, 108 mm deeper at the front).
+concepts/concept-b (VARIANT=wide, the default), concepts/concept-b-long (VARIANT=long),
+dg7-32/acrylic-case (VARIANT=acrylic), or the same case drawn for the Telefunken tubes (TUBE in the
+.scad): dg7-74a/acrylic-case (VARIANT=acrylic-dg7-74a) and d13-621gh/acrylic-case
+(VARIANT=acrylic-d13-621gh), deeper at the front.
 
 VARIANT=acrylic is the case as it will be built (case/arcade_scope_clock_case.scad): the long
 layout with the laser-cut parts imported from OpenSCAD (asm_*.stl in $STL_DIR, see
@@ -43,29 +44,36 @@ VARIANT = os.environ.get("VARIANT", "wide")
 V = {
     "wide": dict(place={"controller": (-119.0, 3.0, 0), "power": (-119.0, 80.0, 0), "circle-generator": (-22.0, 0.0, 0)},
                  x0=-126.0, y0=-8.0, y1=189.0, tb=(-58.0, 92.0, 0, (108.0, 10.0), 0.0), face_y=-30.0,
-                 enc_x=-62.0, led_x=-100.0, name_x=72.0, out="concept-b",
+                 enc_x=-62.0, led_x=-100.0, name_x=72.0, out="concepts/concept-b",
                  front=((-430, -560, 330), (5, 55, 35), 60), inside=((-200, -330, 640), (0, 85, 5), 58)),
     "long": dict(place={"controller": (-101.0, 4.0, -90), "power": (-63.1, 173.0, -90), "circle-generator": (-37.0, 2.0, 0),
                         "tube-board": (-20.0, 105.0, -90), "sid": (-104.5, 98.0, 180)},   # as in case_layout.py
                  x0=None, y0=-6.0, y1=241.0, tb=(-20.0, 105.0, 90, (16.0, 6.0), 8.0), face_y=-12.0,
-                 enc_x=-73.0, led_x=-90.0, sw_y=200.0, name_x=64.0, out="concept-b-long",
+                 enc_x=-73.0, led_x=-90.0, sw_y=200.0, name_x=64.0, out="concepts/concept-b-long",
                  front=((-470, -520, 340), (-5, 80, 30), 60), inside=((-230, -300, 680), (0, 112, 5), 56)),
 }
 # acrylic: "floor" is the floor's top (5 mm floor, 3 mm above the walls' bottom edges)
 # 8 mm rubber feet under the floor (3 mm up): the table at z = -5
-V["acrylic"] = dict(V["long"], out="acrylic-case", floor=8.0, wall=5.0, base_h=56.0, front_z=31.5, table_z=-5.0)
+V["acrylic"] = dict(V["long"], out="dg7-32/acrylic-case", floor=8.0, wall=5.0, base_h=56.0, front_z=31.5, table_z=-5.0)
 # the DG7-74A: as case/arcade_scope_clock_case.scad with TUBE="DG7-74A" (its BASE_Y0, TUBE_FACE_Y,
 # GROMMET, TS_Y) and the boards as case_layout.py places them for it (PLACE_74A): the front boards
 # 18 mm behind the front wall, the tube board across the back and the power board behind the circle
 # generator, both USB-C through the right wall; the power switch on the front (SW_X), mirroring the
 # encoder. The cameras follow the base's middle forward
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from case_layout import PLACE_74A, SOURCE_74A, TUBE_BOARD_74A_X1   # noqa: E402
-V["acrylic-dg7-74a"] = dict(V["acrylic"], out="acrylic-case-dg7-74a", tube="DG7-74A", y0=-114.0, face_y=-120.0,
-                            place=dict(PLACE_74A), source=SOURCE_74A,
+from case_layout import TUBES, TUBE_BOARD_X1   # noqa: E402
+V["acrylic-dg7-74a"] = dict(V["acrylic"], out="dg7-74a/acrylic-case", tube="DG7-74A", y0=-114.0, face_y=-120.0,
+                            place=dict(TUBES["DG7-74A"][1]), source=TUBES["DG7-74A"][2],
                             right=((600, -420, 330), (0, 70, 30), 60),     # the right wall: BNCs and both USB-C
                             sw_x=73.0, grommet=(-4.0, 205.0), ts_y=(-54.0, 24.33, 102.67, 181.0),
                             front=((-560, -640, 380), (-5, 30, 30), 60), inside=((-300, -420, 860), (0, 80, 20), 56))
+# the D13-621GH: the same with its numbers from the case (HV cap's width and neck hole, TS_X, speaker)
+V["acrylic-d13-621gh"] = dict(V["acrylic-dg7-74a"], out="d13-621gh/acrylic-case", tube="D13-621GH", y0=-129.0, face_y=-135.0,
+                              place=dict(TUBES["D13-621GH"][1]), source=TUBES["D13-621GH"][2], speaker=TUBES["D13-621GH"][3],
+                              grommet=(-4.0, 205.0), ts_y=(-69.0, 14.33, 97.67, 181.0), ts_x=(-96.0, 0.0, 77.0),
+                              cap_w=84.0, cap_hole=67.0, lift=8.0,
+                              right=((680, -480, 380), (0, 55, 55), 60),
+                              front=((-620, -720, 430), (-5, 25, 55), 60), inside=((-330, -470, 960), (0, 65, 35), 56))
 V = V[VARIANT]
 if "sw_x" in V:                     # the switch on the front instead of the right wall
     V.pop("sw_y", None)
@@ -74,11 +82,11 @@ PLACE = V["place"]
 SOURCE = V.get("source", {})        # layout name -> KiCad board, where it differs (DG7-74A: tube-board-74a)
 for n_, b_ in SOURCE.items():
     CONN[n_] = CONN[b_]
-for n_, (x_, y_, t_) in PLACE.items():   # x None: right edge at TUBE_BOARD_74A_X1, as case_layout.py
+for n_, (x_, y_, t_) in PLACE.items():   # x None: right edge at TUBE_BOARD_X1, as case_layout.py
     if x_ is None:
-        PLACE[n_] = (TUBE_BOARD_74A_X1 - CONN[n_]["w"], y_, t_)
+        PLACE[n_] = (TUBE_BOARD_X1 - CONN[n_]["w"], y_, t_)
 FLOOR = V.get("floor", 3.0)         # base floor thickness (acrylic: 5 mm black)
-STANDOFF = 6.0                      # brass standoffs under every board
+STANDOFF = 6.0                      # standoffs (nylon; brass in the concepts) under every board
 BOARD_Z = FLOOR + STANDOFF
 BASE_H = V.get("base_h", 55.0)      # base height, top plate flush (acrylic: floor + 45 mm walls + 3 mm plate)
 WALL = V.get("wall", 3.0)
@@ -90,16 +98,22 @@ TB = V["tb"]
 TUBE_X, TUBE_FACE_Y = 0.0, V["face_y"]
 REAL_TB = "tube-board" in PLACE          # long: the routed tube board; wide: the old stand-in
 # the tube, as the case's TUBE_* values (datasheet maxima)
-T74 = V.get("tube") == "DG7-74A"
-if T74:   # DG7-74A: face 78 mm, rim 45, funnel 80, neck 40 mm x 162, base 18; a2 contact 41 mm behind the face
+T74, T13 = V.get("tube") == "DG7-74A", V.get("tube") == "D13-621GH"
+BASE_L = 18.0                             # the tube's base
+if T13:   # D13-621GH: face 135 mm, rim 60, funnel 117, neck 52 mm x 126, its rounded glass end 17
+    FACE_R, NECK_R, RIM_L, FUNNEL_L, NECK_L, BASE_L = 67.5, 26.0, 60.0, 117.0, 126.0, 17.0
+    FRONT_D, REAR_D, A2_D = 20.0, 60.0, 0.0
+elif T74:   # DG7-74A: face 78 mm, rim 45, funnel 80, neck 40 mm x 162, base 18; a2 contact 41 mm behind the face
     FACE_R, NECK_R, RIM_L, FUNNEL_L, NECK_L = 39.0, 20.0, 45.0, 80.0, 162.0
     FRONT_D, REAR_D, A2_D = 20.0, 60.0, 41.0
 else:     # DG7-32: face 71 mm, rim 10, funnel 55, neck 38 mm x 76, base 18
     FACE_R, NECK_R, RIM_L, FUNNEL_L, NECK_L = 35.5, 19.0, 10.0, 55.0, 76.0
     FRONT_D, REAR_D, A2_D = 18.0, 32.0, 0.0   # the rim is only 10 mm: the front saddle holds the funnel
-TUBE_Z = BASE_H + 14.0 + FACE_R          # tube axis: plate + saddle + face radius
+TUBE_Z = BASE_H + V.get("lift", 14.0) + FACE_R          # tube axis: plate + saddle + face radius
 GROMMET_XY = V.get("grommet", (-4.0, 167.0))   # case/case_layout.scad (long variant)
-SPEAKER = (-83.0, 201.0, 36.0)            # case_layout.py: SID speaker under the top plate, [x, y, cone diameter]
+CAP_X = V.get("cap_w", 60.0) / 2           # the HV cap's half width and its neck hole (CAP_W, CAP_NECK_HOLE)
+CAP_HOLE = V.get("cap_hole", 2 * (NECK_R + 3))
+SPEAKER = V.get("speaker", (-83.0, 201.0, 36.0))            # case_layout.py: SID speaker under the top plate, [x, y, cone diameter]
 TABLE_Z = V.get("table_z", -4.0)          # the table under the feet
 PAD_AT, PAD_TURN = (-75.0, BASE_Y0 - 72.0, TABLE_Z), -22.0  # gamepad on the table
 
@@ -169,6 +183,7 @@ M = {
     "blackacr": mat("black_acrylic", (0.008, 0.008, 0.009), rough=0.06, coat=1.0),
     "engrave": mat("engraved", (0.42, 0.42, 0.42), rough=0.9),
     "nylon": mat("nylon", (0.02, 0.02, 0.022), rough=0.5),
+    "nylonw": mat("nylon_natural", (0.85, 0.84, 0.78), rough=0.45),
     "rubber": mat("rubber", (0.012, 0.012, 0.012), rough=0.7),
 }
 
@@ -431,7 +446,7 @@ for name in PLACE:
     for h in ("H1", "H2", "H3", "H4"):
         if h in CONN[name]["parts"]:
             c = part(name, h)
-            cyl((c.x, c.y, FLOOR), (c.x, c.y, BOARD_Z), 2.6, M["brass"], verts=6)
+            cyl((c.x, c.y, FLOOR), (c.x, c.y, BOARD_Z), 2.6, M["nylonw" if ACR else "brass"], verts=6)
             cyl((c.x, c.y, BOARD_Z + 1.6), (c.x, c.y, BOARD_Z + 3.2), 2.8, M["nickel"], verts=6)
 
 # BNC barrels: where they leave the circle generator, for the side wall and the nuts
@@ -473,7 +488,7 @@ if ACR:
     zs = FLOOR - 2.5                               # T-slot screws (6 x 1 mm head) through the walls
     for x in (V["enc_x"], 0.0, -V["enc_x"]):     # front: under the encoder, the logo and the switch (TS_X_FRONT)
         cyl((x, BASE_Y0, zs), (x, BASE_Y0 - 1.0, zs), 3.0, M["steel"])
-    for x in (-77.0, 0.0, 77.0):                 # back (TS_X)
+    for x in V.get("ts_x", (-77.0, 0.0, 77.0)):                 # back (TS_X)
         cyl((x, BASE_Y1, zs), (x, BASE_Y1 + 1.0, zs), 3.0, M["steel"])
     for y in V.get("ts_y", (25.0, 117.5, 210.0)):
         cyl((BASE_X0, y, zs), (BASE_X0 - 1.0, y, zs), 3.0, M["steel"])
@@ -776,23 +791,25 @@ def P(y, dx=0.0, dz=0.0):
     return (X + dx, y, tz_ + dz)
 
 
+CV = 192 if T13 else 48                                # facets round the bulb
 # front: flat face plate, short cylinder, funnel (aquadag inside, so it reads black), neck
-cyl(P(fy), P(fy + 2.4), FACE_R - 1.2, M["faceglass"], name="faceplate")
-cyl(P(fy + 3.6), P(fy + 4.0), FACE_R - 2.5, M["phosphor"], name="phosphor")
+cyl(P(fy), P(fy + 2.4), FACE_R - 1.2, M["faceglass"], verts=CV, name="faceplate")
+cyl(P(fy + 3.6), P(fy + 4.0), FACE_R - 2.5, M["phosphor"], verts=CV, name="phosphor")
 y_fun, y_neck = fy + RIM_L, fy + RIM_L + FUNNEL_L
-shell(cyl(P(fy), P(y_fun), FACE_R, M["glass"], cap=False, name="face_wall"), 2.0)
-cyl(P(fy + 4), P(y_fun), FACE_R - 2.2, M["aquadag"], cap=False)
-cyl(P(y_fun), P(y_neck), FACE_R, M["aquadag"], r2=NECK_R, cap=False, name="funnel")
-shell(cyl(P(y_fun), P(y_neck), FACE_R + 0.6, M["glass"], r2=NECK_R + 0.6, cap=False), 0.6)
-shell(cyl(P(y_neck), P(y_neck + NECK_L), NECK_R, M["glass"], cap=False, name="neck"), 1.2)
+shell(cyl(P(fy), P(y_fun), FACE_R, M["glass"], cap=False, verts=CV, name="face_wall"), 2.0)
+cyl(P(fy + 4), P(y_fun), FACE_R - 2.2, M["aquadag"], cap=False, verts=CV)
+cyl(P(y_fun), P(y_neck), FACE_R, M["aquadag"], r2=NECK_R, cap=False, verts=CV, name="funnel")
+shell(cyl(P(y_fun), P(y_neck), FACE_R + 0.6, M["glass"], r2=NECK_R + 0.6, cap=False, verts=CV), 0.6)
+shell(cyl(P(y_neck), P(y_neck + NECK_L), NECK_R, M["glass"], cap=False, verts=CV, name="neck"), 1.2)
 # electron gun inside the neck: cathode, G1, anodes, then Y and X deflection plates
 gy = y_neck + NECK_L
-G = 1.0 if T74 else 0.62                               # the gun, shortened to the DG7-32's 76 mm neck
+G = 0.62 if NECK_L < 100 else 1.0                      # the gun, shortened to the DG7-32's 76 mm neck
+GR_ = 1.3 if T13 else 1.0                              # and wider in the D13-621GH's
 for y0, y1, r, m in ((gy - 4, gy - 16, 4.0, M["nickel"]), (gy - 17, gy - 21, 5.5, M["nickel"]), (gy - 23, gy - 38, 6.0, M["steel"]),
                      (gy - 40, gy - 44, 6.5, M["nickel"]), (gy - 46, gy - 60, 6.0, M["steel"]), (gy - 62, gy - 66, 6.5, M["nickel"])):
-    cyl(P(gy - G * (gy - y0)), P(gy - G * (gy - y1)), r, m)
+    cyl(P(gy - G * (gy - y0)), P(gy - G * (gy - y1)), r * GR_, m)
 for y in (gy - 13, gy - 39, gy - 61):
-    cyl(P(gy - G * (gy - y)), P(gy - G * (gy - y) - 0.4), 12.8, M["mica"])
+    cyl(P(gy - G * (gy - y)), P(gy - G * (gy - y) - 0.4), 12.8 * GR_, M["mica"])
 for side in (-1, 1):                                   # Y plates (horizontal), then X plates (vertical), flared
     box(X - 5, gy - G * 88, tz_ + side * 3.5 - 0.3, X + 5, gy - G * 70, tz_ + side * 3.5 + 0.3, M["nickel"])
     box(X + side * 4 - 0.3, gy - G * 108, tz_ - 6, X + side * 4 + 0.3, gy - G * 92, tz_ + 6, M["nickel"])
@@ -801,36 +818,46 @@ for k in range(3):                                     # support rods
     cyl(P(gy - 2, 9.5 * math.cos(a), 9.5 * math.sin(a)), P(gy - G * 105, 9.5 * math.cos(a), 9.5 * math.sin(a)), 0.9, M["glass"])
 # getter spot near the base, base (bakelite) with key, pins
 cyl(P(gy - 2), P(gy + 1), NECK_R - 1.5, M["steel"])
-cyl(P(gy), P(gy + 16), NECK_R, M["bakelite"], name="tube_base")
-box(X - 1.2, gy + 16, tz_ - 1.2, X + 1.2, gy + 21, tz_ + 1.2, M["bakelite"])
-for k in range(12):
-    a = k * 2 * math.pi / 12
-    cyl(P(gy + 16, 9 * math.cos(a), 9 * math.sin(a)), P(gy + 21, 9 * math.cos(a), 9 * math.sin(a)), 0.7, M["pin"], verts=12)
+if T13:                                                # no shell: the glass end, 14 pins; a protective band before it
+    shell(cyl(P(gy), P(gy + 14), NECK_R, M["glass"], r2=NECK_R - 6, name="tube_base"), 1.2)
+    cyl(P(gy - 30), P(gy), 30.5, M["plug"], cap=False, name="band")
+    PINS, PIN_R, PIN_Y, SOCK_R = 14, 14.0, 14, 26.0
+else:
+    cyl(P(gy), P(gy + 16), NECK_R, M["bakelite"], name="tube_base")
+    box(X - 1.2, gy + 16, tz_ - 1.2, X + 1.2, gy + 21, tz_ + 1.2, M["bakelite"])
+    PINS, PIN_R, PIN_Y, SOCK_R = 12, 9.0, 16, NECK_R + 3
+for k in range(PINS):
+    a = k * 2 * math.pi / PINS
+    cyl(P(gy + PIN_Y, PIN_R * math.cos(a), PIN_R * math.sin(a)), P(gy + PIN_Y + 5, PIN_R * math.cos(a), PIN_R * math.sin(a)), 0.7, M["pin"], verts=12)
 # socket on the back of the tube, with solder lugs and the wires down to the tube board
-sock = gy + 21
-cyl(P(sock), P(sock + 9), NECK_R + 3, M["bakelite"], name="socket")
+sock = gy + PIN_Y + 5
+cyl(P(sock), P(sock + 9), SOCK_R, M["bakelite"], name="socket")
 grab("CRT")
 wires = []
 if REAL_TB:                               # to J3 (h, h/k, k, g1, g3) and J4 (D1, D1', a, D2, D2')
     grommet = Vector((*GROMMET_XY, 0))
-    wire_ends = [pad("tube-board", j, str(n)) for j in ("J3", "J4") for n in range(1, 6)]
+    TB_CONN = CONN["tube-board"]["connectors"]        # D13-621GH: J3 (g1, k, h, k), J6 (focus), J4 (six)
+    WIRED = {j: sorted(TB_CONN[j]["pads"], key=int) for j in (("J3", "J6", "J4") if T13 else ("J3", "J4"))}
+    wire_ends = [pad("tube-board", j, n) for j, ns in WIRED.items() for n in ns]
     wire_ends = [Vector((e.x, e.y, top("tube-board", e, 1.5) + 1.0)) for e in wire_ends]
 else:
     grommet = tbw(62, 74, 0)              # in the top plate, right above the wire ends
     wire_ends = [tbw(62 + (k - 4.5) * 2.2, 76 - (k % 2) * 3, s + 1) for k in range(10)]
-cols = ("red", "white", "blue", "yellow", "green", "orange", "black", "red", "white", "blue")
-for k in range(10):
-    a = k * 2 * math.pi / 12 + math.pi
-    lug = Vector(P(sock + 11, 9 * math.cos(a), 9 * math.sin(a)))
+cols = ("red", "white", "blue", "yellow", "green", "orange", "black", "red", "white", "blue", "yellow")
+for k in range(len(wire_ends)):
+    a = k * 2 * math.pi / PINS + math.pi
+    lug = Vector(P(sock + 11, PIN_R * math.cos(a), PIN_R * math.sin(a)))
     box(lug.x - 0.8, lug.y - 2, lug.z - 0.3, lug.x + 0.8, lug.y + 2, lug.z + 0.3, M["pin"])
     end = wire_ends[k]
     mid = Vector((grommet.x + (k - 4.5) * 1.3, grommet.y, BASE_H + 2))
     curve_obj("hvwire%d" % k, [(lug, lug + Vector((0, 8, 0)), mid + Vector((0, 0, 12)), mid)], 0.55, M[cols[k]], bezier=True)
     curve_obj("hvwire%db" % k, [(mid, mid + Vector((0, 0, -12)), end + Vector((0, 0, 18)), end)], 0.55, M[cols[k]], bezier=True)
 cyl((grommet.x, grommet.y, BASE_H - 3.5), (grommet.x, grommet.y, BASE_H + 1.5), 8, M["rubber"])      # grommet
-if REAL_TB:                               # JST XH housings on the tube board
+if T13:
+    cyl((grommet.x, grommet.y, BASE_H - 3.5), (grommet.x, grommet.y, BASE_H + 1.5), 10, M["rubber"])  # 16 mm hole
+if REAL_TB:                               # JST housings on the tube board
     for j in ("J3", "J4"):
-        ps = [pad("tube-board", j, str(n)) for n in range(1, 6)]
+        ps = [pad("tube-board", j, n) for n in WIRED[j]]
         zt = max(top("tube-board", q, 1.5) for q in ps)
         xs, ys = [q.x for q in ps], [q.y for q in ps]
         box(min(xs) - 2.9, min(ys) - 2.5, zt - 3.0, max(xs) + 2.9, max(ys) + 2.5, zt + 1.0, M["white"], bevel=0.3)
@@ -968,7 +995,7 @@ if ACR:
         band("felt", [(X + r * math.cos(a), tz_ + r * math.sin(a)) for a in np.linspace(math.radians(-15), math.radians(-165), 40)],
              y, 6.0, 2.0, M["felt"])
     # O-ring posts: M3 x 20 nylon screws from the front (case: saddle_posts), a nut on the back face,
-    # the O-ring (63 x 4 mm, DG7-74A 75 x 4, two strands side by side), a washer and a nut at the end
+    # the O-ring (63 x 4 mm, DG7-74A 75 x 4, D13-621GH 130 x 4, two strands side by side), a washer and a nut at the end
     yf, yb = fy + FRONT_D - 2.5, fy + FRONT_D + 2.5
     pz = tz_ - front_r * 0.35
     yc = yb + 6.6                                  # between the strands
@@ -1026,6 +1053,8 @@ if ACR:
     loop += wrap(1, na[1], r_end, ya, yb2)
     loop += list(reversed(strand(yb2, bb, nb, pb)))
     loop += wrap(-1, l_start, na[-1], yb2, ya)
+    length = sum((Vector(p) - Vector(q)).length for p, q in zip(loop, loop[1:] + loop[:1]))
+    print("wrote check: O-ring's path %.0f mm along the cord's centre" % length)
     curve_obj("o_ring", [loop], cord / 2, M["rubber"], closed=True)
     grab("Saddles (black acrylic) and O-ring")
 else:
@@ -1042,23 +1071,24 @@ else:
 # clear cap over the socket end (the HV lives here)
 cap_y0 = gy - 18
 # as the case's CAP_Y1: just long enough for the socket and its wires, not the whole base
-cap_y1 = min(BASE_Y1 - 4, max(gy + 18 + 20 + 30, GROMMET_XY[1] + 15)) if REAL_TB else BASE_Y1 - 4
+cap_y1 = min(BASE_Y1 - 4, max(gy + BASE_L + 20 + 30, GROMMET_XY[1] + 15)) if REAL_TB else BASE_Y1 - 4
 if ACR:                                   # 3 mm box on eight connector cubes, screwed; edge trim in the neck hole
     stl("hv_cap", M["acrylic"])
     # clear M4 x 6 screws into the eight 10 mm connector cubes (the case's BRK, CAP_H): through the sides,
     # the front, the back and the lid, 5 mm from each corner edge
-    cap_top = BASE_H + max(tz_ + 21 + 8 - BASE_H,
-                           3 + 10 + tz_ - BASE_H + math.sqrt(max(0.0, (3 + NECK_R + 3) ** 2 - (27 - 10) ** 2)))
+    ci, ax = CAP_X - 3, tz_ - BASE_H                       # the case's CAP_IN, CAP_AXIS
+    cap_top = BASE_H + max(ax + CAP_HOLE / 2 + 6 + 3, ax + max(NECK_R, 26 if T13 else 21) + 8,
+                           3 + 10 + ax + math.sqrt(max(0.0, (3 + CAP_HOLE / 2) ** 2 - (ci - 10) ** 2)))
     for z in (BASE_H + 5, cap_top - 3 - 5):
         for sx in (-1, 1):
             for y in (cap_y0 + 8, cap_y1 - 8):
-                cyl((X + sx * 30, y, z), (X + sx * 32.4, y, z), 3.5, M["acrylic"], name="cap_screw")
+                cyl((X + sx * CAP_X, y, z), (X + sx * (CAP_X + 2.4), y, z), 3.5, M["acrylic"], name="cap_screw")
             for y, d in ((cap_y0, -2.4), (cap_y1, 2.4)):
-                cyl((X + sx * 22, y, z), (X + sx * 22, y + d, z), 3.5, M["acrylic"], name="cap_screw")
+                cyl((X + sx * (ci - 5), y, z), (X + sx * (ci - 5), y + d, z), 3.5, M["acrylic"], name="cap_screw")
     for sx in (-1, 1):
         for y in (cap_y0 + 8, cap_y1 - 8):
-            cyl((X + sx * 22, y, cap_top), (X + sx * 22, y, cap_top + 2.4), 3.5, M["acrylic"], name="cap_screw")
-    trim = cyl((X, cap_y0 - 0.8, tz_), (X, cap_y0 + 3.8, tz_), 22 + 1.2, M["rubber"], cap=False)
+            cyl((X + sx * (ci - 5), y, cap_top), (X + sx * (ci - 5), y, cap_top + 2.4), 3.5, M["acrylic"], name="cap_screw")
+    trim = cyl((X, cap_y0 - 0.8, tz_), (X, cap_y0 + 3.8, tz_), CAP_HOLE / 2 + 0.2, M["rubber"], cap=False)
     shell(trim, 2.4)
 else:
     hvcap = box(X - 30, cap_y0, BASE_H, X + 30, cap_y1, tz_ + 30, M["acrylic"], bevel=6.0, name="hv_cap")
@@ -1071,7 +1101,7 @@ else:
         for y in (cap_y0 + 5, cap_y1 - 5):
             cyl((x, y, BASE_H), (x, y, BASE_H + 4), 2.2, M["steel"])
 # warning label on the cap's side
-lab_x = X + 30.05
+lab_x = X + CAP_X + 0.05
 verts_tri = [(lab_x, cap_y0 + 30 + 9 * math.cos(math.radians(90 + k * 120)), tz_ + 4 + 9 * math.sin(math.radians(90 + k * 120))) for k in range(3)]
 me = bpy.data.meshes.new("warn")
 me.from_pydata(verts_tri, [], [(0, 1, 2)])
@@ -1144,6 +1174,13 @@ for k, pin in enumerate(("A", "B", "S2", "C")):     # A, B, switch, GND (C and t
               M[("yellow", "green", "white", "black")[k]], bezier=True)
 
 grab("Encoder cable")
+if REAL_TB and "J7" in CONN["tube-board"]["connectors"]:      # tube board J7 -> controller J3 (GND, 3.3 V, SDA, SCL), along the left
+    for k, m in enumerate(("black", "red", "blue", "yellow")):
+        p, q = pad("controller", "J3", str(k + 1)), pad("tube-board", "J7", str(k + 1))
+        zp, zq = top("controller", p, 1.5) + 0.5, top("tube-board", q, 1.5) + 0.5
+        curve_obj("i2c%d" % k, [(p + Vector((0, 0, zp - p.z)), p + Vector((0, 60, 20)), q + Vector((0, -60, 24)), q + Vector((0, 0, zq - q.z)))],
+                  0.55, M[m], bezier=True)
+    grab("I2C cable controller - tube board (brightness)")
 
 if "sid" in PLACE:
     # controller J4 -> SID board J1 (16-way ribbon, pin 1 to pin 1)
@@ -1247,7 +1284,7 @@ if os.environ.get("GLB"):
             for o in list(g.children_recursive) + [g]:
                 bpy.data.objects.remove(o)
     name = V["out"] + ("-only" if case_only else "")
-    root = bpy.data.objects.new("arcade_scope_clock_" + name.replace("-", "_"), None)
+    root = bpy.data.objects.new("arcade_scope_clock_" + name.replace("-", "_").replace("/", "_"), None)
     scene.collection.objects.link(root)
     for g in GROUPS:
         g.parent = root
