@@ -101,7 +101,8 @@ void scope_scene_test(struct scope_dl *dl)
 	 * so they sit on the graticule's corners, then size the picture with its
 	 * VARIABLE knobs (docs/hm412, 12-scope-screen-corners). */
 	if (dl->round_r <= 0.0f) {
-		const float cx = 1.0f, cy = 0.8f, leg = 0.12f;
+		const float cx = SCOPE_SCREEN_X / (dl->gain_x > 0.0f ? dl->gain_x : 1.0f);
+		const float cy = SCOPE_SCREEN_Y / (dl->gain_y > 0.0f ? dl->gain_y : 1.0f), leg = 0.12f;
 		for (int i = 0; i < 4; i++) {
 			float sx = i & 1 ? -1.0f : 1.0f, sy = i & 2 ? -1.0f : 1.0f;
 			scope_line(dl, sx * cx, sy * cy, sx * (cx - leg), sy * cy);

@@ -614,9 +614,9 @@ void frogger_game_draw(struct scope_dl *dl, bool demo, const char *press)
 {
 	char s[40];
 
-	if (!(dl->round_r > 0.0f)) {   /* a scope: the round picture made to fit its +-1 */
+	if (!(dl->round_r > 0.0f)) {   /* a scope: the round picture made to fit its height */
 		scope_dl_round(dl, SCOPE_TUBE_R);
-		scope_dl_gain(dl, SCOPE_SIZE_FULL / SCOPE_TUBE_R, SCOPE_SIZE_FULL / SCOPE_TUBE_R);
+		scope_dl_gain(dl, SCOPE_FIT_ROUND, SCOPE_FIT_ROUND);
 	}
 	reach = dl->gain_x > 0.0f ? 1.0f / dl->gain_x : 1.0f;
 	if (card) {

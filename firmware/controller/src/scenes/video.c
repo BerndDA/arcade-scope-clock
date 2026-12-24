@@ -684,6 +684,14 @@ bool video_show(void)
 		}
 		s->use = SHOWN;
 		last = s;   /* before the output gets it: slot_for leaves it alone */
+		if (!settings.round) {   /* a scope: no higher than its screen, whatever the sender's --r */
+			const float h = s->f.lines ? s->f.b + s->f.c : s->f.a * s->f.c;
+			if (h > SCOPE_SCREEN_Y) {
+				const float k = SCOPE_SCREEN_Y / h;
+				s->f.a *= k;
+				if (s->f.lines) { s->f.b *= k; s->f.c *= k; }
+			}
+		}
 		video_edge(&s->f);
 		beam_video_show(&s->f);
 		st.shown++;
@@ -699,9 +707,10 @@ void video_shapes_draw(struct scope_dl *dl)
 {
 	if (!playing || !shapes || !last) return;
 	const uint32_t t0 = time_us_32();
-	if (!(dl->round_r > 0.0f)) {   /* a scope: the round picture made to fit its +-1; a wide one fills it */
+	if (!(dl->round_r > 0.0f)) {   /* a scope: the round picture made to fit its height; a wide one fills it */
+		const float g = last->wide ? SCOPE_SIZE_FULL / SCOPE_TUBE_R : SCOPE_FIT_ROUND;
 		if (!last->wide) scope_dl_round(dl, SCOPE_TUBE_R);
-		scope_dl_gain(dl, SCOPE_SIZE_FULL / SCOPE_TUBE_R, SCOPE_SIZE_FULL / SCOPE_TUBE_R);
+		scope_dl_gain(dl, g, g);
 	}
 	for (int i = 0; i < last->f.n; i++) {
 		const uint8_t *b = last->bits + i * S_BYTES;

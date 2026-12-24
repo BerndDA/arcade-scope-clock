@@ -31,6 +31,12 @@ void scope_dl_begin(struct scope_dl *dl, float ox, float oy)
 
 void scope_dl_round(struct scope_dl *dl, float r) { dl->round_r = r > 0.0f ? r : 0.0f; }
 
+void scope_dl_box(struct scope_dl *dl, float x, float y)
+{
+	dl->box_x = x;
+	dl->box_y = y;
+}
+
 void scope_dl_gain(struct scope_dl *dl, float gx, float gy)
 {
 	dl->gain_x = gx;
@@ -243,20 +249,27 @@ void scope_orbit_shape(const struct scope_dl *dl, const struct scope_orbit *o, f
 	*cy = ((float)SCOPE_POS(o->py) / 4095.0f * 2.0f - 1.0f) / gain_y(dl) - dl->oy;
 }
 
+/* Beyond the scope's screen? x, y with the drift. (A hair of room: what lies on its edge stays) */
+#define BOX_ROOM 1.001f
+static bool out_of_box(const struct scope_dl *dl, float x, float y)
+{
+	return dl->box_x > 0.0f && (fabsf(x) * gain_x(dl) > dl->box_x * BOX_ROOM || fabsf(y) * gain_y(dl) > dl->box_y * BOX_ROOM);
+}
+
 void scope_ellipse(struct scope_dl *dl, float cx, float cy, float rx, float ry, uint8_t mask)
 {
 	/* The round screen: an octant whose middle lies beyond its edge is dropped
 	 * (the hardware blanks whole octants). Octant k runs from phase k·45°, the
 	 * beam at (−cos φ, sin φ): octant 0 starts at the leftmost point. */
-	if (dl->round_r > 0.0f) {
-		float r2 = dl->round_r * dl->round_r;
+	if (dl->round_r > 0.0f || dl->box_x > 0.0f) {
+		float r2 = dl->round_r > 0.0f ? dl->round_r * dl->round_r : 1e9f;
 		for (int k = 0; k < 8; k++) {
 			if (!(mask >> k & 1)) {
 				continue;
 			}
 			float phi = ((float)k + 0.5f) * 0.78539816f;
 			float x = cx + dl->ox - rx * cosf(phi), y = cy + dl->oy + ry * sinf(phi);
-			if (x * x + y * y > r2) {
+			if (x * x + y * y > r2 || out_of_box(dl, x, y)) {
 				mask &= (uint8_t)~(1u << k);
 			}
 		}
@@ -321,12 +334,12 @@ void scope_ellipse_tilted(struct scope_dl *dl, float cx, float cy, float a, floa
 		return;
 	}
 	float psi = SCOPE_TAU / 4.0f + (float)d * step;
-	if (dl->round_r > 0.0f) {   /* as scope_ellipse: octant k from t = k 45° - 90° */
-		float r2 = dl->round_r * dl->round_r;
+	if (dl->round_r > 0.0f || dl->box_x > 0.0f) {   /* as scope_ellipse: octant k from t = k 45° - 90° */
+		float r2 = dl->round_r > 0.0f ? dl->round_r * dl->round_r : 1e9f;
 		for (int k = 0; k < 8; k++) {
 			float t = ((float)k + 0.5f) * 0.78539816f - SCOPE_TAU / 4.0f;
 			float x = cx + dl->ox + ax * sinf(t), y = cy + dl->oy + ay * sinf(t + psi);
-			if ((mask >> k & 1) && x * x + y * y > r2) {
+			if ((mask >> k & 1) && (x * x + y * y > r2 || out_of_box(dl, x, y))) {
 				mask &= (uint8_t)~(1u << k);
 			}
 		}
@@ -370,8 +383,38 @@ static bool clip_round(const struct scope_dl *dl, float *x1, float *y1, float *x
 	return true;
 }
 
+/* The part of a line between -m and m on one axis (a; b is the other); o: that axis' drift */
+static bool clip_axis(float *a1, float *b1, float *a2, float *b2, float o, float m)
+{
+	float t0 = 0.0f, t1 = 1.0f;
+	const float a = *a1 + o, d = *a2 - *a1, b = *b1, e = *b2 - *b1;
+
+	if (fabsf(d) < 1e-6f) {
+		return fabsf(a) <= m;
+	}
+	const float u = (-m - a) / d, v = (m - a) / d;
+	t0 = fmaxf(t0, fminf(u, v));
+	t1 = fminf(t1, fmaxf(u, v));
+	if (t0 >= t1) {
+		return false;
+	}
+	if (t0 > 0.0f) {
+		*a1 = a - o + t0 * d;
+		*b1 = b + t0 * e;
+	}
+	if (t1 < 1.0f) {
+		*a2 = a - o + t1 * d;
+		*b2 = b + t1 * e;
+	}
+	return true;
+}
+
 void scope_line(struct scope_dl *dl, float x1, float y1, float x2, float y2)
 {
+	if (dl->box_x > 0.0f && (!clip_axis(&x1, &y1, &x2, &y2, dl->ox, dl->box_x * BOX_ROOM / gain_x(dl)) ||
+	                         !clip_axis(&y1, &x1, &y2, &x2, dl->oy, dl->box_y * BOX_ROOM / gain_y(dl)))) {
+		return;
+	}
 	if (dl->round_r > 0.0f && !clip_round(dl, &x1, &y1, &x2, &y2)) {
 		return;
 	}

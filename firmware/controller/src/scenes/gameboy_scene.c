@@ -229,9 +229,9 @@ static void update(bool paused, struct scope_input in, struct pad_state pad)
 static void place(struct vframe *f)
 {
 	const bool tube = settings.round;
-	const float r = tube ? SCOPE_TUBE_R - 0.04f : 1.27f;
 	const float gx = tube ? SCOPE_TUBE_GAIN_X : 1.0f, gy = tube ? SCOPE_TUBE_GAIN_Y : 1.0f;
-	const float hw = r * (160.0f / 215.26f), hh = r * (144.0f / 215.26f);   /* (160, 144: the diagonal 215.26) */
+	const float hh = tube ? (SCOPE_TUBE_R - 0.04f) * (144.0f / 215.26f) : SCOPE_SCREEN_Y - 0.03f;   /* (160, 144: the diagonal 215.26) */
+	const float hw = hh * (160.0f / 144.0f);
 	const uint64_t ms = time_us_64() / 1000;
 
 	f->a = hw * gx;

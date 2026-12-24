@@ -222,8 +222,8 @@ void giana_game_draw(struct scope_dl *dl, bool demo, const char *one, const char
 	const bool scope = !(dl->round_r > 0.0f);
 
 	scopegame_square(scope);   /* from the next frame on */
-	if (scope) {   /* as large as on the tube, in a square that fits the scope's +-1 */
-		scope_dl_gain(dl, SCOPE_SIZE_FULL / SCOPE_TUBE_R, SCOPE_SIZE_FULL / SCOPE_TUBE_R);
+	if (scope) {   /* as large as on the tube, in a square that fits the scope's height */
+		scope_dl_gain(dl, SCOPE_FIT_ROUND, SCOPE_FIT_ROUND);
 	}
 	const float was = dl->bright;
 	const float bright = nshapes > 250 ? 1.5f : 3.0f;   /* (fields of crystals: a little dimmer, but 50 Hz) */

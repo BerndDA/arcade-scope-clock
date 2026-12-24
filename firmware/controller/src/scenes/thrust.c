@@ -48,14 +48,14 @@ bool thrust_playing(void) { return on; }
 
 /* ---- the picture */
 
-/* Where it goes: on the tube its corners on the round edge (less the drift), on a scope about its height, and the
+/* Where it goes: on the tube its corners on the round edge (less the drift), on a scope its width, and the
  * burn-in drift, as gameboy_scene.c's */
 static void place(struct vframe *f)
 {
 	const bool tube = settings.round;
-	const float r = tube ? SCOPE_TUBE_R - 0.04f : 1.27f;
 	const float gx = tube ? SCOPE_TUBE_GAIN_X : 1.0f, gy = tube ? SCOPE_TUBE_GAIN_Y : 1.0f;
-	const float hh = r / sqrtf(1.0f + C64PIC_ASPECT * C64PIC_ASPECT);
+	/* (a scope: as wide as a size goes, less high than its screen then) */
+	const float hh = tube ? (SCOPE_TUBE_R - 0.04f) / sqrtf(1.0f + C64PIC_ASPECT * C64PIC_ASPECT) : SCOPE_SIZE_FULL / C64PIC_ASPECT;
 	const uint64_t ms = time_us_64() / 1000;
 
 	f->a = hh * C64PIC_ASPECT * gx;

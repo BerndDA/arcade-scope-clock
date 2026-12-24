@@ -666,9 +666,9 @@ static void title(void)
 void marioland_draw(struct scope_dl *to)
 {
 	dl = to;
-	if (!(dl->round_r > 0.0f)) {         /* a scope: the round picture made to fit its +-1 */
+	if (!(dl->round_r > 0.0f)) {         /* a scope: the round picture made to fit its height */
 		scope_dl_round(dl, SCOPE_TUBE_R);
-		scope_dl_gain(dl, SCOPE_SIZE_FULL / SCOPE_TUBE_R, SCOPE_SIZE_FULL / SCOPE_TUBE_R);
+		scope_dl_gain(dl, SCOPE_FIT_ROUND, SCOPE_FIT_ROUND);
 	}
 	gb = gameboy_look();
 	if (!(gb.high[LCDC] & 0x80)) return;   /* its screen is off */

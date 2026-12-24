@@ -189,7 +189,7 @@ static void drift(float *ox, float *oy)
  * round the edge, one lap an hour (6 degrees a minute: too slow to see it
  * move), anticlockwise from just left of 12 o'clock, where it starts after
  * a restart. On the tube at 1.17 of the 1.3 edge; on a scope (the 1.3 edge
- * falls past its ±1) along the square's border at 0.93. */
+ * falls past its screen) along its screen's border, 0.07 inside. */
 #define BLE_LAP_MS 3600000u
 
 static void ble_mark(struct scope_dl *dl)
@@ -203,15 +203,15 @@ static void ble_mark(struct scope_dl *dl)
 	}
 	scope_dl_gain(dl, 1.0f, 1.0f);   /* the C64's games have their own, and a round edge */
 	scope_dl_round(dl, 0.0f);
-	/* The square: 4 sides, anticlockwise from the top, a little left of its middle */
-	const float e = 0.93f;
+	/* The rectangle: 4 sides, anticlockwise from the top, a little left of its middle */
+	const float e = SCOPE_SCREEN_X - 0.07f, h = SCOPE_SCREEN_Y - 0.07f;
 	float p = fmodf(u * 4.0f + 0.66f, 4.0f), t = p - floorf(p);
 	float x, y;
 	switch ((int)p) {
-	case 0: x = e - 2.0f * e * t; y = e; break;     /* top, right to left */
-	case 1: x = -e; y = e - 2.0f * e * t; break;    /* left, down */
-	case 2: x = -e + 2.0f * e * t; y = -e; break;   /* bottom, to the right */
-	default: x = e; y = -e + 2.0f * e * t; break;   /* right, up */
+	case 0: x = e - 2.0f * e * t; y = h; break;     /* top, right to left */
+	case 1: x = -e; y = h - 2.0f * h * t; break;    /* left, down */
+	case 2: x = -e + 2.0f * e * t; y = -h; break;   /* bottom, to the right */
+	default: x = e; y = -h + 2.0f * h * t; break;   /* right, up */
 	}
 	scope_ble_mark(dl, x, y, 0.1f);
 }
@@ -485,7 +485,8 @@ static struct scope_dl *list_begin(void)
 	scope_dl_begin(dl, ox, oy);
 	scope_dl_round(dl, settings.round ? SCOPE_TUBE_R : 0.0f);   /* the tube cuts the picture round */
 	if (settings.round) scope_dl_gain(dl, SCOPE_TUBE_GAIN_X, SCOPE_TUBE_GAIN_Y);   /* and sizes it (the DG7-74A) */
-	else scope_dl_gain(dl, 1.0f, 1.0f);   /* a scope: as drawn */
+	else scope_dl_gain(dl, SCOPE_FIT_GAIN, SCOPE_FIT_GAIN);   /* a scope: into its 10 x 8 cm, and cut there */
+	scope_dl_box(dl, settings.round ? 0.0f : SCOPE_SCREEN_X, settings.round ? 0.0f : SCOPE_SCREEN_Y);
 	/* Text lit only near its lines' middles: in the scenes and the menu, not on the setup pages
 	 * (the test pattern, @cal, @letters, @strokes); the games' own lines stay as they are */
 	if ((scene != SCENE_TEST || menu_open) && SCOPE_WINDOW > 0) {

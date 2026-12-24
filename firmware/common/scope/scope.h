@@ -127,6 +127,8 @@ struct scope_dl {
 	float round_r;        /* > 0: a round screen of this radius around 0, 0 (the tube): lines are
 	                       * cut at it, octants of ellipses beyond it dropped. 0: no edge (a scope).
 	                       * Kept by scope_dl_begin. */
+	float box_x, box_y;   /* > 0: a scope's screen, this far to each side at the outputs, whatever the gain:
+	                       * cut there as at round_r. Kept by scope_dl_begin. */
 	float gain_x, gain_y; /* picture units to the outputs (the tube); 0 counts as 1, so a list
 	                       * that never sets it is as before. Kept by scope_dl_begin. */
 	int n, dropped;       /* dropped: shapes that didn't fit */
@@ -142,6 +144,8 @@ struct scope_dl {
 void scope_dl_begin(struct scope_dl *dl, float ox, float oy);
 /* The round screen's radius (SCOPE_TUBE_R), or 0 for none */
 void scope_dl_round(struct scope_dl *dl, float r);
+/* A scope's screen: its half width and height at the outputs, or 0, 0 for none */
+void scope_dl_box(struct scope_dl *dl, float x, float y);
 /* Picture units to the outputs, per axis: the tube's SCOPE_*_GAIN_*, 1 for a scope.
  * Centres (the drift too) and sizes are scaled; the round edge and the
  * brightness (path_len) stay in picture units. */
@@ -153,6 +157,10 @@ void scope_dl_gain(struct scope_dl *dl, float gx, float gy);
 #define SCOPE_EDGE_ORBITS  3
 #define SCOPE_SCREEN_X     1.0f
 #define SCOPE_SCREEN_Y     0.8f
+/* The gains that fit a picture into it: a scene laid out for ±1 (and the drift, 0.03), wider than
+ * high if it likes; and a round one, made for the tube's SCOPE_TUBE_R */
+#define SCOPE_FIT_GAIN     0.77f
+#define SCOPE_FIT_ROUND    (SCOPE_SCREEN_Y / SCOPE_TUBE_R)
 void scope_edge_mark(struct scope_dl *dl, bool round);
 /* A list over max_orbits (SCOPE_THIN_MAX_ORBITS) shows every shape on every
  * pass: its passes are too slow to leave some out (thin) without flicker */
