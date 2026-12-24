@@ -256,6 +256,7 @@ PLACE = {r: (*p, "F") for r, p in PLACE.items()}
 
 # ---------------------------------------------------------------- areas
 K_AREA = (BARRIER_X + 4.1, 51.5, 178.0, 119.0)
+K_CUT = 3.0                         # its corner at H4 cut off: 8 mm to the screw and its standoff
 KEEPOUTS = [(BARRIER_X - 4.0, 51.0, BARRIER_X + 4.0, 97.0, "isolators"),
             (BARRIER_X - 11.4, 97.0, BARRIER_X + 11.4, 112.0, "under PS1: no copper on any layer")]
 # GND: under the low-voltage and HT blocks only; none under the ladder, the focus and the cathode side
@@ -614,7 +615,12 @@ def customize(board, ctx):
     s.SetWidth(pcbnew.FromMM(0.05))
     board.Add(s)
     for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
-        ctx.add_zone(layer, "/K", ctx.rect_poly(*K_AREA), priority=1, name="K")
+        x0, y0, x1, y1 = K_AREA
+        area = pcbnew.SHAPE_LINE_CHAIN()
+        for x, y in ((x0, y0), (x1, y0), (x1, y1 - K_CUT), (x1 - K_CUT, y1), (x0, y1)):
+            area.Append(ctx.mm(x, y))
+        area.SetClosed(True)
+        ctx.add_zone(layer, "/K", area, priority=1, name="K")
     chain = pcbnew.SHAPE_LINE_CHAIN()
     for x, y in GND_AREA:
         chain.Append(ctx.mm(x, y))

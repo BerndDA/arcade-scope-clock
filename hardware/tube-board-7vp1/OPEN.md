@@ -27,7 +27,9 @@ Kept here for now instead of as GitHub issues.
   - The boost keeps the DG7-74A board's layout; its return currents are not calculated. Look at Q2's drain on a scope.
   - RV1 and RV2 sit at up to −1.4 kV and need an insulated trimming tool, and room for it.
   - PS1's copper-free area is measured from the picture in its data sheet, which gives no dimensions for it.
-- [ ] **PCB: decide before ordering.** The size (190 × 128 mm, generous on purpose) and the mounting holes, with the case; room for a fail-dark monitor (free now: between J4 and U11); then fab files, and the CPL rotations in JLC's preview.
+- [ ] **PCB: decide before ordering.** The mounting holes, with the case; room for a fail-dark monitor (free now: between J4 and U11); the CPL rotations in JLC's preview. `fab/` is a first export, for a quote only.
+  - **The size stays, 190 × 128 mm:** two boards with assembly are quoted at about 150 (2026-12-25), mostly parts and their fees, and it fits. RCA's outline: 7 1/8 inch (181 mm) bulb, 14 7/8 inch (378 mm) long with the pins, neck 52.4 mm, all at most. By the DG7-74A case's rules that makes a case of about 220 × 415 × 251 mm, 210 × 405 mm inside. The board lies across the back like the 74A's, turned 180°, USB-C to the right wall: 17 mm free beside it, ~86 mm between it and the SID board. PS1 is the tallest part, 28 mm of the 37 mm under the top plate. The speaker has to move forward, off the board.
+  - In the case: its steel screws in the walls and the floor's edge stay away from the cathode side and the ladder.
 - [ ] **PCB: small things.** Seven track ends lead nowhere (harmless), some labels overlap.
 - [x] **Routing without 40 loops.** Four router runs here for the first complete board, one more after the heater supply was redrawn; about 45 for the DG7-74A board. What helped, for the next board too: freeze the circuit first; start with too much room and one block per voltage; draw all high voltage by script, repeated cells once; take over tracks of blocks that exist already; clean DRC before the first run; draw what stays open instead of trying again.
 

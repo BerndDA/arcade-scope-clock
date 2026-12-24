@@ -1,9 +1,10 @@
 """The smallest real gaps between voltage groups on the finished board, measured on its copper (tracks, vias, pads and
-filled pours, per layer), independent of the DRC rules in placement.py. Not measured: HT to 0-15 V, which meet inside
+filled pours, per layer) and to the mounting screws, independent of the DRC rules in placement.py. Not measured: HT to 0-15 V, which meet inside
 parts (a 300 V transistor's pins are 0.6 mm apart); the DRC has a rule per part for those.
 
     $KPY hardware/tube-board-7vp1/tools/gaps.py        (KiCad's Python, see ../../README.md)
 """
+import math
 import multiprocessing
 import os
 
@@ -33,6 +34,14 @@ for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
     for z in b.Zones():
         if not z.GetIsRuleArea() and z.IsOnLayer(layer):
             copper.setdefault((group(z.GetNetname()), layer), pcbnew.SHAPE_POLY_SET()).Append(z.GetFilledPolysList(layer))
+    for f in b.GetFootprints():             # the screws and metal standoffs, 7 mm across
+        if f.GetReference() in ("H1", "H2", "H3", "H4"):
+            q, ch = f.GetPosition(), pcbnew.SHAPE_LINE_CHAIN()
+            for i in range(48):
+                a = math.radians(7.5 * i)
+                ch.Append(q.x + int(3.5e6 * math.cos(a)), q.y + int(3.5e6 * math.sin(a)))
+            ch.SetClosed(True)
+            copper.setdefault(("screws", layer), pcbnew.SHAPE_POLY_SET()).AddOutline(ch)
 for ps in copper.values():
     ps.Simplify()
 
@@ -58,7 +67,8 @@ def gap(a, c, top=20.0):
 
 LV, KS, HT = "GND and 0-15 V", "cathode side", "HT, ultor, plates"
 PAIRS = ((LV, KS, 1584), (HT, KS, 1848), (LV, "KF_M", 792), (LV, "N7", 1848), (LV, "N3", 792), (LV, "N1", 264),
-         (LV, "G3_OUT", 1188), (LV, "F_TOP", 924), (KS, "G3_OUT", 660), (KS, "N3", 792), (KS, "F_TOP", 660), (KS, "N1", 1320))
+         (LV, "G3_OUT", 1188), (LV, "F_TOP", 924), (KS, "G3_OUT", 660), (KS, "N3", 792), (KS, "F_TOP", 660), (KS, "N1", 1320),
+         ("screws", KS, 1584), ("screws", "P7", 1848), ("screws", "N7", 1848))
 
 
 def line(p):
