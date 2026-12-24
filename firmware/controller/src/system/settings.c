@@ -7,6 +7,8 @@
 #include <string.h>
 
 #include "hardware/flash.h"
+#include "hardware/structs/qmi.h"
+#include "hardware/sync.h"
 #include "pico/btstack_flash_bank.h"
 #include "pico/flash.h"
 
@@ -114,11 +116,22 @@ bool settings_load(void)
 
 static uint8_t page[STORED_SIZE];
 
-static void write_page(void *param)
+/* In RAM, interrupts off, core 1 paused. After each write the SDK sets up reading the flash again with what the boot
+ * ROM left for it; to a program started by firmware/boot that is one bit at a time at 1/256 of the clock: everything
+ * that runs from the flash was 300 times slower from then on, until the watchdog. So back to how it was before. (Each
+ * read brings its command along, rfmt's prefix, so the registers are all there is to it) */
+static void __no_inline_not_in_flash_func(write_page)(void *param)
 {
+	const uint32_t timing = qmi_hw->m[0].timing, rcmd = qmi_hw->m[0].rcmd, rfmt = qmi_hw->m[0].rfmt;
+
 	(void)param;
 	flash_range_erase(OFFSET, FLASH_SECTOR_SIZE);
 	flash_range_program(OFFSET, page, sizeof page);
+	__dsb();
+	qmi_hw->m[0].timing = timing;
+	qmi_hw->m[0].rcmd = rcmd;
+	qmi_hw->m[0].rfmt = rfmt;
+	__dsb();
 }
 
 void settings_save(void)
