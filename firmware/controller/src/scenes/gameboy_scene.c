@@ -81,6 +81,7 @@ static void sid_on(void)
 	last_to = (uint32_t)start_us;
 	frame_c0 = gameboy_cycle();
 	gameboy_sound_again();
+	start_us = 0;   /* the next frame begins LEAD_US from its start, not a frame later */
 }
 
 /* The next frame's writes: a frame after the last's, unless it fell behind */
@@ -165,6 +166,7 @@ static void run(void)
 		start_us = time_us_64() + LEAD_US;
 		last_to = (uint32_t)start_us;
 		gameboy_sound(C64_OUT_CLOCK_HZ, sid_emit);
+		start_us = 0;   /* the next frame begins LEAD_US from its start, not a frame later */
 	}
 	if (loaded && marioland_is(rom, rom_size)) {
 		const size_t at = (gameboy_used() + 7) & ~(size_t)7, need = (marioland_size() + 7) & ~(size_t)7;

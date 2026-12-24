@@ -52,6 +52,7 @@ static void begin(bool as_demo, bool go)
 	quiet = false;
 	start_us = time_us_64() + LEAD_US;
 	stopped = !giana_game_start(state, go);
+	start_us = 0;   /* the next frame begins LEAD_US from its start, not a frame later */
 }
 
 /* The game is here */
@@ -109,6 +110,7 @@ static void update(bool paused, struct scope_input in, struct pad_state pad)
 		start_us = time_us_64() + LEAD_US;
 		if (!demo) sid_bus_model(settings.sid_auto ? false : settings.sid8580);   /* the menu may have changed it */
 		if (!demo) for (int i = 0; i <= 0x18; i++) sid((uint8_t)i, c64_sid_regs()[i], 0);
+		start_us = 0;
 	}
 
 	const bool b = pad.buttons & PAD_B, jump = in.fire && (!b || pad.up || (pad.buttons & PAD_A));

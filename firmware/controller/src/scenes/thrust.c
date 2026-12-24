@@ -144,6 +144,7 @@ static void sid_again(void)
 	if (demo) return;
 	sid_bus_model(settings.sid_auto ? false : settings.sid8580);   /* the menu may have changed it */
 	for (int i = 0; i <= 0x18; i++) sid((uint8_t)i, c64_sid_regs()[i], 0);
+	start_us = 0;   /* the next frame begins LEAD_US from its start, not a frame later */
 }
 
 /* The demo leaves the SID to the clock's own sounds */
@@ -169,6 +170,7 @@ static void begin(void)
 	idle = 0;
 	start_us = time_us_64() + LEAD_US;
 	stopped = !thrust_game_start(state, line);
+	start_us = 0;   /* the next frame begins LEAD_US from its start, not a frame later */
 }
 
 /* The game is here */
