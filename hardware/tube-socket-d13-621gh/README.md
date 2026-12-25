@@ -16,7 +16,7 @@ From the sheet: pins 1 mm thick, at most 9 mm long; glass tip at most 10.1 mm wi
 
 1. Print [print/gauge.stl](print/gauge.stl), 2 mm thin. It must slide onto the pins without force; never bend them. If it doesn't fit, change `PIN_CIRCLE` in `socket.scad` and `tools/disc.py`.
 2. Print [print/socket.stl](print/socket.stl) as it stands: ASA or PETG, not PLA (the heater is near), natural colour rather than black (carbon), 0.15 mm layers, 100 % infill, no supports.
-3. Solder the wires to the contacts away from the tube, with heat-shrink over the joint (at most 3.4 mm across). Contacts: the sprung ones for 1.0 mm Nixie tube pins, about 15 mm long and 1.5 mm across. Measure them, then set `CONTACT_D`.
+3. Solder the wires to the contacts away from the tube, with heat-shrink over the joint (at most 3.4 mm across). Contacts: the sprung ones for 1.0 mm Nixie tube pins, about 15 mm long and 1.5 mm across. Measure them, then set `CONTACT_D`. The JST XH and VH contacts on the tube board's order list are for the wires' other end: XH is made for 0.64 mm square posts, VH for 1.14 mm ones, and both are too big for the holes. They also limit the wires' insulation: 0.9–1.9 mm across for XH (J4), 1.7–3.0 mm for VH (J3).
 4. Push them in from the wire side. The joint stops at the step in the hole.
 5. With the socket on the unpowered tube, so that the contacts line up, fill the bores with a little neutral-cure silicone (not the acetic kind: it corrodes). None on the tube. Let it cure fully.
 6. Two cable ties through the hole pairs: pins 1–5 in one, 6–13 in the other. The saddles carry the tube, not the socket.
