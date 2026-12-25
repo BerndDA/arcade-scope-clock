@@ -1,20 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="60mm" height="64mm" viewBox="-30 -26 60 64">
 <rect x="-30" y="-26" width="60" height="64" fill="#fff"/>
 <path d="M20.867 8.415L8.365 2.848A0.8 0.8 0 0 0 7.714 4.310L20.216 9.877A22.5 22.5 0 1 1 20.867 8.415ZM6.0 0A6.0 6.0 0 1 0 -6.0 0A6.0 6.0 0 1 0 6.0 0Z" fill="#dfeadf" fill-rule="evenodd" stroke="#000" stroke-width=".12"/>
-<circle cx="1.307" cy="-12.432" r="0.9" fill="#fff" stroke="#000" stroke-width=".12"/>
-<circle cx="6.250" cy="-10.825" r="0.9" fill="#fff" stroke="#000" stroke-width=".12"/>
-<circle cx="10.113" cy="-7.347" r="0.9" fill="#fff" stroke="#000" stroke-width=".12"/>
-<circle cx="12.227" cy="-2.599" r="0.9" fill="#fff" stroke="#000" stroke-width=".12"/>
-<circle cx="12.227" cy="2.599" r="0.9" fill="#fff" stroke="#000" stroke-width=".12"/>
-<circle cx="10.113" cy="7.347" r="0.9" fill="#fff" stroke="#000" stroke-width=".12"/>
-<circle cx="6.250" cy="10.825" r="0.9" fill="#fff" stroke="#000" stroke-width=".12"/>
-<circle cx="1.307" cy="12.432" r="0.9" fill="#fff" stroke="#000" stroke-width=".12"/>
-<circle cx="-3.863" cy="11.888" r="0.9" fill="#fff" stroke="#000" stroke-width=".12"/>
-<circle cx="-8.364" cy="9.289" r="0.9" fill="#fff" stroke="#000" stroke-width=".12"/>
-<circle cx="-11.419" cy="5.084" r="0.9" fill="#fff" stroke="#000" stroke-width=".12"/>
-<circle cx="-12.500" cy="0.000" r="0.9" fill="#fff" stroke="#000" stroke-width=".12"/>
-<circle cx="-11.419" cy="-5.084" r="0.9" fill="#fff" stroke="#000" stroke-width=".12"/>
-<circle cx="-8.364" cy="-9.289" r="0.9" fill="#fff" stroke="#000" stroke-width=".12"/>
+<circle cx="1.307" cy="-12.432" r="0.85" fill="#fff" stroke="#000" stroke-width=".12"/>
+<circle cx="6.250" cy="-10.825" r="0.85" fill="#fff" stroke="#000" stroke-width=".12"/>
+<circle cx="10.113" cy="-7.347" r="0.85" fill="#fff" stroke="#000" stroke-width=".12"/>
+<circle cx="12.227" cy="-2.599" r="0.85" fill="#fff" stroke="#000" stroke-width=".12"/>
+<circle cx="12.227" cy="2.599" r="0.85" fill="#fff" stroke="#000" stroke-width=".12"/>
+<circle cx="10.113" cy="7.347" r="0.85" fill="#fff" stroke="#000" stroke-width=".12"/>
+<circle cx="6.250" cy="10.825" r="0.85" fill="#fff" stroke="#000" stroke-width=".12"/>
+<circle cx="1.307" cy="12.432" r="0.85" fill="#fff" stroke="#000" stroke-width=".12"/>
+<circle cx="-3.863" cy="11.888" r="0.85" fill="#fff" stroke="#000" stroke-width=".12"/>
+<circle cx="-8.364" cy="9.289" r="0.85" fill="#fff" stroke="#000" stroke-width=".12"/>
+<circle cx="-11.419" cy="5.084" r="0.85" fill="#fff" stroke="#000" stroke-width=".12"/>
+<circle cx="-12.500" cy="0.000" r="0.85" fill="#fff" stroke="#000" stroke-width=".12"/>
+<circle cx="-11.419" cy="-5.084" r="0.85" fill="#fff" stroke="#000" stroke-width=".12"/>
+<circle cx="-8.364" cy="-9.289" r="0.85" fill="#fff" stroke="#000" stroke-width=".12"/>
 <circle cx="14.766" cy="-11.957" r="1.5" fill="#fff" stroke="#000" stroke-width=".12"/>
 <circle cx="10.348" cy="-15.935" r="1.5" fill="#fff" stroke="#000" stroke-width=".12"/>
 <circle cx="-4.918" cy="18.353" r="1.5" fill="#fff" stroke="#000" stroke-width=".12"/>
@@ -118,4 +118,4 @@
 <g font-family="Helvetica,Arial,sans-serif" font-size="1.9" text-anchor="middle">
 <text y="27">40 mm: measure it after printing</text>
 <text y="32.5">Wire side. Red: the pins, on a 25 mm circle (assumed)</text>
-<text y="35.5">Disc 45, middle 12, contacts 1.8, ties 3, notch 1.6 mm</text></g></svg>
+<text y="35.5">Disc 45, middle 12, contacts 1.7, ties 3, notch 1.6 mm</text></g></svg>

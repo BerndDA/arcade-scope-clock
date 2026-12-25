@@ -29,7 +29,7 @@ Written by `hardware/tools/order_list.py` from `tools/design.py`; don't edit, ch
 | --- | --- | --- | --- |
 | 1 | CRT Telefunken D13-621GH |  | The display |
 | 1 | Socket 14-25 DIN 44438 (Telefunken ident no. 003509), or the home-made one: hardware/tube-socket-d13-621gh |  | On the tube's base |
-| 11 + spares | Sprung female contact for 1.0 mm round pins, at most 1.8 mm across (as sold for IN-12 and IN-18 Nixie tubes) | Only for the home-made socket; the JST contacts below don't fit the tube | Tube pins 1-8, 10, 11, 13 |
+| 11 + spares | Sprung female contact for 1.0 mm round pins, 15 mm long, barrel 1.5 mm, collar 1.9 mm (as sold for IN-12 and IN-18 Nixie tubes) | Only for the home-made socket; the JST contacts below don't fit the tube | Tube pins 1-8, 10, 11, 13 |
 | 1 | JST XH housing, 6-pin | JST XHP-6 | Socket wires to J4 (deflection, ACC, AST) |
 | 6 | JST XH crimp contact | JST SXH-001T-P0.6 | Socket wires to J4 |
 | 1 | JST VH housing, 4-pin | JST VHR-4N | Socket wires to J3 (cathode group) |
