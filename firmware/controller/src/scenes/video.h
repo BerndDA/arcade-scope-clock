@@ -13,7 +13,7 @@
  * way: "SVS1", u32 frame number, u32 when to show it, u16 shapes, u16 first shape, u16 shapes in
  * this packet, u16 delay in ms, u16 beam time per length (scope_dl's bright, 1/16; + 0x8000: a wide
  * picture, 1.3 x 1.04 units to each side for a scope's 10 x 8 cm, not cut to the round tube there), then 10 bytes a
- * shape: u8 0 a line, 1 an ellipse (+ 0x80: dim, the background), u8 the ellipse's octants, i16 x 4 in 1/8192 picture units (a
+ * shape: u8 0 a line, 1 an ellipse (+ 0x80: dim, the background; its short lines, too, scope_dl_window_short), u8 the ellipse's octants, i16 x 4 in 1/8192 picture units (a
  * line's ends x1 y1 x2 y2; an ellipse's centre and half axes); at most 1024 shapes a frame, and
  * 9 frames wait in the buffer, so a sender keeps its delay to fewer frames than that. A frame with
  * a shape missing is left out. The sender may change between the two at any time.

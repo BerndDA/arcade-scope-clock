@@ -720,8 +720,11 @@ void video_shapes_draw(struct scope_dl *dl)
 		memcpy(v, b + 2, sizeof v);
 		for (int k = 0; k < 4; k++) f[k] = v[k] / 8192.0f;
 		dl->bright = !(b[0] & 0x80) ? last->bright : b[0] == 0x80 ? 1.0f : 2.0f;   /* the background: dim, as in giana.c */
-		if (!(b[0] & 0x7f)) scope_line(dl, f[0], f[1], f[2], f[3]);
-		else if (f[2] > 0.0f && f[3] > 0.0f) scope_ellipse(dl, f[0], f[1], f[2], f[3], b[1]);
+		if (!(b[0] & 0x7f)) {
+			const int k = dl->n;
+			scope_line(dl, f[0], f[1], f[2], f[3]);
+			if (b[0] & 0x80) scope_dl_window_short(dl, k);   /* a short one dim, too: lit for a part of its orbit */
+		} else if (f[2] > 0.0f && f[3] > 0.0f) scope_ellipse(dl, f[0], f[1], f[2], f[3], b[1]);
 	}
 	const uint32_t us = time_us_32() - t0;
 	dst.n++;

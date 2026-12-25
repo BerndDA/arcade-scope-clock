@@ -342,6 +342,27 @@ int main(void)
 		printf("window %.2f: w %d x %d orbits (want %.1f), every %d\n", (double)len, o->mask, o->orbits, (double)want, o->every);
 	}
 
+	/* scope_dl_window_short: one orbit as before, never brighter than a long line; from one orbit's worth on whole */
+	for (int k = 0; k < 6; k++) {
+		static const float lens[] = {0.02f, 0.05f, 0.1f, 0.2f, 0.23f, 1.2f};
+		float cx, cy, rx0, ry0, rx, ry;
+		scope_dl_begin(&lists[1], 0, 0);
+		scope_line(&lists[1], -1.0f, 0.0f, 1.0f, 0.0f);   /* before from: stays */
+		scope_line(&lists[1], -lens[k] * 0.3f, -lens[k] * 0.4f, lens[k] * 0.3f, lens[k] * 0.4f);
+		const struct scope_orbit was = lists[1].items[1], *o = &lists[1].items[1];
+		scope_orbit_shape(&lists[1], o, &cx, &cy, &rx0, &ry0);
+		scope_dl_window_short(&lists[1], 1);
+		CHECK(lists[1].items[0].mask == 0xFF && lists[1].n == 2 && o->orbits == was.orbits, "window_short %.2f: the list changed", (double)lens[k]);
+		if (lens[k] * 2.0f >= SCOPE_LREF) {
+			CHECK(!memcmp(o, &was, sizeof was), "window_short %.2f: a long line changed", (double)lens[k]);
+			continue;
+		}
+		scope_orbit_shape(&lists[1], o, &cx, &cy, &rx, &ry);
+		const float shown = hypotf(rx, ry) * sinf((float)o->mask * 3.14159265f / 32.0f), want = 32.0f * lens[k] / SCOPE_LREF;
+		CHECK(o->mask >= 1 && o->mask <= SCOPE_WIN_MAX && fabsf(shown - hypotf(rx0, ry0)) < 0.002f && fabsf((float)o->mask - want) <= 0.51f,
+		      "window_short %.2f: mask %d for %.1f, lit %.4f of %.4f", (double)lens[k], o->mask, (double)want, (double)shown, (double)hypotf(rx0, ry0));
+	}
+
 	printf("%s\n", fails ? "stream: FAILED" : "stream: all checks passed");
 	return fails != 0;
 }

@@ -201,6 +201,16 @@ void scope_dl_window(struct scope_dl *dl, int from, int pref)
 	}
 }
 
+void scope_dl_window_short(struct scope_dl *dl, int from)
+{
+	for (int i = from < 0 ? 0 : from; i < dl->n; i++) {
+		struct scope_orbit o;
+		if (dl->items[i].path_len * dl->bright < SCOPE_LREF && window_one(dl, &dl->items[i], SCOPE_WIN_MAX, &o)) {
+			dl->items[i] = o;
+		}
+	}
+}
+
 /* On one pass in how many a shape that wants this many orbits is lit (dl->thin) */
 static uint8_t every_for(const struct scope_dl *dl, float want)
 {

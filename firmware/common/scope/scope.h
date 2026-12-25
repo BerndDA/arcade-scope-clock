@@ -231,6 +231,10 @@ void scope_dl_fill(struct scope_dl *dl, int orbits);
  */
 #define SCOPE_WIN_MAX 16
 void scope_dl_window(struct scope_dl *dl, int from, int pref);
+/* The same only for the lines from item from on that want less than one orbit (at dl->bright): a whole one
+ * would make them brighter than a long line. They take one orbit as before, lit only for their share, on
+ * every pass: no flicker, unlike thin, and no more orbits. Longer lines stay whole. For a dim background. */
+void scope_dl_window_short(struct scope_dl *dl, int from);
 
 /* The font: unit cell 1 wide (see scope_font_width), 2 high, baseline 0,
  * x-height 1.2, descenders to -0.7. Lowercase without a glyph falls back to
