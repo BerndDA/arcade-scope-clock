@@ -1,0 +1,34 @@
+# Socket for the Telefunken D13-621GH, home-made
+
+For when no 14-25 DIN 44438 socket (Telefunken ident no. 003509) turns up: separate spring contacts for 1 mm pins, each on its own wire, held by a **3D printed block** (the better one) or a **bare FR4 disc**. **Nothing built or tested yet.**
+
+> **The pin circle, 25 mm, is assumed** from the base's name; the [data sheet](https://frank.pocnet.net/sheets/151/d/D13-621GH.pdf) (p. 233) doesn't give it. Check it on the tube first: print the gauge, or [the drawing](tube-socket-d13-621gh-1to1.pdf) at 100 % on paper.
+
+![The disc, from the wire side](tube-socket-d13-621gh.png)
+
+From the sheet: pins 1 mm thick, at most 9 mm long; glass tip at most 10.1 mm wide, 14.5 mm long. Read off its drawing: 24° pitch, 15 places, none between 14 and 1, so it goes on only one way.
+
+**High voltage.** Pin 5 (focus, about −1070 V) is 5.2 mm from pin 6 (astigmatism, about +126 V). The other neighbours are at most about 300 V apart. Pins 9, 12 and 14 get no contact.
+
+## 3D printed
+
+[socket.scad](socket.scad), 45 mm across, 18 mm high plus a 5 mm wall between the wires of pins 5 and 6; a groove between the two in the face at the tube.
+
+1. Print [print/gauge.stl](print/gauge.stl), 2 mm thin. It must slide onto the pins without force; never bend them. If it doesn't fit, change `PIN_CIRCLE` in `socket.scad` and `tools/disc.py`.
+2. Print [print/socket.stl](print/socket.stl) as it stands: ASA or PETG, not PLA (the heater is near), natural colour rather than black (carbon), 0.15 mm layers, 100 % infill, no supports.
+3. Solder the wires to the contacts away from the tube, with heat-shrink over the joint (at most 3.4 mm across). Contacts: the sprung ones for 1.0 mm Nixie tube pins, about 15 mm long and 1.5 mm across. Measure them, then set `CONTACT_D`.
+4. Push them in from the wire side. The joint stops at the step in the hole.
+5. With the socket on the unpowered tube, so that the contacts line up, fill the bores with a little neutral-cure silicone (not the acetic kind: it corrodes). None on the tube. Let it cure fully.
+6. Two cable ties through the hole pairs: pins 1–5 in one, 6–13 in the other. The saddles carry the tube, not the socket.
+
+`openscad -D 'PART="socket"' -o print/socket.stl socket.scad`, the same with `gauge`.
+
+## FR4 disc
+
+`python3 hardware/tube-socket-d13-621gh/tools/disc.py` writes [fab/tube-socket-d13-621gh-gerbers.zip](fab/tube-socket-d13-621gh-gerbers.zip) and the drawing (SVG; PNG and PDF by `rsvg-convert`). At JLCPCB: 2 layers, 1.6 mm, 45 × 45 mm. The copper layers are empty on purpose, all holes unplated; look at the notch and the middle hole in the preview.
+
+A notch between pins 5 and 6 makes the way over the disc 8.4 mm. Straight through the air it is 3.4 mm between the holes, so **sleeve every contact in heat-shrink** over its whole length behind the disc. Glue the contacts with epoxy once they line up. It covers less than the printed block does.
+
+## Before the first power-on
+
+With the cable unplugged from the [tube board](../tube-board-d13-621gh/README.md#connections), only pins 1 and 2 may be connected to each other (the heater, a few ohms). Check every wire against its pin number.

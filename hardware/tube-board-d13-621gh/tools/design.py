@@ -526,7 +526,7 @@ finish(jlc=JLC, by_ref=BY_REF)
 # ---------------------------------------------------------------- order list (tools/order_list.py)
 ORDER_EXTRAS = [
     (1, "CRT Telefunken D13-621GH", "", "The display"),
-    (1, "Socket 14-25 DIN 44438 (Telefunken ident no. 003509)", "", "On the tube's base"),
+    (1, "Socket 14-25 DIN 44438 (Telefunken ident no. 003509), or the home-made one: hardware/tube-socket-d13-621gh", "", "On the tube's base"),
     (1, "JST XH housing, 6-pin", "JST XHP-6", "Socket wires to J4 (deflection, ACC, AST)"),
     (6, "JST XH crimp contact", "JST SXH-001T-P0.6", "Socket wires to J4"),
     (1, "JST VH housing, 4-pin", "JST VHR-4N", "Socket wires to J3 (cathode group)"),
