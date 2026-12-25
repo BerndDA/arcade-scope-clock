@@ -78,6 +78,9 @@ void picture_frame(struct console *c)
 		dl->bright = !dim ? BRIGHT : s[i].kind == SMK_LINE ? 1.0f : 2.0f;
 		if (s[i].kind == SMK_LINE) scope_line(dl, s[i].v[0], s[i].v[1], s[i].v[2], s[i].v[3]);
 		else scope_ellipse(dl, s[i].v[0], s[i].v[1], s[i].v[2], s[i].v[3], s[i].mask);
+#ifdef PIC_DIM_SHORT      /* Super Mario World (../../marioworld): a short line dim, too, as in VIDEO */
+		if (dim) scope_dl_window_short(dl, k);
+#endif
 		for (int j = k; j < dl->n; j++) dl->items[j].every = !dim;   /* until fit() is done */
 	}
 	fit();

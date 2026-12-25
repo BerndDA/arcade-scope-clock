@@ -1,0 +1,3 @@
+08 09 0b 10 13 1c 1d 20 24 28 2d 2f 30 33 3d 3f 40 48 4b 4d 5c 5d 5e 5f 60 68 6d 6f 74 75 78 7a 7c 7d 7e 80 84
+8d 8f 90 95 96 97 9a 9b 9e 9f a8 ab ae b0 b6 ba bb bc c4 c5 c8 cb cc cd ce cf d0 d4 d5 d7 d8 da db dc dd de e2
+e3 e4 e5 e7 e8 eb ec ee f0 f2 f3 f4 f5 f6 f7 fc fd

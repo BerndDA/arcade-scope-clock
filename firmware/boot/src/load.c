@@ -196,12 +196,13 @@ static bool wait_for(uint32_t n)
 
 /* ---- The list */
 struct file { const char *name; uint32_t at, end, size; char path[24]; uint8_t sum[32]; bool there; };
-#define FILES 4
+#define FILES 5
 static struct file files[FILES] = {
 	{.name = "CLOCK", .at = BOOT_CLOCK_AT, .end = BOOT_KART_AT},
 	{.name = "KART", .at = BOOT_KART_AT, .end = BOOT_KART_END},
 	{.name = "DOOM", .at = BOOT_DOOM_AT, .end = BOOT_KART_END},
 	{.name = "FZERO", .at = BOOT_KART_AT, .end = BOOT_KART_END},
+	{.name = "MWORLD", .at = BOOT_KART_AT, .end = BOOT_KART_END},
 };
 
 /* A line: bytes, crc32, "firmware/NAME", the SHA-256 */
@@ -242,7 +243,7 @@ static enum boot_failed list(void)
 	for (int i = 0; i < FILES; i++) if (files[i].there && (files[i].size < 4096 || files[i].size > files[i].end - files[i].at)) return BOOT_TOO_LARGE;
 	return BOOT_OK;
 }
-static struct file *game(unsigned set) { return set == BOOT_KART ? &files[1] : set == BOOT_FZERO ? &files[3] : NULL; }
+static struct file *game(unsigned set) { return set == BOOT_KART ? &files[1] : set == BOOT_FZERO ? &files[3] : set == BOOT_MWORLD ? &files[4] : NULL; }
 static enum boot_failed look(unsigned set)
 {
 	const enum boot_failed e = list();
@@ -360,7 +361,7 @@ enum boot_failed load(unsigned set, bool stay)
 	*(uint32_t *)page = BOOT_MAGIC | set;
 	erase(BOOT_RECORD_AT, FLASH_SECTOR_SIZE);        /* from here on what was there is gone */
 	program(BOOT_RECORD_AT, page, sizeof page);
-	for (int i = 0; i < 3; i++) {                    /* (F-Zero only by itself) */
+	for (int i = 0; i < 3; i++) {                    /* (the other games only by themselves) */
 		struct file *f = &files[i];
 		if ((set == BOOT_DOOM) != (i == 2) || !f->there) continue;
 		while (!fetch(f, false)) {

@@ -37,7 +37,7 @@ uint32_t fetch_turn(void) { return turns; }
 uint32_t fetch_size(void) { return size_is; }
 const char *fetch_error(void) { return server_on ? "the server answered 404" : "no connection (-14)"; }
 void fetch_stop(void) { fs = FETCH_IDLE; turns++; }
-static void begin(const char *u) { asked = !strcmp(u, "http://mac:8766/state/fzero"); CHECK(asked || !strcmp(u, "http://mac:8766/state/kart"), "%s", u); fs = FETCH_BUSY; turns++; done_at = now + 100000 + (uint64_t)(rand() % 300000); }
+static void begin(const char *u) { asked = 0; while (asked < CARRY_GAMES && (strncmp(u, "http://mac:8766/state/", 22) || strcmp(u + 22, name[asked]))) asked++; CHECK(asked < CARRY_GAMES, "%s", u); fs = FETCH_BUSY; turns++; done_at = now + 100000 + (uint64_t)(rand() % 300000); }
 void fetch_start(const char *u, uint8_t *d, uint32_t max) { begin(u); putting = false; to = d; CHECK(max == CARRY_BYTES, "room"); }
 void fetch_put(const char *u, const uint8_t *d, uint32_t n) { begin(u); putting = true; CHECK(n == CARRY_BYTES, "size"); memcpy(got_put, d, n); }
 enum fetch_state fetch_poll(void)
@@ -73,9 +73,9 @@ int main(void)
 
 	srand(1);
 	strcpy(settings.ssid, "home");
-	CHECK(times_ready(0) && times_ready(1), "it waits without a server");
+	CHECK(times_ready(0) && times_ready(1) && times_ready(2), "it waits without a server");
 	strcpy(settings.server, "mac:8766");
-	CHECK(!times_ready(0) && !times_ready(1), "it doesn't wait");
+	CHECK(!times_ready(0) && !times_ready(1) && !times_ready(2), "it doesn't wait");
 	power_cut();
 	clock_starts();
 	for (round_no = 0; round_no < 6000; round_no++) {
@@ -88,8 +88,9 @@ int main(void)
 		if (!(rand() % 6)) { power_cut(); cuts++; clock_starts(); continue; }
 		if (!(rand() % 6)) { clock_starts(); continue; }           /* the clock crashes, or is flashed */
 
-		/* into the game; the other one's wait meanwhile */
-		const struct keep other = keeps[!G];
+		/* into the game; the others' wait meanwhile */
+		struct keep others[CARRY_GAMES];
+		memcpy(others, keeps, sizeof others);
 		const bool based = KNOWN, had = HAS;
 		uint8_t before[CARRY_BYTES];
 		memcpy(before, SRAM, sizeof before);
@@ -110,7 +111,7 @@ int main(void)
 		if (!(rand() % 8)) { power_cut(); cuts++; clock_starts(); continue; }
 		clock_starts();
 		CHECK(!memcmp(SRAM, want, sizeof want), "lost on the way back");
-		CHECK(!memcmp(keeps[!G].sram, other.sram, CARRY_BYTES) && keeps[!G].known == other.known && keeps[!G].news == other.news, "the other game's lost on the way");
+		for (int o = 0; o < CARRY_GAMES; o++) if (o != G) CHECK(!memcmp(keeps[o].sram, others[o].sram, CARRY_BYTES) && keeps[o].known == others[o].known && keeps[o].news == others[o].news, "another game's lost on the way");
 		if (rand() % 2) continue;                                  /* or at once into something else */
 		if (!(rand() % 3)) { server_on = false; clock_runs(40); clock_starts(); }   /* the server is late, the clock crashes meanwhile */
 		if (n) CHECK(!memcmp(SRAM, want, sizeof want), "lost while the server was off");

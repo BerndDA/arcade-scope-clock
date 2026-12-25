@@ -1,8 +1,8 @@
 /*
- * What the cartridges keep with their batteries (Super Mario Kart's best times, F-Zero's records), on its way between
+ * What the cartridges keep with their batteries (Super Mario Kart's best times, F-Zero's records, Super Mario World's three games), on its way between
  * the clock, which gets it from the server and sends it there, and the games, which have no Wi-Fi: 2 KB each at the top
  * of the RAM. A restart keeps the RAM, and the loader's own lies far below. The clock and these games have nothing there
- * but the end of their heap, which none needs that much of (looked at below); Doom's variables reach into F-Zero's.
+ * but the end of their heap, which none needs that much of (looked at below); Doom's variables reach into the last two.
  */
 #pragma once
 
@@ -14,7 +14,7 @@
 enum { CARRY_NEW = 1,       /* not yet on the server */
        CARRY_KNOWN = 2 };   /* they go on from the server's; else nobody could ask it */
 
-enum { CARRY_KART, CARRY_FZERO, CARRY_GAMES };
+enum { CARRY_KART, CARRY_FZERO, CARRY_MWORLD, CARRY_GAMES };
 struct carry { uint32_t magic, flags; uint8_t sram[CARRY_BYTES]; uint32_t check; };
 
 #ifdef CARRY_HOST           /* the test */
@@ -23,7 +23,7 @@ static inline struct carry *carry_at(int game) { return &carry_ram[game]; }
 static inline bool carry_free(int game) { (void)game; return true; }
 #else
 #include <unistd.h>
-static inline struct carry *carry_at(int game) { return (struct carry *)(game == CARRY_KART ? 0x2007F400u : 0x2007EB00u); }
+static inline struct carry *carry_at(int game) { return (struct carry *)(game == CARRY_KART ? 0x2007F400u : game == CARRY_FZERO ? 0x2007EB00u : 0x2007E200u); }
 static inline bool carry_free(int game) { return (uintptr_t)sbrk(0) <= (uintptr_t)carry_at(game); }
 #endif
 

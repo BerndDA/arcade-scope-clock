@@ -257,9 +257,10 @@ static void close_menu(void)
 
 static void cal_enter(void);
 
-/* Super Mario Kart and F-Zero, programs of their own; one of them is beside this one, the other comes from the server
+/* Super Mario Kart, F-Zero and Super Mario World, programs of their own; one of them is beside this one, the others come from the server
    (firmware/boot); they come back the same way */
-bool app_game_there(unsigned game) { return boot_game() == game || roms_firmware(game == BOOT_KART ? "KART" : "FZERO"); }
+static const char *game_name(unsigned game) { return game == BOOT_KART ? "KART" : game == BOOT_FZERO ? "FZERO" : "MWORLD"; }
+bool app_game_there(unsigned game) { return boot_game() == game || roms_firmware(game_name(game)); }
 bool app_game_may(unsigned game) { return app_game_there(game) || (!roms_known() && settings.server[0] && settings.ssid[0]); }
 static void leave_for(unsigned program)
 {
@@ -276,7 +277,7 @@ static void leave_for(unsigned program)
 #define LIST_WAIT_MS 45000
 static unsigned game_waits = BOOT_NONE;
 static uint32_t game_from;
-static bool game_ready(unsigned game) { return times_ready(game == BOOT_KART ? CARRY_KART : CARRY_FZERO); }
+static bool game_ready(unsigned game) { return times_ready(game == BOOT_KART ? CARRY_KART : game == BOOT_FZERO ? CARRY_FZERO : CARRY_MWORLD); }
 static void game_poll(void)
 {
 	if (game_waits == BOOT_NONE) return;
@@ -284,7 +285,7 @@ static void game_poll(void)
 	if (app_game_there(game_waits)) {
 		if (game_ready(game_waits) || t > GAME_WAIT_MS) leave_for(game_waits);
 	} else if (roms_known() || t > LIST_WAIT_MS) {
-		printf("%s: neither in the flash nor on the server%s\n", game_waits == BOOT_KART ? "kart" : "fzero", roms_known() ? "" : ", which doesn't answer");
+		printf("%s: neither in the flash nor on the server%s\n", game_name(game_waits), roms_known() ? "" : ", which doesn't answer");
 		game_waits = BOOT_NONE;
 		menu_new = true;
 	}
@@ -309,6 +310,7 @@ static void menu_input(enum menu_key k)
 	case MENU_CAL: cal_enter(); close_menu(); break;
 	case MENU_KART: app_game(BOOT_KART); break;
 	case MENU_FZERO: app_game(BOOT_FZERO); break;
+	case MENU_MWORLD: app_game(BOOT_MWORLD); break;
 	case MENU_DOOM: app_doom(); break;
 	default: break;
 	}

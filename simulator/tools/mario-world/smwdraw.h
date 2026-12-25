@@ -7,6 +7,11 @@
 #define SMW_U (1.3f / 128.0f)      /* picture units a pixel: the SNES' 256 fill the width */
 #define SMW_MID 122.0f             /* the line in the picture's middle: 20 to 224 on a scope */
 
+/* Used most; the Pico keeps them in its RAM */
+#ifndef SMW_HOT
+#define SMW_HOT
+#endif
+
 void smw_begin(bool wide, struct smw_shape *out, int max);
 int smw_count(void);
 void smw_limit(int max);                                                   /* no more shapes than so many, from now on */
@@ -21,7 +26,14 @@ void smw_text_l(const char *s, float x, float y, float h, int part);      /* fro
 float smw_text_w(const char *s, float h);
 
 /* Strokes from pixels: thin lines followed, straightened. Bits: a row is `words` words, bit 0 the leftmost pixel */
-struct smw_seg { int16_t x1, y1, x2, y2; };                               /* half pixels */
 #define SMW_BITS_W 512
+/* What a trace works with; two at once on two cores need one each. `stop` set from outside: it ends soon, with nothing */
+struct smw_dot { int16_t x, y; };
+struct smw_tracer {
+	struct smw_dot *path; int most;                                   /* the longest line it follows in one go, pixels */
+	volatile bool stop;
+	uint32_t *b; int w, h;                                            /* its own, from here on */
+	uint32_t was[5][SMW_BITS_W / 32], gone[2][SMW_BITS_W / 32];
+};
 /* bits is used up. tol: how far a stroke may be from its pixels; least: shorter ones are left out (pixels) */
-int smw_trace(uint32_t *bits, int words, int h, float tol, int least, struct smw_seg *out, int max);
+int smw_trace(struct smw_tracer *t, uint32_t *bits, int words, int h, float tol, int least, struct smw_seg *out, int max);

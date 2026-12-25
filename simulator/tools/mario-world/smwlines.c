@@ -111,25 +111,90 @@ static int kind(unsigned t)
 }
 static bool firm(int k) { return k >= LEDGE; }
 
+/* The blocks one sees and one more all round, looked up once a picture for each layer: number + 512 * what it is */
+#define VIEW_W 20
+#define VIEW_H 18
+static uint16_t view[VIEW_H][VIEW_W];
+static int view_x, view_y;
+static void look(void)
+{
+	view_x = (int)floorf(L.x / 16.0f) - 1; view_y = (int)floorf(L.y / 16.0f) - 1;
+	for (int y = 0; y < VIEW_H; y++) for (int x = 0; x < VIEW_W; x++) {
+		const unsigned t = block(view_x + x, view_y + y);
+		view[y][x] = (uint16_t)(t | (unsigned)kind(t) << 9);
+	}
+}
+static inline unsigned seen(int bx, int by)
+{
+	const unsigned x = (unsigned)(bx - view_x), y = (unsigned)(by - view_y);
+	if (x < VIEW_W && y < VIEW_H) return view[y][x];
+	const unsigned t = block(bx, by);
+	return t | (unsigned)kind(t) << 9;
+}
+
 /* ---- The scenery: its dark lines and its rims, followed once in pieces of the level and kept while they are near */
+#ifndef PIECES
 #define PIECES 8
+#endif
 #define PIECE_SEGS 260
-static struct piece {
+struct piece {
 	uint32_t key;
 	int base, x, y;              /* in blocks; base -1: free */
 	unsigned seen;
 	int n;
 	struct smw_seg s[PIECE_SEGS];
-} piece[PIECES];
+};
+/* A level's pieces, or the map's lines: those shown and those being followed */
+static union store {
+	struct piece piece[PIECES];
+	struct smw_seg map[2][PIECES * sizeof(struct piece) / (2 * sizeof(struct smw_seg))];
+} store;
+static struct piece *const piece = store.piece;
 static uint32_t bits[320 / 32 * 288];   /* the largest: a part of the map */
+
+/* Following takes the Pico many frames (a piece 4 to 30 ms, a map 120): there its other core does it, one at a time, and
+ * what was there stays until the new lines are ready. Else at once. SMW_LATER(f): f is to be run, soon */
+enum { IDLE, PAINT, BUSY, DONE };   /* PAINT: a piece's pixels aren't all there yet */
+static struct {
+	uint8_t state;
+	bool map;
+	int words, h, least, max, n;
+	float tol;
+	struct smw_seg *out;
+	uint32_t key;
+	int base, x, y;
+} job;
+static struct smw_seg fresh[PIECE_SEGS];
+#define PATH 1200
+static struct smw_dot long_path[PATH], short_path[500];
+static struct smw_tracer tracer = {.path = long_path, .most = PATH}, figure_tracer = {.path = short_path, .most = 500};
+static void job_run(void)
+{
+	job.n = smw_trace(&tracer, bits, job.words, job.h, job.tol, job.least, job.out, job.max);
+	__atomic_store_n(&job.state, DONE, __ATOMIC_RELEASE);
+}
+#ifdef SMW_LATER
+void SMW_LATER(void (*run)(void));
+#else
+#define SMW_LATER(run) run()
+#endif
+static bool job_free(void) { return __atomic_load_n(&job.state, __ATOMIC_ACQUIRE) == IDLE; }
+static void job_start(void) { job.state = BUSY; __atomic_thread_fence(__ATOMIC_RELEASE); SMW_LATER(job_run); }
+static void job_drop(void)   /* what it follows is of no use any more */
+{
+	tracer.stop = true;
+	while (__atomic_load_n(&job.state, __ATOMIC_ACQUIRE) == BUSY) {}
+	tracer.stop = false;
+	job.state = IDLE;
+}
 
 #define NET(t) ((t) >= 0x07 && (t) <= 0x1D)   /* one climbs on it */
 static bool scenery(int k, unsigned t) { return k == ART || (k == FULL && t < 0x100 && !(t >= 0x45 && t <= 0x47)); }
 
-static void row(const struct piece *q, int w, int y, uint16_t *is, uint16_t *black)   /* a block more to each side */
+static void row(int qx, int qy, int w, int y, uint16_t *is, uint16_t *black)   /* a block more to each side */
 {
 	for (int i = -1; i <= w; i++) {
-		const unsigned t = block(q->x + i, q->y + (y < 0 ? -1 : y >> 4));
+		const unsigned t = block(qx + i, qy + (y < 0 ? -1 : y >> 4));
 		const int k = kind(t);
 		uint16_t b = 0;
 		if (k == ART || k == FULL) block_row(t, y & 15, &is[i + 1], &b);
@@ -139,25 +204,84 @@ static void row(const struct piece *q, int w, int y, uint16_t *is, uint16_t *bla
 	}
 }
 
-static void follow(struct piece *q, int w, int h)
+static void piece_ready(void)
 {
-	const int words = w / 2;
-	uint16_t is[3][34], black[3][34];
-	memset(bits, 0, 4 * (size_t)(words * 16 * h));
-	row(q, w, -1, is[2], black[2]);
-	row(q, w, 0, is[0], black[0]);
-	for (int y = 0; y < 16 * h; y++) {
-		const uint16_t *up = is[(y + 2) % 3], *now = is[y % 3], *low = is[(y + 1) % 3];
-		row(q, w, y + 1, is[(y + 1) % 3], black[(y + 1) % 3]);
+	if (job.map || __atomic_load_n(&job.state, __ATOMIC_ACQUIRE) != DONE) return;
+	for (int i = 0; i < PIECES; i++) if (piece[i].base == job.base && piece[i].x == job.x && piece[i].y == job.y) {
+		memcpy(piece[i].s, fresh, (size_t)job.n * sizeof fresh[0]);
+		piece[i].n = job.n;
+		piece[i].key = job.key;
+	}
+	job.state = IDLE;
+}
+/* A piece's pixels, so many rows a picture, then its lines */
+#ifndef SMW_ROWS
+#define SMW_ROWS 10000
+#endif
+static struct { struct layer in; int x, y, w, h, row; uint16_t is[3][34], black[3][34]; } paint;
+static void paint_on(void)
+{
+	if (job.state != PAINT) return;
+	const struct layer was = L;
+	const int w = paint.w, words = w / 2;
+	L = paint.in;
+	for (int n = 0; n < SMW_ROWS && paint.row < 16 * paint.h; n++, paint.row++) {
+		const int y = paint.row;
+		const uint16_t *up = paint.is[(y + 2) % 3], *now = paint.is[y % 3], *low = paint.is[(y + 1) % 3];
+		row(paint.x, paint.y, w, y + 1, paint.is[(y + 1) % 3], paint.black[(y + 1) % 3]);
 		for (int i = 0; i < w; i++) {
-			const unsigned t = block(q->x + i, q->y + (y >> 4));
+			const unsigned t = block(paint.x + i, paint.y + (y >> 4));
 			if (!scenery(kind(t), t)) continue;
 			const uint32_t m = now[i + 1], l = m << 1 | now[i] >> 15, r = m >> 1 | (uint32_t)now[i + 2] << 15;
 			const uint32_t rim = m & ~(l & r & up[i + 1] & low[i + 1]);
-			bits[y * words + (i >> 1)] |= ((rim | black[y % 3][i + 1]) & 0xFFFF) << 16 * (i & 1);
+			bits[y * words + (i >> 1)] |= ((rim | paint.black[y % 3][i + 1]) & 0xFFFF) << 16 * (i & 1);
 		}
 	}
-	q->n = smw_trace(bits, words, 16 * h, 1.1f, 5, q->s, PIECE_SEGS);
+	L = was;
+	if (paint.row < 16 * paint.h) return;
+	job_start();
+	piece_ready();
+}
+static void follow(struct piece *q, int w, int h, uint32_t key)
+{
+	memset(bits, 0, 4 * (size_t)(w / 2 * 16 * h));
+	paint.in = L; paint.x = q->x; paint.y = q->y; paint.w = w; paint.h = h; paint.row = 0;
+	row(q->x, q->y, w, -1, paint.is[2], paint.black[2]);
+	row(q->x, q->y, w, 0, paint.is[0], paint.black[0]);
+	job.map = false; job.words = w / 2; job.h = 16 * h; job.tol = 1.1f; job.least = 5; job.out = fresh; job.max = PIECE_SEGS;
+	job.key = key; job.base = q->base; job.x = q->x; job.y = q->y;
+	job.state = PAINT;
+	paint_on();
+}
+static struct piece *piece_at(int qx, int py, int w, int h)   /* followed, or on its way; NULL: nothing in it */
+{
+	uint32_t key = 2166136261u;
+	bool any = false;
+	for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+		const unsigned t = block(qx + x, py + y);
+		const int k = kind(t);
+		any |= scenery(k, t);
+		key = mix(key, scenery(k, t) ? t : firm(k) ? 0x200u : 0x201u);
+	}
+	if (!any) return NULL;
+	struct piece *q = NULL, *old = &piece[0];
+	for (int i = 0; i < PIECES; i++) {
+		if (piece[i].base == L.base && piece[i].x == qx && piece[i].y == py) q = &piece[i];
+		if (piece[i].seen < old->seen) old = &piece[i];
+	}
+	if (!q) { q = old; q->base = L.base; q->x = qx; q->y = py; q->key = 0; q->n = 0; }
+	q->seen = frame + 1;
+	if (q->key != key && job_free()) follow(q, w, h, key);
+	return q;
+}
+
+/* The next pieces to all sides, before one sees them */
+static void ahead(void)
+{
+	const int w = L.tall ? 32 : 8, h = L.tall ? 9 : 27, x = (int)L.x / 16 / w * w, y = L.tall ? (int)L.y / 16 / h * h : 0;
+	if (frame % 8 || !job_free() || L.x < 0.0f || L.y < 0.0f) return;
+	const int to[2][2] = {{L.tall ? x : ((int)L.x / 16 + 16) / w * w + w, L.tall ? ((int)L.y / 16 + 15) / h * h + h : 0}, {L.tall ? x : x - w, L.tall ? y - h : 0}};
+	for (int i = 0; i < 2; i++) if (to[i][0] >= 0 && to[i][0] < L.w && to[i][1] >= 0 && to[i][1] < L.h) piece_at(to[i][0], to[i][1], w, h);
 }
 
 static void scene(int part)
@@ -165,23 +289,8 @@ static void scene(int part)
 	const int w = L.tall ? 32 : 8, h = L.tall ? 9 : 27;   /* a piece, blocks */
 	const int x0 = (int)L.x / 16, y0 = (int)L.y / 16;
 	for (int py = L.tall ? y0 / h * h : 0; py < L.h && py <= y0 + 15; py += h) for (int qx = L.tall ? 0 : (x0 < 0 ? 0 : x0) / w * w; qx < L.w && qx <= x0 + 16; qx += w) {
-		uint32_t key = 2166136261u;
-		bool any = false;
-		for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
-			const unsigned t = block(qx + x, py + y);
-			const int k = kind(t);
-			any |= scenery(k, t);
-			key = mix(key, scenery(k, t) ? t : firm(k) ? 0x200u : 0x201u);
-		}
-		if (!any) continue;
-		struct piece *q = NULL, *old = &piece[0];
-		for (int i = 0; i < PIECES; i++) {
-			if (piece[i].base == L.base && piece[i].x == qx && piece[i].y == py) q = &piece[i];
-			if (piece[i].seen < old->seen) old = &piece[i];
-		}
-		if (!q) { q = old; q->base = L.base; q->x = qx; q->y = py; q->key = 0; }
-		q->seen = frame + 1;
-		if (q->key != key) { q->key = key; follow(q, w, h); }
+		const struct piece *q = piece_at(qx, py, w, h);
+		if (!q) continue;
 		const float ox = 16.0f * (float)qx - L.x, oy = 16.0f * (float)py - L.y;
 		for (int i = 0; i < q->n; i++) {
 			const struct smw_seg *s = &q->s[i];
@@ -195,11 +304,36 @@ static void scene(int part)
 /* ---- What is far behind: the second layer's 512 x 512 pixels, the borders between its larger areas (Canny's way: blurred,
  * where the brightness changes most), once a level. Cut where the level is in front of it */
 #define FAR 512
-#define FAR_SEGS 900
-static struct smw_seg far_seg[FAR_SEGS];
+static const struct smw_seg *far;
 static int far_n;
-static uint32_t far_key;
+const uint32_t *smw_far_file;
 
+bool smw_far_is(const uint8_t *ram, struct smw_far *is)
+{
+	*is = (struct smw_far){w16(ram + 0x68) | (uint32_t)ram[0x6A] << 16, (uint16_t)w16(ram + 0x701), ram[0x1931], ram[0x1930], 0, 0};
+	return ram[0x6A] == 0x0C && (!(ram[0x5B] & 0x80) || ram[0x1403]);
+}
+/* The one of the file for this room; there with other colours, too, if with none the same */
+static void far_look_up(void)
+{
+	static struct smw_far has;
+	struct smw_far is;
+	if (!smw_far_is(S.ram, &is)) { far_n = 0; has.from = 0; return; }
+	if (!memcmp(&is, &has, sizeof is)) return;
+	has = is;
+	far_n = 0;
+	const struct smw_far *f = (const struct smw_far *)(smw_far_file + 1);
+	const struct smw_seg *lines = (const struct smw_seg *)(f + smw_far_file[0]);
+	for (int i = 0, best = 0; i < (int)smw_far_file[0]; i++) {
+		if (f[i].from != is.from) continue;
+		const int like = 1 + 4 * (f[i].tiles == is.tiles) + 2 * (f[i].colours == is.colours) + (f[i].back == is.back);
+		if (like > best) { best = like; far = lines + f[i].at; far_n = (int)f[i].n; }
+	}
+}
+
+#ifndef SMW_FAR_FILE_ONLY
+static struct smw_seg far_seg[SMW_FAR_SEGS];
+static uint32_t far_key;
 static int far_edges(int least, int length)   /* least: how much brighter or darker; shorter lines are left out */
 {
 	static uint8_t light[FAR][FAR], soft[FAR][FAR];
@@ -235,7 +369,8 @@ static int far_edges(int least, int length)   /* least: how much brighter or dar
 #define M(i, j) ((int)gx[y + (j)][x + (i)] * gx[y + (j)][x + (i)] + (int)gy[y + (j)][x + (i)] * gy[y + (j)][x + (i)])
 		if (m >= M(dx, dy) && m > M(-dx, -dy)) b[y * FAR / 32 + (x >> 5)] |= 1u << (x & 31);
 	}
-	far_n = smw_trace(b, FAR / 32, FAR, 1.8f, length, far_seg, FAR_SEGS);
+	far_n = smw_trace(&tracer, b, FAR / 32, FAR, 1.8f, length, far_seg, SMW_FAR_SEGS);
+	far = far_seg;
 	return far_n;
 }
 
@@ -244,26 +379,33 @@ static void far_trace(void)   /* a picture with little in it shows its fainter b
 	static const struct { uint8_t least, length; } try[] = {{30, 28}, {42, 28}, {52, 40}, {60, 60}, {70, 80}, {80, 110}, {100, 150}, {170, 150}};
 	for (int i = 0; i < COUNT(try) && far_edges(try[i].least, try[i].length) > 420; i++) {}
 }
+int smw_far_trace(const struct smw_src *src, struct smw_seg *out)
+{
+	S = *src;
+	far_trace();
+	memcpy(out, far, (size_t)far_n * sizeof *out);
+	return far_n;
+}
+#endif
 
 /* Is something of the level at this pixel of the screen? */
-static bool covered(float sx, float sy)
+static bool SMW_HOT covered(float sx, float sy)
 {
 	const int x = (int)floorf(L.x + sx), y = (int)floorf(L.y + sy);
-	const unsigned t = block(x >> 4, y >> 4);
-	const int k = kind(t);
+	const unsigned v = seen(x >> 4, y >> 4), t = v & 511;
+	const int k = (int)(v >> 9);
 	if (k == AIR) return false;
 	if (k != ART && k != SLOPE) return true;
-	uint16_t is, black;
-	block_row(t, y & 15, &is, &black);
-	return is >> (x & 15) & 1;
+	const unsigned w = part_of(t, (x >> 3 & 1) * 2 + (y >> 3 & 1)), at = (w & 0x3FF) * 16 + (unsigned)(w & 0x8000 ? 7 - (y & 7) : y & 7);
+	return ((S.vram[at & 0x7FFF] | S.vram[(at + 8) & 0x7FFF]) & 0x101u << (w & 0x4000 ? x & 7 : 7 - (x & 7))) != 0;
 }
 
-static void behind(int part)
+static void SMW_HOT behind(int part)
 {
 	const float sx = (float)(w16(S.ram + 0x1E) & (FAR - 1)), sy = (float)(w16(S.ram + 0x20) & (FAR - 1));
 	for (int i = 0; i < far_n; i++) {
-		const float x = 0.5f * (float)far_seg[i].x1 - sx, y = 0.5f * (float)far_seg[i].y1 - sy;
-		const float dx = 0.5f * (float)(far_seg[i].x2 - far_seg[i].x1), dy = 0.5f * (float)(far_seg[i].y2 - far_seg[i].y1);
+		const float x = 0.5f * (float)far[i].x1 - sx, y = 0.5f * (float)far[i].y1 - sy;
+		const float dx = 0.5f * (float)(far[i].x2 - far[i].x1), dy = 0.5f * (float)(far[i].y2 - far[i].y1);
 		for (int c = 0; c < 4; c++) {
 			const float u = x + (c & 1 ? FAR : 0.0f), v = y + (c & 2 ? FAR : 0.0f);
 			if (fmaxf(u, u + dx) < 0.0f || fminf(u, u + dx) > 256.0f || fmaxf(v, v + dy) < 0.0f || fminf(v, v + dy) > 224.0f) continue;
@@ -287,10 +429,10 @@ static float X(int bx) { return 16.0f * (float)bx - L.x; }
 static float Y(int by) { return 16.0f * (float)by - L.y; }
 
 /* Between two blocks: a and b beside or above each other. 1 an edge, 2 a joint of two single blocks */
-static int edge(int bx, int by, int dx, int dy)
+static int SMW_HOT edge(int bx, int by, int dx, int dy)
 {
-	const unsigned ta = block(bx - dx, by - dy), tb = block(bx, by);
-	const int a = kind(ta), b = kind(tb);
+	const unsigned va = seen(bx - dx, by - dy), vb = seen(bx, by), ta = va & 511, tb = vb & 511;
+	const int a = (int)(va >> 9), b = (int)(vb >> 9);
 	if (a == BLOCK && b == BLOCK) return ta >= 0x133 && tb >= 0x133 && ta < 0x16A && tb < 0x16A ? 0 : 2;
 	if (a == BLOCK || b == BLOCK) return 1;
 	if (dy) {   /* a above b */
@@ -322,7 +464,7 @@ static void ground(int part)
 	/* The slopes, as the feet feel them: $82 points to their forms, $E632 has 16 heights for each. From a slope's first
 	 * block on along the ones that go on the same way. From $F0 on a ceiling's, from below */
 	const uint8_t *forms = S.rom + (w16(S.ram + 0x82) & 0x7FFF), *heights = S.rom + 0x6632;
-#define ENDS(bx, by, a, b) ({ const unsigned t_ = block(bx, by); bool ok_ = kind(t_) == SLOPE; if (ok_) { \
+#define ENDS(bx, by, a, b) ({ const unsigned v_ = seen(bx, by), t_ = v_ & 511; bool ok_ = v_ >> 9 == SLOPE; if (ok_) { \
 		const uint8_t *h_ = heights + 16 * forms[t_ - 0x16E]; const int l_ = h_[0] < 0xF0 ? h_[0] : 255 - h_[0], r_ = h_[15] < 0xF0 ? h_[15] : 255 - h_[15]; \
 		ok_ = l_ < 16 && r_ < 16; const float up_ = l_ > r_ ? 1.0f : 0.0f; a = (float)l_ + up_; b = (float)r_ + 1.0f - up_; } ok_; })
 	for (int y = y0; y <= y0 + 15; y++) for (int x = x0 - 1; x <= x0 + 16; x++) {
@@ -349,7 +491,7 @@ static void things(void)   /* what is in the blocks: coins, faces */
 	const int x0 = (int)floorf(L.x / 16.0f), y0 = (int)floorf(L.y / 16.0f);
 	const float turn = 0.6f + 3.6f * fabsf(cosf((float)(frame % 64) * (TAU / 128.0f)));
 	for (int y = y0; y <= y0 + 15; y++) for (int x = x0; x <= x0 + 16; x++) {
-		const unsigned t = block(x, y);
+		const unsigned t = seen(x, y) & 511;
 		const float u = X(x), v = Y(y);
 		if (t == 0x25) continue;
 		if (NET(t)) { if ((x + y) & 1) smw_line(u, v + 16.0f, u + 16.0f, v, SMW_BACK); continue; }
@@ -385,7 +527,7 @@ static struct figure {
 	unsigned seen;
 	int n, bands;
 	struct { uint8_t x0, x1, y0, y1; } band[8];   /* what its pixels cover, from its corner */
-	struct smw_seg s[FIG_SEGS];
+	struct { uint8_t x1, y1, x2, y2; } s[FIG_SEGS];   /* half pixels, from a pixel outside its corner */
 } kept[KEPT];
 struct sprite { int16_t x, y; uint16_t t; uint8_t at, size; bool done; };
 
@@ -441,7 +583,9 @@ static void figure(struct sprite *s, int n, int first, int part)
 			b[2 * y] = (uint32_t)all;
 			b[2 * y + 1] = (uint32_t)(all >> 32);
 		}
-		f->n = smw_trace(b, 2, 64, 0.9f, 2, f->s, FIG_SEGS);
+		static struct smw_seg found[FIG_SEGS];
+		f->n = smw_trace(&figure_tracer, b, 2, 64, 0.9f, 2, found, FIG_SEGS);
+		for (int i = 0; i < f->n; i++) { f->s[i].x1 = (uint8_t)found[i].x1; f->s[i].y1 = (uint8_t)found[i].y1; f->s[i].x2 = (uint8_t)found[i].x2; f->s[i].y2 = (uint8_t)found[i].y2; }
 		f->bands = 0;
 		for (int y = 0; y < 64; y += 8) {   /* 8 lines each: a sprite's empty part hides nothing */
 			uint64_t m = 0;
@@ -550,16 +694,19 @@ static void roads(float sx, float sy)
 
 /* The maps, 512 x 512 pixels: the first layer's paths and places on the second's land. Their dark lines, followed again
  * when a path is new. The game shows them in a frame */
+static bool fresh_map;
 static void map(void)
 {
 	const float sx = (float)(int16_t)w16(S.ram + 0x1A), sy = (float)(int16_t)w16(S.ram + 0x1C);
+	static int now, n, at_x, at_y;   /* which of the two is shown, its lines, where it begins */
+	static uint32_t has;
+	if (fresh_map) { n = 0; has = 0; fresh_map = false; }
 	const int ox = (int)floorf(sx / 64.0f) * 64, oy = (int)floorf(sy / 64.0f) * 64;   /* what is followed: this and a little more */
 	enum { W = 320, H = 288 };
 	colours();
 	uint32_t key = mix(mix(0x3A9u, (uint32_t)ox), (uint32_t)oy);
 	for (int i = 0; i < 0x2000; i++) key = mix(key, S.vram[0x2000 + i] & 0x3FFu);
-	if (key != far_key) {
-		far_key = key;
+	if (key != has && job_free()) {
 		memset(bits, 0, W * H / 8);
 		for (int y = 0; y < H; y++) for (int c = 0; c < W / 8; c++) {
 			const int u = (ox / 8 + c) & 63, v = (oy + y) & 511;
@@ -570,7 +717,13 @@ static void map(void)
 			}
 			bits[y * W / 32 + (c >> 2)] |= (uint32_t)(uint8_t)(black[0] | (black[1] & ~is[0])) << 8 * (c & 3);
 		}
-		far_n = smw_trace(bits, W / 32, H, 1.3f, 11, far_seg, FAR_SEGS);
+		job.map = true; job.words = W / 32; job.h = H; job.tol = 1.3f; job.least = 11; job.out = store.map[!now]; job.max = COUNT(store.map[0]);
+		job.key = key; job.x = ox; job.y = oy;
+		job_start();
+	}
+	if (job.map && __atomic_load_n(&job.state, __ATOMIC_ACQUIRE) == DONE) {
+		now = !now; n = job.n; has = job.key; at_x = job.x; at_y = job.y;
+		job.state = IDLE;
 	}
 	smw_line(16.0f, 40.0f, 240.0f, 40.0f, SMW_FIELD); smw_line(16.0f, 207.0f, 240.0f, 207.0f, SMW_FIELD);
 	smw_line(16.0f, 40.0f, 16.0f, 207.0f, SMW_FIELD); smw_line(240.0f, 40.0f, 240.0f, 207.0f, SMW_FIELD);
@@ -578,9 +731,10 @@ static void map(void)
 	figures(false, 39);
 	roads(sx, sy);
 	smw_limit(385);
-	for (int i = 0; i < far_n; i++) {
-		const float x = 0.5f * (float)far_seg[i].x1, y = 0.5f * (float)far_seg[i].y1, u = 0.5f * (float)far_seg[i].x2 - x, v = 0.5f * (float)far_seg[i].y2 - y;
-		const float ax = (float)ox + x - sx, ay = (float)oy + y - sy;
+	for (int i = 0; i < n; i++) {
+		const struct smw_seg *s = &store.map[now][i];
+		const float x = 0.5f * (float)s->x1, y = 0.5f * (float)s->y1, u = 0.5f * (float)s->x2 - x, v = 0.5f * (float)s->y2 - y;
+		const float ax = (float)at_x + x - sx, ay = (float)at_y + y - sy;
 		smw_line(ax, ay, ax + u, ay + v, SMW_BACK);
 	}
 }
@@ -591,46 +745,60 @@ static void level(void)
 {
 	const uint8_t set = S.ram[0x5B];
 	const bool tide = S.ram[0x1403], two = set & 0x80 && !tide;   /* two layers to stand on */
+	const bool built = !two && !tide && S.ram[0x6A] != 0x0C;      /* the second of blocks, too, but only to look at */
 	colours();
 	const bool message = smw_message(&S);
 	figures(true, -32);
 	if (message) smw_limit(450);
-	L = (struct layer){0, two ? 0x1B00 : 0x3800, set & 1, (float)(int16_t)w16(S.ram + 0x1A), (float)(int16_t)w16(S.ram + 0x1C), 0, 0};
+	L = (struct layer){0, two || built ? 0x1B00 : 0x3800, set & 1, (float)(int16_t)w16(S.ram + 0x1A), (float)(int16_t)w16(S.ram + 0x1C), 0, 0};
 	L.w = L.tall ? 32 : 512; L.h = L.tall ? 448 : 27;
+	look();
 	things();
 	ground(SMW_FIELD);
 	if (tide) {   /* the third layer is the water, its surface the map's upper edge */
 		const float y = 256.0f - (float)w16(S.ram + 0x24), f = 0.5f * (float)(frame % 32);
 		for (int i = 0; i < 17; i++) if (!covered(16.0f * (float)i - f + 4.0f, y)) smw_arc(16.0f * (float)i - f + 4.0f, y, 5.0f, 2.0f, SMW_TOP, SMW_FIELD);
 	}
-	if (two) {
+	if (two || built) {
 		const struct layer one = L;
 		L.tall = set & 2;
 		L.base = L.tall ? 0x1C00 : 0x1B00;
 		L.x = (float)(int16_t)w16(S.ram + 0x1E); L.y = (float)(int16_t)w16(S.ram + 0x20);
 		L.w = L.tall ? 32 : 256; L.h = L.tall ? 224 : 27;
-		things();
-		ground(SMW_FIELD);
-		scene(SMW_BACK);
+		look();
+		if (two) things();
+		if (two) ground(SMW_FIELD);
+		else if (!message) { smw_limit(420); ground(SMW_BACK); }
+		if (!message || two) scene(SMW_BACK);
 		L = one;
+		look();
 	}
 	if (message) return;   /* its letters need the beam */
 	smw_limit(450);
 	scene(SMW_BACK);
+	if (!two && !built) ahead();
 	smw_limit(420);
-	if (!two) {
+	if (two || built) return;
+	if (smw_far_file) far_look_up();
+#ifndef SMW_FAR_FILE_ONLY
+	else {
 		uint32_t key = mix(w16(S.ram + 0x68), w16(S.ram + 0x701));   /* where the layer comes from, the sky */
 		for (int i = 0; i < 0x1000; i += 37) key = mix(key, S.vram[0x3000 + i]);
 		if (key != far_key && S.ram[0x100] != 0x15) { far_key = key; far_trace(); }
-		behind(SMW_BACK);
 	}
+#endif
+	behind(SMW_BACK);
 }
 
 int smw_picture(const struct smw_src *src, unsigned f, bool wide, struct smw_shape *out, int max)
 {
-	static bool was;
+	static enum { NOTHING, LEVEL, MAP } was;
 	static uint8_t last;   /* a fade shows on what was there */
 	S = *src;
+	if (f < frame) {   /* switched on anew: what was kept is the oldest */
+		for (int i = 0; i < KEPT; i++) kept[i].seen = 0;
+		for (int i = 0; i < PIECES; i++) piece[i].seen = 0;
+	}
 	frame = f;
 	smw_begin(wide, out, max);
 	uint8_t mode = S.ram[MODE];
@@ -638,15 +806,18 @@ int smw_picture(const struct smw_src *src, unsigned f, bool wide, struct smw_sha
 	last = mode == 0x14 || mode == 0x0E ? mode : 0;
 	const bool lives = mode == 0x14 || mode == 0x13 || mode == 7 || mode == 8 || mode == 9 || mode == 0x0A;
 	smw_menus(src, mode);
-	if (!lives) was = false;
+	piece_ready();
+	const int is = lives ? LEVEL : mode == 0x0D || mode == 0x0E ? MAP : NOTHING;
+	if (is != (int)was) { job_drop(); fresh_map = true; }
+	paint_on();
 	if (lives) {
-		if (!was) {   /* another level: nothing that was kept holds */
+		if (was != LEVEL) {   /* another level: nothing that was kept holds */
 			memset(kinds, 0, sizeof kinds);
-			for (int i = 0; i < PIECES; i++) piece[i].base = -1;
+			for (int i = 0; i < PIECES; i++) { piece[i].base = -1; piece[i].seen = 0; }   /* (the map wrote over them) */
 		}
-		was = true;
 		level();
-	} else if (mode == 0x0D || mode == 0x0E) map();
+	} else if (is == MAP) map();
 	else if (mode < 4 || mode > 0x14) { colours(); figures(false, -32); }
+	was = is;
 	return smw_count();
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Waits for the clock on USB and lets it start the game in Kart's place: start.py kart (or fzero) [PORT]"""
+"""Waits for the clock on USB and lets it start the game in Kart's place: start.py kart (or fzero, mworld) [PORT]"""
 import glob, os, sys, time, tty
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../controller/tools"))
 from port_loan import Loan

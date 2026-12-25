@@ -12,7 +12,7 @@
 #define AGAIN_US 5000000
 #define SELDOM_US 30000000      /* after three tries */
 
-static const char *const name[CARRY_GAMES] = {"kart", "fzero"};
+static const char *const name[CARRY_GAMES] = {"kart", "fzero", "mworld"};
 static struct keep {
 	uint8_t sram[CARRY_BYTES];
 	bool known;             /* they are the server's, or go on from them */

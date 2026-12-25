@@ -13,7 +13,7 @@ const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "
                                               "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO", "COMICS",
                                               "KIWI DES SCHICKSALS", "VIDEO", "GIANA SISTERS", "TRAILER", "BUBBLE BOBBLE", "VECTREX", "GAME BOY", "FROGGER", "BOULDER DASH", "THRUST", "SNES TUNES", "MOD TUNES"};
 
-enum kind { SCENE, C64GAME, VXCART, GBCART, KART, FZERO, DOOM, H12, DRIFT, SCREEN, EDGE, SIDCHIP, SOUND, SPEAKER, WIFI, CAL, SUB };
+enum kind { SCENE, C64GAME, VXCART, GBCART, KART, FZERO, MWORLD, DOOM, H12, DRIFT, SCREEN, EDGE, SIDCHIP, SOUND, SPEAKER, WIFI, CAL, SUB };
 struct item {
 	const char *label;
 	enum kind kind;
@@ -30,7 +30,8 @@ static const struct item main_items[] = {
 	{"VECTREX", VXCART, SCENE_VECTREX},   /* the value: the cartridge */
 	{"GAME BOY", GBCART, SCENE_GAMEBOY},
 	{"MARIO KART", KART, 0},              /* a program of its own */
-	{"F-ZERO", FZERO, 0},                 /* another; one of the two is in the flash */
+	{"F-ZERO", FZERO, 0},                 /* another; one of the three is in the flash */
+	{"MARIO WORLD", MWORLD, 0},
 	{"DOOM", DOOM, 0},                    /* another, from the server */
 	{"KIWI DES SCHICKSALS", SCENE, SCENE_KIWI},
 	{"SID TUNES", SCENE, SCENE_TUNES},
@@ -141,6 +142,7 @@ enum menu_action menu_key(enum menu_key k)
 		if (it->kind == DOOM) return doom_there() ? MENU_DOOM : MENU_NONE;
 		if (it->kind == KART) return app_game_may(BOOT_KART) ? MENU_KART : MENU_NONE;
 		if (it->kind == FZERO) return app_game_may(BOOT_FZERO) ? MENU_FZERO : MENU_NONE;
+		if (it->kind == MWORLD) return app_game_may(BOOT_MWORLD) ? MENU_MWORLD : MENU_NONE;
 		if (it->kind == SUB) {
 			page = &pages[1];
 			page->sel = page->top = 0;
@@ -172,8 +174,8 @@ int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
 		case VXCART: snprintf(v, 24, "%s", roms_label(ROM_VECTREX)); break;
 		case GBCART: snprintf(v, 24, "%s", roms_label(ROM_GAMEBOY)); break;
 		case DOOM: snprintf(v, 24, "%s", doom_there() ? "" : roms_known() ? "NOT LOADED" : "NO SERVER"); edit = false; break;
-		case KART: case FZERO: {
-			const unsigned g = page->items[i].kind == KART ? BOOT_KART : BOOT_FZERO;
+		case KART: case FZERO: case MWORLD: {
+			const unsigned g = page->items[i].kind == KART ? BOOT_KART : page->items[i].kind == FZERO ? BOOT_FZERO : BOOT_MWORLD;
 			snprintf(v, 24, "%s", app_game_waits(g) ? "LOADING" : app_game_there(g) ? "" : roms_known() ? "NOT LOADED" : "NO SERVER");
 			edit = false;
 			break;
