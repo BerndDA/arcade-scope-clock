@@ -12,6 +12,10 @@ enum fetch_state { FETCH_IDLE, FETCH_BUSY, FETCH_DONE, FETCH_FAILED };
 
 /* url: http://host[:port]/path. At most max bytes; the server has to say the length. Stops one that still runs */
 void fetch_start(const char *url, uint8_t *to, uint32_t max);
+/* One larger than its memory: its bytes go round in n bytes (at least 16 KB) of it, the i-th to ring[i % n]. The server waits
+ * when that is full, until fetch_used() says how many more aren't needed any longer */
+void fetch_stream(const char *url, uint8_t *ring, uint32_t n);
+void fetch_used(uint32_t n);
 /* The other way: n bytes (a few hundred at most; copied when it is connected) to be stored there. DONE: they are */
 void fetch_put(const char *url, const uint8_t *data, uint32_t n);
 uint32_t fetch_turn(void);        /* counts the fetches: the same number as after one's own, and it is still that */

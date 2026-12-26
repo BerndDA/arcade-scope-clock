@@ -62,6 +62,6 @@ The game itself never waits for a picture: one that would be late is left out an
 
 **Sound:** no write to the SIDKick dropped. While a level loads, some come up to 85 ms late, as the game then takes up to 98 ms for a frame.
 
-**Loading and saves:** loaded from the server it starts after 23 s. A save from the server reached the game, and one changed in the game came back to the server.
+**Loading and saves:** loaded from the server it starts after 8 to 9 s ([by the clock](../controller/README.md#another-snes-game-into-the-flash)). A save from the server reached the game, and one changed in the game came back to the server.
 
 **Not tried yet:** played through with the pad, the sound by ear, the bosses.

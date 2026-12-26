@@ -61,6 +61,9 @@ static const struct vframe *volatile vshown, *volatile vnext;
 static struct stream_cfg cfg_next;
 static volatile bool cfg_new;
 
+static void (*volatile animate)(struct scope_dl *, uint32_t);
+void beam_animate(void (*f)(struct scope_dl *dl, uint32_t now)) { __atomic_store_n(&animate, f, __ATOMIC_RELEASE); }
+
 /* Core 1, at the end of a list: the newest one, or the same again */
 static const struct scope_dl *__not_in_flash_func(next_frame)(void *ctx)
 {
@@ -69,6 +72,8 @@ static const struct scope_dl *__not_in_flash_func(next_frame)(void *ctx)
 
 	if (w >= 0) shown = w;
 	if (shown >= 0) stats.frames++;
+	void (*const f)(struct scope_dl *, uint32_t) = __atomic_load_n(&animate, __ATOMIC_ACQUIRE);
+	if (f && shown >= 0) f(&lists[shown], time_us_32());
 	return shown >= 0 ? &lists[shown] : NULL;
 }
 
@@ -166,6 +171,7 @@ static void setup_channels(int ch[2], const uint32_t *buf0, const uint32_t *buf1
 
 static uint off_orbit, off_spi;
 static volatile bool pause_req, paused, running;
+static volatile bool hold_req, held;
 
 /* Both blocks full, the state machines at their start, then go */
 static void start_output(void)
@@ -240,7 +246,7 @@ void beam_core1_call(void (*f)(void))
 }
 
 /* Core 1 while core 0 writes the flash: in RAM, interrupts off, no flash access */
-static void __not_in_flash_func(park)(void)
+static void __no_inline_not_in_flash_func(park)(void)
 {
 	uint32_t irq = save_and_disable_interrupts();
 
@@ -250,6 +256,29 @@ static void __not_in_flash_func(park)(void)
 	paused = false;
 	__dmb();
 	restore_interrupts(irq);
+}
+
+/* The same, but its interrupt goes on: the refill and all it reads are in RAM */
+static void __no_inline_not_in_flash_func(hold)(void)
+{
+	held = true;
+	__dmb();
+	while (hold_req) tight_loop_contents();
+	held = false;
+	__dmb();
+}
+
+void beam_hold(void)
+{
+	hold_req = true;
+	__sev();
+	while (!held) tight_loop_contents();
+}
+
+void beam_hold_end(void)
+{
+	hold_req = false;
+	while (held) tight_loop_contents();
 }
 
 void beam_pause(void)
@@ -344,6 +373,7 @@ static void core1_main(void)
 			__atomic_store_n(&core1_once, NULL, __ATOMIC_SEQ_CST);
 		}
 		if (!run_job()) __wfe();   /* the DMA interrupt wakes it every 1 ms, beam_pause() and the job's owner with an event */
+		if (hold_req) hold();
 		if (pause_req) {
 			stop_output();
 			park();

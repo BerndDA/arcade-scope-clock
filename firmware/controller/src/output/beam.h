@@ -35,6 +35,12 @@ void beam_frame_publish(struct scope_dl *dl);
  * interrupts off, so the flash can be written; then start it again */
 void beam_pause(void);
 void beam_resume(void);
+/* The same with the beam going on: core 1 stays in RAM and shows its last list again and again (lists only, no
+ * video; no job, no samples on core 1). Core 0's interrupts are off in between */
+void beam_hold(void);
+void beam_hold_end(void);
+/* Core 1 calls f (in RAM, all it reads, too) with its list each time that begins, before it reads it; NULL: no more */
+void beam_animate(void (*f)(struct scope_dl *dl, uint32_t now));
 
 /* A job for core 1 between its refills (which interrupt it): called again and again while it returns true,
  * after an event (__sev()) or the next refill when it returns false. In RAM, no flash. NULL: none, and

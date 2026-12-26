@@ -33,6 +33,7 @@ const char *roms_label(enum rom_kind k);                /* its name, or why ther
 
 /* The boot loader (firmware/boot) can load it from there: DOOM, CLOCK. Only the list's word */
 bool roms_firmware(const char *name);
+bool roms_program(const char *name, uint32_t *size, uint32_t *crc);   /* the same, and which file it is */
 
 /* A game's file to `to`, at most max bytes; at_end: to the end of these. By its name, or NULL: the list's i-th.
  * The memory is ours until roms_stop() */

@@ -43,7 +43,7 @@ add_executable(scope_clock
     src/system/main.c src/system/mode.c src/system/cards.c src/system/console.c src/system/settings.c src/system/timesync.c src/system/pad.c src/system/led.c src/system/viewer.c
     src/output/beam.c src/output/stream.c src/output/vfill.c src/output/selfcheck.c src/output/calib.c src/output/letters.c src/output/strokes.c src/output/tilted.c src/output/spirals.c
     src/sound/sound.c src/sound/sid_bus.c src/sound/sidtest.c src/sound/digi_play.c src/sound/tunes.c src/sound/radio.c src/sound/vice.c ${COMMON}/vice/vice_link.c
-    src/scenes/menu.c src/scenes/games.c src/scenes/comics.c src/scenes/video.c
+    src/scenes/menu.c src/scenes/loading.c src/scenes/games.c src/scenes/comics.c src/scenes/video.c
     src/scenes/giana.c ${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scopegame.c
     src/scenes/bubble.c ${COMMON}/bubble/bubble_game.c ${COMMON}/bubble/ember.c
     src/scenes/frogger.c ${COMMON}/frogger/frogger_game.c
@@ -52,7 +52,7 @@ add_executable(scope_clock
     src/scenes/vectrex_scene.c ${COMMON}/vectrex/vectrex.c ${COMMON}/vectrex/e6809.c ${COMMON}/vectrex/ay2sid.c
     src/scenes/snes_tunes.c ${COMMON}/snes/stune.c ${COMMON}/snes/spc.c ${COMMON}/snes/sdsp.c ${COMMON}/snes/slink.c ${COMMON}/snes/svoices.c
     src/scenes/mod_tunes.c ${COMMON}/mod/mod.c ${COMMON}/mod/xmc.c ${COMMON}/mod/song.c
-    src/system/crc32.c src/system/fetch.c src/system/remote.c src/system/roms.c src/scenes/c64load.c src/system/notes.c src/system/times.c
+    src/system/crc32.c src/system/fetch.c src/system/remote.c src/system/roms.c src/scenes/c64load.c src/system/notes.c src/system/times.c src/system/install.c
     src/scenes/gameboy_scene.c ${COMMON}/gameboy/gameboy.c ${COMMON}/gameboy/gb2sid.c ${COMMON}/gameboy/gbraster.c ${COMMON}/marioland/marioland.c
     ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c ${COMMON}/sound/sid_driver.c ${COMMON}/sound/digi.c ${COMMON}/sound/digi_levels.c
     ${SCOPE_SRC})

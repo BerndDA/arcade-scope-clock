@@ -26,6 +26,8 @@
 #include "vectrex_scene.h"
 #include "gameboy_scene.h"
 #include "led.h"
+#include "install.h"
+#include "loading.h"
 #include "menu.h"
 #include "mode.h"
 #include "notes.h"
@@ -279,12 +281,16 @@ static void leave_for(unsigned program)
 static unsigned game_waits = BOOT_NONE;
 static uint32_t game_from;
 static bool game_ready(unsigned game) { return times_ready(game == BOOT_KART ? CARRY_KART : game == BOOT_FZERO ? CARRY_FZERO : CARRY_MWORLD); }
+static void load_game(unsigned game);
 static void game_poll(void)
 {
 	if (game_waits == BOOT_NONE) return;
 	const uint32_t t = ms_now() - game_from;
 	if (app_game_there(game_waits)) {
-		if (game_ready(game_waits) || t > GAME_WAIT_MS) leave_for(game_waits);
+		if (game_ready(game_waits) || t > GAME_WAIT_MS) {
+			if (!app_game_here(game_waits)) load_game(game_waits);   /* if it didn't work, the boot loader tries it */
+			leave_for(game_waits);
+		}
 	} else if (roms_reached() || t > LIST_WAIT_MS) {
 		printf("%s: neither in the flash nor on the server%s\n", game_name(game_waits), roms_reached() ? "" : ", which doesn't answer");
 		game_waits = BOOT_NONE;
@@ -535,6 +541,55 @@ static void list_end(struct scope_dl *dl)
 	                 0
 #endif
 	);
+}
+
+/* ---- A SNES game from the server (install.c): how far it is, seen and heard. Core 1 moves the picture (loading.c) and the
+ * SID holds its note by itself while the flash is written; between two blocks the next mark and the next note */
+static const char *load_name;
+static uint32_t load_from;
+static void load_step(uint32_t done, uint32_t of)
+{
+	static const uint8_t major[7] = {0, 2, 4, 5, 7, 9, 11}, chord[4] = {0, 2, 4, 7};
+	const int k = (int)(done / INSTALL_BLOCK);
+	const uint32_t now = time_us_32(), next = done + INSTALL_BLOCK < of ? done + INSTALL_BLOCK : of;
+
+	if (!done) load_from = now;
+	loading_mark(done, next, of, now, k ? (now - load_from) / (uint32_t)k : 260000);
+	struct scope_dl *dl = list_begin();
+	loading_draw(dl, load_name);
+	list_end(dl);
+	if (!done) beam_animate(loading_tick);
+
+	if (done == of) for (int v = 0; v < 3; v++) sound_note(v, 72 + major[2 * v]);   /* there */
+	else {   /* broken chords, up a step every four blocks */
+		const int at = k / 4 + chord[k % 4];
+		sound_note(0, 48 + 12 * (at / 7) + major[at % 7]);
+	}
+	sleep_ms(3);   /* its writes go out by an interrupt */
+}
+static void load_game(unsigned game)
+{
+	uint32_t size, crc;
+	size_t room;
+	char url[96];
+
+	if (vice_active() || !roms_program(game_name(game), &size, &crc)) return;
+	set_scene(SCENE_DIGITAL, true);   /* nobody has the shared RAM or the SID */
+	sidtest_stop();
+	digi_stop();
+	sound_pause();
+	uint8_t *ram = mode_ram_rest(0, &room);
+	if (room < INSTALL_RAM) return;
+	load_name = game == BOOT_KART ? "MARIO KART" : game == BOOT_FZERO ? "F-ZERO" : "MARIO WORLD";
+	snprintf(url, sizeof url, "http://%s/games/%08lx", settings.server, (unsigned long)crc);
+	struct beam_stats was, is;
+	loading_begin();
+	beam_get_stats(&was, 1);
+	if (!install_game(url, size, crc, ram, load_step)) for (int v = 0; v < 3; v++) sound_note(v, 0);
+	beam_animate(NULL);
+	beam_get_stats(&is, 0);
+	printf("load: the picture went on, %lu times, refills %lu, late %lu, the longest %lu us\n", (unsigned long)(is.frames - was.frames),
+	       (unsigned long)(is.chunks - was.chunks), (unsigned long)(is.late - was.late), (unsigned long)is.fill_us);
 }
 
 /* ---- For the console (app.h) */

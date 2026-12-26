@@ -134,12 +134,21 @@ void roms_forget(void)
 	roms_look_again();
 }
 
-bool roms_firmware(const char *name)   /* behind it in the list: its SHA-256 */
+bool roms_program(const char *name, uint32_t *size_is, uint32_t *crc)   /* behind it in the list: its SHA-256 */
 {
 	const size_t n = strlen(name);
 	for (int i = 0; i < count; i++)
-		if (list[i].kind == ROM_FIRMWARE && !strncmp(list[i].name, name, n) && list[i].name[n] == ' ') return true;
+		if (list[i].kind == ROM_FIRMWARE && !strncmp(list[i].name, name, n) && list[i].name[n] == ' ') {
+			*size_is = list[i].size;
+			*crc = list[i].crc;
+			return true;
+		}
 	return false;
+}
+bool roms_firmware(const char *name)
+{
+	uint32_t n, c;
+	return roms_program(name, &n, &c);
 }
 
 bool roms_known(void) { return known; }

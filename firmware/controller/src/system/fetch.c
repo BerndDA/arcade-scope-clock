@@ -30,7 +30,10 @@ static uintptr_t turn;          /* which fetch: an old one's DNS answer may stil
 static uint8_t *dest;
 static const uint8_t *body;     /* a PUT's */
 static uint32_t body_len;
-static uint32_t room, got, size;
+static uint32_t room, size;
+static volatile uint32_t got;
+static bool ring;                /* fetch_stream: dest goes round */
+static uint32_t used, owed;      /* of the ring: free again; not yet given back to TCP's window */
 static volatile uint32_t heard_at;
 static char hline[128];         /* a header line; a longer one is cut */
 static uint32_t hlen;
@@ -98,7 +101,7 @@ static const char *header_line(void)
 		const char *v = hline + 15;
 		while (*v == ' ') v++;
 		if (!number(v, &size)) return "an odd length";
-		if (size > room) {
+		if (size > room && !ring) {
 			snprintf(what, sizeof what, "%lu bytes, too large", (unsigned long)size);
 			return what;
 		}
@@ -107,6 +110,14 @@ static const char *header_line(void)
 		return "sent in chunks";
 	}
 	return NULL;
+}
+
+/* TCP's window opened again; a ring's only while a whole one fits */
+static void give_back(struct tcp_pcb *p)
+{
+	if (!owed || (ring && room - (got - used) < TCP_WND)) return;
+	tcp_recved(p, (u16_t)owed);
+	owed = 0;
 }
 
 static err_t on_recv(void *arg, struct tcp_pcb *p, struct pbuf *b, err_t err)
@@ -132,10 +143,16 @@ static err_t on_recv(void *arg, struct tcp_pcb *p, struct pbuf *b, err_t err)
 		if (why || !in_body) continue;
 		n -= k;
 		if (n > size - got) n = size - got;
-		memcpy(dest + got, d + k, n);
-		got += n;
+		while (n) {
+			const uint32_t to = ring ? got % room : got, m = ring && n > room - to ? room - to : n;
+			memcpy(dest + to, d + k, m);
+			got += m;
+			k += m;
+			n -= m;
+		}
 	}
-	tcp_recved(p, b->tot_len);
+	owed += b->tot_len;
+	give_back(p);
 	pbuf_free(b);
 	if (why) return fail(why) ? ERR_ABRT : ERR_OK;
 	if (in_body && got == size) {
@@ -216,7 +233,7 @@ static bool parse(const char *u)
 	return true;
 }
 
-static void begin(const char *url, uint8_t *to, uint32_t max, const uint8_t *data, uint32_t n)
+static void begin(const char *url, uint8_t *to, uint32_t max, bool round, const uint8_t *data, uint32_t n)
 {
 	ip_addr_t addr;
 
@@ -227,7 +244,8 @@ static void begin(const char *url, uint8_t *to, uint32_t max, const uint8_t *dat
 	body = data;
 	body_len = n;
 	room = max;
-	got = size = hlen = 0;
+	ring = round;
+	got = size = hlen = used = owed = 0;
 	code = 0;
 	in_body = has_size = false;
 	heard_at = ms_now();
@@ -242,8 +260,9 @@ static void begin(const char *url, uint8_t *to, uint32_t max, const uint8_t *dat
 	cyw43_arch_lwip_end();
 }
 
-void fetch_start(const char *url, uint8_t *to, uint32_t max) { begin(url, to, max, NULL, 0); }
-void fetch_put(const char *url, const uint8_t *data, uint32_t n) { begin(url, NULL, 0, data, n); }
+void fetch_start(const char *url, uint8_t *to, uint32_t max) { begin(url, to, max, false, NULL, 0); }
+void fetch_stream(const char *url, uint8_t *to, uint32_t n) { begin(url, to, n, true, NULL, 0); }
+void fetch_put(const char *url, const uint8_t *data, uint32_t n) { begin(url, NULL, 0, false, data, n); }
 uint32_t fetch_turn(void) { return (uint32_t)turn; }
 
 enum fetch_state fetch_poll(void)
@@ -261,6 +280,15 @@ void fetch_stop(void)
 	drop();
 	turn++;
 	state = FETCH_IDLE;
+	cyw43_arch_lwip_end();
+}
+
+void fetch_used(uint32_t n)
+{
+	cyw43_arch_lwip_begin();
+	used += n;
+	heard_at = ms_now();        /* it may have waited for us */
+	if (pcb) give_back(pcb);
 	cyw43_arch_lwip_end();
 }
 

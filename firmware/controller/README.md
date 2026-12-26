@@ -43,7 +43,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | `@tz [TZ]` | show or set the time zone, a POSIX TZ string; Germany (`CET-1CEST,M3.5.0,M10.5.0/3`) by default |
 | `b` | show the pad's reports (again: hide them) |
 | `@scene [NAME\|N]` | the scenes with their numbers, or straight into one by name (its start, case ignored) or number; a game starts at once, not in attract mode |
-| `@kart`, `@fzero`, `@mworld` | Super Mario Kart, F-Zero, Super Mario World, programs of their own ([../boot](../boot/README.md)), as SNES in the menu: the one in the flash starts at once, another is loaded from the server first. Right after a start it waits for the Wi-Fi and the server's list (LOADING, at most 45 s; B cancels); back: START or SELECT held there |
+| `@kart`, `@fzero`, `@mworld` | Super Mario Kart, F-Zero, Super Mario World, programs of their own ([../boot](../boot/README.md)), as SNES in the menu: the one in the flash starts at once, another the clock loads from the server first, about 9 s ([below](#another-snes-game-into-the-flash)). Right after a start it waits for the Wi-Fi and the server's list (LOADING, at most 45 s; B cancels); back: START or SELECT held there |
 | `@doom` | Doom from the server, as DOOM in the menu; about 25 s, the LED blinks; back: QUIT GAME there ([../boot](../boot/README.md)) |
 | `@vectrex [NAME\|N]` | the Vectrex's cartridges, or VECTREX with one at once, e.g. `@vectrex clean` |
 | `@mod N` | MOD TUNES with song N of the server's list at once ([below](#mod-tunes)) |
@@ -77,6 +77,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | [cards.c](src/system/cards.c), [cards.h](src/system/cards.h) | The pad's cards: each scene's, the menu's, `@cal`'s, `@letters'`, `@strokes'`, `@tilt`'s and `@spiral`'s |
 | [console.c](src/system/console.c), [console.h](src/system/console.h) | The serial console's line after `@` (`@wifi`, `@tz`, `@cal`, `@radio`, ...) and the help |
 | [roms.c](src/system/roms.c), [roms.h](src/system/roms.h) | The games from the server: their list, the choice in the menu, the file into the shared RAM; [crc32.c](src/system/crc32.c) checks it |
+| [install.c](src/system/install.c), [install.h](src/system/install.h) | A SNES game from the server into the flash while the picture goes on ([below](#another-snes-game-into-the-flash), [test/install_test.c](test/install_test.c)) |
 | [fetch.c](src/system/fetch.c), [fetch.h](src/system/fetch.h) | A file from a server in the home network into RAM, over HTTP; `@fetch` ([below](#files-from-a-server)) |
 | [remote.c](src/system/remote.c), [remote.h](src/system/remote.h) | One kind of files from the server: its list, the chosen file and the next one ahead, trying again; for SID TUNES, SNES TUNES, MOD TUNES and COMICS ([test/remote_test.c](test/remote_test.c)) |
 | [notes.c](src/system/notes.c), [notes.h](src/system/notes.h) | The scene and the station, kept on the server |
@@ -108,6 +109,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | [radio.c](src/sound/radio.c), [radio.h](src/sound/radio.h) | `@radio`: an MP3 stream over HTTP, decoded and played as digis |
 | [vice.c](src/sound/vice.c), [vice.h](src/sound/vice.h) | VICE's SID over USB: taking the port's input and the SID, and giving them back |
 | **[src/scenes/](src/scenes)** | **the menu and the scenes that need more than the shared picture code** |
+| [loading.c](src/scenes/loading.c), [loading.h](src/scenes/loading.h) | The picture while a SNES game is loaded: its name, a turning coin, a bar; moved by core 1 |
 | [menu.c](src/scenes/menu.c), [menu.h](src/scenes/menu.h) | The menu's lines and what they do; the scenes (drawn by `scope_menu_draw` in [../common/scope](../common/scope/README.md)) |
 | [games.c](src/scenes/games.c), [games.h](src/scenes/games.h) | The clock's own games and KIWI DES SCHICKSALS as modes (the shared picture code does the rest) |
 | [comics.c](src/scenes/comics.c), [comics.h](src/scenes/comics.h) | COMICS as a mode: from the server (drawn by the shared picture code) |
@@ -617,6 +619,17 @@ The time is UTC as an offset to the Pico's microsecond timer, shown in the time 
 With a network stored, the Pico connects at start-up and stays connected. The first join after a start often fails ("network not found", "wrong password?", "failed"; with the pad's search running and without it), the next one works. lwIP's SNTP asks `pool.ntp.org`, `time.google.com` or `time.cloudflare.com` at once and then every hour, which keeps the crystal's drift (a few seconds a day) out of sight. So a failed or lost connection is tried again after 5 s, three times, then every minute. The Wi-Fi driver runs in the background on core 0 (`pico_cyw43_arch_lwip_threadsafe_background`); `timesync_poll()` in the main loop walks through the connection's steps, so drawing never waits on the network.
 
 **Settings** (network, time zone, server, 12 hours, drift and the rest) live in one 4 KB flash sector with a checksum, below the two sectors of BTstack's storage (unused: no pairing is stored); the flash's last sector stays free (erratum RP2350-E10: a UF2 copied onto the drive may write there). Settings from the earlier place (the last sector) or of the earlier version 1 (network and time zone only) are taken over on the first start. Nothing may read the flash while it is written, so a save stops the output first: core 1 stops the state machines with the beam dark (BLANK low, LDAC and the chip selects high), then waits in RAM with its interrupts off; core 0 erases and writes with its interrupts off; then the output starts again. The beam is dark for about 50 ms; the self-check passes after a save. `beam.c` provides the SDK's flash safety helper for this, so everything that goes through `flash_safe_execute` stops the output.
+
+### Another SNES game into the flash
+
+The flash has room for one SNES game beside the clock ([../boot](../boot/README.md)). When another is chosen, the clock loads it itself ([install.c](src/system/install.c)): it is in the Wi-Fi already, which the boot loader would have to join first. That takes 8 to 9 s from the choice to the game's start instead of 19 to 20 s (2026-12-27; F-Zero, 1.9 MB: erased 3.2 s, written 4.0 s, waited for the network 0.5 s).
+
+- **Two at a time:** the next pieces come into a ring of 128 KB in the [shared RAM](#the-modes-shared-ram) while a block of 64 KB is erased and written. The server may send only as much as fits.
+- **The picture goes on.** Nothing can read the flash while it is written, and core 0 stands still with its interrupts off. Core 1's refills of the beam and all they read lie in the RAM, and its main loop waits there (`beam_hold`). No refill came late.
+- **It moves, too:** core 0 can't draw meanwhile, so core 1 changes the coin and the bar in the list itself, each time it begins it (`beam_animate`, [loading.c](src/scenes/loading.c)). How far it is comes only with each block, about four times a second; between two the bar glides on to the next mark in the time a block took so far. So it is guessed by up to a block and never ahead of it.
+- **The sound:** a note per block, rising chords; the SID holds a note by itself.
+- **A power cut leaves no half game:** its first 4 KB are written last, after the checksum of all that is in the flash is right, the page it starts by at the very end. Until then the clock starts.
+- **If it fails** (the server gone), the boot loader takes over and tries for up to 90 s. It also does it while VICE plays, and always for Doom, which needs the clock's room.
 
 ## Gamepad
 
