@@ -45,7 +45,7 @@ The console, by `PRODUCT="Arcade Scope MWorld" python3 ../doom/tools/say.py SECO
 - **Orbits:** 490 fit. In the fullest scenes the strokes are made a little darker instead of flickering.
 - **What the game saves**, the cartridge's 2 KB, goes the way of [Mario Kart's best times](../kart/README.md): on the clock's server (`state/mworld`), handed over in the RAM ([../common/boot/carry.h](../common/boot/carry.h), a place of its own). A power cut loses what the clock hasn't sent yet. The tests' run and a level reached by `t` or `f` neither read nor write it.
 
-## Result (2026-12-26)
+## Result (2026-12-27)
 
 **The same game:** over the tests' run of 3,400 frames (`m`) the console's memory has the Mac's 17 checksums.
 
@@ -55,8 +55,8 @@ The console, by `PRODUCT="Arcade Scope MWorld" python3 ../doom/tools/say.py SECO
 | --- | --- | --- | --- |
 | 3E | 5.1, 7.0 | 6.5, 11.6 | 0 of 616 |
 | 0F | 4.8, 6.7 | 6.4, 11.8 | 0 of 618 |
-| 25 | 4.5, 5.8 | 7.4, 17.1 | 3 of 519 |
-| 04 | 4.4, 6.0 | 8.9, 20.1 | 23 of 518 |
+| 25 | 4.5, 5.7 | 7.1, 13.3 | 1 of 519 |
+| 04 | 4.4, 6.0 | 8.9, 20.5 | 14 of 517 |
 
 The game itself never waits for a picture: one that would be late is left out and the last one stays.
 

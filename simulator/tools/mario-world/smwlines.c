@@ -529,7 +529,7 @@ static struct figure {
 	struct { uint8_t x0, x1, y0, y1; } band[8];   /* what its pixels cover, from its corner */
 	struct { uint8_t x1, y1, x2, y2; } s[FIG_SEGS];   /* half pixels, from a pixel outside its corner */
 } kept[KEPT];
-struct sprite { int16_t x, y; uint16_t t; uint8_t at, size; bool done; };
+struct sprite { int16_t x, y; uint16_t t; uint8_t at, size; bool done; uint8_t of; };   /* of: whose it is */
 
 static void figure(struct sprite *s, int n, int first, int part)
 {
@@ -539,7 +539,7 @@ static void figure(struct sprite *s, int n, int first, int part)
 	for (bool more = true; more;) {
 		more = false;
 		for (int i = first + 1; i < n; i++) {
-			if (s[i].done || in[i >> 5] >> (i & 31) & 1 || s[i].x >= x1 || s[i].x + s[i].size <= x0 || s[i].y > y1 || s[i].y + s[i].size < y0) continue;
+			if (s[i].done || s[i].of != s[first].of || in[i >> 5] >> (i & 31) & 1 || s[i].x >= x1 || s[i].x + s[i].size <= x0 || s[i].y > y1 || s[i].y + s[i].size < y0) continue;
 			const int a = s[i].x < x0 ? s[i].x : x0, b = s[i].y < y0 ? s[i].y : y0;
 			const int c = s[i].x + s[i].size > x1 ? s[i].x + s[i].size : x1, d = s[i].y + s[i].size > y1 ? s[i].y + s[i].size : y1;
 			if (c - a > 62 || d - b > 62) continue;
@@ -623,13 +623,21 @@ static void figures(bool hero, int from)   /* from: this line of the screen on *
 	static struct sprite s[128];
 	const uint8_t *o = S.ram + 0x200, *high = S.ram + 0x400;
 	int n = 0;
+	/* In a level the enemies' sprites are in the table's second half, each one's from $15EA on. Two that touch stay two
+	 * figures: as one, a heap of them would look new in each picture and be followed again */
+	uint8_t of[128];
+	memset(of, 0, sizeof of);
+	if (S.ram[0x100] == 0x14) {
+		for (int i = 0; i < 12; i++) if (S.ram[0x14C8 + i]) of[64 + (S.ram[0x15EA + i] >> 2)] = (uint8_t)(i + 1);
+		for (int i = 65; i < 128; i++) if (!of[i]) of[i] = of[i - 1];
+	}
 	for (int i = 0; i < 128; i++, o += 4) {
 		const unsigned h = high[i >> 2] >> 2 * (i & 3) & 3;
 		const int x = o[0] - (h & 1 ? 256 : 0), size = h & 2 ? 16 : 8;
 		int y = o[1] + 1;
 		if (o[1] >= 0xE0) { if (o[1] < 0xF1) continue; y -= 256; }
 		if (x <= -size || y < from) continue;
-		s[n++] = (struct sprite){(int16_t)x, (int16_t)y, (uint16_t)(o[2] | (o[3] & 1) << 8), o[3], (uint8_t)size, false};
+		s[n++] = (struct sprite){(int16_t)x, (int16_t)y, (uint16_t)(o[2] | (o[3] & 1) << 8), o[3], (uint8_t)size, false, of[i]};
 	}
 	/* The hero: the large sprites 0 and 2, made anew for each pose, and 4, his cape. Not there while he blinks */
 	if (hero) for (int i = 0; i + 1 < n; i++) if (s[i].t == 0 && s[i].size == 16 && s[i + 1].t == 2 && s[i + 1].size == 16) {
