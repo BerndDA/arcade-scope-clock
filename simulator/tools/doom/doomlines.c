@@ -238,6 +238,35 @@ static void corner(const wall_t *a, const vertex_t *p, float u, float w, int c)
 
 static void switches(const wall_t *a);
 
+/* A floor that hurts who stands on it: nukage, slime, lava (P_PlayerInSpecialSector). Not 11, the trap at the end of
+   E1M8: it looks like any floor in the game, too */
+static boolean hurts(const sector_t *s) { return s->special == 4 || s->special == 5 || s->special == 7 || s->special == 16; }
+
+/* What is seen of such floors in each column, from lo to hi (v * 16384): the two nearest, for the waves */
+#define POOLS 2
+typedef struct { int16_t hi, lo; } pool_t;
+/* Until the sprites come, in the memory of theirs: the Pico has none to spare */
+static union { pool_t pool[COLS][POOLS]; struct { float hi[COLS], lo[COLS]; } open; } columns;
+#define pools columns.pool
+static boolean any_pool;
+
+/* The floor in front of a wall is what is open below the wall's foot */
+static void pool(const wall_t *a)
+{
+    if (a->ff >= 0.0f || !hurts(a->seg->frontsector)) return;
+    for (int c = a->x1; c <= a->x2; c++) {
+        const int lo = (int)(wbot[c] * 16384.0f), hi = (int)(minf(wtop[c], v_at(a, a->ff, maxf(a->u1, minf(a->u2, col_u(c))))) * 16384.0f);
+        int k = 0;
+
+        if (hi <= lo) continue;
+        while (k < POOLS && pools[c][k].hi > pools[c][k].lo && lo - pools[c][k].hi > 32) k++;   /* 32: it goes straight on */
+        if (k == POOLS) continue;
+        if (pools[c][k].hi <= pools[c][k].lo) pools[c][k].lo = (int16_t)lo;
+        pools[c][k].hi = (int16_t)hi;
+        any_pool = true;
+    }
+}
+
 static void wall(const drawseg_t *d)
 {
     const seg_t *s = d->curline;
@@ -278,6 +307,7 @@ static void wall(const drawseg_t *d)
     if (!cut2 && fabsf(a->u2 - ((float)(a->x2 + 1) * 2.0f / COLS - 1.0f)) < 4.0f / COLS) corner(a, s->v2, a->u2, a->w2, a->x2);
 
     switches(a);
+    pool(a);
 
     /* what it hides */
     for (int c = a->x1; c <= a->x2; c++) {
@@ -507,7 +537,9 @@ static struct { int16_t hi, lo; } covers[COVERS];
 static float u0, v0, du, dv, depth;
 static boolean flip;
 static int part, c1, c2;
-static float open_hi[COLS], open_lo[COLS], fill_hi[COLS], fill_lo[COLS];
+#define open_hi columns.open.hi
+#define open_lo columns.open.lo
+static float fill_hi[COLS], fill_lo[COLS];
 
 /* To the picture; on a scope cut at its upper and lower edge, which a steep line may pass between two columns (the round
    screen's is cut by the clock's own list) */
@@ -765,6 +797,77 @@ static void weapon(void)
     }
 }
 
+/* ------------------------------------------------------------------ waves */
+
+/* On floors that hurt: small waves, each an arc up and one down (an orbit each), at fixed places of the map, up and
+   down in turn. Far away every other one of every other row */
+#define WAVES    40             /* the most in a frame */
+#define WAVE_GAP 48.0f          /* map units from one to the next */
+#define WAVE_R   7.0f           /* half an arc's width */
+#define WAVE_H   3.0f
+#define WAVE_FAR 640
+#define WAVE_MID 448
+
+static boolean pool_at(float u, float v)
+{
+    const int c = (int)floorf((u + 1.0f) * (COLS / 2)), h = (int)(v * 16384.0f);
+
+    if (c < 0 || c >= COLS) return false;
+    for (int k = 0; k < POOLS; k++) if (h > pools[c][k].lo && h < pools[c][k].hi) return true;
+    return false;
+}
+
+/* Their arcs, before the sprites, behind the walls' strokes: u1, v1 the middle, u2, v2 the half axes, v2 < 0: downwards */
+static void waves(void)
+{
+    static const int16_t rings[] = { 0, 128, 256, WAVE_MID, WAVE_FAR };     /* the nearest first */
+    const int i0 = (int)floorf(vx / WAVE_GAP), j0 = (int)floorf(vy / WAVE_GAP);
+    int left = WAVES;
+
+    if (!any_pool) return;
+    for (int ring = 0; ring < 4; ring++) {
+        const int n = (int)((float)rings[ring + 1] * 1.42f / WAVE_GAP) + 1;
+
+        for (int j = j0 - n; j <= j0 + n; j++) for (int i = i0 - n; i <= i0 + n; i++) {
+            if (rings[ring] >= WAVE_MID && ((i | j) & 1)) continue;
+            /* a row is half a gap off the next, and none lies quite in line */
+            const float x = ((float)i + 0.5f * (float)(j & 1) + 0.06f * (float)((i * 5 + j * 3) & 3)) * WAVE_GAP;
+            const float y = ((float)j + 0.10f * (float)((i * 3 + j) & 3)) * WAVE_GAP, dx = x - vx, dy = y - vy, z = dx * vc + dy * vs;
+
+            if (z < NEAR || z < (float)rings[ring] || z >= (float)rings[ring + 1]) continue;
+            const float w = 1.0f / z, u = (dx * vs - dy * vc) * w, r = WAVE_R * w, h = TALL * WAVE_H * w;
+            if (fabsf(u) > 1.0f + 2.0f * r) continue;
+            const sector_t *s = R_PointInSubsector((fixed_t)(x * 65536.0f), (fixed_t)(y * 65536.0f))->sector;
+            const float v = TALL * (f(s->floorheight) - vz) * w;
+            if (!hurts(s) || !pool_at(u, v)) continue;
+            const boolean turn = ((leveltime >> 4) + i + j) & 1;
+
+            for (int side = 0; side < 2; side++) {
+                const float up = (side == 0) != turn ? h : -h, at = side ? u + r : u - r;
+
+                if (pool_at(side ? u + 2.0f * r : u - 2.0f * r, v) && pool_at(at, v + up)) add(at, v, w, r, up, w);
+            }
+            if (!--left) return;
+        }
+    }
+}
+
+/* One of them, unless a sprite hides its middle or an end */
+static void wave(const stroke_t *s)
+{
+    for (int k = -1; k <= 1; k++) {
+        const int c = (int)floorf((s->u1 + (float)k * s->u2 + 1.0f) * (COLS / 2)), h = (int)((s->v1 + (k ? 0.0f : s->v2)) * 16384.0f);
+
+        for (int i = 0; i < n_things; i++) {
+            const thing_t *t = &things[i];
+
+            if (c >= t->c1 && c <= t->c2 && t->w > s->w1 && h < covers[t->at + c - t->c1].hi && h > covers[t->at + c - t->c1].lo) return;
+        }
+    }
+    doomlines_light = light(1.0f / s->w1);
+    doomlines_put(DOOMLINES_ELLIPSE, s->v2 > 0.0f ? 0x0f : 0xf0, DOOMLINES_WALLS, RADIUS * s->u1, RADIUS * s->v1, RADIUS * s->u2, RADIUS * fabsf(s->v2));
+}
+
 /* ------------------------------------------------------------- the picture */
 
 static doomlines_shape_t *out;
@@ -874,13 +977,17 @@ int doomlines_shapes(doomlines_shape_t *o, int max)
     for (int c = 0; c < COLS; c++) {
         edges(col_u(c), &wtop[c], &wbot[c]);
     }
+    memset(pools, 0, sizeof pools);
+    any_pool = false;
     doomlines_links(&first, &link);
     for (const drawseg_t *d = drawsegs; d < ds_p; d++) wall(d);
     join();
+    const int n_edges = n_strokes;
+    waves();
     weapon();
     sprites_seen();
     status();
-    for (int i = 0; i < n_strokes; i++) {       /* the walls: last, as they are the first to go if it gets too much */
+    for (int i = 0; i < n_edges; i++) {         /* the walls: last, as they are the first to go if it gets too much */
         const stroke_t *s = &strokes[i];
 
         if (s->w1 < 0.0f) continue;
@@ -888,6 +995,7 @@ int doomlines_shapes(doomlines_shape_t *o, int max)
         doomlines_light = light(z);
         draw(s->u1, s->v1, s->w1, s->u2, s->v2, s->w2, z > FAR ? DOOMLINES_DIM : DOOMLINES_WALLS, false);
     }
+    for (int i = n_edges; i < n_strokes; i++) wave(&strokes[i]);
     doomlines_light = 16;
     const int now[5] = { n_strokes, n_walls, n_posts, n_covers, n_things };
     for (int i = 0; i < 5; i++) if (now[i] > doomlines_most[i]) doomlines_most[i] = now[i];
