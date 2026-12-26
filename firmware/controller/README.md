@@ -627,7 +627,6 @@ The flash has room for one SNES game beside the clock ([../boot](../boot/README.
 - **Two at a time:** the next pieces come into a ring of 128 KB in the [shared RAM](#the-modes-shared-ram) while a block of 64 KB is erased and written. The server may send only as much as fits.
 - **The picture goes on.** Nothing can read the flash while it is written, and core 0 stands still with its interrupts off. Core 1's refills of the beam and all they read lie in the RAM, and its main loop waits there (`beam_hold`). No refill came late.
 - **It moves, too:** core 0 can't draw meanwhile, so core 1 changes the coin and the bar in the list itself, each time it begins it (`beam_animate`, [loading.c](src/scenes/loading.c)). How far it is comes only with each block, about four times a second; between two the bar glides on to the next mark in the time a block took so far. So it is guessed by up to a block and never ahead of it.
-- **The sound:** a note per block, rising chords; the SID holds a note by itself.
 - **A power cut leaves no half game:** its first 4 KB are written last, after the checksum of all that is in the flash is right, the page it starts by at the very end. Until then the clock starts.
 - **If it fails** (the server gone), the boot loader takes over and tries for up to 90 s. It also does it while VICE plays, and always for Doom, which needs the clock's room.
 

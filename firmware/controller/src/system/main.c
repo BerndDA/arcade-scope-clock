@@ -543,13 +543,12 @@ static void list_end(struct scope_dl *dl)
 	);
 }
 
-/* ---- A SNES game from the server (install.c): how far it is, seen and heard. Core 1 moves the picture (loading.c) and the
- * SID holds its note by itself while the flash is written; between two blocks the next mark and the next note */
+/* ---- A SNES game from the server (install.c): how far it is. Core 1 moves the picture (loading.c) while the
+ * flash is written; between two blocks it gets the next mark. No sound */
 static const char *load_name;
 static uint32_t load_from;
 static void load_step(uint32_t done, uint32_t of)
 {
-	static const uint8_t major[7] = {0, 2, 4, 5, 7, 9, 11}, chord[4] = {0, 2, 4, 7};
 	const int k = (int)(done / INSTALL_BLOCK);
 	const uint32_t now = time_us_32(), next = done + INSTALL_BLOCK < of ? done + INSTALL_BLOCK : of;
 
@@ -559,13 +558,6 @@ static void load_step(uint32_t done, uint32_t of)
 	loading_draw(dl, load_name);
 	list_end(dl);
 	if (!done) beam_animate(loading_tick);
-
-	if (done == of) for (int v = 0; v < 3; v++) sound_note(v, 72 + major[2 * v]);   /* there */
-	else {   /* broken chords, up a step every four blocks */
-		const int at = k / 4 + chord[k % 4];
-		sound_note(0, 48 + 12 * (at / 7) + major[at % 7]);
-	}
-	sleep_ms(3);   /* its writes go out by an interrupt */
 }
 static void load_game(unsigned game)
 {
@@ -585,7 +577,7 @@ static void load_game(unsigned game)
 	struct beam_stats was, is;
 	loading_begin();
 	beam_get_stats(&was, 1);
-	if (!install_game(url, size, crc, ram, load_step)) for (int v = 0; v < 3; v++) sound_note(v, 0);
+	install_game(url, size, crc, ram, load_step);
 	beam_animate(NULL);
 	beam_get_stats(&is, 0);
 	printf("load: the picture went on, %lu times, refills %lu, late %lu, the longest %lu us\n", (unsigned long)(is.frames - was.frames),

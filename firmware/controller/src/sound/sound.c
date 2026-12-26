@@ -4,8 +4,6 @@
  */
 #include "sound.h"
 
-#include <math.h>
-
 #include "game.h"
 #include "pico/stdlib.h"
 #include "settings.h"
@@ -46,22 +44,6 @@ void sound_resume(void)
 	paused = false;
 	sd_clear();
 	write(0x18, 0x0F);
-}
-
-void sound_note(int voice, int note)
-{
-	const uint8_t r = (uint8_t)(7 * voice);
-
-	write(r + 4, 0x10);     /* a triangle; the last note's end */
-	if (!note) return;
-	const uint32_t f = (uint32_t)(440.0f * powf(2.0f, (float)(note - 69) / 12.0f) * (16777216.0f / (float)PAL_HZ));
-	write(r + 0, (uint8_t)f);
-	write(r + 1, (uint8_t)(f >> 8));
-	write(r + 5, 0x18);
-	write(r + 6, 0xA9);
-	write(0x17, 0x00);
-	write(0x18, 0x0F);
-	write(r + 4, 0x11);
 }
 
 void sound_stop(void)
