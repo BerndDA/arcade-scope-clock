@@ -2,13 +2,13 @@
 
 This was done using Claude AI in almost every aspect of the project: circuit design and board layout, the generator scripts, firmware, the case, the display simulator with its games and SID player, and this documentation. The ideas and decisions are mine, and so is the soldering iron: I build and test the hardware.
 
-Status: the clock runs on an oscilloscope in XY mode, with its firmware on the Pico 2 W ([firmware/controller/](firmware/controller/README.md)). The tube board is routed but not built yet. The simulator shows the clock without any hardware. Open work is in the [issues](https://github.com/BerndDA/arcade-scope-clock/issues) and on the [project board](https://github.com/users/BerndDA/projects/1).
+Status: the clock runs on an oscilloscope in XY mode, with its firmware on the Pico 2 W ([firmware/controller/](firmware/controller/README.md)). The tube board for the DG7-74A is ordered, not tested yet. The simulator shows the clock without any hardware. Open work is in the [issues](https://github.com/BerndDA/arcade-scope-clock/issues) and on the [project board](https://github.com/users/BerndDA/projects/1).
 
-A clock drawn by an analog circle generator: every digit, arc and line is one orbit of a clean sine/cosine pair, scaled and shifted by DACs. Between the hours it plays vector arcade games with a Bluetooth gamepad. The signal path is three stages joined by one fixed interface (X, Y, BLANK, SYNC): the controller, the circle generator and the display. The display is an analog oscilloscope in XY mode, or a bare DG7-32 CRT on its own high-voltage tube board. With the power board and the optional SID sound board, that makes five PCBs.
+A clock drawn by an analog circle generator: every digit, arc and line is one orbit of a clean sine/cosine pair, scaled and shifted by DACs. Between the hours it plays vector arcade games with a Bluetooth gamepad. The signal path is three stages joined by one fixed interface (X, Y, BLANK, SYNC): the controller, the circle generator and the display. The display is an analog oscilloscope in XY mode, or a bare CRT, such as the DG7-32 or the DG7-74A, on its own high-voltage tube board. With the power board and the optional SID sound board, that makes five PCBs.
 
 The design, interface levels, parts and build order are in [scope-clock-design.md](scope-clock-design.md).
 
-![The five boards, wired up to an oscilloscope in XY mode, the DG7-32 tube and the SID board's speaker](hardware/arcade-scope-clock.png)
+![The five boards, wired up to an oscilloscope in XY mode, the DG7-74A tube and the SID board's speaker](hardware/arcade-scope-clock.png)
 
 **[Open the 3D model in your browser](https://berndda.github.io/arcade-scope-clock/)** (GitHub Pages; labels on the main parts, click one for an explanation).
 
@@ -28,6 +28,7 @@ The 3D model [hardware/arcade-scope-clock.glb](hardware/arcade-scope-clock.glb) 
 | [hardware/circle-generator/](hardware/circle-generator/) | Circle generator: bandpass filters, shape mux, multiplying/position DACs, output stage, spot killer |
 | [hardware/power/](hardware/power/) | Power board: USB-C 5 V in, ±14.5 V for the circle generator |
 | [hardware/tube-board/](hardware/tube-board/) | DG7-32 CRT driver (up to ~750 V): own USB-C 15 V PD input, HT boost and negative pumps, isolated heater and blanking, deflection amplifiers. Routed, not built |
+| [hardware/tube-board-74a/](hardware/tube-board-74a/) | The same for the DG7-74A, with its a2 supply (about +630 V) and the brightness over I2C; the one in the 3D model. Ordered, not tested yet |
 | [hardware/sid/](hardware/sid/) | Optional sound board: C64 SID (6581 or 8580) on the controller's J4 expansion header, speaker amplifier and line out |
 | [hardware/lib/](hardware/lib/) | Shared KiCad symbols and footprints that KiCad's own libraries don't have |
 | [hardware/tools/](hardware/tools/) | Board-independent generator scripts (S-expression I/O, autorouting, fab export, renders) |

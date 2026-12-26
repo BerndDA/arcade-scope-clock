@@ -31,7 +31,7 @@ The board name is the folder name. `design.py` starts with `from parts import *`
 | Pinout | `$KPY hardware/tools/render_pinout.py hardware/<board> J1 [J2 ...]` | `<board>-<ref>.svg/.png`: a connector seen from the top, each pin with its net from the `.kicad_pcb`, on a Pico board with its GPIO (needs `rsvg-convert`) |
 | Measuring points | `$KPY hardware/tools/render_probes.py hardware/<board> out.png "Title" "D2.1=VPOS: 14.5 V" ...` | Numbered marks on pads of the board's top view (its own plot, so they sit on the pads as built), with a legend; zooms in on the marks on a large board. For bring-up and fault finding (needs `kicad-cli`, `rsvg-convert`) |
 | Pictures | `hardware/tools/render_png.sh hardware/<board>` | Schematic PNG and 3D top/bottom renders (needs `pdftoppm`) |
-| System model | `hardware/tools/render_system.sh` | All five boards with cables, the SID board's speaker, the DG7-32 and an oscilloscope as `arcade-scope-clock.glb` (Draco-compressed, about 5 MB; `pcb-viewer.html` has the decoder built in); `png <file>` renders a preview still. Needs Blender |
+| System model | `hardware/tools/render_system.sh` | The clock's five boards (the tube board is the DG7-74A's) with cables, the SID board's speaker, the DG7-74A and an oscilloscope as `arcade-scope-clock.glb` (Draco-compressed, about 9 MB; `pcb-viewer.html` has the decoder built in); `png <file>` renders a preview still. Needs Blender |
 
 [tools/board.py](tools/board.py) holds the shared conventions: KiCad paths, the board folder, and stable UUIDs per board (so regenerating doesn't churn the files).
 

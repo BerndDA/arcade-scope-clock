@@ -1,5 +1,5 @@
 """The Arcade Scope Clock as one 3D scene (Blender): the five boards, the cables between
-them, the SID board's speaker, an oscilloscope in XY mode showing a game, and the DG7-32 tube on its tube board.
+them, the SID board's speaker, an oscilloscope in XY mode showing a game, and the DG7-74A tube on its tube board.
 
     hardware/tools/render_system.sh            (exports the inputs, then runs this in Blender)
 
@@ -30,7 +30,7 @@ CONN = json.load(open(os.path.join(WORK, "conn.json")))
 
 # board placement: lower-left corner in scene mm
 PLACE = {"circle-generator": (0.0, 0.0), "controller": (-97.0, 3.0), "power": (-97.0, 80.0),
-         "tube-board": (10.0, -110.0), "sid": (-190.0, 3.0)}
+         "tube-board-74a": (10.0, -110.0), "sid": (-190.0, 3.0)}
 ROT = {"sid": 180}                     # boards turned about their centre (degrees)
 SCOPE_X0, SCOPE_X1, SCOPE_Y0, SCOPE_DEPTH, SCOPE_H = 10.0, 350.0, 165.0, 200.0, 190.0
 FEET = 10.0
@@ -146,6 +146,39 @@ def tube(name, pts, r, material, parent):
     bpy.context.view_layer.objects.active = o
     for s in bpy.context.selected_objects:
         s.select_set(False)
+    o.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    o = bpy.context.object
+    o.data.materials.append(material)
+    bpy.ops.object.shade_smooth()
+    o.parent = parent
+    return o
+
+
+def cable(name, pts, r, material, parent):
+    """A round cable through all the points, smoothly, as a mesh."""
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions = "3D"
+    cu.bevel_depth = r
+    cu.bevel_resolution = 2
+    cu.resolution_u = 12
+    cu.use_fill_caps = True
+    sp = cu.splines.new("BEZIER")
+    sp.bezier_points.add(len(pts) - 1)
+    pts = [Vector(p) for p in pts]
+    for i, (b, p) in enumerate(zip(sp.bezier_points, pts)):
+        before, after = pts[max(i - 1, 0)], pts[min(i + 1, len(pts) - 1)]
+        d = (after - before).normalized()
+        b.handle_left_type = b.handle_right_type = "FREE"
+        b.co = p
+        b.handle_left, b.handle_right = p - d * (p - before).length / 3, p + d * (after - p).length / 3
+        for h in (b.handle_left, b.handle_right):
+            h.z = max(h.z, r)                    # never through the table
+    o = bpy.data.objects.new(name, cu)
+    scene.collection.objects.link(o)
+    for q in bpy.context.selected_objects:
+        q.select_set(False)
+    bpy.context.view_layer.objects.active = o
     o.select_set(True)
     bpy.ops.object.convert(target="MESH")
     o = bpy.context.object
@@ -421,7 +454,7 @@ mouth, zc = PLACE["power"][0] - 1.0, 1.6 + 1.63
 box("usb_c_receptacle", mouth, yc - 4.47, 1.6, mouth + 7.35, yc + 4.47, 1.6 + 3.26, M["metal"], boards["power"]["group"], bevel=0.8)
 box("usb_c_plug", mouth - 21, yc - 6.1, zc - 3.2, mouth - 0.6, yc + 6.1, zc + 3.2, M["plug"], usb, bevel=1.2)
 p0 = Vector((mouth - 21, yc, zc))
-tube("usb_c_cable", (p0, p0 + Vector((-45, 0, 0)), Vector((-260, yc + 60, 2)), Vector((-300, yc + 90, 2))), 2.0, M["rubber"], usb)
+tube("usb_c_cable", (p0, p0 + Vector((-45, 0, 0)), Vector((-300, yc + 60, 2)), Vector((-480, yc + 90, 2))), 2.0, M["rubber"], usb)
 
 # ---------------------------------------------------------------- oscilloscope
 scope = group("oscilloscope", root)
@@ -536,8 +569,8 @@ for ref, end in inputs.items():
     b = Vector((end.x, end.y - 32, end.z))
     tube(f"coax_{ref}", (a, a + Vector((55, 0, 0)), b + Vector((0, -70, 0)), b), 2.7, M["rubber"], coax)
 
-# ---------------------------------------------------------------- tube board: 2x5 ribbon, USB-C 15 V, tube wires
-TB = "tube-board"
+# ---------------------------------------------------------------- tube board: 2x5 ribbon, USB-C 15 V, I2C, tube wires
+TB = "tube-board-74a"
 CG, CT, PW = "circle-generator", "controller", "power"
 tlink = group("tube_ribbon", cables)
 ends = []
@@ -559,49 +592,81 @@ mouth, zc = PLACE[TB][0] - 1.0, 1.6 + 1.63
 box("usb_c_receptacle", mouth, yc - 4.47, 1.6, mouth + 7.35, yc + 4.47, 1.6 + 3.26, M["metal"], boards[TB]["group"], bevel=0.8)
 box("usb_c_plug", mouth - 21, yc - 6.1, zc - 3.2, mouth - 0.6, yc + 6.1, zc + 3.2, M["plug"], tusb, bevel=1.2)
 p0 = Vector((mouth - 21, yc, zc))
-tube("usb_c_cable_15v", (p0, p0 + Vector((-45, 0, 0)), Vector((-180, yc - 60, 2)), Vector((-230, yc - 80, 2))), 2.0, M["rubber"], tusb)
+tube("usb_c_cable_15v", (p0, p0 + Vector((-45, 0, 0)), Vector((-180, yc - 90, 2)), Vector((-420, yc - 270, 2))), 2.0, M["rubber"], tusb)
 
-# the DG7-32 lying beside the board, face to the front, in two saddles (datasheet sizes)
-crt = group("dg7_32", root)
-TX, TZ, SOCK_Y = 215.0, 45.0, -22.0
+# PS1 has no 3D model: a stand-in for the EVISUN module (SIP, 19.7 x 7 mm as its footprint, about 12 mm high), from pin 1
+_px, _py = CONN[TB]["parts"]["PS1"]
+lbox("isolated_supply", TB, _px - 2.21, _py - 0.9, _px + 17.44, _py + 6.1, 1.6, 13.6, M["plug"], boards[TB]["group"], bevel=0.4)
+
+# I2C for the brightness: controller J3 to the tube board's J7, pin 1 to pin 1 (GND, 3.3 V, SDA, SCL).
+# Along the table: down the gap between controller and generator, under their ribbon, over the 15 V
+# USB-C cable and round the tube board's left front corner.
+i2c = group("i2c_cable", cables)
+for board, ref in ((CT, "J3"), (TB, "J7")):
+    ps = pads(board, ref)
+    c, top = sum(ps, Vector()) / len(ps), top_of(board, ref)
+    box(f"dupont_{board}", c.x - 5.1, c.y - 1.3, top - 6.0, c.x + 5.1, c.y + 1.3, top + 8.0, M["plug"], i2c, bevel=0.2)
+i2c_mid = Vector((-7.5, -4.0, 2.0))
+for k, col in enumerate(("black", "red", "blue", "yellow")):
+    p, q = pad(CT, "J3", str(k + 1)), pad(TB, "J7", str(k + 1))
+    zp, zq = top_of(CT, "J3") + 8.0, top_of(TB, "J7") + 8.0
+    d = (1.5 - k) * 1.4                     # pin 1's wire is on the left all the way
+    cable(f"i2c_wire_{k + 1}", [(p.x, p.y, zp), (p.x + 4, p.y + 3, zp + 12), (-17 + d, 62 + d, 19), (-7.5 + d, 46, 4), (-7.5 + d, 26, 1.5),
+                                (i2c_mid.x + d, i2c_mid.y, 1.5), (-20 + d, -24, 6), (-26 + d, -37, 9), (-22 + d, -54, 5), (-6 + d, -90, 1.5), (14, -118 + d, 1.5),
+                                (45, -124 + d, 1.5), (74, -123 + d, 2.5), (q.x - 3, q.y - 10, zq + 7), (q.x, q.y, zq)], 0.65, M[col], i2c)
+
+# the DG7-74A lying beside the board, face to the front, in two saddles (the case's sizes: datasheet maxima)
+crt = group("dg7_74a", root)
+TX, TZ, SOCK_Y = 250.0, 48.0, -10.0
 y_base1 = SOCK_Y - 14                     # socket 14 mm
 y_neck1 = y_base1 - 18                    # Duodecal base 18 mm
-y_fun1 = y_neck1 - 76                     # neck 76 mm, 38 mm across
-y_cyl1 = y_fun1 - 55                      # funnel 55 mm
-y_face = y_cyl1 - 10                      # rim 10 mm, face 71 mm across
-cyl("socket", (TX, SOCK_Y, TZ), (TX, y_base1, TZ), 22.0, M["bakelite"], crt)
-cyl("tube_base", (TX, y_base1, TZ), (TX, y_neck1, TZ), 19.0, M["bakelite"], crt)
-cyl("neck", (TX, y_neck1, TZ), (TX, y_fun1, TZ), 19.0, M["glass"], crt)
-cone("funnel", (TX, y_fun1, TZ), (TX, y_cyl1, TZ), 19.0, 35.5, M["glass"], crt)
-cyl("rim", (TX, y_cyl1, TZ), (TX, y_face, TZ), 35.5, M["glass"], crt, verts=64)
-cyl("face", (TX, y_face + 0.4, TZ), (TX, y_face - 0.3, TZ), 33.5, M["phosphor"], crt, verts=64)
-for rr, zoff in ((20.0, 0.0), (5.0, 9.0)):              # a lit ring and a small one: the clock's orbits
+y_fun1 = y_neck1 - 162                    # neck 162 mm, 40 mm across
+y_cyl1 = y_fun1 - 80                      # funnel 80 mm
+y_face = y_cyl1 - 45                      # rim 45 mm, face 78 mm across
+cyl("socket", (TX, SOCK_Y, TZ), (TX, y_base1, TZ), 23.0, M["bakelite"], crt)
+cyl("tube_base", (TX, y_base1, TZ), (TX, y_neck1, TZ), 20.0, M["bakelite"], crt)
+cyl("neck", (TX, y_neck1, TZ), (TX, y_fun1, TZ), 20.0, M["glass"], crt)
+cone("funnel", (TX, y_fun1, TZ), (TX, y_cyl1, TZ), 20.0, 39.0, M["glass"], crt)
+cyl("rim", (TX, y_cyl1, TZ), (TX, y_face, TZ), 39.0, M["glass"], crt, verts=64)
+cyl("face", (TX, y_face + 0.4, TZ), (TX, y_face - 0.3, TZ), 34.0, M["phosphor"], crt, verts=64)
+for rr, zoff in ((22.0, 0.0), (5.5, 10.0)):              # a lit ring and a small one: the clock's orbits
     bpy.ops.mesh.primitive_torus_add(major_radius=rr, minor_radius=0.35, major_segments=96, minor_segments=8,
                                      location=(TX, y_face - 0.5, TZ + zoff), rotation=(math.pi / 2, 0, 0))
     o = bpy.context.object
     o.name = "trace_ring"
     o.data.materials.append(M["trace"])
     o.parent = crt
-box("saddle_front", TX - 30, y_cyl1 + 8, 0, TX + 30, y_cyl1 + 16, TZ - 30.0, M["saddle"], crt, bevel=1.0)
-box("saddle_back", TX - 16, y_fun1 + 20, 0, TX + 16, y_fun1 + 28, TZ - 19.0, M["saddle"], crt, bevel=1.0)
+box("saddle_front", TX - 30, y_cyl1 + 8, 0, TX + 30, y_cyl1 + 16, TZ - 34.0, M["saddle"], crt, bevel=1.0)
+box("saddle_back", TX - 16, y_fun1 + 120, 0, TX + 16, y_fun1 + 128, TZ - 19.0, M["saddle"], crt, bevel=1.0)
 
 twires = group("tube_wires", cables)
-TUBE_WIRES = {"J3": ["red", "black", "black", "blue", "orange"],      # h, h/k, k, g1, g3
-              "J4": ["yellow", "yellow", "red", "white", "white"]}    # D1, D1', a, D2, D2'
-k = 0
-for ref, colors in TUBE_WIRES.items():
+# (wire colour, socket pin): the DG7-74A's Duodecal pins, as in hardware/tube-board-74a/README.md
+TUBE_WIRES = {"J3": [("blue", 2), ("black", 3), ("red", 1), ("black", 12), ("orange", 4)],     # g1, k, h, h/k, g3
+              "J4": [("yellow", 9), ("yellow", 10), ("red", 8), ("white", 7), ("white", 6)]}  # D3, D4, a1, D1, D2
+for ref, wires in TUBE_WIRES.items():
     ps = pads(TB, ref)
     top = top_of(TB, ref)
     row = (ps[-1] - ps[0]).normalized()
     c = sum(ps, Vector()) / len(ps)
-    o = box(f"xh_plug_{ref}", -7.0, -2.9, top - 2.5, 7.0, 2.9, top + 3.5, M["jst"], twires, bevel=0.3)
+    hl, hw = (ps[-1] - ps[0]).length / 2 + 2.0, 4.0 if ref == "J3" else 2.9      # J3 is a JST VH, J4 an XH
+    o = box(f"jst_plug_{ref}", -hl, -hw, top - 2.5, hl, hw, top + 3.5, M["jst"], twires, bevel=0.3)
     o.matrix_world = Matrix.Translation((c.x, c.y, 0)) @ row.to_track_quat("X", "Z").to_matrix().to_4x4()
-    for p, col in zip(ps, colors):
+    for p, (col, pin) in zip(ps, wires):
         a = Vector((p.x, p.y, top + 3.5))
-        ang = math.radians(k * 36)                      # around the socket's back
+        ang = math.radians(pin * 30)                    # around the socket's back
         b = Vector((TX + 12 * math.cos(ang), SOCK_Y, TZ + 12 * math.sin(ang)))
-        tube(f"tube_wire_{ref}_{k}", (a, a + Vector((0, 0, 45)), b + Vector((0, 45, 0)), b), 0.7, M[col], twires)
-        k += 1
+        tube(f"tube_wire_{ref}_{pin}", (a, a + Vector((0, 0, 45)), b + Vector((0, 45, 0)), b), 0.7, M[col], twires)
+
+# a2: from the solder pad J6 to the bulb's side contact, 41 mm behind the face, under a silicone boot. It is on
+# the right seen from the front (D3 at the top, as in the case): the lead runs under the funnel
+a2wire = group("a2_wire", cables)
+boot = Vector((TX + 39.0, y_face + 41, TZ))
+cyl("a2_boot", boot - Vector((1, 0, 0)), boot + Vector((5, 0, 0)), 7.0, M["red"], a2wire)
+cone("a2_boot_tip", boot + Vector((5, 0, 0)), boot + Vector((9, 0, 0)), 7.0, 2.5, M["red"], a2wire)
+j6 = pad(TB, "J6", "1")
+A2_MID = Vector((192.0, -165.0, 1.6))
+cable("a2_lead", [(j6.x, j6.y, 1.6), (j6.x + 2, j6.y - 2, 24), (132, -108, 34), (172, -146, 14), A2_MID, (TX, -218, 1.6), (TX + 38, -252, 8),
+                  (TX + 54, boot.y + 8, TZ - 14), boot + Vector((8, 0, 0))], 1.4, M["red"], a2wire)
 
 # ---------------------------------------------------------------- SID board: ribbon, 5 V wires, stand-ins, speaker
 SD = "sid"
@@ -753,7 +818,11 @@ Pinout: 1 +3V3, 2 GND, 3 GP0, 4 GP1, 5 GP9, 6 GP13, 7 GP20, 8 GP21, 9 GP22, 10 G
 
 The SID board uses GP20-22 and GP26-28 and passes GP0, GP1, GP9 and GP13 out again on its J5, for buttons. No pull-ups or debouncing on the board: the firmware enables the Pico's internal pull-ups and debounces. GP26-28 also read analog voltages (a pot, an LDR for night dimming); GP0/GP1 double as a debug UART.
 
-For many more inputs, an I/O expander (for example an MCP23017) fits on the I2C header J3 without using any more Pico pins.""")
+For many more inputs, an I/O expander (for example an MCP23017) fits on the I2C header J3, beside the tube board's brightness, without using any more Pico pins.""")
+part_note(CT, ["J3"], "I2C header", "To the tube board: the clock sets the tube's brightness over it.", 18, """
+1 GND, 2 +3V3, 3 SDA (GP14), 4 SCL (GP15), with 4.7k pull-ups on the board; pin 1 to pin 1 of the tube board's J7.
+
+I2C is a bus: a light sensor or an I/O expander can share the two wires, at another address than the tube board's 0x60.""")
 part_note(CT, ["J2"], "Encoder", "Rotary encoder with push switch, on a cable to the front panel.", 18, """
 4-wire cable: A, B, push switch and common. 10k pull-ups and 10 nF to ground give about 100 µs of debouncing; the firmware decodes the quadrature.""")
 
@@ -822,33 +891,47 @@ Each rail gets 10 µH, a 22 µF ceramic and a 47 µF electrolytic, whose resista
 
 # ---- tube board
 part_note(TB, ["J1", "U1"], "USB-C 15 V in", "Its own USB-C: the CH224D asks a PD charger for 15 V.", 22, """
-A second USB-C cable, separate from the 5 V one: a charger with two ports (one 15 V PD-capable) runs the whole clock. The CH224D negotiates 15 V (Rset 56k); a 1.1 A polyfuse and an SMF16A TVS protect the input, an L78L12 makes +12 V for the deflection op-amps.
+A second USB-C cable, separate from the 5 V one: a charger with two ports (one 15 V PD-capable) runs the whole clock. The CH224D negotiates 15 V (Rset 56k); a 1.1 A polyfuse and an SMF15A TVS protect the input, an L78L12 makes +12 V for the deflection op-amps.
 
 Without PD (a plain 5 V port) the CH224D gets no 15 V and the high voltage stays off.""")
-part_note(TB, ["U3", "Q2", "L1"], "HT boost +251 V", "MC34063 with a 600 V MOSFET: +251 V for the deflection amplifiers.", 26, """
-The Oscilloscope Clock II low-cost approach: no mains, no custom transformer. An MC34063 drives an FQD2N60C through a 220 µH inductor at about 70 kHz in discontinuous mode; 2 x 1M / 10k feedback gives 251 V. Half of it (2 x 100k) is the final anode, +125 V.
+part_note(TB, ["U3", "Q2", "L1"], "HT boost +252 V", "UCC28C53 with a 600 V MOSFET: +252 V for the deflection amplifiers.", 26, """
+No mains, no custom transformer. A UCC28C53 current-mode controller switches an STD7N60M2 at about 96 kHz through a 120 µH, 400 V coil; 2 x 1M / 20k feedback gives 252 V. Half of it (2 x 100k) is the anode a1, about +126 V.
 
-The MOSFET's drain swings 0 to 255 V: that square wave also drives the negative charge pumps.""")
-part_note(TB, ["C13", "C18"], "Negative pumps", "Three charge-pump stages: -255, -505 and -760 V.", 30, """
-Each stage is 100 nF / 1 kV and two RS1M diodes; the holding capacitors are stacked, so none sees more than about 255 V. The cathode (K) comes from the second stage through 4.7k: about -490 V, so 615 V from cathode to final anode. A 120 V zener from K, fed from the third stage, makes the grid rail 120 V below the cathode.
+The MOSFET's drain swings between 0 and about 252 V: that square wave also drives the charge pumps, the negative and the positive ones.""")
+part_note(TB, ["D4", "D9"], "Negative pumps", "Three charge-pump stages, down to about -750 V.", 30, """
+Each stage is a 100 nF / 1 kV capacitor and two US1M diodes (fast ones: slow diodes would eat the boost's power); the holding capacitors are stacked, so each sees one stage's voltage. The cathode (K) comes from the second stage through 4.7k: about -490 V. A 120 V zener from K, fed from the third stage, makes the grid rail, about -610 V.
 
-There is no GND copper in this area, and up to 760 V: power off and discharge before touching.""")
+There is no GND copper in this area, and up to 750 V: power off and discharge before touching.""")
+part_note(TB, ["D11", "D14"], "Positive pumps", "Two more stages on the 252 V: about +750 V, for the anode a2.", 34, """
+Two 62 V zeners in series, 4 x 100k and 100 nF bring it down to about +630 V on J6. The zeners hold a2 at about 1.8 times a1 (both counted from the cathode); the tube allows 2. With one of them shorted it is still 1.9.
+
+Between the positive and the negative rails are up to about 1500 V, so the two pump blocks sit well apart, with a strip without copper between them.""")
+part_note(TB, ["J6"], "a2 output", "About +630 V, a soldered wire to the contact on the side of the bulb.", 18, """
+Post-deflection acceleration: the plates bend a slow beam, which is easy to steer, and a2 then speeds it up on its way to the screen, for a brighter picture. No plug: the HV wire is soldered into the pad.""")
 part_note(TB, ["PS1"], "Isolated supply", "EVISUN B1509S-3WR2: 15 V in, 9 V out at cathode potential (1500 V isolation).", 26, """
-The heater and the blanking driver sit at the cathode, about -490 V. This 3 W isolated module makes 9 V there; a TPS54202H buck turns it into the 6.1 V / 0.3 A heater supply and an HT7550 into +5 V.
+The heater and the grid driver sit at the cathode, about -490 V. This 3 W isolated module makes 9 V there; a TPS54202H buck turns it into the 6.1 V / 0.3 A heater supply and an HT7550 into +5 V.
 
 The board slot under the module separates the ground side from the cathode side. The module is hand-fitted (SIP, LCSC C22388247).""")
-part_note(TB, ["U6"], "Blanking", "6N137 opto: BLANK crosses into the cathode side and switches the grid.", 22, """
-BLANK high (beam on) lights the 6N137's LED; on the cathode side its output turns on an MMBTA92 that pulls the grid driver up to the brightness setting (trimmer RV1: -6 to -60 V from the cathode). Beam off is -120 V, below the tube's cut-off. An MMBTA42 / MMBTA92 emitter follower drives the grid, for edges of about 0.5 µs.
+part_note(TB, ["U9", "U10"], "Brightness over I2C", "The clock sets the tube's brightness: an isolator and a DAC at the cathode.", 24, """
+The controller's I2C comes in on J7. The ISO1640 (U9) carries it across the slot to the cathode side, about -490 V, where an MCP4725 DAC (U10, address 0x60) sets the level the grid rises to while the beam is on.
+
+The trimmer RV1 is the maximum: no value over I2C can make the beam brighter than that. The DAC keeps the setting in its own EEPROM, so it also holds with the power off, in every program on the Pico, and without the cable.""")
+part_note(TB, ["U6", "Q4"], "Blanking", "6N137 opto: BLANK crosses into the cathode side and switches the grid.", 22, """
+BLANK high (beam on) lights the 6N137's LED. On the cathode side a push-pull driver lifts the grid to the brightness level, -36 V (dimmest) to -5 V (brightest) from the cathode, and pulls it down to -120 V for beam off, far below the tube's cut-off. Its edges take about 0.1 to 0.2 µs at every brightness.
 
 Cable unplugged or controller off: LED off, beam off. RV2 sets the focus.""")
-part_note(TB, ["U7", "U8"], "Deflection amplifiers", "Long-tailed pairs of 300 V PZTA42: ±2.5 V in, up to ±125 V on the plates.", 26, """
-One pair per axis, each emitter on a 2.5 mA current sink (MMBT3904), the gain set by the resistor between the emitters: X 50 (2k), Y 33 (3k), because the tube's X plates are less sensitive. 50k collector loads from +251 V keep the plates centred at the final anode's 125 V.
+part_note(TB, ["U7", "U8"], "Deflection amplifiers", "Long-tailed pairs of 300 V PZTA42: ±2.5 V in, plates moving around +126 V.", 26, """
+One pair per axis, each emitter on a 2.5 mA current sink (MMBT3904), the gain set by the resistor between the emitters: X 25.6 (3.9k), Y 14.7 (6.8k), because the tube's X plates are less sensitive. 50k collector loads from +252 V keep the plates centred at the anode a1's voltage.
 
-An OPA1678 per axis feeds the bases. With ~15 pF of plates and wiring the bandwidth is about 200 kHz, the same on both axes.""")
-note(crt, "DG7-32 tube", "7 cm electrostatic CRT with green phosphor, driven by the tube board.", (TX, (y_face + y_cyl1) / 2, TZ + 36), 24, """
-Philips/Valvo DG7-32: 7 cm face, about 16 cm long, Duodecal base, heater 6.3 V / 0.3 A. Deflection sensitivity about 0.26 mm/V (X) and 0.39 mm/V (Y) at 500 V, which is why the amplifiers have different gains.
+An OPA1678 per axis feeds the bases. Emitter followers (MMBTA42) drive the plates, so a jump to the next shape settles in 1 to 2 µs.""")
+note(crt, "DG7-74A tube", "7 cm electrostatic CRT with post-deflection acceleration, driven by the tube board.", (TX, (y_face + y_cyl1) / 2, TZ + 39), 24, """
+Telefunken DG7-74A: 78 mm bulb, 68 mm of usable screen, about 31 cm long, Duodecal base, heater 6.3 V / 0.3 A. Cathode at about -490 V, a1 at +126 V and a2, the contact on the side of the bulb, at about +630 V: 1120 V in all.
 
-Its socket wires carry up to about 490 V below and 190 V above ground. In the case the tube lies on top, and the wires come down through a grommet to the tube board.""")
+The older board for the smaller DG7-32 (hardware/tube-board) has no a2 and is not built. In the case the tube lies on top, and the wires come down through a grommet to the tube board.""")
+note(i2c, "I2C cable", "Four wires from the controller's J3 to the tube board's J7: the brightness.", tuple(i2c_mid), 12, """
+1 GND, 2 +3V3, 3 SDA, 4 SCL, pin 1 to pin 1. The tube also works without it, at the brightness stored last.""")
+note(a2wire, "a2 wire", "About +630 V, from the tube board's J6 to the side of the bulb.", tuple(A2_MID), 12, """
+Silicone high-voltage wire, soldered at the board, under a silicone boot at the tube. It stays charged for a while after switching off: discharge it before touching.""")
 note(tlink, "Tube link", "2x5 ribbon from the circle generator's J6: X, Y, BLANK and SYNC.", tuple(bezier(tpath, 0.5)), 12, """
 Pinout: 1 X, 3 Y, 5 BLANK, 7 SYNC; 2, 4, 6, 8, 9 GND; 10 free. The same signals as the BNC outputs, so the scope and the tube can run at the same time.""")
 
@@ -876,7 +959,7 @@ Pin 1 +5 V (red), pin 2 GND (black), soldered under the power board's J2, the en
 
 Not from the controller: that current would flow through the circle generator, whose DACs share the +5 V.""")
 note(spk, "Speaker", "8 Ω, 1-2 W, about 40 mm, on the SID board's J4.", tuple(SPK + Vector((0, 0, 19.5))), 18, """
-Its magnet bends the DG7-32's beam, so it sits far from the tube: in the case flat under the top plate's left rear corner, playing up through a hole pattern, about 13 cm from the electron gun. Never put it directly under the tube.
+Its magnet bends the tube's beam, so it sits far from the tube: in the case flat under the top plate's left rear corner, playing up through a hole pattern. Never put it directly under the tube.
 
 If the picture still moves, a bucking magnet glued to the back (like poles facing) or a steel cup over the magnet helps. The two wires are twisted; neither is GND (bridged output).""")
 
@@ -897,16 +980,17 @@ In XY mode CH1 moves the beam horizontally and CH2 vertically. The Z (intensity)
 
 Everything is drawn from orbits: each digit of the clock, each ring, line and spark of a game is one orbit of 32 µs. At 50 frames per second that is about 600 shapes per frame. The scene on the screen here is a game: a ship firing at drifting rings.
 
-The tube board in front drives a bare DG7-32 from the same X, Y and Z signals; scope and tube can run side by side.""")
+The tube board in front drives a bare DG7-74A from the same X, Y and Z signals; scope and tube can run side by side.""")
 
 # ---------------------------------------------------------------- output
 for o, label, hidden in [(boards["controller"]["group"], "Controller", False),
                          (boards["circle-generator"]["group"], "Circle generator", False),
                          (boards["power"]["group"], "Power board", False),
-                         (boards[TB]["group"], "Tube board", False), (crt, "DG7-32 tube", False),
+                         (boards[TB]["group"], "Tube board", False), (crt, "DG7-74A tube", False),
                          (boards[SD]["group"], "SID board", False), (spk, "Speaker", False),
                          (sribbon, "Ribbon cable (2x8)", False), (swires, "SID 5 V wires", False),
                          (tlink, "Ribbon cable (2x5)", False), (twires, "Tube wires", False),
+                         (a2wire, "a2 wire (HV)", False), (i2c, "I2C cable (brightness)", False),
                          (tusb, "USB-C cable 15 V", False),
                          (ribbon, "Ribbon cable (2x10)", False), (power_cable, "Power cable (JST XH)", False),
                          (usb, "USB-C cable", False), (coax, "Coax cables X / Y / Z", False),
@@ -915,7 +999,7 @@ for o, label, hidden in [(boards["controller"]["group"], "Controller", False),
     o["viewer_hidden"] = hidden
 usb["viewer_noframe"] = True
 tusb["viewer_noframe"] = True
-for o in (ribbon, power_cable, usb, coax, tlink, twires, tusb, sribbon, swires):          # flat list for the viewer: cables directly under root
+for o in (ribbon, power_cable, usb, coax, tlink, twires, a2wire, i2c, tusb, sribbon, swires):          # flat list for the viewer: cables directly under root
     mw = o.matrix_world.copy()
     o.parent = root
     o.matrix_world = mw
@@ -937,8 +1021,8 @@ scene.world = world
 world.use_nodes = True
 world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.8, 0.82, 0.86, 1)
 world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
-box("table", -420, -320, -2, 520, 700, 0, mat("table", (0.42, 0.33, 0.24), rough=0.6), root)
-target = Vector((90, 80, 40))
+box("table", -800, -800, -2, 900, 700, 0, mat("table", (0.42, 0.33, 0.24), rough=0.6), root)
+target = Vector((110, 20, 40))
 for name, loc, power in (("key", (300, -500, 700), 3.5e6), ("fill", (-600, -300, 400), 1.5e6)):
     l = bpy.data.lights.new(name, "AREA")
     l.size = 400
@@ -952,7 +1036,7 @@ cam.lens = 32
 cam.clip_end = 10000
 co = bpy.data.objects.new("cam", cam)
 scene.collection.objects.link(co)
-co.location = (-330, -430, 420)
+co.location = (-250, -620, 470)
 co.rotation_euler = (target - co.location).to_track_quat("-Z", "Y").to_euler()
 scene.camera = co
 scene.render.engine = "BLENDER_EEVEE"
