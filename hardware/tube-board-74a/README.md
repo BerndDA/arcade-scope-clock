@@ -4,7 +4,7 @@
 
 [../tube-board-74a-old/](../tube-board-74a-old/) with another HT boost: a UCC28C53 peak-current controller in place of the MC34063. Everything else (deflection, grid driver, brightness, a2, cathode side, connectors, size, holes) is that board's (v0.1) and described in [its README](../tube-board-74a-old/README.md), with the simulations of the deflection and the grid driver.
 
-**Status:** routed, DRC clean and matching the schematic (silkscreen warnings and one 0.1 mm stub on the 15 V), fab files in [fab/](fab/). Not ordered. The boost is simulated, not built.
+**Status:** routed, DRC clean and matching the schematic (silkscreen warnings and one 0.1 mm stub on the 15 V), fab files in [fab/](fab/). Ordered from JLCPCB with the SMD parts placed; the hand-fitted parts and all tests are still to come. The boost is simulated, not measured.
 
 ![The board, top](tube-board-74a-top.png)
 
@@ -49,6 +49,8 @@ JLCPCB: 22 extended parts, as before.
 - **a2 / a1** stays at 1.84 or less in all these runs, and [tools/hv_sim.py](tools/hv_sim.py) gives the same values as on the first board (1.90 with one zener shorted).
 
 Assumed, not measured: how L1 saturates, the diodes' recovery (from the data sheets' maximum), and no layout inductance. L1's current in the first 0.3 ms, as HT charges to 15 V through D3, isn't covered by any limit, as in every boost.
+
+**Checklists to print,** with the measuring points on the board's picture (written by [tools/bringup.py](tools/bringup.py)): [1, as delivered](tube-board-74a-bringup-1.pdf), without L1 and so without high voltage; [2, all parts but no tube](tube-board-74a-bringup-2.pdf), low voltage first, then L1.
 
 **To measure at the first power-on,** before the tube is connected: HT steady at ~252 V with the deflection running; the voltage across R6–R8 (÷ 0.73 Ω is L1's current) a straight ramp, its spike at turn-on gone at U3 pin 3; N3 about −750 V and H750 about +750 V, also with the deflection's load off; Q2 and L1 only warm.
 
