@@ -198,7 +198,7 @@ Build and test one stage at a time, using the scope in normal (time-base) mode a
 3. **First circle:** switch to XY. Fine-tune the trimmers until the tilted ellipse becomes an upright one, then set the firmware's Y/X amplitude calibration until it's round rather than oval.
 4. **Phase check of the whole chain:** select sine on both axes. You should see a thin 45° line; any opening into an ellipse is phase error in the filters, outputs or the scope's own XY channels.
 5. **DACs:** step the sizes and positions and check lines of every angle and small and large circles.
-6. **Blanking:** connect Z, set the polarity, then test arcs and the spot killer (unplug the controller: the screen must go dark).
+6. **Blanking:** connect Z, set the polarity, then test arcs and the spot killer (`@spot` on the controller's console stops only SYNC for 3 s: the screen must go dark, and does on the built board, tested 2026-12-27. Unplugging the controller must darken it too, but the pull-down on BLANK does that alone).
 7. **Firmware:** digit shapes from arcs and lines, analog face, date, settings, drift.
 
 ### References

@@ -10,12 +10,14 @@
 #include <string.h>
 
 #include "app.h"
+#include "beam.h"
 #include "boot.h"
 #include "calib.h"
 #include "digi_play.h"
 #include "files.h"
 #include "fetch.h"
 #include "gameboy_scene.h"
+#include "hardware/gpio.h"
 #include "hardware/watchdog.h"
 #include "mode.h"
 #include "notes.h"
@@ -66,6 +68,7 @@ void console_help(void)
 	       "     @wifi  store a Wi-Fi network (the time comes from NTP, every hour)\n"
 	       "     @sync  connect again now     @tz [POSIX TZ]  show or set the time zone\n"
 	       "     @bright [1-10|code 0-4095]  the tube's brightness, on a tube board that has it over I2C\n"
+	       "     @spot  the spot killer's test: 3 s without SYNC, the picture must go dark\n"
 	       "     @scene [NAME|N]  the scenes, or straight into one (a game at once)\n"
 	       "     @kart, @fzero, @mworld  Super Mario Kart, F-Zero, Super Mario World, programs of their own (back: START held there)\n"
 	       "     @doom  Doom from the server (a minute; back: QUIT GAME there)\n"
@@ -278,9 +281,44 @@ static void bright_command(const char *a)
 	printf("brightness %d of %d (DAC %d%s)\n", brightness_level(), BRIGHTNESS_MAX, brightness_code(), raw ? ", not saved" : "");
 }
 
+/* @spot: SYNC held low at the pin for a while, everything else goes on. The picture is still drawn (nothing burns
+ * in), so only the circle generator's spot killer can darken it. A timer ends it, whatever the main loop does */
+#define SPOT_MS 3000
+#define SYNC_GPIO (PIN_ORBIT_BASE + 2)
+static volatile bool spot_on;
+
+static int64_t spot_end(alarm_id_t id, void *user)
+{
+	(void)id, (void)user;
+	gpio_set_outover(SYNC_GPIO, GPIO_OVERRIDE_NORMAL);
+	spot_on = false;
+	return 0;
+}
+
+/* Does SYNC go high within three orbits? */
+static bool sync_runs(void)
+{
+	const uint64_t end = time_us_64() + 100;
+
+	while (time_us_64() < end) if (gpio_get(SYNC_GPIO)) return true;
+	return false;
+}
+
+static void spot_command(void)
+{
+	if (spot_on) { printf("spot killer: the test is running\n"); return; }
+	if (!sync_runs()) { printf("spot killer: no SYNC on GP%d, no test\n", SYNC_GPIO); return; }
+	spot_on = true;
+	if (add_alarm_in_ms(SPOT_MS, spot_end, NULL, true) <= 0) { spot_on = false; printf("spot killer: no timer free\n"); return; }
+	gpio_set_outover(SYNC_GPIO, GPIO_OVERRIDE_LOW);
+	busy_wait_us(5);
+	printf("spot killer: SYNC %s for %d s: dark now, then the picture again = it works\n", sync_runs() ? "STILL RUNS" : "off", SPOT_MS / 1000);
+}
+
 static void command(const char *s)
 {
 	if (!strncmp(s, "bright", 6) && (!s[6] || s[6] == ' ')) { bright_command(s[6] ? s + 7 : ""); return; }
+	if (!strcmp(s, "spot")) { spot_command(); return; }
 	if (!strcmp(s, "pad files")) { pad_command(); return; }
 	if (!strncmp(s, "server", 6) && (!s[6] || s[6] == ' ')) { server_command(s[6] ? s + 7 : ""); return; }
 	if (!strncmp(s, "snes", 4) && (!s[4] || s[4] == ' ')) { snes_command(s[4] ? s + 5 : ""); return; }
