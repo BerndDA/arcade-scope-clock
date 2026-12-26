@@ -1,4 +1,4 @@
-/* See load.h. Core 0 only, no interrupts of ours: lwIP and the radio run in idle(), and wait while the flash is written */
+/* See load.h. Core 0 only (core 1 has the picture, show.c), no interrupts of ours: lwIP and the radio run in idle(), and wait while the flash is written */
 #include "load.h"
 
 #include <stdio.h>
@@ -15,6 +15,7 @@
 #include "pico/stdlib.h"
 
 #include "settings.h"
+#include "show.h"
 
 #define PORT "8766"
 #define LOOK_MS 45000                /* so long for the Wi-Fi and the list, then back */
@@ -47,6 +48,7 @@ static void idle(void)
 	cyw43_arch_poll();
 	blink();
 }
+static void loads(void) { led = LOADS; show(SHOW_LOADS); }
 static void rest(uint32_t t) { for (const uint32_t from = ms(); ms() - from < t;) { idle(); sleep_us(200); } }
 
 /* ---- The Wi-Fi. The first try after a start often fails (controller/README.md) */
@@ -65,6 +67,8 @@ static void join(void)
 	cyw43_arch_enable_sta_mode();
 	cyw43_arch_wifi_connect_async(settings.ssid, settings.pass[0] ? settings.pass : NULL, settings.pass[0] ? CYW43_AUTH_WPA2_MIXED_PSK : CYW43_AUTH_OPEN);
 }
+
+static void again(void) { led = AGAIN; show(online() ? SHOW_SERVER : SHOW_WIFI); }
 
 /* ---- A file over HTTP into the ring; the server may only go on when there is room */
 static uint8_t __attribute__((aligned(4))) ring[RING];
@@ -251,7 +255,7 @@ static enum boot_failed look(unsigned set)
 	return e ? e : files[0].there && (set != BOOT_DOOM || files[2].there) ? BOOT_OK : BOOT_NO_FILE;
 }
 
-/* ---- The flash. Nobody else reads it: we run from RAM, on one core */
+/* ---- The flash. Nobody else reads it: we run from RAM, core 1, too */
 static void erase(uint32_t at, uint32_t n)
 {
 	const uint32_t irq = save_and_disable_interrupts();
@@ -270,16 +274,19 @@ static uint8_t page[FLASH_PAGE_SIZE];
 
 static uint8_t first[FLASH_SECTOR_SIZE];
 
-/* last: its first sector is written when all else is there and right */
-static bool fetch(const struct file *f, bool last)
+/* last: its first sector is written when all else is there and right. For the picture: `before` bytes of `of` were there before it */
+static bool fetch(const struct file *f, bool last, uint32_t before, uint32_t of)
 {
-	uint32_t at = f->at;
+	uint32_t at = f->at, blocks = 0;
 
 	ask(f->path);
 	if (!wait_for(1) || web.size != f->size) return false;
+	const uint32_t from = time_us_32();
 	while (at < f->at + f->size) {
 		uint32_t n = BLOCK - at % BLOCK;             /* to the next block's border: erasing a whole one is quickest */
 		if (n > f->at + f->size - at) n = f->at + f->size - at;
+		show_mark(before + at - f->at, before + at - f->at + n, of, blocks ? (time_us_32() - from) / blocks : 300000);
+		blocks++;
 		if (!wait_for(n)) return false;
 		erase(at, (n + FLASH_SECTOR_SIZE - 1) & ~(FLASH_SECTOR_SIZE - 1));
 		for (uint32_t k = 0; k < n; k += FLASH_PAGE_SIZE) {      /* a page at a time: the radio is served in between */
@@ -322,14 +329,14 @@ static enum boot_failed load_game(unsigned set)
 	enum boot_failed e = BOOT_OK;
 
 	for (;;) {
-		if (!e && fetch(game(set), true)) { BOOT_TOOK = ms() - from; return BOOT_OK; }
+		if (!e && fetch(game(set), true, 0, game(set)->size)) { BOOT_TOOK = ms() - from; return BOOT_OK; }
 		hang_up();
-		led = AGAIN;
+		again();
 		if (ms() - from > GAME_MS) return e ? e : BOOT_NO_SERVER;
 		rest(2000);
 		join();
 		e = online() ? look(set) : BOOT_NO_WIFI;       /* the list may have changed */
-		if (!e) led = LOADS;
+		if (!e) loads();
 	}
 }
 
@@ -339,6 +346,7 @@ enum boot_failed load(unsigned set, bool stay)
 
 	stdio_init_all();                                /* with TALK=1 */
 	settings_load();
+	show_start(set);
 	watchdog_enable(8000, true);
 	if (cyw43_arch_init()) return BOOT_NO_WIFI;      /* (stay: started again, it tries once more) */
 	cyw43_arch_enable_sta_mode();
@@ -351,29 +359,32 @@ enum boot_failed load(unsigned set, bool stay)
 			e = settings.server[0] ? look(set) : BOOT_NO_SERVER;
 			LOG("list: %d\n", e);
 			if (e == BOOT_NO_FILE || e == BOOT_TOO_LARGE) { if (!stay) return e; }
-			if (e) { if (stay) led = AGAIN; rest(2000); }
+			if (e) { show(SHOW_SERVER); if (stay) led = AGAIN; rest(2000); }
 		}
 	}
-	led = LOADS;
+	loads();
 	if (game(set)) return load_game(set);
 	uint32_t t = ms();
 	memset(page, 0xFF, sizeof page);
 	*(uint32_t *)page = BOOT_MAGIC | set;
 	erase(BOOT_RECORD_AT, FLASH_SECTOR_SIZE);        /* from here on what was there is gone */
 	program(BOOT_RECORD_AT, page, sizeof page);
+	uint32_t of = 0, before = 0;
+	for (int i = 0; i < 3; i++) if ((set == BOOT_DOOM) == (i == 2) && files[i].there) of += files[i].size;
 	for (int i = 0; i < 3; i++) {                    /* (the other games only by themselves) */
 		struct file *f = &files[i];
 		if ((set == BOOT_DOOM) != (i == 2) || !f->there) continue;
-		while (!fetch(f, false)) {
+		while (!fetch(f, false, before, of)) {
 			LOG("%s: failed at %lu of %lu, state %d\n", f->name, (unsigned long)web.got, (unsigned long)f->size, web.state);
 			hang_up();
-			led = AGAIN;
+			again();
 			rest(2000);
 			while (!online()) { join(); idle(); }
 			list();                          /* it may have changed */
-			led = LOADS;
+			loads();
 		}
 		LOG("%s: %lu bytes, %lu ms\n", f->name, (unsigned long)f->size, (unsigned long)(ms() - t));
+		before += f->size;
 	}
 	memset(page, 0, sizeof page);
 	program(BOOT_RECORD_AT + FLASH_PAGE_SIZE, page, sizeof page);

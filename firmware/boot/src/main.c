@@ -10,6 +10,7 @@
  */
 #include "boot.h"
 #include "load.h"
+#include "show.h"
 
 #include "hardware/gpio.h"
 #include "hardware/timer.h"
@@ -58,6 +59,7 @@ int main(void)
 	gpio_put(PIN_BLANK, 0);
 	gpio_set_dir(PIN_BLANK, GPIO_OUT);
 	const enum boot_failed why = load(there == set_of(want) ? want : set_of(want), there == NOTHING);   /* returns only before it erased anything, or done */
+	show_end();
 	BOOT_FAILED = why;
 	boot_into(why ? there : want);          /* started anew: the radio off */
 }

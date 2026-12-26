@@ -2,13 +2,15 @@
 #   make build    build/scope_boot.uf2, and the Wi-Fi firmware for its partition
 #   make flash    once for a Pico (or after ../doom, which writes over it): both, then the clock. The settings stay
 #   make build TALK=1   it tells over USB what it loads
+#   make build TUBE=DG7-32   for the other tube, as in ../controller (kept)
 #   make load N=1 BIN=file.bin   a program into partition N (1 the clock, 2 Kart, F-Zero or Super Mario World), for the Makefiles there
 PICO = . ../controller/env.sh &&
 # The clock's own number: the SIDKick on USB is a Pico, too
 CLOCK = --ser 46B26BC426FFEDA9
 
 build:
-	$(PICO) cmake -S . -B build -DCMAKE_BUILD_TYPE=MinSizeRel -DTALK=$(or $(TALK),0) > /dev/null && ninja -C build
+	$(PICO) cmake -S . -B build -DCMAKE_BUILD_TYPE=MinSizeRel -DTALK=$(or $(TALK),0) $(if $(TUBE),-DTUBE=$(TUBE)) > /dev/null && ninja -C build
+	@n=$$(stat -f %z build/scope_boot.bin); echo "build/scope_boot.bin: $$n bytes of 94208"; [ $$n -le 94208 ]    # behind it its record
 # The first image has the partition table, which counts from the next start on
 flash: build
 	$(MAKE) -C ../controller build

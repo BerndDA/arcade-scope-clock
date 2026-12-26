@@ -18,6 +18,7 @@
 #define BOOT_NOTE  powman_hw->scratch[7]
 #define BOOT_TOOK  powman_hw->scratch[6]     /* us from the loader's start to the program's */
 #define BOOT_FAILED powman_hw->scratch[5]    /* the loader could not fetch it, the program that asked starts again: enum boot_failed */
+#define BOOT_LATE powman_hw->scratch[4]      /* its picture: refills of the beam that came late, and in the upper half the longest, us */
 #define BOOT_MAGIC 0xB0075C00u              /* the low byte: the program */
 
 enum boot_failed { BOOT_OK, BOOT_NO_WIFI, BOOT_NO_SERVER, BOOT_NO_FILE, BOOT_TOO_LARGE };

@@ -44,7 +44,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | `b` | show the pad's reports (again: hide them) |
 | `@scene [NAME\|N]` | the scenes with their numbers, or straight into one by name (its start, case ignored) or number; a game starts at once, not in attract mode |
 | `@kart`, `@fzero`, `@mworld` | Super Mario Kart, F-Zero, Super Mario World, programs of their own ([../boot](../boot/README.md)), as SNES in the menu: the one in the flash starts at once, another the clock loads from the server first, about 9 s ([below](#another-snes-game-into-the-flash)). Right after a start it waits for the Wi-Fi and the server's list (LOADING, at most 45 s; B cancels); back: START or SELECT held there |
-| `@doom` | Doom from the server, as DOOM in the menu; about 25 s, the LED blinks; back: QUIT GAME there ([../boot](../boot/README.md)) |
+| `@doom` | Doom from the server, as DOOM in the menu; about 25 s, with a picture of how far it is; back: QUIT GAME there ([../boot](../boot/README.md)) |
 | `@vectrex [NAME\|N]` | the Vectrex's cartridges, or VECTREX with one at once, e.g. `@vectrex clean` |
 | `@mod N` | MOD TUNES with song N of the server's list at once ([below](#mod-tunes)) |
 | `@snes N` | SNES TUNES with song N of the server's list at once ([below](#snes-tunes)) |
@@ -109,7 +109,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | [radio.c](src/sound/radio.c), [radio.h](src/sound/radio.h) | `@radio`: an MP3 stream over HTTP, decoded and played as digis |
 | [vice.c](src/sound/vice.c), [vice.h](src/sound/vice.h) | VICE's SID over USB: taking the port's input and the SID, and giving them back |
 | **[src/scenes/](src/scenes)** | **the menu and the scenes that need more than the shared picture code** |
-| [loading.c](src/scenes/loading.c), [loading.h](src/scenes/loading.h) | The picture while a SNES game is loaded: its name, a turning coin, a bar; moved by core 1 |
+| [loading.c](src/scenes/loading.c), [loading.h](src/scenes/loading.h) | The picture while a SNES game is loaded: its name, a turning coin, a bar; moved by core 1; the boot loader's, too ([../boot](../boot/README.md)) |
 | [menu.c](src/scenes/menu.c), [menu.h](src/scenes/menu.h) | The menu's lines and what they do; the scenes (drawn by `scope_menu_draw` in [../common/scope](../common/scope/README.md)) |
 | [games.c](src/scenes/games.c), [games.h](src/scenes/games.h) | The clock's own games and KIWI DES SCHICKSALS as modes (the shared picture code does the rest) |
 | [comics.c](src/scenes/comics.c), [comics.h](src/scenes/comics.h) | COMICS as a mode: from the server (drawn by the shared picture code) |

@@ -670,6 +670,8 @@ int main(void)
 	if (BOOT_FAILED > BOOT_OK && BOOT_FAILED <= BOOT_TOO_LARGE) printf("boot loader: could not load it: %s\n", why[BOOT_FAILED]);
 	BOOT_FAILED = BOOT_OK;
 	printf("boot loader: %lu us\n", (unsigned long)BOOT_TOOK);
+	if (BOOT_LATE) printf("boot loader: its picture's refills: %lu late, the longest %lu us\n", (unsigned long)BOOT_LATE & 0xFFFF, (unsigned long)BOOT_LATE >> 16);
+	BOOT_LATE = 0;
 	printf("settings %s; time zone %s, 12 hours %s, drift %s, screen %s%s\n", stored ? "from the flash" : "default (none stored)",
 	       settings.tz, settings.h12 ? "on" : "off", settings.drift ? "on" : "off", settings.round ? "tube (round)" : "scope", settings_edge() ? ", its edge drawn" : "");
 	if (wifi) {
