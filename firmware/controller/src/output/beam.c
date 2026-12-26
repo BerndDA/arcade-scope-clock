@@ -126,9 +126,10 @@ static void __not_in_flash_func(refill)(int b)
 		stream.cfg = cfg_next;
 		__atomic_store_n(&cfg_new, false, __ATOMIC_RELEASE);
 	}
-	fill(b);
+	/* First: a fill that takes too long is then sent with the last block's orbits in its rest, not with what lies behind it */
 	dma_channel_set_read_addr(ch_pin[b], pin_buf[b], false);
 	dma_channel_set_read_addr(ch_spi[b], spi_buf[b], false);
+	fill(b);
 	/* Started again already (the other block ran out before this refill)? */
 	if (dma_channel_is_busy(ch_pin[b]) || dma_channel_is_busy(ch_spi[b])) stats.late++;
 	uint32_t us = time_us_32() - t0;

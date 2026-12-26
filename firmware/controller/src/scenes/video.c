@@ -32,6 +32,7 @@
 #define AGAIN_MS  1000   /* after such a pause in the packets the clocks are compared anew */
 #define A_HEAD    20     /* sound: the header */
 #define A_RING    0x4000 /* samples, a power of two: 370 ms at 44.1 kHz */
+#define A_LEAD_LONG_US 40000 /* the others, as the radio: the main loop is held up for 25 to 40 ms now and then */
 #define A_LEAD_US 12000  /* queued ahead for a sender with a short delay: longer than a frame's drawing */
 #define A_JUMP_MS 60     /* the sound further off the picture than that: it jumps */
 #define R_HEAD    20     /* SID writes: the header; how many wait here for the main loop, a power of two */
@@ -99,7 +100,8 @@ static uint32_t r_last;        /* the last one's time: they must not go backward
 static uint8_t r_volume, r_freq[3][2];
 static struct { uint32_t packets, writes, lost, late, full; } rst;
 static struct { uint32_t packets, bytes, shown, whole, lost, late, skipped, full; int32_t slack; } st;
-static char stats[500];
+static uint32_t beam_late;     /* the beam's late refills until the last statistics */
+static char stats[600];
 
 static uint32_t now_ms(void) { return to_ms_since_boot(get_absolute_time()); }
 
@@ -494,6 +496,9 @@ static void start(void)
 	memset(&st, 0, sizeof st);
 	st.slack = INT32_MAX;
 	heard_ms = stat_ms = now_ms();
+	struct beam_stats bs;
+	beam_get_stats(&bs, 1);
+	beam_late = bs.late;
 	stats[0] = 0;
 	playing = true;
 	cyw43_arch_lwip_end();
@@ -581,7 +586,7 @@ static void update(bool paused, struct scope_input in, struct pad_state pad)
 	if (a_heard && !a_on) {   /* sound came: on the SID (the SIDKick's DAC), as the radio */
 		struct digi_opts o;
 		digi_opts_parse(&o, a_hz <= 22050 ? "22" : a_hz <= 33000 ? "32" : "");   /* as many writes as samples */
-		if (delay < 100) o.lead_us = A_LEAD_US;   /* a game: what comes late is still heard */
+		o.lead_us = delay < 100 ? A_LEAD_US : A_LEAD_LONG_US;   /* a game: what comes late is still heard */
 		sid_bus_restart();
 		digi_play(sound_read, &o, sound_stopped);
 		sid_bus_core1(true);   /* its writes, an interrupt each: a fifth of a core at 32 kHz */
@@ -600,6 +605,11 @@ static void update(bool paused, struct scope_input in, struct pad_state pad)
 		snprintf(stats, sizeof stats, "wifi: %lu packets, %lu KB/s, %lu frames shown, %lu whole, %lu %s lost, %lu packets late, %lu frames skipped, %lu pushed out, spare %ld ms",
 		         (unsigned long)st.packets, (unsigned long)(st.bytes / (now - stat_ms)), (unsigned long)st.shown, (unsigned long)st.whole,
 		         (unsigned long)st.lost, shapes ? "shapes" : "rings", (unsigned long)st.late, (unsigned long)st.skipped, (unsigned long)st.full, st.packets ? (long)st.slack : 0L);
+		struct beam_stats bs;
+		beam_get_stats(&bs, 1);
+		size_t at = strlen(stats);
+		snprintf(stats + at, sizeof stats - at, "; beam: %lu refills late, the slowest %lu us", (unsigned long)(bs.late - beam_late), (unsigned long)bs.fill_us);
+		beam_late = bs.late;
 		if (dst.n) {
 			size_t len = strlen(stats);
 			snprintf(stats + len, sizeof stats - len, "; drawing %lu us, %lu at most", (unsigned long)(dst.us / dst.n), (unsigned long)dst.max);

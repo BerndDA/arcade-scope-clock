@@ -92,6 +92,8 @@ static void RAM_FUNC(orbit_spi)(const struct stream_cfg *cfg, const struct vfram
 	stream_orbit_spi(&o, spi);
 }
 
+static inline uint32_t four(const uint8_t *b) { return b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24; }
+
 static void RAM_FUNC(orbit_pins)(const struct vfill *v, const struct stream_cfg *cfg, uint32_t *pins)
 {
 	const struct vframe *f = v->cur_f;
@@ -108,9 +110,14 @@ static void RAM_FUNC(orbit_pins)(const struct vfill *v, const struct stream_cfg 
 	int phase = cfg->blank_phase * (SUB / 4);
 	const uint8_t *b = f->bits + v->cur * (f->steps / 8);
 	if (f->steps == VF_STEPS) {
-		for (int w = 0; w < VF_PIN_WORDS; w++) {
-			int n = (w - phase) & (VF_PIN_WORDS - 1);
-			pins[w] = v->base_w[w] | spread[b[n >> 1] >> ((n & 1) * 4) & 15];
+		/* Nibble n of the orbit for word w, eight from one load: core 1 has half a block's time beside the sound */
+		unsigned n = (unsigned)-phase & (VF_PIN_WORDS - 1);
+		const uint32_t *base = v->base_w, *const end = pins + VF_PIN_WORDS;
+		uint32_t x = four(b + (n >> 3) * 4) >> (n & 7) * 4;
+		while (pins < end) {
+			*pins++ = *base++ | spread[x & 15];
+			x >>= 4;
+			if (!(++n & 7)) x = four(b + ((n & (VF_PIN_WORDS - 1)) >> 3) * 4);
 		}
 	} else {   /* each bit for two steps */
 		for (int w = 0; w < VF_PIN_WORDS; w++) {

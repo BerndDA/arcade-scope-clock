@@ -163,6 +163,49 @@ static struct {
 static volatile uint32_t q_head, q_tail;   /* head: next to send (the alarm); tail: next free (the main loop) */
 static volatile bool armed;                /* the alarm will come: it has writes to send */
 static int alarm = -1;
+
+/* The alarm's hardware. On the Pico by its registers, from the RAM: the SDK's own code lies in the flash, and with 44,100
+ * samples a second its waits for the flash, busy with Wi-Fi, took core 1 the time for the beam's refill (VIDEO).
+ * Called locked. Times: the low 32 bits, less than half an hour ahead */
+static void on_alarm(uint alarm_num);
+#if PICO_ON_DEVICE
+/* True: that time has passed, no alarm comes */
+static bool __not_in_flash_func(alarm_set)(uint32_t t)
+{
+	const uint32_t bit = 1u << alarm;
+
+	timer_hw->intr = bit;
+	timer_hw->alarm[alarm] = t;                       /* arms it */
+	if ((int32_t)(time_us_32() - t) < 0) return false;
+	timer_hw->armed = bit;                            /* passed, perhaps before it was armed: off again */
+	timer_hw->intr = bit;
+	return true;
+}
+static void __not_in_flash_func(alarm_cancel)(void)
+{
+	timer_hw->armed = 1u << alarm;
+	timer_hw->intr = 1u << alarm;
+}
+/* (One that is pending although cancelled does no harm: send_due() looks what is due) */
+static void __not_in_flash_func(alarm_irq)(void) { on_alarm((uint)alarm); }
+static void alarm_start(void)
+{
+	const uint irq = hardware_alarm_get_irq_num((uint)alarm);
+
+	alarm_cancel();
+	irq_set_exclusive_handler(irq, alarm_irq);
+	hw_set_bits(&timer_hw->inte, 1u << alarm);
+	irq_set_enabled(irq, true);
+}
+#else   /* the host tests' */
+static bool alarm_set(uint32_t t)
+{
+	const uint64_t now = time_us_64();
+	return hardware_alarm_set_target((uint)alarm, from_us_since_boot(now + (uint64_t)(int64_t)(int32_t)(t - (uint32_t)now)));
+}
+static void alarm_cancel(void) { hardware_alarm_cancel((uint)alarm); }
+static void alarm_start(void) { hardware_alarm_set_callback((uint)alarm, on_alarm); }
+#endif
 static volatile struct sid_bus_stats stats;
 
 /* The queue and the bus under a spin lock, interrupts off on this core: the alarm's interrupt may run on
@@ -250,7 +293,7 @@ static void restart(void)
 #endif
 	kick_us = time_us_64() + (snes ? SNES_US : RESTART_US);
 	armed = true;
-	hardware_alarm_set_target((uint)alarm, from_us_since_boot(snes ? time_us_64() + 500 : kick_us));
+	alarm_set((uint32_t)(snes ? time_us_64() + 500 : kick_us));
 }
 
 /* The same, but what it had to know when it is up stays */
@@ -266,7 +309,7 @@ static void restart_same(const uint8_t *regs, bool dac, int chip)
 }
 
 /* The alarm: the next step, if it is due. False: not up yet, the alarm is set */
-static bool __not_in_flash_func(kick_up)(uint alarm_num)
+static bool __not_in_flash_func(kick_up)(void)
 {
 	while (kick != UP) {
 		const uint64_t now = time_us_64();
@@ -285,7 +328,7 @@ static bool __not_in_flash_func(kick_up)(uint alarm_num)
 				n = (n + 1) & 3;
 				if (now + 500 < next) next = now + 500;
 			}
-			if (!hardware_alarm_set_target(alarm_num, from_us_since_boot(next))) return false;
+			if (!alarm_set((uint32_t)next)) return false;
 			continue;
 		}
 		if (kick == RESTARTING) {
@@ -317,10 +360,10 @@ static bool __not_in_flash_func(kick_up)(uint alarm_num)
 #endif
 
 /* Send what is due, then wait for the next (locked) */
-static void __not_in_flash_func(send_due)(uint alarm_num)
+static void __not_in_flash_func(send_due)(void)
 {
 #ifdef SID_KICK
-	if (!kick_up(alarm_num)) return;
+	if (!kick_up()) return;
 #endif
 	for (;;) {
 		uint32_t h = q_head;
@@ -335,9 +378,16 @@ static void __not_in_flash_func(send_due)(uint alarm_num)
 		}
 		if ((int32_t)(due - now) > 1) {
 			/* Not yet: wake then. If it passed meanwhile, the call says so: go on */
-			if (!hardware_alarm_set_target(alarm_num, from_us_since_boot(time_us_64() + (due - now)))) return;
+			if (!alarm_set(due)) return;
 			continue;
 		}
+#ifdef SID_KICK
+		/* Samples whose successor is due, too (the main loop was held up): only the last one goes out. All of them in one
+		 * go, 4 us each, held up the beam's refill on core 1: VIDEO's blocks last 0.5 ms, then the DMA sent what lies behind them */
+		const uint32_t nx = h + 1;
+		const bool stale = in_dac && q[h % QSIZE].reg == 0x18 && nx != q_tail && q[nx % QSIZE].reg == 0x18 && (int32_t)(q[nx % QSIZE].due - now) <= 0;
+		if (!stale)
+#endif
 		write_reg(q[h % QSIZE].reg, q[h % QSIZE].val);
 #ifdef SID_KICK
 		if (q[h % QSIZE].reg == (SID_BUS_CMD | 0x1F) && q[h % QSIZE].val == 0xFC) in_dac = true;
@@ -353,7 +403,11 @@ static void __not_in_flash_func(send_due)(uint alarm_num)
 static void __not_in_flash_func(on_alarm)(uint alarm_num)
 {
 	uint32_t irq = lock();
-	send_due(alarm_num);
+	(void)alarm_num;
+#if PICO_ON_DEVICE
+	timer_hw->intr = 1u << alarm_num;
+#endif
+	send_due();
 	unlock(irq);
 }
 
@@ -404,7 +458,7 @@ bool __not_in_flash_func(sid_bus_queue)(uint32_t due_us, uint8_t reg, uint8_t va
 		if (n + 1 > stats.queued_max) stats.queued_max = n + 1;
 		if (!armed) {   /* the alarm had nothing: start it */
 			armed = true;
-			if (hardware_alarm_set_target((uint)alarm, from_us_since_boot(time_us_64() + 2))) send_due((uint)alarm);
+			if (alarm_set(time_us_32() + 2)) send_due();
 		}
 	} else {
 		stats.dropped++;
@@ -432,7 +486,7 @@ void sid_bus_flush(void)
 		return;
 	}
 #endif
-	hardware_alarm_cancel((uint)alarm);
+	alarm_cancel();
 	armed = false;
 	q_head = q_tail;
 #ifdef SID_KICK
@@ -461,7 +515,7 @@ void sid_bus_restart(void)
 #ifdef SID_KICK
 	uint32_t irq = lock();
 	if (kick == UP) {
-		hardware_alarm_cancel((uint)alarm);
+		alarm_cancel();
 		q_head = q_tail;
 		restart();
 	}
@@ -477,7 +531,7 @@ void sid_bus_snes(bool on)
 	uint32_t irq = lock();
 	want_snes = on;
 	if (kick == UP && snes != on) {   /* (else kick_up does it) */
-		hardware_alarm_cancel((uint)alarm);
+		alarm_cancel();
 		q_head = q_tail;
 		snes = on;
 		restart();
@@ -535,7 +589,7 @@ void sid_bus_fade(void)
 		return;
 	}
 #endif
-	hardware_alarm_cancel((uint)alarm);
+	alarm_cancel();
 	armed = false;
 	q_head = q_tail;
 	/* Each voice: release 1 (24 ms from full), then the gate off with its waveform kept, so the
@@ -669,7 +723,7 @@ void sid_bus_init(void)
 #endif
 
 	alarm = hardware_alarm_claim_unused(true);
-	hardware_alarm_set_callback((uint)alarm, on_alarm);
+	alarm_start();
 #ifdef SID_KICK
 	/* It has its own supply: it may still be in the DAC mode from before the clock's restart, or hang.
 	 * If it is starting right now itself, it doesn't hear this */
@@ -733,7 +787,7 @@ void sid_bus_mute(bool on)
 			uint8_t now[0x19];
 
 			memcpy(now, shadow, sizeof now);
-			hardware_alarm_cancel((uint)alarm);
+			alarm_cancel();
 			q_head = q_tail;       /* (half a second old when it is up) */
 			restart_same(now, dac, snes ? -1 : chip8580);   /* (a flush forgets `model`) */
 		}
