@@ -27,6 +27,7 @@ Both have the same openings: power LED and encoder (M7) on the front, X/Y/Z BNCs
 | [case_layout.scad](case_layout.scad) | Board positions, mounting holes and connector heights, generated from the KiCad boards by `tools/case_layout.py` (don't edit) |
 | [tools/export_case.sh](tools/export_case.sh) | Regenerates the layout, then writes every tube's `export/` folder (`TUBE=D14-362`: only that one) |
 | [tools/render_case.sh](tools/render_case.sh) | Renders one tube's case (`TUBE=...`, DG7-32 by default) with the real boards, tube and cables: the laser-cut parts come from the .scad (`part="asm_*"`, in place, one STL per material), the rest from `tools/concept_b.py`. `glb` for the two 3D models, `SAMPLES=64` for a quick look, `CAM=x,y,z,tx,ty,tz,lens` for one close-up |
+| [tools/film.sh](tools/film.sh) | The D14-362's film: `d14-362/film.mp4` and `film.gif`, about 40 minutes. [tools/film.py](tools/film.py) moves the scene of `concept_b.py` (camera, game and clock on the screen, the case opening). `ONLY=99,200,480 case/tools/film.sh` renders only these frames, for a look at the light. The frames stay in `build/case-film`; a stopped run goes on there, so empty that folder after a change |
 | [logo-engrave.svg](logo-engrave.svg) | The front logo alone, as it is engraved (from `logo_2d()`, 32.9 × 32 mm) |
 | [logo-engrave-chess.svg](logo-engrave-chess.svg) | The same with every other cell of the grid filled (`LOGO_CHESS = true`), not used |
 

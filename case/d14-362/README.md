@@ -12,7 +12,7 @@ The [case](../README.md) with `TUBE = "D14-362"`: the first tube here with a rec
 
 [![The case opens and closes; a click plays the whole film](film.gif)](https://berndda.github.io/arcade-scope-clock/case/d14-362/film.mp4)
 
-[The whole film](https://berndda.github.io/arcade-scope-clock/case/d14-362/film.mp4) (22 s, no sound): once around the clock, with a game and the clock face on the screen.
+[The whole film](https://berndda.github.io/arcade-scope-clock/case/d14-362/film.mp4) (22 s, no sound): once around the clock, with a game and the clock face on the screen. `case/tools/film.sh` makes both.
 
 **The tube** ([Philips' sheet](https://frank.pocnet.net/other/CRT_Heerlen/D14-362xx_D14362xx-93.pdf), October 1983): faceplate 118 × 98 ± 0.5 mm, corners R10; with the glass seam behind it, it passes an opening of 122 × 102 mm. Face to neck 178 ± 5 mm, neck 51 ± 1.5 mm, 308 ± 6 mm long without the pins, at most 333 mm with the socket, about 1 kg. The rotation coil is glued to the rear of the cone, at most 75 mm across and up to 171 mm behind the face. The case is drawn for the maxima.
 

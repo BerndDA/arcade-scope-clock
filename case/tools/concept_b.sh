@@ -20,6 +20,10 @@ for b in controller circle-generator power tube-board tube-board-74a tube-board-
   "$KICAD_CLI" pcb export glb -f --no-dnp --include-pads --include-silkscreen --include-soldermask \
     --user-origin "$origin" -o "$WORK/$b.glb" "hardware/$b/$b.kicad_pcb" >/dev/null 2>&1
 done
+if [ "$1" = "film" ]; then          # the D14-362's film: called by film.sh through render_case.sh
+  "$BLENDER" -b -P case/tools/film.py -- "$WORK" "$PWD/case" 2>&1 | grep -E "^wrote|Error|Traceback|line [0-9]" || true
+  exit
+fi
 if [ "$1" = "glb" ]; then
   export GLB=1
   VARIANT=${VARIANT:-long}
