@@ -126,7 +126,7 @@ Start-up (`--start`): HT reaches 245 V in 61 ms, 98 ms with every tolerance the 
 | Typical | 1.7 W | 14 ms | 31 mJ | 0.5 W (70 V, 7 mA) |
 | Light load, boost at its strongest | 2.3 W | 15 ms | 42 mJ | 0.8 W (88 V, 9 mA) |
 
-At first Q30 is fully on and R160 alone limits the current. Vishay's [single-pulse curve](https://www.vishay.com/docs/20035/dcrcwe3.pdf) (CRCW) gives a 1206 about 2 to 2.5 W for such a pulse, no margin, and a 2010 about 5 W: so R160 is a 2010. The part in the BOM has no pulse curve that we found; it is of the same kind and size. Q30 stays at half of what its [data sheet](https://www.onsemi.com/pdf/datasheet/pzta42t1-d.pdf) allows for a whole second (about 19 mA at 88 V).
+At first Q30 is fully on and R160 alone limits the current. A plain 1206 has no margin there: Vishay's [single-pulse curve](https://www.vishay.com/docs/20035/dcrcwe3.pdf) for the CRCW1206 gives about 2 to 2.5 W for such a pulse. So **R160 is the pulse-proof CRCW12064K70FKEAHP** (LCSC C4273930, 0.75 W), whose [curve](https://www.vishay.com/docs/20043/crcwhpe3.pdf) gives about 8 W. Don't let a plain 4.7k 1206 take its place, as R18 is. Q30 stays at half of what its [data sheet](https://www.onsemi.com/pdf/datasheet/pzta42t1-d.pdf) allows for a whole second (about 19 mA at 88 V).
 
 **ACC's follower** (ngspice, one transistor model): 0.1 mA in or out moves ACC by 0.07 V, so about 0.7 kΩ. With the PZTA42's lowest current gain (25) it is about 3 kΩ.
 

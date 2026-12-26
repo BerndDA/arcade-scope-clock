@@ -8002,8 +8002,8 @@
 		(dnp no)
 		(uuid "ec3cb496-3d52-5b8d-a0b1-ebd5da07c6e7")
 		(property "Reference" "R160" (at 169.672 421.64 90) (effects (font (size 1.27 1.27))))
-		(property "Value" "4.7k" (at 167.64 421.64 90) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "Resistor_SMD:R_2010_5025Metric"
+		(property "Value" "4.7k HP" (at 167.64 421.64 90) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric"
 			(at 165.862 421.64 90)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -8012,8 +8012,11 @@
 			(at 167.64 421.64 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "LCSC" "C2999598" (at 167.64 421.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(property "MPN" "FRC2010F4701TS" (at 167.64 421.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C4273930" (at 167.64 421.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "CRCW12064K70FKEAHP"
+			(at 167.64 421.64 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
 		(pin "1" (uuid "10846e9d-f292-5d0d-a918-992e0b5c1e6b"))
 		(pin "2" (uuid "a0d56715-b9c1-5abc-ad35-55ba9cae160f"))
 		(instances
