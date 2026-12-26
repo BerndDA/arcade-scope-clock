@@ -2,7 +2,7 @@
 
 F-Zero played on the clock's own Pico 2 W, the way of [Super Mario Kart](../kart/README.md): the SNES' processors ([../common/snes](../common/snes)) and [the game as strokes](../../simulator/tools/f-zero/README.md) on core 0, 60 times a second, the beam on core 1, the ODROID-GO gamepad over Bluetooth, the game's own sound by a SIDKick with [our SNES firmware](../sidkick/README.md). A program of its own.
 
-**State (2026-12-25): runs on the clock at full speed.** F-ZERO in the clock's menu starts it. It takes Mario Kart's place in the flash: as does [Super Mario World](../marioworld/README.md): those that aren't there come from [the clock's server](../controller/README.md#files-from-a-server) ([../boot](../boot/README.md)).
+**State (2026-12-25): runs on the clock at full speed.** SNES in the clock's menu, F-ZERO, starts it. It takes Mario Kart's place in the flash: as does [Super Mario World](../marioworld/README.md): those that aren't there come from [the clock's server](../controller/README.md#files-from-a-server) ([../boot](../boot/README.md)).
 
 ```
 make check     # on the Mac: every scene and all fifteen courses drawn from our console, on one sheet: build/fzero/stills/all.png (WIDE=1: for a scope); the processors as split for the Pico

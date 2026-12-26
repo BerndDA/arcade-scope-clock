@@ -21,6 +21,7 @@ void roms_look_again(void);    /* the list may have changed (the menu opens): fe
 void roms_forget(void);        /* another server */
 
 bool roms_known(void);         /* the list is here */
+bool roms_reached(void);       /* and the server answered when it was last asked */
 int roms_count(enum rom_kind k);
 const char *roms_name(enum rom_kind k, int i);          /* "" if there is none */
 bool roms_there(enum rom_kind k, const char *name);

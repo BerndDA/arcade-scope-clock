@@ -2,7 +2,7 @@
 
 Super Mario World played on the clock's own Pico 2 W, the way of [F-Zero](../fzero/README.md): the SNES' processors ([../common/snes](../common/snes)) and [the game as strokes](../../simulator/tools/mario-world/README.md) on core 0, 60 times a second, the beam on core 1, the ODROID-GO gamepad over Bluetooth, the game's own sound by a SIDKick with [our SNES firmware](../sidkick/README.md). A program of its own.
 
-**State (2026-12-26): runs on the clock, the game at full speed.** In the fullest levels a few pictures are left out. MARIO WORLD in the clock's menu starts it. It takes the games' place in the flash; the ones that aren't there come from [the clock's server](../controller/README.md#files-from-a-server) ([../boot](../boot/README.md)).
+**State (2026-12-26): runs on the clock, the game at full speed.** In the fullest levels a few pictures are left out. SNES in the clock's menu, MARIO WORLD, starts it. It takes the games' place in the flash; the ones that aren't there come from [the clock's server](../controller/README.md#files-from-a-server) ([../boot](../boot/README.md)).
 
 ```
 make check     # on the Mac: 110 scenes drawn from our console, on one sheet: build/marioworld/stills/all.png; the processors as split for the Pico

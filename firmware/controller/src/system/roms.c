@@ -20,6 +20,7 @@ static struct { uint32_t crc, size : 24, kind : 8; char name[ROMS_NAME]; } list[
 static char text[ROMS_MAX * 56 + 256];   /* the list on its way */
 static int count;
 static bool known, old = true;          /* old: to be fetched */
+static bool lost;                       /* the last try failed */
 static bool listing;
 static uint64_t list_at;                /* not before */
 static uint32_t turn;                   /* which fetch is ours: another may take it from us */
@@ -98,6 +99,7 @@ void roms_poll(void)
 		listing = false;
 		if (s == FETCH_DONE) text[fetch_size()] = 0;
 		const bool ok = s == FETCH_DONE && read_list();
+		lost = !ok;
 		const char *why = s == FETCH_DONE ? "no list of games there" : fetch_error();
 		if (ok) {
 			if (!known) printf("games: %d from %s\n", count, settings.server);
@@ -141,6 +143,7 @@ bool roms_firmware(const char *name)   /* behind it in the list: its SHA-256 */
 }
 
 bool roms_known(void) { return known; }
+bool roms_reached(void) { return known && !lost && !strcmp(timesync_state(), "CONNECTED"); }
 
 int roms_count(enum rom_kind k)
 {

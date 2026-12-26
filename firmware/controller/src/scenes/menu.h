@@ -22,21 +22,21 @@ enum menu_action {
 	MENU_SCENE,     /* show menu_scene() (and close) */
 	MENU_SETTING,   /* a setting changed: save when the menu closes */
 	MENU_CAL,       /* CALIBRATE: the circle generator's calibration picture (and close) */
-	MENU_KART,      /* MARIO KART: restart into it; the boot loader fetches it from the server if another game is there */
-	MENU_FZERO,     /* F-ZERO: the same */
-	MENU_MWORLD,    /* MARIO WORLD: the same */
+	MENU_GAME,      /* SNES: restart into menu_game(); the boot loader fetches it from the server if another is in the flash */
 	MENU_DOOM,      /* DOOM: the boot loader fetches it from the server */
 };
 
 void menu_reset(void);   /* back to the first page, when the menu opens */
 enum menu_action menu_key(enum menu_key k);
 enum scene menu_scene(void);
+unsigned menu_game(void);               /* BOOT_KART, ... */
 /* main.c: BOOT_KART (firmware/kart), BOOT_FZERO (firmware/fzero) or BOOT_MWORLD (firmware/marioworld) */
-bool app_game_there(unsigned game);     /* in the flash, or on the server */
+bool app_game_here(unsigned game);      /* in the flash: it starts at once */
+bool app_game_there(unsigned game);     /* in the flash, or on the server, if that answers */
 bool app_game_may(unsigned game);       /* or perhaps on the server: its list isn't here yet */
 bool app_game_waits(unsigned game);     /* chosen, but the list or what its cartridge keeps is still on its way */
 void menu_draw(struct scope_dl *dl);
 /* The page as it is drawn, for the pad's card: its title, its lines (at most MENU_LINES_MAX;
  * the values stay valid until the next call) and the chosen one; returns the number of lines */
-#define MENU_LINES_MAX 21
+#define MENU_LINES_MAX 19
 int menu_lines(const char **title, struct scope_menu_line *lines, int *sel);

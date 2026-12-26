@@ -231,6 +231,19 @@ int main(void)
 	comes(3000);
 	CHECK(roms_known() && !roms_firmware("DOOM"), "the program is gone");
 
+	/* the server goes away, and the Wi-Fi: the list stays, but it can't be reached */
+	CHECK(roms_reached(), "it answers");
+	trouble = 100;
+	roms_look_again();
+	comes(3000);
+	CHECK(roms_known() && !roms_reached(), "it went away");
+	trouble = 0;
+	comes(3000);
+	CHECK(roms_reached(), "it is back");
+	wifi = "RETRY";
+	CHECK(!roms_reached(), "no Wi-Fi");
+	wifi = "CONNECTED";
+
 	/* everything at random */
 	int loads = 0, come = 0;
 	trouble = 15;

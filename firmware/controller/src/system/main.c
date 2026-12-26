@@ -260,7 +260,8 @@ static void cal_enter(void);
 /* Super Mario Kart, F-Zero and Super Mario World, programs of their own; one of them is beside this one, the others come from the server
    (firmware/boot); they come back the same way */
 static const char *game_name(unsigned game) { return game == BOOT_KART ? "KART" : game == BOOT_FZERO ? "FZERO" : "MWORLD"; }
-bool app_game_there(unsigned game) { return boot_game() == game || roms_firmware(game_name(game)); }
+bool app_game_here(unsigned game) { return boot_game() == game; }
+bool app_game_there(unsigned game) { return app_game_here(game) || (roms_reached() && roms_firmware(game_name(game))); }
 bool app_game_may(unsigned game) { return app_game_there(game) || (!roms_known() && settings.server[0] && settings.ssid[0]); }
 static void leave_for(unsigned program)
 {
@@ -284,8 +285,8 @@ static void game_poll(void)
 	const uint32_t t = ms_now() - game_from;
 	if (app_game_there(game_waits)) {
 		if (game_ready(game_waits) || t > GAME_WAIT_MS) leave_for(game_waits);
-	} else if (roms_known() || t > LIST_WAIT_MS) {
-		printf("%s: neither in the flash nor on the server%s\n", game_name(game_waits), roms_known() ? "" : ", which doesn't answer");
+	} else if (roms_reached() || t > LIST_WAIT_MS) {
+		printf("%s: neither in the flash nor on the server%s\n", game_name(game_waits), roms_reached() ? "" : ", which doesn't answer");
 		game_waits = BOOT_NONE;
 		menu_new = true;
 	}
@@ -308,9 +309,7 @@ static void menu_input(enum menu_key k)
 	case MENU_SCENE: game_waits = BOOT_NONE; set_scene(menu_scene(), false); close_menu(); break;
 	case MENU_SETTING: save_later(); break;
 	case MENU_CAL: cal_enter(); close_menu(); break;
-	case MENU_KART: app_game(BOOT_KART); break;
-	case MENU_FZERO: app_game(BOOT_FZERO); break;
-	case MENU_MWORLD: app_game(BOOT_MWORLD); break;
+	case MENU_GAME: app_game(menu_game()); break;
 	case MENU_DOOM: app_doom(); break;
 	default: break;
 	}

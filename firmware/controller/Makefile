@@ -41,7 +41,8 @@
 #   make preview  the menu, @cal and @strokes as the beam draws them
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc/output -Isrc/sound -Isrc/scenes -Isrc/system -I../common/scope
 
-check: build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/snes_wire_test build-host/song.spc build-host/roms_test build-host/times_test build-host/mod_test
+check: build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/snes_wire_test build-host/song.spc build-host/roms_test build-host/times_test build-host/mod_test build-host/menu_test
+	build-host/menu_test
 	build-host/stream_test
 	build-host/vfill_test
 	build-host/snes_test build-host/song.spc build-host/snes-view
@@ -235,6 +236,10 @@ snes-still: build-host/snes_still
 build-host/snes_still: test/snes_still.c test/svg.h $(wildcard $(SNES)/*.c $(SNES)/*.h ../common/scope/*.c ../common/scope/*.h)
 	@mkdir -p build-host
 	cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -Wdouble-promotion -I$(SNES) -I../common/scope -o $@ test/snes_still.c $(addprefix $(SNES)/,stune.c sdsp.c spc.c svoices.c) $(wildcard ../common/scope/*.c) -lm
+
+build-host/menu_test: test/menu_test.c src/scenes/menu.c src/scenes/menu.h src/system/roms.h ../common/boot/programs.h
+	@mkdir -p build-host
+	cc $(CFLAGS) -I../common/snes -I../common/boot -o $@ test/menu_test.c src/scenes/menu.c $(wildcard ../common/scope/*.c) -lm
 
 preview: build-host/preview
 	build-host/preview

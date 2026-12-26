@@ -10,6 +10,7 @@
 
 #include "calib.h"
 #include "menu.h"
+#include "programs.h"
 #include "settings.h"
 #include "sid_bus.h"
 #include "strokes.h"
@@ -25,6 +26,8 @@ struct settings settings = {.drift = true, .round = true};
 
 bool roms_firmware(const char *name) { (void)name; return true; }
 bool roms_known(void) { return true; }
+bool roms_reached(void) { return true; }
+bool app_game_here(unsigned game) { return game == BOOT_MWORLD; }
 bool app_game_there(unsigned game) { (void)game; return true; }
 bool app_game_may(unsigned game) { (void)game; return true; }
 bool app_game_waits(unsigned game) { (void)game; return false; }
