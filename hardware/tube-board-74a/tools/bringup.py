@@ -34,10 +34,11 @@ POINTS1 = {
     "K": ("TP3.1", "/K", (0, -5)),
     "16": ("PS1.6", "/V9K", (3.5, 4.5)), "−": ("PS1.4", "/K", (0, 5)),
     "17": ("C26.1", "/V5K", (-5, 1.5)), "18": ("J3.3", "/HTR", (-6, 0)),
+    "19": ("R80.1", "/BRT_DAC", (-3, 4.6)),
 }
 WIRES1 = [("J5.1", "J5.2", "#0a7d38"), ("J2.1", "J2.3", "#7a3fc0"), ("J2.1", "J2.2", "#7a3fc0")]
 
-REFS1 = (("J2", 0, 13), ("J3", -4, -9.5), ("J5", 5.5, -1.5), ("PS1", 14, 1), ("L1", 0, 0), ("D2", 0, 4.2))
+REFS1 = (("J2", 0, 13), ("J3", -4, -9.5), ("J5", 5.5, -1.5), ("PS1", 14, 1), ("L1", 0, 0), ("D2", 0, 4.2), ("J7", 0, -4))
 
 # Sheet 2; H: high voltage once L1 is in
 POINTS2 = {
@@ -54,7 +55,7 @@ POINTS2 = {
 }
 WIRES2 = [("J5.1", "J5.2", "#0a7d38"), ("J2.1", "J2.2", "#7a3fc0"), ("J2.3", "J2.4", "#7a3fc0")]
 REFS2 = (("J2", 0, 13), ("J3", -7.5, 9), ("J4", 0, 9.5), ("J5", 5.5, -1.5), ("PS1", 0, 1), ("L1", 0, 0), ("RV1", 0, 0),
-         ("RV2", 0, 0), ("J6", 0, 6), ("C10", 0, 6.5))
+         ("RV2", 0, 0), ("J6", 0, 6), ("C10", 0, 6.5), ("J7", 0, -4))
 
 
 def row(p, where, want, unit="V"):
@@ -179,13 +180,19 @@ def sheet1(plan, bare):
         row(16, "Battery, at PS1 pin 6", "7–9.5 V"),
         row(17, "+5 V, at C26", "4.8–5.2 V"),
         row(18, "Heater supply, at J3 pin 3", "5.8–6.4 V")])
+    bright = table([
+        row(19, "Brightness DAC, at R80, before you change anything", "steady, 0–5 V"),
+        row(19, "BRIGHTNESS 10", "below 0.05 V"),
+        row(19, "BRIGHTNESS 1", "4.1–4.6 V"),
+        row(19, "BRIGHTNESS 5, then close the menu", "2.3–2.5 V"),
+        row(19, "Battery off for 10 seconds and on again", "still 2.3–2.5 V")])
     return f"""
 <h1>DG7-74A tube board v0.2: checklist 1, as delivered</h1>
 <p>Before the hand-fitted parts are in. Date: ____________________</p>
 <div class=warn><b>Only while L1 is not fitted.</b> Without it the board makes no high voltage and nothing gets above about 15 V.
 Unplug before every change. If something gets hot, smells or is far off its value: unplug and stop.</div>
 {plan}
-<p class=s>Seen from the top. <b>G</b> is the ground hole TP5: the meter's black lead stays there, except in test F.
+<p class=s>Seen from the top. <b>G</b> is the ground hole TP5: the meter's black lead stays there, except in tests F and G.
 Green: the bridge for test D. Purple: the wires for test E.</p>
 <section><h2>A. Look, no power</h2><p>Compare with the picture on the last page.</p><ul>{look}</ul></section>
 <section><h2>B. Resistance, no power</h2>{ohm}
@@ -201,10 +208,16 @@ Points 8 and 10 then show X and Y on the scope at their full size, shifted up by
 <section><h2>F. Heater and +5 V supplies, from a 9 V battery</h2>
 <p><b>Unplug USB-C and leave it unplugged.</b> In PS1's empty holes: battery minus to pin 4 (<b>−</b>), plus to pin 6 (<b>16</b>).
 Mind the polarity. The black lead now goes to <b>K</b> (TP3), not to G.</p>{cath}</section>
+<section><h2>G. Brightness from the clock, over I2C</h2>
+<p>Needs the clock firmware with BRIGHTNESS. The battery stays on as in test F, USB-C stays unplugged. With the clock off, four wires from the controller's J3
+to J7's holes, pin 1 to pin 1 (GND, 3.3 V, SDA, SCL; J7's pin 1 is the square pad). Clock on, black lead on <b>K</b>.
+On the clock: menu, SETTINGS, BRIGHTNESS (the first line), left and right.</p>{bright}
+<p class=s>BRIGHTNESS says NO I2C: the DAC doesn't answer. Check the battery and the four wires, then press A on that line: the clock looks again.
+Over the serial console, @bright says the same. Leave it at 5.</p></section>
 <section><h2>Before you go on</h2><ul>
-<li><i></i>Battery and USB-C disconnected; the wires in J2 and J5 removed</li>
+<li><i></i>Battery, USB-C and the clock disconnected; the wires in J2, J5 and J7 removed</li>
 <li><i></i>Go on with checklist 2. <b>L1 goes in last:</b> with it the board makes up to 760 V, lethal</li></ul>
-<p class=s>Has to wait: high voltage, deflection outputs, focus, grid and blanking, brightness over I2C, the tube.</p></section>
+<p class=s>Has to wait: high voltage, deflection outputs, focus, grid and blanking, the tube.</p></section>
 <section class=page><h2>For test A: the board as it should arrive</h2><img class=bare src="data:image/png;base64,{bare}">
 <p class=s>Rendered from the board file. Empty on purpose: J2–J7, L1, C10–C20, PS1, RV1, RV2. Turned: the USB-C socket is at the top.</p></section>"""
 
@@ -224,7 +237,7 @@ def sheet2(plan):
         row(5, "PS1's output, at C22", "8–10 V"),
         row(6, "+5 V, at C26", "4.8–5.2 V"),
         row(7, "Heater supply into the 22 Ω, at J3 pin 3", "5.7–6.4 V"),
-        row(9, "Brightness DAC, at R80", "steady, 0–5 V: write it down"),
+        row(9, "Brightness DAC, at R80 (left at 5 in checklist 1)", "2.3–2.5 V"),
         row(8, "Blanking, at R26, beam off", "below 0.3 V"),
         row(8, "The same with the 4.5 V pack on J2, beam on", "4.5–5.2 V")])
     hv = table([
@@ -245,8 +258,10 @@ def sheet2(plan):
         row("H6−H5", "Y: AA cell, plus on pin 3, minus on pin 4.<br>Red on H6, black on H5", "19–26 V more than before")])
     grid = table([
         row("H9", "g1, at J3 pin 1, beam off", "−110 to −130 V"),
-        row("H9", "g1, beam on, RV1 at one end", "between −3 and −40 V"),
-        row("H9", "g1, beam on, RV1 at the other end", "between −3 and −40 V"),
+        row("H9", "g1, beam on, RV1 at its darker end<br>(the more negative of the two)", "−25 to −34 V"),
+        row("H9", "g1, beam on, RV1 at its brighter end", "−18 to −27 V"),
+        row("H9", "The same, BRIGHTNESS 10", "−1 to −10 V"),
+        row("H9", "The same, BRIGHTNESS 1", "−32 to −40 V"),
         row("H10", "g3 (focus), at J3 pin 5, RV2 at one end", "0–5 V"),
         row("H10", "g3, RV2 at the other end", "145–175 V")])
     return f"""
@@ -289,8 +304,9 @@ A female Dupont wire fits J4's pins. For the AA cell, take the jumper off that p
 <p class=s>A minus reading in the last two rows: X1 and X2, or Y1 and Y2, are swapped at the meter.</p></section>
 <section><h2>G. Grid and focus</h2><p>Black lead on <b>K</b>: the whole meter is then at −490 V, so it lies on something insulating and nobody touches it.
 Beam on: the 4.5 V pack, plus on J2 pin 5, minus on pin 6. Turn RV1 and RV2 (25 turns) only when unplugged and discharged.</p>{grid}
-<p class=s>g1 depends on the DAC's value from test C: at 2.5 V, about −22 V and −30 V at RV1's two ends. Above about 4.3 V, RV1 does nothing and g1 stays near −36 V.
-Leave RV1 at the end with the more negative value, the darker one, for the tube's first start.</p></section>
+<p class=s>The first three g1 rows with BRIGHTNESS at 5. For the last two, wire the controller's J3 to J7, pin 1 to pin 1, while the board is unplugged;
+J7 is on the ground side. BRIGHTNESS may be changed with the gamepad while the board is on. If g1 gets above 0 V: unplug, that would harm the tube.
+<b>At the end:</b> BRIGHTNESS back to 5, and RV1 at its darker end for the tube's first start.</p></section>
 <section><h2>H. The clock through the board, on the scope</h2>
 <p>Unplugged: J2's jumpers and batteries off, the circle generator's J6 to J2. Two 10:1 probes: X to H3, Y to H5, both ground clips on G, inputs on AC, XY mode.
 Then power the clock and the board.</p>{ul(
@@ -301,7 +317,7 @@ Then power the clock and the board.</p>{ul(
 <section><h2>Before the tube</h2>{ul(
     "All values above are right and written down",
     "Unplugged and discharged; the wire ends at TP2, TP4 and J6 and all clips removed")}
-<p class=s>Has to wait for the tube: beam, focus and brightness settings. For new firmware: brightness over I2C.</p></section>"""
+<p class=s>Has to wait for the tube: beam, focus and the brightness levels' curve.</p></section>"""
 
 
 main()
