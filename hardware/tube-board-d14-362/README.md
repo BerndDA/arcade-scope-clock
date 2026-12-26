@@ -33,9 +33,9 @@ From [Philips' data sheet](https://frank.pocnet.net/other/CRT_Heerlen/D14-362xx_
 
 | Block | Change | Why |
 | --- | --- | --- |
-| ACC (g2, g4) | A follower, Q30, behind a divider with a trimmer: R99, RV6, R100, R161. R160 in its collector, D37 across its base, R162 to ground | The old fixed divider had 50 kΩ; the sheet wants less than 10 kΩ. And it sat at HT / 2, while the plates' mean can be 15 V away with tolerances: too far for ±4 V. So RV6 is this tube's astigmatism |
+| ACC (g2, g4) | A follower, Q30, behind a divider with a trimmer: R99, RV6, R100, R161. R160 (0.75 W) in its collector, D37 across its base, R162 to ground | The old fixed divider had 50 kΩ; the sheet wants less than 10 kΩ. And it sat at HT / 2, while the plates' mean can be 15 V away with tolerances: too far for ±4 V. So RV6 is this tube's astigmatism |
 | g5 | The D13-621GH's astigmatism output, net G5: RV3 → Q29 → R159, C81 → J4 | The same range as the sheet's ±50 V. The screen is connected to g5, so its current (up to about 0.1 mA) comes in here: Q29 supplies it |
-| Trace rotation | New: J8, RV7, Q31, R163, R164: a current sink from 15 V | A rectangular face can't be turned to straighten the picture, and the sheet allows up to 5° of tilt, plus 2° from the earth's field. A current, because the coil's resistance rises 0.4 % per K |
+| Trace rotation | New: J8, RV7, Q31, R163, R164: a current sink from 15 V, D38 across the coil | A rectangular face can't be turned to straighten the picture, and the sheet allows up to 5° of tilt, plus 2° from the earth's field. A current, because the coil's resistance rises 0.4 % per K |
 | Deflection | R43 2.87k (gain 34), R58 4.75k (gain 20.7), were 2.4k and 4.3k | A more sensitive tube; the same size in X and Y |
 | Focus | R30 820k, R31 and R155 330k, were 510k each | A lower focus voltage |
 | Brightness ceiling | R79 100k, was 82k | At most 20 V above the cut-off, where the D13-621GH allows 30 V: [Brightness](#brightness-r79-sets-the-ceiling) |
@@ -44,7 +44,7 @@ From [Philips' data sheet](https://frank.pocnet.net/other/CRT_Heerlen/D14-362xx_
 
 PS1 (6 W), the slow start, fast blanking, the dimming over I2C and the monitor are unchanged.
 
-**ACC at start and switch-off.** Q30 charges C12 along with HT; R160 takes about half of that heat. At switch-off C12 stays up longer than HT: D37 lets it empty through the divider, not backwards through Q30's base. The beam's current comes back to ACC through the ladder; the part that went to the screen is left over and flows off through R162.
+**ACC at start and switch-off.** Q30 charges C12 along with HT, with up to 22 mA; R160 takes most of the first pulse, Q30 the rest ([simulated](#simulations)). At switch-off C12 stays up longer than HT: D37 lets it empty through the divider, not backwards through Q30's base. The beam's current comes back to ACC through the ladder; the part that went to the screen is left over and flows off through R162.
 
 ## Connections
 
@@ -84,26 +84,23 @@ PS1 (6 W), the slow start, fast blanking, the dimming over I2C and the monitor a
 
 The sheet allows the grid 20 V above the cut-off, averaged over 1 ms, and never above 0 V. R79 sees to that, wherever RV1 stands. g1 with the DAC at 0 V (brightest) and RV1 at 0, from `blank_spice.py --trim`; "worst" has every tolerance the bad way:
 
-| R79 | Typical | Worst | Within 20 V for cut-offs down to |
+| R79 | Typical | Worst | For a measured cut-off of |
 | --- | --- | --- | --- |
-| 47k | −10 V | −3.5 V | −23 V |
-| 51k | −14 V | −8 V | −27 V |
-| 56k | −18 V | −12 V | −32 V |
-| 62k | −22 V | −16 V | −36 V |
-| 75k | −29 V | −23.5 V | −43 V |
-| **100k** | **−37 V** | **−32 V** | **−52 V: every tube** |
+| 47k | −10 V | −3.5 V | −25 V |
+| 51k | −14 V | −8 V | −29 V |
+| 56k | −18 V | −12 V | −33 V |
+| 62k | −22 V | −16 V | −37 V |
+| 75k | −29 V | −23.5 V | −44 V |
+| **100k** | **−37 V** | **−32 V** | **−52 V** |
+| 120k | −41 V | −36 V | −56 V |
 
-**100k is only for measuring the tube.** It is safe for every one, but this tube's cut-offs spread so widely that one in the middle of the range (−33 V) stays dark with it. So measure, then choose. Always start at the dimmest setting (DAC at its highest) and turn the brightness up only until the picture just appears; read the DAC's output there, RV1 at 0:
+**100k is only for measuring the tube.** It keeps the 20 V only if the cut-off follows the voltage: the sheet gives −22 to −65 V at 2000 V, which times 0.75 is −49 V, −51.5 V at the highest 1585 V, with just 0.5 V to spare. That scaling is an assumption; the sheet says nothing about 1500 V. And the tubes spread so widely that one in the middle of the range (−33 V) stays dark with 100k. So measure the cut-off in volts, then choose:
 
-| With R79 | Picture appears at | R79 for this tube |
-| --- | --- | --- |
-| 100k (as built) | above 1.2 V | stays 100k |
-| | below 1.2 V | 75k |
-| | not at all | fit 62k and measure again |
-| 62k | above 1.1 V | stays 62k |
-| | 0.6–1.1 V | 56k |
-| | below 0.6 V | 51k |
-| | not at all | 47k |
+1. With the power off and everything discharged, connect a battery-powered meter between G1_OUT and K (J3 pins 1 and 2). **Both, and with them the whole meter, are at −1375 V when the power is on**: leads and clips for at least 2 kV, the meter on an insulating plate away from everything, not touched until the power is off and the capacitors are discharged.
+2. Draw a slow circle with the beam never blanked, start at the dimmest setting (DAC at its highest, about −61 V) and turn the brightness up only until the circle just appears. The meter shows the cut-off. Measure ACC to ground and the cathode's voltage too: the cut-off belongs to them.
+3. Nothing visible up to DAC 0 V: fit 62k and start again at 2, then 47k. Each step adds at most 15 V, so a tube that was still dark stays within the 20 V, whatever its cut-off.
+4. Fit the R79 whose line in the table is nearest to the measured cut-off, on the deeper side. That puts the ceiling 15 V above it. The other 5 V are for the eye (a circle appears a little above the cut-off), the meter and drift.
+5. Measure once more: at DAC 0 V and RV1 at 0 the grid may be at most 15 V above the measured cut-off. Go there from the dimmest setting and stop if the meter gets there first; then R79 has to be larger. This also takes out the board's own tolerances, about ±6 V.
 
 No picture at all can also mean a fault: check focus, heater and the voltages before changing R79. R79 is at the cathode's −1375 V: change it only with the power off and the capacitors discharged.
 
@@ -121,6 +118,15 @@ All of these are models. The scripts are the D13-621GH board's, with this board'
 | The same, HT set to 264 V | +0.6 W (+11 %) | 1553 V |
 
 Start-up (`--start`): HT reaches 245 V in 61 ms, 98 ms with every tolerance the bad way, at most 258 V; L1 peaks at 1.9 A. It is slower than the D13-621GH board (48 and 80 ms), because C12 now charges with HT instead of long after it.
+
+**R160 and Q30 while C12 charges** (`--start`):
+
+| | R160, peak | Over half of that for | Energy | Q30, peak |
+| --- | --- | --- | --- | --- |
+| Typical | 1.7 W | 14 ms | 31 mJ | 0.5 W (70 V, 7 mA) |
+| Light load, boost at its strongest | 2.3 W | 15 ms | 42 mJ | 0.8 W (88 V, 9 mA) |
+
+At first Q30 is fully on and R160 alone limits the current. Vishay's [single-pulse curve](https://www.vishay.com/docs/20035/dcrcwe3.pdf) (CRCW) gives a 1206 about 2 to 2.5 W for such a pulse, no margin, and a 2010 about 5 W: so R160 is a 2010. The part in the BOM has no pulse curve that we found; it is of the same kind and size. Q30 stays at half of what its [data sheet](https://www.onsemi.com/pdf/datasheet/pzta42t1-d.pdf) allows for a whole second (about 19 mA at 88 V).
 
 **ACC's follower** (ngspice, one transistor model): 0.1 mA in or out moves ACC by 0.07 V, so about 0.7 kΩ. With the PZTA42's lowest current gain (25) it is about 3 kΩ.
 
@@ -142,13 +148,13 @@ Start-up (`--start`): HT reaches 245 V in 61 ms, 98 ms with every tolerance the 
 
 At power-on with the heater still hot, g1 is above the cut-off for 2.1 ms, before the grid rail is up.
 
-**Trace rotation** (ngspice): 36 mA through a warm coil (230 Ω) with RV7 at its end, 6.5 V left across Q31. With Q31's lowest current gain about 30 mA, 6°.
+**Trace rotation** (ngspice): 36 mA through a warm coil (230 Ω) with RV7 at its end, 6.5 V left across Q31. With Q31's lowest current gain about 30 mA, 6°. D38 takes over the coil's current when Q31 stops it (RV7's wiper lifts, +12 V goes before 15 V). It doesn't help when the plug is pulled with the power on, so don't.
 
 ## PCB
 
 ![Top](tube-board-d14-362-top.png)
 
-190 × 128 mm, 2 layers, the D13-621GH board's layout. New: ACC's follower between J4 and U11, the rotation sink beside J8 at the front edge.
+190 × 128 mm, 2 layers, the D13-621GH board's layout. New: ACC's follower between J4 and U11, the rotation sink beside J8 at the front edge, D38 right at the plug.
 
 - **Clearances on the finished copper** (`gaps.py`): all as IPC-2221B asks. 8.0 mm between ground and the cathode side, where 1.58 kV needs 7.9.
 - **Heat** (`heat.py`, still air): 7.6 W in all. The warmest part is Q2, 79 K above the air with 0.9 W assumed for it; the deflection transistors stay at or below 66 K, the plate loads at 60 K, 66 K with the spot held at the edge.

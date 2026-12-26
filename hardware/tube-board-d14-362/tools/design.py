@@ -173,6 +173,8 @@ part("RV7", "Device:R_Potentiometer_Trim", "2k rotation", FP_TRIM, 84, 176,
 part("Q31", "Transistor_BJT:PZTA42", "PZTA42", FP_SOT223, 100, 176, {"1": "ROT_W", "2": "COIL", "3": "ROT_E"})
 R("R164", "62R", 104, 182, "ROT_E", "GND", fp=FP_R1206)
 part("J8", "Connector_Generic:Conn_01x02", "Tube: rotation coil", FP_HDR2, 112, 168, {"1": "VIN15", "2": "COIL"})
+# when Q31 stops the current (RV7's wiper lifts, +12 V goes first) the coil keeps it flowing through here, not through Q31's breakdown
+part("D38", "Device:D", "BAS21", "Diode_SMD:D_SOD-323", 106, 168, {"1": "VIN15", "2": "COIL"})
 
 # ================================================================ HT boost
 part("U3", "Regulator_Controller:UC3843_SOIC8", "UCC28C53", FP_SOIC8, 62, 20, {
@@ -202,14 +204,14 @@ R("R11", "1M", 108, 10, "HT", "FB_M", fp=FP_R1206)
 R("R12", "1M", 108, 16, "FB_M", "FB_HT", fp=FP_R1206)
 R("R13", "20k", 108, 22, "FB_HT", "GND")
 # ACC (g2,g4): the sheet wants less than 10k and the mean Y potential within 4 V. The divider (Z 62k + 10k) through Q30: ~3k.
-# At start-up Q30 charges C12 with ~12 mA: R160 takes half of that heat. D37: C12 empties through the divider, not Q30's base
+# At start-up Q30 charges C12 with up to 22 mA: 2.3 W in R160 for some 14 ms, so a 2010 (0.75 W); Q30 up to 0.8 W. D37: C12 empties through the divider, not Q30's base
 R("R99", "100k", 48, 166, "HT", "ACC_T", fp=FP_R1206)
 part("RV6", "Device:R_Potentiometer_Trim", "50k astigmatism", FP_TRIM, 48, 173,
      {"1": "ACC_T", "2": "ACC_W", "3": "ACC_B"}, mpn="Bourns 3296W-1-503LF")
 R("R100", "100k", 48, 180, "ACC_B", "GND", fp=FP_R1206)
 R("R161", "10k", 56, 173, "ACC_W", "ACC_Q")
 part("Q30", "Transistor_BJT:PZTA42", "PZTA42", FP_SOT223, 64, 173, {"1": "ACC_Q", "2": "ACC_C", "3": "ACC"})
-R("R160", "4.7k", 66, 166, "HT", "ACC_C", fp=FP_R1206)
+R("R160", "4.7k", 66, 166, "HT", "ACC_C", fp=FP_R2010)
 part("D37", "Device:D", "BAS21", "Diode_SMD:D_SOD-323", 60, 180, {"1": "ACC_Q", "2": "ACC"})
 R("R162", "510k", 68, 180, "ACC", "GND", fp=FP_R1206)
 # g5, the shield, with the screen on it: HT / 2 +-50 V through a follower, which supplies the screen current
@@ -475,6 +477,7 @@ JLC = {
     ('24.9k', FP_R1206): ('C18000', '1206W4F2492T5E'),
     ('100k', FP_R1206): ('C17900', '1206W4F1003T5E'),
     ('4.7k', FP_R1206): ('C17936', '1206W4F4701T5E'),
+    ('4.7k', FP_R2010): ('C2999598', 'FRC2010F4701TS'),    # R160: 0.75 W, for the start's pulse
     ('510R', FP_R1206): ('C17991', '1206W4F5100T5E'),
     ('1k', FP_R1206): ('C4410', '1206W4F1001T5E'),
     ('100nF', FP_C0603): ('C14663', 'CC0603KRX7R9BB104'),
@@ -504,6 +507,7 @@ BY_REF = {
     'U12': ('C5279053', 'HT7550'),
     'D20': ('C12742', 'LBAS21HT1G'),
     'D37': ('C12742', 'LBAS21HT1G'),
+    'D38': ('C12742', 'LBAS21HT1G'),
     'Q23': ('C20526', 'MMBT3904'),
     'C12': ('', 'EGS2GM4R7F12OT, 4.7 uF 400 V radial (LCSC C112470)'),
     'U4': ('C2071868', 'AP63200WU-7'),

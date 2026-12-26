@@ -10,7 +10,7 @@ ladder of seven stages hung from ACC, and this board's loads. Its 100 nF 1 kV X7
 1. Without the ladder, HT held: the most the boost delivers at its current limit, L1's peak, over the tolerances.
 2. With the ladder (charged at the start) and every load, HT held by a source: the power left over, ACC-cathode voltage.
    RBOT is 15k there, so that the loop asks for full power.
-3. --start: from 0 V with the loop closed. --step: the load, or only the beam, off and on again.
+3. --start: from 0 V with the loop closed; also the pulses in R160 and Q30, which charge C12 (0.5 ms averages). --step: the load, or only the beam, off and on again.
 """
 import argparse
 import os
@@ -179,11 +179,11 @@ Dz gneg k dz
 TAIL=""".options method=gear reltol=3e-3 abstol=1e-9 vntol=1e-4 itl4=60
 {IC}
 .tran 100n {TEND} 0 100n uic
-.save v(ht) v(comp) v(n1) v(n2) v(n3) v(k) v(gneg) v(n6) v(n7) v(sw) v(src) v(cs) v(o) i(Vil) v(an) v(n4) v(n5) v(cz1) v(fb)
+.save v(acc) v(ht) v(comp) v(n1) v(n2) v(n3) v(k) v(gneg) v(n6) v(n7) v(sw) v(src) v(cs) v(o) i(Vil) v(an) v(n4) v(n5) v(cz1) v(fb)
 .control
 run
 set wr_singlescale
-wrdata o.txt v(ht) v(comp) v(n1) v(n2) v(n3) v(k) v(gneg) v(n6) v(n7) i(Vil) v(src) v(cs) v(o) v(sw) v(an) v(n4) v(n5) v(cz1) v(fb)
+wrdata o.txt v(ht) v(comp) v(n1) v(n2) v(n3) v(k) v(gneg) v(n6) v(n7) i(Vil) v(src) v(cs) v(o) v(sw) v(an) v(n4) v(n5) v(cz1) v(fb) v(acc)
 let done=1
 print done
 quit
@@ -279,10 +279,17 @@ def start(c, seg=24.0):
     a = np.vstack(parts)
     t, ht, comp, k, gneg, il, an = a[:, 0] * 1e3, *(a[:, i] for i in (1, 2, 6, 7, 10, 15))
     end, late = t > t[-1] - 3, t > 0.3
+    grid = np.arange(0, t[-1], 0.05)
+    avg = lambda y: np.convolve(np.interp(grid, t, y), np.ones(10) / 10, "same")[10:-10]
+    ir, uq = (ht - a[:, 20]) / 4.7e3, a[:, 20] - an
+    pr, pq = avg(ir * ir * 4.7e3), avg(ir * uq)
+    q = np.argmax(pq)
+    pulse = (f"; R160 up to {pr.max():.1f} W, over half of that for {(pr > pr.max() / 2).sum() * 0.05:.0f} ms, {np.trapezoid(ir * ir * 4.7e3, t):.0f} mJ; "
+             f"Q30 up to {pq[q]:.1f} W ({avg(uq)[q]:.0f} V, {avg(ir)[q] * 1e3:.0f} mA)")
     at = f"{t[np.argmax(ht > 245)]:.0f} ms" if ht.max() > 245 else f"after {t[-1]:.0f} ms"
     return (f"HT 245 V at {at}; highest {ht.max():.0f} V, at the end {ht[end].mean():.0f} V; COMP {comp[end].mean():.1f} V; "
             f"L1 {il[late].max():.2f} A; Eu {(an - k)[end].mean():.0f} V (highest {(an - k).max():.0f}), K {k[end].mean():.0f} V, "
-            f"ACC {an[end].mean():.0f} V (highest {an.max():.0f}), K - G_NEG {(k - gneg)[end].mean():.0f} V")
+            f"ACC {an[end].mean():.0f} V (highest {an.max():.0f}), K - G_NEG {(k - gneg)[end].mean():.0f} V" + pulse)
 
 
 T0, T1, T2 = 14, 26, 38      # ms: the load goes, comes back, the end

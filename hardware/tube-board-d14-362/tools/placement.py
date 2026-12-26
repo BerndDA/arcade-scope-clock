@@ -172,10 +172,11 @@ PLACE = {
     "R14": (63.6, 37.7, 270), "RV3": (62.5, 42.9, 180), "R15": (72.5, 42.9, 0), 
     "C46": (75.0, 32.5, 180), "C12": (81.0, 43.5, 270), "TP6": (84.0, 37.0, 0), "J4": (66.0, 78.2, 90),
     # ACC's follower, between the plug and the isolators' side 1
-    "R99": (75.9, 53.2, 270), "RV6": (75.9, 59.46, 90), "R100": (75.9, 69.9, 270), "R161": (80.2, 55.2, 270), "R160": (84.5, 53.8, 0),
+    "R99": (75.9, 53.2, 270), "RV6": (75.9, 59.46, 90), "R100": (75.9, 69.9, 270), "R161": (80.2, 55.2, 270), "R160": (84.9, 53.8, 0),
     "Q30": (83.2, 60.5, 0), "D37": (83.0, 66.5, 180), "R162": (82.6, 70.0, 0),
     # the rotation coil's current
     "R163": (47.5, 113.0, 0), "RV7": (51.5, 116.0, 180), "Q31": (65.0, 117.0, 0), "R164": (60.0, 122.0, 180), "J8": (70.5, 122.8, 90),
+    "D38": (71.77, 119.9, 0),
     # the shield's follower
     "Q29": (53.5, 38.0, 90), "R157": (50.2, 37.4, 270), "R158": (57.6, 41.0, 0), "R159": (58.0, 37.6, 0), "C81": (61.0, 56.2, 270),
     # bias, op-amps and pairs
@@ -411,7 +412,8 @@ def ultor(ctx):
     t("/ACC_T", [P("R99", "2"), P("RV6", "1")], 0.4)
     t("/ACC_B", [P("RV6", "3"), P("R100", "1")], 0.4)
     (cx, cy), (rx, ry) = P("Q30", "2"), P("R160", "2")
-    t("/ACC_C", [(rx, ry), (rx, cy - 1.0)], 0.4)                 # onto the tab
+    tx = PLACE["Q30"][0] + 3.15
+    t("/ACC_C", [(rx, ry), (rx, cy - 3.2), (tx, cy - 3.2 + rx - tx), (tx, cy)], 0.4)       # onto the tab
     t("/ACC_C", [(cx, cy), (PLACE["Q30"][0] + 3.15, cy)], 0.4)
     (wx, wy), (rx, ry) = P("RV6", "2"), P("R161", "1")
     t("/ACC_W", [(wx, wy), (77.6, wy), (78.6, wy - 1.0), (78.6, ry)], 0.3, B_Cu)
@@ -449,6 +451,17 @@ def ultor(ctx):
     ctx.via(vx, ay, "/G5", 0.8, 0.4)
     t("/G5", [(vx, ay), (vx, jy - 1.5), (vx + 1.5, jy), (jx, jy)], 0.3, B_Cu)
     ctx.via(vx + 0.1, cy, "/G5")
+
+
+def rotation(ctx):
+    """The coil's plug with its flyback diode right at it."""
+    P, t = ctx.pad, ctx.track
+    (jx, jy), (kx, ky) = P("J8", "1"), P("D38", "1")
+    t("/VIN15", [(jx, jy), (jx, ky + 0.3), (kx, ky)], 0.4)
+    (jx, jy), (ax, ay), y = P("J8", "2"), P("D38", "2"), PLACE["Q31"][1]
+    t("/COIL", [(jx, jy), (jx, ay + 0.3), (ax, ay)], 0.4)
+    t("/COIL", [(ax, ay), (ax, ay - 1.2), (ax - 1.0, ay - 2.2), (PLACE["Q31"][0] + 3.15, ay - 2.2)], 0.4)
+    t("/COIL", [(PLACE["Q31"][0] - 3.15, y), (PLACE["Q31"][0] + 3.15, y)], 0.4)
 
 
 def cathode_hv(ctx):
@@ -685,6 +698,7 @@ def customize(board, ctx):
     loads(board, ctx)
     ultor(ctx)
     cathode_hv(ctx)
+    rotation(ctx)
     # the switch node: from D3's track up to the ladder's first resistor
     x, y = ctx.pad("L1", "2")
     ctx.track("/SW_HT", [(x, y), (x + 1.5, LY), ctx.pad("R98", "1")], 0.6)

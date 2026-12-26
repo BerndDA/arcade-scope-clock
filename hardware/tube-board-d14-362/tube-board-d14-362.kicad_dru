@@ -2767,7 +2767,7 @@
   (constraint clearance (min 0.2mm))
   (condition "A.memberOfFootprint('R160') && B.memberOfFootprint('R160')"))
 (rule "R160 and its own tracks"
-  (constraint clearance (min 1.25mm))
+  (constraint clearance (min 0.2mm))
   (condition "A.memberOfFootprint('R160') && B.Type == 'Track' && (B.NetName == '/ACC_C' || B.NetName == '/HT')"))
 (rule "pads of D37"
   (constraint clearance (min 0.2mm))

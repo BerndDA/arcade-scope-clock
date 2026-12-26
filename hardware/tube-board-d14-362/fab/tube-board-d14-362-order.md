@@ -2,7 +2,7 @@
 
 Written by `hardware/tools/order_list.py` from `tools/design.py`; don't edit, change the design and rerun.
 
-**JLCPCB** makes the board and places 279 parts: upload `tube-board-d14-362-gerbers.zip`, `tube-board-d14-362-bom.csv` and `tube-board-d14-362-cpl.csv` from this folder. Everything below is ordered separately.
+**JLCPCB** makes the board and places 280 parts: upload `tube-board-d14-362-gerbers.zip`, `tube-board-d14-362-bom.csv` and `tube-board-d14-362-cpl.csv` from this folder. Everything below is ordered separately.
 
 ## Hand-fitted parts on the board
 
