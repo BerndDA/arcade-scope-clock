@@ -12,7 +12,7 @@ make viewer    # the picture live on the Mac, over USB, in Chrome: the clock's v
 make film      # a demo video in build/doom/film: the strokes and sounds above, drawn as on the tube, on the Mac; WIDE=1: as on a scope
 ```
 
-Needs `make get` in [simulator/tools/doom](../../simulator/tools/doom/README.md) (Doom's source and WAD, never in the repo) and the Pico SDK ([../controller/env.sh](../controller/env.sh)). Doom uses the clock's settings (calibration, tube or scope, speaker), at 0x3FC000 in the flash, and changes only one of them: SPEAKER, in Doom's options. Without the server the clock comes back over USB: `make flash` in [../controller](../controller) and [../kart](../kart).
+Needs `make get` in [simulator/tools/doom](../../simulator/tools/doom/README.md) (Doom's source and WAD, never in the repo) and the Pico SDK ([../controller/env.sh](../controller/env.sh)). `make image` is also what [the gamepad's card](../controller/README.md#from-the-gamepad) gets by `make pad` there; at QUIT GAME Doom asks the pad for its files first. Doom uses the clock's settings (calibration, tube or scope, speaker), at 0x3FC000 in the flash, and changes only one of them: SPEAKER, in Doom's options. Without the server the clock comes back over USB: `make flash` in [../controller](../controller) and [../kart](../kart).
 
 | Button | In the game | In a menu |
 | --- | --- | --- |

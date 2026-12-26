@@ -169,6 +169,8 @@ with tempfile.TemporaryDirectory() as d:
             assert code == want, f"PUT {path}: {code}"
         put("state/clock", b"scene COMICS\n", 204)
         put("state/clock", b"scene SID TUNES\n", 204)
+        put("state/clock", b"scene SID TUNES\n", 204)
+        assert web("state/clock-old") == b"scene COMICS\n"      # the one before, not written over by the same again
         assert web("state/clock") == b"scene SID TUNES\n"
         for bad in ("tunes.txt", "state/../tunes.txt", "state/", "state/a/b", "state/UP", "state/a.txt", "state/" + "a" * 33):
             put(bad, b"x", 403)

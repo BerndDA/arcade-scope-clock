@@ -173,15 +173,20 @@ static uint32_t come_n, turns;
 static uint8_t *come_to;
 static bool dead;
 const char *timesync_state(void) { return "CONNECTED"; }
+
+/* files.h: here only a server */
+bool files_any(void) { return settings.server[0]; }
+bool files_pad_new(void) { return false; }
+const char *files_name(void) { return settings.server; }
 uint32_t get_rand_32(void) { return (uint32_t)rand(); }
 void pad_picture_none(void) {}
 void fetch_start(const char *url, uint8_t *to, uint32_t max)
 {
 	turns++;
 	come = NULL;
-	if (!strcmp(url, "http://mac:8766/spc.txt")) { come = server_list; come_n = (uint32_t)strlen(server_list); }
+	if (!strcmp(url, "http://files/spc.txt")) { come = server_list; come_n = (uint32_t)strlen(server_list); }
 	for (int i = 0; i < SONGS; i++)
-		if (!strncmp(url, "http://mac:8766/spc/", 20) && strtoul(url + 20, NULL, 16) == server_crc[i]) { come = server_file[i]; come_n = STUNE_FILE; }
+		if (!strncmp(url, "http://files/spc/", 17) && strtoul(url + 17, NULL, 16) == server_crc[i]) { come = server_file[i]; come_n = STUNE_FILE; }
 	CHECK(come && come_n <= max, "%s", url);
 	come_to = to;
 	come_at = fake_us + 330000;

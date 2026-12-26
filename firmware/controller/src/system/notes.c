@@ -7,6 +7,7 @@
 
 #include "app.h"
 #include "fetch.h"
+#include "files.h"
 #include "pico/stdlib.h"
 #include "settings.h"
 #include "timesync.h"
@@ -43,8 +44,6 @@ void notes_scene(enum scene s)
 }
 
 void notes_station(void) { change(); }
-
-static void url(char *u, size_t n) { snprintf(u, n, "http://%s/state/clock", settings.server); }
 
 static void read_notes(void)
 {
@@ -92,8 +91,6 @@ static void ended(bool ok)
 
 void notes_poll(void)
 {
-	char u[96];
-
 	if (sending || start == ASKS) {
 		if (fetch_turn() != turn) {   /* the scene took it: again when that is done */
 			if (sending) changed = true;
@@ -105,19 +102,18 @@ void notes_poll(void)
 		if (s != FETCH_BUSY) ended(s == FETCH_DONE);
 		return;
 	}
-	if (!running || !settings.server[0] || (start == KNOWS && !changed)) return;
+	if (!running || !files_any() || (start == KNOWS && !changed)) return;
 	if (touched) start = KNOWS;   /* somebody chose a scene already: the old one is no news */
 	if (time_us_64() < at || strcmp(timesync_state(), "CONNECTED") || fetch_poll() != FETCH_IDLE) return;
-	url(u, sizeof u);
 	if (start == WAITS) {
 		start = ASKS;
-		fetch_start(u, (uint8_t *)text, sizeof text - 1);
+		fetch_start(FILES_URL "state/clock", (uint8_t *)text, sizeof text - 1);
 	} else {
 		if (!changed) return;
 		sending = true;
 		changed = false;   /* (a new one meanwhile sets it again) */
 		const int n = snprintf(text, sizeof text, "scene %s\nstation %d\n", scene_names[noted], settings.station);
-		fetch_put(u, (const uint8_t *)text, (uint32_t)n);
+		fetch_put(FILES_URL "state/clock", (const uint8_t *)text, (uint32_t)n);
 	}
 	turn = fetch_turn();
 }

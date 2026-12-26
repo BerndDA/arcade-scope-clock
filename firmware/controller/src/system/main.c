@@ -26,6 +26,7 @@
 #include "vectrex_scene.h"
 #include "gameboy_scene.h"
 #include "led.h"
+#include "files.h"
 #include "install.h"
 #include "loading.h"
 #include "menu.h"
@@ -264,10 +265,11 @@ static void cal_enter(void);
 static const char *game_name(unsigned game) { return game == BOOT_KART ? "KART" : game == BOOT_FZERO ? "FZERO" : "MWORLD"; }
 bool app_game_here(unsigned game) { return boot_game() == game; }
 bool app_game_there(unsigned game) { return app_game_here(game) || (roms_reached() && roms_firmware(game_name(game))); }
-bool app_game_may(unsigned game) { return app_game_there(game) || (!roms_known() && settings.server[0] && settings.ssid[0]); }
+bool app_game_may(unsigned game) { return app_game_there(game) || (!roms_known() && files_any() && settings.ssid[0]); }
 static void leave_for(unsigned program)
 {
 	if (save_pending) settings_save();
+	BOOT_FROM = files_pad_ip();
 	sid_bus_mute(true);
 	pad_sleep(true);   /* else the pad holds on to this connection for its 4 s and takes no new one */
 	sleep_ms(150);
@@ -573,7 +575,7 @@ static void load_game(unsigned game)
 	uint8_t *ram = mode_ram_rest(0, &room);
 	if (room < INSTALL_RAM) return;
 	load_name = game == BOOT_KART ? "MARIO KART" : game == BOOT_FZERO ? "F-ZERO" : "MARIO WORLD";
-	snprintf(url, sizeof url, "http://%s/games/%08lx", settings.server, (unsigned long)crc);
+	snprintf(url, sizeof url, FILES_URL "games/%08lx", (unsigned long)crc);
 	struct beam_stats was, is;
 	loading_begin();
 	beam_get_stats(&was, 1);
@@ -664,6 +666,7 @@ int main(void)
 	printf("boot loader: %lu us\n", (unsigned long)BOOT_TOOK);
 	if (BOOT_LATE) printf("boot loader: its picture's refills: %lu late, the longest %lu us\n", (unsigned long)BOOT_LATE & 0xFFFF, (unsigned long)BOOT_LATE >> 16);
 	BOOT_LATE = 0;
+	BOOT_FROM = 0;
 	printf("settings %s; time zone %s, 12 hours %s, drift %s, screen %s%s\n", stored ? "from the flash" : "default (none stored)",
 	       settings.tz, settings.h12 ? "on" : "off", settings.drift ? "on" : "off", settings.round ? "tube (round)" : "scope", settings_edge() ? ", its edge drawn" : "");
 	if (wifi) {

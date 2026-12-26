@@ -2,6 +2,7 @@
  * the list changed while it is used, the scene left at any moment. What is loaded has to be whole and the one asked
  * for; nothing may come into the shared RAM after roms_stop() */
 #include "../src/system/roms.c"
+#include "../src/system/settings.h"
 
 #include <stdlib.h>
 
@@ -15,6 +16,11 @@ uint32_t get_rand_32(void) { seed ^= seed << 13; seed ^= seed >> 17; return seed
 static uint32_t rnd(uint32_t n) { return get_rand_32() % n; }
 static const char *wifi = "CONNECTED";
 const char *timesync_state(void) { return wifi; }
+
+/* files.h: here only a server */
+bool files_any(void) { return settings.server[0]; }
+bool files_pad_new(void) { return false; }
+const char *files_name(void) { return settings.server; }
 
 /* ---- the server and the fetcher */
 #define GAMES 12
@@ -49,15 +55,15 @@ void fetch_start(const char *url, uint8_t *to, uint32_t max)
 	src = NULL;
 	dst = to;
 	src_got = 0;
-	CHECK(!strncmp(url, "http://mac:8766/games", 21), "%s", url);
-	if (!strcmp(url + 21, ".txt")) {
+	CHECK(!strncmp(url, "http://files/games", 18), "%s", url);
+	if (!strcmp(url + 18, ".txt")) {
 		src = (const uint8_t *)index_text;
 		src_size = (uint32_t)strlen(index_text);
 		CHECK(to == (uint8_t *)text && max < sizeof text, "the list goes elsewhere");
 	} else {
 		CHECK(lent && to >= lent && to + max <= lent + lent_size, "outside the lent memory");
 		CHECK(!((uintptr_t)to & 7), "not aligned");
-		for (int i = 0; i < GAMES; i++) if (game[i].there && game[i].crc == strtoul(url + 22, NULL, 16)) { src = game[i].data; src_size = game[i].size; }
+		for (int i = 0; i < GAMES; i++) if (game[i].there && game[i].crc == strtoul(url + 19, NULL, 16)) { src = game[i].data; src_size = game[i].size; }
 	}
 	will_fail = !src || src_size > max || (int)rnd(100) < trouble;
 	if (!src) { src = (const uint8_t *)""; src_size = 0; }

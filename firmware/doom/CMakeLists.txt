@@ -36,12 +36,12 @@ set(CLOCK ${CMAKE_CURRENT_LIST_DIR}/../controller/src)
 set(COMMON ${CMAKE_CURRENT_LIST_DIR}/../common)
 set(OURS src/main.c src/measure.c src/picture.c src/keys.c src/usbview.c ${LITE} ${SIM}/doomlines.c ${SIM}/doomscreen.c ${SIM}/doomtext.c)
 set(CLOCKS ${CLOCK}/output/beam.c ${CLOCK}/output/stream.c ${CLOCK}/output/vfill.c ${CLOCK}/output/calib.c ${CLOCK}/output/spirals.c
-    ${CLOCK}/system/settings.c ${CLOCK}/system/pad.c ${CLOCK}/sound/sid_bus.c)
+    ${CLOCK}/system/settings.c ${CLOCK}/system/pad.c ${COMMON}/pad/padlink.c ${CLOCK}/sound/sid_bus.c)
 list(REMOVE_ITEM NAMES ${DOOM}/am_map.c)     # doommap.c includes it
 add_executable(scope_doom ${OURS} ${CLOCKS} ${SIM}/doommap.c ${NAMES} ${ANGLES})
 pico_generate_pio_header(scope_doom ${CLOCK}/output/beam.pio)
 pico_btstack_make_gatt_header(scope_doom PRIVATE ${CLOCK}/system/clock_gatt.gatt)
-target_include_directories(scope_doom PRIVATE engine src ${CMAKE_CURRENT_BINARY_DIR} ${SIM} ${CLOCK}/output ${CLOCK}/system ${CLOCK}/sound ${COMMON}/scope ${COMMON}/snes ${COMMON}/boot)
+target_include_directories(scope_doom PRIVATE engine src ${CMAKE_CURRENT_BINARY_DIR} ${SIM} ${CLOCK}/output ${CLOCK}/system ${CLOCK}/sound ${COMMON}/scope ${COMMON}/snes ${COMMON}/boot ${COMMON}/pad ${CMAKE_CURRENT_LIST_DIR}/../../build/pad)
 target_include_directories(scope_doom SYSTEM PRIVATE ${DOOM})
 # WAD_OFFSET: where the WAD lies in the flash, below the clock's settings, which stay. The lists: a frame has at most
 # about 900 orbits. No video, no picture on the pad: their buffers small
@@ -54,11 +54,14 @@ if(TUBE STREQUAL "DG7-74A")
     target_compile_definitions(scope_doom PRIVATE SCOPE_TUBE_DG7_74A)
 endif()
 target_compile_definitions(scope_doom PRIVATE SID_KICK SID_KICK_SOCKET)
+# The way back's files from the gamepad: the key it shares with the clock, made at the first build
+execute_process(COMMAND python3 ${COMMON}/pad/key.py COMMAND_ERROR_IS_FATAL ANY)
+target_compile_definitions(scope_doom PRIVATE PAD_FILES)
 set_source_files_properties(${OURS} PROPERTIES COMPILE_OPTIONS "-O2;-Wall;-Wextra;-Wno-unused-parameter;-Wdouble-promotion")
 set_source_files_properties(${SIM}/doommap.c PROPERTIES COMPILE_OPTIONS "-O2;-w" COMPILE_DEFINITIONS AM_Drawer=dropped_AM_Drawer)
 set_source_files_properties(engine/lite_render.c PROPERTIES OBJECT_DEPENDS ${ANGLES})
 # The radio for the pad only: Bluetooth without Wi-Fi's network
-target_link_libraries(scope_doom pico_stdlib pico_multicore hardware_pio hardware_dma hardware_flash hardware_spi hardware_pwm hardware_uart hardware_watchdog
+target_link_libraries(scope_doom pico_stdlib pico_rand pico_multicore hardware_pio hardware_dma hardware_flash hardware_spi hardware_pwm hardware_uart hardware_watchdog
     pico_cyw43_arch_none pico_btstack_ble pico_btstack_cyw43)
 # The Wi-Fi firmware from its partition (../boot). The SDK wants 4 KB for a moment to find it: Doom's zone, still unused
 pico_use_wifi_firmware_partition(scope_doom NO_EMBEDDED_PT)

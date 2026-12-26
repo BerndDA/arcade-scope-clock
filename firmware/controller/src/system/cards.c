@@ -7,6 +7,7 @@
 
 #include <stdio.h>
 
+#include "files.h"
 #include "mode.h"
 #include "pad.h"
 #include "roms.h"
@@ -16,7 +17,7 @@
 /* What a C64 game is about, or why there is none. NULL: none of the cartridges */
 static const char *about(const char *game, const char *text)
 {
-	if (!settings.server[0]) return "No server: make serve in firmware/controller on the Mac, and @server here.";
+	if (!files_any()) return "No server: make serve in firmware/controller on the Mac, and @server here.";
 	if (!roms_known() || (game && roms_there(ROM_C64, game))) return text;   /* (not known yet: it will be there) */
 	return "It isn't on the server. firmware/controller/README.md says how to get it there.";
 }
@@ -75,7 +76,7 @@ void card_scene(enum scene s, bool attract)
 		pad_card_line('K', "COMICS");
 		pad_card_line('T', "xkcd on the scope");
 		if (comic_count()) pad_card_line('L', "Comics\t%d", comic_count());
-		else pad_card_line('X', "%s", settings.server[0] ? "They come from the server." : "No comics: make serve and @server, or make comics.");
+		else pad_card_line('X', "%s", files_any() ? "They come from the server." : "No comics: make serve and @server, or make comics.");
 		pad_card_line('S', "by Randall Munroe, xkcd.com (CC BY-NC 2.5)");
 		pad_card_line('H', "LEFT / RIGHT: the comic   A: the next page");
 		break;

@@ -13,5 +13,10 @@ constexpr size_t SCREEN_CARD_MAX = 1024 + 3 + 10 * 2048;
 void screenLocal(const char *text);
 // Light the backlight again for a while (the Volume button)
 void screenWake();
+// A file on its way (files.cpp), so many bytes of it: a small one as an arrow and a bar beside the battery, one with a
+// name (a game) large over the card, which comes back after it. out: to the clock; else from the Mac to the card. Any task
+void screenTransfer(const char *name, bool out, uint32_t done, uint32_t size);
+void screenTransferEnd();
+bool screenTransfers();
 // The battery, for the card's corner
 void screenBattery(uint8_t percent);

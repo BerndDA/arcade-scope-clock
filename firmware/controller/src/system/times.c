@@ -1,77 +1,134 @@
-/* The cartridges' memories between the server and the games, see times.h */
+/* The cartridges' memories between the server, the gamepad's card and the games, see times.h
+ *
+ * Both places keep a copy, 2048 bytes and a generation behind them (4 bytes, 0 in a file without). Each is looked at
+ * before anything is stored there; the newest wins, on the pad's side if they are of the same age. What was just played
+ * is newer than all that is found, unless it was played with nothing known: then what is found is more. The one written
+ * over stays beside it as NAME-old (files.cpp, serve.py). */
 #include "times.h"
 
 #include <stdio.h>
 #include <string.h>
 
 #include "fetch.h"
+#include "files.h"
 #include "pico/stdlib.h"
 #include "settings.h"
 #include "timesync.h"
 
 #define AGAIN_US 5000000
 #define SELDOM_US 30000000      /* after three tries */
+#define FILE_BYTES (CARRY_BYTES + 4)
+#define GEN_SHIFT 2             /* in the carry's flags, which the games hand back */
 
+enum { ON_PAD, ON_SERVER, PLACES };
+static const char *const place_name[PLACES] = {"the gamepad", "the server"};
 static const char *const name[CARRY_GAMES] = {"kart", "fzero", "mworld"};
 static struct keep {
-	uint8_t sram[CARRY_BYTES];
-	bool known;             /* they are the server's, or go on from them */
-	bool news;              /* not yet there */
-	uint64_t at;            /* not before */
-	int failed;
+	uint8_t sram[FILE_BYTES];       /* the generation behind them for the file */
+	uint32_t gen;
+	bool any;               /* there are some: found, or played */
+	bool known;             /* they go on from what was found, or there was nothing */
+	bool news;              /* played, and not stored anywhere yet */
+	bool played;            /* since the last start of the clock */
+	struct {
+		bool seen, has;
+		uint32_t gen;
+		uint64_t at;    /* not before */
+		int failed;
+	} in[PLACES];
 } keeps[CARRY_GAMES];
-static uint8_t came[CARRY_BYTES + 1];
-static int its;                 /* whose turn it is */
+static uint8_t came[FILE_BYTES + 1];
+static int its, place;          /* whose turn it is, and where */
 static bool running, sending;
 static uint32_t turn;           /* which fetch is ours */
+
+static bool usable(int p) { return settings.ssid[0] && (p == ON_PAD ? files_pad() : settings.server[0] != 0); }
 
 void times_take(void)
 {
 	for (int g = 0; g < CARRY_GAMES; g++) {
 		struct keep *k = &keeps[g];
 		if (!carry_good(g)) continue;
-		memcpy(k->sram, carry_at(g)->sram, sizeof k->sram);
-		k->known = carry_at(g)->flags & CARRY_KNOWN;
-		k->news = carry_at(g)->flags & CARRY_NEW;
-		if (!k->news) carry_clear(g);   /* else once the server has them: they outlast a crash of the clock, too */
+		const uint32_t flags = carry_at(g)->flags;
+		memcpy(k->sram, carry_at(g)->sram, CARRY_BYTES);
+		k->known = flags & CARRY_KNOWN;
+		k->news = k->played = flags & CARRY_NEW;
+		k->any = k->known || k->news;
+		k->gen = (flags >> GEN_SHIFT) + k->news;
+		if (!k->news) carry_clear(g);   /* else once it is stored: they outlast a crash of the clock, too */
 	}
 }
 
 void times_hand(void)
 {
-	for (int g = 0; g < CARRY_GAMES; g++) carry_put(g, keeps[g].sram, (keeps[g].known ? CARRY_KNOWN : 0) | (keeps[g].news ? CARRY_NEW : 0));
+	for (int g = 0; g < CARRY_GAMES; g++) {
+		const struct keep *k = &keeps[g];
+		/* (what wasn't stored yet gets its generation again on the way back) */
+		carry_put(g, k->sram, (k->known ? CARRY_KNOWN : 0) | (k->news ? CARRY_NEW : 0) | (k->gen - (k->news && k->gen)) << GEN_SHIFT);
+	}
 }
 
-bool times_ready(int game) { return keeps[game].known || keeps[game].failed || !settings.server[0] || !settings.ssid[0]; }
+/* Every place there is was looked at, or can't be now */
+static bool looked(const struct keep *k)
+{
+	for (int p = 0; p < PLACES; p++) if (usable(p) && !k->in[p].seen && !k->in[p].failed) return false;
+	return true;
+}
+bool times_ready(int game) { return looked(&keeps[game]); }
+
+static uint32_t get32(const uint8_t *b) { return b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24; }
+static void put32(uint8_t *b, uint32_t v) { for (int i = 0; i < 4; i++) b[i] = (uint8_t)(v >> 8 * i); }
+
+/* What is in a place, against ours */
+static void found(struct keep *k, int p, uint32_t gen)
+{
+	k->in[p].has = true;
+	k->in[p].gen = gen;
+	if (k->any && !memcmp(k->sram, came, CARRY_BYTES)) {
+		if (gen > k->gen) k->gen = gen;
+		if (gen == k->gen && k->news) {         /* it was stored, and nobody heard */
+			k->news = false;
+			carry_clear(its);
+		}
+	} else if (k->played && k->known) {
+		if (gen >= k->gen) k->gen = gen + 1;
+	} else if (k->any && k->known && gen <= k->gen && !(gen == k->gen && p == ON_PAD)) {
+		if (gen == k->gen) k->gen++;            /* others of the same age: ours go there, too */
+	} else {
+		/* played with nothing known: what was there is more */
+		if (k->news) printf("%s: %s has records already, the new ones are dropped\n", name[its], place_name[p]);
+		memcpy(k->sram, came, CARRY_BYTES);
+		k->gen = gen + (k->any && k->known && gen == k->gen);
+		k->any = k->known = true;
+		k->news = k->played = false;
+		carry_clear(its);
+	}
+}
 
 static void ended(bool ok)
 {
 	struct keep *const k = &keeps[its];
 	const char *why = ok ? "" : fetch_error();
 	const uint32_t size = fetch_size();
+	const int p = place;
 
 	fetch_stop();
-	k->at = time_us_64() + (k->failed < 3 ? AGAIN_US : SELDOM_US);
+	k->in[p].at = time_us_64() + (k->in[p].failed < 3 ? AGAIN_US : SELDOM_US);
 	if (ok && sending) {
+		k->in[p].has = true;
+		k->in[p].gen = k->gen;
+		k->in[p].failed = 0;
 		k->news = false;
-		k->failed = 0;
 		carry_clear(its);
-		printf("%s: its records are stored on the server\n", name[its]);
-	} else if (ok || strstr(why, "404") || strstr(why, "too large")) {
-		if (sending) goto bad;
-		if (ok && size == CARRY_BYTES) {
-			/* played without them meanwhile: the older ones are more */
-			if (k->news) printf("%s: the server has records already, the new ones are dropped\n", name[its]);
-			memcpy(k->sram, came, sizeof k->sram);
-			k->news = false;
-			carry_clear(its);
-		} else if (!k->news) memset(k->sram, 0, sizeof k->sram);
-		k->known = true;
-		k->failed = 0;
-		k->at = 0;
-	} else {
-bad:
-		if (!k->failed++) printf("%s: its records: %s\n", name[its], why);
+		printf("%s: its records are stored on %s\n", name[its], place_name[p]);
+	} else if (!sending && (ok || strstr(why, "404") || strstr(why, "too large"))) {
+		k->in[p].seen = true;
+		k->in[p].failed = 0;
+		k->in[p].at = 0;
+		if (ok && (size == CARRY_BYTES || size == FILE_BYTES)) found(k, p, size == FILE_BYTES ? get32(came + CARRY_BYTES) : 0);
+	} else if (!k->in[p].failed++) printf("%s: its records on %s: %s\n", name[its], place_name[p], why);
+	if (!k->known && looked(k)) {                   /* nothing found, and somebody was asked */
+		for (int q = 0; q < PLACES; q++) if (k->in[q].seen) k->known = true;
 	}
 }
 
@@ -87,14 +144,17 @@ void times_poll(void)
 		ended(s == FETCH_DONE);
 		return;
 	}
-	its = (its + 1) % CARRY_GAMES;
+	if (++place == PLACES) { place = 0; its = (its + 1) % CARRY_GAMES; }
 	struct keep *const k = &keeps[its];
-	if ((k->known && !k->news) || !settings.server[0] || time_us_64() < k->at) return;
+	if (!usable(place) || time_us_64() < k->in[place].at) return;
+	sending = k->in[place].seen;    /* first ask: nobody's records are written over unseen */
+	if (sending && (!k->known || !k->any || !looked(k) || (k->in[place].has && k->in[place].gen >= k->gen))) return;
 	if (strcmp(timesync_state(), "CONNECTED") || fetch_poll() != FETCH_IDLE) return;
-	snprintf(u, sizeof u, "http://%s/state/%s", settings.server, name[its]);
-	sending = k->known;         /* first ask: nobody's records are written over unseen */
-	if (sending) fetch_put(u, k->sram, sizeof k->sram);
-	else fetch_start(u, came, sizeof came - 1);
+	if (place == ON_PAD) snprintf(u, sizeof u, FILES_PAD_URL "state/%s", name[its]);
+	else snprintf(u, sizeof u, "http://%s/state/%s", settings.server, name[its]);
+	put32(k->sram + CARRY_BYTES, k->gen);
+	if (sending) fetch_put(u, k->sram, FILE_BYTES);
+	else fetch_start(u, came, FILE_BYTES);
 	running = true;
 	turn = fetch_turn();
 }

@@ -14,11 +14,14 @@
 // The display (screen.cpp) shows a card the clock writes to the pad when its scene changes (the
 // SID tune, the game, the clock face): a service of its own, "Scope Clock Card". Drawn once by a
 // task below the loop's priority; the backlight goes out 30 s later, Volume lights it again.
+//
+// Its SD card can hold the clock's files: files.cpp serves them over Wi-Fi when the clock asks.
 
 #include <Arduino.h>
 #include <BleGamepad.h>
 #include <NimBLEDevice.h>
 #include <esp_wifi.h>
+#include "files.h"
 #include "screen.h"
 
 // ODROID-GO pins (Hardkernel's odroid-go library). The buttons pull low when pressed; the d-pad is
@@ -70,6 +73,7 @@ protected:
     NimBLEService *svc = server->createService(CARD_SERVICE);
     NimBLECharacteristic *c = svc->createCharacteristic(CARD_CHAR, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR);
     c->setCallbacks(new CardWrites());
+    filesService(svc);
   }
 };
 
@@ -231,7 +235,7 @@ void loop() {
   const uint32_t now = millis();
 
   const bool connected = pad.isConnected();
-  digitalWrite(PIN_LED, connected ? HIGH : (now / 500) % 2);
+  digitalWrite(PIN_LED, screenTransfers() ? (now / 60) % 2 : connected ? HIGH : (now / 500) % 2);   // it flickers while a file goes out
   if (connected != wasConnected) {
     Serial.println(connected ? "connected" : "disconnected, advertising");
     wasConnected = connected;

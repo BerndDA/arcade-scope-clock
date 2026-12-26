@@ -17,7 +17,7 @@ What the clock asks for:
     /spc/<crc32>         a song of the SNES by itself; its name in the index: GAME/TITLE, a game's one after the other
     /mod/<crc32>         an Amiga module (.mod), or FastTracker's (.xm) as xm.py packs it, up to MOD_MAX bytes
     /state/<name>        what the clock wants to find again (its scene, ...): PUT stores up to 4 KB, GET reads it. It
-                         is in the folder's state/; a server without PUT does, the clock then starts with its clock face
+                         is in the folder's state/, the one before as <name>-old; a server without PUT does, the clock then starts with its clock face
 What a file is it tells from its ending and its head, a cartridge's name from its header. The comics come one by one, each as a pack of its own (comic.c reads it
 like the whole). No login: whoever is in the network can read it all, and store a few KB. Standard library only.
 """
@@ -352,12 +352,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         folder = os.path.join(self.directory, "state")
         path = os.path.join(folder, name[1])
         os.makedirs(folder, exist_ok=True)
-        if not os.path.exists(path) and len(os.listdir(folder)) >= STATES:
+        if not os.path.exists(path) and sum(not f.endswith("-old") for f in os.listdir(folder)) >= STATES:
             return self.refuse(507)
         self.connection.settimeout(10)
         data = self.rfile.read(int(size))
         if len(data) != int(size):
             return self.refuse(400)
+        if os.path.exists(path):        # the one before stays beside it
+            with open(path, "rb") as f:
+                was = f.read()
+            if was != data:
+                replace(path + "-old", was)
         replace(path, data)
         self.send_response(204)
         self.end_headers()

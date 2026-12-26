@@ -35,6 +35,9 @@
  * The menu's card (pad_overlay_*) goes out over the scene's, without a
  * picture and without waiting for one; the scene's cards meanwhile are kept
  * aside, and the latest goes out again when the menu closes.
+ *
+ * With PAD_FILES (the clock and Doom, not the SNES games) also the question for the pad's files (pad_files_*,
+ * ../../../common/pad/padlink.h): looked for once the card's characteristic is found.
  */
 #include "pad.h"
 
@@ -50,6 +53,16 @@
 #include "clock_gatt.h"
 #include "pico/cyw43_arch.h"
 #include "scope.h"
+
+#ifdef PAD_FILES
+#include "padlink.h"
+#include "pico/rand.h"
+static void files_connected(void);
+static void files_gone(void);
+#else
+static void files_connected(void) {}
+static void files_gone(void) {}
+#endif
 
 static const char PAD_NAME[] = "Scope Clock Pad";
 
@@ -251,6 +264,7 @@ static void card_gatt_event(uint8_t packet_type, uint16_t channel, uint8_t *pack
 		else note("no screen on the pad (no card service)");
 		card_found = true;
 		card_kick();
+		files_connected();
 		break;
 	}
 	default:
@@ -282,6 +296,146 @@ static void card_connected(void)
 	btstack_run_loop_set_timer(&card_timer, 100);
 	btstack_run_loop_add_timer(&card_timer);
 }
+
+#ifdef PAD_FILES
+/* ---- The pad's files: 5c0c1a02-7d1e-4b8a-9f3e-0d6a5c0c1a00 */
+static const uint8_t FILES_UUID[16] = {0x5c, 0x0c, 0x1a, 0x02, 0x7d, 0x1e, 0x4b, 0x8a,
+                                       0x9f, 0x3e, 0x0d, 0x6a, 0x5c, 0x0c, 0x1a, 0x00};
+static enum { FILES_OFF, FILES_LOOKS, FILES_FOUND, FILES_LISTENS, FILES_TELLS, FILES_LINKED } files_link;   /* TELLS: subscribing */
+static gatt_client_characteristic_t files_chr;
+static gatt_client_notification_t files_note;
+static btstack_timer_source_t files_timer;
+static uint8_t files_msg[PADLINK_ASK], files_nonce[PADLINK_NONCE];   /* BTstack reads the message while it goes out */
+static bool files_due;       /* files_msg is to go out */
+static int files_tries;
+static volatile enum pad_files files_is;
+static volatile uint32_t files_ip;
+
+static void files_step(btstack_timer_source_t *ts);
+static void files_soon(uint32_t ms)
+{
+	btstack_run_loop_remove_timer(&files_timer);
+	btstack_run_loop_set_timer_handler(&files_timer, files_step);
+	btstack_run_loop_set_timer(&files_timer, ms);
+	btstack_run_loop_add_timer(&files_timer);
+}
+
+static void files_event(uint8_t packet_type, uint16_t channel, uint8_t *packet, uint16_t size)
+{
+	(void)packet_type;
+	(void)channel;
+	(void)size;
+	switch (hci_event_packet_get_type(packet)) {
+	case GATT_EVENT_CHARACTERISTIC_QUERY_RESULT:
+		gatt_event_characteristic_query_result_get_characteristic(packet, &files_chr);
+		files_link = FILES_FOUND;
+		break;
+	case GATT_EVENT_QUERY_COMPLETE: {
+		const uint8_t e = gatt_event_query_complete_get_att_status(packet);
+		uint16_t mtu = ATT_DEFAULT_MTU;
+		if (files_link == FILES_FOUND) {
+			gatt_client_get_mtu(con, &mtu);
+			if (mtu < PADLINK_ASK + 3) {
+				note("its files can't be asked for (MTU %u)", mtu);
+				files_link = FILES_OFF;
+				break;
+			}
+			gatt_client_listen_for_characteristic_value_updates(&files_note, files_event, con, &files_chr);
+			files_link = FILES_LISTENS;
+			files_soon(1);
+		} else if (files_link == FILES_TELLS) {
+			files_link = e ? FILES_OFF : FILES_LINKED;
+			if (e) note("its files: 0x%02x", e);
+			else if (files_is == PAD_FILES_NONE) files_is = PAD_FILES_IDLE;
+			if (files_due) files_soon(1);
+		} else if (files_link == FILES_LOOKS) {
+			files_link = FILES_OFF;   /* an older firmware on the pad */
+		} else if (files_link == FILES_LINKED && e) {
+			note("its files: asked, 0x%02x", e);
+			files_is = PAD_FILES_CANT;
+		}
+		break;
+	}
+	case GATT_EVENT_NOTIFICATION: {
+		enum padlink_state s;
+		uint8_t ip[4];
+		uint16_t port;
+		if (gatt_event_notification_get_value_handle(packet) != files_chr.value_handle) break;
+		if (!padlink_said(gatt_event_notification_get_value(packet), gatt_event_notification_get_value_length(packet), files_nonce, &s, ip, &port)) {
+			note("an answer without the key, or to an older question");
+			break;
+		}
+		if (s == PADLINK_JOINS) break;
+		files_ip = (uint32_t)ip[0] | (uint32_t)ip[1] << 8 | (uint32_t)ip[2] << 16 | (uint32_t)ip[3] << 24;
+		files_is = s == PADLINK_SERVES && port == PADLINK_PORT ? PAD_FILES_SERVES : s == PADLINK_NO_CARD ? PAD_FILES_NO_CARD : PAD_FILES_CANT;
+		note("%s", s == PADLINK_SERVES ? "serves its files" : s == PADLINK_NO_CARD ? "no SD card in it" : "it can't join the Wi-Fi");
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+/* The next request; the GATT client does one at a time, so it may have to wait */
+static void files_step(btstack_timer_source_t *ts)
+{
+	uint8_t e = ERROR_CODE_SUCCESS;
+
+	(void)ts;
+	if (state != READY) return;
+	if (files_link == FILES_LOOKS) e = gatt_client_discover_characteristics_for_handle_range_by_uuid128(files_event, con, 1, 0xffff, FILES_UUID);
+	else if (files_link == FILES_LISTENS) {
+		files_link = FILES_TELLS;
+		e = gatt_client_write_client_characteristic_configuration(files_event, con, &files_chr, GATT_CLIENT_CHARACTERISTICS_CONFIGURATION_NOTIFICATION);
+		if (e) files_link = FILES_LISTENS;
+	} else if (files_link == FILES_LINKED && files_due) {
+		e = gatt_client_write_value_of_characteristic(files_event, con, files_chr.value_handle, sizeof files_msg, files_msg);
+		if (!e) files_due = false;
+	}
+	if (!e) files_tries = 0;
+	else if (++files_tries < 100) files_soon(50);
+}
+
+static void files_connected(void)
+{
+	if (files_link != FILES_OFF) return;
+	files_link = FILES_LOOKS;
+	files_tries = 0;
+	files_soon(20);
+}
+
+static void files_gone(void)
+{
+	btstack_run_loop_remove_timer(&files_timer);
+	if (files_link >= FILES_LISTENS) gatt_client_stop_listening_for_characteristic_value_updates(&files_note);
+	files_link = FILES_OFF;
+	files_due = false;
+	files_is = PAD_FILES_NONE;
+}
+
+void pad_files_ask(const char *ssid, const char *pass)
+{
+	uint32_t r[PADLINK_NONCE / 4];
+
+	for (int i = 0; i < PADLINK_NONCE / 4; i++) r[i] = get_rand_32();
+	lock();
+	if (files_link == FILES_LINKED) {
+		memcpy(files_nonce, r, sizeof files_nonce);
+		padlink_ask(files_msg, files_nonce, ssid, pass);
+		files_is = PAD_FILES_ASKED;
+		files_due = true;
+		files_tries = 0;
+		files_soon(1);
+	}
+	unlock();
+}
+
+enum pad_files pad_files(uint32_t *ip)
+{
+	if (ip) *ip = files_ip;
+	return files_is;
+}
+#endif
 
 static void hid_event(uint8_t packet_type, uint16_t channel, uint8_t *packet, uint16_t size)
 {
@@ -376,6 +530,7 @@ static void hci_event(uint8_t packet_type, uint16_t channel, uint8_t *packet, ui
 		card_handle = 0;
 		card_waiting = false;
 		btstack_run_loop_remove_timer(&card_timer);
+		files_gone();
 		struct pad_state s = {0};
 		cur = s;
 		if (state == SCANNING || state == W4_WORKING || state == ASLEEP) break;

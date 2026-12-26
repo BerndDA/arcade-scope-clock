@@ -24,6 +24,11 @@ static int paused;
 void sound_pause(void) { paused++; }
 void sound_resume(void) { paused--; }
 const char *timesync_state(void) { return "CONNECTED"; }
+
+/* files.h: here only a server */
+bool files_any(void) { return settings.server[0]; }
+bool files_pad_new(void) { return false; }
+const char *files_name(void) { return settings.server; }
 uint32_t get_rand_32(void) { return 1; }
 void pad_picture_later(uint32_t ms) { (void)ms; }
 void pad_picture_none(void) {}
@@ -65,8 +70,8 @@ static bool dead;
 void fetch_start(const char *url, uint8_t *to, uint32_t max)
 {
 	come = NULL;
-	if (!strcmp(url, "http://mac:8766/mod.txt")) { come = server_list; come_n = (uint32_t)strlen(server_list); }
-	for (int i = 0; i < SONGS; i++) if (!strncmp(url, "http://mac:8766/mod/", 20) && strtoul(url + 20, NULL, 16) == server_crc[i]) { come = server_file[i]; come_n = server_size[i]; }
+	if (!strcmp(url, "http://files/mod.txt")) { come = server_list; come_n = (uint32_t)strlen(server_list); }
+	for (int i = 0; i < SONGS; i++) if (!strncmp(url, "http://files/mod/", 17) && strtoul(url + 17, NULL, 16) == server_crc[i]) { come = server_file[i]; come_n = server_size[i]; }
 	CHECK(come && come_n <= max && to >= room && to + come_n <= room + sizeof room, "%s", url);
 	come_to = to;
 	come_at = fake_us + 330000;

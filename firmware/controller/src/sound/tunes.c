@@ -18,6 +18,7 @@
 #include "c64.h"
 #include "pad.h"
 #include "pico/stdlib.h"
+#include "files.h"
 #include "remote.h"
 #include "settings.h"
 #include "mode.h"
@@ -175,7 +176,7 @@ static void card_wait(const char *what)
 	pad_card_begin();
 	pad_card_line('K', "SID TUNES");
 	pad_card_line('T', "%s", what);
-	if (settings.server[0]) pad_card_line('X', "The tunes come from %s (make serve).", settings.server);
+	if (files_any()) pad_card_line('X', "The tunes come from %s.", files_name());
 	else pad_card_line('X', "make serve in firmware/controller on the Mac, and @server here.");
 	pad_card_send();
 }
@@ -216,7 +217,7 @@ void tunes_enter(void)
 	sid_bus_flush();   /* the SIDKick told its chip anew: it may have restarted meanwhile */
 	ntunes = 0;
 	remote_start("tunes", true, 0, NULL, 0);
-	card_wait(settings.server[0] ? "Looking for the tunes" : "No server");
+	card_wait(files_any() ? "Looking for the tunes" : "No server");
 }
 
 void tunes_leave(void)

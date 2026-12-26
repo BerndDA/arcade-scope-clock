@@ -16,6 +16,11 @@ The blue LED blinks while it waits for a connection and stays on once connected.
 
 The card comes over a GATT service of the pad's own, `5c0c1a00-7d1e-4b8a-9f3e-0d6a5c0c1a00`, with one characteristic `5c0c1a01-…` (write, write without response). The clock writes the card in chunks, each with a header byte (0x80 the first, 0x40 the last). The card is UTF-8 text, one item per line, tagged K (header), T (title), S (subtitle), L (label, tab, value), X (paragraph), H (hint), and M, N and E (a line of the clock's menu, label, tab, value; N the chosen one, E the chosen one whose value left/right change): a card with them is drawn as the menu, a list below the header in two columns as on the clock, the chosen line on a green bar, a value that can be changed between arrowheads, scrolled to the chosen line. From one menu card to the next with the same header and hints only the rows that changed are drawn again, so moving through the menu doesn't flicker; the fonts have ASCII only, so umlauts become ae, oe, ue. The picture follows the text: a 0 byte, the number of shapes (u16), then each shape as int16 cx, cy, rx, ry (picture units × 8192) and u8 mux, mask, which is what one orbit of the circle generator draws. The pad redraws each lit octant as a few line segments; a card of 100 to 200 shapes arrives in under 0.1 s. A Mac that paired before the service existed may need to forget the pad and pair again.
 
+**The clock's files** ([src/files.cpp](src/files.cpp)): with an SD card in it (FAT32) the pad serves the clock its games, tunes and comics over Wi-Fi, from the folder `scope-clock` on the card; nothing else there is touched. Its Wi-Fi is off until the clock asks over Bluetooth (characteristic `5c0c1a02-…`) and lends its login, and goes off again after 2 minutes. How to fill the card and what goes on between the two: [../controller](../controller/README.md#from-the-gamepad). While a file goes out the blue LED flickers, and the screen shows it: a small one as an arrow and a bar beside the battery, a game large, with its name, how far it is and how fast; then the card comes back.
+
+- Bluetooth and Wi-Fi share the radio, so a round trip takes some 45 ms. With the 5.7 KB that the Arduino's lwIP sends ahead that made 138 KB/s; `widen()` raises it to 17 KB for a file, and it is 270.
+- If the USB log stays silent, or an upload doesn't connect, the CP2104 is stuck: unplug it. Opening the port twice in a row can also hold the pad in reset.
+
 **Connection:** the pad transmits at +9 dBm, the ESP32's maximum. At the library's default power the link to a Mac dropped every few minutes (supervision timeout). macOS sometimes switches to a 15 ms interval with a peripheral latency of 22, which makes the pad feel sluggish, so the pad then asks once for 30-45 ms with latency 0. Asking more often made macOS drop the connection.
 
 An earlier try that kept a live button test on the screen, drawn from the same loop, made the connection sluggish and unstable (git stash). The cards are drawn seldom and outside the loop.
@@ -25,7 +30,7 @@ An earlier try that kept a live button test on the screen, drawn from the same l
 Needs [PlatformIO](https://platformio.org/): the VS Code extension, or `brew install platformio` for the command line.
 
 1. Connect the ODROID-GO by USB and switch it on. Its USB serial chip (CP2104) usually works on macOS without a driver; if no `/dev/cu.SLAB_USBtoUART` or `/dev/cu.usbserial-*` port appears, install Silicon Labs' CP210x driver.
-2. In this folder: `pio run -t upload`. The first build downloads the ESP32 toolchain (a few minutes).
+2. In this folder: `pio run -t upload`. It makes the key the pad shares with the clock, if there is none yet ([key.py](key.py)). The first build downloads the ESP32 toolchain (a few minutes).
 3. `pio device monitor` shows the log: "advertising", then "connected".
 
 Flashing over USB replaces the ODROID-GO's own firmware, including its SD card launcher. To go back, flash Hardkernel's original firmware image as described in their ODROID-GO wiki. The games and saves on the SD card aren't touched.

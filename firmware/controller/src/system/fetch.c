@@ -10,12 +10,14 @@
 #include "app.h"
 #include "crc32.h"
 #include "digi_play.h"
+#include "files.h"
 #include "hardware/watchdog.h"
 #include "lwip/dns.h"
 #include "lwip/tcp.h"
 #include "mode.h"
 #include "pico/cyw43_arch.h"
 #include "pico/stdlib.h"
+#include "settings.h"
 #include "sidtest.h"
 #include "sound.h"
 #include "timesync.h"
@@ -39,6 +41,8 @@ static char hline[128];         /* a header line; a longer one is cut */
 static uint32_t hlen;
 static int code;                /* the status; 0: its line is still to come */
 static bool in_body, has_size;
+static enum { GIVEN, FILES, PAD } where;   /* the url names a server, or files.h's */
+static bool finding, no_pad, at_pad;       /* still to be connected; this one not from the pad; it is */
 
 static uint32_t ms_now(void) { return to_ms_since_boot(get_absolute_time()); }
 
@@ -59,6 +63,16 @@ static bool drop(void)
 
 static bool fail(const char *why)
 {
+	/* The pad hasn't got it: the server may. Else it broke off: not from the pad for a while */
+	if (at_pad) {
+		const bool has_not = code / 100 == 4;
+		at_pad = false;
+		if (!has_not) files_pad_failed(why);
+		if (where == FILES && !got && settings.server[0]) {
+			finding = no_pad = true;
+			return drop();
+		}
+	}
 	snprintf(error, sizeof error, "%s", why);
 	state = FETCH_FAILED;
 	return drop();
@@ -233,6 +247,37 @@ static bool parse(const char *u)
 	return true;
 }
 
+/* "http://files/...", "http://pad/...": from where. The pad may first have to join the Wi-Fi */
+static void find(void)
+{
+	char h[sizeof host + 8], u[sizeof h + sizeof path + 8], p[sizeof path];
+	ip_addr_t addr;
+
+	heard_at = ms_now();
+	const enum files_find f = no_pad ? FILES_NOWHERE : files_pad_find(h, sizeof h);
+	if (f == FILES_WAIT) return;
+	finding = false;
+	if (f == FILES_NOWHERE && (where == PAD || !settings.server[0])) {
+		fail(where == PAD || files_any() ? "nothing from the gamepad" : "no server");
+		return;
+	}
+	at_pad = f == FILES_AT;
+	files_came_from(at_pad);
+	hlen = owed = 0;
+	code = 0;
+	in_body = has_size = false;
+	size = 0;
+	strcpy(p, path);
+	snprintf(u, sizeof u, "http://%s%s", at_pad ? h : settings.server, p);
+	if (!parse(u)) {
+		fail("an odd server");
+		return;
+	}
+	const err_t e = dns_gethostbyname(host, &addr, on_dns, (void *)turn);
+	if (e == ERR_OK) connect_to(&addr);
+	else if (e != ERR_INPROGRESS) fail("can't look up the server");
+}
+
 static void begin(const char *url, uint8_t *to, uint32_t max, bool round, const uint8_t *data, uint32_t n)
 {
 	ip_addr_t addr;
@@ -248,10 +293,16 @@ static void begin(const char *url, uint8_t *to, uint32_t max, bool round, const 
 	got = size = hlen = used = owed = 0;
 	code = 0;
 	in_body = has_size = false;
+	finding = no_pad = at_pad = false;
+	where = GIVEN;
 	heard_at = ms_now();
 	state = FETCH_BUSY;
 	if (!parse(url)) {
 		fail("not an address like http://server:8766/file");
+	} else if (!strcmp(host, "files") || !strcmp(host, "pad")) {
+		where = host[0] == 'f' ? FILES : PAD;
+		finding = true;
+		find();
 	} else {
 		const err_t e = dns_gethostbyname(host, &addr, on_dns, (void *)turn);
 		if (e == ERR_OK) connect_to(&addr);
@@ -268,8 +319,10 @@ uint32_t fetch_turn(void) { return (uint32_t)turn; }
 enum fetch_state fetch_poll(void)
 {
 	cyw43_arch_lwip_begin();
-	if (state == FETCH_BUSY && ms_now() - heard_at > QUIET_MS) fail("the server doesn't answer");
+	if (state == FETCH_BUSY && finding) find();
+	else if (state == FETCH_BUSY && ms_now() - heard_at > QUIET_MS) fail("the server doesn't answer");
 	const enum fetch_state s = state;
+	if (at_pad && (s == FETCH_DONE || got)) files_pad_used();
 	cyw43_arch_lwip_end();
 	return s;
 }

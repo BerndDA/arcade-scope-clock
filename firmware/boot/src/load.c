@@ -163,20 +163,28 @@ static void on_dns(const char *name, const ip_addr_t *ip, void *arg)
 	if (ip) { web.ip = *ip; web.state = OPEN; }
 	else web.state = BROKEN;
 }
+/* The gamepad serves the same files as the server (../../common/pad): it first, if the clock left its address; when
+ * one of the two fails, the other */
+static bool other;
+static bool from_pad(void) { return BOOT_FROM && (!other || !settings.server[0]); }
+static void swap(void) { other = !other; }
 /* Asks; then get() until it says no */
 static void ask(const char *path)
 {
 	static char host[sizeof settings.server];
+	const bool pad = from_pad();
 
 	hang_up();
 	memset(&web, 0, sizeof web);
 	web.path = path;
 	web.heard = ms();
 	web.state = NAME;
-	strcpy(host, settings.server);
+	strcpy(host, pad ? "" : settings.server);
 	char *colon = strchr(host, ':');
 	if (colon) *colon = 0;
-	const err_t e = dns_gethostbyname(host, &web.ip, on_dns, NULL);
+	err_t e = ERR_OK;
+	if (pad) ip_addr_set_ip4_u32(&web.ip, BOOT_FROM);
+	else e = dns_gethostbyname(host, &web.ip, on_dns, NULL);
 	if (e == ERR_OK) web.state = OPEN;
 	else if (e != ERR_INPROGRESS) web.state = BROKEN;
 	while (web.state == NAME && ms() - web.heard < QUIET_MS) idle();
@@ -250,9 +258,10 @@ static enum boot_failed list(void)
 static struct file *game(unsigned set) { return set == BOOT_KART ? &files[1] : set == BOOT_FZERO ? &files[3] : set == BOOT_MWORLD ? &files[4] : NULL; }
 static enum boot_failed look(unsigned set)
 {
-	const enum boot_failed e = list();
-	if (!e && game(set)) return game(set)->there ? BOOT_OK : BOOT_NO_FILE;
-	return e ? e : files[0].there && (set != BOOT_DOOM || files[2].there) ? BOOT_OK : BOOT_NO_FILE;
+	enum boot_failed e = list();
+	if (!e && !(game(set) ? game(set)->there : files[0].there && (set != BOOT_DOOM || files[2].there))) e = BOOT_NO_FILE;
+	if (e) swap();
+	return e;
 }
 
 /* ---- The flash. Nobody else reads it: we run from RAM, core 1, too */
@@ -331,6 +340,7 @@ static enum boot_failed load_game(unsigned set)
 	for (;;) {
 		if (!e && fetch(game(set), true, 0, game(set)->size)) { BOOT_TOOK = ms() - from; return BOOT_OK; }
 		hang_up();
+		if (!e) swap();
 		again();
 		if (ms() - from > GAME_MS) return e ? e : BOOT_NO_SERVER;
 		rest(2000);
@@ -356,9 +366,9 @@ enum boot_failed load(unsigned set, bool stay)
 		join();
 		idle();
 		if (online()) {
-			e = settings.server[0] ? look(set) : BOOT_NO_SERVER;
+			e = settings.server[0] || BOOT_FROM ? look(set) : BOOT_NO_SERVER;
 			LOG("list: %d\n", e);
-			if (e == BOOT_NO_FILE || e == BOOT_TOO_LARGE) { if (!stay) return e; }
+			if (e == BOOT_NO_FILE || e == BOOT_TOO_LARGE) { if (!stay && (!other || !BOOT_FROM || !settings.server[0])) return e; }
 			if (e) { show(SHOW_SERVER); if (stay) led = AGAIN; rest(2000); }
 		}
 	}
@@ -377,10 +387,11 @@ enum boot_failed load(unsigned set, bool stay)
 		while (!fetch(f, false, before, of)) {
 			LOG("%s: failed at %lu of %lu, state %d\n", f->name, (unsigned long)web.got, (unsigned long)f->size, web.state);
 			hang_up();
+			swap();
 			again();
 			rest(2000);
 			while (!online()) { join(); idle(); }
-			list();                          /* it may have changed */
+			if (list()) swap();              /* it may have changed */
 			loads();
 		}
 		LOG("%s: %lu bytes, %lu ms\n", f->name, (unsigned long)f->size, (unsigned long)(ms() - t));

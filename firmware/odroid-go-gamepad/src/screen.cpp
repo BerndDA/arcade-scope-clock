@@ -14,6 +14,8 @@
 //   M<label>\t<value>    a line of the clock's menu; N the chosen one, E the chosen one whose
 //                        value left/right change. A card with them is the menu: the header, then
 //                        the lines as a list in two columns (it scrolls to the chosen one)
+// While a file goes to the clock (screenTransfer) the task draws how far it is, five times a second and only what changed
+// since; a game's hides the card until 1.5 s after its end.
 // The fonts have ASCII only: umlauts become ae, oe, ue, other accented letters their base letter.
 //
 // After the text the card may carry the scene's picture: a 0 byte, the number of shapes (u16), then
@@ -401,11 +403,65 @@ static void drawCard(const uint8_t *card, size_t len) {
   tft.setFont(nullptr);
 }
 
+// ---------------------------------------------------------------- a file on its way
+static struct Transfer { char name[20]; bool out, on; uint32_t done, size, from, end; } trans;   // under the lock
+constexpr uint32_t TRANS_EVERY = 200, SMALL_MS = 600, LARGE_MS = 1500;   // how long it stays after its end
+
+static void arrow(int x, int y, int s, bool out, uint16_t c) {   // up: away; down: onto the card
+  const int tip = out ? y : y + 2 * s, base = out ? y + s : y + s;
+  tft.fillTriangle(x, base, x + 2 * s, base, x + s, tip, c);
+  tft.fillRect(x + s - s / 3, out ? y + s : y, 2 * (s / 3) + 1, s + 1, c);
+}
+constexpr int BAR_X = 214, BAR_W = 46;                 // the small bar, left of the battery
+static void drawSmall(const Transfer &t) {
+  arrow(BAR_X - 14, 5, 5, t.out, GREEN);
+  tft.drawRect(BAR_X, 6, BAR_W, 8, GREY);
+  const int w = t.size ? (int)((uint64_t)(BAR_W - 4) * t.done / t.size) : 0;
+  tft.fillRect(BAR_X + 2, 8, w, 4, GREEN);
+  tft.fillRect(BAR_X + 2 + w, 8, BAR_W - 4 - w, 4, BG);
+}
+static void wipeSmall() { tft.fillRect(BAR_X - 14, 4, BAR_W + 14, 13, BG); }
+static void drawLarge(const Transfer &t, bool fresh) {
+  const int X = 24, Y = 136, W = 272, H = 20;
+  static int was;
+  if (fresh) {
+    was = 0;
+    shownN = 0;                                   // the menu, if there was one, is gone
+    tft.fillScreen(BG);
+    drawBattery(battery);
+    tft.setFont(nullptr);
+    tft.setTextColor(GREY);
+    tft.setCursor(8, 6);
+    tft.print(t.out ? "SD CARD > CLOCK" : "MAC > SD CARD");
+    tft.setFont(&FreeSansBold12pt7b);
+    tft.setTextColor(GREEN);
+    tft.setCursor((320 - textWidth(t.name)) / 2, 84);
+    tft.print(t.name);
+    arrow(152, 98, 8, t.out, WHITE);
+    tft.drawRect(X, Y, W, H, GREY);
+  }
+  const int w = t.size ? (int)((uint64_t)(W - 6) * t.done / t.size) : 0;
+  if (w > was) tft.fillRect(X + 3 + was, Y + 3, w - was, H - 6, GREEN);
+  was = w;
+  char s[40];
+  const uint32_t ms = (t.on ? millis() : t.end) - t.from;
+  snprintf(s, sizeof s, "%4lu of %lu KB   %3lu KB/s  ", (unsigned long)(t.done / 1024), (unsigned long)(t.size / 1024),
+           (unsigned long)(ms ? (uint64_t)t.done * 1000 / 1024 / ms : 0));
+  tft.setFont(nullptr);
+  tft.setTextColor(WHITE, BG);                    // over the old number
+  tft.setCursor(X + 60, Y + H + 12);
+  tft.print(s);
+}
+
 // ---------------------------------------------------------------- the task
 static void screenTask(void *) {
   uint8_t bright = 0;
   uint32_t litAt = 0;
   bool lit = false;
+  enum { NONE, SMALL, LARGE } shows = NONE;       // of a file on its way
+  char title[sizeof trans.name] = "";
+  uint32_t transAt = 0, cardLen = 0;
+  bool due = false;                               // the card waits behind a large one
   for (;;) {
     ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(20));
     bool draw = false;
@@ -417,12 +473,30 @@ static void screenTask(void *) {
       havePending = false;
       draw = true;
     }
+    const Transfer t = trans;
     xSemaphoreGive(lock);
+    const uint32_t t1 = millis();
+    if (draw) cardLen = len;
+    const bool goes = t.on || (t.end && t1 - t.end < (t.name[0] ? LARGE_MS : SMALL_MS));
+    const auto will = !goes ? NONE : t.name[0] ? LARGE : SMALL;
+    if (shows == LARGE && will != LARGE && cardLen) due = true;
+    if (will == LARGE && draw) { due = true; draw = false; }
+    if (will != LARGE && due) { draw = true; due = false; len = cardLen; shownN = 0; }
+    if (will == LARGE) wakeRequest = true;
     if (draw) {
       const uint32_t t0 = millis();
       drawCard(drawing, len);
       Serial.printf("screen: card of %u bytes drawn in %lu ms\n", (unsigned)len, (unsigned long)(millis() - t0));
     }
+    if (will == NONE && shows == SMALL && !draw) wipeSmall();
+    if (will != NONE && (will != shows || draw || t1 - transAt >= TRANS_EVERY)) {
+      const bool fresh = will != shows || strcmp(title, t.name);
+      transAt = t1;
+      strcpy(title, t.name);
+      if (will == LARGE) drawLarge(t, fresh);
+      else drawSmall(t);
+    }
+    shows = will;
     const uint32_t now = millis();
     if (draw || wakeRequest) {
       wakeRequest = false;
@@ -473,6 +547,26 @@ void screenCard(const uint8_t *data, size_t len) {
 }
 
 void screenLocal(const char *text) { screenCard((const uint8_t *)text, strlen(text)); }
+
+void screenTransfer(const char *name, bool out, uint32_t done, uint32_t size) {
+  if (!lock) return;
+  xSemaphoreTake(lock, portMAX_DELAY);
+  if (!trans.on || done < trans.done || strcmp(trans.name, name)) trans.from = millis();
+  strlcpy(trans.name, name, sizeof trans.name);
+  trans.out = out;
+  trans.done = done;
+  trans.size = size;
+  trans.on = true;
+  xSemaphoreGive(lock);
+}
+void screenTransferEnd() {
+  if (!lock) return;
+  xSemaphoreTake(lock, portMAX_DELAY);
+  if (trans.on) trans.end = millis() | 1;
+  trans.on = false;
+  xSemaphoreGive(lock);
+}
+bool screenTransfers() { return trans.on; }
 
 void screenWake() {
   wakeRequest = true;

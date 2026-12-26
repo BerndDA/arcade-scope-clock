@@ -36,6 +36,11 @@ static uint32_t rnd(uint32_t n) { return get_rand_32() % n; }
 /* ---- the rest of the clock */
 static const char *wifi = "CONNECTED";
 const char *timesync_state(void) { return wifi; }
+
+/* files.h: here only a server */
+bool files_any(void) { return settings.server[0]; }
+bool files_pad_new(void) { return false; }
+const char *files_name(void) { return settings.server; }
 const struct mode *mode_now(void) { return NULL; }
 void mode_ram(unsigned parts)
 {
@@ -77,7 +82,7 @@ static bool putting;
 uint32_t fetch_turn(void) { return turns; }
 void fetch_put(const char *url, const uint8_t *data, uint32_t n)
 {
-	CHECK(!strcmp(url, "http://mac:8766/state/clock") && n < sizeof stored, "%s", url);
+	CHECK(!strcmp(url, "http://files/state/clock") && n < sizeof stored, "%s", url);
 	turns++;
 	putting = true;
 	src = data;
@@ -102,8 +107,8 @@ void fetch_start(const char *url, uint8_t *to, uint32_t max)
 		next_at = now_us + 20000 + rnd(200000);
 		return;
 	}
-	CHECK(!strncmp(url, "http://mac:8766/", 16) && !strncmp(url + 16, kind, strlen(kind)), "%s", url);
-	url += 16 + strlen(kind);
+	CHECK(!strncmp(url, "http://files/", 13) && !strncmp(url + 13, kind, strlen(kind)), "%s", url);
+	url += 13 + strlen(kind);
 	CHECK(to >= arena && to + max <= arena + room, "a fetch outside the arena");
 	CHECK(!file || to + max <= file || to >= file + list[order[cur]].size, "a fetch over the file in use");
 	fetches++;

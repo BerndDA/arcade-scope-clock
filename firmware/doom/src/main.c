@@ -47,8 +47,16 @@ void lite_fail(const char *m) { snprintf(failed, sizeof failed, "%s", m); longjm
 void lite_quit(void)
 {
     sid_bus_mute(true);
-    pad_sleep(true);                            /* else the pad holds on to this connection for its 4 s */
     picture_text("THE CLOCK", "LOADING");
+    /* the gamepad's files first, if it has some: it needs 2 to 5 s to join the Wi-Fi */
+    uint32_t ip = 0;
+    BOOT_FROM = 0;
+    if (settings.ssid[0] && pad_files(NULL) != PAD_FILES_NONE) {
+        pad_files_ask(settings.ssid, settings.pass);
+        for (int i = 0; i < 180 && pad_files(&ip) == PAD_FILES_ASKED; i++) { watchdog_update(); sleep_ms(50); }
+        if (pad_files(&ip) == PAD_FILES_SERVES) BOOT_FROM = ip;
+    }
+    pad_sleep(true);                            /* else the pad holds on to this connection for its 4 s */
     sleep_ms(150);
     boot_into(BOOT_CLOCK);
 }

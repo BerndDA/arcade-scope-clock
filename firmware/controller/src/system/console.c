@@ -13,10 +13,13 @@
 #include "boot.h"
 #include "calib.h"
 #include "digi_play.h"
+#include "files.h"
 #include "fetch.h"
 #include "gameboy_scene.h"
+#include "hardware/watchdog.h"
 #include "mode.h"
 #include "notes.h"
+#include "pico/stdlib.h"
 #include "pad.h"
 #include "radio.h"
 #include "roms.h"
@@ -65,6 +68,7 @@ void console_help(void)
 	       "     @kart, @fzero, @mworld  Super Mario Kart, F-Zero, Super Mario World, programs of their own (back: START held there)\n"
 	       "     @doom  Doom from the server (a minute; back: QUIT GAME there)\n"
 	       "     @server [HOST[:PORT]|off]  where the games, tunes and comics come from (make serve on the Mac)\n"
+	       "     @pad files  the gamepad's SD card first, if it has them: its Wi-Fi on, and its address (make pad)\n"
 	       "     @fetch URL  a file from the server (make serve on the Mac) into RAM, and how fast it came\n"
 	       "     @vectrex [NAME|N]  the Vectrex's cartridges, or VECTREX with one at once\n"
 	       "     @snes N  SNES TUNES with song N of the server's list\n"
@@ -191,8 +195,8 @@ static void gameboy_command(const char *a)
 /* @snes N: SNES TUNES with that song of the server's list */
 static void snes_command(const char *a)
 {
-	if (!settings.server[0]) { printf("snes: no server (@server)\n"); return; }
-	if (atoi(a) < 1) { printf("snes: the list is at http://%s/spc.txt; @snes N plays its song N\n", settings.server); return; }
+	if (!files_any()) { printf("snes: no server (@server)\n"); return; }
+	if (atoi(a) < 1) { printf("snes: @snes N plays song N of the list (spc.txt)\n"); return; }
 	if (app_scene() == SCENE_SNES) app_set_scene(SCENE_DIGITAL, true);   /* it keeps its own place */
 	snes_tunes_choose(atoi(a) - 1);
 	app_set_scene(SCENE_SNES, false);
@@ -201,8 +205,8 @@ static void snes_command(const char *a)
 /* @mod N: the same for MOD TUNES */
 static void mod_command(const char *a)
 {
-	if (!settings.server[0]) { printf("mod: no server (@server)\n"); return; }
-	if (atoi(a) < 1) { printf("mod: the list is at http://%s/mod.txt; @mod N plays its song N\n", settings.server); return; }
+	if (!files_any()) { printf("mod: no server (@server)\n"); return; }
+	if (atoi(a) < 1) { printf("mod: @mod N plays song N of the list (mod.txt)\n"); return; }
 	if (app_scene() == SCENE_MOD) app_set_scene(SCENE_DIGITAL, true);
 	mod_tunes_choose(atoi(a) - 1);
 	app_set_scene(SCENE_MOD, false);
@@ -238,8 +242,24 @@ static void server_command(const char *a)
 	else printf("no server: no games, tunes and comics (make serve on the Mac)\n");
 }
 
+/* @pad files: the gamepad's Wi-Fi on, and its address, for tools/pad_files.py */
+static void pad_command(void)
+{
+	char host[32];
+	enum files_find f;
+
+	if (strcmp(timesync_state(), "CONNECTED") || !files_pad()) { printf("pad files: none (%s)\n", !files_pad() ? "no gamepad, or it just failed" : timesync_state()); return; }
+	while ((f = files_pad_find(host, sizeof host)) == FILES_WAIT) {
+		watchdog_update();
+		sleep_ms(20);
+	}
+	if (f == FILES_AT) printf("pad files: http://%s/\n", host);
+	else printf("pad files: none\n");
+}
+
 static void command(const char *s)
 {
+	if (!strcmp(s, "pad files")) { pad_command(); return; }
 	if (!strncmp(s, "server", 6) && (!s[6] || s[6] == ' ')) { server_command(s[6] ? s + 7 : ""); return; }
 	if (!strncmp(s, "snes", 4) && (!s[4] || s[4] == ' ')) { snes_command(s[4] ? s + 5 : ""); return; }
 	if (!strncmp(s, "mod", 3) && (!s[3] || s[3] == ' ')) { mod_command(s[3] ? s + 4 : ""); return; }

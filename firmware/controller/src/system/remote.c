@@ -7,10 +7,10 @@
 
 #include "crc32.h"
 #include "fetch.h"
+#include "files.h"
 #include "mode.h"
 #include "pico/rand.h"
 #include "pico/stdlib.h"
-#include "settings.h"
 #include "timesync.h"
 
 #define RETRY_US 5000000
@@ -54,7 +54,7 @@ static void fail(const char *why)
 	getting = ahead = -1;
 	file = NULL;
 	snprintf(error, sizeof error, "%s", why);
-	printf("%s: %s: %s\n", kind, settings.server, why);
+	printf("%s: %s: %s\n", kind, files_name(), why);
 	retry_at = time_us_64() + RETRY_US;
 	state = REMOTE_FAILED;
 }
@@ -63,7 +63,7 @@ static void get(int place, uint8_t *at)
 {
 	char url[96];
 
-	snprintf(url, sizeof url, "http://%s/%s/%08lx", settings.server, kind, (unsigned long)list[order[place]].crc);
+	snprintf(url, sizeof url, FILES_URL "%s/%08lx", kind, (unsigned long)list[order[place]].crc);
 	getting = place;
 	getting_at = at;
 	fetch_start(url, at, list[order[place]].size);
@@ -180,8 +180,8 @@ bool remote_poll(void)
 	switch (state) {
 	case REMOTE_WIFI: {
 		char url[96];
-		if (!settings.server[0] || strcmp(timesync_state(), "CONNECTED")) return false;
-		snprintf(url, sizeof url, "http://%s/%s.txt", settings.server, kind);
+		if (!files_any() || strcmp(timesync_state(), "CONNECTED")) return false;
+		snprintf(url, sizeof url, FILES_URL "%s.txt", kind);
 		fetch_start(url, arena, room - 1);
 		state = REMOTE_INDEX;
 		return false;
@@ -200,7 +200,7 @@ bool remote_poll(void)
 			return false;
 		}
 		fetch_stop();   /* free for notes.c */
-		printf("%s: %d from %s\n", kind, count, settings.server);
+		printf("%s: %d from %s\n", kind, count, files_name());
 		make_order();
 		open_file(false);
 		return false;
@@ -273,7 +273,7 @@ void remote_waits(char *s, size_t n)
 {
 	const char *w = timesync_state();
 
-	if (!settings.server[0]) snprintf(s, n, "NO SERVER: @SERVER");
+	if (!files_any()) snprintf(s, n, "NO SERVER: @SERVER");
 	else if (!strcmp(w, "CONNECTED")) snprintf(s, n, "LOADING");
 	else snprintf(s, n, strcmp(w, "OFF") ? "WI-FI %s" : "NO WI-FI: @WIFI", w);
 }

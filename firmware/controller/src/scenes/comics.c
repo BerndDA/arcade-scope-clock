@@ -3,9 +3,9 @@
 
 #include <stdio.h>
 
+#include "files.h"
 #include "pad.h"
 #include "remote.h"
-#include "settings.h"
 
 static int place;           /* the comic, for the next time (not in the shared RAM) */
 static bool there, carded;  /* a comic is on; its card is sent */
@@ -18,8 +18,8 @@ static void card(const char *what)
 	pad_card_begin();
 	pad_card_line('K', "COMICS");
 	pad_card_line('T', "xkcd on the scope");
-	if (what && !settings.server[0]) pad_card_line('X', "make serve in firmware/controller on the Mac, and @server here.");
-	else if (what) pad_card_line('X', "%s. The comics come from %s (make serve).", what, settings.server);
+	if (what && !files_any()) pad_card_line('X', "make serve in firmware/controller on the Mac, and @server here.");
+	else if (what) pad_card_line('X', "%s. The comics come from %s.", what, files_name());
 	else pad_card_line('L', "Comics\t%d", remote_count());
 	pad_card_line('S', "by Randall Munroe, xkcd.com (CC BY-NC 2.5)");
 	pad_card_line('H', "LEFT / RIGHT: the comic   A: the next page");
@@ -45,7 +45,7 @@ static void enter(bool attract)
 	there = carded = false;
 	comic_pack(NULL, 0);
 	remote_start("comics", false, place, NULL, 0);
-	if (!settings.server[0]) card("");
+	if (!files_any()) card("");
 	comic_reset();
 }
 

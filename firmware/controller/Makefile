@@ -132,6 +132,10 @@ build:
 flash: build
 	$(MAKE) -C ../boot load N=1 BIN=$(CURDIR)/build/scope_clock.bin
 
+# The gamepad's SD card filled with what make serve serves (PAD=its address, without the clock on USB)
+pad:
+	python3 tools/pad_files.py $(if $(PAD),--at $(PAD))
+
 # A bare Pico 2 W with a SIDKick pico on its pins, no 595s (src/sound/sid_bus.c): its own build folder
 sidkick:
 	. ./env.sh && { [ -f build-sidkick/build.ninja ] && [ -z "$(TUBE)$(CLIP)$(WINDOW)$(WINDOW_BRIGHT)" ] || cmake -B build-sidkick -DSID_BUS=PARALLEL $(if $(TUBE),-DTUBE=$(TUBE)) $(if $(CLIP),-DCLIP=$(CLIP)) $(if $(WINDOW),-DWINDOW=$(WINDOW)) $(if $(WINDOW_BRIGHT),-DWINDOW_BRIGHT=$(WINDOW_BRIGHT)); } && ninja -C build-sidkick
@@ -262,4 +266,4 @@ build-host/preview: test/preview.c test/svg.h src/scenes/menu.c src/scenes/menu.
 clean:
 	rm -rf build-host build build-sidkick
 
-.PHONY: serve ard zdf play check build flash sidkick flash-sidkick size comics giana bubble frogger boulder thrust clip random-tunes top-tunes monitor viewer preview clean snes-still mod-still xm-same
+.PHONY: serve pad ard zdf play check build flash sidkick flash-sidkick size comics giana bubble frogger boulder thrust clip random-tunes top-tunes monitor viewer preview clean snes-still mod-still xm-same

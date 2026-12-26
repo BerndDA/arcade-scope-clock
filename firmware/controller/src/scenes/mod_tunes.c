@@ -9,6 +9,7 @@
 
 #include "digi_play.h"
 #include "pico/stdlib.h"
+#include "files.h"
 #include "remote.h"
 #include "settings.h"
 #include "sid_bus.h"
@@ -79,7 +80,7 @@ static void card_wait(const char *what)
 	pad_card_begin();
 	pad_card_line('K', "MOD TUNES");
 	pad_card_line('T', "%s", what);
-	if (settings.server[0]) pad_card_line('X', "The songs come from %s (make serve).", settings.server);
+	if (files_any()) pad_card_line('X', "The songs come from %s.", files_name());
 	else pad_card_line('X', "make serve in firmware/controller on the Mac, and @server here.");
 	pad_card_send();
 }
@@ -133,7 +134,7 @@ static void enter(bool attract)
 	state = FETCH;
 	on = false;
 	remote_start("mod", false, cur, room, sizeof room);
-	card_wait(settings.server[0] ? "Looking for the songs" : "No server");
+	card_wait(files_any() ? "Looking for the songs" : "No server");
 }
 
 static void leave(void)
@@ -207,7 +208,7 @@ static const char *stats(void)
 	return s;
 }
 
-static bool there(void) { return settings.server[0]; }
+static bool there(void) { return files_any(); }
 
 const struct mode mod_tunes_mode = {
 	.parts = MODE_MOD | MODE_REMOTE,

@@ -6,9 +6,9 @@
 
 #include "crc32.h"
 #include "fetch.h"
+#include "files.h"
 #include "pico/stdlib.h"
 #include "remote.h"
-#include "settings.h"
 #include "timesync.h"
 
 #define RETRY_US 5000000
@@ -81,7 +81,7 @@ static bool read_list(void)
 static void fail(const char *why)
 {
 	snprintf(error, sizeof error, "%s", why);
-	printf("games: %s: %s\n", settings.server, why);
+	printf("games: %s: %s\n", files_name(), why);
 	retry_at = time_us_64() + RETRY_US;
 	old = true;                          /* a file that isn't there: the list may have changed */
 	state = FAILED;
@@ -102,7 +102,7 @@ void roms_poll(void)
 		lost = !ok;
 		const char *why = s == FETCH_DONE ? "no list of games there" : fetch_error();
 		if (ok) {
-			if (!known) printf("games: %d from %s\n", count, settings.server);
+			if (!known) printf("games: %d from %s\n", count, files_name());
 			known = true;
 			old = false;
 		} else {
@@ -112,11 +112,10 @@ void roms_poll(void)
 		fetch_stop();
 		return;
 	}
-	if (!old || !settings.server[0] || time_us_64() < list_at || strcmp(timesync_state(), "CONNECTED") || fetch_poll() != FETCH_IDLE) return;
-	char url[96];
-	snprintf(url, sizeof url, "http://%s/games.txt", settings.server);
+	if (files_pad_new()) roms_look_again();   /* its card's games instead */
+	if (!old || !files_any() || time_us_64() < list_at || strcmp(timesync_state(), "CONNECTED") || fetch_poll() != FETCH_IDLE) return;
 	listing = true;
-	fetch_start(url, (uint8_t *)text, sizeof text - 1);
+	fetch_start(FILES_URL "games.txt", (uint8_t *)text, sizeof text - 1);
 	turn = fetch_turn();
 }
 
@@ -185,7 +184,7 @@ void roms_step(enum rom_kind k, int dir)
 const char *roms_label(enum rom_kind k)
 {
 	if (roms_count(k)) return roms_name(k, chosen[k]);
-	return !settings.server[0] ? "NO SERVER" : known ? "NONE" : "NOT LOADED";
+	return !files_any() ? "NO SERVER" : known ? "NONE" : "NOT LOADED";
 }
 
 /* ---- the file */
@@ -219,7 +218,7 @@ static void get(void)
 	getting = n;
 	size = list[n].size;
 	at = want.to + (want.at_end ? (want.max - size) & ~7u : 0);
-	snprintf(url, sizeof url, "http://%s/games/%08lx", settings.server, (unsigned long)list[n].crc);
+	snprintf(url, sizeof url, FILES_URL "games/%08lx", (unsigned long)list[n].crc);
 	fetch_start(url, at, size);
 	turn = fetch_turn();
 	state = FILE_COMES;
@@ -266,7 +265,7 @@ void roms_stop(void)
 
 void roms_hint(char *s, size_t n)
 {
-	if (state == FAILED && settings.server[0]) snprintf(s, n, "%s", error);
+	if (state == FAILED && files_any()) snprintf(s, n, "%s", error);
 	else if (state == READY) snprintf(s, n, "IT DOESN'T RUN");
 	else remote_waits(s, n);
 }

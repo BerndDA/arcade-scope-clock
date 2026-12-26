@@ -15,8 +15,8 @@ WAD = $(DOOM)/wad/doom1.wad
 CUT = $(DOOM)/wad/cut.bin
 FLASH = $(DOOM)/wad/flash.bin
 # Above the program, a sector's multiple. The WAD's end: the partitions' (../boot)
-WAD_OFFSET = 0x87000
-WAD_AT = 0x10087000
+WAD_OFFSET = 0x89000
+WAD_AT = $(subst 0x,0x100,$(WAD_OFFSET))
 ROOM = 0x3A7000
 ZONE_KB ?= 148
 PICO = . ../controller/env.sh &&

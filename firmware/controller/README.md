@@ -235,7 +235,7 @@ The three games from [../common/scope](../common/scope/README.md) run as scenes:
 
 ## Files from a server
 
-Tunes, comics, songs and games come from a server in the home network, fetched into RAM when they are chosen. The flash holds only the program and the settings. Without a server the clock has its faces, its own games, the radio, VIDEO and the trailer.
+Tunes, comics, songs and games come from the [gamepad's SD card](#from-the-gamepad) or a server in the home network, fetched into RAM when they are chosen. The flash holds only the program and the settings. Without a server the clock has its faces, its own games, the radio, VIDEO and the trailer.
 
 On the clock's console, once: `@server my-mac.fritz.box` (a name the router knows, or the address; stored). The server has to run when something is chosen; a game that has started doesn't need it any more. Without it, or without Wi-Fi, the scenes say so and try again every 5 s; Start on the pad skips the games that aren't there.
 
@@ -266,6 +266,22 @@ What is new in them the server finds at its next start, and the clock when its m
 - **On the clock:** `@fetch http://192.168.178.141:8766/tunes.txt` on the console fetches any file into the modes' shared RAM and prints the time and the crc32, to test. The scene waits meanwhile and starts again after. The server has to say the length; after 5 s without an answer it gives up.
 - **Measured** (2026-12-24, a tune of 56 KB from the Mac, 20 times): 0.1 to 0.9 s, half of them under 0.25 s, all without an error. In SID TUNES the next tune started 3 to 31 ms after the press, 24 times. The games from RAM, a frame on average: GIANA SISTERS 11 ms, BUBBLE BOBBLE 4, FROGGER 7, BOULDER DASH 7, THRUST 13, VECTREX 17, of 20, and Super Mario Land as strokes 1.7 and 4.7 for the drawing, of 16.7; no SID write dropped. 45 changes between all scenes at random, many in the middle of a fetch, without a restart.
 - **No login:** whoever is in the home network can read what is served, and store notes.
+
+### From the gamepad
+
+The ODROID-GO's SD card can hold all of it, so nothing has to run on the Mac. If a pad with a card is connected, the clock asks it first ([files.c](src/system/files.c)); what it hasn't got, or if it fails, comes from the server. Both work side by side.
+
+```sh
+make pad       # the card filled with what make serve serves: only what is new. The clock on USB, the pad connected
+make pad PAD=192.168.178.142    # without the clock on USB: the pad's address
+```
+
+- **After `make flash` or `make image`: `make pad`,** if programs are on the card. The clock takes the pad's list as it is, and after Doom it gets the clock that is on the card, also an older one.
+- **How:** the clock asks over Bluetooth and lends the pad its Wi-Fi login; the pad joins the home network (about 3 s), says its address and serves `/scope-clock` on the card as `serve.py` does. After 2 minutes without a request its Wi-Fi goes off and the login is forgotten; it is never stored there. The clock asks again when the last use is a minute ago.
+- **The key:** Bluetooth's pairing doesn't say who the pad is, so login and address go encrypted and signed ([../common/pad/padlink.h](../common/pad/padlink.h)). The key is made at the first build, `build/pad/pad_key.h`, never in the repo: the clock, Doom and the pad have to be built on the same Mac, or with a copy of it. What `make pad` stores is signed, too. Reading is open to the home network, as with the server.
+- **The saves** (`state/kart`, `fzero`, `mworld`) go to both places, with a number behind the 2 KB for how new they are; the newest wins, and what one place missed it gets when it is back ([times.c](src/system/times.c)). The one written over stays beside it as `<name>-old`. The scene and the station go only to the place the clock uses at the time.
+- **When the pad fails** (no card, no Wi-Fi, no answer for 5 to 9 s), the server is used for a minute, then the pad is asked again.
+- **Measured** (2026-12-27, the pad at -73 dBm): 250 to 280 KB/s for a large file. F-Zero into the flash 13 to 14 s (8 to 9 from the Mac), Doom 29 to 32 s, back 27 s, all without a server. The buttons' reports, 20 a second for 14 s, came as evenly during a transfer as without one, none lost. The pad reset in the middle of loading Mario World: the boot loader took it from the server, and it ran 31 s after the choice.
 
 ## The modes' shared RAM
 
