@@ -29,6 +29,7 @@
 #include "files.h"
 #include "install.h"
 #include "loading.h"
+#include "brightness.h"
 #include "menu.h"
 #include "mode.h"
 #include "notes.h"
@@ -240,6 +241,7 @@ static uint32_t menu_t;
 static void open_menu(void)
 {
 	menu_open = menu_new = true;
+	brightness_look();
 	menu_reset();   /* opens on the first page */
 	roms_look_again();   /* its cartridges as they are on the server now */
 	menu_t = ms_now();
@@ -250,6 +252,7 @@ static void close_menu(void)
 {
 	menu_open = false;
 	pad_overlay_end();   /* the scene's card again */
+	brightness_save();
 	wait_release = true;   /* the button that closed it shouldn't fire or start the game */
 	if (save_pending && !vice_active()) {   /* the flash would hold VICE's notes up: saved after it */
 		settings_save();
@@ -269,6 +272,7 @@ bool app_game_may(unsigned game) { return app_game_there(game) || (!roms_known()
 static void leave_for(unsigned program)
 {
 	if (save_pending) settings_save();
+	brightness_save();
 	BOOT_FROM = files_pad_ip();
 	sid_bus_mute(true);
 	pad_sleep(true);   /* else the pad holds on to this connection for its 4 s and takes no new one */
@@ -669,6 +673,7 @@ int main(void)
 	BOOT_FROM = 0;
 	printf("settings %s; time zone %s, 12 hours %s, drift %s, screen %s%s\n", stored ? "from the flash" : "default (none stored)",
 	       settings.tz, settings.h12 ? "on" : "off", settings.drift ? "on" : "off", settings.round ? "tube (round)" : "scope", settings_edge() ? ", its edge drawn" : "");
+	if (brightness_look()) printf("tube brightness %d of %d (DAC %d)\n", brightness_level(), BRIGHTNESS_MAX, brightness_code());
 	if (wifi) {
 		if (settings.ssid[0]) timesync_connect();
 		else printf("no Wi-Fi network stored: @wifi\n");

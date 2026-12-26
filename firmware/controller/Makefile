@@ -41,8 +41,9 @@
 #   make preview  the menu, @cal and @strokes as the beam draws them
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc/output -Isrc/sound -Isrc/scenes -Isrc/system -I../common/scope
 
-check: build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/snes_wire_test build-host/song.spc build-host/roms_test build-host/times_test build-host/mod_test build-host/menu_test build-host/install_test
+check: build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/snes_wire_test build-host/song.spc build-host/roms_test build-host/times_test build-host/mod_test build-host/menu_test build-host/install_test build-host/brightness_test
 	build-host/menu_test
+	build-host/brightness_test
 	build-host/install_test > build-host/install_test.log || { tail -1 build-host/install_test.log; exit 1; }; tail -1 build-host/install_test.log
 	build-host/stream_test
 	build-host/vfill_test
@@ -246,9 +247,13 @@ build-host/install_test: test/install_test.c src/system/install.c src/system/ins
 	@mkdir -p build-host
 	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/boot -o $@ test/install_test.c src/system/install.c src/system/crc32.c
 
-build-host/menu_test: test/menu_test.c src/scenes/menu.c src/scenes/menu.h src/system/roms.h ../common/boot/programs.h
+build-host/menu_test: test/menu_test.c src/scenes/menu.c src/output/brightness.c src/scenes/menu.h src/system/roms.h ../common/boot/programs.h
 	@mkdir -p build-host
-	cc $(CFLAGS) -I../common/snes -I../common/boot -o $@ test/menu_test.c src/scenes/menu.c $(wildcard ../common/scope/*.c) -lm
+	cc $(CFLAGS) -I../common/snes -I../common/boot -o $@ test/menu_test.c src/scenes/menu.c -DSID_BUS_PARALLEL src/output/brightness.c $(wildcard ../common/scope/*.c) -lm
+
+build-host/brightness_test: test/brightness_test.c src/output/brightness.c src/output/brightness.h src/scenes/menu.c src/scenes/menu.h test/fake/hardware/i2c.h
+	@mkdir -p build-host
+	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/snes -I../common/boot -o $@ test/brightness_test.c src/output/brightness.c src/scenes/menu.c $(wildcard ../common/scope/*.c) -lm
 
 preview: build-host/preview
 	build-host/preview
@@ -259,9 +264,9 @@ preview: build-host/preview
 	rsvg-convert build-host/strokes.svg -o docs/strokes.png
 	rsvg-convert build-host/snes.svg -o docs/snes-tunes.png
 
-build-host/preview: test/preview.c test/svg.h src/scenes/menu.c src/scenes/menu.h src/output/calib.c src/output/calib.h src/output/strokes.c src/output/strokes.h src/output/spirals.c src/output/spirals.h src/output/stream.c $(wildcard ../common/scope/*.c ../common/scope/*.h)
+build-host/preview: test/preview.c test/svg.h src/scenes/menu.c src/output/brightness.c src/scenes/menu.h src/output/calib.c src/output/calib.h src/output/strokes.c src/output/strokes.h src/output/spirals.c src/output/spirals.h src/output/stream.c $(wildcard ../common/scope/*.c ../common/scope/*.h)
 	@mkdir -p build-host
-	cc $(CFLAGS) -I../common/snes -I../common/boot -o $@ test/preview.c src/scenes/menu.c src/output/calib.c src/output/strokes.c src/output/spirals.c src/output/stream.c $(wildcard ../common/scope/*.c) -lm
+	cc $(CFLAGS) -I../common/snes -I../common/boot -o $@ test/preview.c src/scenes/menu.c -DSID_BUS_PARALLEL src/output/brightness.c src/output/calib.c src/output/strokes.c src/output/spirals.c src/output/stream.c $(wildcard ../common/scope/*.c) -lm
 
 clean:
 	rm -rf build-host build build-sidkick

@@ -41,7 +41,7 @@ set_source_files_properties(${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scope
 
 add_executable(scope_clock
     src/system/main.c src/system/mode.c src/system/cards.c src/system/console.c src/system/settings.c src/system/timesync.c src/system/pad.c src/system/led.c src/system/viewer.c
-    src/output/beam.c src/output/stream.c src/output/vfill.c src/output/selfcheck.c src/output/calib.c src/output/letters.c src/output/strokes.c src/output/tilted.c src/output/spirals.c
+    src/output/beam.c src/output/stream.c src/output/vfill.c src/output/selfcheck.c src/output/calib.c src/output/brightness.c src/output/letters.c src/output/strokes.c src/output/tilted.c src/output/spirals.c
     src/sound/sound.c src/sound/sid_bus.c src/sound/sidtest.c src/sound/digi_play.c src/sound/tunes.c src/sound/radio.c src/sound/vice.c ${COMMON}/vice/vice_link.c
     src/scenes/menu.c src/scenes/loading.c src/scenes/games.c src/scenes/comics.c src/scenes/video.c
     src/scenes/giana.c ${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scopegame.c
@@ -78,7 +78,7 @@ set_source_files_properties(src/sound/radio.c PROPERTIES COMPILE_OPTIONS "-O2")
 # The shared picture code is float only (the RP2350's FPU has no double)
 target_compile_options(scope_clock PRIVATE -Wall -Wextra -Wdouble-promotion)
 target_link_libraries(scope_clock pico_stdlib pico_rand pico_multicore hardware_pio hardware_dma hardware_flash
-    hardware_spi hardware_pwm hardware_uart hardware_watchdog
+    hardware_i2c hardware_spi hardware_pwm hardware_uart hardware_watchdog
     pico_cyw43_arch_lwip_threadsafe_background pico_lwip_sntp
     pico_btstack_ble pico_btstack_cyw43)
 # The clock's GATT database (clock_gatt.h) for BTstack's ATT server

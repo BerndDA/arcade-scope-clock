@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 
+#include "brightness.h"
 #include "programs.h"
 #include "roms.h"
 #include "settings.h"
@@ -13,7 +14,7 @@ const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "
                                               "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO", "COMICS",
                                               "KIWI DES SCHICKSALS", "VIDEO", "GIANA SISTERS", "TRAILER", "BUBBLE BOBBLE", "VECTREX", "GAME BOY", "FROGGER", "BOULDER DASH", "THRUST", "SNES TUNES", "MOD TUNES"};
 
-enum kind { SCENE, C64GAME, VXCART, GBCART, SNES, DOOM, H12, DRIFT, SCREEN, EDGE, SIDCHIP, SOUND, SPEAKER, WIFI, CAL, SUB };
+enum kind { SCENE, C64GAME, VXCART, GBCART, SNES, DOOM, H12, DRIFT, SCREEN, EDGE, SIDCHIP, SOUND, SPEAKER, WIFI, CAL, SUB, BRIGHT };
 struct item {
 	const char *label;
 	enum kind kind;
@@ -42,6 +43,7 @@ static const struct item main_items[] = {
 	{"SETTINGS", SUB, 0},
 };
 static const struct item settings_items[] = {
+	{"BRIGHTNESS", BRIGHT, 0},            /* NO I2C without a tube board that has it */
 	{"SID CHIP", SIDCHIP, 0},
 	{"SOUND", SOUND, 0},
 	{"SPEAKER", SPEAKER, 0},
@@ -168,11 +170,17 @@ enum menu_action menu_key(enum menu_key k)
 		if (it->kind == VXCART) { roms_step(ROM_VECTREX, k == MENU_RIGHT ? 1 : -1); return MENU_NONE; }   /* (not stored) */
 		if (it->kind == GBCART) { roms_step(ROM_GAMEBOY, k == MENU_RIGHT ? 1 : -1); return MENU_NONE; }
 		if (it->kind == SNES) { snes_step(k == MENU_RIGHT ? 1 : -1); return MENU_NONE; }
+		if (it->kind == BRIGHT) { brightness_set(brightness_level() + (k == MENU_RIGHT ? 1 : -1)); return MENU_NONE; }   /* kept in the DAC, not in the settings */
 		return change(it->kind, k == MENU_RIGHT ? 1 : -1) ? MENU_SETTING : MENU_NONE;
 	case MENU_OK:
 		if (it->kind == C64GAME) { picked = c64_games[c64_game].scene; return MENU_SCENE; }
 		if (it->kind == SCENE || it->kind == VXCART || it->kind == GBCART) { picked = it->scene; return MENU_SCENE; }
 		if (it->kind == CAL) return MENU_CAL;
+		if (it->kind == BRIGHT) {
+			if (brightness_there()) brightness_set(brightness_level() % BRIGHTNESS_MAX + 1);
+			else brightness_look();   /* perhaps it has come */
+			return MENU_NONE;
+		}
 		if (it->kind == DOOM) return doom_there() ? MENU_DOOM : MENU_NONE;
 		if (it->kind == SNES) {
 			const int i = snes_shown();
@@ -225,6 +233,11 @@ int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
 		case SIDCHIP: snprintf(v, 16, "%s", settings.sid_auto ? "AUTO" : settings.sid8580 ? "8580" : "6581"); break;
 		case SOUND: snprintf(v, 16, "%s", settings.sound_off ? "OFF" : "ON"); break;
 		case SPEAKER: snprintf(v, 16, "%s", settings.speaker_off ? "OFF" : "ON"); break;
+		case BRIGHT:
+			edit = brightness_there();
+			if (edit) snprintf(v, 16, "%d", brightness_level());
+			else snprintf(v, 16, "NO I2C");
+			break;
 		case WIFI: snprintf(v, 16, "%s", timesync_state()); edit = false; break;
 		default: v[0] = 0; edit = false; break;
 		}

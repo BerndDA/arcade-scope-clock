@@ -1,6 +1,6 @@
 /*
  * The menu on the scope: a clock face, a game, SID TUNES, the web radio and the other scenes;
- * SETTINGS, a second page: the SID chip, the test pattern, the circle generator's calibration,
+ * SETTINGS, a second page: the tube's brightness (NO I2C without a tube board that has it), the SID chip, the test pattern, the circle generator's calibration,
  * the digital face's 12 hours, the burn-in drift, the screen, the Wi-Fi state. Up/down choose a line,
  * left/right change a value, OK picks (on a value it steps forward, so one button does it all;
  * on SETTINGS it opens that page), BACK goes back from SETTINGS, or closes.

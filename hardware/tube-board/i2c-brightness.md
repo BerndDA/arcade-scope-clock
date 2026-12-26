@@ -1,6 +1,6 @@
 # Brightness over I2C (plan)
 
-**Status:** in the [DG7-74A board](../tube-board-74a-old/README.md#brightness-over-i2c) (`design.py`, placed and routed). Not in this DG7-32 board. The firmware isn't written yet: [#8](https://github.com/BerndDA/arcade-scope-clock/issues/8) (notes below).
+**Status:** in the [DG7-74A board](../tube-board-74a-old/README.md#brightness-over-i2c) (`design.py`, placed and routed). Not in this DG7-32 board. The clock's firmware has it, not yet tried with a DAC ([below](#firmware-firmwarecontroller); what is left: [#8](https://github.com/BerndDA/arcade-scope-clock/issues/8)).
 
 **Goal:** the clock sets the tube's overall brightness from the controller's I2C header (J3), for example from a menu setting, later from a light sensor for night dimming. One level for the whole picture, not per orbit: the per-shape brightness (`dl.bright`, the repeats) stays in the firmware as it is.
 
@@ -23,11 +23,11 @@ The same circuit, with the grid driver ([#12](https://github.com/BerndDA/arcade-
 
 ## Firmware (`firmware/controller`)
 
-Not written yet: [#8](https://github.com/BerndDA/arcade-scope-clock/issues/8).
+[brightness.c](../../firmware/controller/src/output/brightness.c); tested against a model of the DAC, not yet on the board. Still open in [#8](https://github.com/BerndDA/arcade-scope-clock/issues/8): the curve and night dimming.
 
 - I2C1 on GP14 (SDA) / GP15 (SCL), 100 kHz. Not in the `make sidkick` build (SID_BUS_PARALLEL uses GP14/GP15 for the SIDKick's bus).
 - MCP4725 fast write: 2 bytes, `0x0H 0xLL` (12-bit code). DAC and EEPROM: `0x60 H L` with the code left-aligned (`code >> 4`, `(code & 15) << 4`); wait for RDY (about 25 ms) before the next EEPROM write.
-- A BRIGHTNESS setting in the menu (in `settings.c`), written at boot and on change; the EEPROM only when the menu closes. If nothing answers at 0x60 (scope instead of the tube board), hide the setting.
-- Mapping: code 0 is the brightest, about 3560 and up the dimmest (code = 4096 × V_DAC / 5 V, V_DAC 0 to 4.35 V). Then a table measured on the tube: brightness isn't linear in the grid voltage.
+- BRIGHTNESS in the menu, 1 to 10: written to the DAC on change, to its EEPROM when the menu closes. The DAC keeps the setting, not the clock's flash: the clock reads it back at the start and whenever the menu opens. So it also holds while Kart, Doom or another program runs, and after the tube board's power was off. If nothing answers at 0x60 (a scope instead of the tube board), the line says NO I2C and nothing is written.
+- Mapping: code 0 is the brightest, about 3560 and up the dimmest (code = 4096 × V_DAC / 5 V, V_DAC 0 to 4.35 V). For now ten even steps of the code; then a table measured on the tube (`@bright code N` sets any code): brightness isn't linear in the grid voltage.
 - Later: a light sensor on the same bus for night dimming.
 - Simulator: optional, a global brightness factor for the beam in `pico.html` from a field in the viewer stream.

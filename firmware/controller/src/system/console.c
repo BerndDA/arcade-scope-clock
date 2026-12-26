@@ -25,6 +25,7 @@
 #include "roms.h"
 #include "settings.h"
 #include "sidtest.h"
+#include "brightness.h"
 #include "timesync.h"
 #include "snes_tunes.h"
 #include "mod_tunes.h"
@@ -64,6 +65,7 @@ void console_help(void)
 	       "  @  the clock, then enter: @ alone shows it, @18:30[:15] or @2026-12-24 [18:30] sets it\n"
 	       "     @wifi  store a Wi-Fi network (the time comes from NTP, every hour)\n"
 	       "     @sync  connect again now     @tz [POSIX TZ]  show or set the time zone\n"
+	       "     @bright [1-10|code 0-4095]  the tube's brightness, on a tube board that has it over I2C\n"
 	       "     @scene [NAME|N]  the scenes, or straight into one (a game at once)\n"
 	       "     @kart, @fzero, @mworld  Super Mario Kart, F-Zero, Super Mario World, programs of their own (back: START held there)\n"
 	       "     @doom  Doom from the server (a minute; back: QUIT GAME there)\n"
@@ -257,8 +259,28 @@ static void pad_command(void)
 	else printf("pad files: none\n");
 }
 
+/* @bright: what the tube board's DAC holds; N: a level, saved; code N: the DAC's own value, not saved */
+static void bright_command(const char *a)
+{
+	char *end;
+	const bool raw = !strncmp(a, "code ", 5);
+
+	if (!brightness_look()) { printf("brightness: no tube board answers on I2C (GP14, GP15, address 0x60)\n"); return; }
+	if (*a) {
+		const char *from = raw ? a + 5 : a;
+		const long v = strtol(from, &end, 10);
+		if (end == from || *end || v < 0 || v > 4095 || !(raw ? brightness_raw((int)v) : brightness_set((int)v))) {
+			printf("? @bright, @bright 1 to %d, @bright code 0 to 4095 (0: the brightest)\n", BRIGHTNESS_MAX);
+			return;
+		}
+		if (!raw) brightness_save();
+	}
+	printf("brightness %d of %d (DAC %d%s)\n", brightness_level(), BRIGHTNESS_MAX, brightness_code(), raw ? ", not saved" : "");
+}
+
 static void command(const char *s)
 {
+	if (!strncmp(s, "bright", 6) && (!s[6] || s[6] == ' ')) { bright_command(s[6] ? s + 7 : ""); return; }
 	if (!strcmp(s, "pad files")) { pad_command(); return; }
 	if (!strncmp(s, "server", 6) && (!s[6] || s[6] == ' ')) { server_command(s[6] ? s + 7 : ""); return; }
 	if (!strncmp(s, "snes", 4) && (!s[4] || s[4] == ' ')) { snes_command(s[4] ? s + 5 : ""); return; }
