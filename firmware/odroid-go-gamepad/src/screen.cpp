@@ -453,6 +453,17 @@ static void drawLarge(const Transfer &t, bool fresh) {
   tft.print(s);
 }
 
+// ---------------------------------------------------------------- a line that says what is wrong
+static char notice[56];                         // under the lock
+static bool noticeNew;
+static void drawNotice(const char *s) {
+  tft.fillRect(0, 226, 320, 14, RED);
+  tft.setFont(nullptr);
+  tft.setTextColor(WHITE);
+  tft.setCursor((320 - 6 * (int)strlen(s)) / 2, 229);
+  tft.print(s);
+}
+
 // ---------------------------------------------------------------- the task
 static void screenTask(void *) {
   uint8_t bright = 0;
@@ -474,6 +485,10 @@ static void screenTask(void *) {
       draw = true;
     }
     const Transfer t = trans;
+    char wrong[sizeof notice];
+    strcpy(wrong, notice);
+    const bool other = noticeNew;
+    noticeNew = false;
     xSemaphoreGive(lock);
     const uint32_t t1 = millis();
     if (draw) cardLen = len;
@@ -482,10 +497,12 @@ static void screenTask(void *) {
     if (shows == LARGE && will != LARGE && cardLen) due = true;
     if (will == LARGE && draw) { due = true; draw = false; }
     if (will != LARGE && due) { draw = true; due = false; len = cardLen; shownN = 0; }
-    if (will == LARGE) wakeRequest = true;
+    if (other && !draw && will != LARGE && cardLen) { draw = true; len = cardLen; shownN = 0; }   // the card anew, with it or without
+    if (will == LARGE || (other && wrong[0])) wakeRequest = true;
     if (draw) {
       const uint32_t t0 = millis();
       drawCard(drawing, len);
+      if (wrong[0]) drawNotice(wrong);
       Serial.printf("screen: card of %u bytes drawn in %lu ms\n", (unsigned)len, (unsigned long)(millis() - t0));
     }
     if (will == NONE && shows == SMALL && !draw) wipeSmall();
@@ -564,6 +581,15 @@ void screenTransferEnd() {
   xSemaphoreTake(lock, portMAX_DELAY);
   if (trans.on) trans.end = millis() | 1;
   trans.on = false;
+  xSemaphoreGive(lock);
+}
+void screenNotice(const char *text) {
+  if (!lock) return;
+  xSemaphoreTake(lock, portMAX_DELAY);
+  if (strcmp(notice, text)) {
+    strlcpy(notice, text, sizeof notice);
+    noticeNew = true;
+  }
   xSemaphoreGive(lock);
 }
 bool screenTransfers() { return trans.on; }

@@ -18,5 +18,7 @@ void screenWake();
 void screenTransfer(const char *name, bool out, uint32_t done, uint32_t size);
 void screenTransferEnd();
 bool screenTransfers();
+// A red line below every card, until it is "": something is wrong. Any task
+void screenNotice(const char *text);
 // The battery, for the card's corner
 void screenBattery(uint8_t percent);

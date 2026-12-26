@@ -25,6 +25,7 @@ extern "C" {              // (one function in it has no C++ guard)
 #include "screen.h"
 
 constexpr int PIN_SD_CS = 22;
+constexpr uint32_t LOOK_MS = 60000;                     // the card looked at while nobody asks: when it is lost
 constexpr uint32_t JOIN_MS = 12000, IDLE_MS = 2 * 60 * 1000, QUIET_MS = 6000;
 constexpr size_t BLOCK = 8192, STATE_MAX = 4096;
 static const char ROOT[] = "/scope-clock";
@@ -46,13 +47,70 @@ static uint8_t *buf;
 bool filesOn() { return on; }
 
 // ---------------------------------------------------------------- the card
+// It stopped answering now and then (2026-12-27), and only switching the pad off and on brought it back. So: what was done
+// last, what it says to a CMD0 of our own, and a try to free it from a transfer it may be stuck in, which SD.begin() doesn't
+static const char *doing = "the start";
+static uint32_t cardOk;                                 // when it last answered
+static bool hadCard;                                    // since the pad was switched on
+static uint32_t losses;
+
+// The bus is ours meanwhile (SPI.beginTransaction holds its lock against the display). Its answer to CMD0: 01 it is
+// there; FF nothing pulls the line; 00 something holds it low
+static uint8_t wake() {
+  static const uint8_t stop[] = {0x4C, 0, 0, 0, 0, 0x61}, reset[] = {0x40, 0, 0, 0, 0, 0x95};
+  uint8_t r = 0xFF;
+
+  SPI.beginTransaction(SPISettings(400000, MSBFIRST, SPI_MODE0));
+  digitalWrite(PIN_SD_CS, LOW);
+  for (int i = 0; i < 600; i++) SPI.transfer(0xFF);     // the rest of a block it is sending
+  for (uint8_t b : stop) SPI.transfer(b);               // the end of reading several
+  for (int i = 0; i < 16; i++) SPI.transfer(0xFF);
+  SPI.transfer(0xFD);                                   // the end of writing several
+  for (const uint32_t t = millis(); millis() - t < 500;) if (SPI.transfer(0xFF) == 0xFF) break;   // busy
+  digitalWrite(PIN_SD_CS, HIGH);
+  for (int i = 0; i < 32; i++) SPI.transfer(0xFF);
+  digitalWrite(PIN_SD_CS, LOW);
+  for (uint8_t b : reset) SPI.transfer(b);
+  for (int i = 0; i < 10 && (r & 0x80); i++) r = SPI.transfer(0xFF);
+  digitalWrite(PIN_SD_CS, HIGH);
+  SPI.transfer(0xFF);                                   // it lets go of the line with a clock
+  SPI.endTransaction();
+  return r;
+}
+
 static bool card() {
-  if (mounted && SD.exists(ROOT)) return true;          // (it may have been taken out)
-  if (mounted) SD.end();
-  mounted = SD.begin(PIN_SD_CS, SPI, 20000000) || SD.begin(PIN_SD_CS, SPI, 10000000);
-  if (!mounted) { digitalWrite(PIN_SD_CS, HIGH); return false; }
+  if (mounted && SD.exists(ROOT)) { cardOk = millis(); return true; }   // (it may have been taken out)
+  const uint32_t t0 = millis();
+  if (mounted) {
+    losses++;
+    Serial.printf("files: SD card lost (%lu.), at: %s; it answered %lu s ago; Wi-Fi %s\n", (unsigned long)losses, doing,
+                  (unsigned long)((t0 - cardOk) / 1000), on ? "on" : "off");
+    SD.end();
+  }
+  uint8_t said = 0x01;
+  int hz = 20000000;
+  mounted = SD.begin(PIN_SD_CS, SPI, hz);
+  for (int k = 0; k < 2 && !mounted; k++) {             // some 4 s in all: the clock waits for 9
+    said = wake();
+    hz = k ? 1000000 : 4000000;
+    mounted = SD.begin(PIN_SD_CS, SPI, hz);
+  }
+  if (!mounted) {
+    digitalWrite(PIN_SD_CS, HIGH);
+    Serial.printf("files: SD card: none after %lu ms, it says %02X; %u KB of RAM free, %u in one piece\n", (unsigned long)(millis() - t0),
+                  said, (unsigned)(ESP.getFreeHeap() / 1024), (unsigned)(ESP.getMaxAllocHeap() / 1024));
+    if (hadCard) {                                      // (a pad without a card says nothing)
+      char s[56];
+      snprintf(s, sizeof s, "SD CARD NOT ANSWERING: SWITCH OFF AND ON  (%02X)", said);
+      screenNotice(s);
+    }
+    return false;
+  }
+  hadCard = true;
+  cardOk = millis();
+  screenNotice("");
   if (!SD.exists(ROOT)) SD.mkdir(ROOT);
-  Serial.printf("files: SD card, %llu MB\n", SD.cardSize() / 1048576);
+  Serial.printf("files: SD card, %llu MB, at %d MHz, after %lu ms\n", SD.cardSize() / 1048576, hz / 1000000, (unsigned long)(millis() - t0));
   return SD.exists(ROOT);
 }
 
@@ -218,6 +276,7 @@ static void serve(WiFiClient &c) {
   }
   const Kind k = kindOf(path);
   lastUse = millis();
+  doing = !strcmp(what, "GET") ? "sending a file" : "storing a file";
   if (k == NOTHING) answer(c, 404);
   else if (!strcmp(what, "GET")) get(c, path, k);
   else if (!strcmp(what, "PUT") && hasSize) put(c, path, k, size, crc, sign);
@@ -255,6 +314,7 @@ static void asked(Ask &a) {
   else {
     const uint32_t t0 = millis();
     off("to join again");
+    doing = "Wi-Fi's start";
     say(a, PADLINK_JOINS);
     WiFi.persistent(false);                             // nothing into the flash
     WiFi.mode(WIFI_STA);
@@ -281,9 +341,11 @@ static void filesTask(void *) {
   buf = (uint8_t *)malloc(BLOCK);
   if (!card()) Serial.println("files: no SD card");
   for (;;) {
-    if (xQueueReceive(asks, &a, on ? pdMS_TO_TICKS(5) : portMAX_DELAY) == pdTRUE) {
+    if (xQueueReceive(asks, &a, pdMS_TO_TICKS(on ? 5 : LOOK_MS)) == pdTRUE) {
       if (buf) asked(a);
       memset(&a, 0, sizeof a);
+    } else if (!on && mounted) {
+      if (card()) doing = "nothing, Wi-Fi off";
     }
     if (!on) continue;
     WiFiClient c = server.accept();
