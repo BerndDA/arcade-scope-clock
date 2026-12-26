@@ -16,7 +16,7 @@
 //   part = "laser_3mm"                       clear parts: top plate + HV cap
 //   part = "top_plate" | "saddle_front" | "saddle_rear" | "cap_side" | "cap_end" | "cap_front"
 //          | "cap_top"
-//          | "support" (D13-621GH) | "floor" | "wall_front" | "wall_back" | "wall_left" | "wall_right"    single parts (2D)
+//          | "support" (D13-621GH, D14-362) | "bezel" (D14-362) | "floor" | "wall_front" | "wall_back" | "wall_left" | "wall_right"    single parts (2D)
 //   part = "asm_black" | "asm_engrave" | "asm_plate" | "asm_saddles" | "asm_cap"
 //                                            the assembled acrylic case in 3D (STL), for the Blender
 //                                            renders (tools/render_case.sh)
@@ -28,8 +28,9 @@
 //
 // The tube is a Philips/Valvo DG7-32 (7 cm round, low voltage: 500 V on g2/g4), with
 // TUBE = "DG7-74A" the Telefunken DG7-74A (76 mm, 300 mm long, a2 contact on the bulb), or with
-// TUBE = "D13-621GH" the Telefunken D13-621GH (13 cm, 317 mm long); their
-// values are in the TUBE_* block below. Each has its folder with its files: dg7-32/, dg7-74a/, d13-621gh/. Measure the real tube before ordering the parts: the
+// TUBE = "D13-621GH" the Telefunken D13-621GH (13 cm, 317 mm long), or with TUBE = "D14-362" the
+// Philips D14-362 (14 cm, a rectangular face, 118 x 98 mm); their values are in the TUBE_* block
+// below. Each has its folder with its files: dg7-32/, dg7-74a/, d13-621gh/, d14-362/. Measure the real tube before ordering the parts: the
 // saddles, the cap, the base's depth and the socket-wire grommet follow from them.
 
 include <case_layout.scad>
@@ -47,12 +48,19 @@ ACRYLIC_BASE = BASE_TYPE == "acrylic";
 //   "D13-621GH" Telefunken, 13 cm flat face, 317 mm long, no contact on the bulb. As the DG7-74A's
 //              case, another 15 mm deeper (370 mm), 51 mm higher and 41 mm wider (260 mm), its boards and
 //              front turned round: BNCs and USB-C inputs on the left wall, Pico and SID on the right one
+//   "D14-362"  Philips, rectangular face 118 x 98 mm, 308 mm long, a rotation coil on its cone. In the
+//              D13-621GH's base, unchanged: only the tube's saddles, the HV cap and the holes in the
+//              top plate differ, and a mask (BEZEL) goes in front of the face
 TUBE = "DG7-32";
-assert(TUBE == "DG7-32" || TUBE == "DG7-74A" || TUBE == "D13-621GH", "TUBE: \"DG7-32\", \"DG7-74A\" or \"D13-621GH\"");
+assert(TUBE == "DG7-32" || TUBE == "DG7-74A" || TUBE == "D13-621GH" || TUBE == "D14-362",
+       "TUBE: \"DG7-32\", \"DG7-74A\", \"D13-621GH\" or \"D14-362\"");
 T74 = TUBE == "DG7-74A";
 T13 = TUBE == "D13-621GH";
-LONG = T74 || T13;       // the deep base: front boards moved forward, tube board across the back, switch on the front
-function pick(d32, d74, d13) = T13 ? d13 : T74 ? d74 : d32;
+T14 = TUBE == "D14-362";
+WIDE = T13 || T14;       // the 260 mm wide base with its boards turned round
+LONG = T74 || WIDE;      // the deep base: front boards moved forward, tube board across the back, switch on the front
+// a tube's value; the D14-362 takes the D13-621GH's where it has none of its own
+function pick(d32, d74, d13, d14 = undef) = T14 && !is_undef(d14) ? d14 : WIDE ? d13 : T74 ? d74 : d32;
 // DG7-32, from the Philips datasheet (939 2005, 1957): face 67-71 mm (edge radius 5), neck max
 // 38 mm, 152-159 mm long without the pins, max 172 with them, Duodecal 12-pin base. The front
 // cylinder and funnel lengths are read off the datasheet drawing (not dimensioned there):
@@ -64,21 +72,40 @@ function pick(d32, d74, d13) = T13 ? d13 : T74 ? d74 : d32;
 // D13-621GH, from the Telefunken datasheet (March 1980): face 133 +-2 mm, front cylinder 60 +-5, face to
 // the neck 177 +-5, neck 51 +-1, 317 +-3 mm long without the pins, an all-glass 14-pin base (DIN 44438)
 // without a shell. Its base's length here is the 14 mm rounded end and the tolerance.
-TUBE_FACE_D = pick(71, 78, 135);    // face (bulb) diameter, max
-TUBE_CYL_L = pick(10, 45, 60);      // cylindrical rim behind the face
-TUBE_FUNNEL_L = pick(55, 80, 117);  // funnel down to the neck (from the drawing)
-TUBE_NECK_D = pick(38, 40, 52);     // max
+// D14-362, from the Philips datasheet (October 1983): face 118 x 98 +-0.5 mm, corners R10; with the glass seam
+// behind it, it passes an opening of 122 x 102 mm; face to the neck 178 +-5, neck 51 +-1.5, 308 +-6 mm long
+// without the pins, 333 at most with the socket. The rotation coil is glued to the cone's rear part, 75 mm
+// across at most, up to 171 mm behind the face. Read off the drawing, not dimensioned there: the seam ends
+// 12 mm behind the face, from there the rectangular cone narrows to 84 mm round at 121 mm (RECT_*), the coil's
+// front end is flared to 85 mm, the neck's last 14 mm taper to the 12-pin all-glass base (JEDEC B12-246).
+TUBE_FACE_D = pick(71, 78, 135, 119);   // face (bulb) diameter, max; D14-362: the width
+TUBE_CYL_L = pick(10, 45, 60, 12);  // cylindrical rim behind the face
+TUBE_FUNNEL_L = pick(55, 80, 117, 166);   // funnel down to the neck (from the drawing)
+TUBE_NECK_D = pick(38, 40, 52, 52.5);  // max
 TUBE_BASE_D = TUBE_NECK_D;          // Duodecal base shell; D13-621GH: the neck's rounded glass end
 TUBE_BASE_L = pick(18, 18, 17);
-TUBE_NECK_L = pick(76, 305 - 125 - TUBE_BASE_L, 320 - 177 - TUBE_BASE_L);   // neck up to the base. To the base end:
-                                    // DG7-32 10 + 55 + 76 + 18 = 159 mm, DG7-74A 305 mm, D13-621GH 320 mm (the maxima)
-TUBE_BAND_D = pick(0, 0, 61);       // a protective band round the neck's rear end where the HV cap's front sits: the
+TUBE_NECK_L = pick(76, 305 - 125 - TUBE_BASE_L, 320 - 177 - TUBE_BASE_L, 314 - 178 - TUBE_BASE_L);   // neck up to the base. To the base end:
+                                    // DG7-32 10 + 55 + 76 + 18 = 159 mm, DG7-74A 305 mm, D13-621GH 320 mm, D14-362 314 mm (the maxima)
+TUBE_BAND_D = pick(0, 0, 61, 0);       // a protective band round the neck's rear end where the HV cap's front sits: the
                                     // neck hole must pass it (D13-621GH: 273 to 303 mm behind the face, its diameter
                                     // read off the drawing). 0 = none
 TUBE_A2 = pick(0, 41, 0);           // a2 (post-deflection anode, ~+760 V) contact behind the face, 0 = none. It
                                     // sits on D2's side: on the right seen from the front, with D3 at the top
-SOCKET_D = pick(42, 42, 52);        // the socket on the 13 mm pins, with solder lugs. D13-621GH: assumed, not measured
-SOCKET_L = 20;
+// D14-362: the rectangular bulb. Its section [half width, half height, corner radius] at the face and where it has
+// become round, RECT_D: from where to where behind the face it narrows
+RECT = T14;
+RECT_FACE = [59.5, 49.5, 10];
+RECT_END = [42, 42, 42];
+RECT_D = [12, 121];
+RECT_SEAM = [61, 51];               // the glass seam's half width and height, up to 12 mm behind the face
+COIL_D = 75;                        // the rotation coil, max, from COIL_Y[0] to [1] behind the face (its front end: 85 mm)
+COIL_FLARE = 85;
+COIL_Y = [127, 171];
+// A magnetic shield round the tube, from its donor: its outside is this much bigger than the glass, all round, in both
+// saddles (the gap and the sheet). 0 = no shield. The tube then lies that much higher, the saddles and the HV cap's hole follow
+SHIELD = 0;
+SOCKET_D = pick(42, 42, 52, 45);        // the socket on the 13 mm pins, with solder lugs. D13-621GH, D14-362: assumed, not measured
+SOCKET_L = pick(20, 20, 20, 19);
 FELT = 2;                        // felt lining in the saddles
 SADDLE_LIFT = pick(14, 14, 8);   // face bottom above the top plate. D13-621GH: lower, so its thin neck, the rear saddle
                                  // and the HV cap stand less high; 6 mm of the front saddle stay under the felt
@@ -87,14 +114,19 @@ TUBE_LEN = TUBE_CYL_L + TUBE_FUNNEL_L + TUBE_NECK_L + TUBE_BASE_L;
 // Where the tube lies: the DG7-32 6 mm out past the front the boards need (LAYOUT_Y0). A longer
 // tube lies with its socket as far back as the HV cap allows (the cap ends 30 mm behind the
 // socket and 6 mm inside the back wall), and the front moves forward to 6 mm behind its face.
-TUBE_FACE_Y = LONG ? BASE_Y1 - 6 - 30 - SOCKET_L - TUBE_LEN : LAYOUT_Y0 - FACE_OUT;
+// The D14-362 is 7 mm shorter with its socket than the D13-621GH: it takes that base as it is (its boards too), and the
+// 7 mm stay free behind the cap.
+TUBE_SPARE = T14 ? 7 : 0;
+TUBE_FACE_Y = LONG ? BASE_Y1 - 6 - 30 - TUBE_SPARE - SOCKET_L - TUBE_LEN : LAYOUT_Y0 - FACE_OUT;
 BASE_Y0 = min(LAYOUT_Y0, TUBE_FACE_Y + FACE_OUT);
 SOCKET_END = TUBE_FACE_Y + TUBE_LEN + SOCKET_L;
 GROMMET = [LAYOUT_GROMMET[0], max(LAYOUT_GROMMET[1], SOCKET_END)];   // just behind the socket
+COIL_HOLE = [-52, 110, 8];       // D14-362: the rotation coil's two leads go down here to the tube board's J8, right under
+                                 // it, away from the socket's high voltage: [x, y, hole for a rubber grommet]
 GROMMET_D = pick(12, 16, 16);   // DG7-74A: the a2 lead goes down through it too; D13-621GH: 11 wires, five at up to -1375 V
 FRONT_SADDLE_D = LONG ? 20 : 18;  // the DG7-32's rim is only 10 mm: its front saddle holds the funnel, inside
                                  // the base. The others' sits on the rim (DG7-74A: clear of the a2 contact)
-REAR_SADDLE_D = LONG ? 60 : 32;   // rear saddle: on the neck, this far behind the funnel
+REAR_SADDLE_D = pick(32, 60, 60, 59);   // rear saddle: on the neck, this far behind the funnel
 // The a2 lead (silicone, 3 mm) runs back along the tube's right side in a straight line A2_LEAD_X right
 // of and A2_LEAD_DZ below the axis: through a snug hole in the rear saddle (a small cable tie on the
 // lead on each side: the saddle takes a pull, not the contact's glass seal), then straight on through
@@ -117,20 +149,20 @@ WALL = ACRYLIC_BASE ? 5 : 3;            // wall and floor thickness
 // board spans about 29 cm there (cut 40 cm). D13-621GH (D13_*): turned round and wider,
 // see case_layout.py.
 FRONT_GAP = 18;          // DG7-74A, D13-621GH: front boards' front edge to the front wall's inside
-assert(!LONG || abs(pick(0, D74_FRONT_Y, D13_FRONT_Y) - (BASE_Y0 + WALL + FRONT_GAP)) < 0.01,
+assert(!LONG || abs(pick(0, D74_FRONT_Y, D13_FRONT_Y, D14_FRONT_Y) - (BASE_Y0 + WALL + FRONT_GAP)) < 0.01,
        "case_layout.py: FRONT_SHIFT_* doesn't put the front boards FRONT_GAP behind the front wall");
-BOARDS = pick(D32_BOARDS, D74_BOARDS, D13_BOARDS);
-HOLES = pick(D32_HOLES, D74_HOLES, D13_HOLES);
-BNC = pick(D32_BNC, D74_BNC, D13_BNC);
-USB_BACK = pick(D32_USB_BACK, D74_USB_BACK, D13_USB_BACK);       // [label, x, dz]
-USB_LEFT = pick(D32_USB_LEFT, D74_USB_LEFT, D13_USB_LEFT);
-USB_RIGHT = pick(D32_USB_RIGHT, D74_USB_RIGHT, D13_USB_RIGHT);   // [label, y, dz]
-PICO_USB = pick(D32_PICO_USB, D74_PICO_USB, D13_PICO_USB);
-SID_JACK = pick(D32_SID_JACK, D74_SID_JACK, D13_SID_JACK);
-SID_USB_C = pick(D32_SID_USB_C, D74_SID_USB_C, D13_SID_USB_C);
-SPEAKER = pick(D32_SPEAKER, D74_SPEAKER, D13_SPEAKER);           // [x, y, cone diameter]
-ENC_X = pick(D32_ENC_X, D74_ENC_X, D13_ENC_X);
-LED_X = pick(D32_LED_X, D74_LED_X, D13_LED_X);
+BOARDS = pick(D32_BOARDS, D74_BOARDS, D13_BOARDS, D14_BOARDS);
+HOLES = pick(D32_HOLES, D74_HOLES, D13_HOLES, D14_HOLES);
+BNC = pick(D32_BNC, D74_BNC, D13_BNC, D14_BNC);
+USB_BACK = pick(D32_USB_BACK, D74_USB_BACK, D13_USB_BACK, D14_USB_BACK);       // [label, x, dz]
+USB_LEFT = pick(D32_USB_LEFT, D74_USB_LEFT, D13_USB_LEFT, D14_USB_LEFT);
+USB_RIGHT = pick(D32_USB_RIGHT, D74_USB_RIGHT, D13_USB_RIGHT, D14_USB_RIGHT);   // [label, y, dz]
+PICO_USB = pick(D32_PICO_USB, D74_PICO_USB, D13_PICO_USB, D14_PICO_USB);
+SID_JACK = pick(D32_SID_JACK, D74_SID_JACK, D13_SID_JACK, D14_SID_JACK);
+SID_USB_C = pick(D32_SID_USB_C, D74_SID_USB_C, D13_SID_USB_C, D14_SID_USB_C);
+SPEAKER = pick(D32_SPEAKER, D74_SPEAKER, D13_SPEAKER, D14_SPEAKER);           // [x, y, cone diameter]
+ENC_X = pick(D32_ENC_X, D74_ENC_X, D13_ENC_X, D14_ENC_X);
+LED_X = pick(D32_LED_X, D74_LED_X, D13_LED_X, D14_LED_X);
 // the power switch: on the right wall's rear part (SW_Y); in the deep bases it goes on the front
 // instead, mirroring the encoder, labelled POWER like the encoder's SET
 SW_FRONT = LONG;
@@ -165,10 +197,10 @@ WALL_H = 45;             // acrylic base: walls between floor and plate
 BASE_H = ACRYLIC_BASE ? FLOOR_TOP + WALL_H + PLATE_T : 55;   // top of the plate
 BNC_GAP = 0.5;           // circle generator's edge to the right wall: the BNCs' 9 mm thread must reach
                          // through the gap and the wall and still take the washer and the nut
-BASE_X1 = T13 ? D13_X : CG_EDGE + BNC_GAP + WALL;     // right wall just past the circle generator (BNCs through it)
-BASE_X0 = T13 ? -D13_X : -(CG_EDGE + 2 + WALL);        // left wall: the SID board's sockets reach it, 0.6 mm inside
+BASE_X1 = WIDE ? D13_X : CG_EDGE + BNC_GAP + WALL;     // right wall just past the circle generator (BNCs through it)
+BASE_X0 = WIDE ? -D13_X : -(CG_EDGE + 2 + WALL);        // left wall: the SID board's sockets reach it, 0.6 mm inside
 // D13-621GH: turned round, the BNCs through the left wall, the SID board's sockets at the right one
-assert(!T13 || (abs(BOARDS[2][1] - BASE_X0 - WALL - BNC_GAP) < 0.01 && abs(BASE_X1 - WALL - BOARDS[4][3] - 0.6) < 0.01),
+assert(!WIDE || (abs(BOARDS[2][1] - BASE_X0 - WALL - BNC_GAP) < 0.01 && abs(BASE_X1 - WALL - BOARDS[4][3] - 0.6) < 0.01),
        "case_layout.py: the D13-621GH's circle generator or SID board isn't at its wall");
 CORNER_R = 4;            // printed base only
 PLATE_GAP = 0.3;         // printed base: plate to wall, all round
@@ -242,7 +274,7 @@ TS_NUT_AT = 4;
 TS_X_FRONT = [ENC_X, 0, -ENC_X];   // front wall: under the encoder, the logo and the switch's place (SW_X)
 // D13-621GH: none in the back wall's middle, where its nut would sit under the high-voltage ladder and its head
 // can be touched from outside. At +-90 that is 16 mm away or more
-TS_X = T13 ? [-90, 90] : [-77, 0, 77];     // screws through the back wall (x) and the side walls (y), clear
+TS_X = WIDE ? [-90, 90] : [-77, 0, 77];     // screws through the back wall (x) and the side walls (y), clear
 TS_LONG = BASE_Y1 - BASE_Y0 > 300;     // the deep bases
 TS_END = TS_LONG ? 60 : 31;  // side walls: the first and last screw this far from the base's ends, the rest
 TS_N = TS_LONG ? 4 : 3;  // evenly between: DG7-32 25, 117.5, 210; DG7-74A -54, 24.3, 102.7, 181; D13-621GH
@@ -259,19 +291,32 @@ CAP_W = pick(60, 60, 84);
 CAP_Y0 = TUBE_FACE_Y + TUBE_CYL_L + TUBE_FUNNEL_L + TUBE_NECK_L - 18;   // just in front of the tube base
 CAP_Y1 = min(BASE_Y1 - 4 - (ACRYLIC_BASE ? 2 : 0), max(SOCKET_END + 30, GROMMET[1] + 15));   // room for the wires
 
-TUBE_R = TUBE_FACE_D / 2;
-TUBE_Z = BASE_H + SADDLE_LIFT + TUBE_R;                                  // tube axis height
+TUBE_R = RECT ? RECT_FACE[1] : TUBE_FACE_D / 2;                          // face centre to its bottom
+TUBE_Z = BASE_H + SADDLE_LIFT + TUBE_R + SHIELD;                                  // tube axis height
 // tube radius d mm behind the face: rim, then the funnel narrowing linearly to the neck
 function tube_r_at(d) = d <= TUBE_CYL_L ? TUBE_R
     : TUBE_R - (TUBE_R - TUBE_NECK_D / 2) * min(1, (d - TUBE_CYL_L) / TUBE_FUNNEL_L);
-SADDLES = [[TUBE_FACE_Y + FRONT_SADDLE_D, tube_r_at(FRONT_SADDLE_D)],    // [y, radius]: front on the funnel,
-           [TUBE_FACE_Y + TUBE_CYL_L + TUBE_FUNNEL_L + REAR_SADDLE_D, TUBE_NECK_D / 2]];   // rear on the neck
-// D13-621GH: a black bridge on the floor under the top plate, SUP_Y its middle, just in front of the rear saddle
-// and of the tube board. The 0.7 kg tube's rear saddle stands in the middle of the 3 mm plate: without it that would
+// the rectangular bulb's section d mm behind the face, up to the coil: [half width, half height, corner radius]
+function rect_at(d) = RECT_FACE + (RECT_END - RECT_FACE) * max(0, min(1, (d - RECT_D[0]) / (RECT_D[1] - RECT_D[0])));
+// a saddle: [y, half width, half height, corner radius] of what lies in it (round: all three the radius)
+function round_saddle(y, r) = [y, r, r, r];
+function shielded(q) = [q[0] + SHIELD, q[1] + SHIELD, q[2] + SHIELD];
+SADDLES = [RECT ? concat([TUBE_FACE_Y + FRONT_SADDLE_D], shielded(rect_at(FRONT_SADDLE_D)))              // front on the funnel or rim
+                : round_saddle(TUBE_FACE_Y + FRONT_SADDLE_D, tube_r_at(FRONT_SADDLE_D)),
+           round_saddle(TUBE_FACE_Y + TUBE_CYL_L + TUBE_FUNNEL_L + REAR_SADDLE_D, TUBE_NECK_D / 2 + SHIELD)];   // rear on the neck
+assert(!RECT || (FRONT_SADDLE_D - SADDLE_T / 2 > RECT_D[0] && TUBE_CYL_L + TUBE_FUNNEL_L + 5 < TUBE_CYL_L + TUBE_FUNNEL_L + REAR_SADDLE_D - SADDLE_T / 2),
+       "a saddle sits on the glass seam or on the cone");
+// D14-362: a mask in front of the face, as its sheet recommends (an opening of 102 x 82 mm at most): it hides the
+// glass seam, which shows through the faceplate. Black 5 mm, on the base's sheet, held on the glass by double-sided tape
+BEZEL = T14;
+BEZEL_OUT = [124, 104, 12];      // width, height, corner radius
+BEZEL_IN = [102, 82, 5];
+// D13-621GH, D14-362: a black bridge on the floor under the top plate, SUP_Y its middle, just in front of the rear saddle
+// and of the tube board. The rear saddle of the 0.7 kg tube (D14-362: 1 kg) stands in the middle of the 3 mm plate: without it that would
 // sag about 0.8 mm, twice that over the years. Two legs with tabs glued into the floor, the cables (J7's, the
 // power switch's) pass between them; its top ends FELT below the plate, with a strip of the saddles' felt on it, so
 // the plate lifts off
-SUP = T13;
+SUP = WIDE;
 SUP_Y = 95;
 SUP_W = 120;             // wider than the rear saddle
 SUP_LEG = 16;
@@ -280,7 +325,7 @@ SUP_R = (pow(SUP_OPEN[0] / 2, 2) + pow(SUP_OPEN[1], 2)) / (2 * SUP_OPEN[1]);
 SUP_X = [-(SUP_W - SUP_LEG) / 2, (SUP_W - SUP_LEG) / 2];        // the legs, and their tabs
 for (b = BOARDS) assert(!SUP || b[4] < SUP_Y - 5 || b[2] > SUP_Y + 5 || b[3] < -SUP_W / 2 || b[1] > SUP_W / 2,
                         str("the plate's support stands on or too near the board ", b[0]));
-CAP_NECK_HOLE = max(TUBE_NECK_D, TUBE_BAND_D) + 6;                                         // with an edge-trim grommet
+CAP_NECK_HOLE = max(TUBE_NECK_D, TUBE_BAND_D) + 2 * SHIELD + 6;                                         // with an edge-trim grommet
 // vent slots in the cap: the heater (1.9 W) sits in the neck under the cap. A low row in both sides
 // lets cool air in, a high row in the sides and the back lets the warm air out. None in the lid
 // (dust, a dropped paperclip on the socket pins) or the front (the neck hole). 2 mm wide: no finger
@@ -404,10 +449,10 @@ function ctl_holes(s) = [[s * PICO_USB[0], BOARD_Z + PICO_USB[1], "slot", PICO_U
 function ctl_labels(s) = [["USB", s * PICO_USB[0], BOARD_Z + PICO_USB[1] + PICO_USB_CUT[1] / 2 + 5, 4.5],
                           ["SID", s * SID_SLOT_MID, BOARD_Z + SID_SLOT_V + SID_SLOT_R + 5, 4.5]];
 function side_vents(s) = len(VENT_SIDE) == 0 ? [] : [for (y = [VENT_SIDE[0] : 8 : VENT_SIDE[1]]) [s * y, VENT_Z, "slot", VENT]];
-function right_holes() = T13 ? concat(ctl_holes(1), side_vents(1), [for (y = SW_RIGHT_Y) [y, VENT_Z + SW_RIGHT_DZ, "round", SW_HOLE]]) : board_holes(1, USB_RIGHT);
-function right_labels() = T13 ? ctl_labels(1) : board_labels(1, USB_RIGHT);
-function left_holes() = T13 ? concat(board_holes(-1, USB_LEFT), side_vents(-1)) : ctl_holes(-1);
-function left_labels() = T13 ? board_labels(-1, USB_LEFT) : ctl_labels(-1);
+function right_holes() = WIDE ? concat(ctl_holes(1), side_vents(1), [for (y = SW_RIGHT_Y) [y, VENT_Z + SW_RIGHT_DZ, "round", SW_HOLE]]) : board_holes(1, USB_RIGHT);
+function right_labels() = WIDE ? ctl_labels(1) : board_labels(1, USB_RIGHT);
+function left_holes() = WIDE ? concat(board_holes(-1, USB_LEFT), side_vents(-1)) : ctl_holes(-1);
+function left_labels() = WIDE ? board_labels(-1, USB_LEFT) : ctl_labels(-1);
 // back: both USB-C inputs (power board 5 V, tube board 15 V; DG7-74A: none), vent slots across the whole wall except
 // around them; the outer ones stay clear of the corner blocks behind the wall's top corners. The switch
 // holes (SW_BACK_X) are at the slots' mid-height: a switch's body passes under the speaker there
@@ -613,6 +658,7 @@ module top_plate_2d() {
         if (ACRYLIC_BASE) wall_tab_slots();
         for (c = CORNERS) translate(c) circle(d = PLATE_SCREW);
         translate(GROMMET) circle(d = GROMMET_D);                // rubber grommet for the socket wires
+        if (T14) translate([COIL_HOLE[0], COIL_HOLE[1]]) circle(d = COIL_HOLE[2]);   // the rotation coil's leads
         speaker_grille_2d();
         for (s = SADDLES) for (x = saddle_tabs(s[1]))            // saddle tabs
             translate([x, s[0]]) square([TAB_L + 0.3, SADDLE_T + 0.3], center = true);
@@ -637,22 +683,29 @@ module speaker_grille_2d() {
 function saddle_w(r) = 2 * (r + 14);
 function saddle_tabs(r) = [-(saddle_w(r) / 2 - 10), saddle_w(r) / 2 - 10];
 
+module rect_2d(hw, hh, rc) { offset(rc) square([max(0.01, 2 * (hw - rc)), max(0.01, 2 * (hh - rc))], center = true); }
+module bezel_2d() difference() {
+    rect_2d(BEZEL_OUT[0] / 2, BEZEL_OUT[1] / 2, BEZEL_OUT[2]);
+    rect_2d(BEZEL_IN[0] / 2, BEZEL_IN[1] / 2, BEZEL_IN[2]);
+}
+
 // in its own plane: x across, y up from the top plate; tabs go down through the plate
 // the front saddle's two posts for the O-ring over the funnel: M3 nylon screws (not steel: no
 // magnetism near the beam), beside the cut-out, a third of the radius below the axis
 POST_D = 3.2;
-function saddle_posts(r) = [for (sx = [-1, 1]) [sx * (r + 7), TUBE_Z - BASE_H - r * 0.35]];
-module saddle_2d(r, posts = false, lead = false) {
-    w = saddle_w(r);
-    h = TUBE_Z - BASE_H - r * 0.15;          // top of the saddle, a little below the axis
+function saddle_posts(s) = [for (sx = [-1, 1]) [sx * (s[1] + 7), TUBE_Z - BASE_H - s[2] * 0.35]];
+// s: an entry of SADDLES. The rectangular tube's has a flat bottom and upright sides: it can't roll
+module saddle_2d(s, posts = false, lead = false) {
+    w = saddle_w(s[1]);
+    h = TUBE_Z - BASE_H - s[2] * 0.15;          // top of the saddle, a little below the axis
     cz = TUBE_Z - BASE_H;
     difference() {
         union() {
             translate([-w / 2, 0]) offset(2) offset(delta = -2) square([w, h]);
-            for (x = saddle_tabs(r)) translate([x - TAB_L / 2, -PLATE_T]) square([TAB_L, PLATE_T + 1]);
+            for (x = saddle_tabs(s[1])) translate([x - TAB_L / 2, -PLATE_T]) square([TAB_L, PLATE_T + 1]);
         }
-        translate([0, cz]) circle(r = r + FELT);
-        if (posts) for (p = saddle_posts(r)) translate(p) circle(d = POST_D, $fn = 24);
+        translate([0, cz]) if (s[3] == s[1]) circle(r = s[1] + FELT); else rect_2d(s[1] + FELT, s[2] + FELT, s[3] + FELT);
+        if (posts) for (p = saddle_posts(s)) translate(p) circle(d = POST_D, $fn = 24);
         if (lead) translate([A2_LEAD_X, cz + A2_LEAD_DZ]) circle(d = A2_LEAD_HOLE, $fn = 24);   // the a2 lead
     }
 }
@@ -719,7 +772,7 @@ module kerf(k) { offset(delta = k / 2) children(); }   // the cut line half a ke
 
 module laser_3mm() kerf(KERF_3) {
     translate([-BASE_X0, -BASE_Y0]) top_plate_2d();
-    if (T13) translate([OW + 10, 0]) {          // the bigger cap: its panels in pairs, beside the plate
+    if (WIDE) translate([OW + 10, 0]) {          // the bigger cap: its panels in pairs, beside the plate
         for (i = [0, 1]) translate([i * (cap_l() + 8), 0]) cap_side_2d();
         translate([0, CAP_H + 5]) cap_front_2d();
         translate([2 * CAP_IN + 8, CAP_H + 5]) cap_end_2d();
@@ -733,24 +786,27 @@ module laser_3mm() kerf(KERF_3) {
     }
 }
 // black sheet: floor, the four walls (outside face up, so the labels engrave on the outside),
-// 12 corner blocks, the two saddles, the D13-621GH's plate support. laser_black is the cut file, laser_black_engrave the labels at the same spots.
+// 12 corner blocks, the two saddles, the wide cases' plate support. laser_black is the cut file, laser_black_engrave the labels at the same spots.
 // Packed tight (shops charge by the sheet): the side walls stand on end beside the floor, the front
 // and back walls above the floor, and beside them the saddles, one over the other, and the blocks.
 // D13-621GH: its front saddle (163 mm) is too wide for that: it goes above the two walls, the blocks
-// beside the rear saddle 2 x 6.
+// beside the rear saddle 2 x 6. D14-362: the mask beside the walls, the rear saddle in its opening, the blocks
+// 3 x 4 beside the support.
 GAP = 8;
 WALL_TALL = FLOOR_TOP + WALL_H + PLATE_T;                       // a wall's full height
 function wall_row(i) = OD + GAP + FLOOR_TOP + i * (WALL_TALL + GAP);
 LB_X0 = OW + GAP;                                               // the column right of the floor
-LB_W = OW + 2 * (GAP + WALL_TALL);                              // the sheet's width
+LB_W = OW + max(2 * (GAP + WALL_TALL), BEZEL ? GAP + BEZEL_OUT[0] : 0);   // the sheet's width
 LB_Y0 = OD + GAP;                                               // the strip above the floor
-function saddle_tall(r) = TUBE_Z - BASE_H - r * 0.15 + PLATE_T; // with its tabs
+function saddle_tall(s) = TUBE_Z - BASE_H - s[2] * 0.15 + PLATE_T; // with its tabs
 BLOCK_PITCH = GUSSET + 3;
-LB_BLOCKS_X = LB_X0 + saddle_w(SADDLES[1][1]) + GAP;            // the blocks beside the rear saddle
-LB_BLOCKS_N = T13 ? 2 : 3;                                      // across: 3 x 4 or 2 x 6
-LB_FRONT = T13 ? [0, wall_row(2) - FLOOR_TOP] : [LB_X0, LB_Y0];   // the front saddle's place, its lower left corner
-LB_BLOCKS_Y = T13 ? LB_Y0 : LB_Y0 + saddle_tall(SADDLES[0][1]) + GAP;
+LB_FRONT = WIDE ? [0, wall_row(2) - FLOOR_TOP] : [LB_X0, LB_Y0];   // the front saddle's place, its lower left corner
 LB_SUP = [LB_FRONT[0] + saddle_w(SADDLES[0][1]) + GAP, LB_FRONT[1]];   // the top plate's support beside the front saddle
+LB_REAR = BEZEL ? [LB_X0 + (BEZEL_OUT[0] - saddle_w(SADDLES[1][1])) / 2, LB_Y0 + (BEZEL_OUT[1] - saddle_tall(SADDLES[1])) / 2]
+                : [LB_X0, WIDE ? LB_Y0 : LB_Y0 + saddle_tall(SADDLES[0]) + GAP];   // the rear saddle's
+LB_BLOCKS = BEZEL ? [LB_SUP[0] + SUP_W + GAP, LB_FRONT[1]]
+                  : [LB_X0 + saddle_w(SADDLES[1][1]) + GAP, LB_REAR[1]];   // the blocks' (beside the rear saddle)
+LB_BLOCKS_N = T13 ? 2 : 3;                                      // across: 3 x 4 or 2 x 6
 module laser_black(engrave = false) {
     if (engrave) laser_black_parts(true);
     else kerf(KERF_5) laser_black_parts(false);
@@ -758,10 +814,13 @@ module laser_black(engrave = false) {
 module laser_black_parts(engrave) {
     assert(LB_FRONT[0] + saddle_w(SADDLES[0][1]) <= LB_W, "black sheet: the front saddle is wider than its place");
     assert(!SUP || LB_SUP[0] + SUP_W <= LB_W, "black sheet: no room for the top plate's support");
-    assert(!SUP || SUP_H + FLOOR <= saddle_tall(SADDLES[0][1]), "black sheet: the support is taller than the front saddle");
-    assert(LB_BLOCKS_X + LB_BLOCKS_N * BLOCK_PITCH - 3 <= LB_W, "black sheet: no room for the corner blocks");
-    assert(LB_BLOCKS_Y + 12 / LB_BLOCKS_N * BLOCK_PITCH - 3 <= LB_Y0 + 2 * WALL_TALL + GAP, "black sheet: no room for the corner blocks");
-    assert(LB_BLOCKS_Y + saddle_tall(SADDLES[1][1]) <= LB_Y0 + 2 * WALL_TALL + GAP + 1, "black sheet: the saddles are too tall");
+    assert(!SUP || SUP_H + FLOOR <= saddle_tall(SADDLES[0]), "black sheet: the support is taller than the front saddle");
+    assert(LB_BLOCKS[0] + LB_BLOCKS_N * BLOCK_PITCH - 3 <= LB_W, "black sheet: no room for the corner blocks");
+    assert(LB_BLOCKS[1] + 12 / LB_BLOCKS_N * BLOCK_PITCH - 3 <= (BEZEL ? LB_FRONT[1] + saddle_tall(SADDLES[0]) : LB_Y0 + 2 * WALL_TALL + GAP),
+           "black sheet: no room for the corner blocks");
+    assert(LB_REAR[1] + saddle_tall(SADDLES[1]) <= LB_Y0 + 2 * WALL_TALL + GAP + 1, "black sheet: the saddles are too tall");
+    assert(!BEZEL || (saddle_w(SADDLES[1][1]) + 6 <= BEZEL_IN[0] && saddle_tall(SADDLES[1]) + 6 <= BEZEL_IN[1]),
+           "black sheet: the rear saddle doesn't fit in the mask's opening");
     if (!engrave) translate([-BASE_X0, -BASE_Y0]) floor_2d();
     translate([0, wall_row(0)]) if (engrave) wall_engrave_2d(front_labels(), BASE_X0); else wall_front_2d();
     translate([0, wall_row(1)]) if (engrave) wall_engrave_2d(back_labels(), -BASE_X1); else wall_back_2d();
@@ -772,10 +831,11 @@ module laser_black_parts(engrave) {
         if (engrave) wall_engrave_2d(left_labels(), -BASE_Y1); else wall_left_2d();
     if (!engrave) {
         if (SUP) translate([LB_SUP[0] + SUP_W / 2, LB_SUP[1] + FLOOR]) support_2d();
-        translate([LB_FRONT[0] + saddle_w(SADDLES[0][1]) / 2, LB_FRONT[1] + PLATE_T]) saddle_2d(SADDLES[0][1], posts = true);
-        translate([LB_X0 + saddle_w(SADDLES[1][1]) / 2, LB_BLOCKS_Y + PLATE_T]) saddle_2d(SADDLES[1][1], lead = TUBE_A2 > 0);
+        translate([LB_FRONT[0] + saddle_w(SADDLES[0][1]) / 2, LB_FRONT[1] + PLATE_T]) saddle_2d(SADDLES[0], posts = true);
+        if (BEZEL) translate([LB_X0 + BEZEL_OUT[0] / 2, LB_Y0 + BEZEL_OUT[1] / 2]) bezel_2d();
+        translate([LB_REAR[0] + saddle_w(SADDLES[1][1]) / 2, LB_REAR[1] + PLATE_T]) saddle_2d(SADDLES[1], lead = TUBE_A2 > 0);
         for (i = [0 : 11])
-            translate([LB_BLOCKS_X + GUSSET / 2 + (i % LB_BLOCKS_N) * BLOCK_PITCH, LB_BLOCKS_Y + GUSSET / 2 + floor(i / LB_BLOCKS_N) * BLOCK_PITCH])
+            translate([LB_BLOCKS[0] + GUSSET / 2 + (i % LB_BLOCKS_N) * BLOCK_PITCH, LB_BLOCKS[1] + GUSSET / 2 + floor(i / LB_BLOCKS_N) * BLOCK_PITCH])
                 corner_block_2d();
     }
 }
@@ -785,7 +845,32 @@ module upright(y, t) {          // a 2D part standing in the x-z plane, centred 
     translate([0, y + t / 2, BASE_H]) rotate([90, 0, 0]) linear_extrude(t) children();
 }
 
-module tube() {
+// the D14-362, its glass and coil at their maxima
+module rect_slab(d, q) { translate([0, 0, d]) linear_extrude(0.01) rect_2d(q[0], q[1], q[2]); }
+module rect_tube() {
+    neck = TUBE_CYL_L + TUBE_FUNNEL_L;
+    translate([0, TUBE_FACE_Y, TUBE_Z]) rotate([-90, 0, 0]) {
+        color([0.2, 0.9, 0.35]) linear_extrude(0.5) rect_2d(51, 41, 4);
+        color([0.15, 0.15, 0.16]) {
+            translate([0, 0, 0.5]) linear_extrude(5.5) rect_2d(RECT_FACE[0], RECT_FACE[1], RECT_FACE[2]);
+            translate([0, 0, 6]) linear_extrude(RECT_D[0] - 6) rect_2d(RECT_SEAM[0], RECT_SEAM[1], 12);
+            hull() { rect_slab(RECT_D[0], RECT_FACE); rect_slab(RECT_D[1], RECT_END); }
+            translate([0, 0, RECT_D[1]]) cylinder(r1 = RECT_END[0], r2 = TUBE_NECK_D / 2, h = neck - RECT_D[1]);
+            translate([0, 0, neck]) cylinder(d = TUBE_NECK_D, h = TUBE_NECK_L);
+        }
+        color([0.45, 0.25, 0.1]) {
+            translate([0, 0, COIL_Y[0]]) cylinder(d1 = COIL_FLARE, d2 = COIL_D, h = 15);
+            translate([0, 0, COIL_Y[0]]) cylinder(d = COIL_D, h = COIL_Y[1] - COIL_Y[0]);
+        }
+        color([0.08, 0.06, 0.05]) {
+            translate([0, 0, neck + TUBE_NECK_L]) cylinder(d1 = TUBE_NECK_D, d2 = 26, h = TUBE_BASE_L);
+            translate([0, 0, neck + TUBE_NECK_L + TUBE_BASE_L]) cylinder(d = SOCKET_D, h = SOCKET_L);
+        }
+    }
+}
+
+module tube() if (RECT) rect_tube(); else round_tube();
+module round_tube() {
     translate([0, TUBE_FACE_Y, TUBE_Z]) rotate([-90, 0, 0]) {
         color([0.2, 0.9, 0.35]) cylinder(d = TUBE_FACE_D - 4, h = 0.5);
         color([0.15, 0.15, 0.16]) {
@@ -809,7 +894,7 @@ module boards() {
     for (b = BOARDS) color(cols[search([b[0]], cols)[0]][1])
         translate([b[1], b[2], BOARD_Z]) cube([b[3] - b[1], b[4] - b[2], 1.6]);
     color([0.8, 0.8, 0.8]) for (b = BNC)                     // BNC barrels
-        translate([T13 ? BASE_X0 - 11 : BASE_X1 - WALL - 5, b[1], BOARD_Z + b[2]]) rotate([0, 90, 0]) cylinder(d = 9.5, h = 21);
+        translate([WIDE ? BASE_X0 - 11 : BASE_X1 - WALL - 5, b[1], BOARD_Z + b[2]]) rotate([0, 90, 0]) cylinder(d = 9.5, h = 21);
 }
 
 // the acrylic base, assembled: walls, the floor between them, corner blocks
@@ -838,8 +923,9 @@ module acrylic_engrave_3d() {
 
 module top_plate_3d() { translate([0, 0, PLATE_Z]) linear_extrude(PLATE_T) top_plate_2d(); }
 module saddles_3d() {
-    upright(SADDLES[0][0], SADDLE_T) saddle_2d(SADDLES[0][1], posts = true);
-    upright(SADDLES[1][0], SADDLE_T) saddle_2d(SADDLES[1][1], lead = TUBE_A2 > 0);
+    upright(SADDLES[0][0], SADDLE_T) saddle_2d(SADDLES[0], posts = true);
+    upright(SADDLES[1][0], SADDLE_T) saddle_2d(SADDLES[1], lead = TUBE_A2 > 0);
+    if (BEZEL) translate([0, 0, TUBE_Z - BASE_H]) upright(TUBE_FACE_Y - SADDLE_T / 2 - 0.5, SADDLE_T) bezel_2d();   // 0.5 mm of tape
 }
 // the cap with its eight connector cubes (all clear acrylic)
 module hv_cap_3d() {
@@ -873,8 +959,9 @@ else if (part == "wall_right") wall_right_2d();
 else if (part == "laser_black") laser_black();
 else if (part == "laser_black_engrave") laser_black(engrave = true);
 else if (part == "top_plate") top_plate_2d();
-else if (part == "saddle_front") saddle_2d(SADDLES[0][1], posts = true);
-else if (part == "saddle_rear") saddle_2d(SADDLES[1][1], lead = TUBE_A2 > 0);
+else if (part == "saddle_front") saddle_2d(SADDLES[0], posts = true);
+else if (part == "saddle_rear") saddle_2d(SADDLES[1], lead = TUBE_A2 > 0);
+else if (part == "bezel") bezel_2d();
 else if (part == "cap_side") cap_side_2d();
 else if (part == "cap_end") cap_end_2d();
 else if (part == "cap_front") cap_front_2d();

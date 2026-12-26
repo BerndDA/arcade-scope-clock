@@ -7,7 +7,7 @@
 #   base-printed.stl                  the printed base instead (BASE_TYPE=printed), DG7-32 only: the
 #                                     others, 355 mm deep and more, fit no common printer bed
 #   assembly.png (acrylic base), assembly-printed.png, laser-*.png   previews
-# One folder per tube (TUBE in the .scad): dg7-32, dg7-74a, d13-621gh. TUBE=... writes only that one.
+# One folder per tube (TUBE in the .scad): dg7-32, dg7-74a, d13-621gh, d14-362. TUBE=... writes only that one.
 # And into case/, the same for all: logo-engrave.svg (the front logo alone, as engraved: black),
 # logo-engrave-chess.svg (with the chessboard, LOGO_CHESS=true, not used).
 # First regenerates case_layout.scad from the KiCad boards (needs KiCad), then runs OpenSCAD.
@@ -16,7 +16,7 @@ cd "$(dirname "$0")/../.."
 KPY=${KPY:-/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3}
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
-"$KPY" hardware/tools/connectors_json.py "$WORK/conn.json" hardware/controller hardware/circle-generator hardware/power hardware/tube-board hardware/tube-board-74a hardware/tube-board-d13-621gh hardware/sid 2>/dev/null
+"$KPY" hardware/tools/connectors_json.py "$WORK/conn.json" hardware/controller hardware/circle-generator hardware/power hardware/tube-board hardware/tube-board-74a hardware/tube-board-d13-621gh hardware/tube-board-d14-362 hardware/sid 2>/dev/null
 python3 case/tools/case_layout.py "$WORK/conn.json" > case/case_layout.scad
 
 cd case
@@ -47,7 +47,7 @@ export_tube() {
   [ "$T" = DG7-32 ] && run -o $OUT/assembly-printed.png $VIEW -D 'BASE_TYPE="printed"' $SCAD
   true
 }
-for t in ${TUBE:-DG7-32 DG7-74A D13-621GH}; do
+for t in ${TUBE:-DG7-32 DG7-74A D13-621GH D14-362}; do
   export_tube $t "$(echo $t | tr A-Z a-z)/export"
 done
 # the logo is the same for all tubes

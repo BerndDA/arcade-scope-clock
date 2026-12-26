@@ -8,7 +8,8 @@ Writes <name>.png (3/4 front view) and <name>-inside.png (top plate off), where 
 concepts/concept-b (VARIANT=wide, the default), concepts/concept-b-long (VARIANT=long),
 dg7-32/acrylic-case (VARIANT=acrylic), or the same case drawn for the Telefunken tubes (TUBE in the
 .scad): dg7-74a/acrylic-case (VARIANT=acrylic-dg7-74a) and d13-621gh/acrylic-case
-(VARIANT=acrylic-d13-621gh), deeper at the front.
+(VARIANT=acrylic-d13-621gh), deeper at the front, and for the Philips D14-362 with its rectangular
+face in the latter's base: d14-362/acrylic-case (VARIANT=acrylic-d14-362).
 
 VARIANT=acrylic is the case as it will be built (case/arcade_scope_clock_case.scad): the long
 layout with the laser-cut parts imported from OpenSCAD (asm_*.stl in $STL_DIR, see
@@ -76,6 +77,11 @@ V["acrylic-d13-621gh"] = dict(V["acrylic-dg7-74a"], out="d13-621gh/acrylic-case"
                               cap_w=84.0, cap_hole=67.0, lift=8.0,
                               right=((700, -500, 400), (0, 50, 50), 58),
                               front=((-660, -720, 440), (-5, 22, 50), 58), inside=((-330, -470, 1010), (0, 60, 35), 56))
+# the D14-362: the same base and boards but the tube board; the tube (RECT_* in the case), its axis, the HV cap's
+# neck hole and the grommet differ
+V["acrylic-d14-362"] = dict(V["acrylic-d13-621gh"], out="d14-362/acrylic-case", tube="D14-362",
+                            place=dict(TUBES["D14-362"][1]), source=TUBES["D14-362"][2], grommet=(-4.0, 198.0), cap_hole=58.5,
+                            front=((-660, -720, 420), (-5, 22, 38), 58))
 V = V[VARIANT]
 if "sw_x" in V:                     # the switch on the front instead of the right wall
     V.pop("sw_y", None)
@@ -101,10 +107,15 @@ TUBE_X, TUBE_FACE_Y = 0.0, V["face_y"]
 REAL_TB = "tube-board" in PLACE          # long: the routed tube board; wide: the old stand-in
 # the tube, as the case's TUBE_* values (datasheet maxima)
 T74, T13 = V.get("tube") == "DG7-74A", V.get("tube") == "D13-621GH"
+T14 = V.get("tube") == "D14-362"          # rectangular bulb: FACE_R is half its height
+WIDE = T13 or T14
 BASE_L = 18.0                             # the tube's base
 if T13:   # D13-621GH: face 135 mm, rim 60, funnel 117, neck 52 mm x 126, its rounded glass end 17
     FACE_R, NECK_R, RIM_L, FUNNEL_L, NECK_L, BASE_L = 67.5, 26.0, 60.0, 117.0, 126.0, 17.0
     FRONT_D, REAR_D, A2_D = 20.0, 60.0, 0.0
+elif T14:   # D14-362: face 119 x 99 mm, cone from 12 to 178 mm, neck 52.5 mm x 119, its tapered glass end 17
+    FACE_R, NECK_R, RIM_L, FUNNEL_L, NECK_L, BASE_L = 49.5, 26.25, 12.0, 166.0, 119.0, 17.0
+    FRONT_D, REAR_D, A2_D = 20.0, 59.0, 0.0
 elif T74:   # DG7-74A: face 78 mm, rim 45, funnel 80, neck 40 mm x 162, base 18; a2 contact 41 mm behind the face
     FACE_R, NECK_R, RIM_L, FUNNEL_L, NECK_L = 39.0, 20.0, 45.0, 80.0, 162.0
     FRONT_D, REAR_D, A2_D = 20.0, 60.0, 41.0
@@ -148,6 +159,7 @@ M = {
     "glass": mat("glass", (0.95, 0.98, 0.97), rough=0.02, trans=1.0, ior=1.5),
     "faceglass": mat("face_glass", (0.85, 0.95, 0.9), rough=0.02, trans=1.0, ior=1.5),
     "aquadag": mat("aquadag", (0.012, 0.012, 0.013), rough=0.35, coat=0.6),
+    "cone": mat("cone_glass", (0.014, 0.014, 0.015), rough=0.42, coat=0.25),
     "phosphor": mat("phosphor", (0.06, 0.08, 0.07), rough=0.6),
     "trace": mat("trace", (0.35, 1.0, 0.45), emit=(0.3, 1.0, 0.4), strength=14.0),
     "bakelite": mat("bakelite", (0.03, 0.025, 0.02), rough=0.35),
@@ -796,20 +808,64 @@ def P(y, dx=0.0, dz=0.0):
     return (X + dx, y, tz_ + dz)
 
 
-CV = 192 if T13 else 48                                # facets round the bulb
-# front: flat face plate, short cylinder, funnel (aquadag inside, so it reads black), neck
-cyl(P(fy), P(fy + 2.4), FACE_R - 1.2, M["faceglass"], verts=CV, name="faceplate")
-cyl(P(fy + 3.6), P(fy + 4.0), FACE_R - 2.5, M["phosphor"], verts=CV, name="phosphor")
+CV = 192 if WIDE else 48                                # facets round the bulb
 y_fun, y_neck = fy + RIM_L, fy + RIM_L + FUNNEL_L
-shell(cyl(P(fy), P(y_fun), FACE_R, M["glass"], cap=False, verts=CV, name="face_wall"), 2.0)
-cyl(P(fy + 4), P(y_fun), FACE_R - 2.2, M["aquadag"], cap=False, verts=CV)
-cyl(P(y_fun), P(y_neck), FACE_R, M["aquadag"], r2=NECK_R, cap=False, verts=CV, name="funnel")
-shell(cyl(P(y_fun), P(y_neck), FACE_R + 0.6, M["glass"], r2=NECK_R + 0.6, cap=False, verts=CV), 0.6)
-shell(cyl(P(y_neck), P(y_neck + NECK_L), NECK_R, M["glass"], cap=False, verts=CV, name="neck"), 1.2)
+
+
+def rect_at(d):
+    """The D14-362's section d mm behind the face, as the case's rect_at: half width, half height, corner radius."""
+    t = max(0.0, min(1.0, (d - 12.0) / 109.0))
+    return tuple(a + (b - a) * t for a, b in zip((59.5, 49.5, 10.0), (42.0, 42.0, 42.0)))
+
+
+def rect_pts(q, grow=0.0, n=24):
+    """A rounded rectangle's outline in (x, z), counter-clockwise from the right side; grow: outwards."""
+    hw, hh, rc = q
+    c = [(hw - rc, hh - rc, 0), (rc - hw, hh - rc, 90), (rc - hw, rc - hh, 180), (hw - rc, rc - hh, 270)]
+    return [(X + cx + (rc + grow) * math.cos(math.radians(a0 + 90 * k / n)), tz_ + cz + (rc + grow) * math.sin(math.radians(a0 + 90 * k / n)))
+            for cx, cz, a0 in c for k in range(n + 1)]
+
+
+def loft(sections, material, caps=False, name="loft"):
+    """Skin over outlines [(y, points)], all with as many points."""
+    vs = [(x, y, z) for y, ps in sections for x, z in ps]
+    n = len(sections[0][1])
+    fs = [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k)
+          for i in range(len(sections) - 1) for k in range(n)]
+    if caps:
+        fs += [tuple(range(n)), tuple(range(len(vs) - 1, len(vs) - n - 1, -1))]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(vs, [], fs)
+    o = bpy.data.objects.new(name, me)
+    scene.collection.objects.link(o)
+    return done(o, material)
+
+
+if T14:   # faceplate, the frit seam, the cone (aquadag inside, so it reads black; matt, or its flat sides are mirrors), the rotation coil on it, neck
+    f_ = (59.0, 49.0, 10.0)
+    loft([(fy, rect_pts(f_)), (fy + 6, rect_pts(f_))], M["faceglass"], caps=True, name="faceplate")
+    loft([(fy + 6.05, rect_pts((51.0, 41.0, 4.0))), (fy + 6.3, rect_pts((51.0, 41.0, 4.0)))], M["phosphor"], caps=True, name="phosphor")
+    loft([(fy + 6.0, rect_pts(f_)), (fy + 7.5, rect_pts((61.0, 51.0, 12.0))), (fy + 10.5, rect_pts((61.0, 51.0, 12.0))),
+          (fy + 12.0, rect_pts(f_))], M["mica"], name="frit_seam")
+    cone = [(fy + d, rect_pts(rect_at(d), -0.1)) for d in np.linspace(12.0, 121.0, 24)]
+    loft([(fy + 6.4, rect_pts((58.0, 48.0, 9.0)))] + cone, M["cone"], name="funnel")
+    cyl(P(fy + 121), P(y_neck), 41.4, M["cone"], r2=NECK_R - 0.6, cap=False, verts=CV)
+    cyl(P(fy + 127), P(fy + 142), 42.5, M["rubber"], r2=37.0, verts=CV, name="rotation_coil")
+    cyl(P(fy + 142), P(fy + 165), 37.0, M["rubber"], verts=CV, name="rotation_coil")
+    shell(cyl(P(y_neck), P(y_neck + NECK_L), NECK_R, M["glass"], cap=False, verts=CV, name="neck"), 1.2)
+else:
+    # front: flat face plate, short cylinder, funnel (aquadag inside, so it reads black), neck
+    cyl(P(fy), P(fy + 2.4), FACE_R - 1.2, M["faceglass"], verts=CV, name="faceplate")
+    cyl(P(fy + 3.6), P(fy + 4.0), FACE_R - 2.5, M["phosphor"], verts=CV, name="phosphor")
+    shell(cyl(P(fy), P(y_fun), FACE_R, M["glass"], cap=False, verts=CV, name="face_wall"), 2.0)
+    cyl(P(fy + 4), P(y_fun), FACE_R - 2.2, M["aquadag"], cap=False, verts=CV)
+    cyl(P(y_fun), P(y_neck), FACE_R, M["aquadag"], r2=NECK_R, cap=False, verts=CV, name="funnel")
+    shell(cyl(P(y_fun), P(y_neck), FACE_R + 0.6, M["glass"], r2=NECK_R + 0.6, cap=False, verts=CV), 0.6)
+    shell(cyl(P(y_neck), P(y_neck + NECK_L), NECK_R, M["glass"], cap=False, verts=CV, name="neck"), 1.2)
 # electron gun inside the neck: cathode, G1, anodes, then Y and X deflection plates
 gy = y_neck + NECK_L
 G = 0.62 if NECK_L < 100 else 1.0                      # the gun, shortened to the DG7-32's 76 mm neck
-GR_ = 1.3 if T13 else 1.0                              # and wider in the D13-621GH's
+GR_ = 1.3 if WIDE else 1.0                              # and wider in the D13-621GH's
 for y0, y1, r, m in ((gy - 4, gy - 16, 4.0, M["nickel"]), (gy - 17, gy - 21, 5.5, M["nickel"]), (gy - 23, gy - 38, 6.0, M["steel"]),
                      (gy - 40, gy - 44, 6.5, M["nickel"]), (gy - 46, gy - 60, 6.0, M["steel"]), (gy - 62, gy - 66, 6.5, M["nickel"])):
     cyl(P(gy - G * (gy - y0)), P(gy - G * (gy - y1)), r * GR_, m)
@@ -823,7 +879,10 @@ for k in range(3):                                     # support rods
     cyl(P(gy - 2, 9.5 * math.cos(a), 9.5 * math.sin(a)), P(gy - G * 105, 9.5 * math.cos(a), 9.5 * math.sin(a)), 0.9, M["glass"])
 # getter spot near the base, base (bakelite) with key, pins
 cyl(P(gy - 2), P(gy + 1), NECK_R - 1.5, M["steel"])
-if T13:                                                # no shell: the glass end, 14 pins; a protective band before it
+if T14:                                                # no shell: the neck tapers to the 12-pin glass base
+    shell(cyl(P(gy), P(gy + 14), NECK_R, M["glass"], r2=13.0, name="tube_base"), 1.2)
+    PINS, PIN_R, PIN_Y, SOCK_R = 14, 10.0, 14, 22.5    # 14 places, 8 and 10 empty
+elif T13:                                              # no shell: the glass end, 14 pins; a protective band before it
     shell(cyl(P(gy), P(gy + 14), NECK_R, M["glass"], r2=NECK_R - 6, name="tube_base"), 1.2)
     cyl(P(gy - 30), P(gy), 30.5, M["plug"], cap=False, name="band")
     PINS, PIN_R, PIN_Y, SOCK_R = 14, 14.0, 14, 26.0
@@ -832,6 +891,8 @@ else:
     box(X - 1.2, gy + 16, tz_ - 1.2, X + 1.2, gy + 21, tz_ + 1.2, M["bakelite"])
     PINS, PIN_R, PIN_Y, SOCK_R = 12, 9.0, 16, NECK_R + 3
 for k in range(PINS):
+    if T14 and k in (7, 9):
+        continue
     a = k * 2 * math.pi / PINS
     cyl(P(gy + PIN_Y, PIN_R * math.cos(a), PIN_R * math.sin(a)), P(gy + PIN_Y + 5, PIN_R * math.cos(a), PIN_R * math.sin(a)), 0.7, M["pin"], verts=12)
 # socket on the back of the tube, with solder lugs and the wires down to the tube board
@@ -841,8 +902,8 @@ grab("CRT")
 wires = []
 if REAL_TB:                               # to J3 (h, h/k, k, g1, g3) and J4 (D1, D1', a, D2, D2')
     grommet = Vector((*GROMMET_XY, 0))
-    TB_CONN = CONN["tube-board"]["connectors"]        # D13-621GH: J3 (g1, k, h, k), J6 (focus), J4 (six)
-    WIRED = {j: sorted(TB_CONN[j]["pads"], key=int) for j in (("J3", "J6", "J4") if T13 else ("J3", "J4"))}
+    TB_CONN = CONN["tube-board"]["connectors"]        # the wide ones: J3 (g1, k, h, k), J6 (focus), J4 (six)
+    WIRED = {j: sorted(TB_CONN[j]["pads"], key=int) for j in (("J3", "J6", "J4") if WIDE else ("J3", "J4"))}
     wire_ends = [pad("tube-board", j, n) for j, ns in WIRED.items() for n in ns]
     wire_ends = [Vector((e.x, e.y, top("tube-board", e, 1.5) + 1.0)) for e in wire_ends]
 else:
@@ -858,7 +919,7 @@ for k in range(len(wire_ends)):
     curve_obj("hvwire%d" % k, [(lug, lug + Vector((0, 8, 0)), mid + Vector((0, 0, 12)), mid)], 0.55, M[cols[k]], bezier=True)
     curve_obj("hvwire%db" % k, [(mid, mid + Vector((0, 0, -12)), end + Vector((0, 0, 18)), end)], 0.55, M[cols[k]], bezier=True)
 cyl((grommet.x, grommet.y, BASE_H - 3.5), (grommet.x, grommet.y, BASE_H + 1.5), 8, M["rubber"])      # grommet
-if T13:
+if WIDE:
     cyl((grommet.x, grommet.y, BASE_H - 3.5), (grommet.x, grommet.y, BASE_H + 1.5), 10, M["rubber"])  # 16 mm hole
 if REAL_TB:                               # JST housings on the tube board
     for j in ("J3", "J4"):
@@ -905,13 +966,24 @@ if A2_D:                                  # DG7-74A: the a2 contact (~+760 V) un
     curve_obj("a2_lead_c", [(mid, mid + Vector((0, 0, -12)), end + Vector((0, 0, 18)), end)], 1.4, M["red"], bezier=True)
     cyl((grommet.x, grommet.y, BASE_H - 3.5), (grommet.x, grommet.y, BASE_H + 1.5), 10, M["rubber"])  # 16 mm grommet
 grab("Tube socket wires")
+if T14:                                   # the rotation coil's two leads, through the plate (COIL_HOLE) to J8 right under it
+    hx, hy = -52.0, 110.0
+    for k, m in ((1, "red"), (2, "black")):
+        q = pad("tube-board", "J8", str(k))
+        end = Vector((q.x, q.y, top("tube-board", q, 1.5) + 1.0))
+        a0 = Vector(P(fy + 165, -14.0 - 2 * k, -34.0))
+        mid = Vector((hx - 1.5 + k, hy, BASE_H + 2))
+        curve_obj("coil%d" % k, [(a0, a0 + Vector((-2, 25, -6)), mid + Vector((8, -45, 14)), mid)], 0.55, M[m], bezier=True)
+        curve_obj("coil%db" % k, [(mid, mid + Vector((0, 4, -12)), end + Vector((0, 0, 14)), end)], 0.55, M[m], bezier=True)
+    cyl((hx, hy, BASE_H - 3.5), (hx, hy, BASE_H + 1.5), 5.5, M["rubber"])
+    grab("Rotation coil leads")
 
 # a vector game on the phosphor, slightly in front of the screen layer: the scene on the scope in
 # the system model (hardware/tools/render_system.py), scaled into the round face. Rings (orbits),
 # lines and short arcs, as the circle generator draws them: a ship firing at drifting rings,
 # sparks where one was hit, the score and the ships left.
-SY = fy + 3.1
-GK = 0.42 * FACE_R / 35.5                              # scope screen mm -> tube face mm
+SY = fy + (5.7 if T14 else 3.1)                        # D14-362: behind the 6 mm faceplate
+GK = 0.76 if T14 else 0.42 * FACE_R / 35.5                              # scope screen mm -> tube face mm
 
 
 def pt(u, v):
@@ -966,11 +1038,12 @@ def saddle(y, r, name):
     return o
 
 
-front_r = FACE_R - (FACE_R - NECK_R) * max(0.0, FRONT_D - RIM_L) / FUNNEL_L   # on the funnel or the rim
+front_hh = rect_at(FRONT_D)[1] if T14 else None        # D14-362: front_r is half the width there
+front_r = rect_at(FRONT_D)[0] if T14 else FACE_R - (FACE_R - NECK_R) * max(0.0, FRONT_D - RIM_L) / FUNNEL_L   # on the funnel or the rim
 if ACR:
     # 5 mm black saddles (tabs through the top plate), 2 mm felt in the cut-outs; an O-ring over
     # the funnel behind the front saddle, hooked on two M3 nylon screws through it
-    stl("saddles", M["blackacr"])
+    stl("saddles", M["blackacr"])                   # and the D14-362's mask in front of its face
     rear_y = fy + RIM_L + FUNNEL_L + REAR_D
 
     def band(name, pts, y, width, thick, material):
@@ -996,13 +1069,19 @@ if ACR:
         scene.collection.objects.link(o)
         return done(o, material)
 
-    for y, r in ((fy + FRONT_D, front_r), (rear_y, NECK_R)):       # felt, 2 mm, in the cut-outs
+    if T14:                                        # felt, 2 mm, in the flat front cut-out: clockwise from its right end
+        top_z = tz_ - front_hh * 0.15
+        q_ = [(x, z) for x, z in rect_pts(rect_at(FRONT_D)) if z < top_z]
+        q_ = sorted(q_, key=lambda p: -math.atan2(p[1] - tz_, p[0] - X))
+        q_ = [(q_[0][0], top_z)] + q_ + [(q_[-1][0], top_z)]
+        band("felt", q_, fy + FRONT_D, 6.0, 2.0, M["felt"])
+    for y, r in ((fy + FRONT_D, front_r), (rear_y, NECK_R))[T14:]:   # felt, 2 mm, in the round cut-outs
         band("felt", [(X + r * math.cos(a), tz_ + r * math.sin(a)) for a in np.linspace(math.radians(-15), math.radians(-165), 40)],
              y, 6.0, 2.0, M["felt"])
     # O-ring posts: M3 x 20 nylon screws from the front (case: saddle_posts), a nut on the back face,
-    # the O-ring (63 x 4 mm, DG7-74A 75 x 4, D13-621GH 130 x 4, two strands side by side), a washer and a nut at the end
+    # the O-ring (63 x 4 mm, DG7-74A 75 x 4, D13-621GH 130 x 4, D14-362 115 x 4, two strands side by side), a washer and a nut at the end
     yf, yb = fy + FRONT_D - 2.5, fy + FRONT_D + 2.5
-    pz = tz_ - front_r * 0.35
+    pz = tz_ - (front_hh or front_r) * 0.35
     yc = yb + 6.6                                  # between the strands
     for sx in (-1, 1):
         px = X + sx * (front_r + 7)
@@ -1039,7 +1118,39 @@ if ACR:
     na = {sx: normal(sx, pa - ba) for sx in (-1, 1)}          # A: post point at na, tube point at na
     nb = {sx: normal(sx, -(pa + bb)) for sx in (-1, 1)}       # B: post point at nb + pi, tube point at nb
 
+    if T14:                                        # round the rectangle: the tangents' normals found by search
+        def reach(y, a):                           # how far the cord's centre line stands out in direction a
+            u = Vector((math.cos(a), math.sin(a)))
+            return max((Vector(p) - C).dot(u) for p in rect_pts(rect_at(y - fy), cord / 2))
+
+        def tangent(y, sx, side):                  # side -1: outside the post, 1: between it and the tube
+            f = lambda a: (post_c(sx) - C).dot(Vector((math.cos(a), math.sin(a)))) - side * pa - reach(y, a)
+            up = math.pi / 2                       # f < 0 pointing up; the first change towards the post's side
+            prev = up
+            for i in range(1, 3000):
+                a = up - sx * i * math.pi / 3000
+                if f(a) > 0:
+                    lo, hi = prev, a
+                    for _ in range(40):
+                        m_ = (lo + hi) / 2
+                        lo, hi = (lo, m_) if f(m_) > 0 else (m_, hi)
+                    return lo
+                prev = a
+            raise SystemExit("O-ring: no tangent")
+        na = {sx: tangent(ya, sx, -1) for sx in (-1, 1)}
+        nb = {sx: tangent(yb2, sx, 1) for sx in (-1, 1)}
+
     def strand(y, b, n, post_ang):
+        if T14:                                    # over the top: the outline's points between the two tangents
+            mid_ = [Vector(p) for p in rect_pts(rect_at(y - fy), cord / 2)]
+            hw, hh, rc = rect_at(y - fy)
+            keep = []
+            for i, p in enumerate(mid_):           # each point's normal: 25 per corner, 90 degrees each
+                a = math.radians(90 * (i // 25) + 90 * (i % 25) / 24)
+                if n[1] <= a <= n[-1]:
+                    keep.append(p)
+            pts = [on(post_c(-1), pa, post_ang[-1])] + keep[::-1] + [on(post_c(1), pa, post_ang[1])]
+            return [(p.x, y, p.y) for p in pts]
         pts = [on(post_c(-1), pa, post_ang[-1])]
         pts += [on(C, b, t) for t in np.linspace(n[-1], n[1], 60)]
         pts += [on(post_c(1), pa, post_ang[1])]
@@ -1061,7 +1172,7 @@ if ACR:
     length = sum((Vector(p) - Vector(q)).length for p, q in zip(loop, loop[1:] + loop[:1]))
     print("wrote check: O-ring's path %.0f mm along the cord's centre" % length)
     curve_obj("o_ring", [loop], cord / 2, M["rubber"], closed=True)
-    grab("Saddles (black acrylic) and O-ring")
+    grab("Saddles and mask (black acrylic), O-ring" if T14 else "Saddles (black acrylic) and O-ring")
 else:
     saddle(fy + FRONT_D, front_r, "front_saddle")
     saddle(y_neck + 30, NECK_R, "rear_saddle")
@@ -1082,7 +1193,7 @@ if ACR:                                   # 3 mm box on eight connector cubes, s
     # clear M4 x 6 screws into the eight 10 mm connector cubes (the case's BRK, CAP_H): through the sides,
     # the front, the back and the lid, 5 mm from each corner edge
     ci, ax = CAP_X - 3, tz_ - BASE_H                       # the case's CAP_IN, CAP_AXIS
-    cap_top = BASE_H + max(ax + CAP_HOLE / 2 + 6 + 3, ax + max(NECK_R, 26 if T13 else 21) + 8,
+    cap_top = BASE_H + max(ax + CAP_HOLE / 2 + 6 + 3, ax + max(NECK_R, 26 if T13 else 22.5 if T14 else 21) + 8,
                            3 + 10 + ax + math.sqrt(max(0.0, (3 + CAP_HOLE / 2) ** 2 - (ci - 10) ** 2)))
     for z in (BASE_H + 5, cap_top - 3 - 5):
         for sx in (-1, 1):

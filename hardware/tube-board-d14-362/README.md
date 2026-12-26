@@ -158,4 +158,4 @@ At power-on with the heater still hot, g1 is above the cut-off for 2.1 ms, befor
 
 ## The tube in a case
 
-No case yet. The tube: face 118 × 98 mm (with its seam it needs an opening of 122 × 102 mm), 333 mm long with its socket, neck 51 ± 1.5 mm, the rotation coil at most 75 mm across. The sheet recommends a mask of 102 × 82 mm in front of it. It may not be held by its socket or base alone. The board is as big as the D13-621GH's, whose [case](../../case/d13-621gh/README.md) is made for a round tube.
+The [D14-362's case](../../case/d14-362/README.md): the D13-621GH's base, which this board fits with the same outline, holes and connector places, with a flat saddle for the rectangular face, a mask in front of it and a hole for the rotation coil's leads right above J8. It is drawn for the bare tube; the donor's shield has to be measured first.

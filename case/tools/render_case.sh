@@ -1,7 +1,7 @@
 #!/bin/sh
 # The case as it will be built (arcade_scope_clock_case.scad, acrylic base), rendered with the real
 # boards, the tube and the cables (Blender Cycles), into the tube's folder (TUBE=DG7-32, the default,
-# DG7-74A or D13-621GH: case/dg7-32, case/dg7-74a, case/d13-621gh):
+# DG7-74A, D13-621GH or D14-362: case/dg7-32, ...):
 #   case/tools/render_case.sh       -> acrylic-case.png, acrylic-case-inside.png (top plate off) and,
 #                                      but for the DG7-32, acrylic-case-right.png (the right wall)
 #   case/tools/render_case.sh glb   -> acrylic-case.glb (3D model for hardware/pcb-viewer.html)

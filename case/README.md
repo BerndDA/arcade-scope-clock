@@ -1,23 +1,23 @@
 # Case
 
-The CRT on two black saddles on top of a low base that holds all the boards under a clear top plate, with a clear cap over the tube's socket end. One parametric design, drawn for three tubes (`TUBE` in [arcade_scope_clock_case.scad](arcade_scope_clock_case.scad)), each with its own folder:
+The CRT on two black saddles on top of a low base that holds all the boards under a clear top plate, with a clear cap over the tube's socket end. One parametric design, drawn for four tubes (`TUBE` in [arcade_scope_clock_case.scad](arcade_scope_clock_case.scad)), each with its own folder:
 
-| | [DG7-32](dg7-32/README.md) | [DG7-74A](dg7-74a/README.md) | [D13-621GH](d13-621gh/README.md) |
-| --- | --- | --- | --- |
-| | ![DG7-32](dg7-32/acrylic-case.png) | ![DG7-74A](dg7-74a/acrylic-case.png) | ![D13-621GH](d13-621gh/acrylic-case.png) |
-| Tube | Philips/Valvo, 7 cm round, 500 V | Telefunken, 76 mm flat, contact on the bulb | Telefunken, 13 cm flat, 1500 V |
-| Tube board | [tube-board](../hardware/tube-board/) | [tube-board-74a](../hardware/tube-board-74a/) | [tube-board-d13-621gh](../hardware/tube-board-d13-621gh/) |
-| Base, outside | 220 × 247 × 56 mm | 220 × 355 × 56 mm | 260 × 370 × 56 mm |
-| Height with the tube | 141 mm | 148 mm | 199 mm |
-| 3D model in the browser | [open](https://berndda.github.io/arcade-scope-clock/hardware/pcb-viewer.html?model=../case/dg7-32/acrylic-case.glb) | [open](https://berndda.github.io/arcade-scope-clock/hardware/pcb-viewer.html?model=../case/dg7-74a/acrylic-case.glb) | [open](https://berndda.github.io/arcade-scope-clock/hardware/pcb-viewer.html?model=../case/d13-621gh/acrylic-case.glb) |
+| | [DG7-32](dg7-32/README.md) | [DG7-74A](dg7-74a/README.md) | [D13-621GH](d13-621gh/README.md) | [D14-362](d14-362/README.md) |
+| --- | --- | --- | --- | --- |
+| | ![DG7-32](dg7-32/acrylic-case.png) | ![DG7-74A](dg7-74a/acrylic-case.png) | ![D13-621GH](d13-621gh/acrylic-case.png) | ![D14-362](d14-362/acrylic-case.png) |
+| Tube | Philips/Valvo, 7 cm round, 500 V | Telefunken, 76 mm flat, contact on the bulb | Telefunken, 13 cm flat, 1500 V | Philips, rectangular, 118 × 98 mm, 1500 V |
+| Tube board | [tube-board](../hardware/tube-board/) | [tube-board-74a](../hardware/tube-board-74a/) | [tube-board-d13-621gh](../hardware/tube-board-d13-621gh/) | [tube-board-d14-362](../hardware/tube-board-d14-362/) |
+| Base, outside | 220 × 247 × 56 mm | 220 × 355 × 56 mm | 260 × 370 × 56 mm | 260 × 370 × 56 mm |
+| Height with the tube | 141 mm | 148 mm | 199 mm | 166 mm |
+| 3D model in the browser | [open](https://berndda.github.io/arcade-scope-clock/hardware/pcb-viewer.html?model=../case/dg7-32/acrylic-case.glb) | [open](https://berndda.github.io/arcade-scope-clock/hardware/pcb-viewer.html?model=../case/dg7-74a/acrylic-case.glb) | [open](https://berndda.github.io/arcade-scope-clock/hardware/pcb-viewer.html?model=../case/d13-621gh/acrylic-case.glb) | [open](https://berndda.github.io/arcade-scope-clock/hardware/pcb-viewer.html?model=../case/d14-362/acrylic-case.glb) |
 
-The `TUBE_*` values come from the tubes' datasheets. Measure the real tube before ordering: the saddles, the cap, the base's depth and the grommet follow from them. What is common to all three is on this page, the rest in the folders. How the layout was found: [concepts/](concepts/README.md).
+The `TUBE_*` values come from the tubes' datasheets. Measure the real tube before ordering: the saddles, the cap, the base's depth and the grommet follow from them. What is common to all four is on this page, the rest in the folders. How the layout was found: [concepts/](concepts/README.md).
 
 Two kinds of base, set by `BASE_TYPE` in the .scad:
 - **`"acrylic"` (default): glossy black acrylic, 5 mm, laser-cut.** Four walls with finger joints at the corners go down to the table. The floor sits between them, 3 mm above their bottom edges, with its tabs in slots in the walls. The walls' tabs go into slots in the top plate. Walls and floor aren't glued: T-slot joints hold them together. Three M3 screws per wall (four in the deep cases' sides) go in from outside, sideways through the wall into a slot in the floor's edge, and each ends in a square nut sitting in the slot's cross bar. On the front they sit right under the encoder, the logo and the right-hand counterpart of the encoder (the deep cases' power switch). The finger joints and tabs only locate the parts, so the base comes apart again. The top plate screws into corner blocks with tapped M4 holes (three 10 mm squares stacked, glued into the four inside corners), with the same clear M4 × 6 screws as the HV cap. A block stack and a connector cube from the cap (below) are the same size with the hole in the same place, so either fits in a corner. The labels and the logo on the front are laser-engraved (frosted grey on the gloss). The logo (a clock face standing on the horizon of a vector landscape, a perspective grid below it with the player's ship) sits in the middle of the front, under the tube and level with the encoder, 32.9 × 32 mm (`LOGO_H`, `LOGO_X`). It is `logo/arcade-scope-clock-engrave.svg` redrawn in `logo_2d()` so that it engraves cleanly: lines 0.28–0.56 mm, no spurs or slivers where lines meet; `logo-engrave.svg` is the redrawn logo on its own. `LOGO_CHESS = true` fills every other cell of its grid (`logo-engrave-chess.svg`). The boards sit on M3 nylon standoffs, screwed through the floor. The case's screws are steel.
 - **`"printed"`: one 3D print** (PETG or ASA, no supports) with printed posts and M3 heat-set inserts, a ledge and corner blocks for the plate, engraved labels and recesses for rubber feet. 216 × 247 × 55 mm, fits a 256 mm bed. Only for the DG7-32 ([picture](dg7-32/export/assembly-printed.png)): the other bases are too long for common printers.
 
-Both have the same openings: power LED and encoder (M7) on the front, X/Y/Z BNCs on the right, the Pico's micro-USB (flashing without opening the case) and the SID board's line out and USB-C on the left, vent slots at the back. The power switch (2-pole, M6 miniature toggle) and both USB-C inputs (5 V power board, 15 V tube board) are on the right wall and at the back with the DG7-32, on the front and on the right wall with the DG7-74A. In the D13-621GH's case left and right are swapped, with the switch on the front too.
+Both have the same openings: power LED and encoder (M7) on the front, X/Y/Z BNCs on the right, the Pico's micro-USB (flashing without opening the case) and the SID board's line out and USB-C on the left, vent slots at the back. The power switch (2-pole, M6 miniature toggle) and both USB-C inputs (5 V power board, 15 V tube board) are on the right wall and at the back with the DG7-32, on the front and on the right wall with the DG7-74A. In the D13-621GH's and D14-362's case left and right are swapped, with the switch on the front too.
 
 **How to order the acrylic parts: [ORDERING.md](ORDERING.md)** (shops in Europe, file conventions, what to check, the other hardware).
 
@@ -25,7 +25,7 @@ Both have the same openings: power LED and encoder (M7) on the front, X/Y/Z BNCs
 | --- | --- |
 | [arcade_scope_clock_case.scad](arcade_scope_clock_case.scad) | The case, parametric. `-D 'part="..."'` picks a part; `"assembly"` (default) is the preview |
 | [case_layout.scad](case_layout.scad) | Board positions, mounting holes and connector heights, generated from the KiCad boards by `tools/case_layout.py` (don't edit) |
-| [tools/export_case.sh](tools/export_case.sh) | Regenerates the layout, then writes every tube's `export/` folder (`TUBE=D13-621GH`: only that one) |
+| [tools/export_case.sh](tools/export_case.sh) | Regenerates the layout, then writes every tube's `export/` folder (`TUBE=D14-362`: only that one) |
 | [tools/render_case.sh](tools/render_case.sh) | Renders one tube's case (`TUBE=...`, DG7-32 by default) with the real boards, tube and cables: the laser-cut parts come from the .scad (`part="asm_*"`, in place, one STL per material), the rest from `tools/concept_b.py`. `glb` for the two 3D models, `SAMPLES=64` for a quick look, `CAM=x,y,z,tx,ty,tz,lens` for one close-up |
 | [logo-engrave.svg](logo-engrave.svg) | The front logo alone, as it is engraved (from `logo_2d()`, 32.9 × 32 mm) |
 | [logo-engrave-chess.svg](logo-engrave-chess.svg) | The same with every other cell of the grid filled (`LOGO_CHESS = true`), not used |
@@ -34,7 +34,7 @@ In each tube's folder:
 
 | File | What |
 | --- | --- |
-| `export/laser-black-5mm.svg` | Acrylic base and saddles, black 5 mm: blue = cut, black = engrave (also as separate `-cut` / `-engrave` DXF and SVG) |
+| `export/laser-black-5mm.svg` | Acrylic base and saddles (D14-362: and the mask), black 5 mm: blue = cut, black = engrave (also as separate `-cut` / `-engrave` DXF and SVG) |
 | `export/laser-clear-3mm.dxf` (.svg) | Top plate and the five HV cap panels, 3 mm clear acrylic |
 | `export/assembly.png` | OpenSCAD's own preview |
 | `acrylic-case.png`, `-inside`, `-right` | The case rendered, a vector game on the screen and the Bluetooth gamepad in front (`-right` not for the DG7-32) |

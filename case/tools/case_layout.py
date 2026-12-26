@@ -2,7 +2,7 @@
 """Board positions for the case, as OpenSCAD constants: case/case_layout.scad.
 
     case/tools/export_case.sh            (runs this; or by hand:)
-    $KPY hardware/tools/connectors_json.py conn.json hardware/controller hardware/circle-generator hardware/power hardware/tube-board hardware/tube-board-74a hardware/tube-board-d13-621gh hardware/sid
+    $KPY hardware/tools/connectors_json.py conn.json hardware/controller hardware/circle-generator hardware/power hardware/tube-board hardware/tube-board-74a hardware/tube-board-d13-621gh hardware/tube-board-d14-362 hardware/sid
     python3 case/tools/case_layout.py conn.json > case/case_layout.scad
 
 The layout is concept B long (case/tools/concept_b.py, VARIANT=long): the tube runs front to
@@ -79,10 +79,15 @@ SOURCE_D13 = {"tube-board": "tube-board-d13-621gh"}
 SPEAKER_D13 = (102.9, 201.0, 36.0)
 FRONT_D13 = dict(enc_x=93.0, led_x=-110.0)
 
+# The D14-362 (rectangular face) takes the D13-621GH's base and places: its tube board has the same outline,
+# holes and connector places, and the tube is 7 mm shorter with its socket.
+SOURCE_D14 = {"tube-board": "tube-board-d14-362"}
+
 # tube -> prefix in case_layout.scad, board places, sources, speaker, front
 TUBES = {"DG7-32": ("D32", PLACE, {}, SPEAKER, FRONT),
          "DG7-74A": ("D74", PLACE_74A, SOURCE_74A, SPEAKER, FRONT),
-         "D13-621GH": ("D13", PLACE_D13, SOURCE_D13, SPEAKER_D13, FRONT_D13)}
+         "D13-621GH": ("D13", PLACE_D13, SOURCE_D13, SPEAKER_D13, FRONT_D13),
+         "D14-362": ("D14", PLACE_D13, SOURCE_D14, SPEAKER_D13, FRONT_D13)}
 
 
 def layout(conn, place, source=None):
@@ -140,20 +145,20 @@ def main():
            f"LAYOUT_Y0 = {f(BASE_Y0)};   // front of the base for the DG7-32; the case moves it forward for a longer tube",
            f"BASE_Y1 = {f(BASE_Y1)};",
            f"LAYOUT_GROMMET = [{f(GROMMET[0])}, {f(GROMMET[1])}];   // socket wires down to the tube board (DG7-32)",
-           f"D13_X = {f(D13_X)};   // D13-621GH: half the base's outside width", f"SW_Y = {SW_Y};   // power switch, right wall (DG7-32)"]
+           f"D13_X = {f(D13_X)};   // D13-621GH, D14-362: half the base's outside width", f"SW_Y = {SW_Y};   // power switch, right wall (DG7-32)"]
     for pre, tube, L, spk, front in lays:
         out += ["", f"// ---- {tube} ({pre}_*): the case picks one set by TUBE",
                 "// boards: [name, x0, y0, x1, y1]",
                 f"{pre}_BOARDS = [" + ", ".join(f'["{n}", {f(a)}, {f(b)}, {f(c)}, {f(d)}]' for n, a, b, c, d in L["rects"]) + "];",
                 "// M3 mounting holes: [board, ref, x, y]",
                 f"{pre}_HOLES = [" + ", ".join(f'["{n}", "{r}", {f(x)}, {f(y)}]' for n, r, x, y in L["holes"]) + "];",
-                "// BNC sockets through the right wall (D13-621GH: left): [label, y, dz]",
+                "// BNC sockets through the right wall (D13-621GH, D14-362: left): [label, y, dz]",
                 f"{pre}_BNC = [" + ", ".join(f'["{l}", {f(y)}, {f(z)}]' for l, y, z in L["bnc"]) + "];",
                 "// USB-C inputs (power board J1 5 V, tube board J1 15 V PD): back wall [label, x, dz], right and left wall [label, y, dz]",
                 f"{pre}_USB_BACK = [" + ", ".join(f'["{l}", {f(x)}, {f(z)}]' for l, x, z in L["usb_back"]) + "];",
                 f"{pre}_USB_RIGHT = [" + ", ".join(f'["{l}", {f(y)}, {f(z)}]' for l, y, z in L["usb_right"]) + "];",
                 f"{pre}_USB_LEFT = [" + ", ".join(f'["{l}", {f(y)}, {f(z)}]' for l, y, z in L["usb_left"]) + "];",
-                f"{pre}_PICO_USB = [{f(L['pico'][0])}, {f(L['pico'][1])}];   // Pico micro-USB, left wall (D13-621GH: right): [y, dz] (Pico soldered flat)",
+                f"{pre}_PICO_USB = [{f(L['pico'][0])}, {f(L['pico'][1])}];   // Pico micro-USB, left wall (D13-621GH, D14-362: right): [y, dz] (Pico soldered flat)",
                 f"{pre}_SID_JACK = [{f(L['sid_jack'][0])}, {f(L['sid_jack'][1])}];   // SID board J3 (line out), the same wall: [y, dz]",
                 f"{pre}_SID_USB_C = [{f(L['sid_usb'][0])}, {f(L['sid_usb'][1])}];  // SID board J6 (5 V), the same wall: [y, dz]",
                 f"{pre}_FRONT_Y = {f(L['front_y'])};   // front edge of the front boards (controller, circle generator, SID)",

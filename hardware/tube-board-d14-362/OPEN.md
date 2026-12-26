@@ -8,4 +8,4 @@ Kept here for now instead of as GitHub issues, as for the [D13-621GH board](../t
 - [ ] **Rotation:** check the coil (185 ± 25 Ω) and that RV7's range is enough with the donor's shield fitted.
 - [ ] **Socket** for the B12-246 base (Philips 55594): not searched for yet; take the donor oscilloscope's.
 - [ ] **The tube's own label:** the pinout and limits here are the D14-362's. The D14-363, -364, -372 and so on are other tubes.
-- [ ] **Case:** none for this tube.
+- [ ] **Case:** [drawn](../../case/d14-362/README.md) from the data sheet. Before ordering, measure the tube (cone at the front saddle, neck, socket) and the donor's shield, set `SHIELD` and export again.
