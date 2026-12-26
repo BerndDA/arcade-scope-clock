@@ -8,6 +8,7 @@
 #include "fetch.h"
 #include "files.h"
 #include "pico/stdlib.h"
+#include "radio.h"
 #include "remote.h"
 #include "timesync.h"
 
@@ -22,6 +23,7 @@ static int count;
 static bool known, old = true;          /* old: to be fetched */
 static bool lost;                       /* the last try failed */
 static bool listing;
+static bool radio_next, radio_now, radio_asked;   /* the radio's stations: to be fetched after the list; on their way; roms.h */
 static uint64_t list_at;                /* not before */
 static uint32_t turn;                   /* which fetch is ours: another may take it from us */
 static int chosen[ROM_KINDS];
@@ -97,6 +99,16 @@ void roms_poll(void)
 		const enum fetch_state s = fetch_poll();
 		if (s == FETCH_BUSY) return;
 		listing = false;
+		if (radio_now) {
+			radio_next = false;
+			radio_asked = true;
+			if (s == FETCH_DONE) {
+				text[fetch_size()] = 0;
+				radio_stations(text);
+			} else if (strcmp(fetch_error(), "the server answered 404")) printf("radio: the stations: %s\n", fetch_error());
+			fetch_stop();
+			return;
+		}
 		if (s == FETCH_DONE) text[fetch_size()] = 0;
 		const bool ok = s == FETCH_DONE && read_list();
 		lost = !ok;
@@ -105,7 +117,9 @@ void roms_poll(void)
 			if (!known) printf("games: %d from %s\n", count, files_name());
 			known = true;
 			old = false;
+			radio_next = true;
 		} else {
+			radio_asked = true;
 			list_at = time_us_64() + (state == OFF ? IDLE_RETRY_US : RETRY_US);
 			if (state == LIST) fail(why);
 		}
@@ -113,9 +127,11 @@ void roms_poll(void)
 		return;
 	}
 	if (files_pad_new()) roms_look_again();   /* its card's games instead */
-	if (!old || !files_any() || time_us_64() < list_at || strcmp(timesync_state(), "CONNECTED") || fetch_poll() != FETCH_IDLE) return;
+	if (!(old && time_us_64() >= list_at) && !radio_next) return;
+	if (!files_any() || strcmp(timesync_state(), "CONNECTED") || fetch_poll() != FETCH_IDLE) return;
 	listing = true;
-	fetch_start(FILES_URL "games.txt", (uint8_t *)text, sizeof text - 1);
+	radio_now = !(old && time_us_64() >= list_at);
+	fetch_start(radio_now ? FILES_URL "radio.txt" : FILES_URL "games.txt", (uint8_t *)text, sizeof text - 1);
 	turn = fetch_turn();
 }
 
@@ -128,7 +144,7 @@ void roms_look_again(void)
 void roms_forget(void)
 {
 	if (listing && fetch_turn() == turn) fetch_stop();
-	listing = known = false;
+	listing = known = radio_next = radio_asked = false;
 	count = 0;
 	roms_look_again();
 }
@@ -151,6 +167,7 @@ bool roms_firmware(const char *name)
 }
 
 bool roms_known(void) { return known; }
+bool roms_radio_asked(void) { return radio_asked; }
 bool roms_reached(void) { return known && !lost && !strcmp(timesync_state(), "CONNECTED"); }
 
 int roms_count(enum rom_kind k)

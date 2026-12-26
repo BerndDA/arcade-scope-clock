@@ -182,6 +182,16 @@ with tempfile.TemporaryDirectory() as d:
     finally:
         server.terminate()
         server.wait()
+    m3u = file("my radio.m3u", b"\xef\xbb\xbf#EXTM3U\r\n# a note\r\n#EXTINF:-1 x=\"y\", K\xc3\xb6ln\r\nhttp://a.de/1\r\n\r\nhttps://b.de/\n#EXTINF:-1,C\nhttp://c.de:80/2\nhttp://d.de/")
+    said = write(tunes, m3u)
+    assert "b.de: https://b.de/: the clock plays only http://" in said and "radio: 3 stations" in said, said
+    assert disk("radio.txt").decode() == "#EXTM3U\n#EXTINF:-1,Köln\nhttp://a.de/1\n#EXTINF:-1,C\nhttp://c.de:80/2\n#EXTINF:-1,d.de\nhttp://d.de/\n"
+    said = write(tunes, file("many.m3u", b"".join(b"http://s.de/%d\n" % i for i in range(40))))
+    assert "radio: 32 stations" in said and said.count("has room for 32 stations") == 8
+    assert len(disk("radio.txt")) < 3840
+    assert "no station in it" in write(file("none.m3u", b"#EXTM3U\n"), code=1)
+    write(tunes)
+    assert not os.path.exists(os.path.join(out, "radio.txt"))
     write(tunes)                                      # the notes outlast a new start
     assert disk("state/clock") == bytes(4096)
 print("serve.py: ok")

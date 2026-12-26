@@ -300,6 +300,9 @@ static void comics_test(void)
 }
 
 /* ---- the notes, beside COMICS, which needs the fetcher itself */
+static char radio_name[40] = "80s80s Depeche Mode";
+const char *radio_station(void) { return radio_name; }
+void radio_want(int n, const char *name) { settings.station = (uint8_t)n; snprintf(radio_name, sizeof radio_name, "%s", name); }
 const char *const scene_names[SCENE_COUNT] = {[0 ... SCENE_COUNT - 1] = "?", [SCENE_TEST] = "TEST", [SCENE_DIGITAL] = "DIGITAL", [SCENE_ANALOG] = "ANALOG", [SCENE_COMICS] = "COMICS", [SCENE_RADIO] = "RADIO"};
 static enum scene on;
 enum scene app_scene(void) { return on; }
@@ -344,10 +347,11 @@ static void notes_test(void)
 	notes_run(1);
 	app_set_scene(SCENE_COMICS, true);
 	notes_run(10);
-	CHECK(!strcmp(stored, "scene COMICS\nstation 4\n"), "stored: %s", stored);
+	CHECK(!strcmp(stored, "scene COMICS\nstation 4 80s80s Depeche Mode\n"), "stored: %s", stored);
+	radio_name[0] = 0;
 	clock_starts();
 	notes_run(3);
-	CHECK(on == SCENE_COMICS && settings.station == 4, "not back: %d, %d", on, settings.station);
+	CHECK(on == SCENE_COMICS && settings.station == 4 && !strcmp(radio_name, "80s80s Depeche Mode"), "not back: %d, %d, %s", on, settings.station, radio_name);
 	clock_starts();
 	app_set_scene(SCENE_ANALOG, true);      /* somebody is quicker than the network */
 	notes_run(10);

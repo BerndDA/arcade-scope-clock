@@ -1,0 +1,19 @@
+#EXTM3U
+# WEB RADIO's stations, in this order: make serve gives them to the clock, make pad to the gamepad's card.
+# MP3 over plain http:// only, also where an address sends on to: the clock has no TLS. Up to 32.
+#EXTINF:-1,80s80s
+http://streams.80s80s.de/web/mp3-128/streams.80s80s.de/
+#EXTINF:-1,80s80s Party
+http://streams.80s80s.de/party/mp3-128/streams.80s80s.de/
+#EXTINF:-1,80s80s Depeche Mode
+http://streams.80s80s.de/dm/mp3-128/streams.80s80s.de/
+#EXTINF:-1,90s90s Hits
+http://streams.90s90s.de/pop/mp3-128/streams.90s90s.de/
+#EXTINF:-1,90s90s Eurodance
+http://streams.90s90s.de/eurodance/mp3-128/radiode/
+#EXTINF:-1,90s90s Techno
+http://streams.90s90s.de/techno/mp3-128/radiode/
+#EXTINF:-1,YOU FM
+http://dispatcher.rndfnk.com/hr/youfm/live/mp3/high
+#EXTINF:-1,GAY FM
+http://icepool.silvacast.com/GAYFM.mp3

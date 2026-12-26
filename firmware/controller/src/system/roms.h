@@ -25,6 +25,7 @@ bool roms_reached(void);       /* and the server answered when it was last asked
 int roms_count(enum rom_kind k);
 const char *roms_name(enum rom_kind k, int i);          /* "" if there is none */
 bool roms_there(enum rom_kind k, const char *name);
+bool roms_radio_asked(void);   /* the radio's stations (radio.txt, fetched after the list): here, or there are none, or no answer */
 /* The one chosen in the menu; not stored */
 int roms_chosen(enum rom_kind k);
 void roms_choose(enum rom_kind k, int i);

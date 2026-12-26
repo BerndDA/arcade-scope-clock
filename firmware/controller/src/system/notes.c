@@ -9,6 +9,7 @@
 #include "fetch.h"
 #include "files.h"
 #include "pico/stdlib.h"
+#include "radio.h"
 #include "settings.h"
 #include "timesync.h"
 
@@ -23,7 +24,7 @@ static uint32_t turn;               /* which fetch is ours: a scene that needs o
 static uint64_t at;                 /* not before */
 static int tries;
 static bool changed;
-static char text[96];               /* "scene COMICS\nstation 2\n" */
+static char text[128];              /* "scene COMICS\nstation 2 80s80s Depeche Mode\n" */
 
 static void change(void)
 {
@@ -52,7 +53,8 @@ static void read_notes(void)
 	for (char *line = strtok(text, "\n"); line; line = strtok(NULL, "\n")) {
 		if (!strncmp(line, "station ", 8)) {
 			const int n = atoi(line + 8);
-			if (n >= 0 && n < 256) settings.station = (uint8_t)n;   /* (radio.c checks it against its list) */
+			const char *name = strchr(line + 8, ' ');   /* (an older clock's note: only the number) */
+			if (n >= 0 && n < 256) radio_want(n, name ? name + 1 : "");
 		}
 		for (int i = 0; i < SCENE_COUNT && !strncmp(line, "scene ", 6); i++) if (!strcmp(scene_names[i], line + 6)) s = (enum scene)i;
 	}
@@ -112,7 +114,7 @@ void notes_poll(void)
 		if (!changed) return;
 		sending = true;
 		changed = false;   /* (a new one meanwhile sets it again) */
-		const int n = snprintf(text, sizeof text, "scene %s\nstation %d\n", scene_names[noted], settings.station);
+		const int n = snprintf(text, sizeof text, "scene %s\nstation %d %s\n", scene_names[noted], settings.station, radio_station());
 		fetch_put(FILES_URL "state/clock", (const uint8_t *)text, (uint32_t)n);
 	}
 	turn = fetch_turn();

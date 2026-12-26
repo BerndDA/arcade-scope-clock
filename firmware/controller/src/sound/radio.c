@@ -18,6 +18,8 @@
  * icy-metaint bytes of audio a length byte, then StreamTitle='...';. It is
  * taken out before the ring. Some stations send Latin-1: made UTF-8.
  *
+ * The stations: stations.c.
+ *
  * The WEB RADIO scene (radio_enter ... radio_draw) plays the station in the
  * settings, left/right change it, fire stops and plays; its picture is
  * common/scope/radio.c, from the samples just played.
@@ -36,7 +38,10 @@
 #include "pico/cyw43_arch.h"
 #include "pico/stdlib.h"
 #include "pad.h"
+#include "files.h"
+#include "roms.h"
 #include "settings.h"
+#include "stations.h"
 #include "timesync.h"
 
 #define MINIMP3_ONLY_MP3
@@ -53,15 +58,7 @@
 #define STATUS_MS  10000
 #define LEAD_US    40000      /* queued ahead: with a frame to decode and the menu to draw, a pass takes up to 28 ms */
 
-static const struct { const char *name, *url; } stations[] = {
-	{"80s80s", "http://streams.80s80s.de/web/mp3-128/streams.80s80s.de/"},
-	{"80s80s Party", "http://streams.80s80s.de/party/mp3-128/streams.80s80s.de/"},
-	{"80s80s Depeche Mode", "http://streams.80s80s.de/dm/mp3-128/streams.80s80s.de/"},
-	{"90s90s Hits", "http://streams.90s90s.de/pop/mp3-128/streams.90s90s.de/"},
-	{"90s90s Eurodance", "http://streams.90s90s.de/eurodance/mp3-128/radiode/"},
-	{"90s90s Techno", "http://streams.90s90s.de/techno/mp3-128/radiode/"},
-};
-#define NSTATIONS ((int)(sizeof stations / sizeof stations[0]))
+#define NSTATIONS stations_count()
 
 /* ---- State. The callbacks and the main loop share it: the main loop
  * touches it only inside cyw43_arch_lwip_begin/end, except the ring. */
@@ -104,6 +101,7 @@ static struct digi_opts opts;
 static int station = -1;   /* the list's, while it plays; -1 for an address or nothing */
 /* The scene */
 static bool in_scene, paused;
+static char wanted[STATION_NAME];   /* the one of before the start, if the list hasn't got it: the server's is still to come */
 static float vis[512] MODE_VAR(radio);   /* the samples just played, for the picture */
 static uint32_t vis_at;
 static uint32_t title_said;
@@ -506,7 +504,7 @@ static void on_digi_stop(void)
 
 static void list(void)
 {
-	for (int k = 0; k < NSTATIONS; k++) printf("  %d  %s%s\n", k + 1, stations[k].name, k == station ? "   (playing)" : "");
+	for (int k = 0; k < NSTATIONS; k++) printf("  %d  %s%s\n", k + 1, stations_name(k), k == station ? "   (playing)" : "");
 	printf("@radio N [16|22|32|44] [s0|s1|s2] [6581|8580]" DAC_OPT ", @radio http://..., @radio off\n");
 	if (st != OFF) printf("radio: %s, %s\n", st_name[st], url);
 }
@@ -537,7 +535,7 @@ static bool play(int idx, const char *u)
 	if (st == OFF) return true;
 	opts.lead_us = LEAD_US;
 	digi_play(radio_read, &opts, on_digi_stop);
-	printf("radio: %s at %lu Hz, %s, noise shaping %d\n", idx >= 0 ? stations[idx].name : u,
+	printf("radio: %s at %lu Hz, %s, noise shaping %d\n", idx >= 0 ? stations_name(idx) : u,
 	       (unsigned long)opts.rate, digi_opts_name(&opts), opts.order);
 	return true;
 }
@@ -566,12 +564,15 @@ void radio_command(const char *args)
 		return;
 	}
 	int n = atoi(what), idx = n >= 1 && n <= NSTATIONS ? n - 1 : -1;
-	const char *u = idx >= 0 ? stations[idx].url : what;
+	const char *u = idx >= 0 ? stations_url(idx) : what;
 	if (strncmp(u, "http://", 7)) {
 		list();
 		return;
 	}
-	if (in_scene && idx >= 0) settings.station = (uint8_t)idx;   /* main.c saves it */
+	if (in_scene && idx >= 0) {
+		settings.station = (uint8_t)idx;   /* main.c saves it */
+		wanted[0] = 0;
+	}
 	paused = false;
 	if (!play(idx, u)) printf("radio: no Wi-Fi (%s; @wifi)\n", timesync_state());
 }
@@ -579,6 +580,34 @@ void radio_command(const char *args)
 /* ---- The scene */
 
 static int scene_station(void) { return settings.station < NSTATIONS ? settings.station : 0; }
+
+const char *radio_station(void) { return wanted[0] ? wanted : stations_name(scene_station()); }
+
+void radio_want(int n, const char *name)
+{
+	const int i = stations_find(name);
+
+	wanted[0] = 0;
+	if (i < 0) snprintf(wanted, sizeof wanted, "%s", name);
+	settings.station = (uint8_t)(i >= 0 ? i : n);
+}
+
+/* It isn't in the list, but the server's may have it */
+static bool list_to_come(void) { return wanted[0] && files_any() && !roms_radio_asked(); }
+
+void radio_stations(const char *m3u)
+{
+	char was[STATION_NAME];
+
+	snprintf(was, sizeof was, "%s", radio_station());
+	if (!stations_read(m3u)) return;
+	const int i = stations_find(was);
+	settings.station = (uint8_t)(i >= 0 ? i : 0);
+	wanted[0] = 0;
+	if (station < 0) return;
+	station = stations_find_url(start_url);   /* it plays on, wherever it is now */
+	if (in_scene && station != settings.station) digi_stop();   /* gone, or another address: radio_poll starts it anew */
+}
 
 void radio_enter(void)
 {
@@ -605,6 +634,7 @@ bool radio_update(struct scope_input in)
 	if (in.right && !prev.right) n = (n + 1) % NSTATIONS;
 	if (n != scene_station()) {
 		settings.station = (uint8_t)n;
+		wanted[0] = 0;
 		changed = true;
 		paused = false;
 		pad_picture_later(1000);
@@ -625,7 +655,7 @@ void radio_draw(struct scope_dl *dl, float dt)
 	const char *w = timesync_state();
 
 	memset(&r, 0, sizeof r);
-	snprintf(r.station, sizeof r.station, "%.39s", st != OFF && station < 0 ? host : stations[idx].name);
+	snprintf(r.station, sizeof r.station, "%.39s", st != OFF && station < 0 ? host : list_to_come() ? wanted : stations_name(idx));
 	cyw43_arch_lwip_begin();
 	snprintf(r.title, sizeof r.title, "%s", title);
 	cyw43_arch_lwip_end();
@@ -660,7 +690,7 @@ static void card(void)
 	cyw43_arch_lwip_end();
 	pad_card_begin();
 	pad_card_line('K', "WEB RADIO   %d of %d", idx + 1, NSTATIONS);
-	pad_card_line('T', "%s", st != OFF && station < 0 ? host : stations[idx].name);
+	pad_card_line('T', "%s", st != OFF && station < 0 ? host : list_to_come() ? wanted : stations_name(idx));
 	if (paused) pad_card_line('S', "Stopped");
 	else if (strcmp(timesync_state(), "CONNECTED")) pad_card_line('S', "No Wi-Fi yet (%s)", timesync_state());
 	if (t[0] && !paused) pad_card_line('X', "%s", t);
@@ -676,9 +706,9 @@ void radio_poll(void)
 	uint32_t now = ms_now();
 
 	/* The scene plays its station whenever it can: at the start, after Wi-Fi came, after a change */
-	if (in_scene && !paused && st == OFF && !digi_playing()) {
+	if (in_scene && !paused && st == OFF && !digi_playing() && !list_to_come()) {
 		int idx = scene_station();
-		play(idx, stations[idx].url);
+		play(idx, stations_url(idx));
 	}
 	if (st == OFF) return;
 	if (st == RETRY && (int32_t)(now - retry_at) >= 0) {

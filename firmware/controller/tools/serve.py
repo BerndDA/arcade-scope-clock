@@ -16,6 +16,7 @@ What the clock asks for:
                          firmware/DOOM <sha256>, firmware/CLOCK, firmware/KART, firmware/FZERO, firmware/MWORLD: for the boot loader (../../boot)
     /spc/<crc32>         a song of the SNES by itself; its name in the index: GAME/TITLE, a game's one after the other
     /mod/<crc32>         an Amiga module (.mod), or FastTracker's (.xm) as xm.py packs it, up to MOD_MAX bytes
+    /radio.txt           the web radio's stations, an M3U playlist: tools/radio.m3u (or a .m3u FILE), without what the clock can't play
     /state/<name>        what the clock wants to find again (its scene, ...): PUT stores up to 4 KB, GET reads it. It
                          is in the folder's state/, the one before as <name>-old; a server without PUT does, the clock then starts with its clock face
 What a file is it tells from its ending and its head, a cartridge's name from its header. The comics come one by one, each as a pack of its own (comic.c reads it
@@ -45,6 +46,8 @@ DEFAULT = [os.path.join(SERVER, "tunes"), os.path.join(SERVER, "comics.bin"),
            os.path.join(SERVER, "vectrex", "bios.bin"), os.path.join(SERVER, "vectrex", "carts"), os.path.join(SERVER, "gameboy"), os.path.join(SERVER, "mod")]
 SPC = os.path.join(SERVER, "spc")
 SONGS = os.path.join(HERE, "snes_songs.txt")
+RADIO = os.path.join(HERE, "radio.m3u")
+STATIONS_MAX, STATIONS_TEXT, STATION_NAME = 32, 3072, 40    # src/sound/stations.h
 STATE_MAX, STATES = 4096, 32
 MAGIC = "SCOPE1"
 TUNE_MAX = 45
@@ -229,6 +232,30 @@ def song(data):
     return data[:0x10200]
 
 
+def stations(path):
+    """The playlist for the clock: only names and http:// addresses"""
+    with open(path, encoding="utf-8-sig", errors="replace") as f:
+        lines = [line.strip() for line in f]
+    out, name, n, size = "#EXTM3U\n", "", 0, 0
+    for line in lines:
+        if line.startswith("#EXTINF:"):
+            name = line.partition(",")[2].strip().encode()[:STATION_NAME - 1].decode("utf-8", "ignore")
+        if not line or line.startswith("#"):
+            continue
+        name = name or re.sub(r"^\w+://|[/:].*", "", line)[:STATION_NAME - 1]
+        more = len(name.encode()) + len(line.encode()) + 2
+        if not re.match(r"http://[^/\s]", line) or not line.isascii():
+            print(f"{name}: {line}: the clock plays only http:// addresses, left out")
+        elif n == STATIONS_MAX or size + more > STATIONS_TEXT:
+            print(f"{name}: the clock has room for {STATIONS_MAX} stations with {STATIONS_TEXT} bytes, left out")
+        else:
+            out, n, size = f"{out}#EXTINF:-1,{name}\n{line}\n", n + 1, size + more
+        name = ""
+    if not n:
+        raise Failed(f"{path}: no station in it")
+    return out.encode()        # (at most 3,432 bytes: the clock fetches it into the 3,839 of its list of games, roms.c)
+
+
 def another(files, label):
     """The label, or with a number if another file has it; as long as the clock's names at most"""
     out, k = label, 2
@@ -381,12 +408,20 @@ def main():
         paths += listed([SPC], SONGS)
     if not paths:
         raise Failed("no files: .sid files in server/tunes/, make comics, make giana D64=..., or name some")
-    kinds = collect(paths)
-    if not kinds:
+    lists = [f for f in paths if f.lower().endswith(".m3u")] or ([] if a.files else [RADIO])
+    radio = stations(lists[0]) if lists else None
+    kinds = collect([f for f in paths if f not in lists])
+    if not kinds and not radio:
         raise Failed("no file to serve")
     out = os.path.realpath(a.out)
     print(out)
     write(out, kinds)
+    path = os.path.join(out, "radio.txt")
+    if radio:
+        replace(path, radio)
+        print(f"  radio: {radio.count(b'#EXTINF')} stations")
+    elif os.path.exists(path):
+        os.remove(path)
     if a.write:
         return
     handler = functools.partial(Handler, directory=out)

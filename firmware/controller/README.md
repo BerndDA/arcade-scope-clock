@@ -109,6 +109,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | [tunes.c](src/sound/tunes.c), [tunes.h](src/sound/tunes.h) | SID TUNES: the tunes from the server, the C64 emulator's play calls, the Sound scene's input |
 | [digi_play.c](src/sound/digi_play.c), [digi_play.h](src/sound/digi_play.h), [digi_clip.S](src/sound/digi_clip.S), [digi/clip.raw](digi/clip.raw) | Sampled sound on the SID, for the radio and `@digi`: the test clip, played from the flash (`CLIP=1`) |
 | [radio.c](src/sound/radio.c), [radio.h](src/sound/radio.h) | `@radio`: an MP3 stream over HTTP, decoded and played as digis |
+| [stations.c](src/sound/stations.c), [stations.h](src/sound/stations.h) | The radio's stations: the list from the server, or its own |
 | [vice.c](src/sound/vice.c), [vice.h](src/sound/vice.h) | VICE's SID over USB: taking the port's input and the SID, and giving them back |
 | **[src/scenes/](src/scenes)** | **the menu and the scenes that need more than the shared picture code** |
 | [loading.c](src/scenes/loading.c), [loading.h](src/scenes/loading.h) | The picture while a SNES game is loaded: its name, a turning coin, a bar; moved by core 1; the boot loader's, too ([../boot](../boot/README.md)) |
@@ -257,6 +258,7 @@ python3 tools/serve.py --write --out DIR   # only the folder, for any web server
 | The C64's games | `server/c64/giana.c64`, `bubble.c64`, `frogger.c64`, `boulder.c64`, `thrust.c64` (`make giana` ...) |
 | VECTREX | `server/vectrex/bios.bin` and `server/vectrex/carts/*` |
 | GAME BOY | `server/gameboy/*.gb`, up to 128 KB each |
+| WEB RADIO's stations | [tools/radio.m3u](tools/radio.m3u) in the repo ([below](#web-radio-radio)) |
 | DOOM, and the clock and Kart after it | `server/firmware/doom.bin` (`make image` in [../doom](../doom/README.md)), `clock.bin` and `kart.bin` (as last flashed) |
 | SNES: MARIO KART, F-ZERO, MARIO WORLD, those that aren't in the flash | `server/firmware/kart.bin`, `fzero.bin`, `mworld.bin` (as last flashed; the last two also by `make image` in [../fzero](../fzero/README.md) and [../marioworld](../marioworld/README.md)) |
 
@@ -622,8 +624,9 @@ Measured (2026-12-16, one minute of stage 1 with four lives lost): 49 to 50 fram
 
 **WEB RADIO** is a scene, after SID TUNES (Start on the pad, or the menu): it plays the station last chosen (kept in the settings) as soon as Wi-Fi is up. Left/right on the pad change the station, fire stops and plays. The picture ([../common/scope/radio.c](../common/scope/README.md)): the station, the song from the stream (artist and title), the waveform and the spectrum of what was just played, the station's number between two arrows, or what the radio is doing (connecting, buffering with a bar, no Wi-Fi). In the viewer the picture waits for the sound, as in SID TUNES.
 
-`@radio` lists the stations (80s80s and 90s90s channels, MP3 at 128 kbit/s; the list is in [src/sound/radio.c](src/sound/radio.c)); `@radio 2` plays the second, `@radio http://...` any MP3 stream over plain HTTP, `@radio off` stops (so do `@digi`, SID TUNES and every game). The `@digi` options can follow: `@radio 2 16 s1`. It needs Wi-Fi (`@wifi`).
+`@radio` lists the stations (80s80s and 90s90s channels, YOU FM, GAY FM, MP3 at 128 kbit/s); `@radio 2` plays the second, `@radio http://...` any MP3 stream over plain HTTP, `@radio off` stops (so do `@digi`, SID TUNES and every game). The `@digi` options can follow: `@radio 2 16 s1`. It needs Wi-Fi (`@wifi`).
 
+- **The stations** come from the server or the gamepad's card: [tools/radio.m3u](tools/radio.m3u), a playlist (M3U) to edit, up to 32 stations, a name (`#EXTINF:-1,NAME`) and an address each. `make serve` checks it at its start and serves it as `radio.txt`; the clock fetches that after its start and whenever the menu opens ([stations.c](src/sound/stations.c), [roms.c](src/system/roms.c)). For the pad's card: `make pad`. What plays goes on if its address is still in the new list, and the chosen station is remembered by its name, so the order may change. Without a server or a card the clock takes the eight it has built in. Only MP3 over plain `http://`, also where an address sends on to: the clock has no TLS.
 - **Network:** lwIP's raw TCP in the CYW43 driver's background context, HTTP/1.0, redirects followed (the stations' short addresses send on to their stream servers, with a session key: keep the short ones). After a lost connection it connects again in 3 s.
 - **Buffer:** 64 KB, 4 s at 128 kbit/s: in the [shared RAM](#the-modes-shared-ram), idle while the radio plays. TCP data is acknowledged only while the ring has room for a whole window more, so the station sends no faster than the ring empties. Playback starts at 1 s of stream; when it runs dry the SID is silent until 1 s is back.
 - **Sound:** [minimp3](third_party/minimp3/README.md) decodes a frame at a time in the main loop, mixed to mono, through a compressor (instant attack, about 0.5 s release: loud and even, as the SID's few levels want it, up to 18 times; on the SIDKick's 8-bit DAC at most 2 times, as more pumps and lifts the stream's own noise), resampled to the write rate (linear), then the digi encoder as for `@digi`.

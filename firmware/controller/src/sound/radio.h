@@ -19,6 +19,9 @@
 #include "scope.h"
 
 void radio_command(const char *args);
+void radio_stations(const char *m3u);       /* the list from the server (roms.c): the chosen station stays, by its name */
+const char *radio_station(void);            /* the chosen one's name, for the notes */
+void radio_want(int n, const char *name);   /* from the notes: this one; "": the n-th */
 void radio_enter(void);
 void radio_leave(void);
 /* The pad in the scene; true if the station changed (the settings: save them) */

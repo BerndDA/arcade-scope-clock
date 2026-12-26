@@ -27,6 +27,10 @@ const char *files_name(void) { return settings.server; }
 static struct { char name[40]; uint8_t *data; uint32_t size, crc; bool there; } game[GAMES];
 static char index_text[2000];
 static int trouble, fetches;
+#define STATIONS "#EXTM3U\nhttp://a.de/\n"
+static bool radio_there = true;
+static int radio_asks, radio_came;
+void radio_stations(const char *m3u) { CHECK(!strcmp(m3u, STATIONS), "the stations: %s", m3u); radio_came++; }
 static enum fetch_state fs;
 static uint32_t turns, src_size, src_got;
 static const uint8_t *src;
@@ -55,12 +59,17 @@ void fetch_start(const char *url, uint8_t *to, uint32_t max)
 	src = NULL;
 	dst = to;
 	src_got = 0;
-	CHECK(!strncmp(url, "http://files/games", 18), "%s", url);
-	if (!strcmp(url + 18, ".txt")) {
+	if (!strcmp(url, "http://files/radio.txt")) {
+		CHECK(to == (uint8_t *)text && max < sizeof text, "the stations go elsewhere");
+		src = radio_there ? (const uint8_t *)STATIONS : NULL;
+		src_size = sizeof STATIONS - 1;
+		radio_asks++;
+	} else if (!strcmp(url, "http://files/games.txt")) {
 		src = (const uint8_t *)index_text;
 		src_size = (uint32_t)strlen(index_text);
 		CHECK(to == (uint8_t *)text && max < sizeof text, "the list goes elsewhere");
 	} else {
+		CHECK(!strncmp(url, "http://files/games/", 19), "%s", url);
 		CHECK(lent && to >= lent && to + max <= lent + lent_size, "outside the lent memory");
 		CHECK(!((uintptr_t)to & 7), "not aligned");
 		for (int i = 0; i < GAMES; i++) if (game[i].there && game[i].crc == strtoul(url + 19, NULL, 16)) { src = game[i].data; src_size = game[i].size; }
@@ -162,6 +171,15 @@ int main(void)
 	CHECK(!strcmp(roms_label(ROM_VECTREX), "RIP-OFF"), "a step back: %s", roms_label(ROM_VECTREX));
 	roms_step(ROM_VECTREX, 1);
 	CHECK(roms_chosen(ROM_VECTREX) == 0, "a step on");
+
+	/* the radio's stations, once after each list */
+	comes(100);
+	CHECK(radio_asks == 1 && radio_came == 1 && roms_radio_asked(), "the stations: %d asked, %d came", radio_asks, radio_came);
+	radio_there = false;
+	roms_look_again();
+	comes(200);
+	CHECK(radio_asks == 2 && radio_came == 1 && roms_radio_asked() && roms_reached(), "no stations there");
+	radio_there = true;
 
 	/* at the end of the memory, 8-byte aligned */
 	lend(ROOM);
