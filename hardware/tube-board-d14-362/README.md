@@ -158,4 +158,4 @@ At power-on with the heater still hot, g1 is above the cut-off for 2.1 ms, befor
 
 ## The tube in a case
 
-The [D14-362's case](../../case/d14-362/README.md): the D13-621GH's base, which this board fits with the same outline, holes and connector places, with a flat saddle for the rectangular face, a mask in front of it and a hole for the rotation coil's leads right above J8. It is drawn for the bare tube; the donor's shield has to be measured first.
+The [D14-362's case](../../case/d14-362/README.md): the D13-621GH's base, which this board fits with the same outline, holes and connector places, with a flat saddle for the rectangular face, a mask in front of it and holes for the rotation coil's leads through the rear saddle and the top plate to J8. It is drawn for the bare tube; the donor's shield has to be measured first.

@@ -159,6 +159,7 @@ M = {
     "glass": mat("glass", (0.95, 0.98, 0.97), rough=0.02, trans=1.0, ior=1.5),
     "faceglass": mat("face_glass", (0.85, 0.95, 0.9), rough=0.02, trans=1.0, ior=1.5),
     "aquadag": mat("aquadag", (0.012, 0.012, 0.013), rough=0.35, coat=0.6),
+    "glassedge": mat("glass_edge", (0.16, 0.24, 0.21), rough=0.35),
     "cone": mat("cone_glass", (0.014, 0.014, 0.015), rough=0.42, coat=0.25),
     "phosphor": mat("phosphor", (0.06, 0.08, 0.07), rough=0.6),
     "trace": mat("trace", (0.35, 1.0, 0.45), emit=(0.3, 1.0, 0.4), strength=14.0),
@@ -345,7 +346,7 @@ GROUPS, CUTTERS = [], []
 _mark = set(bpy.data.objects)
 # groups that belong to the case (viewer_set "case": the viewer's "Case only" button; CASE_ONLY=1
 # exports only these), by the start of their label
-CASE_PARTS = ("Base", "Top plate", "Floor screws", "Feet", "Standoffs", "Saddles", "HV cap")
+CASE_PARTS = ("Base", "Top plate", "Floor screws", "Feet", "Standoffs", "Saddles", "Mask", "HV cap")
 
 
 def grab(label):
@@ -844,6 +845,7 @@ def loft(sections, material, caps=False, name="loft"):
 if T14:   # faceplate, the frit seam, the cone (aquadag inside, so it reads black; matt, or its flat sides are mirrors), the rotation coil on it, neck
     f_ = (59.0, 49.0, 10.0)
     loft([(fy, rect_pts(f_)), (fy + 6, rect_pts(f_))], M["faceglass"], caps=True, name="faceplate")
+    loft([(fy + 0.1, rect_pts(f_, 0.05)), (fy + 5.95, rect_pts(f_, 0.05))], M["glassedge"], name="faceplate_edge")   # ground: else it looks like a gap
     loft([(fy + 6.05, rect_pts((51.0, 41.0, 4.0))), (fy + 6.3, rect_pts((51.0, 41.0, 4.0)))], M["phosphor"], caps=True, name="phosphor")
     loft([(fy + 6.0, rect_pts(f_)), (fy + 7.5, rect_pts((61.0, 51.0, 12.0))), (fy + 10.5, rect_pts((61.0, 51.0, 12.0))),
           (fy + 12.0, rect_pts(f_))], M["mica"], name="frit_seam")
@@ -966,15 +968,23 @@ if A2_D:                                  # DG7-74A: the a2 contact (~+760 V) un
     curve_obj("a2_lead_c", [(mid, mid + Vector((0, 0, -12)), end + Vector((0, 0, 18)), end)], 1.4, M["red"], bezier=True)
     cyl((grommet.x, grommet.y, BASE_H - 3.5), (grommet.x, grommet.y, BASE_H + 1.5), 10, M["rubber"])  # 16 mm grommet
 grab("Tube socket wires")
-if T14:                                   # the rotation coil's two leads, through the plate (COIL_HOLE) to J8 right under it
-    hx, hy = -52.0, 110.0
+if T14:                                   # the rotation coil's two leads, back through the rear saddle, then down to J8
+    hx, hy, lz = -26.0, 116.0, BASE_H + 14.0   # through the rear saddle (COIL_LEAD), then down the plate's hole
+    ys = fy + RIM_L + FUNNEL_L + REAR_D        # the saddle
     for k, m in ((1, "red"), (2, "black")):
         q = pad("tube-board", "J8", str(k))
         end = Vector((q.x, q.y, top("tube-board", q, 1.5) + 1.0))
-        a0 = Vector(P(fy + 165, -14.0 - 2 * k, -34.0))
-        mid = Vector((hx - 1.5 + k, hy, BASE_H + 2))
-        curve_obj("coil%d" % k, [(a0, a0 + Vector((-2, 25, -6)), mid + Vector((8, -45, 14)), mid)], 0.55, M[m], bezier=True)
-        curve_obj("coil%db" % k, [(mid, mid + Vector((0, 4, -12)), end + Vector((0, 0, 14)), end)], 0.55, M[m], bezier=True)
+        dx = (k - 1.5) * 1.5
+        a0 = Vector(P(fy + 165, -21.0 + dx, -31.0))
+        s0, s1 = Vector((hx + dx, ys - 8, lz)), Vector((hx + dx, ys + 5, lz))
+        mid = Vector((hx + dx, hy, BASE_H + 1))
+        curve_obj("coil%d" % k, [(a0, a0 + Vector((0, 22, 0)), s0 + Vector((0, -25, 0)), s0), (s0, s0.lerp(s1, 1 / 3), s0.lerp(s1, 2 / 3), s1),
+                                 (s1, s1 + Vector((0, 8, 0)), mid + Vector((0, 0, 9)), mid)], 0.6, M[m], bezier=True)
+        curve_obj("coil%db" % k, [(mid, mid + Vector((0, 0, -14)), end + Vector((0, 0, 14)), end)], 0.6, M[m], bezier=True)
+    for y in (ys - 4.5, ys + 4.5):             # cable ties either side of the saddle
+        ring = [(hx + 2.0 * math.cos(t), y, lz + 1.3 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 25)]
+        curve_obj("coil_tie", [ring], 0.6, M["black"], closed=True)
+        box(hx - 1.6, y - 1.2, lz + 1.2, hx + 1.6, y + 1.2, lz + 3.6, M["black"], bevel=0.3)
     cyl((hx, hy, BASE_H - 3.5), (hx, hy, BASE_H + 1.5), 5.5, M["rubber"])
     grab("Rotation coil leads")
 
@@ -1043,7 +1053,7 @@ front_r = rect_at(FRONT_D)[0] if T14 else FACE_R - (FACE_R - NECK_R) * max(0.0, 
 if ACR:
     # 5 mm black saddles (tabs through the top plate), 2 mm felt in the cut-outs; an O-ring over
     # the funnel behind the front saddle, hooked on two M3 nylon screws through it
-    stl("saddles", M["blackacr"])                   # and the D14-362's mask in front of its face
+    stl("saddles", M["blackacr"])
     rear_y = fy + RIM_L + FUNNEL_L + REAR_D
 
     def band(name, pts, y, width, thick, material):
@@ -1172,7 +1182,10 @@ if ACR:
     length = sum((Vector(p) - Vector(q)).length for p, q in zip(loop, loop[1:] + loop[:1]))
     print("wrote check: O-ring's path %.0f mm along the cord's centre" % length)
     curve_obj("o_ring", [loop], cord / 2, M["rubber"], closed=True)
-    grab("Saddles and mask (black acrylic), O-ring" if T14 else "Saddles (black acrylic) and O-ring")
+    grab("Saddles (black acrylic) and O-ring")
+    if T14:                                        # optional: a group of its own, to switch off in the viewer
+        mask = stl("mask", M["blackacr"])
+        grab("Mask (optional, black acrylic)")
 else:
     saddle(fy + FRONT_D, front_r, "front_saddle")
     saddle(y_neck + 30, NECK_R, "rear_saddle")
@@ -1475,14 +1488,23 @@ def shoot(fname, loc, look_at, lens, hide=()):
     print("wrote", scene.render.filepath)
 
 
+def shoot_both(fname, loc, look_at, lens, hide=()):
+    """The D14-362: each picture with its optional mask and without (<name>-no-mask); MASK=with|without for one."""
+    which = os.environ.get("MASK", "both") if T14 else "with"
+    if which != "without":
+        shoot(fname, loc, look_at, lens, hide)
+    if which != "with":
+        shoot(fname + "-no-mask", loc, look_at, lens, list(hide) + [mask])
+
+
 only = os.environ.get("VIEW", "")
 if only in ("", "front"):
-    shoot(V["out"], *V["front"])
+    shoot_both(V["out"], *V["front"])
 if os.environ.get("CAM"):            # CAM="x,y,z,tx,ty,tz,lens": one picture from there, <out>-cam.png (for checks)
     c = [float(v) for v in os.environ["CAM"].split(",")]
     shoot(V["out"] + "-cam", c[0:3], c[3:6], c[6])
     sys.exit(0)
 if "right" in V and only in ("", "right"):
-    shoot(V["out"] + "-right", *V["right"])
+    shoot_both(V["out"] + "-right", *V["right"])
 if only in ("", "inside"):
-    shoot(V["out"] + "-inside", *V["inside"], hide=[plate] + plate_screws + list(pad_group.children))   # the pad would only show its edge
+    shoot_both(V["out"] + "-inside", *V["inside"], hide=[plate] + plate_screws + list(pad_group.children))   # the pad would only show its edge

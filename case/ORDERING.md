@@ -49,7 +49,7 @@ The table is for the DG7-32. What differs for the other three:
 | Felt | ~20 cm | ~35 cm | ~40 cm |
 | 10-way ribbon, circle generator to tube board | cut 40 cm | cut 25 cm | cut 25 cm |
 | Power switch | On the front | On the front | On the front |
-| Only here | For the a2 contact: a silicone boot, about 40 cm of 3 mm silicone HV wire (at least 3 kV), two small cable ties (2.5 mm) either side of the rear saddle | | Thin double-sided tape for the mask; a 2-pin Dupont housing for J8 |
+| Only here | For the a2 contact: a silicone boot, about 40 cm of 3 mm silicone HV wire (at least 3 kV), two small cable ties (2.5 mm) either side of the rear saddle | | Thin double-sided tape for the mask; a 2-pin Dupont housing for J8; two small cable ties (2.5 mm) on the rotation coil's leads, either side of the rear saddle |
 
 | Part | Qty | For |
 | --- | --- | --- |

@@ -37,7 +37,7 @@ In each tube's folder:
 | `export/laser-black-5mm.svg` | Acrylic base and saddles (D14-362: and the mask), black 5 mm: blue = cut, black = engrave (also as separate `-cut` / `-engrave` DXF and SVG) |
 | `export/laser-clear-3mm.dxf` (.svg) | Top plate and the five HV cap panels, 3 mm clear acrylic |
 | `export/assembly.png` | OpenSCAD's own preview |
-| `acrylic-case.png`, `-inside`, `-right` | The case rendered, a vector game on the screen and the Bluetooth gamepad in front (`-right` not for the DG7-32) |
+| `acrylic-case.png`, `-inside`, `-right` | The case rendered, a vector game on the screen and the Bluetooth gamepad in front (`-right` not for the DG7-32; the D14-362 also has each without its mask, `-no-mask`) |
 | `acrylic-case.glb` | The same as a 3D model, for [../hardware/pcb-viewer.html](../hardware/pcb-viewer.html) |
 | `acrylic-case-only.glb` | The case alone (base, top plate, saddles, HV cap, screws, standoffs, feet). In the full model, the part list's **Case only** button does the same |
 

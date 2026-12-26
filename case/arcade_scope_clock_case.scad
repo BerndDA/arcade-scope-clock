@@ -17,7 +17,7 @@
 //   part = "top_plate" | "saddle_front" | "saddle_rear" | "cap_side" | "cap_end" | "cap_front"
 //          | "cap_top"
 //          | "support" (D13-621GH, D14-362) | "bezel" (D14-362) | "floor" | "wall_front" | "wall_back" | "wall_left" | "wall_right"    single parts (2D)
-//   part = "asm_black" | "asm_engrave" | "asm_plate" | "asm_saddles" | "asm_cap"
+//   part = "asm_black" | "asm_engrave" | "asm_plate" | "asm_saddles" | "asm_bezel" (D14-362) | "asm_cap"
 //                                            the assembled acrylic case in 3D (STL), for the Blender
 //                                            renders (tools/render_case.sh)
 //   tools/export_case.sh                     writes all of them, plus preview PNGs
@@ -121,8 +121,11 @@ TUBE_FACE_Y = LONG ? BASE_Y1 - 6 - 30 - TUBE_SPARE - SOCKET_L - TUBE_LEN : LAYOU
 BASE_Y0 = min(LAYOUT_Y0, TUBE_FACE_Y + FACE_OUT);
 SOCKET_END = TUBE_FACE_Y + TUBE_LEN + SOCKET_L;
 GROMMET = [LAYOUT_GROMMET[0], max(LAYOUT_GROMMET[1], SOCKET_END)];   // just behind the socket
-COIL_HOLE = [-52, 110, 8];       // D14-362: the rotation coil's two leads go down here to the tube board's J8, right under
-                                 // it, away from the socket's high voltage: [x, y, hole for a rubber grommet]
+// D14-362: the rotation coil's two leads run back under the neck, through a hole in the rear saddle (a small cable tie on
+// each side: the saddle takes a pull, not the coil), and right behind it down through the plate to the tube board's J8,
+// in front of the HV cap. Both holes pass a 2-pin Dupont housing
+COIL_LEAD = [-26, 14, 6.5];      // in the rear saddle: x, height above the plate, diameter
+COIL_HOLE = [-26, 116, 8];       // in the plate, for a rubber grommet: x, y, diameter
 GROMMET_D = pick(12, 16, 16);   // DG7-74A: the a2 lead goes down through it too; D13-621GH: 11 wires, five at up to -1375 V
 FRONT_SADDLE_D = LONG ? 20 : 18;  // the DG7-32's rim is only 10 mm: its front saddle holds the funnel, inside
                                  // the base. The others' sits on the rim (DG7-74A: clear of the a2 contact)
@@ -306,9 +309,13 @@ SADDLES = [RECT ? concat([TUBE_FACE_Y + FRONT_SADDLE_D], shielded(rect_at(FRONT_
            round_saddle(TUBE_FACE_Y + TUBE_CYL_L + TUBE_FUNNEL_L + REAR_SADDLE_D, TUBE_NECK_D / 2 + SHIELD)];   // rear on the neck
 assert(!RECT || (FRONT_SADDLE_D - SADDLE_T / 2 > RECT_D[0] && TUBE_CYL_L + TUBE_FUNNEL_L + 5 < TUBE_CYL_L + TUBE_FUNNEL_L + REAR_SADDLE_D - SADDLE_T / 2),
        "a saddle sits on the glass seam or on the cone");
+assert(!T14 || (COIL_HOLE[1] - COIL_HOLE[2] / 2 > SADDLES[1][0] + SADDLE_T / 2 + 3 && COIL_HOLE[1] + COIL_HOLE[2] / 2 < CAP_Y0 - 10),
+       "COIL_HOLE: not between the rear saddle and the HV cap");
 // D14-362: a mask in front of the face, as its sheet recommends (an opening of 102 x 82 mm at most): it hides the
 // glass seam, which shows through the faceplate. Black 5 mm, on the base's sheet, held on the glass by double-sided tape
+// Optional: -D BEZEL=false leaves it out of the sheet and the views
 BEZEL = T14;
+BEZEL_TAPE = 0.2;                // the tape between it and the glass
 BEZEL_OUT = [124, 104, 12];      // width, height, corner radius
 BEZEL_IN = [102, 82, 5];
 // D13-621GH, D14-362: a black bridge on the floor under the top plate, SUP_Y its middle, just in front of the rear saddle
@@ -706,7 +713,8 @@ module saddle_2d(s, posts = false, lead = false) {
         }
         translate([0, cz]) if (s[3] == s[1]) circle(r = s[1] + FELT); else rect_2d(s[1] + FELT, s[2] + FELT, s[3] + FELT);
         if (posts) for (p = saddle_posts(s)) translate(p) circle(d = POST_D, $fn = 24);
-        if (lead) translate([A2_LEAD_X, cz + A2_LEAD_DZ]) circle(d = A2_LEAD_HOLE, $fn = 24);   // the a2 lead
+        if (lead && TUBE_A2 > 0) translate([A2_LEAD_X, cz + A2_LEAD_DZ]) circle(d = A2_LEAD_HOLE, $fn = 24);   // the a2 lead
+        if (lead && T14) translate([COIL_LEAD[0], COIL_LEAD[1]]) circle(d = COIL_LEAD[2], $fn = 32);           // the rotation coil's
     }
 }
 
@@ -806,7 +814,7 @@ LB_REAR = BEZEL ? [LB_X0 + (BEZEL_OUT[0] - saddle_w(SADDLES[1][1])) / 2, LB_Y0 +
                 : [LB_X0, WIDE ? LB_Y0 : LB_Y0 + saddle_tall(SADDLES[0]) + GAP];   // the rear saddle's
 LB_BLOCKS = BEZEL ? [LB_SUP[0] + SUP_W + GAP, LB_FRONT[1]]
                   : [LB_X0 + saddle_w(SADDLES[1][1]) + GAP, LB_REAR[1]];   // the blocks' (beside the rear saddle)
-LB_BLOCKS_N = T13 ? 2 : 3;                                      // across: 3 x 4 or 2 x 6
+LB_BLOCKS_N = WIDE && !BEZEL ? 2 : 3;                                      // across: 3 x 4 or 2 x 6
 module laser_black(engrave = false) {
     if (engrave) laser_black_parts(true);
     else kerf(KERF_5) laser_black_parts(false);
@@ -833,7 +841,7 @@ module laser_black_parts(engrave) {
         if (SUP) translate([LB_SUP[0] + SUP_W / 2, LB_SUP[1] + FLOOR]) support_2d();
         translate([LB_FRONT[0] + saddle_w(SADDLES[0][1]) / 2, LB_FRONT[1] + PLATE_T]) saddle_2d(SADDLES[0], posts = true);
         if (BEZEL) translate([LB_X0 + BEZEL_OUT[0] / 2, LB_Y0 + BEZEL_OUT[1] / 2]) bezel_2d();
-        translate([LB_REAR[0] + saddle_w(SADDLES[1][1]) / 2, LB_REAR[1] + PLATE_T]) saddle_2d(SADDLES[1], lead = TUBE_A2 > 0);
+        translate([LB_REAR[0] + saddle_w(SADDLES[1][1]) / 2, LB_REAR[1] + PLATE_T]) saddle_2d(SADDLES[1], lead = true);
         for (i = [0 : 11])
             translate([LB_BLOCKS[0] + GUSSET / 2 + (i % LB_BLOCKS_N) * BLOCK_PITCH, LB_BLOCKS[1] + GUSSET / 2 + floor(i / LB_BLOCKS_N) * BLOCK_PITCH])
                 corner_block_2d();
@@ -924,9 +932,9 @@ module acrylic_engrave_3d() {
 module top_plate_3d() { translate([0, 0, PLATE_Z]) linear_extrude(PLATE_T) top_plate_2d(); }
 module saddles_3d() {
     upright(SADDLES[0][0], SADDLE_T) saddle_2d(SADDLES[0], posts = true);
-    upright(SADDLES[1][0], SADDLE_T) saddle_2d(SADDLES[1], lead = TUBE_A2 > 0);
-    if (BEZEL) translate([0, 0, TUBE_Z - BASE_H]) upright(TUBE_FACE_Y - SADDLE_T / 2 - 0.5, SADDLE_T) bezel_2d();   // 0.5 mm of tape
+    upright(SADDLES[1][0], SADDLE_T) saddle_2d(SADDLES[1], lead = true);
 }
+module bezel_3d() if (BEZEL) translate([0, 0, TUBE_Z - BASE_H]) upright(TUBE_FACE_Y - SADDLE_T / 2 - BEZEL_TAPE, SADDLE_T) bezel_2d();
 // the cap with its eight connector cubes (all clear acrylic)
 module hv_cap_3d() {
     for (x = [-CAP_W / 2, CAP_IN]) translate([x, CAP_Y0, BASE_H])
@@ -944,7 +952,7 @@ module assembly() {
     if (ACRYLIC_BASE) { color([0.03, 0.03, 0.035]) acrylic_base_3d(); color([0.6, 0.6, 0.6]) acrylic_engrave_3d(); }
     else color([0.12, 0.12, 0.13]) base();
     boards();
-    color([0.03, 0.03, 0.035]) saddles_3d();
+    color([0.03, 0.03, 0.035]) { saddles_3d(); bezel_3d(); }
     color(ACRYLIC) { top_plate_3d(); hv_cap_3d(); }
     tube();
 }
@@ -960,7 +968,7 @@ else if (part == "laser_black") laser_black();
 else if (part == "laser_black_engrave") laser_black(engrave = true);
 else if (part == "top_plate") top_plate_2d();
 else if (part == "saddle_front") saddle_2d(SADDLES[0], posts = true);
-else if (part == "saddle_rear") saddle_2d(SADDLES[1], lead = TUBE_A2 > 0);
+else if (part == "saddle_rear") saddle_2d(SADDLES[1], lead = true);
 else if (part == "bezel") bezel_2d();
 else if (part == "cap_side") cap_side_2d();
 else if (part == "cap_end") cap_end_2d();
@@ -973,5 +981,6 @@ else if (part == "asm_black") acrylic_base_3d();
 else if (part == "asm_engrave") acrylic_engrave_3d();
 else if (part == "asm_plate") top_plate_3d();
 else if (part == "asm_saddles") saddles_3d();
+else if (part == "asm_bezel") bezel_3d();
 else if (part == "asm_cap") hv_cap_3d();
 else assembly();
