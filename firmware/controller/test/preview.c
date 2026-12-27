@@ -41,6 +41,9 @@ static struct scope_dl dl;
 
 void app_cal_reset(void) {}
 #include "cards.h"
+#include "crazy.h"
+bool crazy_sounds_on(void) { return false; }
+void crazy_sounds(bool on) { (void)on; }
 #include "clock_menu.h"
 #include "notes.h"
 #include "sound.h"

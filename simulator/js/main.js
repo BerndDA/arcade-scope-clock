@@ -2,7 +2,7 @@
 'use strict';
 
 addEventListener('keydown', e => {
-  if ((S.scene === 'game' || S.scene === 'runner' || S.scene === 'diver' || S.scene === 'kiwi' || S.scene === 'comics' || S.scene === 'giana' || S.scene === 'bubble' || S.scene === 'trailer') && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'a', 'd', 'w'].includes(e.key)) e.preventDefault();
+  if ((S.scene === 'game' || S.scene === 'crazy' || S.scene === 'runner' || S.scene === 'diver' || S.scene === 'kiwi' || S.scene === 'comics' || S.scene === 'giana' || S.scene === 'bubble' || S.scene === 'trailer') && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'a', 'd', 'w'].includes(e.key)) e.preventDefault();
   if (e.target.tagName !== 'SELECT') keys.add(e.key.toLowerCase());
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -33,6 +33,7 @@ function buildFrame(dt) {
   const now = new Date();
   if (S.scene === 'digital') sceneDigital(dl, now);
   else if (S.scene === 'analog') sceneAnalog(dl, now);
+  else if (S.scene === 'crazy') { sceneCrazy(dl, now, Math.min(dt, .05), readInput()); game.takeEvents(); }
   else if (S.scene === 'test') sceneTest(dl);
   else if (S.scene === 'tilt') sceneTilt(dl);
   else if (S.scene === 'spiral') sceneSpiral(dl);

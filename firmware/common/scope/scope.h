@@ -265,6 +265,9 @@ void scope_scene_digital(struct scope_dl *dl, const struct scope_time *t, bool h
 void scope_scene_analog(struct scope_dl *dl, const struct scope_time *t);
 /* The test pattern: for the scope's ±1; on a tube scaled to its edge, plus a circle at 0.98 of it */
 void scope_scene_test(struct scope_dl *dl);
+/* The trailer's Giana (trailer.c), her feet at x, y; size: one of her 24 pixels. run: her steps' phase, 0: she stands;
+ * kick: 0..1; arm: its angle; punk: how far her spikes stand out, 0: the bow and the skirt */
+void scope_giana(struct scope_dl *dl, float x, float y, float size, bool right, float run, float kick, float arm, float punk);
 /* Tilted ellipses (tilt.c): an atom whose three orbits turn slowly, t in seconds */
 void scope_scene_tilt(struct scope_dl *dl, float t);
 /* A spiral of quarter ellipses (spiral.c), turning: turns of it, t in seconds */

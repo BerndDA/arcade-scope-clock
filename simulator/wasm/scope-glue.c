@@ -4,6 +4,7 @@
 // at dl_items() (struct scope_orbit, 16 bytes each). Strings go through
 // text_buf() as UTF-8.
 #include <string.h>
+#include "crazy.h"
 #include "game.h"
 
 #define EXPORT __attribute__((used, visibility("default")))
@@ -61,6 +62,14 @@ EXPORT void scene_analog(int year, int month, int day, int wday, int hour, int m
 {
 	struct scope_time t = tm(year, month, day, wday, hour, min, sec, frac);
 	scope_scene_analog(&dl, &t);
+}
+/* The crazy clock: a frame of dt seconds */
+EXPORT void scene_crazy(int year, int month, int day, int wday, int hour, int min, int sec, float frac, float dt, int left, int right, int fire)
+{
+	struct scope_time t = tm(year, month, day, wday, hour, min, sec, frac);
+	crazy_sounds(true);   /* the page has its own switch */
+	crazy_update(dt, &t, (struct scope_input){ left, right, fire });
+	crazy_draw(&dl, &t);
 }
 EXPORT void scene_test(void) { scope_scene_test(&dl); }
 EXPORT void scene_tilt(float t) { scope_scene_tilt(&dl, t); }   /* tilted ellipses: the atom */

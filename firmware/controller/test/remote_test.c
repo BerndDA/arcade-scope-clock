@@ -18,12 +18,18 @@
 #define change note_change
 #define url note_url
 #define at note_at
+#define asked asked_places
+#define got got_places
+#define none none_places
 #include "../src/system/notes.c"
 #undef text
 #undef start
 #undef change
 #undef url
 #undef at
+#undef asked
+#undef got
+#undef none
 
 #define CHECK(c, ...) do { if (!(c)) { printf("remote_test: line %d: ", __LINE__); printf(__VA_ARGS__); printf(" (%.2f s)\n", (double)now_us / 1e6); exit(1); } } while (0)
 
@@ -80,19 +86,35 @@ static enum fetch_state fs;
 static uint64_t next_at;
 static bool will_fail, will_damage;
 static int fetches;
-static char stored[96];          /* /state/clock; "": there is none */
+static char stores[2][256];      /* /state/clock on the pad and on the server; "": there is none */
+static char *stored = stores[1];
+static bool pad_here, pad_busy;  /* a pad with a card; it doesn't answer */
+static uint32_t epoch;           /* 0: the clock doesn't know the time */
+uint32_t clock_seconds(void) { return epoch ? epoch + (uint32_t)(now_us / 1000000) : 0; }
+bool files_pad(void) { return pad_here; }
+static int state_place(const char *url)
+{
+	if (!strcmp(url, "http://pad/state/clock")) return 0;
+	CHECK(!strcmp(url, "http://mac:8766/state/clock"), "%s", url);
+	return 1;
+}
+/* What it says behind its number */
+static const char *said(const char *t) { return strncmp(t, "notes ", 6) ? t : strchr(t, '\n') + 1; }
+static char *put_to;
 static uint32_t turns;
 static bool putting, missing;     /* missing: there are no notes yet */
 uint32_t fetch_turn(void) { return turns; }
 void fetch_put(const char *url, const uint8_t *data, uint32_t n)
 {
-	CHECK(!strcmp(url, "http://files/state/clock") && n < sizeof stored, "%s", url);
+	const int place_ = state_place(url);
+	put_to = stores[place_];
+	CHECK(n < sizeof stores[0], "%u bytes", n);
 	turns++;
 	putting = true;
 	src = data;
 	src_size = n;
 	fs = FETCH_BUSY;
-	will_fail = (int)rnd(100) < trouble;
+	will_fail = (int)rnd(100) < trouble || (!place_ && pad_busy);
 	next_at = now_us + 20000 + rnd(200000);
 }
 void fetch_start(const char *url, uint8_t *to, uint32_t max)
@@ -100,15 +122,17 @@ void fetch_start(const char *url, uint8_t *to, uint32_t max)
 	turns++;
 	putting = missing = false;
 	if (strstr(url, "/state/")) {
-		src = (const uint8_t *)stored;
-		src_size = (uint32_t)strlen(stored);
+		const int from = state_place(url);
+		src = (const uint8_t *)stores[from];
+		src_size = (uint32_t)strlen(stores[from]);
 		CHECK(src_size <= max, "no room for the notes");
 		dst = to;
 		src_got = 0;
 		fs = FETCH_BUSY;
 		will_damage = false;
-		missing = !src_size && !((int)rnd(100) < trouble);
-		will_fail = !src_size || (int)rnd(100) < trouble;
+		const bool bad = (int)rnd(100) < trouble || (!from && pad_busy);
+		missing = !src_size && !bad;
+		will_fail = !src_size || bad;
 		next_at = now_us + 20000 + rnd(200000);
 		return;
 	}
@@ -148,7 +172,7 @@ static void net_time(void)
 {
 	if (putting) {
 		if (fs != FETCH_BUSY || now_us < next_at) return;
-		if (!will_fail) snprintf(stored, sizeof stored, "%.*s", (int)src_size, (const char *)src);
+		if (!will_fail) snprintf(put_to, sizeof stores[0], "%.*s", (int)src_size, (const char *)src);
 		fs = will_fail ? FETCH_FAILED : FETCH_DONE;
 		return;
 	}
@@ -157,7 +181,7 @@ static void net_time(void)
 		memcpy(dst + src_got, src + src_got, n);
 		src_got += n;
 		next_at += 1000 + rnd(6000);
-		if (will_fail && src_got > src_size / 2) fs = FETCH_FAILED;
+		if (will_fail && (missing || src_got > src_size / 2)) fs = FETCH_FAILED;
 		else if (src_got == src_size) {
 			if (will_damage) dst[src_size / 2] ^= 1;
 			fs = FETCH_DONE;
@@ -333,16 +357,21 @@ void app_set_scene(enum scene s, bool attract)
 }
 static bool chimes = true;
 bool sound_chimes(void) { return chimes; }
+static bool crazy_on;
+bool crazy_sounds_on(void) { return crazy_on; }
+void crazy_sounds(bool on) { crazy_on = on; }
 void sound_set_chimes(bool c) { chimes = c; }
 static void clock_starts(void)
 {
-	settings.h12 = false;
+	settings.h12 = crazy_on = false;
 	chimes = true;
 	if (on == SCENE_COMICS) comics_mode.leave();
 	fetch_stop();
 	note_start = WAITS;
 	running = sending = changed = heard = own_scene = own_station = false;
 	own_options = 0;
+	owed = asked_places = got_places = 0;
+	number = 0;
 	classics = false;
 	in_order = false;
 	noted = SCENE_DIGITAL;
@@ -372,7 +401,7 @@ static void notes_test(void)
 	notes_run(1);
 	app_set_scene(SCENE_COMICS, true);
 	notes_run(10);
-	CHECK(!strcmp(stored, "scene COMICS\nstation 4 80s80s Depeche Mode\nhours 24\n"), "stored: %s", stored);
+	CHECK(!strcmp(said(stored), "scene COMICS\nstation 4 80s80s Depeche Mode\nhours 24\n"), "stored: %s", stored);
 	radio_name[0] = 0;
 	clock_starts();
 	notes_run(3);
@@ -380,7 +409,7 @@ static void notes_test(void)
 	clock_starts();
 	app_set_scene(SCENE_ANALOG, true);      /* somebody is quicker than the network */
 	notes_run(10);
-	CHECK(on == SCENE_ANALOG && !strncmp(stored, "scene ANALOG", 12), "%d, %s", on, stored);
+	CHECK(on == SCENE_ANALOG && !strncmp(said(stored), "scene ANALOG", 12), "%d, %s", on, stored);
 	/* SNES TUNES' order: stored, back after a start, and not lost if something else is chosen before the notes are here */
 	strcpy(stored, "scene ANALOG\nstation 4 80s80s Depeche Mode\n");
 	clock_starts();
@@ -398,28 +427,28 @@ static void notes_test(void)
 	classics = false;
 	notes_option(NOTE_TUNES);
 	notes_run(10);
-	CHECK(!strcmp(stored, "scene ANALOG\nstation 4 80s80s Depeche Mode\nhours 24\nsnes in order\n"), "stored: %s", stored);
+	CHECK(!strcmp(said(stored), "scene ANALOG\nstation 4 80s80s Depeche Mode\nhours 24\nsnes in order\n"), "stored: %s", stored);
 	clock_starts();
 	app_set_scene(SCENE_COMICS, true);
 	notes_run(12);
-	CHECK(in_order && on == SCENE_COMICS && settings.station == 4 && !strcmp(stored, "scene COMICS\nstation 4 80s80s Depeche Mode\nhours 24\nsnes in order\n"), "%d, stored: %s", in_order, stored);
+	CHECK(in_order && on == SCENE_COMICS && settings.station == 4 && !strcmp(said(stored), "scene COMICS\nstation 4 80s80s Depeche Mode\nhours 24\nsnes in order\n"), "%d, stored: %s", in_order, stored);
 	/* the clock's menu: 12 hours and no chimes, back after a start; what is chosen before the notes are here stays */
-	settings.h12 = true; chimes = false;
-	notes_option(NOTE_HOURS); notes_option(NOTE_CHIMES);
+	settings.h12 = crazy_on = true; chimes = false;
+	notes_option(NOTE_CRAZY); notes_option(NOTE_HOURS); notes_option(NOTE_CHIMES);
 	notes_run(10);
-	CHECK(strstr(stored, "\nhours 12\nno chimes\nsnes in order\n"), "stored: %s", stored);
+	CHECK(strstr(stored, "\nhours 12\nno chimes\ncrazy sounds\nsnes in order\n"), "stored: %s", stored);
 	clock_starts();
 	notes_run(12);
-	CHECK(settings.h12 && !chimes, "12 hours %d, chimes %d", settings.h12, chimes);
+	CHECK(settings.h12 && !chimes && crazy_on, "12 hours %d, chimes %d", settings.h12, chimes);
 	clock_starts();
-	settings.h12 = false; chimes = true;
-	notes_option(NOTE_HOURS); notes_option(NOTE_CHIMES);
+	settings.h12 = crazy_on = false; chimes = true;
+	notes_option(NOTE_CRAZY); notes_option(NOTE_HOURS); notes_option(NOTE_CHIMES);
 	notes_run(12);
 	CHECK(!settings.h12 && chimes && strstr(stored, "hours 24\nsnes"), "stored: %s", stored);
 	clock_starts();
 	notes_option(NOTE_SNES);                         /* chosen: RANDOM */
 	notes_run(12);
-	CHECK(!in_order && on == SCENE_COMICS && !strcmp(stored, "scene COMICS\nstation 4 80s80s Depeche Mode\nhours 24\n"), "stored: %s", stored);
+	CHECK(!in_order && on == SCENE_COMICS && !strcmp(said(stored), "scene COMICS\nstation 4 80s80s Depeche Mode\nhours 24\n"), "stored: %s", stored);
 	app_set_scene(SCENE_ANALOG, true);
 	notes_run(10);
 	/* a server that doesn't answer at first: nothing is written over what it knows */
@@ -451,8 +480,49 @@ static void notes_test(void)
 		notes_run(12);
 		char want[40];
 		snprintf(want, sizeof want, "scene %s\n", scene_names[on]);
-		CHECK(!strncmp(stored, want, strlen(want)), "round %d: %s instead of %s", i, stored, want);
+		CHECK(!strncmp(said(stored), want, strlen(want)), "round %d: %s instead of %s", i, stored, want);
 	}
+	/* the pad's card, too: both get every change; one that was away then has older notes, and the newer count after a start */
+	for (int known = 0; known < 2; known++) {
+		epoch = known ? 1798444800u : 0;
+		pad_here = true;
+		stores[0][0] = 0;
+		strcpy(stored, "scene COMICS\nstation 4 80s80s\n");        /* an older clock's, without a number */
+		clock_starts();
+		notes_run(12);
+		CHECK(on == SCENE_COMICS && settings.station == 4, "the server's not taken: %d, %d, start %d heard %d got %u none %u asked %u text %s", on, settings.station, (int)note_start, heard, got_places, none_places, asked_places, stored);
+		app_set_scene(SCENE_ANALOG, true);
+		notes_run(10);
+		CHECK(!strcmp(stores[0], stores[1]) && strstr(stored, "scene ANALOG"), "not both: %s, %s", stores[0], stores[1]);
+		pad_busy = true;
+		app_set_scene(SCENE_COMICS, true);
+		notes_run(40);
+		CHECK(strstr(stores[0], "ANALOG") && strstr(stores[1], "COMICS"), "%s, %s", stores[0], stores[1]);
+		pad_busy = false;
+		clock_starts();
+		notes_run(12);
+		CHECK(on == SCENE_COMICS, "the pad's older notes count");
+		app_set_scene(SCENE_DIGITAL, true);
+		notes_run(10);
+		CHECK(!strcmp(stores[0], stores[1]), "not both again: %s, %s", stores[0], stores[1]);
+		/* the server away: the pad's are the newer */
+		pad_here = false;                    /* it comes later */
+		app_set_scene(SCENE_ANALOG, true);
+		notes_run(10);
+		CHECK(strstr(stores[0], "DIGITAL") && strstr(stores[1], "ANALOG"), "%s, %s", stores[0], stores[1]);
+		pad_here = true;
+		notes_run(10);
+		CHECK(!strcmp(stores[0], stores[1]), "the pad came and got nothing: %s, %s", stores[0], stores[1]);
+		/* nobody knows, but one of them doesn't answer: nothing is stored over it */
+		stores[0][0] = 0;
+		strcpy(stored, "notes 5\nscene ANALOG\nsnes in order\n");
+		pad_busy = true;
+		clock_starts();
+		notes_run(12);
+		CHECK(on == SCENE_ANALOG && in_order, "the server's alone");
+		pad_busy = pad_here = false;
+	}
+	epoch = 1798444800u;
 	trouble = 100;                          /* a dead server: no end of trying */
 	app_set_scene(on == SCENE_ANALOG ? SCENE_DIGITAL : SCENE_ANALOG, true);
 	notes_run(60);

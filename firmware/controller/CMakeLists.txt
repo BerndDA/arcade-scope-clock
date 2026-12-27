@@ -58,6 +58,7 @@ add_executable(scope_clock
     src/system/crc32.c src/system/fetch.c src/system/files.c ${COMMON}/pad/padlink.c src/system/remote.c src/system/roms.c src/scenes/c64load.c src/system/notes.c src/system/times.c src/system/install.c
     src/scenes/gameboy_scene.c ${COMMON}/gameboy/gameboy.c ${COMMON}/gameboy/gb2sid.c ${COMMON}/gameboy/gbraster.c ${COMMON}/marioland/marioland.c
     ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c ${COMMON}/sound/sid_driver.c ${COMMON}/sound/digi.c ${COMMON}/sound/digi_levels.c
+    ${COMMON}/crazy/crazy.c ${COMMON}/crazy/figures.c ${COMMON}/../../simulator/tools/mario-kart/smkdrivers.c ${COMMON}/../../simulator/tools/mario-world/smwhero.c   # the crazy clock and its visitors
     ${SCOPE_SRC})
 # The gamepad's files (src/system/files.c): the key the two share, made at the first build
 execute_process(COMMAND python3 ${COMMON}/pad/key.py COMMAND_ERROR_IS_FATAL ANY)
@@ -75,7 +76,7 @@ message(STATUS "@digi's clip: ${CLIP}")
 pico_generate_pio_header(scope_clock ${CMAKE_CURRENT_LIST_DIR}/src/output/beam.pio)
 # src/: the output to the circle generator, the sound, the scenes, the system (main loop, settings,
 # Wi-Fi, the pad); each folder searched for headers, so an #include needs no folder
-target_include_directories(scope_clock PRIVATE src/output src/sound src/scenes src/system ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/bubble ${COMMON}/frogger ${COMMON}/boulder ${COMMON}/thrust ${COMMON}/vectrex ${COMMON}/gameboy ${COMMON}/marioland ${COMMON}/snes ${COMMON}/mod ${COMMON}/sound ${COMMON}/vice ${COMMON}/boot ${COMMON}/pad ${CMAKE_CURRENT_LIST_DIR}/../../build/pad third_party/minimp3)
+target_include_directories(scope_clock PRIVATE src/output src/sound src/scenes src/system ${COMMON}/scope ${COMMON}/c64 ${COMMON}/giana ${COMMON}/bubble ${COMMON}/crazy ${COMMON}/../../simulator/tools/mario-kart ${COMMON}/../../simulator/tools/mario-world ${COMMON}/frogger ${COMMON}/boulder ${COMMON}/thrust ${COMMON}/vectrex ${COMMON}/gameboy ${COMMON}/marioland ${COMMON}/snes ${COMMON}/mod ${COMMON}/sound ${COMMON}/vice ${COMMON}/boot ${COMMON}/pad ${CMAKE_CURRENT_LIST_DIR}/../../build/pad third_party/minimp3)
 # minimp3 is compiled inside radio.c; its own code isn't written for -Wextra
 set_source_files_properties(src/sound/radio.c PROPERTIES COMPILE_OPTIONS "-O2")
 # The shared picture code is float only (the RP2350's FPU has no double)

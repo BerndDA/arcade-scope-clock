@@ -39,7 +39,7 @@
 #   make xm-same XM=folder   how small tools/xm.py makes FastTracker's songs, and whether they still sound the same
 #   make mod-still MOD=file AT=20   MOD TUNES' picture (.mod or .xm) of a song, build-host/mod-still.png
 #   make preview  the menu, @cal and @strokes as the beam draws them
-CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc/output -Isrc/sound -Isrc/scenes -Isrc/system -I../common/scope
+CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc/output -Isrc/sound -Isrc/scenes -Isrc/system -I../common/crazy -I../common/scope
 
 check: build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/snes_wire_test build-host/song.spc build-host/roms_test build-host/times_test build-host/mod_test build-host/menu_test build-host/install_test build-host/brightness_test build-host/stations_test
 	build-host/menu_test

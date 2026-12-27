@@ -214,6 +214,14 @@ void clock_now(struct scope_time *t)
 	                         tm.tm_sec, (float)(us % 1000000) / 1e6f, time_known && sec >= Y2000};
 }
 
+uint32_t clock_seconds(void)
+{
+	uint32_t irq = save_and_disable_interrupts();
+	int64_t us = (int64_t)time_us_64() + offset_us;
+	restore_interrupts(irq);
+	return time_known && us / 1000000 >= Y2000 ? (uint32_t)(us / 1000000) : 0;
+}
+
 void clock_set_local(int year, int mon, int day, int hour, int min, int sec)
 {
 	struct tm tm = {0};

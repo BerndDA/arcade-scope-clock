@@ -6,6 +6,7 @@ const sceneTime = d => [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getDay
   d.getSeconds(), d.getMilliseconds() / 1000];
 function sceneDigital(dl, d) { dl.scene('digital', ...sceneTime(d), S.h12 ? 1 : 0); }
 function sceneAnalog(dl, d) { dl.scene('analog', ...sceneTime(d)); }
+function sceneCrazy(dl, d, dt, i) { dl.scene('crazy', ...sceneTime(d), dt, i.left ? 1 : 0, i.right ? 1 : 0, i.fire ? 1 : 0); }   // the clock that is never left alone (firmware/common/crazy)
 function sceneTest(dl) { dl.scene('test'); }
 function sceneTilt(dl) { dl.scene('tilt', simClock); }   // tilted ellipses (firmware/common/scope/tilt.c)
 function sceneSpiral(dl) { dl.scene('spiral', simClock, 10); }   // a spiral of quarter ellipses (spiral.c), 10 turns as @spiral starts

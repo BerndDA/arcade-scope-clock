@@ -32,7 +32,7 @@ void card_scene(enum scene s, bool attract)
 	const char *nav = "START: next scene   MENU or SELECT: the menu";
 
 	if (s == SCENE_TUNES || s == SCENE_RADIO || ((s == SCENE_SNES || s == SCENE_MOD) && mode_there(s))) return;   /* their picture a second in, when it plays */
-	if (s == SCENE_DIGITAL || s == SCENE_ANALOG || s == SCENE_TRAILER || s == SCENE_GAMEBOY || s == SCENE_THRUST) pad_picture_none();   /* the time would stand still; GAME BOY and THRUST have no strokes */
+	if (s == SCENE_DIGITAL || s == SCENE_ANALOG || s == SCENE_CRAZY || s == SCENE_TRAILER || s == SCENE_GAMEBOY || s == SCENE_THRUST) pad_picture_none();   /* the time would stand still; GAME BOY and THRUST have no strokes */
 	else pad_picture_later(0);   /* this frame's */
 	pad_card_begin();
 	switch (s) {
@@ -42,16 +42,18 @@ void card_scene(enum scene s, bool attract)
 		pad_card_line('X', "For setting up the scope or the tube: size, centre, focus and the circle's phase.");
 		break;
 	case SCENE_DIGITAL:
-	case SCENE_ANALOG: {
+	case SCENE_ANALOG:
+	case SCENE_CRAZY: {
 		struct scope_time t;
 		clock_now(&t);
 		pad_card_line('K', "CLOCK");
-		pad_card_line('T', s == SCENE_DIGITAL ? "Digital clock" : "Analog clock");
+		pad_card_line('T', s == SCENE_DIGITAL ? "Digital clock" : s == SCENE_ANALOG ? "Analog clock" : "Crazy clock");
 		if (t.set) pad_card_line('S', "%s, %d %s %d", wday[t.wday % 7], t.day, month[(t.month + 11) % 12], t.year);
 		else pad_card_line('S', "The time isn't known yet");
 		pad_card_line('L', "Wi-Fi\t%s%s%s", settings.ssid[0] ? settings.ssid : "none (@wifi)", settings.ssid[0] ? ", " : "",
 		              settings.ssid[0] ? timesync_state() : "");
 		pad_card_line('L', "Hours\t%s", settings.h12 ? "12" : "24");
+		if (s == SCENE_CRAZY) pad_card_line('H', "A: more trouble   LEFT / RIGHT: another visitor");
 		break;
 	}
 	case SCENE_CORE_GUARD:

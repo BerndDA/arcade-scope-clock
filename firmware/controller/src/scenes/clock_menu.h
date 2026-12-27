@@ -1,4 +1,4 @@
-/* The clock faces' own menu: the face, 12 hours, the chimes. What concerns the whole clock (drift, screen) stays in SETTINGS */
+/* The clock faces' own menu: the face, 12 hours, the chimes, the crazy face's sounds. What concerns the whole clock (drift, screen) stays in SETTINGS */
 #pragma once
 
 #include "menu.h"

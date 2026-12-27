@@ -17,8 +17,10 @@ all: ../js/c64-wasm.js ../js/scope-wasm.js ../js/giana-wasm.js ../js/bubble-wasm
 	node pack.cjs c64.wasm $@ C64_WASM "the firmware's shared C64 emulator and sound driver (firmware/common/c64, firmware/common/sound)"
 	rm -f c64.wasm
 
-../js/scope-wasm.js: scope-glue.c $(wildcard $(SCOPE)/*.c) $(SCOPE)/scope.h $(SCOPE)/game.h $(SOUND)/trailer_cues.h pack.cjs
-	$(EMCC) -I$(SCOPE) scope-glue.c $(SCOPE)/*.c -o scope.wasm \
+CRAZY = $(SCOPE)/../crazy
+CRAZY_SRC = $(CRAZY)/crazy.c $(CRAZY)/figures.c $(SCOPE)/../bubble/ember.c ../tools/mario-kart/smkdrivers.c ../tools/mario-world/smwhero.c
+../js/scope-wasm.js: scope-glue.c $(CRAZY_SRC) $(CRAZY)/crazy.h $(CRAZY)/figures.h $(wildcard $(SCOPE)/*.c) $(SCOPE)/scope.h $(SCOPE)/game.h $(SOUND)/trailer_cues.h pack.cjs
+	$(EMCC) -I$(SCOPE) -I$(CRAZY) -I$(SCOPE)/../bubble -I../tools/mario-kart -I../tools/mario-world scope-glue.c $(CRAZY_SRC) $(SCOPE)/*.c -o scope.wasm \
 		-sINITIAL_MEMORY=655360 -sSTACK_SIZE=65536   # 256 KB of it: a comics pack
 	node pack.cjs scope.wasm $@ SCOPE_WASM "the firmware's picture code (firmware/common/scope)"
 	rm -f scope.wasm

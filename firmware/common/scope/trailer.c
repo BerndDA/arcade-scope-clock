@@ -680,11 +680,11 @@ static void popcorn(struct scope_dl *dl)
 }
 
 /* ---- Giana: her 24 x 24 pixels, y down, the ground at 22.4; feet at gx, gy; m: 1 looks right, -1 left ---- */
-static float gx, gy, gm;
+static float gx, gy, gm, gs = GIANA_S;
 
 static void gline(struct scope_dl *dl, float x1, float y1, float x2, float y2)
 {
-	scope_line(dl, gx + (x1 - 12.0f) * gm * GIANA_S, gy + (22.4f - y1) * GIANA_S, gx + (x2 - 12.0f) * gm * GIANA_S, gy + (22.4f - y2) * GIANA_S);
+	scope_line(dl, gx + (x1 - 12.0f) * gm * gs, gy + (22.4f - y1) * gs, gx + (x2 - 12.0f) * gm * gs, gy + (22.4f - y2) * gs);
 }
 
 static void gpath(struct scope_dl *dl, const float (*p)[2], int n)
@@ -696,7 +696,7 @@ static void gpath(struct scope_dl *dl, const float (*p)[2], int n)
 
 static void gellipse(struct scope_dl *dl, float x, float y, float rx, float ry, uint8_t mask)
 {
-	scope_ellipse(dl, gx + (x - 12.0f) * gm * GIANA_S, gy + (22.4f - y) * GIANA_S, rx * GIANA_S, ry * GIANA_S, mask);
+	scope_ellipse(dl, gx + (x - 12.0f) * gm * gs, gy + (22.4f - y) * gs, rx * gs, ry * gs, mask);
 }
 
 #define GPATH(...) do { \
@@ -745,6 +745,16 @@ static void giana(struct scope_dl *dl, float run, float kick, float arm, float p
 		gline(dl, hip, hem, heel, y);
 		gline(dl, heel, y, heel + 3.8f, toe);
 	}
+}
+
+void scope_giana(struct scope_dl *dl, float x, float y, float size, bool right, float run, float kick, float arm, float punk)
+{
+	gx = x;
+	gy = y;
+	gm = right ? 1.0f : -1.0f;
+	gs = size;
+	giana(dl, run, kick, arm, punk);
+	gs = GIANA_S;
 }
 
 static void act_giana(struct scope_dl *dl)

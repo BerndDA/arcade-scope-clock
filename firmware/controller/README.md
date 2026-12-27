@@ -29,7 +29,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 
 | Key | |
 | --- | --- |
-| `t` `d` `a` | test pattern, digital clock (the start), analog clock |
+| `t` `d` `a` | test pattern, digital clock (the start), analog clock (the crazy one: `@scene crazy`) |
 | `m` | the menu; in it the arrow keys (or `w` `s` `a` `d`) choose and change, enter or space picks, `q`, `m` or backspace close it |
 | `r` | burn-in drift off and on (stored) |
 | `g` | next game: CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS, TRAILER, BUBBLE BOBBLE, VECTREX, GAME BOY, FROGGER, BOULDER DASH, THRUST, SNES TUNES, MOD TUNES |
@@ -62,7 +62,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | `@tilt` | tilted ellipses, an atom ([below](#tilted-ellipses)): left/right WAIT off/on for the cosine filter, up/down turning or standing; again: the test pattern |
 | `@strokes` | lines lit only near their middle, against OFF and THIN ([below](#strokes-lit-only-where-the-beam-is-fastest)): left/right the window, up/down WINDOW's brightness; again: the test pattern |
 | `?` | help |
-| Pad **Start** | next clock face or game (digital, analog, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS if it is loaded, TRAILER, BUBBLE BOBBLE, VECTREX, FROGGER, BOULDER DASH, THRUST, SNES TUNES if they are loaded, MOD TUNES with a server) |
+| Pad **Start** | next clock face or game (digital, analog, crazy, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS if it is loaded, TRAILER, BUBBLE BOBBLE, VECTREX, FROGGER, BOULDER DASH, THRUST, SNES TUNES if they are loaded, MOD TUNES with a server) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
 | Pad **Menu** or **Select** | the menu, see below |
 
@@ -83,7 +83,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | [install.c](src/system/install.c), [install.h](src/system/install.h) | A SNES game from the server into the flash while the picture goes on ([below](#another-snes-game-into-the-flash), [test/install_test.c](test/install_test.c)) |
 | [fetch.c](src/system/fetch.c), [fetch.h](src/system/fetch.h) | A file from a server in the home network into RAM, over HTTP; `@fetch` ([below](#files-from-a-server)) |
 | [remote.c](src/system/remote.c), [remote.h](src/system/remote.h) | One kind of files from the server: its list, the chosen file and the next one ahead, trying again; for SID TUNES, SNES TUNES, MOD TUNES and COMICS ([test/remote_test.c](test/remote_test.c)) |
-| [notes.c](src/system/notes.c), [notes.h](src/system/notes.h) | The scene and the station, kept on the server |
+| [notes.c](src/system/notes.c), [notes.h](src/system/notes.h) | The scene, the station and the own menus' values, kept on the gamepad and the server |
 | [times.c](src/system/times.c), [times.h](src/system/times.h) | Mario Kart's best times, F-Zero's records and Mario World's saves between the server and the games; its test: [test/times_test.c](test/times_test.c) |
 | [brightness.c](src/output/brightness.c), [brightness.h](src/output/brightness.h) | The tube's brightness: the DAC on the tube board, over I2C1 (GP14, GP15) |
 | [settings.c](src/system/settings.c), [settings.h](src/system/settings.h) | The settings in the flash: the Wi-Fi network, the time zone, the server and the rest that rarely changes |
@@ -204,6 +204,7 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | Line | |
 | --- | --- |
 | DIGITAL CLOCK, ANALOG CLOCK | show it |
+| CRAZY CLOCK | an analog clock that visitors from the games mess with ([../common/crazy](../common/crazy/README.md)). Fire: the next visitor at once; left, right: the one before or after. Behind the menu it waits |
 | CORE GUARD, BEAM RUNNER, RING DIVER | play it, at once (Start on the pad shows it in attract mode) |
 | KIWI DES SCHICKSALS | a kiwi; fire (A, B or up) asks it: the seeds spin, then a random answer of kiwidesschicksals.de (compiled in) stands for 30 s |
 | C64 | left/right choose the game, GIANA SISTERS, BUBBLE BOBBLE, FROGGER, BOULDER DASH or THRUST, A starts it |
@@ -238,7 +239,7 @@ What concerns only one scene isn't in SETTINGS but in a menu of the scene's own.
 
 | Scene | Its menu |
 | --- | --- |
-| DIGITAL CLOCK, ANALOG CLOCK | FACE: DIGITAL or ANALOG; 12 HOURS: the digital face; CHIMES: OFF silences the quarter hours' chimes and the hour's strokes, in the games, too |
+| DIGITAL CLOCK, ANALOG CLOCK, CRAZY CLOCK | FACE: DIGITAL, ANALOG or CRAZY; 12 HOURS: the digital face; CHIMES: OFF silences the quarter hours' chimes and the hour's strokes, in the games, too; SOUNDS: the crazy face's effects, OFF at first |
 | SNES TUNES | ORDER: RANDOM or IN ORDER |
 | SID TUNES | TUNES: ALL (all of HVSC's lists, if they are there) or CLASSICS (only `server/tunes/`) |
 | The calibration (`@cal`) | What to look for with each value, and RESET, as `@cal reset`: it asks once more first |
@@ -246,7 +247,7 @@ What concerns only one scene isn't in SETTINGS but in a menu of the scene's own.
 
 ![SNES TUNES' menu](docs/menu-own.png) ![The clock's own menu](docs/menu-clock.png)
 
-The scenes' values are kept on the [server](#files-from-a-server) with the scene and the station, not in the flash. For another scene: a `struct menu_app` ([menu.h](src/scenes/menu.h)) with its lines and its help, in its `struct mode` (the setup pictures' are in [help.c](src/scenes/help.c), chosen in `own_menu()` in main.c), and its values in [notes.c](src/system/notes.c).
+The scenes' values are kept on the [gamepad and the server](#files-from-a-server) with the scene and the station, not in the flash. For another scene: a `struct menu_app` ([menu.h](src/scenes/menu.h)) with its lines and its help, in its `struct mode` (the setup pictures' are in [help.c](src/scenes/help.c), chosen in `own_menu()` in main.c), and its values in [notes.c](src/system/notes.c).
 
 ## Burn-in drift
 
@@ -285,7 +286,7 @@ What is new in them the server finds at its next start, and the clock when its m
 
 - **What goes out** is only `server/www`, which `make serve` writes anew from the folders above. The clock's notes, Mario Kart's best times, F-Zero's records and Mario World's saves are in its `state/`: the one thing there that can't be made again. In it for each kind an index, `tunes.txt`: `SCOPE1 <files>`, then a line for each file with its bytes, crc32 and name (`SCOPE1 <files> <lists>` in `tunes.txt`: there are further lists, HVSC's; `make serve` leaves those as they are). The file is at `tunes/<crc32>`, so a changed file has another address. A comic is a pack of its own; a SNES song's name is `GAME/TITLE`, a game's songs one after the other.
 - **The games** have one list, `games.txt` (`c64/GIANA`, `vectrex/MINE STORM`, which is the BIOS, `gameboy/TETRIS`): the clock keeps it, up to 64 names, so the menu can show the cartridges ([roms.c](src/system/roms.c)). The chosen one's file goes behind the mode's own part of the [shared RAM](#the-modes-shared-ram) and stays there while it plays, so a new game starts at once. The programs for the [boot loader](../boot/README.md) are in this list, too (`firmware/DOOM` and its SHA-256); the clock only looks whether they are there.
-- **The scene, the radio's station and the values of the [scenes' own menus](#a-scenes-own-menu)** are kept there, too, not in the flash ([notes.c](src/system/notes.c)): 3 s after a change the clock sends them (`PUT /state/clock`), and after a start it asks for them once the Wi-Fi is there, about 10 s in. What was chosen before they came stays, the rest is taken from them; and as long as it couldn't read them it stores nothing, so nothing is lost there. Until then, without a server, or if they are lost: the digital clock. The server takes up to 32 such notes of 4 KB; a server without PUT does as well.
+- **The scene, the radio's station and the values of the [scenes' own menus](#a-scenes-own-menu)** are kept there, too, not in the flash ([notes.c](src/system/notes.c)), both on the gamepad's card and on the server: 3 s after a change the clock sends them to both (`PUT /state/clock`), and one that isn't there or is busy gets them when it can be reached. Their first line is a number, the time of the change; after a start the clock asks both and takes the notes with the higher one, so an old copy on the pad can't bring back what was changed while the pad was away. What was chosen before they came stays, the rest is taken from them; and as long as it couldn't read them it stores nothing, so nothing is lost there. Until then, without a server, or if they are lost: the digital clock. The server takes up to 32 such notes of 4 KB; a server without PUT does as well.
 - **Mario Kart's best times, F-Zero's records and Mario World's saves** are there, too (`state/kart`, `state/fzero`, `state/mworld`, each cartridge's 2 KB as they are; [times.c](src/system/times.c)). The clock fetches them after its start and hands them to [Kart](../kart/README.md), [F-Zero](../fzero/README.md) and [Mario World](../marioworld/README.md); what comes back it sends on, again every 5 s and later 30 s until the server has it. Chosen right after a start, a game waits for its own (LOADING, at most 15 s). Is the server off since the clock's start, the game begins without them, and what was driven then is stored only if the server has none.
 - **On the clock:** `@fetch http://192.168.178.141:8766/tunes.txt` on the console fetches any file into the modes' shared RAM and prints the time and the crc32, to test. The scene waits meanwhile and starts again after. The server has to say the length; after 5 s without an answer it gives up.
 - **Measured** (2026-12-24, a tune of 56 KB from the Mac, 20 times): 0.1 to 0.9 s, half of them under 0.25 s, all without an error. In SID TUNES the next tune started 3 to 31 ms after the press, 24 times. The games from RAM, a frame on average: GIANA SISTERS 11 ms, BUBBLE BOBBLE 4, FROGGER 7, BOULDER DASH 7, THRUST 13, VECTREX 17, of 20, and Super Mario Land as strokes 1.7 and 4.7 for the drawing, of 16.7; no SID write dropped. 45 changes between all scenes at random, many in the middle of a fetch, without a restart.

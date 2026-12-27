@@ -24,6 +24,8 @@ const char *timesync_state(void);
 void clock_set_tz(const char *tz);
 /* Local time now; t->set false while the time is unknown */
 void clock_now(struct scope_time *t);
+/* Seconds since 1970, UTC; 0 while the time is unknown */
+uint32_t clock_seconds(void);
 /* Set by hand from local time */
 void clock_set_local(int year, int mon, int day, int hour, int min, int sec);
 void clock_print(void);

@@ -32,9 +32,13 @@ bool app_game_waits(unsigned game) { return waits == game; }
 #include "notes.h"
 #include "sound.h"
 #include "cards.h"
+#include "crazy.h"
 static enum scene face = SCENE_DIGITAL;
 static bool chimes = true;
 static int noted_options;
+static bool crazy_on;
+bool crazy_sounds_on(void) { return crazy_on; }
+void crazy_sounds(bool on) { crazy_on = on; }
 enum scene app_scene(void) { return face; }
 void app_set_scene(enum scene s, bool attract) { (void)attract; face = s; }
 void card_scene(enum scene s, bool attract) { (void)s; (void)attract; }
@@ -55,7 +59,7 @@ static void fits(const struct menu_app *a)
 	menu_reset(a);
 	scope_dl_begin(&dl, 0, 0);
 	menu_draw(&dl);
-	if (lines + a->n > 7 || dl.n >= SCOPE_DL_MAX || scope_dl_orbits(&dl) > 625) { printf("%s: %d lines, %d shapes, %d orbits\n", a->title, lines, dl.n, scope_dl_orbits(&dl)); bad++; }
+	if (lines + a->n > 8 || dl.n >= SCOPE_DL_MAX || scope_dl_orbits(&dl) > 625) { printf("%s: %d lines, %d shapes, %d orbits\n", a->title, lines, dl.n, scope_dl_orbits(&dl)); bad++; }
 	if (!a->n && (menu_key(MENU_DOWN) != MENU_NONE || menu_key(MENU_RIGHT) != MENU_NONE || menu_key(MENU_OK) != MENU_CLOSE)) { printf("%s: its keys\n", a->title); bad++; }
 }
 static int own_values[2];
@@ -145,12 +149,16 @@ int main(void)
 	menu_reset(&clock_menu);
 	menu_key(MENU_OK);
 	if (face != SCENE_ANALOG || noted_options) { printf("not the analog face\n"); bad++; }
-	menu_key(MENU_LEFT);
+	menu_key(MENU_RIGHT);
+	if (face != SCENE_CRAZY) { printf("not the crazy face\n"); bad++; }
+	menu_key(MENU_RIGHT); menu_key(MENU_LEFT); menu_key(MENU_LEFT); menu_key(MENU_LEFT);
 	menu_key(MENU_DOWN); menu_key(MENU_RIGHT);
 	if (face != SCENE_DIGITAL || !settings.h12 || noted_options != NOTE_HOURS) { printf("not 12 hours\n"); bad++; }
 	menu_key(MENU_DOWN); menu_key(MENU_RIGHT);
 	if (chimes || noted_options != (NOTE_HOURS | NOTE_CHIMES) || (menu_lines(&title, l, &sel), strcmp(l[2].value, "OFF"))) { printf("the chimes aren't off\n"); bad++; }
 	menu_key(MENU_LEFT);
+	menu_key(MENU_DOWN); menu_key(MENU_OK);
+	if (!crazy_on || noted_options != (NOTE_HOURS | NOTE_CHIMES | NOTE_CRAZY)) { printf("no crazy sounds\n"); bad++; }
 	if (!chimes) { printf("the chimes aren't on again\n"); bad++; }
 	if (!bad) printf("menu_test: ok\n");
 	return bad != 0;
