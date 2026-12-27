@@ -8,8 +8,9 @@ datasheet and Oscilloscope Clock II's DG7-32 voltages; the circuits are worked o
 
 THIS BOARD CARRIES UP TO ABOUT 750 V. Treat every net below as lethal until measured.
 
-Power: own USB-C socket, CH224D asks a PD charger for 15 V (Rset 56k, DRV and CFG1-3 tied,
-datasheet 6.3). 5.1k on CC1/CC2 as in WCH's reference. Polyfuse 1.1 A / 33 V, TVS SMF15A (the SMF16A had no stock at JLC, 2026-12-18; 15 V standoff, 16.7 V breakdown min, clamps at 24.4 V).
+Power: own USB-C socket, CH224D asks a PD charger for 15 V (Rset 56k at DRV + CFG1,
+datasheet 6.1; CFG2 and CFG3 stay open: tied to DRV as well, their pull-downs hold it at 0 V and
+the chip asks for 9 V, measured on two tube-board-74a v0.2, 2026-12-28). 5.1k on CC1/CC2 as in WCH's reference. Polyfuse 1.1 A / 33 V, TVS SMF15A (the SMF16A had no stock at JLC, 2026-12-18; 15 V standoff, 16.7 V breakdown min, clamps at 24.4 V).
 L78L12 makes +12 V for the deflection op-amps.
 J5 (2-pin, 2.54 mm) is the power switch, after the fuse (VPD -> VIN15): a jumper for use
 without the case; in the case, two wires to one pole of the front panel's 2-pole switch (the
@@ -134,7 +135,7 @@ C("C1", "22uF 25V", 34, 16, "VIN15", fp=FP_C1206)
 C("C2", "100nF", 38, 16, "VIN15")
 part("U1", "ScopeClock:CH224D", "CH224D", FP_QFN20, 34, 34, {
     "2": "VPD", "11": "CC1", "10": "CC2", "8": None, "9": None,
-    "1": "PD_CFG", "19": "PD_CFG", "13": "PD_CFG", "12": "PD_CFG",
+    "1": "PD_CFG", "19": "PD_CFG", "13": None, "12": None,      # CFG2, CFG3 stay open: tied to DRV, they pull it to 0 V = 9 V
     "7": "PD_VDD", "5": None, "6": "GND", "14": "GND", "15": "GND", "21": "GND",
     "3": None, "4": None, "16": None, "17": None, "18": None, "20": None,
 })

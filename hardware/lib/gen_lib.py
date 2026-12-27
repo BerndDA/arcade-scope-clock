@@ -26,7 +26,7 @@ SYMBOLS = [
         footprint="Package_DFN_QFN:QFN-20-1EP_3x3mm_P0.4mm_EP1.65x1.65mm",
         datasheet="https://www.wch-ic.com/downloads/CH224DS1_PDF.html",
         description="USB PD 3.0 sink controller (WCH CH224D, QFN-20 3x3): requests 5-20 V from a "
-                    "USB-C PD source. Single-resistor setting: DRV and CFG1-3 tied, Rset to GND "
+                    "USB-C PD source. Single-resistor setting: DRV and CFG1 tied, CFG2-3 open, Rset to GND "
                     "(6.8k 9 V, 24k 12 V, 56k 15 V, open 20 V). VBUS max 24 V",
         width=12,
         left=[("2", "VBUS", "power_in"), None, ("11", "CC1", "bidirectional"), ("10", "CC2", "bidirectional"),

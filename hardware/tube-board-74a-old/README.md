@@ -1,6 +1,6 @@
 # Tube board for the DG7-74A, first version (v0.1)
 
-**Replaced by [../tube-board-74a/](../tube-board-74a/): don't order this one.** Its HT boost (MC34063) has too little margin, and with the slow RS1M pump diodes it may not reach 251 V at all; the figures in "The HT boost in ngspice" below leave out the pumps' losses. The new board takes its other circuits and its track layout from here, so this folder stays. The board's silkscreen and Gerbers still say tube-board-74a v0.1.
+**Replaced by [../tube-board-74a/](../tube-board-74a/): don't order this one.** U1 gets only 9 V from the charger here (CFG2 and CFG3 tied to DRV, [fixed there](../tube-board-74a/README.md)). Its HT boost (MC34063) has too little margin, and with the slow RS1M pump diodes it may not reach 251 V at all; the figures in "The HT boost in ngspice" below leave out the pumps' losses. The new board takes its other circuits and its track layout from here, so this folder stays. The board's silkscreen and Gerbers still say tube-board-74a v0.1.
 
 **This board carries up to about 760 V, and about 1500 V between its positive and negative rails.** Measure only with the power off and the capacitors discharged.
 

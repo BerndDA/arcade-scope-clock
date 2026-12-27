@@ -187,7 +187,7 @@ def sheet1(plan, bare):
         row(19, "BRIGHTNESS 5, then close the menu", "2.3–2.5 V"),
         row(19, "Battery off for 10 seconds and on again", "still 2.3–2.5 V")])
     return f"""
-<h1>DG7-74A tube board v0.2: checklist 1, as delivered</h1>
+<h1>DG7-74A tube board: checklist 1, as delivered</h1>
 <p>Before the hand-fitted parts are in. Date: ____________________</p>
 <div class=warn><b>Only while L1 is not fitted.</b> Without it the board makes no high voltage and nothing gets above about 15 V.
 Unplug before every change. If something gets hot, smells or is far off its value: unplug and stop.</div>
@@ -198,7 +198,9 @@ Green: the bridge for test D. Purple: the wires for test E.</p>
 <section><h2>B. Resistance, no power</h2>{ohm}
 <p class=s>Wait until the reading settles: capacitors charge first.</p></section>
 <section><h2>C. USB-C plugged in, J5 open</h2>{usb}
-<p class=s>5 V: the charger or cable doesn't offer 15 V; try another one. 0 V: stop, and check U1 and J1.</p></section>
+<p class=s>5 V: the charger or cable doesn't offer 15 V; try another one. 0 V: stop, and check U1 and J1.<br>
+<b>9 V on a v0.2 board:</b> the track from R3 down to U1's pins 12 and 13 isn't cut yet (tube-board-74a-u1-cut.png). Unplug, cut it, and check that R3 is still
+connected to U1's pin 19: without R3 the board gets 20 V. 9 V on a v0.3 board: the charger has no 15 V, or shares its power with a second port.</p></section>
 <section><h2>D. J5 bridged</h2><p>Unplug. Solder a short wire into J5's two holes (green). Leave J2 open. Plug in.</p>{low}
 <p class=s>Nothing may get hot. The LED stays dark but 2 has 15 V: check D2.</p></section>
 <section><h2>E. Deflection inputs at ground</h2><p>Unplug. Join J2 pins 1, 2 and 3 with wire (purple): X and Y to ground. Plug in.</p>{defl}
@@ -265,7 +267,7 @@ def sheet2(plan):
         row("H10", "g3 (focus), at J3 pin 5, RV2 at one end", "0–5 V"),
         row("H10", "g3, RV2 at the other end", "145–175 V")])
     return f"""
-<h1>DG7-74A tube board v0.2: checklist 2, all parts, no tube</h1>
+<h1>DG7-74A tube board: checklist 2, all parts, no tube</h1>
 <p>After checklist 1. Low voltage first (A–C), then L1 and the high voltage (D–H). Date: ____________________</p>
 <div class=warn><b>From test D on the board is lethal: −760 V to +760 V, on both sides of the board.</b>
 The tube, its cables and the a2 wire stay off for this whole sheet.</div>

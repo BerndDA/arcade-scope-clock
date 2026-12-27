@@ -1,10 +1,16 @@
-# Tube board for the DG7-74A (v0.2)
+# Tube board for the DG7-74A (v0.3)
 
 **This board carries up to about 760 V, and about 1500 V between its positive and negative rails.** Measure only with the power off and the capacitors discharged.
 
 [../tube-board-74a-old/](../tube-board-74a-old/) with another HT boost: a UCC28C53 peak-current controller in place of the MC34063. Everything else (deflection, grid driver, brightness, a2, cathode side, connectors, size, holes) is that board's (v0.1) and described in [its README](../tube-board-74a-old/README.md), with the simulations of the deflection and the grid driver.
 
-**Status:** routed, DRC clean and matching the schematic (silkscreen warnings and one 0.1 mm stub on the 15 V), fab files in [fab/](fab/). Ordered from JLCPCB with the SMD parts placed; the hand-fitted parts and all tests are still to come. The boost is simulated, not measured.
+**Status:** routed, DRC clean and matching the schematic (silkscreen warnings and one 0.1 mm stub on the 15 V), fab files in [fab/](fab/). Two v0.2 boards are here from JLCPCB with the SMD parts placed; the first tests are under way, the hand-fitted parts still to come. The boost is simulated, not measured.
+
+**v0.2 boards need one cut.** On them J5 pin 1 has 9 V instead of 15 V: U1's CFG2 and CFG3 (pins 13 and 12) were tied to DRV and CFG1, and their pull-downs hold that line at 0 V, which the CH224D reads as 9 V. Cut the short track that runs down from R3's left end, halfway:
+
+![Where to cut on v0.2](tube-board-74a-u1-cut.png)
+
+Don't cut the track to the left of R3 (green): without R3 the CH224D asks for 20 V, too much for this board. Then, with J5 open, J5 pin 1 has to read 14.2–15.8 V (measured: 15 V). v0.3 leaves the two pins open and is otherwise the same board.
 
 ![The board, top](tube-board-74a-top.png)
 

@@ -435,9 +435,9 @@ JLC_ROTATION = {"U6": 270, "U4": 270, "U5": 90, "U10": 90}
 JLC_OFFSET = {"Q2": (-1.8, 0), "U2": (-0.4, 0)}
 
 # the name, in the free area below the negative pumps, and next to it a unicorn (unicorn.py)
-SILK = [("tube-board-74a v0.2", 22.0, 69.0, 1.0, "B"),
+SILK = [("tube-board-74a v0.3", 22.0, 69.0, 1.0, "B"),
         ("ARCADE SCOPE CLOCK", 123.6, 34.0, 1.3, "F"), ("tube-board-74a", 123.6, 37.3, 2.0, "F"),
-        ("v0.2", 123.6, 40.6, 1.3, "F"), ("GND", 43.0, 2.7, 1.0, "F"), ("Claude", 142.6, 41.8, 1.0, "F")]
+        ("v0.3", 123.6, 40.6, 1.3, "F"), ("GND", 43.0, 2.7, 1.0, "F"), ("Claude", 142.6, 41.8, 1.0, "F")]
 UNICORN_AT = (136.2, 31.9)
 
 

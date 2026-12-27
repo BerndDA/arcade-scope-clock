@@ -120,7 +120,7 @@ C("C1", "22uF 25V", 34, 16, "VIN15", fp=FP_C1206)
 C("C2", "100nF", 38, 16, "VIN15")
 part("U1", "ScopeClock:CH224D", "CH224D", FP_QFN20, 34, 34, {
     "2": "VPD", "11": "CC1", "10": "CC2", "8": None, "9": None,
-    "1": "PD_CFG", "19": "PD_CFG", "13": "PD_CFG", "12": "PD_CFG",
+    "1": "PD_CFG", "19": "PD_CFG", "13": None, "12": None,      # CFG2, CFG3 stay open: tied to DRV, they pull it to 0 V = 9 V
     "7": "PD_VDD", "5": None, "6": "GND", "14": "GND", "15": "GND", "21": "GND",
     "3": None, "4": None, "16": None, "17": None, "18": None, "20": None,
 })

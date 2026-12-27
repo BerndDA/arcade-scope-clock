@@ -843,7 +843,7 @@
 				(at 0 0 0)
 				(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 			)
-			(property "Description" "USB PD 3.0 sink controller (WCH CH224D, QFN-20 3x3): requests 5-20 V from a USB-C PD source. Single-resistor setting: DRV and CFG1-3 tied, Rset to GND (6.8k 9 V, 24k 12 V, 56k 15 V, open 20 V). VBUS max 24 V"
+			(property "Description" "USB PD 3.0 sink controller (WCH CH224D, QFN-20 3x3): requests 5-20 V from a USB-C PD source. Single-resistor setting: DRV and CFG1 tied, CFG2-3 open, Rset to GND (6.8k 9 V, 24k 12 V, 56k 15 V, open 20 V). VBUS max 24 V"
 				(at 0 0 0)
 				(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 			)
@@ -4389,7 +4389,7 @@
 			(at 86.36 86.36 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Description" "USB PD 3.0 sink controller (WCH CH224D, QFN-20 3x3): requests 5-20 V from a USB-C PD source. Single-resistor setting: DRV and CFG1-3 tied, Rset to GND (6.8k 9 V, 24k 12 V, 56k 15 V, open 20 V). VBUS max 24 V"
+		(property "Description" "USB PD 3.0 sink controller (WCH CH224D, QFN-20 3x3): requests 5-20 V from a USB-C PD source. Single-resistor setting: DRV and CFG1 tied, CFG2-3 open, Rset to GND (6.8k 9 V, 24k 12 V, 56k 15 V, open 20 V). VBUS max 24 V"
 			(at 86.36 86.36 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
@@ -4449,16 +4449,8 @@
 		(effects (font (size 1.27 1.27)) (justify right bottom))
 		(uuid "d3e2eee8-66c1-53b7-b09b-c22feaa4562b")
 	)
-	(label "PD_CFG"
-		(at 68.58 91.44 180)
-		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "91e8c223-e76d-5090-9b4a-1b811c758820")
-	)
-	(label "PD_CFG"
-		(at 68.58 93.98 180)
-		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "729b0fbc-5b1a-53c5-9bcd-0cf1a1b7b2c8")
-	)
+	(no_connect (at 68.58 91.44) (uuid "356b6a47-addc-5ef1-8722-94763d63a24d"))
+	(no_connect (at 68.58 93.98) (uuid "e1f4ab67-67b7-5cb6-9d41-ff47298ae6da"))
 	(label "PD_VDD"
 		(at 104.14 68.58 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))

@@ -17,7 +17,7 @@
 			(at 0 0 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
-		(property "Description" "USB PD 3.0 sink controller (WCH CH224D, QFN-20 3x3): requests 5-20 V from a USB-C PD source. Single-resistor setting: DRV and CFG1-3 tied, Rset to GND (6.8k 9 V, 24k 12 V, 56k 15 V, open 20 V). VBUS max 24 V"
+		(property "Description" "USB PD 3.0 sink controller (WCH CH224D, QFN-20 3x3): requests 5-20 V from a USB-C PD source. Single-resistor setting: DRV and CFG1 tied, CFG2-3 open, Rset to GND (6.8k 9 V, 24k 12 V, 56k 15 V, open 20 V). VBUS max 24 V"
 			(at 0 0 0)
 			(effects (font (size 1.27 1.27)) (justify left) (hide yes))
 		)
