@@ -31,7 +31,7 @@ make play      # the game in a window, its view on the clock (CLOCK=<its address
 - **Plain walls** (stone, brick, wood, slime) have a few joints of their texture, drawn by hand, too, each kind its own. They are dim, so they take a third of the beam time: the two to four longest from 5 tiles on, all of them from 3 on. They come last, the nearest first, and get at most 200 orbits, or what the frame has left (`wolflines_stones`; `WOLFLINES_STONES=0`, for `still.js` `--stones=0`: walls without them).
 - **Doors** have a frame and a lock, sliding with them; one that needs a key has its letter, G (gold) or S (silver), as over the key itself and in the status.
 - **The weapons** are drawn by hand, too: parts (gun, hand, muzzle flash) that move for each of a weapon's five frames as in the game.
-- **Guards, things:** outlines and the borders of their lighter parts. Furniture (tables, barrels, pillars, cages, armour and the like) is drawn by hand, from afar traced. Their shadows on the floor, and the light below a lamp, are left out. The dead and flat things (puddles, bones) hide nothing.
+- **Guards, things:** outlines and the borders of their lighter parts. Furniture (tables, barrels, pillars, cages, armour and the like) is drawn by hand, from afar traced. Their shadows on the floor, and the light below a lamp, are left out. The dead and flat things (puddles, bones) hide nothing. The dead are drawn by hand, too, darker than the living, to about 5 tiles away; what is only seen from near (soles, belt, ribs) from 2.5 on.
 - **Status:** health behind a cross, ammunition behind a cartridge; a ring round it all when hit.
 
 - **Title, menus, messages, a level's end:** the engine draws them with a few functions (a text, a picture, a bar, a line); ours stand in their place, note what is on the screen and call its own. So every menu is there without being written again, texts in the clock's font, as large as they fit into the round. Pictures of words become words; the title, the hero at a level's end and the four faces are drawn by hand. A message stands alone, without the menu behind it. The small pictures beside the episodes are left out.
@@ -47,9 +47,9 @@ At the usual 3 times beam time per length, counted by the firmware's own picture
 
 | Demo | Frames | Orbits: median | 95 % | Most | Left at 50 Hz (625), least |
 | --- | --- | --- | --- | --- | --- |
-| 0 | 1055 | 248 | 340 | 472 | 153 |
-| 1 | 1284 | 217 | 295 | 414 | 211 |
-| 2 | 671 | 253 | 348 | 438 | 187 |
-| 3 | 633 | 233 | 293 | 405 | 220 |
+| 0 | 1055 | 253 | 348 | 472 | 153 |
+| 1 | 1284 | 221 | 311 | 414 | 211 |
+| 2 | 671 | 257 | 359 | 476 | 149 |
+| 3 | 633 | 234 | 295 | 405 | 220 |
 
 So every frame stays below the 625 orbits that 50 Hz allow (Doom: up to 872). The joints of the plain walls are 30 to 50 orbits of a typical one. Title 304, main menu 264, a level's end 340, the fullest screens the credits (549) and the episodes (497). On a scope's screen a typical frame has 230 to 266, the fullest 507, the credits 555. Not yet tried on the clock itself.

@@ -587,13 +587,17 @@ static void sprite(int shape, const uint8_t *t, float u0, float v0, float du, fl
         if (t[2 * x + 1] > foot) foot = t[2 * x + 1];
         high = foot - top;
     }
-    if (wolfart_thing(shape, 0) && (float)high * size >= 0.16f) {
-        for (int j = 0; j < 2; j++) {
+    const bool dead = shape == SPR_GRD_DEAD || shape == SPR_DOG_DEAD || shape == SPR_SS_DEAD || shape == SPR_BOSS_DEAD;
+    /* the dead are flat, so by their width: to about 5 tiles, to 2.5 with what one sees from near */
+    if (wolfart_thing(shape, 0) && (dead ? size >= 0.0029f : (float)high * size >= 0.16f)) {
+        for (int j = 0; j < (dead && size < 0.0058f ? 1 : 2); j++) {
             const int16_t *a = wolfart_thing(shape, j);
             float l[4];
 
+            if (dead) { doomlines_light = 10; part = j ? DOOMLINES_DIM : DOOMLINES_THINGS; }         /* darker than the living */
             for (int i = 0; wolfart_line(a, &i, l);) draw(u0 + l[0] * du, v0 - l[1] * dv, depth, u0 + l[2] * du, v0 - l[3] * dv, depth, part);
         }
+        doomlines_light = 16;
         if (hides) hide(t, u0, v0, du, dv, depth);
         return;
     }
