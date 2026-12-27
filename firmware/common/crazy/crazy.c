@@ -1,6 +1,8 @@
 /*
- * CRAZY CLOCK, see crazy.h. Everything is in the dial's own coordinates (its middle 0, 0) until it is drawn. The time
- * is never changed: each hand has an offset to it, which an act pulls at and a spring takes back.
+ * CRAZY CLOCK, see crazy.h: the clock's parts and who comes when. What the visitors do is in the acts, Lua scripts
+ * (acts/, script.c), which work on the parts through parts.h. Everything is in the dial's own coordinates (its middle
+ * 0, 0) until it is drawn. The time is never changed: each hand has an offset to it, which an act pulls at and a
+ * spring takes back.
  */
 #include "crazy.h"
 
@@ -8,54 +10,44 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "figures.h"
-#include "smkdrivers.h"
+#include "parts.h"
+#include "script.h"
 
-#define R 0.80f                 /* the dial, and room for visitors on it and beside it */
-#define CY (-0.10f)
+#define R CZ_R
+#define CY CZ_CY
 #define R_NUM 0.655f
 #define R_IN 0.72f              /* numerals bounce here */
-#define G 1.7f
-#define ORBS 6
+#define G CZ_G
+#define ORBS CZ_ORBS
 #define ORB_R 0.03f
 #define FX 14
 #define PI 3.14159265f
 
-enum { HOUR, MINUTE, SECOND, HANDS };
+enum { HOUR, MINUTE, SECOND, HANDS };   /* CZ_... */
 static const float length[HANDS] = {0.38f, 0.56f, 0.68f};
 
-/* What a visitor needs; zeroed for each act */
-struct bug { float a, r, hit; bool dead; };
-struct visit {
-	float x, y, vx, vy, f, turn;
-	int driver, done, hits;
-	bool left;                      /* it comes from the right, looks to the left */
-	struct bug bug[6];
-	struct { float x, y; int num; bool on; } bubble[3];
-};
 enum { HOME, LOOSE, HELD, BACK };
 enum { GONE, ON_HAND, FALLS };
-enum { BURST, RING };
+enum { BURST = CZ_BURST, RING = CZ_RING };
 static struct {
-	struct { float off, v, target; bool pulled; } hand[HANDS];
+	struct { float off, v, target, longer; bool pulled; } hand[HANDS];   /* longer: 0 as long as it is */
 	struct { float x, y, vx, vy, t; int state; } num[12];
 	struct { float x, y, vx, vy, s, t, rest, wait; int state, hand; float side; } orb[ORBS];
 	struct { float x, y, r, t, life; int kind; } fx[FX];
 	float sx, sy, svx, svy;         /* the dial's shaking */
-	float next_orb, wait, at;       /* the act's time so far */
-	int act, last, hour;
+	float next_orb, wait;
+	int act, last, hour, count;     /* count: the acts so far */
+	int more, wanted;               /* acts from elsewhere; the one that was asked for, -1: none */
+	float since;                    /* seconds since then */
+	struct scope_time now;
 	struct scope_input was;
-	struct visit v;
-} g = {.act = -1, .last = -1, .hour = -1, .wait = 3.0f};
-static bool sounds;
+} g = {.act = -1, .last = -1, .hour = -1, .wait = 3.0f, .wanted = -1};
 
 static float clampf(float x, float a, float b) { return x < a ? a : x > b ? b : x; }
 static float smooth(float x) { x = clampf(x, 0.0f, 1.0f); return x * x * (3.0f - 2.0f * x); }
 static float between(float a, float b) { return a + (b - a) * scope_randf(); }
 static float wrap(float a) { return a - SCOPE_TAU * floorf(a / SCOPE_TAU + 0.5f); }
-static void sfx(enum scope_sfx e) { if (sounds) scope_sfx(e); }
-void crazy_sounds(bool on) { sounds = on; }
-bool crazy_sounds_on(void) { return sounds; }
+static void sfx(enum scope_sfx e) { if (crazy_sounds_on()) scope_sfx(e); }
 int crazy_now(void) { return g.act; }
 float crazy_off(int hand) { return g.hand[hand].off; }
 int crazy_away(void)
@@ -277,455 +269,102 @@ static int knock(float x, float y, float reach, float vx, float vy)
 	return n;
 }
 
-/* ---- the acts. Each: what happens at time at (seconds), and what is seen of it. False: it is over */
-/* The ground of those who come over the top: the dial, to its sides a slope down to the picture's edge */
-#define EDGE 0.60f
-static float ground(float x)
+/* ---- for the acts, see parts.h */
+float cz_angle(int h) { return angle(h, &g.now); }
+float cz_true(int h) { return true_angle(h, &g.now); }
+float cz_length(int h) { return length[h] * (1.0f + g.hand[h].longer); }
+void cz_push(int h, float off) { pull(h, clampf(off, -50.0f, 50.0f)); }
+void cz_set(int h, float off) { cz_push(h, off); g.hand[h].off = g.hand[h].target; }
+void cz_release(int h, float v) { let_go(h, clampf(v, -40.0f, 40.0f)); }
+void cz_stretch(int h, float k) { g.hand[h].longer = clampf(k, 0.05f, 1.6f) - 1.0f; }
+const struct scope_time *cz_time(void) { return &g.now; }
+void cz_home(int i, float *x, float *y) { home(i, x, y); }
+int cz_num(int i, float *x, float *y) { num_place(i, x, y); return g.num[i].state == HOME ? CZ_HOME : g.num[i].state == HELD ? CZ_HELD : CZ_LOOSE; }
+void cz_loosen(int i, float vx, float vy) { loosen(i, vx, vy); }
+void cz_carry(int i, float x, float y) { g.num[i].state = HELD; g.num[i].x = x; g.num[i].y = y; }
+int cz_knock(float x, float y, float reach, float vx, float vy) { return knock(x, y, reach, vx, vy); }
+void cz_shake(float vx, float vy) { shake(clampf(vx, -8.0f, 8.0f), clampf(vy, -8.0f, 8.0f)); }
+void cz_shaken(float *x, float *y) { *x = g.sx; *y = g.sy; }
+void cz_lean(float ax, float ay) { g.svx += clampf(ax, -80.0f, 80.0f); g.svy += clampf(ay, -80.0f, 80.0f); }
+void cz_effect(int kind, float x, float y, float r, float life) { effect(kind, x, y, r, life); }
+void cz_sound(int e) { sfx((enum scope_sfx)e); }
+bool cz_bounce(float *x, float *y, float *vx, float *vy, float r, float bounce) { return inside(x, y, vx, vy, r, bounce); }
+bool cz_orb(int i, float *x, float *y)
 {
-	const float a = fabsf(x);
-	return a < EDGE ? sqrtf(R * R - x * x) : sqrtf(R * R - EDGE * EDGE) - (a - EDGE) * 0.75f;
+	*x = g.orb[i].x;
+	*y = g.orb[i].y;
+	return g.orb[i].state != GONE;
 }
-static float hop(float t, float period, float height) { const float k = t / period - floorf(t / period); return 4.0f * height * k * (1.0f - k); }
-/* Once, when the act comes to time when; n: which of its moments, in their order */
-static bool moment(int n, float when)
+void cz_orb_gone(int i) { g.orb[i].state = GONE; }
+bool cz_orb_new(float x, float y, float vx, float vy)
 {
-	if (g.v.done != n || g.at < when) return false;
-	g.v.done++;
-	return true;
-}
-static float dir(void) { return g.v.left ? -1.0f : 1.0f; }
-
-#define KART_U 0.0043f
-static bool kart_update(float dt)
-{
-	struct visit *v = &g.v;
-	const float d = dir();
-	if (v->done == 0) {
-		v->vx += 2.2f * dt;
-		v->f += v->vx * dt;                 /* its way so far */
-		v->x = d * (-1.75f + v->f);
-		v->y = -0.12f;
-		v->turn -= v->vx * dt / 0.03f;
-		if (v->f < 1.75f - R - 0.14f) return true;
-		v->done = 1;
-		g.at = 0.0f;
-		sfx(SCOPE_SFX_BIGBOOM);
-		shake(d * 3.0f, 0.6f);
-		effect(BURST, d * -R, 0.0f, 0.09f, 0.6f);
-		for (int i = 0; i < 12; i++) if (i % 6 == (v->left ? 3 : 9) % 6 || scope_randf() < 0.45f) loosen(i, d * between(0.3f, 1.2f), between(0.0f, 1.0f));
-		loosen(v->left ? 3 : 9, d * 1.3f, 0.6f);
-		let_go(SECOND, d * 14.0f);
-		let_go(MINUTE, d * 5.0f);
-		let_go(HOUR, d * -3.0f);
-		v->vx = -d * 0.55f;
-		v->vy = 1.1f;
+	for (int i = 0; i < ORBS; i++) {
+		if (g.orb[i].state != GONE) continue;
+		memset(&g.orb[i], 0, sizeof g.orb[i]);
+		g.orb[i].state = FALLS;
+		g.orb[i].x = x;
+		g.orb[i].y = y;
+		g.orb[i].vx = vx;
+		g.orb[i].vy = vy;
+		g.orb[i].wait = 0.15f;
 		return true;
 	}
-	v->vy -= G * dt;                      /* back, up and down out of the picture, turning */
-	v->x += v->vx * dt;
-	v->y += v->vy * dt;
-	v->turn += 9.0f * dt;
-	return g.at < 5.0f;
-}
-static void kart_draw(struct scope_dl *dl)
-{
-	const struct visit *v = &g.v;
-	if (v->y < -1.3f) return;
-	const bool spins = v->done && ((int)(g.at * 7.0f) & 1);
-	fig_kart(dl, v->x, v->y + CY, KART_U, v->left == spins, v->driver, v->turn);
-	if (!v->done) for (int i = 0; i < 3; i++) {   /* its exhaust */
-		const float k = g.at * 3.0f + (float)i / 3.0f, u = k - floorf(k);
-		scope_circle(dl, v->x - dir() * (0.17f + 0.13f * u), v->y + CY + 0.05f + 0.05f * u, 0.01f + 0.02f * u, 0xFF);
-	}
-}
-
-#define GIANA_U 0.0100f
-static bool giana_update(float dt)
-{
-	struct visit *v = &g.v;
-	const float t = g.at;
-	(void)dt;
-	if (t < 2.2f) v->x = -1.5f + 1.4f * t / 2.2f;
-	else if (t < 3.0f) v->x = -0.1f + 0.1f * (t - 2.2f) / 0.8f;
-	else if (t > 5.4f) v->x = (t - 5.4f) * 0.75f;
-	v->y = ground(v->x) + (t < 2.2f || t > 5.4f ? hop(t, 0.55f, fabsf(v->x) > EDGE ? 0.12f : 0.05f) : t < 3.0f ? hop(t - 2.2f, 0.8f, 0.24f) : hop(t - 3.0f, 0.4f, 0.03f));
-	if (moment(0, 2.2f)) sfx(SCOPE_SFX_JUMP);
-	if (moment(1, 3.0f)) {                /* a stomp, and the top falls off */
-		sfx(SCOPE_SFX_STOMP);
-		shake(0.0f, -2.6f);
-		effect(RING, 0.0f, R, 0.05f, 0.7f);
-		loosen(0, between(-0.2f, 0.2f), 0.0f);
-		loosen(11, -0.5f, 0.2f);
-		loosen(1, 0.5f, 0.2f);
-		let_go(SECOND, 5.0f);
-		let_go(MINUTE, -2.5f);
-	}
-	return t < 7.6f;
-}
-static void giana_draw(struct scope_dl *dl)
-{
-	const float t = g.at;
-	const bool rocks = t > 3.0f && t < 5.4f;
-	scope_giana(dl, g.v.x, g.v.y + CY, GIANA_U, !rocks || ((int)(t * 2.5f) & 1), t < 2.2f || t > 5.4f ? t * 16.0f : 0.0f, 0.0f,
-	            rocks ? 0.9f + 0.7f * sinf(t * 15.7f) : 0.4f * sinf(t * 16.0f), rocks ? 1.0f + 0.06f * sinf(t * 20.0f) : 0.0f);
-}
-
-#define HERO_U 0.0085f
-/* Where he holds the minute hand: behind its tip, to push it back */
-static void hero_hold(const struct scope_time *t, float *x, float *y, bool *right)
-{
-	const float a = angle(MINUTE, t), l = length[MINUTE] * 0.92f, px = -cosf(a), py = sinf(a);   /* back in time */
-	*x = sinf(a) * l - px * 0.075f;
-	*y = cosf(a) * l - py * 0.10f - 0.10f;
-	*right = px > 0.0f;
-}
-static bool hero_update(float dt, const struct scope_time *t)
-{
-	struct visit *v = &g.v;
-	float x, y;
-	bool right;
-	if (v->done < 2) {
-		hero_hold(t, &x, &y, &right);
-		const float k = clampf(g.at / 1.1f, 0.0f, 1.0f), from = x < 0.0f ? -1.5f : 1.5f;
-		v->x = from + (x - from) * k;
-		v->y = y * k - 0.4f * (1.0f - k) + 2.2f * k * (1.0f - k);
-		v->left = k < 1.0f ? from > 0.0f : !right;
-		if (moment(0, 1.1f)) sfx(SCOPE_SFX_CRUMBLE);
-		if (g.at > 1.1f) pull(MINUTE, -0.75f * smooth((g.at - 1.1f) / 2.6f) + 0.025f * sinf(g.at * 31.0f));
-	}
-	if (moment(1, 3.9f)) {                /* the clock has had enough */
-		const float a = angle(MINUTE, t);
-		sfx(SCOPE_SFX_SPRING);
-		let_go(MINUTE, 11.0f);
-		let_go(SECOND, 6.0f);
-		shake(0.8f, 0.8f);
-		effect(BURST, v->x, v->y + 0.12f, 0.06f, 0.5f);
-		v->vx = cosf(a) * 1.9f;
-		v->vy = -sinf(a) * 1.2f + 1.3f;
-	}
-	if (v->done == 2) {
-		v->vy -= G * dt;
-		v->x += v->vx * dt;
-		v->y += v->vy * dt;
-	}
-	return g.at < 7.0f;
-}
-static void hero_draw(struct scope_dl *dl)
-{
-	const struct visit *v = &g.v;
-	const float t = g.at;
-	const int step = (int)(t * 12.0f) % 3;
-	if (v->y < -1.3f) return;
-	if (v->done == 2) fig_hero(dl, v->x, v->y + CY, HERO_U, (int)(t * 8.0f) & 1, 0x3E);
-	else fig_hero(dl, v->x, v->y + CY, HERO_U, !v->left, t < 1.1f ? (t < 0.6f ? 0x0C : 0x24) : 0x04 + step);
-	if (v->done == 1 && t > 1.6f) for (int i = 0; i < 2; i++) {   /* it's hard work */
-		const float k = t * 1.7f + 0.5f * (float)i, u = k - floorf(k), s = i ? 1.0f : -1.0f;
-		scope_ellipse(dl, v->x + s * (0.06f + 0.07f * u), v->y + CY + 0.24f + 0.05f * u - 0.16f * u * u, 0.006f, 0.011f, 0xFF);
-	}
-}
-
-#define EMBER_U 0.0112f
-static bool ember_update(float dt)
-{
-	struct visit *v = &g.v;
-	const float t = g.at;
-	const float stand = 0.30f;
-	v->x = t < 2.0f ? 1.5f - (1.5f - stand) * t / 2.0f : t > 5.6f ? stand + (t - 5.6f) * 0.65f : stand;
-	v->y = ground(v->x) + (t < 2.0f || t > 5.6f ? hop(t, 0.5f, 0.06f) : 0.0f);
-	for (int i = 0; i < 3; i++) {
-		if (moment(i, 2.3f + 0.9f * (float)i)) {
-			v->bubble[i].on = true;
-			v->bubble[i].x = v->x - 0.14f;
-			v->bubble[i].y = v->y + 0.12f;
-			v->bubble[i].num = (int)(scope_rand() % 12);
-			for (int k = 0; k < 12 && (g.num[v->bubble[i].num].state != HOME || (i && v->bubble[i].num == v->bubble[i - 1].num) || v->bubble[i].num == v->bubble[0].num * (i == 2)); k++)
-				v->bubble[i].num = (v->bubble[i].num + 5) % 12;
-			sfx(SCOPE_SFX_RING);
-		}
-		if (!v->bubble[i].on) continue;
-		const float since = t - 2.3f - 0.9f * (float)i;
-		const int n = v->bubble[i].num;
-		if (since < 1.2f) {              /* to its numeral */
-			float x, y;
-			home(n, &x, &y);
-			const float k = fminf(1.0f, 4.0f * dt);
-			v->bubble[i].x += (x - v->bubble[i].x) * k;
-			v->bubble[i].y += (y - v->bubble[i].y) * k;
-			continue;
-		}
-		if (g.num[n].state == HOME) g.num[n].state = HELD;
-		v->bubble[i].y += 0.22f * dt;        /* and away with it */
-		v->bubble[i].x += (0.12f * sinf(since * 3.0f) - 0.25f * v->bubble[i].x) * dt;
-		if (g.num[n].state == HELD) {
-			g.num[n].x = v->bubble[i].x;
-			g.num[n].y = v->bubble[i].y;
-		}
-		if (since > 3.3f || v->bubble[i].y > 0.92f) {
-			v->bubble[i].on = false;
-			sfx(SCOPE_SFX_STOMP);
-			effect(BURST, v->bubble[i].x, v->bubble[i].y, 0.05f, 0.35f);
-			if (g.num[n].state == HELD) loosen(n, 0.0f, 0.1f);
-		}
-	}
-	return t < 8.2f;
-}
-static void ember_act_draw(struct scope_dl *dl)
-{
-	const struct visit *v = &g.v;
-	const float t = g.at, since = fmodf(t - 2.3f + 0.2f, 0.9f);
-	const bool stands = t > 2.0f && t < 5.6f;
-	if (v->x < 1.45f) fig_ember(dl, v->x, v->y + CY, EMBER_U, t > 5.6f, stands && t < 4.7f && since < 0.45f, stands ? 0.0f : t * 10.0f);
-	for (int i = 0; i < 3; i++) {
-		if (!v->bubble[i].on) continue;
-		const float w = 0.006f * sinf(t * 7.0f + (float)i), r = fminf(0.095f, 0.03f + 0.1f * (t - 2.3f - 0.9f * (float)i));
-		scope_ellipse(dl, v->bubble[i].x + g.sx, v->bubble[i].y + g.sy + CY, r + w, r - w, 0xFF);
-		scope_ellipse(dl, v->bubble[i].x + g.sx, v->bubble[i].y + g.sy + CY, 0.7f * r, 0.7f * r, 0x02);
-	}
-}
-
-/* The ghost behind the second hand */
-static bool ghost_update(const struct scope_time *t)
-{
-	struct visit *v = &g.v;
-	const float at = g.at, r = length[SECOND] * 0.86f;
-	float gap = 0.45f;
-	if (at < 2.6f) gap = 0.45f + 1.5f * (1.0f - smooth(at / 2.6f));
-	if (moment(0, 2.6f)) {
-		sfx(SCOPE_SFX_DIE);
-	}
-	if (at >= 2.6f && at < 5.4f) {        /* it runs, twice round */
-		const float k = (at - 2.6f) / 2.8f;
-		pull(SECOND, 2.0f * SCOPE_TAU * smooth(k));
-		g.hand[SECOND].off = g.hand[SECOND].target;
-	}
-	if (moment(1, 5.4f)) g.hand[SECOND].off = 0.0f;
-	if (at >= 5.4f && at < 6.1f) pull(SECOND, -0.38f * smooth((at - 5.4f) / 0.2f));    /* and has had enough of it, too */
-	if (moment(2, 6.1f)) {
-		let_go(SECOND, 0.0f);
-		sfx(SCOPE_SFX_SHOT);
-	}
-	const float a = true_angle(SECOND, t) + (at < 5.4f ? g.hand[SECOND].off : 0.0f) - gap, away = at > 5.6f ? (at - 5.6f) * 1.1f : 0.0f;
-	v->x = sinf(a) * (r + away);
-	v->y = cosf(a) * (r + away) + 0.012f * sinf(at * 5.0f);
-	v->left = at < 5.5f ? cosf(a) < 0.0f : cosf(a) > 0.0f;   /* it looks at the hand, later away */
-	return at < 7.4f;
-}
-static void ghost_draw(struct scope_dl *dl)
-{
-	const float in = smooth(g.at / 0.8f);
-	if (g.at < 6.9f) fig_item(dl, g.v.x, g.v.y + CY, 0.0070f * (0.3f + 0.7f * in), !g.v.left, 6);
-}
-
-/* CORE GUARD: the second hand is the turret */
-#define BUGS 6
-static bool guard_update(float dt, const struct scope_time *t)
-{
-	struct visit *v = &g.v;
-	const float at = g.at;
-	for (int i = 0; i < BUGS; i++) {
-		struct bug *b = &v->bug[i];
-		if (b->dead) continue;
-		b->r -= 0.155f * dt * (i == BUGS - 1 ? 0.95f : 1.0f);
-		const float due = 1.2f + 0.75f * (float)i;
-		if (at > due - 0.5f && at < due + 0.25f) pull(SECOND, wrap(b->a - true_angle(SECOND, t)));
-		if (i < BUGS - 1) {
-			if (moment(i, due)) { sfx(SCOPE_SFX_SHOT); b->hit = due + (b->r - length[SECOND]) / 4.0f; }
-			if (b->hit > 0.0f && at >= b->hit) {
-				b->dead = true;
-				effect(BURST, sinf(b->a) * b->r, cosf(b->a) * b->r, 0.06f, 0.5f);
-				sfx(SCOPE_SFX_EXPLODE);
-			}
-		} else if (moment(i, due)) {
-			sfx(SCOPE_SFX_CRUMBLE);           /* click: empty */
-		} else if (v->done > i && b->r < R + 0.06f) {
-			b->dead = true;
-			let_go(SECOND, 9.0f);
-			shake(-sinf(b->a) * 2.4f, -cosf(b->a) * 2.4f);
-			knock(sinf(b->a) * R_NUM, cosf(b->a) * R_NUM, 0.45f, -sinf(b->a), -cosf(b->a));
-			effect(BURST, sinf(b->a) * R, cosf(b->a) * R, 0.1f, 0.6f);
-			sfx(SCOPE_SFX_BIGBOOM);
-			g.at = 20.0f;
-		}
-	}
-	if (at >= 20.0f) return at < 23.5f;
-	return true;
-}
-static void guard_draw(struct scope_dl *dl)
-{
-	const struct visit *v = &g.v;
-	for (int i = 0; i < BUGS; i++) {
-		const struct bug *b = &v->bug[i];
-		const float x = sinf(b->a), y = cosf(b->a);
-		if (b->dead) continue;
-		fig_rock(dl, x * b->r, y * b->r + CY, 0.042f, g.at * (i & 1 ? 2.0f : -2.0f), -x);
-		if (b->hit > 0.0f) {
-			const float d = b->r - (b->hit - g.at) * 4.0f;
-			scope_line(dl, x * (d - 0.09f), y * (d - 0.09f) + CY, x * d, y * d + CY);
-		}
-	}
-	if (g.at < 20.0f) {
-		const int k = (int)(g.at * 10.0f) & 7;
-		scope_circle(dl, g.sx, g.sy + CY, 0.09f, (uint8_t)(0x77u << k | 0x77u >> (8 - k)));
-	}
-}
-
-static bool shell_update(float dt)
-{
-	struct visit *v = &g.v;
-	if (g.at < 6.0f && v->hits < 11) {
-		const float vx = v->vx, vy = v->vy;
-		v->x += v->vx * dt;
-		v->y += v->vy * dt;
-		if (g.at > 0.45f && inside(&v->x, &v->y, &v->vx, &v->vy, R - 0.08f, 1.0f)) {
-			const float a = between(-0.5f, 0.5f), c = cosf(a), s = sinf(a), x = v->vx;
-			v->vx = x * c - v->vy * s;
-			v->vy = x * s + v->vy * c;
-			shake(vx * 0.5f, vy * 0.5f);
-			sfx(SCOPE_SFX_SHIELD);
-			let_go((int)(scope_rand() % HANDS), between(-3.0f, 3.0f));
-		}
-		v->hits += knock(v->x, v->y, 0.15f, vx, vy);
-		if (g.at + dt >= 6.0f || v->hits >= 11) {
-			g.at = 10.0f;
-			effect(BURST, v->x, v->y, 0.08f, 0.5f);
-			sfx(v->hits >= 6 ? SCOPE_SFX_CLEAR : SCOPE_SFX_EXPLODE);
-		}
-		return true;
-	}
-	v->vy -= G * dt;                      /* off it goes, forwards out of the picture */
-	v->x += v->vx * dt * 0.6f;
-	v->y += v->vy * dt * 0.6f;
-	return g.at < 13.0f;
-}
-static void shell_draw(struct scope_dl *dl)
-{
-	const bool flat = (int)(g.at * 14.0f) & 1;
-	if (g.v.y > -1.3f) fig_item(dl, g.v.x, g.v.y + CY, 0.0058f, flat, 4);
-}
-
-static bool banana_update(float dt, const struct scope_time *t)
-{
-	struct visit *v = &g.v;
-	const float at = g.at;
-	const int done = v->done;
-	v->x = -1.6f + 1.45f * at;            /* the kart, over the top */
-	v->turn -= 1.45f * dt / 0.03f;
-	if (done == 0) {
-		v->f = true_angle(SECOND, t) + 0.42f;   /* where it will lie: four seconds ahead */
-		v->vx = v->x;
-		v->vy = ground(v->x) + 0.05f;
-	}
-	moment(0, 1.1f);
-	if (moment(1, 2.0f)) sfx(SCOPE_SFX_RING);
-	if (v->done == 2 && wrap(angle(SECOND, t) - v->f) > -0.02f) {
-		v->done = 3;
-		g.at = 20.0f;
-		sfx(SCOPE_SFX_SPRING);
-		effect(BURST, sinf(v->f) * 0.6f, cosf(v->f) * 0.6f, 0.05f, 0.5f);
-	}
-	if (g.at >= 20.0f && g.at < 22.2f) {    /* three times round, slower and slower */
-		const float k = 1.0f - (g.at - 20.0f) / 2.2f;
-		pull(SECOND, 3.0f * SCOPE_TAU * (1.0f - k * k * k));
-		g.hand[SECOND].off = g.hand[SECOND].target;
-	} else if (v->done == 3 && g.at >= 22.2f) {
-		v->done = 4;
-		g.hand[SECOND].off = 0.0f;
-		let_go(SECOND, 2.5f);
-		sfx(SCOPE_SFX_CHECK);
-	}
-	return v->done < 3 ? at < 12.0f : g.at < 24.5f;
-}
-static void banana_draw(struct scope_dl *dl, const struct scope_time *t)
-{
-	const struct visit *v = &g.v;
-	if (g.at < 20.0f && v->x < 1.5f) fig_kart(dl, v->x, ground(v->x) + CY + 0.01f, KART_U, true, v->driver, v->turn);
-	const float bx = sinf(v->f) * 0.60f, by = cosf(v->f) * 0.60f;
-	if (v->done == 1 || v->done == 2) {
-		const float k = smooth((g.at - 1.1f) / 0.9f);
-		fig_item(dl, v->vx + (bx - v->vx) * k, v->vy + (by - v->vy) * k + 0.3f * k * (1.0f - k) + CY, 0.0048f, true, 3);
-	} else if (v->done == 3) {
-		const float u = g.at - 20.0f;         /* it flies */
-		if (u < 1.2f) fig_item(dl, bx * (1.0f + 1.2f * u), by * (1.0f + 1.2f * u) + 0.8f * u - 1.2f * u * u + CY, 0.0048f, (int)(u * 9.0f) & 1, 3);
-	} else if (v->done == 4) {
-		const float a = angle(SECOND, t), x = sinf(a) * length[SECOND], y = cosf(a) * length[SECOND] + CY;
-		for (int i = 0; i < 3; i++) {         /* dizzy */
-			const float p = g.at * 6.0f + (float)i * SCOPE_TAU / 3.0f;
-			scope_circle(dl, x + 0.09f * cosf(p), y + 0.03f * sinf(p), 0.011f, 0xFF);
-		}
-	}
-}
-
-#define KIWI_R 0.17f
-static bool kiwi_act_update(float dt)
-{
-	struct visit *v = &g.v;
-	v->vx = 0.42f + 0.25f * fabsf(v->x);
-	v->x += v->vx * dt;
-	v->turn -= v->vx * dt / KIWI_R;
-	v->y = ground(v->x) + KIWI_R + hop(g.at, 0.7f, 0.015f);
-	if (fabsf(v->x) < EDGE) g.svy -= 1.6f * dt * 10.0f;          /* it is heavy */
-	for (int i = 0; i < 3; i++) if (v->done == i && v->x > -0.33f + 0.33f * (float)i) {   /* 11, 12, 1 */
-		v->done++;
-		loosen(11 + i, between(-0.2f, 0.4f), -0.2f);
-		shake(0.0f, -1.2f);
-		sfx(SCOPE_SFX_SQUISH);
-	}
-	return v->x < 1.65f;
-}
-static void kiwi_act_draw(struct scope_dl *dl) { fig_kiwi(dl, g.v.x, g.v.y + CY, KIWI_R, g.v.turn); }
-
-/* The full hour: all of them, with fireworks */
-static bool parade_update(float dt)
-{
-	struct visit *v = &g.v;
-	(void)dt;
-	v->x = -1.5f + 0.42f * g.at;
-	if (g.at > 0.8f + 0.9f * (float)v->done && v->done < 9) {
-		const float a = between(-2.4f, 2.4f);
-		v->done++;
-		effect(v->done & 1 ? BURST : RING, sinf(a) * 0.45f, cosf(a) * 0.45f, 0.08f, 0.8f);
-		sfx(SCOPE_SFX_RING);
-	}
-	return g.at < 11.8f;
-}
-static void parade_draw(struct scope_dl *dl)
-{
-	const float t = g.at;
-	for (int i = 0; i < 4; i++) {
-		const float x = g.v.x - 0.48f * (float)i, y = ground(x) + CY;
-		if (x < -1.4f || x > 1.4f) continue;
-		if (i == 0) scope_giana(dl, x, y + hop(t, 0.5f, 0.04f), GIANA_U, true, t * 11.0f, 0.0f, 0.9f + 0.5f * sinf(t * 12.0f), 0.0f);
-		if (i == 1) fig_hero(dl, x, y, HERO_U, true, (int)(t * 7.0f) % 3);
-		if (i == 2) fig_ember(dl, x, y, EMBER_U, true, false, t * 8.0f);
-		if (i == 3) fig_kart(dl, x, y + 0.01f, KART_U, true, g.v.driver, -t * 14.0f);
-	}
+	return false;
 }
 
 /* ---- all of it */
-void crazy_act(int act)
+/* Whatever an act has left behind goes back */
+static void act_over(void)
 {
-	for (int h = 0; h < HANDS; h++) if (g.hand[h].pulled) {
-		g.hand[h].off = wrap(g.hand[h].off);
-		let_go(h, 0.0f);
+	for (int h = 0; h < HANDS; h++) {
+		if (g.hand[h].pulled) {
+			g.hand[h].off = wrap(g.hand[h].off);
+			let_go(h, 0.0f);
+		}
+		g.hand[h].longer = 0.0f;
 	}
 	for (int i = 0; i < 12; i++) if (g.num[i].state == HELD) loosen(i, 0.0f, 0.0f);
-	memset(&g.v, 0, sizeof g.v);
-	g.act = g.last = act;
-	g.at = 0.0f;
-	g.v.driver = (int)(scope_rand() & 7);
-	g.v.left = act == CRAZY_KART && scope_randf() < 0.5f;
-	if (act == CRAZY_GUARD) for (int i = 0; i < BUGS; i++) {
-		g.v.bug[i].a = ((float)i * 2.6f + between(-0.3f, 0.3f));
-		g.v.bug[i].r = 1.30f + 0.10f * (float)i;
-	}
-	if (act == CRAZY_SHELL) { g.v.x = -1.15f; g.v.y = 0.75f; g.v.vx = 2.1f; g.v.vy = between(-1.5f, -1.0f); }
-	if (act == CRAZY_KIWI) g.v.x = -1.6f;
+	script_end();
+	g.act = -1;
 }
+static void act_starts(int act, const char *name, const char *text, size_t size)
+{
+	act_over();
+	g.last = act;
+	g.wanted = -1;
+	g.count++;
+	if (script_start(name, text, size)) g.act = act;
+	else g.wait = 2.0f;
+}
+
+void crazy_act(int act)
+{
+	if (act >= CRAZY_ACTS) {   /* from elsewhere: when it is here */
+		act_over();
+		g.last = g.wanted = act;
+		g.since = 0.0f;
+	} else act_starts(act, crazy_acts[act].name, crazy_acts[act].text, crazy_acts[act].size);
+}
+void crazy_more(int n) { g.more = n; }
+int crazy_wanted(void) { return g.wanted < 0 ? -1 : g.wanted - CRAZY_ACTS; }
+void crazy_give(const char *name, const char *text, size_t size)
+{
+	if (g.wanted < 0) return;
+	if (text) act_starts(g.wanted, name, text, size);
+	else {
+		g.wanted = -1;
+		g.wait = 0.5f;
+	}
+}
+int crazy_count(void) { return g.count; }
+const char *crazy_name(void) { return script_name(); }
+const char *crazy_error(void) { return script_error(); }
 
 void crazy_reset(void)
 {
+	script_end();
 	memset(&g, 0, sizeof g);
-	g.act = g.last = g.hour = -1;
+	g.act = g.last = g.hour = g.wanted = -1;
 	g.wait = 3.0f;
 }
 
@@ -734,47 +373,35 @@ void crazy_update(float dt, const struct scope_time *t, struct scope_input in)
 	dt = clampf(dt, 0.0f, 0.05f);
 	const bool fire = in.fire && !g.was.fire, left = in.left && !g.was.left, right = in.right && !g.was.right;
 	g.was = in;
+	g.now = *t;
 	parts_update(dt);
 	orbs_update(dt, t);
 
-	const int key = t->set && t->min == 0 && t->sec < 2 ? t->hour : -1;
+	const int key = t->set && t->min == 0 && t->sec < 2 ? t->hour : -1, all = CRAZY_ACTS + g.more;
 	if (left || right) {
 		const int from = g.last < 0 ? (left ? 0 : -1) : g.last;
-		crazy_act((from + (left ? CRAZY_ACTS - 1 : 1)) % CRAZY_ACTS);
+		crazy_act((from + (left ? all - 1 : 1)) % all);
 	} else if (key >= 0 && key != g.hour) {
 		g.hour = key;
 		crazy_act(CRAZY_PARADE);
+	} else if (g.wanted >= 0) {
+		if ((g.since += dt) > 8.0f) crazy_give(NULL, NULL, 0);   /* it doesn't come */
 	} else if (g.act < 0 && ((g.wait -= dt) < 0.0f || fire)) {
 		int a;
-		do a = (int)(scope_rand() % CRAZY_PARADE); while (a == g.last);
+		const bool other = g.more && (scope_rand() & 1);     /* every second one, however few there are */
+		do a = other ? CRAZY_ACTS + (int)(scope_rand() % (unsigned)g.more) : (int)(scope_rand() % CRAZY_PARADE); while (a == g.last && !(other && g.more == 1));
 		crazy_act(a);
 	}
 	if (key < 0) g.hour = -1;
 	if (g.act < 0) return;
-	g.at += dt;
-	bool on = false;
-	switch (g.act) {
-	case CRAZY_KART: on = kart_update(dt); break;
-	case CRAZY_GIANA: on = giana_update(dt); break;
-	case CRAZY_HERO: on = hero_update(dt, t); break;
-	case CRAZY_EMBER: on = ember_update(dt); break;
-	case CRAZY_GHOST: on = ghost_update(t); break;
-	case CRAZY_GUARD: on = guard_update(dt, t); break;
-	case CRAZY_SHELL: on = shell_update(dt); break;
-	case CRAZY_BANANA: on = banana_update(dt, t); break;
-	case CRAZY_KIWI: on = kiwi_act_update(dt); break;
-	case CRAZY_PARADE: on = parade_update(dt); break;
-	}
-	if (!on) {
-		g.act = -1;
-		g.wait = between(3.0f, 8.0f);
-		for (int h = 0; h < HANDS; h++) if (g.hand[h].pulled) let_go(h, 0.0f);
-	}
+	if (script_update(dt)) return;
+	act_over();
+	g.wait = between(3.0f, 8.0f);
 }
 
 static void hand(struct scope_dl *dl, int h, float a, float width, float tail)
 {
-	const float sx = sinf(a), sy = cosf(a), x = g.sx, y = g.sy + CY, l = length[h];
+	const float sx = sinf(a), sy = cosf(a), x = g.sx, y = g.sy + CY, l = cz_length(h);
 	if (width <= 0.0f) {
 		scope_line(dl, x - sx * tail, y - sy * tail, x + sx * l, y + sy * l);
 		return;
@@ -791,10 +418,12 @@ void crazy_draw(struct scope_dl *dl, const struct scope_time *t)
 {
 	char s[8];
 
+	g.now = *t;
 	scope_circle(dl, g.sx, g.sy + CY, R, 0xFF);
 	for (int i = 0; i < 12; i++) {
 		float x, y;
 		num_place(i, &x, &y);
+		if (fabsf(x) > 1.35f || fabsf(y) > 1.35f) continue;   /* somebody has it */
 		snprintf(s, sizeof s, "%d", i ? i : 12);
 		scope_text(dl, s, x + g.sx, y + g.sy + CY, 0.105f);
 	}
@@ -811,18 +440,7 @@ void crazy_draw(struct scope_dl *dl, const struct scope_time *t)
 		scope_ellipse(dl, x, y, ORB_R * (1.0f - k), ORB_R * (1.0f + k), 0xFF);
 		scope_circle(dl, x + look * 0.012f, y + 0.007f, 0.008f, 0xFF);
 	}
-	switch (g.act) {
-	case CRAZY_KART: kart_draw(dl); break;
-	case CRAZY_GIANA: giana_draw(dl); break;
-	case CRAZY_HERO: hero_draw(dl); break;
-	case CRAZY_EMBER: ember_act_draw(dl); break;
-	case CRAZY_GHOST: ghost_draw(dl); break;
-	case CRAZY_GUARD: guard_draw(dl); break;
-	case CRAZY_SHELL: shell_draw(dl); break;
-	case CRAZY_BANANA: banana_draw(dl, t); break;
-	case CRAZY_KIWI: kiwi_act_draw(dl); break;
-	case CRAZY_PARADE: parade_draw(dl); break;
-	}
+	if (g.act >= 0) script_draw(dl);
 	for (int i = 0; i < FX; i++) {
 		if (g.fx[i].life <= 0.0f) continue;
 		const float k = g.fx[i].t / g.fx[i].life, x = g.fx[i].x, y = g.fx[i].y + CY, r = g.fx[i].r;

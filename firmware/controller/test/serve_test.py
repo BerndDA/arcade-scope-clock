@@ -105,6 +105,14 @@ with tempfile.TemporaryDirectory() as d:
     assert got["GAME B/Z first"] == long[:0x10200]
     assert got["GAME A/one"] == short + bytes(64) + short[0x100C0:0x10100]
 
+    # the crazy clock's acts
+    act = b"-- me\nfunction update(dt) end\nfunction draw() end\n"
+    said = write(file("me.lua", act), file("other.lua", b"print(1)"), file("long.lua", act + b"-" * 24 * 1024))
+    assert "other.lua: not an act" in said and "long.lua: not an act" in said
+    assert index(disk, "acts") == {"me": act}
+    for n in ("me.lua", "other.lua", "long.lua"):
+        os.remove(os.path.join(d, "in", n))
+
     # the Amiga's songs, both ways to name them; what the clock can't play stays away
     def mod(tag, size):
         return (bytes(1080) + tag).ljust(size, b"x")

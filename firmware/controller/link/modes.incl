@@ -223,6 +223,23 @@ SECTIONS
     __mode_ring_diver_zero = ADDR(.mode_ring_diver);
     __mode_ring_diver_end = ADDR(.mode_ring_diver) + SIZEOF(.mode_ring_diver);
 
+    /* CRAZY CLOCK: the clock, its acts' Lua and the memory for it, below the server's files */
+    .mode_crazy_data __modes_start : {
+        */crazy/crazy.c.o(.data .data.*)
+        */crazy/script.c.o(.data .data.*)
+        . = ALIGN(8);
+    } > RAM AT> RAM_STORE
+    .mode_crazy ADDR(.mode_crazy_data) + SIZEOF(.mode_crazy_data) (NOLOAD) : {
+        */crazy/crazy.c.o(.bss .bss.* COMMON)
+        */crazy/script.c.o(.bss .bss.* COMMON)
+        *(.bss.mode_crazy)
+        . = ALIGN(8);
+    } > RAM
+    __mode_crazy_data = ADDR(.mode_crazy_data);
+    __mode_crazy_load = LOADADDR(.mode_crazy_data);
+    __mode_crazy_zero = ADDR(.mode_crazy);
+    __mode_crazy_end = ADDR(.mode_crazy) + SIZEOF(.mode_crazy);
+
     /* CORE GUARD */
     .mode_core_guard_data __modes_start : {
         */scope/core_guard.c.o(.data .data.*)
@@ -303,5 +320,6 @@ SECTIONS
         . = . + 8;   /* not empty: only a section with something in it moves the linker on, past all the parts */
     } > RAM
     ASSERT(__mode_remote_end <= __mode_giana_end + 66696, "MOD TUNES' files (MOD_ROOM) make the shared RAM larger")
+    ASSERT(__mode_crazy_end <= __mode_remote_buf_data, "CRAZY CLOCK's part (CRAZY_MEMORY) reaches into the server's files")
     ASSERT(__mode_gameboy_end <= __mode_sprites_data, "GAME BOY's part reaches into the sprite tracer's")
 }

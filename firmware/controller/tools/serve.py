@@ -44,7 +44,8 @@ C64_GAMES = ("giana", "bubble", "frogger", "boulder", "thrust")
 DEFAULT = [os.path.join(SERVER, "tunes"), os.path.join(SERVER, "comics.bin"),
            *(os.path.join(SERVER, "c64", g + ".c64") for g in C64_GAMES),
            *(os.path.join(SERVER, "firmware", p + ".bin") for p in ("clock", "kart", "fzero", "mworld", "doom")),
-           os.path.join(SERVER, "vectrex", "bios.bin"), os.path.join(SERVER, "vectrex", "carts"), os.path.join(SERVER, "gameboy"), os.path.join(SERVER, "mod")]
+           os.path.join(SERVER, "vectrex", "bios.bin"), os.path.join(SERVER, "vectrex", "carts"), os.path.join(SERVER, "gameboy"), os.path.join(SERVER, "mod"),
+           os.path.join(CONTROLLER, "..", "common", "crazy", "more"), os.path.join(SERVER, "acts")]
 SPC = os.path.join(SERVER, "spc")
 SONGS = os.path.join(HERE, "snes_songs.txt")
 RADIO = os.path.join(HERE, "radio.m3u")
@@ -57,6 +58,7 @@ LABEL_MAX = 23              # what the clock keeps of a game's name (ROMS_NAME i
 GAMES_MAX = 64              # and how many games
 GAMEBOY_MAX = 0x20000       # it has room for a cartridge of 128 KB
 MOD_MAX = 162 * 1024        # MOD_ROOM in src/scenes/mod_tunes.c
+ACT_MAX = 24 * 1024         # a script for CRAZY CLOCK (../common/crazy)
 MINE_STORM = "vectrex/MINE STORM"      # the BIOS, with this game in it: always there, always first
 
 
@@ -166,6 +168,10 @@ def name_of(path, data):
         return "games", "gameboy/" + name
     if base == "comics.bin":
         return "comics", ""
+    if ext == ".lua":
+        if len(data) > ACT_MAX or b"function draw" not in data or b"function update" not in data:
+            raise Failed(f"not an act for the crazy clock, or larger than {ACT_MAX // 1024} KB")
+        return "acts", stem(path)
     if ext == ".c64":
         for game in C64_GAMES:
             if base.startswith(game):
@@ -189,7 +195,7 @@ def in_folders(paths):
     for p in paths:
         if os.path.isdir(p):
             yield from sorted((os.path.join(d, f) for d, _, fs in os.walk(p) for f in fs if not f.startswith(".")
-                               and (os.path.basename(d) == "carts" or f.lower().endswith((".sid", ".gb", ".gbc", ".vec", ".spc", ".xm")) or is_mod(f))),
+                               and (os.path.basename(d) == "carts" or f.lower().endswith((".sid", ".gb", ".gbc", ".vec", ".spc", ".xm", ".lua")) or is_mod(f))),
                               key=str.lower)
         else:
             yield p

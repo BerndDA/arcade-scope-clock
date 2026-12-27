@@ -103,10 +103,11 @@ async function loadSid(file) {
 }
 document.getElementById('sidfile').onchange = e => { loadSid(e.target.files[0]); e.target.value = ''; };
 addEventListener('dragover', e => e.preventDefault());
-addEventListener('drop', e => {   // a .sid file, a comics.bin (make comics) for COMICS, a .d64 for BUBBLE BOBBLE in its scene, else GIANA SISTERS
+addEventListener('drop', e => {   // .lua acts for the crazy clock, a .sid file, a comics.bin (make comics) for COMICS, a .d64 for BUBBLE BOBBLE in its scene, else GIANA SISTERS
   e.preventDefault();
-  const f = e.dataTransfer.files[0];
-  if (f && /\.bin$/i.test(f.name)) loadComics(f); else if (f && /\.d64$/i.test(f.name)) (S.scene === 'bubble' ? bubble : giana).load(f); else loadSid(f);
+  const f = e.dataTransfer.files[0], lua = [...e.dataTransfer.files].filter(f => /\.lua$/i.test(f.name));
+  if (lua.length) loadActs(lua);
+  else if (f && /\.bin$/i.test(f.name)) loadComics(f); else if (f && /\.d64$/i.test(f.name)) (S.scene === 'bubble' ? bubble : giana).load(f); else loadSid(f);
 });
 document.getElementById('songPrev').onclick = () => audio.info && sidCmd({ cmd: 'song', n: audio.info.song - 1 });
 document.getElementById('songNext').onclick = () => audio.info && sidCmd({ cmd: 'song', n: audio.info.song + 1 });

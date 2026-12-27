@@ -71,6 +71,17 @@ EXPORT void scene_crazy(int year, int month, int day, int wday, int hour, int mi
 	crazy_update(dt, &t, (struct scope_input){ left, right, fire });
 	crazy_draw(&dl, &t);
 }
+/* Its acts from files (scenes.js): their number, the one it would like now or -1, the buffer for its text */
+static char act_text[24 * 1024 + 1];
+EXPORT char *crazy_text(void) { return act_text; }
+EXPORT int crazy_text_max(void) { return sizeof act_text - 1; }
+EXPORT void crazy_files(int n) { crazy_more(n); }
+EXPORT int crazy_file_wanted(void) { return crazy_wanted(); }
+EXPORT void crazy_file(int size) { crazy_give(text, act_text, (size_t)size); }   /* its name in text_buf() */
+EXPORT void crazy_play_file(int i) { crazy_act(CRAZY_ACTS + i); }
+EXPORT int crazy_acts_so_far(void) { return crazy_count(); }
+EXPORT const char *crazy_act_name(void) { return crazy_name(); }
+EXPORT const char *crazy_act_error(void) { return crazy_error(); }
 EXPORT void scene_test(void) { scope_scene_test(&dl); }
 EXPORT void scene_tilt(float t) { scope_scene_tilt(&dl, t); }   /* tilted ellipses: the atom */
 EXPORT void scene_spiral(float t, int turns) { scope_scene_spiral(&dl, t, turns); }   /* a spiral of quarter ellipses */

@@ -18,10 +18,11 @@ all: ../js/c64-wasm.js ../js/scope-wasm.js ../js/giana-wasm.js ../js/bubble-wasm
 	rm -f c64.wasm
 
 CRAZY = $(SCOPE)/../crazy
-CRAZY_SRC = $(CRAZY)/crazy.c $(CRAZY)/figures.c $(SCOPE)/../bubble/ember.c ../tools/mario-kart/smkdrivers.c ../tools/mario-world/smwhero.c
-../js/scope-wasm.js: scope-glue.c $(CRAZY_SRC) $(CRAZY)/crazy.h $(CRAZY)/figures.h $(wildcard $(SCOPE)/*.c) $(SCOPE)/scope.h $(SCOPE)/game.h $(SOUND)/trailer_cues.h pack.cjs
+LUA = $(SCOPE)/../lua
+CRAZY_SRC = $(addprefix $(CRAZY)/,crazy.c script.c acts.c sounds.c figures.c) $(wildcard $(LUA)/*.c) $(SCOPE)/../bubble/ember.c ../tools/mario-kart/smkdrivers.c ../tools/mario-world/smwhero.c
+../js/scope-wasm.js: scope-glue.c $(CRAZY_SRC) $(wildcard $(CRAZY)/*.h $(LUA)/*.h) $(wildcard $(SCOPE)/*.c) $(SCOPE)/scope.h $(SCOPE)/game.h $(SOUND)/trailer_cues.h pack.cjs
 	$(EMCC) -I$(SCOPE) -I$(CRAZY) -I$(SCOPE)/../bubble -I../tools/mario-kart -I../tools/mario-world scope-glue.c $(CRAZY_SRC) $(SCOPE)/*.c -o scope.wasm \
-		-sINITIAL_MEMORY=655360 -sSTACK_SIZE=65536   # 256 KB of it: a comics pack
+		-sSUPPORT_LONGJMP=wasm -sINITIAL_MEMORY=786432 -sSTACK_SIZE=65536   # 256 KB of it: a comics pack; Lua's errors are longjmps
 	node pack.cjs scope.wasm $@ SCOPE_WASM "the firmware's picture code (firmware/common/scope)"
 	rm -f scope.wasm
 

@@ -42,6 +42,11 @@ endif()
 set_source_files_properties(${VICE_SRC}/video/scopegame.c PROPERTIES COMPILE_OPTIONS "-O2")
 set_source_files_properties(${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scopegame.c PROPERTIES INCLUDE_DIRECTORIES ${VICE_SRC})
 
+# CRAZY CLOCK's acts: Lua, somebody else's code, and what calls it, at -O2
+file(GLOB LUA_SRC ${COMMON}/lua/*.c)
+set_source_files_properties(${LUA_SRC} PROPERTIES COMPILE_OPTIONS "-O2;-Wno-double-promotion;-Wno-unused-parameter")
+set_source_files_properties(${COMMON}/crazy/script.c PROPERTIES COMPILE_OPTIONS "-O2")
+
 add_executable(scope_clock
     src/system/main.c src/system/mode.c src/system/cards.c src/system/console.c src/system/settings.c src/system/timesync.c src/system/pad.c src/system/led.c src/system/viewer.c
     src/output/beam.c src/output/stream.c src/output/vfill.c src/output/selfcheck.c src/output/calib.c src/output/brightness.c src/output/letters.c src/output/strokes.c src/output/tilted.c src/output/spirals.c
@@ -58,7 +63,7 @@ add_executable(scope_clock
     src/system/crc32.c src/system/fetch.c src/system/files.c ${COMMON}/pad/padlink.c src/system/remote.c src/system/roms.c src/scenes/c64load.c src/system/notes.c src/system/times.c src/system/install.c
     src/scenes/gameboy_scene.c ${COMMON}/gameboy/gameboy.c ${COMMON}/gameboy/gb2sid.c ${COMMON}/gameboy/gbraster.c ${COMMON}/marioland/marioland.c
     ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c ${COMMON}/sound/sid_driver.c ${COMMON}/sound/digi.c ${COMMON}/sound/digi_levels.c
-    ${COMMON}/crazy/crazy.c ${COMMON}/crazy/figures.c ${COMMON}/../../simulator/tools/mario-kart/smkdrivers.c ${COMMON}/../../simulator/tools/mario-world/smwhero.c   # the crazy clock and its visitors
+    src/scenes/crazy_scene.c ${COMMON}/crazy/crazy.c ${COMMON}/crazy/sounds.c ${COMMON}/crazy/script.c ${COMMON}/crazy/acts.c ${LUA_SRC} ${COMMON}/crazy/figures.c ${COMMON}/../../simulator/tools/mario-kart/smkdrivers.c ${COMMON}/../../simulator/tools/mario-world/smwhero.c   # the crazy clock and its visitors
     ${SCOPE_SRC})
 # The gamepad's files (src/system/files.c): the key the two share, made at the first build
 execute_process(COMMAND python3 ${COMMON}/pad/key.py COMMAND_ERROR_IS_FATAL ANY)

@@ -31,7 +31,6 @@
 #include "loading.h"
 #include "brightness.h"
 #include "clock_menu.h"
-#include "crazy.h"
 #include "help.h"
 #include "menu.h"
 #include "mode.h"
@@ -127,7 +126,6 @@ static void set_scene(enum scene s, bool attract)
 		digi_stop();   /* also @radio: its stream is in the shared RAM */
 		mode_enter(s, attract);
 	}
-	if (s == SCENE_CRAZY) crazy_reset();
 	if (s == SCENE_TRAILER) {
 		digi_stop();   /* @digi, @radio in another scene */
 		trailer_reset();
@@ -248,7 +246,7 @@ static const struct menu_app *own_menu(void)
 {
 	if (scene == SCENE_TEST) return cal ? &help_cal : letters ? &help_letters : strokes ? &help_strokes : tilted ? &help_tilted : spirals ? &help_spirals : NULL;
 	if (scene == SCENE_TUNES) return &tunes_menu;
-	if (scene == SCENE_DIGITAL || scene == SCENE_ANALOG || scene == SCENE_CRAZY) return &clock_menu;
+	if (scene == SCENE_DIGITAL || scene == SCENE_ANALOG) return &clock_menu;
 	return mode_now() ? mode_now()->menu : NULL;
 }
 
@@ -820,7 +818,6 @@ int main(void)
 
 		struct scope_time t;
 		clock_now(&t);
-		if (scene == SCENE_CRAZY && !menu_open) crazy_update(dt, &t, in);   /* not a mode: the radio may play behind it */
 		sound_frame(scene == SCENE_RUNNER, scene == SCENE_TRAILER && trailer_playing(), &t);   /* the effects of this frame's update start now */
 		if (wifi && !video_playing()) led_poll(t.set, settings.ssid[0] != 0, pad.connected, pressed != 0);
 		static int menu_pass;
@@ -844,7 +841,6 @@ int main(void)
 			else if (scene == SCENE_TEST) scope_scene_test(dl);
 			else if (scene == SCENE_DIGITAL) scope_scene_digital(dl, &t, settings.h12);
 			else if (scene == SCENE_ANALOG) scope_scene_analog(dl, &t);
-			else if (scene == SCENE_CRAZY) crazy_draw(dl, &t);
 			else if (scene == SCENE_RADIO) radio_draw(dl, dt);
 			else if (mode_now()) mode_now()->draw(dl);
 			else if (scene == SCENE_TRAILER) trailer_draw(dl);

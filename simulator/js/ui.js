@@ -44,6 +44,7 @@ document.getElementById('runnerhelp').hidden = S.scene !== 'runner';
 document.getElementById('fonthelp').hidden = S.scene !== 'font';
 document.getElementById('diverhelp').hidden = S.scene !== 'diver';
 document.getElementById('kiwihelp').hidden = S.scene !== 'kiwi';
+document.getElementById('crazyhelp').hidden = S.scene !== 'crazy';
 document.getElementById('comichelp').hidden = S.scene !== 'comics';
 document.getElementById('gianahelp').hidden = S.scene !== 'giana';
 document.getElementById('bubblehelp').hidden = S.scene !== 'bubble';
@@ -112,6 +113,7 @@ function onScene() {
   document.getElementById('fonthelp').hidden = S.scene !== 'font';
   document.getElementById('diverhelp').hidden = S.scene !== 'diver';
   document.getElementById('kiwihelp').hidden = S.scene !== 'kiwi';
+  document.getElementById('crazyhelp').hidden = S.scene !== 'crazy';
   document.getElementById('comichelp').hidden = S.scene !== 'comics';
   document.getElementById('gianahelp').hidden = S.scene !== 'giana';
   document.getElementById('bubblehelp').hidden = S.scene !== 'bubble';
