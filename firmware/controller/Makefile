@@ -254,9 +254,9 @@ build-host/install_test: test/install_test.c src/system/install.c src/system/ins
 	@mkdir -p build-host
 	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/boot -o $@ test/install_test.c src/system/install.c src/system/crc32.c
 
-build-host/menu_test: test/menu_test.c src/scenes/help.c src/scenes/help.h src/scenes/menu.c src/output/brightness.c src/scenes/menu.h src/system/roms.h ../common/boot/programs.h
+build-host/menu_test: test/menu_test.c src/scenes/clock_menu.c src/scenes/help.c src/scenes/help.h src/scenes/menu.c src/output/brightness.c src/scenes/menu.h src/system/roms.h ../common/boot/programs.h
 	@mkdir -p build-host
-	cc $(CFLAGS) -I../common/snes -I../common/boot -o $@ test/menu_test.c src/scenes/help.c src/scenes/menu.c -DSID_BUS_PARALLEL src/output/brightness.c $(wildcard ../common/scope/*.c) -lm
+	cc $(CFLAGS) -I../common/snes -I../common/boot -o $@ test/menu_test.c src/scenes/clock_menu.c src/scenes/help.c src/scenes/menu.c -DSID_BUS_PARALLEL src/output/brightness.c $(wildcard ../common/scope/*.c) -lm
 
 build-host/brightness_test: test/brightness_test.c src/output/brightness.c src/output/brightness.h src/scenes/menu.c src/scenes/menu.h test/fake/hardware/i2c.h
 	@mkdir -p build-host
@@ -272,13 +272,14 @@ preview: build-host/preview
 	cp build-host/menu-2.png docs/menu.png
 	cp build-host/menu-3.png docs/menu-settings.png
 	rsvg-convert build-host/menu-own.svg -o docs/menu-own.png
+	rsvg-convert build-host/menu-clock.svg -o docs/menu-clock.png
 	rsvg-convert build-host/cal.svg -o docs/cal.png
 	rsvg-convert build-host/strokes.svg -o docs/strokes.png
 	rsvg-convert build-host/snes.svg -o docs/snes-tunes.png
 
-build-host/preview: test/preview.c test/svg.h src/scenes/help.c src/scenes/help.h src/scenes/menu.c src/output/brightness.c src/scenes/menu.h src/output/calib.c src/output/calib.h src/output/strokes.c src/output/strokes.h src/output/spirals.c src/output/spirals.h src/output/stream.c $(wildcard ../common/scope/*.c ../common/scope/*.h)
+build-host/preview: test/preview.c test/svg.h src/scenes/clock_menu.c src/scenes/help.c src/scenes/help.h src/scenes/menu.c src/output/brightness.c src/scenes/menu.h src/output/calib.c src/output/calib.h src/output/strokes.c src/output/strokes.h src/output/spirals.c src/output/spirals.h src/output/stream.c $(wildcard ../common/scope/*.c ../common/scope/*.h)
 	@mkdir -p build-host
-	cc $(CFLAGS) -I../common/snes -I../common/boot -o $@ test/preview.c src/scenes/menu.c src/scenes/help.c -DSID_BUS_PARALLEL src/output/brightness.c src/output/calib.c src/output/strokes.c src/output/spirals.c src/output/stream.c $(wildcard ../common/scope/*.c) -lm
+	cc $(CFLAGS) -I../common/snes -I../common/boot -o $@ test/preview.c src/scenes/menu.c src/scenes/help.c src/scenes/clock_menu.c -DSID_BUS_PARALLEL src/output/brightness.c src/output/calib.c src/output/strokes.c src/output/spirals.c src/output/stream.c $(wildcard ../common/scope/*.c) -lm
 
 clean:
 	rm -rf build-host build build-sidkick

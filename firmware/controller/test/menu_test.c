@@ -28,6 +28,19 @@ bool app_game_there(unsigned game) { return here == game || (reached && on_serve
 bool app_game_may(unsigned game) { return app_game_there(game) || coming; }
 bool app_game_waits(unsigned game) { return waits == game; }
 
+#include "clock_menu.h"
+#include "notes.h"
+#include "sound.h"
+#include "cards.h"
+static enum scene face = SCENE_DIGITAL;
+static bool chimes = true;
+static int noted_options;
+enum scene app_scene(void) { return face; }
+void app_set_scene(enum scene s, bool attract) { (void)attract; face = s; }
+void card_scene(enum scene s, bool attract) { (void)s; (void)attract; }
+bool sound_chimes(void) { return chimes; }
+void sound_set_chimes(bool on) { chimes = on; }
+void notes_option(enum note_option o) { noted_options |= o; }
 static int bad, cal_resets;
 void app_cal_reset(void) { cal_resets++; }
 /* A help page: fits beside the round edge, its letters are in the font, and few enough orbits for a list */
@@ -120,7 +133,7 @@ int main(void)
 	if (menu_main()) { printf("the clock's leads to the clock's\n"); bad++; }
 	menu_reset(NULL);
 	if (menu_own() || menu_main() || menu_key(MENU_BACK) != MENU_CLOSE) { printf("without its own it is another menu\n"); bad++; }
-	static const struct menu_app *const pages[] = {&help_cal, &help_letters, &help_strokes, &help_tilted, &help_spirals};
+	static const struct menu_app *const pages[] = {&help_cal, &help_letters, &help_strokes, &help_tilted, &help_spirals, &clock_menu};
 	for (unsigned i = 0; i < sizeof pages / sizeof *pages; i++) fits(pages[i]);
 	/* RESET: only the second press, and not one from before the page was closed */
 	menu_reset(&help_cal); menu_key(MENU_OK);
@@ -128,6 +141,17 @@ int main(void)
 	if (cal_resets) { printf("reset by one press\n"); bad++; }
 	menu_key(MENU_OK); menu_key(MENU_OK);
 	if (cal_resets != 1) { printf("%d resets\n", cal_resets); bad++; }
+	/* the clock's: the face, 12 hours, the chimes, each there and back; the last two are noted, the face as the scene */
+	menu_reset(&clock_menu);
+	menu_key(MENU_OK);
+	if (face != SCENE_ANALOG || noted_options) { printf("not the analog face\n"); bad++; }
+	menu_key(MENU_LEFT);
+	menu_key(MENU_DOWN); menu_key(MENU_RIGHT);
+	if (face != SCENE_DIGITAL || !settings.h12 || noted_options != NOTE_HOURS) { printf("not 12 hours\n"); bad++; }
+	menu_key(MENU_DOWN); menu_key(MENU_RIGHT);
+	if (chimes || noted_options != (NOTE_HOURS | NOTE_CHIMES) || (menu_lines(&title, l, &sel), strcmp(l[2].value, "OFF"))) { printf("the chimes aren't off\n"); bad++; }
+	menu_key(MENU_LEFT);
+	if (!chimes) { printf("the chimes aren't on again\n"); bad++; }
 	if (!bad) printf("menu_test: ok\n");
 	return bad != 0;
 }

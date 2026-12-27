@@ -24,7 +24,7 @@ struct settings {
 	                  * Was the scene's number, 0..19 (now in notes.h). Its byte is used, not a new version,
 	                  * because Kart, Doom and the boot loader read these settings too, and an older build
 	                  * of them refuses a newer version */
-	bool h12;        /* the digital face in 12 hours */
+	bool h12;        /* the digital face in 12 hours: chosen in the clock's menu and kept in notes.h; this is the start's value */
 	bool drift;      /* burn-in drift */
 	/* version 3 */
 	bool round;      /* the round tube: the picture is cut at its edge (SCOPE_TUBE_R); off for a scope */

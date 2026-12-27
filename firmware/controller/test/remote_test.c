@@ -331,8 +331,13 @@ void app_set_scene(enum scene s, bool attract)
 	if (on == SCENE_COMICS) comics_mode.enter(true);
 	notes_scene(s);
 }
+static bool chimes = true;
+bool sound_chimes(void) { return chimes; }
+void sound_set_chimes(bool c) { chimes = c; }
 static void clock_starts(void)
 {
+	settings.h12 = false;
+	chimes = true;
 	if (on == SCENE_COMICS) comics_mode.leave();
 	fetch_stop();
 	note_start = WAITS;
@@ -367,7 +372,7 @@ static void notes_test(void)
 	notes_run(1);
 	app_set_scene(SCENE_COMICS, true);
 	notes_run(10);
-	CHECK(!strcmp(stored, "scene COMICS\nstation 4 80s80s Depeche Mode\n"), "stored: %s", stored);
+	CHECK(!strcmp(stored, "scene COMICS\nstation 4 80s80s Depeche Mode\nhours 24\n"), "stored: %s", stored);
 	radio_name[0] = 0;
 	clock_starts();
 	notes_run(3);
@@ -393,15 +398,28 @@ static void notes_test(void)
 	classics = false;
 	notes_option(NOTE_TUNES);
 	notes_run(10);
-	CHECK(!strcmp(stored, "scene ANALOG\nstation 4 80s80s Depeche Mode\nsnes in order\n"), "stored: %s", stored);
+	CHECK(!strcmp(stored, "scene ANALOG\nstation 4 80s80s Depeche Mode\nhours 24\nsnes in order\n"), "stored: %s", stored);
 	clock_starts();
 	app_set_scene(SCENE_COMICS, true);
 	notes_run(12);
-	CHECK(in_order && on == SCENE_COMICS && settings.station == 4 && !strcmp(stored, "scene COMICS\nstation 4 80s80s Depeche Mode\nsnes in order\n"), "%d, stored: %s", in_order, stored);
+	CHECK(in_order && on == SCENE_COMICS && settings.station == 4 && !strcmp(stored, "scene COMICS\nstation 4 80s80s Depeche Mode\nhours 24\nsnes in order\n"), "%d, stored: %s", in_order, stored);
+	/* the clock's menu: 12 hours and no chimes, back after a start; what is chosen before the notes are here stays */
+	settings.h12 = true; chimes = false;
+	notes_option(NOTE_HOURS); notes_option(NOTE_CHIMES);
+	notes_run(10);
+	CHECK(strstr(stored, "\nhours 12\nno chimes\nsnes in order\n"), "stored: %s", stored);
+	clock_starts();
+	notes_run(12);
+	CHECK(settings.h12 && !chimes, "12 hours %d, chimes %d", settings.h12, chimes);
+	clock_starts();
+	settings.h12 = false; chimes = true;
+	notes_option(NOTE_HOURS); notes_option(NOTE_CHIMES);
+	notes_run(12);
+	CHECK(!settings.h12 && chimes && strstr(stored, "hours 24\nsnes"), "stored: %s", stored);
 	clock_starts();
 	notes_option(NOTE_SNES);                         /* chosen: RANDOM */
 	notes_run(12);
-	CHECK(!in_order && on == SCENE_COMICS && !strcmp(stored, "scene COMICS\nstation 4 80s80s Depeche Mode\n"), "stored: %s", stored);
+	CHECK(!in_order && on == SCENE_COMICS && !strcmp(stored, "scene COMICS\nstation 4 80s80s Depeche Mode\nhours 24\n"), "stored: %s", stored);
 	app_set_scene(SCENE_ANALOG, true);
 	notes_run(10);
 	/* a server that doesn't answer at first: nothing is written over what it knows */

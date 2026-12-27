@@ -40,12 +40,22 @@ static struct scope_dl dl;
 #include "svg.h"
 
 void app_cal_reset(void) {}
+#include "cards.h"
+#include "clock_menu.h"
+#include "notes.h"
+#include "sound.h"
+enum scene app_scene(void) { return SCENE_DIGITAL; }
+void app_set_scene(enum scene s, bool attract) { (void)s; (void)attract; }
+void card_scene(enum scene s, bool attract) { (void)s; (void)attract; }
+bool sound_chimes(void) { return true; }
+void sound_set_chimes(bool on) { (void)on; }
+void notes_option(enum note_option o) { (void)o; }
 static const char *own_value(int i) { (void)i; return "RANDOM"; }
 
 int main(void)
 {
 	const int px = 800;
-	for (int s = 0; s < 12; s++) {
+	for (int s = 0; s < 13; s++) {
 		if (s == 1) menu_key(MENU_UP);   /* the first page's last line: SETTINGS */
 		if (s == 2) menu_key(MENU_OK);   /* its page */
 		scope_dl_begin(&dl, 0, 0);
@@ -53,6 +63,10 @@ int main(void)
 		if (s < 3) {
 			menu_draw(&dl);
 			snprintf(name, sizeof name, "build-host/menu-%d.svg", s + 1);
+		} else if (s == 12) {
+			menu_reset(&clock_menu);
+			menu_draw(&dl);
+			snprintf(name, sizeof name, "build-host/menu-clock.svg");
 		} else if (s > 6) {
 			static const struct menu_app *const pages[] = {&help_cal, &help_letters, &help_strokes, &help_tilted, &help_spirals};
 			menu_reset(pages[s - 7]);

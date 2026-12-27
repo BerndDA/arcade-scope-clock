@@ -14,7 +14,7 @@ const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "
                                               "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO", "COMICS",
                                               "KIWI DES SCHICKSALS", "VIDEO", "GIANA SISTERS", "TRAILER", "BUBBLE BOBBLE", "VECTREX", "GAME BOY", "FROGGER", "BOULDER DASH", "THRUST", "SNES TUNES", "MOD TUNES"};
 
-enum kind { SCENE, C64GAME, VXCART, GBCART, SNES, DOOM, H12, DRIFT, SCREEN, EDGE, SIDCHIP, SOUND, SPEAKER, WIFI, CAL, SUB, BRIGHT };
+enum kind { SCENE, C64GAME, VXCART, GBCART, SNES, DOOM, DRIFT, SCREEN, EDGE, SIDCHIP, SOUND, SPEAKER, WIFI, CAL, SUB, BRIGHT };
 struct item {
 	const char *label;
 	enum kind kind;
@@ -49,7 +49,6 @@ static const struct item settings_items[] = {
 	{"SPEAKER", SPEAKER, 0},
 	{"TEST PATTERN", SCENE, SCENE_TEST},
 	{"CALIBRATE", CAL, 0},
-	{"12 HOURS", H12, 0},
 	{"DRIFT", DRIFT, 0},
 	{"SCREEN", SCREEN, 0},
 	{"SCREEN EDGE", EDGE, 0},
@@ -147,7 +146,6 @@ bool menu_main(void)
 static bool change(enum kind k, int dir)
 {
 	switch (k) {
-	case H12: settings.h12 = !settings.h12; return true;
 	case DRIFT: settings.drift = !settings.drift; return true;
 	case SCREEN: settings.round = !settings.round; return true;
 	case EDGE: settings.edge = settings_edge() ? 0 : SETTINGS_EDGE; return true;
@@ -265,7 +263,6 @@ int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
 			edit = !waits && snes_more();
 			break;
 		}
-		case H12: snprintf(v, 16, "%s", settings.h12 ? "ON" : "OFF"); break;
 		case DRIFT: snprintf(v, 16, "%s", settings.drift ? "ON" : "OFF"); break;
 		case SCREEN: snprintf(v, 16, "%s", settings.round ? "TUBE" : "SCOPE"); break;
 		case EDGE: snprintf(v, 16, "%s", settings_edge() ? "ON" : "OFF"); break;

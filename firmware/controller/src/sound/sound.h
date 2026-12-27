@@ -20,6 +20,10 @@ void sound_resume(void);
 /* Cut the sounds off (the trailer's, when its scene is left) */
 void sound_stop(void);
 
+/* The chimes, on or off (the clock faces' menu; kept in notes.h) */
+bool sound_chimes(void);
+void sound_set_chimes(bool on);
+
 /* Once a frame (50 Hz), after the game's update: its effects, the theme in
  * BEAM RUNNER, the chimes (not over the trailer), then the driver's tick */
 void sound_frame(bool runner, bool trailer, const struct scope_time *t);

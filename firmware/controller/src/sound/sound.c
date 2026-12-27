@@ -16,6 +16,7 @@
 static bool paused;
 static int music = -1;   /* the tune that plays (SD_TUNE_*), or -1 */
 static int last_chime = -1;
+static bool no_chimes;
 
 static void write(uint8_t reg, uint8_t val)
 {
@@ -52,6 +53,13 @@ void sound_stop(void)
 	if (!paused) sd_stop();
 }
 
+bool sound_chimes(void) { return !no_chimes; }
+void sound_set_chimes(bool on)
+{
+	no_chimes = !on;
+	if (!on) sound_stop();   /* one that rings now, too */
+}
+
 void sound_frame(bool runner, bool trailer, const struct scope_time *t)
 {
 	if (paused) {
@@ -76,7 +84,7 @@ void sound_frame(bool runner, bool trailer, const struct scope_time *t)
 		int key = t->hour * 60 + t->min;
 		if (key != last_chime) {
 			last_chime = key;
-			if (trailer) {
+			if (trailer || no_chimes) {
 				sd_tick();
 				return;
 			}

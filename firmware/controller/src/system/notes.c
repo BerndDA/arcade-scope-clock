@@ -12,6 +12,7 @@
 #include "radio.h"
 #include "settings.h"
 #include "snes_tunes.h"
+#include "sound.h"
 #include "timesync.h"
 #include "tunes.h"
 
@@ -29,7 +30,7 @@ static uint32_t turn;               /* which fetch is ours: a scene that needs o
 static uint64_t at;                 /* not before */
 static int tries;
 static bool changed;
-static char text[128];              /* "scene COMICS\nstation 2 80s80s Depeche Mode\nsnes in order\n" */
+static char text[256];              /* "scene COMICS\nstation 2 80s80s Depeche Mode\nhours 12\nsnes in order\n" */
 
 static void change(void)
 {
@@ -61,6 +62,8 @@ static void read_notes(void)
 	for (char *line = strtok(text, "\n"); line; line = strtok(NULL, "\n")) {
 		if (!strcmp(line, "snes in order") && !(own_options & NOTE_SNES)) snes_tunes_order(true);
 		if (!strcmp(line, "tunes classics") && !(own_options & NOTE_TUNES)) tunes_choose(true);
+		if (!strncmp(line, "hours ", 6) && !(own_options & NOTE_HOURS)) settings.h12 = !strcmp(line + 6, "12");
+		if (!strcmp(line, "no chimes") && !(own_options & NOTE_CHIMES)) sound_set_chimes(false);
 		if (!strncmp(line, "station ", 8) && !own_station) {
 			const int n = atoi(line + 8);
 			const char *name = strchr(line + 8, ' ');   /* (an older clock's note: only the number) */
@@ -126,7 +129,8 @@ void notes_poll(void)
 		if (!changed) return;
 		sending = true;
 		changed = false;   /* (a new one meanwhile sets it again) */
-		const int n = snprintf(text, sizeof text, "scene %s\nstation %d %s\n%s%s", scene_names[noted], settings.station, radio_station(), snes_tunes_in_order() ? "snes in order\n" : "", tunes_classics() ? "tunes classics\n" : "");
+		const int n = snprintf(text, sizeof text, "scene %s\nstation %d %s\nhours %d\n%s%s%s", scene_names[noted], settings.station, radio_station(),
+		                       settings.h12 ? 12 : 24, sound_chimes() ? "" : "no chimes\n", snes_tunes_in_order() ? "snes in order\n" : "", tunes_classics() ? "tunes classics\n" : "");
 		fetch_put(FILES_URL "state/clock", (const uint8_t *)text, (uint32_t)n);
 	}
 	turn = fetch_turn();
