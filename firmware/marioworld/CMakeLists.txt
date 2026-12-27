@@ -29,7 +29,7 @@ add_executable(scope_mworld src/main.c src/scene.c ${KART}/picture.c ${KART}/sav
 pico_generate_pio_header(scope_mworld ${CLOCK}/output/beam.pio)
 pico_btstack_make_gatt_header(scope_mworld PRIVATE ${CLOCK}/system/clock_gatt.gatt)
 target_include_directories(scope_mworld PRIVATE src test ${KART} ${CMAKE_CURRENT_BINARY_DIR} ${SNES} ${SNES}/test ${TOOL} ${DOOM} ${CLOCK}/output ${CLOCK}/system ${CLOCK}/sound ${COMMON}/scope ${COMMON}/boot)
-target_compile_definitions(scope_mworld PRIVATE W65_HOT SPC_HOT STACK_KB=8 PIECES=6 SMW_SHAPES=600 SMW_FAR_FILE_ONLY SMW_LATER=later SMW_ROWS=72 SMW_TEXT_LIST=picture_list PIC_DIM_SHORT "SMW_HOT=__attribute__((section(\".time_critical.smw\")))"
+target_compile_definitions(scope_mworld PRIVATE W65_HOT SPC_HOT STACK_KB=8 PIECES=6 SMW_SHAPES=600 SMW_FAR_FILE_ONLY SMW_LATER=later SMW_ROWS=72 SMW_TEXT_LIST=picture_list PIC_DIM_SHORT PIC_ORBITS=590 "SMW_HOT=__attribute__((section(\".time_critical.smw\")))"
     PICO_USE_STACK_GUARDS=0 USBD_PRODUCT="Arcade Scope MWorld" SCOPE_DL_MAX=800 VIDEO_CHUNK=4 PIC_SHAPES=1 QSIZE=2048 SID_KICK SID_KICK_SOCKET CFG_TUD_CDC_TX_BUFSIZE=1024
     SAVES_GAME=CARRY_MWORLD KART_SNES SID_BUS_SNES=true USBVIEW_SNES)
 # The clock's hardware, as it is built: see ../controller/CMakeLists.txt

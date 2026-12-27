@@ -12,7 +12,9 @@
 
 #define BRIGHT 3.0f             /* the strokes' repeats, times the usual; the dim ones 1, dim ellipses 2: as in the clock's VIDEO scene */
 #define LEAST  0.5f
-#define ORBITS 490              /* 60 frames a second have 520 */
+#ifndef PIC_ORBITS              /* Super Mario World has more */
+#define PIC_ORBITS 490          /* 60 pictures a second have 520; a longer one is shown fewer times a second, the game runs on */
+#endif
 
 bool picture_wide;
 static struct scope_dl *dl;
@@ -52,12 +54,12 @@ static void fit(void)
 {
 	int orbits = scope_dl_orbits(dl);
 
-	if (orbits > ORBITS) {
+	if (orbits > PIC_ORBITS) {
 		int fits = (int)(LEAST * 8.0f), not = (int)(BRIGHT * 8.0f);     /* (the least is taken, fitting or not) */
 		darker++;
 		while (not - fits > 1) {
 			const int k = (fits + not) / 2;
-			if (as_bright((float)k / 8.0f) <= ORBITS) fits = k; else not = k;
+			if (as_bright((float)k / 8.0f) <= PIC_ORBITS) fits = k; else not = k;
 		}
 		orbits = as_bright((float)fits / 8.0f);
 	}
