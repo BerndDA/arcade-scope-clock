@@ -31,6 +31,7 @@
 #include "loading.h"
 #include "brightness.h"
 #include "clock_menu.h"
+#include "dac_menu.h"
 #include "help.h"
 #include "menu.h"
 #include "mode.h"
@@ -250,6 +251,7 @@ static const struct menu_app *own_menu(void)
 {
 	if (scene == SCENE_TEST) return cal ? &help_cal : letters ? &help_letters : strokes ? &help_strokes : tilted ? &help_tilted : spirals ? &help_spirals : NULL;
 	if (scene == SCENE_TUNES) return &tunes_menu;
+	if (scene == SCENE_RADIO) return &radio_menu;
 	if (scene == SCENE_DIGITAL || scene == SCENE_ANALOG) return &clock_menu;
 	return mode_now() ? mode_now()->menu : NULL;
 }

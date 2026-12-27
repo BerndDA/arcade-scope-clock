@@ -6,6 +6,10 @@ typedef unsigned uint;
 typedef uint64_t absolute_time_t;
 typedef volatile uint32_t spin_lock_t;
 #define __not_in_flash_func(f) f
+#define __not_in_flash(group)
+#ifndef __no_inline_not_in_flash_func
+#define __no_inline_not_in_flash_func(f) f
+#endif
 #define GPIO_FUNC_PWM 0
 #define GPIO_OUT 1
 #define clk_sys 0

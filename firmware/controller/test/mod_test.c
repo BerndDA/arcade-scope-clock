@@ -1,6 +1,7 @@
 /* MOD TUNES from the server to the bus: mod_tunes.c, digi_play.c and remote.c as they are, a simulated clock and network.
  * `mod_test SONG.mod|SONG.xmc OUT.svg`: checks, and its picture */
 #include "../src/scenes/mod_tunes.c"
+#include "notes.h"
 #include "crc32.h"
 
 #include <math.h>
@@ -42,6 +43,9 @@ static uint32_t last_due, writes;
 static uint8_t heard[44100 * 300];
 void sid_bus_flush(void) { dac_mode = false; last_due = time_us_32(); }
 void sid_bus_model(bool b) { (void)b; }
+void sid_bus_dac_led(bool on) { (void)on; }
+bool sid_bus_dac_led_on(void) { return true; }
+void notes_option(enum note_option o) { (void)o; }
 void sid_bus_get_stats(struct sid_bus_stats *s, bool r) { (void)r; memset(s, 0, sizeof *s); }
 bool sid_bus_queue(uint32_t due, uint8_t reg, uint8_t val)
 {

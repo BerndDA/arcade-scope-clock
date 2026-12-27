@@ -75,6 +75,7 @@ $(B)/venv/ok:
 check-loader: image $(B)/venv/ok
 	$(B)/venv/bin/python test/loader.py $(B)/flash.bin $(BASE)
 	$(B)/venv/bin/python test/dac.py $(BACKUP) $(PLAIN) $(B)/skpico-0.31.bin
+	$(B)/venv/bin/python test/led.py $(B)/skpico-0.31.bin ../controller/src/sound/sid_bus.c
 	set -e; for o in $(OTHER); do test/flash.sh $(BASE) $(B)/flash.bin $$o; done
 check: $(B)/player
 	@$(B)/player "$(ROM)" $(THEIRS)/theirs.bin 6000 $(if $(WAV),$(B)/player.pcm)

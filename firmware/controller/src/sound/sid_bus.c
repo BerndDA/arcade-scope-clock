@@ -28,13 +28,18 @@
  *
  * Its commands, from its source (frntc/SIDKick-pico, Source/SKpico.c; not
  * documented elsewhere), all write-only: $FF to $D41F opens the config mode
- * for 25 ms, $D41E points at a config byte, $D41D writes it, $FE to $D41D
+ * for 25 ms, $D41E = n points at config byte 64 n (224 + n: byte n), $D41D writes it and goes on to the next, $FE to $D41D
  * applies them ($FF would also write its flash). $FC to $D41F: DAC mode,
  * each write to $D418 an unsigned 8-bit sample, held until the next (its
  * SID emulation is off meanwhile). $FA: back to the SID, but it then emulates
  * all the cycles since $FC in one go, so after some minutes of radio it
  * hangs for minutes. So out of the DAC mode with $F9 instead (v0.22 on,
  * only in the mono DAC mode): it restarts, see restart() below.
+ *
+ * Its LED: config byte 51, 0 dark, 1 its colours (the default), 2 and 3 one colour. In none of its papers or
+ * published sources: found in the code of 0.31 beta, whose sound loop reads the byte itself every 1024 samples. So
+ * written is enough, nothing is applied ($FE, which would take a while), and samples can go on right behind it.
+ * $F9 leaves it as it is.
  */
 #include "sid_bus.h"
 
@@ -271,6 +276,30 @@ static void __not_in_flash_func(send_model)(void)
 	write_reg(SID_BUS_CMD | 0x1D, 0xFE);   /* apply, and out of the config mode */
 }
 
+/* Its LED (locked): dark or not. Only its own firmware has these commands */
+static volatile bool dac_dark;    /* wanted in the DAC mode */
+static volatile int led = -1;     /* what it was told: 1 on, 0 dark; -1 unknown, it may be dark from before the clock's restart */
+/* The config bytes from 31 on, as far as its LED's, 51: the others at their defaults (its filters), which it has.
+ * $D41E chooses 64 of them at a time, and byte n (up to 31) only by 224 + n; each write to $D41D goes on to the next */
+#define LED_FROM 31
+static const uint8_t __not_in_flash("sid_bus") led_config[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01, 0, 0x34, 0, 0, 0x37, 0xAA, 0, 0x01, 0x0A, 0xA0};
+_Static_assert(LED_FROM + sizeof led_config == 51, "the LED's byte comes next");
+static void __no_inline_not_in_flash_func(send_led)(bool dark)   /* (three callers, and Doom has no RAM to spare) */
+{
+	if (snes || led == !dark) return;
+	led = !dark;
+	for (uint i = 0; i < sizeof led_config + 4; i++) {
+		const uint n = i - 2;
+		uint8_t reg = SID_BUS_CMD | 0x1D, val = dark ? 0 : 1;           /* n == sizeof led_config: the LED's */
+
+		if (i == 0) { reg = SID_BUS_CMD | 0x1F; val = 0xFF; }           /* the config mode */
+		else if (i == 1) { reg = SID_BUS_CMD | 0x1E; val = 224 + LED_FROM; }
+		else if (n < sizeof led_config) val = led_config[n];
+		else if (n > sizeof led_config) { reg = SID_BUS_CMD | 0x1F; val = 0; }   /* no command there: only out of the config mode, which would swallow the next write */
+		write_reg(reg, val);
+	}
+}
+
 /* With interrupts off, the queue empty */
 static void restart(void)
 {
@@ -353,6 +382,8 @@ static bool __not_in_flash_func(kick_up)(void)
 		if (kick == RESTARTING) {
 			write_reg(SID_BUS_CMD | 0x1F, 0xFA);   /* only for one older than v0.22, which didn't restart */
 			if (model >= 0) send_model();
+			led = -1;
+			send_led(false);
 			kick = CHIP_SENT;
 			kick_us = time_us_64() + MODEL_HOLD_US;
 			continue;
@@ -366,6 +397,7 @@ static bool __not_in_flash_func(kick_up)(void)
 		if (!amp_off && !muted) ctl |= CTL_AMP_EN;   /* goes out with the next write */
 #endif
 		if (image_dac) {
+			send_led(dac_dark);
 			write_reg(SID_BUS_CMD | 0x1F, 0xFC);
 			write_reg(0x18, image[0x18]);   /* a sample */
 			in_dac = true;
@@ -401,6 +433,10 @@ static void __not_in_flash_func(send_due)(void)
 			continue;
 		}
 #ifdef SID_KICK
+		if (q[h % QSIZE].reg == (SID_BUS_CMD | 0x1F) && q[h % QSIZE].val == 0xFC) {
+			send_led(dac_dark);
+			in_dac = true;
+		}
 		/* Samples whose successor is due, too (the main loop was held up): only the last one goes out. All of them in one
 		 * go, 4 us each, held up the beam's refill on core 1: VIDEO's blocks last 0.5 ms, then the DMA sent what lies behind them */
 		const uint32_t nx = h + 1;
@@ -408,9 +444,6 @@ static void __not_in_flash_func(send_due)(void)
 		if (!stale)
 #endif
 		write_reg(q[h % QSIZE].reg, q[h % QSIZE].val);
-#ifdef SID_KICK
-		if (q[h % QSIZE].reg == (SID_BUS_CMD | 0x1F) && q[h % QSIZE].val == 0xFC) in_dac = true;
-#endif
 		uint32_t late = now - due;
 		if ((int32_t)late > 0 && late > stats.late_max) stats.late_max = late;
 		stats.writes++;
@@ -648,6 +681,20 @@ void sid_bus_model(bool is8580)
 	(void)is8580;
 #endif
 }
+
+#ifdef SID_KICK
+void sid_bus_dac_led(bool on)
+{
+	uint32_t irq = lock();
+	dac_dark = !on;
+	if (kick == UP && in_dac) send_led(dac_dark);   /* else when it goes into the DAC mode */
+	unlock(irq);
+}
+bool sid_bus_dac_led_on(void) { return !dac_dark; }
+#else
+void sid_bus_dac_led(bool on) { (void)on; }
+bool sid_bus_dac_led_on(void) { return true; }
+#endif
 
 void sid_bus_get_stats(struct sid_bus_stats *st, bool reset)
 {

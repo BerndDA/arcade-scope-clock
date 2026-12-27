@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "dac_menu.h"
 #include "digi_play.h"
 #include "pico/stdlib.h"
 #include "files.h"
@@ -218,4 +219,5 @@ const struct mode mod_tunes_mode = {
 	.update = update,
 	.draw = draw,
 	.stats = stats,
+	.menu = &mod_menu,
 };

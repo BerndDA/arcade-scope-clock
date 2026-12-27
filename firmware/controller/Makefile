@@ -73,9 +73,9 @@ build-host/song.spc: $(SNES)/test/song.py
 	python3 $< $@
 
 # MOD TUNES from the server to the bus, and its picture (build-host/song.*.svg)
-build-host/mod_test: test/mod_test.c test/svg.h src/scenes/mod_tunes.c src/scenes/mod_tunes.h src/sound/digi_play.c src/sound/digi_play.h src/system/remote.c src/system/remote.h $(wildcard ../common/mod/*.c ../common/mod/*.h) ../common/scope/tracker.c ../common/scope/scope.h
+build-host/mod_test: test/mod_test.c test/svg.h src/scenes/mod_tunes.c src/scenes/mod_tunes.h src/scenes/dac_menu.c src/scenes/dac_menu.h src/sound/digi_play.c src/sound/digi_play.h src/system/remote.c src/system/remote.h $(wildcard ../common/mod/*.c ../common/mod/*.h) ../common/scope/tracker.c ../common/scope/scope.h
 	@mkdir -p build-host
-	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -DSID_KICK -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/mod -I../common/snes -I../common/sound '-DMODE_VAR(x)=' -o $@ test/mod_test.c src/sound/digi_play.c src/system/remote.c src/system/crc32.c $(addprefix ../common/mod/,mod.c xmc.c song.c) ../common/sound/digi.c ../common/sound/digi_levels.c $(wildcard ../common/scope/*.c) -lm
+	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -DSID_KICK -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/mod -I../common/snes -I../common/sound '-DMODE_VAR(x)=' -o $@ test/mod_test.c src/scenes/dac_menu.c src/sound/digi_play.c src/system/remote.c src/system/crc32.c $(addprefix ../common/mod/,mod.c xmc.c song.c) ../common/sound/digi.c ../common/sound/digi_levels.c $(wildcard ../common/scope/*.c) -lm
 
 # tools/xm.py: do the songs in XM (a folder) sound the same after it? (brew install libxmp)
 XM ?= ../../server/mod/xm
@@ -254,7 +254,7 @@ build-host/install_test: test/install_test.c src/system/install.c src/system/ins
 	@mkdir -p build-host
 	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/boot -o $@ test/install_test.c src/system/install.c src/system/crc32.c
 
-build-host/menu_test: test/menu_test.c src/scenes/clock_menu.c src/scenes/help.c src/scenes/help.h src/scenes/menu.c src/output/brightness.c src/scenes/menu.h src/system/roms.h ../common/boot/programs.h
+build-host/menu_test: test/menu_test.c src/scenes/dac_menu.c src/scenes/clock_menu.c src/scenes/help.c src/scenes/help.h src/scenes/menu.c src/output/brightness.c src/scenes/menu.h src/system/roms.h ../common/boot/programs.h
 	@mkdir -p build-host
 	cc $(CFLAGS) -I../common/snes -I../common/boot -o $@ test/menu_test.c src/scenes/clock_menu.c src/scenes/help.c src/scenes/menu.c -DSID_BUS_PARALLEL src/output/brightness.c $(wildcard ../common/scope/*.c) -lm
 

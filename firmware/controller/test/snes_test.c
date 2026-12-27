@@ -25,7 +25,9 @@ static enum { SIDS, STARTS_SID, LOADER, STARTS_SNES, SNES } kickp;
 static uint64_t since;
 static uint8_t sid[32], chip_ram[0x10000];
 static bool dac;
-static uint64_t config_us;
+static uint64_t config_us;               /* its config mode, until 25 ms without a write to it */
+static uint8_t config_at, led_byte = 1; /* its LED: config byte 51 */
+static int config_wrong;                /* other bytes written that aren't what it has (../sidkick/test/led.py: its own code) */
 static uint32_t word, junk;
 static uint64_t asked_us;               /* $FF, $FB came */
 static int deaf;                        /* so many restarts its loader misses the word */
@@ -61,7 +63,7 @@ static void kick_tells(void)
 static void kick_time(void)
 {
 	if (kickp == LOADER && fake_us > since + 60000) { kickp = STARTS_SID; since = fake_us; }
-	if (kickp == STARTS_SID && fake_us - since > 380000) { kickp = SIDS; memset(sid, 0, sizeof sid); dac = false; config_us = 0; }
+	if (kickp == STARTS_SID && fake_us - since > 380000) { kickp = SIDS; memset(sid, 0, sizeof sid); dac = false; config_us = 0; }   /* (its settings stay: $F9 doesn't load them) */
 	if (kickp == STARTS_SNES && fake_us - since > 60000) {
 		kickp = SNES;
 		schip_reset(&chip, chip_ram);
@@ -77,7 +79,7 @@ static void kick_time(void)
 	}
 }
 static bool deaf_now;
-static void reboot(void) { kickp = LOADER; since = fake_us + 3000; word = 0; deaf_now = deaf > 0; if (deaf) deaf--; }
+static void reboot(void) { led_byte = 1; kickp = LOADER; since = fake_us + 3000; word = 0; deaf_now = deaf > 0; if (deaf) deaf--; }
 static void kick_hears(uint8_t adr, uint8_t val)
 {
 	kick_time();
@@ -90,7 +92,14 @@ static void kick_hears(uint8_t adr, uint8_t val)
 		if (lose && rand() % lose == 0) { lost_n++; break; }
 		if (slink_heard(&rx, adr, val) == SLINK_TO_SID) reboot(); break;
 	case SIDS:
-		if (adr == 0x1F && val == 0xFF) config_us = fake_us;
+		if (config_us && fake_us - config_us < 25000 && !(adr == 0x1F && (val == 0xFB || val == 0xFF))) {   /* every write is the config's */
+			config_us = 0;
+			if (adr == 0x1E) { config_at = val >= 224 ? val - 224 : 0; config_us = fake_us; }   /* 64 bytes at a time, else */
+			else if (adr == 0x1D && val < 0xFA) { if (config_at == 51) led_byte = val;
+				else if (config_at) config_wrong += val != (config_at == 40 || config_at == 48 ? 1 : config_at == 42 ? 0x34 : config_at == 45 ? 0x37 : config_at == 46 ? 0xAA : config_at == 49 ? 0x0A : config_at == 50 ? 0xA0 : 0);
+				config_at++; config_us = fake_us; }
+		}
+		else if (adr == 0x1F && val == 0xFF) config_us = fake_us;
 		else if (adr == 0x1F && val == 0xFB && config_us && fake_us - config_us < 25000) { reboot(); asked_us = fake_us; }
 		else if (adr == 0x1F && val == 0xFC) dac = true;
 		else if (adr == 0x1F && val == 0xF9 && dac) { kickp = STARTS_SID; since = fake_us; }
@@ -485,6 +494,35 @@ int main(int argc, char **argv)
 #endif
 	enter(true);
 
+	/* the LED in the DAC mode: dark from the menu, at once and at each start of it; on again as the SID and for the SNES */
+	leave();
+	passes(1.5f, nothing);
+	led_byte = 0;                           /* dark from before the clock's restart */
+	sid_bus_restart();
+	passes(1.0f, nothing);
+	CHECK(kickp == SIDS && led_byte == 1, "the LED isn't on: state %d, %d", kickp, led_byte);
+	for (int r = 0; r < 4; r++) {
+		sid_bus_flush();                /* (r odd: into the DAC mode while it still starts) */
+		if (!(r & 1)) passes(0.7f, nothing);
+		if (r == 2) { sid_bus_dac_led(false); CHECK(!dac && led_byte == 1, "dark as the SID"); }
+		sid_bus_queue(time_us_32(), SID_BUS_CMD | 0x1F, 0xFC);
+		sid_bus_queue(time_us_32(), 0x18, 77);
+		passes(0.7f, nothing);
+		CHECK(dac && led_byte == (r < 2) && !config_us && sid[0x18] == 77, "round %d: DAC mode %d, LED %d, sample %d", r, dac, led_byte, sid[0x18]);
+		sid_bus_dac_led(r >= 2);        /* changed while it plays, there and back */
+		CHECK(dac && led_byte == (r >= 2) && !config_us, "round %d: not changed at once", r);
+		sid_bus_queue(time_us_32(), 0x18, 99);
+		passes(0.01f, nothing);
+		CHECK(sid[0x18] == 99, "round %d: the sample after it is lost", r);
+		sid_bus_dac_led(r < 2);
+		CHECK(led_byte == (r < 2), "round %d: not back", r);
+	}
+	sid_bus_flush();
+	passes(0.7f, nothing);
+	CHECK(!config_wrong, "%d other settings changed", config_wrong);
+	CHECK(kickp == SIDS && !dac && led_byte == 1, "as the SID again: LED %d", led_byte);
+	enter(true);
+
 	/* in and out at random, the radio's DAC mode in between */
 	srand(3);
 	for (int r = 0; r < 300; r++) {
@@ -495,6 +533,7 @@ int main(int argc, char **argv)
 			sid_bus_flush();
 			sid_bus_queue(time_us_32(), SID_BUS_CMD | 0x1F, 0xFC);
 			passes(0.1f, nothing);
+			CHECK(!dac || kickp != SIDS || !led_byte, "round %d: the LED is on", r);
 			sid_bus_flush();
 			sound_resume();
 		}
@@ -503,6 +542,7 @@ int main(int argc, char **argv)
 			const bool on = state != NONE;
 			passes(2.2f, nothing);
 			CHECK(kickp == (on ? SNES : SIDS), "round %d: the SIDKick is in state %d, the scene %s", r, kickp, on ? "on" : "off");
+			CHECK(on || led_byte == 1, "round %d: the LED stayed dark", r);
 			CHECK(on || (sid[0x18] == 0x0F && !dac), "round %d: the SID's volume is %d", r, sid[0x18]);
 			for (int v = 0; !on && v < 0x18; v++) CHECK(!sid[v], "round %d: SID register %d is %d", r, v, sid[v]);
 		}

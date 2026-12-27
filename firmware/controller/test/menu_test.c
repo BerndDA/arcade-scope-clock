@@ -45,6 +45,12 @@ void card_scene(enum scene s, bool attract) { (void)s; (void)attract; }
 bool sound_chimes(void) { return chimes; }
 void sound_set_chimes(bool on) { chimes = on; }
 void notes_option(enum note_option o) { noted_options |= o; }
+static bool led = true;
+void sid_bus_dac_led(bool on) { led = on; }
+bool sid_bus_dac_led_on(void) { return led; }
+#define SID_KICK
+#include "../src/scenes/dac_menu.c"
+#undef SID_KICK
 static int bad, cal_resets;
 void app_cal_reset(void) { cal_resets++; }
 /* A help page: fits beside the round edge, its letters are in the font, and few enough orbits for a list */
@@ -174,6 +180,15 @@ int main(void)
 	menu_key(MENU_DOWN); menu_key(MENU_OK);
 	if (!crazy_on || noted_options != (NOTE_HOURS | NOTE_CHIMES | NOTE_CRAZY)) { printf("no crazy sounds\n"); bad++; }
 	if (!chimes) { printf("the chimes aren't on again\n"); bad++; }
+	/* WEB RADIO's and MOD TUNES': one value for both */
+	fits(&radio_menu); fits(&mod_menu);
+	noted_options = 0;
+	menu_reset(&radio_menu);
+	menu_key(MENU_OK);
+	menu_reset(&mod_menu);
+	if (led || noted_options != NOTE_LED || (menu_lines(&title, l, &sel), strcmp(l[0].value, "OFF"))) { printf("the LED isn't off\n"); bad++; }
+	menu_key(MENU_LEFT);
+	if (!led) { printf("the LED isn't on again\n"); bad++; }
 	if (!bad) printf("menu_test: ok\n");
 	return bad != 0;
 }
