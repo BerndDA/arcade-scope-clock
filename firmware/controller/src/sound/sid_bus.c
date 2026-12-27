@@ -381,9 +381,9 @@ static bool __not_in_flash_func(kick_up)(void)
 #endif
 		if (kick == RESTARTING) {
 			write_reg(SID_BUS_CMD | 0x1F, 0xFA);   /* only for one older than v0.22, which didn't restart */
-			if (model >= 0) send_model();
 			led = -1;
 			send_led(false);
+			if (model >= 0) send_model();          /* last: it hears nothing while it applies that */
 			kick = CHIP_SENT;
 			kick_us = time_us_64() + MODEL_HOLD_US;
 			continue;
@@ -690,10 +690,8 @@ void sid_bus_dac_led(bool on)
 	if (kick == UP && in_dac) send_led(dac_dark);   /* else when it goes into the DAC mode */
 	unlock(irq);
 }
-bool sid_bus_dac_led_on(void) { return !dac_dark; }
 #else
 void sid_bus_dac_led(bool on) { (void)on; }
-bool sid_bus_dac_led_on(void) { return true; }
 #endif
 
 void sid_bus_get_stats(struct sid_bus_stats *st, bool reset)

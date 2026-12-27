@@ -59,9 +59,10 @@ bool sid_bus_queue(uint32_t due, uint8_t reg, uint8_t val) { (void)due; (void)re
 void sid_bus_flush(void) {}
 void sid_bus_fade(void) {}
 void sid_bus_model(bool m) { (void)m; }
-static bool dac_led = true;
-void sid_bus_dac_led(bool on) { dac_led = on; }
-bool sid_bus_dac_led_on(void) { return dac_led; }
+#include "dac_menu.h"
+static bool led[2] = {true, true};
+bool dac_led_on(enum dac_scene s) { return led[s]; }
+void dac_led(enum dac_scene s, bool on) { led[s] = on; }
 void viewer_sid(uint32_t due, uint8_t reg, uint8_t val, uint32_t hz) { (void)due; (void)reg; (void)val; (void)hz; }
 void viewer_sid_reset(void) {}
 void pad_card_begin(void) {}
@@ -367,7 +368,7 @@ void sound_set_chimes(bool c) { chimes = c; }
 static void clock_starts(void)
 {
 	settings.h12 = crazy_on = false;
-	chimes = dac_led = true;
+	chimes = led[0] = led[1] = true;
 	if (on == SCENE_COMICS) comics_mode.leave();
 	fetch_stop();
 	note_start = WAITS;
@@ -436,18 +437,24 @@ static void notes_test(void)
 	notes_run(12);
 	CHECK(in_order && on == SCENE_COMICS && settings.station == 4 && !strcmp(said(stored), "scene COMICS\nstation 4 80s80s Depeche Mode\nhours 24\nsnes in order\n"), "%d, stored: %s", in_order, stored);
 	/* the clock's menu: 12 hours and no chimes, back after a start; what is chosen before the notes are here stays */
-	settings.h12 = crazy_on = true; chimes = dac_led = false;
-	notes_option(NOTE_LED); notes_option(NOTE_CRAZY); notes_option(NOTE_HOURS); notes_option(NOTE_CHIMES);
+	settings.h12 = crazy_on = true; chimes = led[DAC_RADIO] = false;
+	notes_option(NOTE_RADIO_LED); notes_option(NOTE_CRAZY); notes_option(NOTE_HOURS); notes_option(NOTE_CHIMES);
 	notes_run(10);
-	CHECK(strstr(stored, "\nhours 12\nno chimes\ncrazy sounds\nsnes in order\ndac led off\n"), "stored: %s", stored);
+	CHECK(strstr(stored, "\nhours 12\nno chimes\ncrazy sounds\nsnes in order\nradio led off\n"), "stored: %s", stored);
 	clock_starts();
 	notes_run(12);
-	CHECK(settings.h12 && !chimes && crazy_on && !dac_led, "12 hours %d, chimes %d", settings.h12, chimes);
+	CHECK(settings.h12 && !chimes && crazy_on && !led[DAC_RADIO] && led[DAC_MOD], "12 hours %d, chimes %d", settings.h12, chimes);
 	clock_starts();
-	settings.h12 = crazy_on = false; chimes = dac_led = true;
-	notes_option(NOTE_LED); notes_option(NOTE_CRAZY); notes_option(NOTE_HOURS); notes_option(NOTE_CHIMES);
+	settings.h12 = crazy_on = false; chimes = led[DAC_RADIO] = true; led[DAC_MOD] = false;
+	notes_option(NOTE_RADIO_LED); notes_option(NOTE_MOD_LED); notes_option(NOTE_CRAZY); notes_option(NOTE_HOURS); notes_option(NOTE_CHIMES);
 	notes_run(12);
-	CHECK(!settings.h12 && chimes && strstr(stored, "hours 24\nsnes"), "stored: %s", stored);
+	CHECK(!settings.h12 && chimes && strstr(stored, "hours 24\nsnes in order\nmod led off\n"), "stored: %s", stored);
+	clock_starts();
+	notes_run(12);
+	CHECK(led[DAC_RADIO] && !led[DAC_MOD], "the LEDs after a start: %d, %d", led[DAC_RADIO], led[DAC_MOD]);
+	led[DAC_MOD] = true;
+	notes_option(NOTE_MOD_LED);
+	notes_run(10);
 	clock_starts();
 	notes_option(NOTE_SNES);                         /* chosen: RANDOM */
 	notes_run(12);

@@ -27,6 +27,7 @@ static uint8_t sid[32], chip_ram[0x10000];
 static bool dac;
 static uint64_t config_us;               /* its config mode, until 25 ms without a write to it */
 static uint8_t config_at, led_byte = 1; /* its LED: config byte 51 */
+static uint64_t applies_us;              /* $FE: until then it applies its settings and hears nothing */
 static int config_wrong;                /* other bytes written that aren't what it has (../sidkick/test/led.py: its own code) */
 static uint32_t word, junk;
 static uint64_t asked_us;               /* $FF, $FB came */
@@ -92,8 +93,10 @@ static void kick_hears(uint8_t adr, uint8_t val)
 		if (lose && rand() % lose == 0) { lost_n++; break; }
 		if (slink_heard(&rx, adr, val) == SLINK_TO_SID) reboot(); break;
 	case SIDS:
+		if (fake_us < applies_us) break;
 		if (config_us && fake_us - config_us < 25000 && !(adr == 0x1F && (val == 0xFB || val == 0xFF))) {   /* every write is the config's */
 			config_us = 0;
+			if (adr == 0x1D && val == 0xFE) applies_us = fake_us + 8000;
 			if (adr == 0x1E) { config_at = val >= 224 ? val - 224 : 0; config_us = fake_us; }   /* 64 bytes at a time, else */
 			else if (adr == 0x1D && val < 0xFA) { if (config_at == 51) led_byte = val;
 				else if (config_at) config_wrong += val != (config_at == 40 || config_at == 48 ? 1 : config_at == 42 ? 0x34 : config_at == 45 ? 0x37 : config_at == 46 ? 0xAA : config_at == 49 ? 0x0A : config_at == 50 ? 0xA0 : 0);
@@ -517,6 +520,19 @@ int main(int argc, char **argv)
 		sid_bus_dac_led(r < 2);
 		CHECK(led_byte == (r < 2), "round %d: not back", r);
 	}
+	/* from one scene to the other, each with its own value: between them the clock's sounds tell it its chip */
+	for (int r = 0; r < 4; r++) {
+		sid_bus_flush();
+		sid_bus_model(false);
+		passes(1.0f, nothing);
+		CHECK(kickp == SIDS && !dac && led_byte == 1, "between two scenes, round %d: LED %d", r, led_byte);
+		sid_bus_flush();
+		sid_bus_dac_led(r & 1);
+		sid_bus_queue(time_us_32(), SID_BUS_CMD | 0x1F, 0xFC);
+		passes(0.1f, nothing);
+		CHECK(dac && led_byte == (r & 1), "the other scene, round %d: LED %d", r, led_byte);
+	}
+	sid_bus_dac_led(false);
 	sid_bus_flush();
 	passes(0.7f, nothing);
 	CHECK(!config_wrong, "%d other settings changed", config_wrong);

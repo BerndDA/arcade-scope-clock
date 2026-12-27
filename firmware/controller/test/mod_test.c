@@ -43,8 +43,9 @@ static uint32_t last_due, writes;
 static uint8_t heard[44100 * 300];
 void sid_bus_flush(void) { dac_mode = false; last_due = time_us_32(); }
 void sid_bus_model(bool b) { (void)b; }
-void sid_bus_dac_led(bool on) { (void)on; }
-bool sid_bus_dac_led_on(void) { return true; }
+static bool lit;
+void sid_bus_dac_led(bool on) { lit = on; }
+enum scene app_scene(void) { return SCENE_MOD; }
 void notes_option(enum note_option o) { (void)o; }
 void sid_bus_get_stats(struct sid_bus_stats *s, bool r) { (void)r; memset(s, 0, sizeof *s); }
 bool sid_bus_queue(uint32_t due, uint8_t reg, uint8_t val)
@@ -173,6 +174,12 @@ int main(int argc, char **argv)
 	CHECK(cur == 1 && song_played(&song) > length, "it doesn't fade");
 	passes(FADE + 1, nothing);
 	until_plays(2);
+	/* the LED: MOD TUNES' own value, at once and at each start; the radio's is none of ours */
+	CHECK(lit, "the LED isn't on");
+	dac_led(DAC_RADIO, false);
+	CHECK(lit && dac_led_on(DAC_MOD), "dark by the radio's value");
+	dac_led(DAC_MOD, false);
+	CHECK(!lit, "not dark at once");
 	/* sound off and on: it goes on where it was */
 	settings.sound_off = true;
 	passes(0.1f, nothing);

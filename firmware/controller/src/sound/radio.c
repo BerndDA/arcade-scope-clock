@@ -31,6 +31,7 @@
 #include <string.h>
 #include <strings.h>
 
+#include "dac_menu.h"
 #include "digi_play.h"
 #include "lwip/dns.h"
 #include "lwip/tcp.h"
@@ -534,6 +535,7 @@ static bool play(int idx, const char *u)
 	cyw43_arch_lwip_end();
 	if (st == OFF) return true;
 	opts.lead_us = LEAD_US;
+	opts.dark = !dac_led_on(DAC_RADIO);
 	digi_play(radio_read, &opts, on_digi_stop);
 	printf("radio: %s at %lu Hz, %s, noise shaping %d\n", idx >= 0 ? stations_name(idx) : u,
 	       (unsigned long)opts.rate, digi_opts_name(&opts), opts.order);

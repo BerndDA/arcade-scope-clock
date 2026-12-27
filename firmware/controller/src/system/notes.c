@@ -7,12 +7,12 @@
 
 #include "app.h"
 #include "crazy.h"
+#include "dac_menu.h"
 #include "fetch.h"
 #include "files.h"
 #include "pico/stdlib.h"
 #include "radio.h"
 #include "settings.h"
-#include "sid_bus.h"
 #include "snes_tunes.h"
 #include "sound.h"
 #include "timesync.h"
@@ -73,7 +73,8 @@ static void read_notes(void)
 		if (!strncmp(line, "hours ", 6) && !(own_options & NOTE_HOURS)) settings.h12 = !strcmp(line + 6, "12");
 		if (!strcmp(line, "no chimes") && !(own_options & NOTE_CHIMES)) sound_set_chimes(false);
 		if (!strcmp(line, "crazy sounds") && !(own_options & NOTE_CRAZY)) crazy_sounds(true);
-		if (!strcmp(line, "dac led off") && !(own_options & NOTE_LED)) sid_bus_dac_led(false);
+		if (!strcmp(line, "radio led off") && !(own_options & NOTE_RADIO_LED)) dac_led(DAC_RADIO, false);
+		if (!strcmp(line, "mod led off") && !(own_options & NOTE_MOD_LED)) dac_led(DAC_MOD, false);
 		if (!strncmp(line, "station ", 8) && !own_station) {
 			const int n = atoi(line + 8);
 			const char *name = strchr(line + 8, ' ');   /* (an older clock's note: only the number) */
@@ -200,8 +201,8 @@ void notes_poll(void)
 		changed = false;
 		owed = 1u << PAD | 1u << SERVER;
 		fails[PAD] = fails[SERVER] = 0;
-		snprintf(text, sizeof text, "notes %lu\nscene %s\nstation %d %s\nhours %d\n%s%s%s%s%s", (unsigned long)number, scene_names[noted], settings.station, radio_station(),
-		         settings.h12 ? 12 : 24, sound_chimes() ? "" : "no chimes\n", crazy_sounds_on() ? "crazy sounds\n" : "", snes_tunes_in_order() ? "snes in order\n" : "", tunes_classics() ? "tunes classics\n" : "", sid_bus_dac_led_on() ? "" : "dac led off\n");
+		snprintf(text, sizeof text, "notes %lu\nscene %s\nstation %d %s\nhours %d\n%s%s%s%s%s%s", (unsigned long)number, scene_names[noted], settings.station, radio_station(),
+		         settings.h12 ? 12 : 24, sound_chimes() ? "" : "no chimes\n", crazy_sounds_on() ? "crazy sounds\n" : "", snes_tunes_in_order() ? "snes in order\n" : "", tunes_classics() ? "tunes classics\n" : "", dac_led_on(DAC_RADIO) ? "" : "radio led off\n", dac_led_on(DAC_MOD) ? "" : "mod led off\n");
 	}
 	at_place = next_owed();
 	if (at_place < 0) return;

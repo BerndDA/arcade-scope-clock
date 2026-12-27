@@ -244,7 +244,7 @@ What concerns only one scene isn't in SETTINGS but in a menu of the scene's own.
 | --- | --- |
 | DIGITAL CLOCK, ANALOG CLOCK, CRAZY CLOCK | FACE: DIGITAL, ANALOG or CRAZY; 12 HOURS: the digital face; CHIMES: OFF silences the quarter hours' chimes and the hour's strokes, in the games, too; SOUNDS: the crazy face's effects, OFF at first |
 | SNES TUNES | ORDER: RANDOM or IN ORDER |
-| WEB RADIO, MOD TUNES | SIDKICK LED: OFF keeps the SIDKick's LED dark while its DAC plays, where it flashes white with the sound. One value for both, and for VIDEO's sound and VECTREX's samples ([how](#a-sidkick-pico-in-the-sid-boards-socket)) |
+| WEB RADIO, MOD TUNES | SIDKICK LED: OFF keeps the SIDKick's LED dark while its DAC plays, where it flashes white with the sound. Each has its own value; for VIDEO's sound and VECTREX's samples the LED stays on ([how](#a-sidkick-pico-in-the-sid-boards-socket)) |
 | SID TUNES | TUNES: ALL (all of HVSC's lists, if they are there) or CLASSICS (only `server/tunes/`) |
 | The calibration (`@cal`) | What to look for with each value, and RESET, as `@cal reset`: it asks once more first |
 | The other setup pictures (letters, strokes, tilted ellipses, spirals) | Only help: what the picture shows and what the arrows do |

@@ -3,41 +3,47 @@
 
 #include <stddef.h>
 
+#include "app.h"
 #include "notes.h"
 #include "sid_bus.h"
 
+static bool dark[2];
+bool dac_led_on(enum dac_scene s) { return !dark[s]; }
+void dac_led(enum dac_scene s, bool on)
+{
+	dark[s] = !on;
+	if (app_scene() == (s == DAC_RADIO ? SCENE_RADIO : SCENE_MOD)) sid_bus_dac_led(on);
+}
+
 static const char *const labels[] = {"SIDKICK LED"};
 
-static const char *value(int i)
-{
-	(void)i;
 #ifdef SID_KICK
-	return sid_bus_dac_led_on() ? "ON" : "OFF";
+static const char *value(enum dac_scene s) { return dac_led_on(s) ? "ON" : "OFF"; }
+static void change(enum dac_scene s)
+{
+	dac_led(s, !dac_led_on(s));
+	notes_option(s == DAC_RADIO ? NOTE_RADIO_LED : NOTE_MOD_LED);
+}
 #else
-	return "NO SIDKICK";
+static const char *value(enum dac_scene s) { (void)s; return "NO SIDKICK"; }
+static void change(enum dac_scene s) { (void)s; }
 #endif
-}
-
-static void change(int i, int dir)
-{
-	(void)i; (void)dir;
-#ifdef SID_KICK
-	sid_bus_dac_led(!sid_bus_dac_led_on());   /* seen at once */
-	notes_option(NOTE_LED);
-#endif
-}
+static const char *radio_value(int i) { (void)i; return value(DAC_RADIO); }
+static const char *mod_value(int i) { (void)i; return value(DAC_MOD); }
+static void radio_change(int i, int dir) { (void)i; (void)dir; change(DAC_RADIO); }
+static void mod_change(int i, int dir) { (void)i; (void)dir; change(DAC_MOD); }
 
 static const char *const radio_help[] = {
 	"THE LED FLASHES WITH THE MUSIC.",
-	"OFF: HERE AND IN MOD TUNES",
+	"OFF: DARK WHILE THE RADIO PLAYS",
 	"",
 	"L/R: ANOTHER STATION",
 	"A: STOP OR PLAY", NULL};
 static const char *const mod_help[] = {
 	"THE LED FLASHES WITH THE MUSIC.",
-	"OFF: HERE AND IN WEB RADIO",
+	"OFF: DARK WHILE A SONG PLAYS",
 	"",
 	"L/R: ANOTHER SONG",
 	"A: FROM ITS START", NULL};
-const struct menu_app radio_menu = {.title = "WEB RADIO", .n = 1, .labels = labels, .value = value, .change = change, .help = radio_help};
-const struct menu_app mod_menu = {.title = "MOD TUNES", .n = 1, .labels = labels, .value = value, .change = change, .help = mod_help};
+const struct menu_app radio_menu = {.title = "WEB RADIO", .n = 1, .labels = labels, .value = radio_value, .change = radio_change, .help = radio_help};
+const struct menu_app mod_menu = {.title = "MOD TUNES", .n = 1, .labels = labels, .value = mod_value, .change = mod_change, .help = mod_help};

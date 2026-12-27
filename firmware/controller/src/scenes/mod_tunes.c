@@ -164,6 +164,7 @@ static void update(bool paused, struct scope_input in, struct pad_state pad)
 		if (on) digi_stop();
 	} else if (state == PLAY && !on) {
 		on = true;
+		opts.dark = !dac_led_on(DAC_MOD);
 		digi_play(samples, &opts, stopped);
 		printf("mod: on %s at %lu Hz\n", digi_opts_name(&opts), (unsigned long)opts.rate);
 	}

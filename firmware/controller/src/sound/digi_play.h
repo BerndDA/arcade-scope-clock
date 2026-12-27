@@ -28,6 +28,7 @@ struct digi_opts {
 	uint32_t rate;   /* writes per second */
 	int order;       /* noise shaping */
 	bool dac;        /* the SIDKick's DAC mode (make sidkick only) */
+	bool dark;       /* its LED off meanwhile (dac_menu.h); digi_opts_parse: on */
 	uint32_t lead_us;   /* queued ahead: longer than the slowest pass of the main loop, or the sound has
 	                     * gaps; the bus's queue holds 46 ms at 44.1 kHz */
 };

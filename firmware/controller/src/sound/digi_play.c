@@ -82,6 +82,7 @@ bool digi_opts_parse(struct digi_opts *o, const char *args)
 	int khz = -1, order = -1;
 
 	o->lead_us = LEAD_US;
+	o->dark = false;
 	o->chip = settings.sid8580 ? &digi_sim8580 : &digi_sim6581;
 #ifdef SID_KICK
 	o->dac = true;   /* the SIDKick: its DAC by default, far less noise ("sid" for the SID's digis) */
@@ -131,6 +132,7 @@ void digi_play(digi_source source, const struct digi_opts *o, void (*on_stop)(vo
 				dac_chip.level[k] = (float)k / 255.0f;
 			}
 		}
+		sid_bus_dac_led(!o->dark);
 		bus(SID_BUS_CMD | 0x1F, 0xFC);   /* the DAC mode, mono: $D418 the sample */
 		bus(0x18, 0x80);                 /* the middle */
 		digi_setup(o->chip, view);
