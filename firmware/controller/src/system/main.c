@@ -544,9 +544,11 @@ static struct scope_dl *list_begin(void)
 	if (settings.round) scope_dl_gain(dl, SCOPE_TUBE_GAIN_X, SCOPE_TUBE_GAIN_Y);   /* and sizes it (the DG7-74A) */
 	else scope_dl_gain(dl, SCOPE_FIT_GAIN, SCOPE_FIT_GAIN);   /* a scope: into its 10 x 8 cm, and cut there */
 	scope_dl_box(dl, settings.round ? 0.0f : SCOPE_SCREEN_X, settings.round ? 0.0f : SCOPE_SCREEN_Y);
-	/* Text lit only near its lines' middles: in the scenes and the menu, not on the setup pages
-	 * (the test pattern, @cal, @letters, @strokes); the games' own lines stay as they are */
-	if ((scene != SCENE_TEST || menu_open) && SCOPE_WINDOW > 0) {
+	/* Text lit only near its lines' middles: in the scenes, not on the setup pages (the test
+	 * pattern, @cal, @letters, @strokes); the games' own lines stay as they are. Not in the menu
+	 * either: up to 430 shapes, each dark for 54 of its 64 steps, were too dim. Whole strokes, the
+	 * short ones thinned (list_end), give 2.6 times the light */
+	if (scene != SCENE_TEST && !menu_open && SCOPE_WINDOW > 0) {
 		dl->text_window = SCOPE_WINDOW;
 		dl->text_bright = SCOPE_WINDOW_BRIGHT;   /* make build WINDOW_BRIGHT=1.5 */
 	}
@@ -558,7 +560,10 @@ static struct scope_dl *list_begin(void)
 /* To the output and the viewer */
 static void list_end(struct scope_dl *dl)
 {
-	if (!(scene == SCENE_TEST && (letters || strokes) && !menu_open)) scope_dl_thin_limit(dl, SCOPE_THIN_MAX_ORBITS);   /* @letters: unlimited, to see the flicker */
+	/* The menu is nearly all short strokes: thinned, its 300 to 430 orbits are passes of 100 to 145, over
+	 * 200 a second, so the short ones still come 50 times a second and more. @letters: unlimited, to see the flicker */
+	if (menu_open) scope_dl_thin_limit(dl, SCOPE_ORBITS_PER_FRAME);
+	else if (!(scene == SCENE_TEST && (letters || strokes))) scope_dl_thin_limit(dl, SCOPE_THIN_MAX_ORBITS);
 	if (settings_edge() && (scene != SCENE_TEST || menu_open)) scope_edge_mark(dl, settings.round);   /* (the test pattern has its own marks) */
 	last_n = dl->n;
 	last_orbits = scope_dl_orbits(dl);
