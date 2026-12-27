@@ -27,13 +27,15 @@ enum menu_action {
 	MENU_DOOM,      /* DOOM: the boot loader fetches it from the server */
 };
 
-/* A scene's own menu (struct mode's menu): its values, which it keeps itself */
+/* A scene's own menu: its values, which it keeps itself, and below them a few lines of help */
 struct menu_app {
 	const char *title;
-	int n;                          /* lines */
+	int n;                          /* lines with a value; 0: only help */
 	const char *const *labels;
 	const char *(*value)(int i);
 	void (*change)(int i, int dir); /* one step */
+	void (*opened)(void);           /* NULL: nothing to do */
+	const char *const *help;        /* up to a NULL; NULL: none */
 };
 /* When the menu opens: on the scene's own page, or without one (NULL) on the first of the clock's */
 void menu_reset(const struct menu_app *app);

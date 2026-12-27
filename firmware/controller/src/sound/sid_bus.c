@@ -238,11 +238,15 @@ static volatile bool in_dac;      /* it got $FC */
 static volatile bool image_dac;   /* the DAC mode is wanted again */
 static uint8_t image[0x19];
 static uint64_t begun_us;         /* its last restart */
+static bool snes_too;             /* the SNES' sound chip hasn't been told to restart yet */
+#define SNES_TOO_US 5000          /* it is, so long after the SIDKick's own firmware */
 
 #ifdef SID_BUS_WIRE
 static struct sback_rx back_rx;
 static struct sback back;         /* what it said last, */
 static uint64_t back_us;          /* and when; 0: nothing since its restart */
+#define SNES_TRIES 3              /* so often it is started anew if it doesn't say it is the SNES' sound chip */
+static uint8_t tries = SNES_TRIES;
 
 /* What came on the wire back (locked). True: it said something */
 static bool __not_in_flash_func(listen)(void)
@@ -274,13 +278,16 @@ static void restart(void)
 	ctl &= (uint16_t)~CTL_AMP_EN;          /* the speaker off, against the pop */
 #endif
 	/* $FC, $F9 only sets its firmware up anew (0.30), its loader isn't asked. $FB in the config mode starts the whole
-	 * chip anew. The SNES' sound chip, should it be there already, goes by the other two */
+	 * chip anew. The SNES' sound chip, should it be there already, goes by the other two, but later (kick_up): right
+	 * behind the first two they overtook them, its own firmware set itself up anew and the loader wasn't asked */
 	if (snes) {
 		write_reg(SID_BUS_CMD | 0x1F, 0xFF);
 		write_reg(SID_BUS_CMD | 0x1F, 0xFB);
+	} else {
+		write_reg(SID_BUS_CMD | 0x1F, 0xFC);   /* it obeys $F9 only in the DAC mode */
+		write_reg(SID_BUS_CMD | 0x1F, 0xF9);
 	}
-	write_reg(SID_BUS_CMD | 0x1F, 0xFC);   /* it obeys $F9 only in the DAC mode */
-	write_reg(SID_BUS_CMD | 0x1F, 0xF9);
+	snes_too = snes;
 	in_dac = image_dac = false;
 	memset(image, 0, sizeof image);
 	model = -1;                            /* it starts with the chip in its flash */
@@ -324,6 +331,11 @@ static bool __not_in_flash_func(kick_up)(void)
 			 * (../../../sidkick). Again and again, a letter each half millisecond; without a loader these are no commands */
 			if (snes && kick == RESTARTING) {
 				static uint8_t n;
+				if (snes_too && now - begun_us >= SNES_TOO_US) {
+					snes_too = false;
+					write_reg(SID_BUS_CMD | 0x1F, 0xFC);
+					write_reg(SID_BUS_CMD | 0x1F, 0xF9);
+				}
 				write_reg(SID_BUS_CMD | (uint8_t)(0x19 + n), (uint8_t)"SNES"[n]);
 				n = (n + 1) & 3;
 				if (now + 500 < next) next = now + 500;
@@ -331,6 +343,13 @@ static bool __not_in_flash_func(kick_up)(void)
 			if (!alarm_set((uint32_t)next)) return false;
 			continue;
 		}
+#ifdef SID_BUS_WIRE
+		if (kick == RESTARTING && snes && want_snes && !back_us && tries) {   /* it hasn't become the SNES' sound chip */
+			tries--;
+			restart_same(image, image_dac, model);
+			return false;
+		}
+#endif
 		if (kick == RESTARTING) {
 			write_reg(SID_BUS_CMD | 0x1F, 0xFA);   /* only for one older than v0.22, which didn't restart */
 			if (model >= 0) send_model();
@@ -530,6 +549,9 @@ void sid_bus_snes(bool on)
 #ifdef SID_KICK
 	uint32_t irq = lock();
 	want_snes = on;
+#ifdef SID_BUS_WIRE
+	tries = SNES_TRIES;
+#endif
 	if (kick == UP && snes != on) {   /* (else kick_up does it) */
 		alarm_cancel();
 		q_head = q_tail;

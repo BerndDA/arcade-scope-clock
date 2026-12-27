@@ -9,6 +9,7 @@
 #include <stdio.h>
 
 #include "calib.h"
+#include "help.h"
 #include "menu.h"
 #include "programs.h"
 #include "settings.h"
@@ -38,12 +39,13 @@ static struct scope_dl dl;
 
 #include "svg.h"
 
+void app_cal_reset(void) {}
 static const char *own_value(int i) { (void)i; return "RANDOM"; }
 
 int main(void)
 {
 	const int px = 800;
-	for (int s = 0; s < 7; s++) {
+	for (int s = 0; s < 12; s++) {
 		if (s == 1) menu_key(MENU_UP);   /* the first page's last line: SETTINGS */
 		if (s == 2) menu_key(MENU_OK);   /* its page */
 		scope_dl_begin(&dl, 0, 0);
@@ -51,9 +53,15 @@ int main(void)
 		if (s < 3) {
 			menu_draw(&dl);
 			snprintf(name, sizeof name, "build-host/menu-%d.svg", s + 1);
+		} else if (s > 6) {
+			static const struct menu_app *const pages[] = {&help_cal, &help_letters, &help_strokes, &help_tilted, &help_spirals};
+			menu_reset(pages[s - 7]);
+			menu_draw(&dl);
+			snprintf(name, sizeof name, "build-host/help-%d.svg", s - 6);
 		} else if (s == 6) {             /* a scene's own page, as SNES TUNES' */
 			static const char *const labels[] = {"ORDER"};
-			static const struct menu_app own = {"SNES TUNES", 1, labels, own_value, NULL};
+			static const char *const help[] = {"RANDOM: EACH SONG ONCE, MIXED", "IN ORDER: GAME BY GAME", "", "L/R: THE SONG", "A: ANOTHER GAME", NULL};
+			static const struct menu_app own = {.title = "SNES TUNES", .n = 1, .labels = labels, .value = own_value, .help = help};
 			menu_reset(&own);
 			menu_draw(&dl);
 			snprintf(name, sizeof name, "build-host/menu-own.svg");

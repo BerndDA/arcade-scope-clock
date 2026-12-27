@@ -30,6 +30,7 @@ static uint32_t room;
 static int count, cur;           /* cur: the place in order[] */
 static int lists;                /* further ones, for the random order */
 static int want;                 /* the random order begins with this file; -1: any */
+static bool further;            /* they may be taken */
 static bool chosen;              /* which one: it is on its way */
 static const uint8_t *file;      /* the chosen one */
 static int getting, ahead;       /* places in order[]: on its way, here before its time; -1: none */
@@ -146,7 +147,7 @@ static bool read_index(const char *text)
 		char *end;
 		strtoul(head + 7, &end, 10);
 		const unsigned long n = *end == ' ' ? strtoul(end, NULL, 10) : 0;
-		lists = shuffled && n <= REMOTE_LISTS ? (int)n : 0;
+		lists = shuffled && further && n <= REMOTE_LISTS ? (int)n : 0;
 	}
 	while (remote_next(&text, &l)) {
 		if (!l.size || l.size > room) continue;
@@ -194,6 +195,7 @@ void remote_start(const char *k, bool s, int place, uint8_t *to, uint32_t bytes)
 	room = to ? bytes : sizeof own;
 	kind = k;
 	lists = 0;
+	further = true;
 	shuffled = s;
 	want = place;
 	cur = place < 0 ? 0 : place;
@@ -295,6 +297,8 @@ bool remote_step(int by)
 	cur = (cur + by + count) % count;
 	return open_file(!by);
 }
+
+void remote_further(bool on) { further = on; }
 
 void remote_shuffle(bool on)
 {

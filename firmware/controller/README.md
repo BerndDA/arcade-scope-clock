@@ -125,6 +125,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | [thrust.c](src/scenes/thrust.c), [thrust.h](src/scenes/thrust.h) | THRUST: the C64's own screen as lines (`make thrust`) |
 | [vectrex_scene.c](src/scenes/vectrex_scene.c), [vectrex_scene.h](src/scenes/vectrex_scene.h) | VECTREX: the shared Vectrex ([../common/vectrex](../common/vectrex/README.md)) with the ROMs from the server, its analog side on core 1, its lines and its sound |
 | [mod_tunes.c](src/scenes/mod_tunes.c), [mod_tunes.h](src/scenes/mod_tunes.h) | MOD TUNES: the Amiga's modules and FastTracker's songs from the server, mixed on the clock ([../common/mod](../common/mod/README.md)), played as the radio is |
+| [help.c](src/scenes/help.c), [help.h](src/scenes/help.h) | The setup pictures' own menus: their help, the calibration's RESET |
 | [snes_tunes.c](src/scenes/snes_tunes.c), [snes_tunes.h](src/scenes/snes_tunes.h) | SNES TUNES: the songs from the server, their program on our sound processor ([../common/snes](../common/snes/README.md)), the sound from the SIDKick |
 | [gameboy_scene.c](src/scenes/gameboy_scene.c), [gameboy_scene.h](src/scenes/gameboy_scene.h) | GAME BOY: the shared Game Boy ([../common/gameboy](../common/gameboy/README.md)) with the ROMs from the server, its screen as lines (vfill.c), or Super Mario Land as strokes ([../common/marioland](../common/marioland/README.md)) |
 | [video.c](src/scenes/video.c), [video.h](src/scenes/video.h) | VIDEO: the frames over Wi-Fi (the packet format), their buffer, start and end |
@@ -233,11 +234,18 @@ The shown scene (not the test pattern, VIDEO, TRAILER or GAME BOY), the web radi
 
 ### A scene's own menu
 
-What concerns only one scene isn't in SETTINGS but in a menu of the scene's own. Where there is one, Menu/Select (or `m`) opens it first, the second press leads on to the clock's menu, and the third closes; B closes it at once. In all other scenes the first press opens the clock's menu. So far SNES TUNES has one: ORDER, RANDOM or IN ORDER.
+What concerns only one scene isn't in SETTINGS but in a menu of the scene's own. Where there is one, Menu/Select (or `m`) opens it first, the second press leads on to the clock's menu, and the third closes; B closes it at once. In all other scenes the first press opens the clock's menu. Below its lines stands a short help. These have one:
+
+| Scene | Its menu |
+| --- | --- |
+| SNES TUNES | ORDER: RANDOM or IN ORDER |
+| SID TUNES | TUNES: ALL (all of HVSC's lists, if they are there) or CLASSICS (only `server/tunes/`) |
+| The calibration (`@cal`) | What to look for with each value, and RESET, as `@cal reset`: it asks once more first |
+| The other setup pictures (letters, strokes, tilted ellipses, spirals) | Only help: what the picture shows and what the arrows do |
 
 ![SNES TUNES' menu](docs/menu-own.png)
 
-Its values are kept on the [server](#files-from-a-server) with the scene and the station, not in the flash. For another scene: a `struct menu_app` ([menu.h](src/scenes/menu.h)) with its lines, in its `struct mode`, and its values in [notes.c](src/system/notes.c).
+The scenes' values are kept on the [server](#files-from-a-server) with the scene and the station, not in the flash. For another scene: a `struct menu_app` ([menu.h](src/scenes/menu.h)) with its lines and its help, in its `struct mode` (the setup pictures' are in [help.c](src/scenes/help.c), chosen in `own_menu()` in main.c), and its values in [notes.c](src/system/notes.c).
 
 ## Burn-in drift
 
@@ -429,7 +437,7 @@ Plays `.sid` files with the shared C64 emulator ([../common/c64](../common/c64/R
 
 **From the server** ([how](#files-from-a-server)): put `.sid` files in `server/tunes/` (it stays out of git: HVSC tunes belong to their composers). While a tune plays the next one in the order is fetched, so it is there when you press right. The two share 72 KB, one at each end; if they don't fit together, or for the tune before, it shows "LOADING" for about a quarter of a second. Up to 1,024 tunes.
 
-**All of HVSC, at random:** `make hvsc` (`HVSC=` its folder `C64Music`, `~/Downloads/C64Music` if not named) runs every tune of a local copy of the [High Voltage SID Collection](https://hvsc.c64.org) in the clock's emulator ([tools/hvsc.py](tools/hvsc.py), 2 minutes) and puts those that play straight into `server/www`; then `make serve` or `make pad`. Release 85: 60,228 of 61,157 tunes, 341 MB; the others are BASIC tunes (589), or stay silent or crash (340). The clock has room for one list of 1,024, so they are in 128 lists of about 470, `tunesaa.txt` ..., each a mixture of all, and the first line of `tunes.txt` says how many there are. On entry the clock takes one of all lists at random, `server/tunes/`'s own among them, and plays it in a random order; after its last tune comes another list. The number on the console, "tune 5/470", is the place in the list.
+**All of HVSC, at random:** `make hvsc` (`HVSC=` its folder `C64Music`, `~/Downloads/C64Music` if not named) runs every tune of a local copy of the [High Voltage SID Collection](https://hvsc.c64.org) in the clock's emulator ([tools/hvsc.py](tools/hvsc.py), 2 minutes) and puts those that play straight into `server/www`; then `make serve` or `make pad`. Release 85: 60,228 of 61,157 tunes, 341 MB; the others are BASIC tunes (589), or stay silent or crash (340). The clock has room for one list of 1,024, so they are in 128 lists of about 470, `tunesaa.txt` ..., each a mixture of all, and the first line of `tunes.txt` says how many there are. On entry the clock takes one of all lists at random, `server/tunes/`'s own among them (or only those: TUNES in [its menu](#a-scenes-own-menu)), and plays it in a random order; after its last tune comes another list. The number on the console, "tune 5/470", is the place in the list.
 
 **Random tunes:** `make random-tunes` ([tools/random_tunes.py](tools/random_tunes.py)) picks 20 tunes at random from the High Voltage SID Collection, downloads them from a mirror ([hafnium.prg.dtu.dk](https://hafnium.prg.dtu.dk/HVSC/C64Music/); `HVSC_MIRROR=...` for another) into `server/tunes/random/` (replacing the last ones), keeps only those the simulator's copy of the C64 emulator plays ([sid-check.js](../../simulator/tools/sid-check.js): not silent, not stuck; a warning such as "loads below $07E8" doesn't count). `make serve` has them with the ones in `tunes/` itself. `N=40` for more, `FROM=GAMES`, `DEMOS` or `ALL` instead of `MUSICIANS`. HVSC has no API: the list of every tune (`DOCUMENTS/Songlengths.md5`, 52,327 tunes, kept in `tunes/` after the first run) gives the paths. Each run brings a new set.
 
@@ -452,7 +460,7 @@ Plays `.spc` files, the SNES' counterpart to `.sid`: a snapshot of the console's
 
 **Songs:** your own files, in `server/spc/` in the repo's root, never in the repo.
 
-**The switch** (`sid_bus_snes` in [sid_bus.c](src/sound/sid_bus.c)): on entry the clock starts the SIDKick anew and says the word its loader waits for; on leaving it starts it anew without, and it is the SID again. That takes 0.7 and 0.5 s; whoever comes in between waits for his turn. With the SIDKick's wire back ([../sidkick](../sidkick/README.md#the-way-back)) the first ends as soon as it says it is up, and `s` shows how it is. Without the wire nothing is known: if the second firmware is missing, the scene shows the song, and the SIDKick makes noises or nothing.
+**The switch** (`sid_bus_snes` in [sid_bus.c](src/sound/sid_bus.c)): on entry the clock starts the SIDKick anew and says the word its loader waits for; on leaving it starts it anew without, and it is the SID again. That takes 0.7 and 0.5 s; whoever comes in between waits for his turn. With the SIDKick's wire back ([../sidkick](../sidkick/README.md#the-way-back)) the first ends as soon as it says it is up, and `s` shows how it is; if it says nothing, it is started anew, up to three times. Without the wire nothing is known: if the second firmware is missing, the scene shows the song, and the SIDKick makes noises or nothing.
 
 **How** ([snes_tunes.c](src/scenes/snes_tunes.c)): first the song's 64 KB of sound RAM go over the bus, 1.7 s ("LOADING"), then its registers, and the program starts, 25 ms ahead of the sound as in SID TUNES. The sound processor's code and memory are in the [shared RAM](#the-modes-shared-ram). The [viewer](#on-the-mac-the-viewer) on the Mac plays it, too.
 

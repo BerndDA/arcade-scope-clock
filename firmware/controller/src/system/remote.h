@@ -34,6 +34,8 @@ bool remote_poll(void);
 /* The next one (1) or the one before (-1). True: it is here already; else the old one is gone, too, and remote_poll()
  * says when it is here. 0: the same one again, as it is there. Nothing without a list */
 bool remote_step(int by);
+/* Right after remote_start: false: only the kind's first list, not the further ones */
+void remote_further(bool on);
 /* The other order from now on; the chosen file stays */
 void remote_shuffle(bool on);
 /* So many steps to the next group's first file (the names' part before a /: a game's songs) */

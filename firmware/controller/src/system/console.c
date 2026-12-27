@@ -359,13 +359,7 @@ static void command(const char *s)
 	}
 	if (!strncmp(s, "cal", 3) && (!s[3] || s[3] == ' ')) {
 		if (!strcmp(s + 3, " reset")) {
-			settings.cal_yx = 0;
-			settings.cal_phase = 0;
-			settings.cal_settle = 0;
-			settings.cal_size = 0;
-			app_cal_apply();
-			app_save_later();
-			calib_print();
+			app_cal_reset();
 		} else if (s[3]) {
 			printf("? @cal, @cal reset\n");
 		} else if (app_cal()) {

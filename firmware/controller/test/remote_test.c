@@ -68,7 +68,7 @@ void scope_scene_sound(struct scope_dl *dl, const struct scope_sound *s, float d
 static uint8_t *files[FILES];
 static uint32_t sizes[FILES], crcs[FILES];
 static char index_text[4000];
-static int further;              /* lists beside the first, all with the same files */
+static int FURTHER;              /* lists beside the first, all with the same files */
 static unsigned asked[30];       /* how often each list */
 static int at_list;
 static int trouble;              /* in 100 fetches */
@@ -117,7 +117,7 @@ void fetch_start(const char *url, uint8_t *to, uint32_t max)
 	int which = 0;
 	if (islower(url[0]) && islower(url[1])) {
 		which = (url[0] - 'a') * 26 + url[1] - 'a' + 1;
-		CHECK(which <= further, "list %d of %d", which, further);
+		CHECK(which <= FURTHER, "list %d of %d", which, FURTHER);
 		url += 2;
 	}
 	if (!strcmp(url, ".txt")) asked[which]++;
@@ -336,7 +336,9 @@ static void clock_starts(void)
 	if (on == SCENE_COMICS) comics_mode.leave();
 	fetch_stop();
 	note_start = WAITS;
-	running = sending = changed = heard = own_scene = own_station = own_option = false;
+	running = sending = changed = heard = own_scene = own_station = false;
+	own_options = 0;
+	classics = false;
 	in_order = false;
 	noted = SCENE_DIGITAL;
 	note_at = 0;
@@ -379,8 +381,17 @@ static void notes_test(void)
 	clock_starts();
 	notes_run(5);
 	CHECK(!in_order, "in order from nowhere");
+	classics = true;
+	notes_option(NOTE_TUNES);
+	notes_run(10);
+	CHECK(strstr(stored, "tunes classics\n"), "stored: %s", stored);
+	clock_starts();
 	in_order = true;
-	notes_option();
+	notes_option(NOTE_SNES);
+	notes_run(12);
+	CHECK(classics && in_order && strstr(stored, "snes in order\ntunes classics\n"), "one choice lost by the other: %s", stored);
+	classics = false;
+	notes_option(NOTE_TUNES);
 	notes_run(10);
 	CHECK(!strcmp(stored, "scene ANALOG\nstation 4 80s80s Depeche Mode\nsnes in order\n"), "stored: %s", stored);
 	clock_starts();
@@ -388,7 +399,7 @@ static void notes_test(void)
 	notes_run(12);
 	CHECK(in_order && on == SCENE_COMICS && settings.station == 4 && !strcmp(stored, "scene COMICS\nstation 4 80s80s Depeche Mode\nsnes in order\n"), "%d, stored: %s", in_order, stored);
 	clock_starts();
-	notes_option();                         /* chosen: RANDOM */
+	notes_option(NOTE_SNES);                         /* chosen: RANDOM */
 	notes_run(12);
 	CHECK(!in_order && on == SCENE_COMICS && !strcmp(stored, "scene COMICS\nstation 4 80s80s Depeche Mode\n"), "stored: %s", stored);
 	app_set_scene(SCENE_ANALOG, true);
@@ -486,21 +497,21 @@ int main(void)
 
 	/* further lists: each comes, one played through goes on to another, also in a bad network */
 	tunes_leave();
-	further = 28;
+	FURTHER = 28;
 	char *const rest = strdup(strchr(index_text, '\n'));
-	n = snprintf(index_text, sizeof index_text, "SCOPE1 %d %d%s", FILES + 1, further, rest);
+	n = snprintf(index_text, sizeof index_text, "SCOPE1 %d %d%s", FILES + 1, FURTHER, rest);
 	CHECK(n < (int)sizeof index_text, "too long");
 	memset(asked, 0, sizeof asked);
 	tunes_enter();
 	CHECK(until_plays(200), "nothing plays from the further lists");
 	for (int i = 0; i < 400; i++) {
 		unsigned before = 0, after = 0;
-		for (int k = 0; k <= further; k++) before += asked[k];
+		for (int k = 0; k <= FURTHER; k++) before += asked[k];
 		CHECK(cur == i % FILES, "place %d after %d", cur, i);
 		frame((struct scope_input){.right = true});
 		CHECK(until_plays(200), "the next doesn't come");
 		frame((struct scope_input){0});
-		for (int k = 0; k <= further; k++) after += asked[k];
+		for (int k = 0; k <= FURTHER; k++) after += asked[k];
 		CHECK(after - before == (i % FILES == FILES - 1), "%u lists for a tune", after - before);
 	}
 	trouble = 5;
@@ -513,9 +524,30 @@ int main(void)
 		frame((struct scope_input){.right = i % 7 == 0, .left = i % 50 == 1});
 	}
 	trouble = 0;
-	for (int k = 0; k <= further; k++) CHECK(asked[k], "list %d never", k);
+	for (int k = 0; k <= FURTHER; k++) CHECK(asked[k], "list %d never", k);
+	/* CLASSICS in its menu: at once, and only the first list; ALL again: the others, too */
 	CHECK(until_plays(1000), "it doesn't come back");
-	further = 0;
+	memset(asked, 0, sizeof asked);
+	tunes_menu.change(0, 1);
+	frame((struct scope_input){0});
+	CHECK(!playing && !strcmp(tunes_menu.value(0), "CLASSICS"), "the old tune plays on");
+	for (int i = 0; i < 100; i++) {
+		CHECK(until_plays(300), "no classics");
+		frame((struct scope_input){.right = true});
+		frame((struct scope_input){0});
+	}
+	for (int k = 1; k <= FURTHER; k++) CHECK(!asked[k], "list %d with CLASSICS", k);
+	tunes_menu.change(0, 1);
+	for (int i = 0; i < 400; i++) {
+		CHECK(until_plays(300), "not all again");
+		frame((struct scope_input){.right = true});
+		frame((struct scope_input){0});
+	}
+	unsigned others = 0;
+	for (int k = 1; k <= FURTHER; k++) others += asked[k];
+	CHECK(others, "still only the classics");
+	CHECK(until_plays(1000), "it doesn't come back");
+	FURTHER = 0;
 	free(rest);
 
 	/* no Wi-Fi, and lists that are none */

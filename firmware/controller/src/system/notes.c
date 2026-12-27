@@ -13,6 +13,7 @@
 #include "settings.h"
 #include "snes_tunes.h"
 #include "timesync.h"
+#include "tunes.h"
 
 #define QUIET_US 3000000   /* stepping through the scenes sends one note, not each */
 #define AGAIN_US 5000000
@@ -21,7 +22,8 @@
 static enum { WAITS, ASKS, KNOWS } start;   /* the notes from before the start: still to ask, on their way, over */
 static bool running, sending;
 static bool heard;                  /* the server has said what it knows: without that nothing is stored, it would overwrite the rest */
-static bool own_scene, own_station, own_option;  /* chosen since the start: the notes from before are no news */
+static bool own_scene, own_station; /* chosen since the start: the notes from before are no news */
+static unsigned own_options;        /* NOTE_..., the same */
 static enum scene noted = SCENE_DIGITAL;
 static uint32_t turn;               /* which fetch is ours: a scene that needs one takes it from us */
 static uint64_t at;                 /* not before */
@@ -50,14 +52,15 @@ void notes_scene(enum scene s)
 }
 
 void notes_station(void) { own_station = true; change(); }
-void notes_option(void) { own_option = true; change(); }
+void notes_option(enum note_option o) { own_options |= o; change(); }
 
 static void read_notes(void)
 {
 	enum scene s = SCENE_COUNT;
 
 	for (char *line = strtok(text, "\n"); line; line = strtok(NULL, "\n")) {
-		if (!strcmp(line, "snes in order") && !own_option) snes_tunes_order(true);
+		if (!strcmp(line, "snes in order") && !(own_options & NOTE_SNES)) snes_tunes_order(true);
+		if (!strcmp(line, "tunes classics") && !(own_options & NOTE_TUNES)) tunes_choose(true);
 		if (!strncmp(line, "station ", 8) && !own_station) {
 			const int n = atoi(line + 8);
 			const char *name = strchr(line + 8, ' ');   /* (an older clock's note: only the number) */
@@ -123,7 +126,7 @@ void notes_poll(void)
 		if (!changed) return;
 		sending = true;
 		changed = false;   /* (a new one meanwhile sets it again) */
-		const int n = snprintf(text, sizeof text, "scene %s\nstation %d %s\n%s", scene_names[noted], settings.station, radio_station(), snes_tunes_in_order() ? "snes in order\n" : "");
+		const int n = snprintf(text, sizeof text, "scene %s\nstation %d %s\n%s%s", scene_names[noted], settings.station, radio_station(), snes_tunes_in_order() ? "snes in order\n" : "", tunes_classics() ? "tunes classics\n" : "");
 		fetch_put(FILES_URL "state/clock", (const uint8_t *)text, (uint32_t)n);
 	}
 	turn = fetch_turn();

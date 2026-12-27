@@ -27,6 +27,8 @@ static uint8_t sid[32], chip_ram[0x10000];
 static bool dac;
 static uint64_t config_us;
 static uint32_t word, junk;
+static uint64_t asked_us;               /* $FF, $FB came */
+static int deaf;                        /* so many restarts its loader misses the word */
 static struct schip chip;
 static struct slink_rx rx;
 static uint64_t heard_from;             /* samples made */
@@ -74,18 +76,22 @@ static void kick_time(void)
 		if (rec && rec_n < rec_max) { rec[2 * rec_n] = s[0]; rec[2 * rec_n++ + 1] = s[1]; }
 	}
 }
-static void reboot(void) { kickp = LOADER; since = fake_us + 3000; word = 0; }
+static bool deaf_now;
+static void reboot(void) { kickp = LOADER; since = fake_us + 3000; word = 0; deaf_now = deaf > 0; if (deaf) deaf--; }
 static void kick_hears(uint8_t adr, uint8_t val)
 {
 	kick_time();
 	switch (kickp) {
-	case LOADER: if (fake_us >= since && slink_word(&word, adr, val)) { kickp = STARTS_SNES; since = fake_us; } break;
+	case LOADER:
+		/* right behind $FF, $FB: its firmware sets itself up anew instead, without the loader (seen on the chip, 4 times of 6) */
+		if (adr == 0x1F && val == 0xF9 && asked_us && fake_us - asked_us < 1000) { kickp = STARTS_SID; since = fake_us; break; }
+		if (!deaf_now && fake_us >= since && slink_word(&word, adr, val)) { kickp = STARTS_SNES; since = fake_us; } break;
 	case SNES:
 		if (lose && rand() % lose == 0) { lost_n++; break; }
 		if (slink_heard(&rx, adr, val) == SLINK_TO_SID) reboot(); break;
 	case SIDS:
 		if (adr == 0x1F && val == 0xFF) config_us = fake_us;
-		else if (adr == 0x1F && val == 0xFB && config_us && fake_us - config_us < 25000) reboot();
+		else if (adr == 0x1F && val == 0xFB && config_us && fake_us - config_us < 25000) { reboot(); asked_us = fake_us; }
 		else if (adr == 0x1F && val == 0xFC) dac = true;
 		else if (adr == 0x1F && val == 0xF9 && dac) { kickp = STARTS_SID; since = fake_us; }
 		else if (adr < 0x19) sid[adr] = val;
@@ -179,7 +185,7 @@ bool files_any(void) { return settings.server[0]; }
 bool files_pad_new(void) { return false; }
 const char *files_name(void) { return settings.server; }
 static int noted;
-void notes_option(void) { noted++; }
+void notes_option(enum note_option o) { noted += o == NOTE_SNES; }
 uint32_t get_rand_32(void) { return (uint32_t)rand(); }
 void pad_picture_none(void) {}
 void fetch_start(const char *url, uint8_t *to, uint32_t max)
@@ -468,6 +474,15 @@ int main(int argc, char **argv)
 #endif
 		SONGS, st.queued_max, st.late_max, up_took, heal_ms);
 	random_test();
+#ifdef SID_BUS_WIRE
+	for (deaf = 2, enter(true); deaf || !sid_bus_up();) {   /* its loader misses the word twice: started anew until it says so */
+		passes(0.1f, nothing);
+		CHECK(fake_us < 1000000000000ull, "never up");
+	}
+	CHECK(kickp == SNES, "not the SNES' chip at the third try");
+	leave();
+	passes(1.5f, nothing);
+#endif
 	enter(true);
 
 	/* in and out at random, the radio's DAC mode in between */

@@ -30,6 +30,7 @@
 #include "install.h"
 #include "loading.h"
 #include "brightness.h"
+#include "help.h"
 #include "menu.h"
 #include "mode.h"
 #include "notes.h"
@@ -238,11 +239,19 @@ static bool menu_open, wait_release;
 static bool menu_new;
 static uint32_t menu_t;
 
+/* The scene's own menu, which comes before the clock's; NULL: none */
+static const struct menu_app *own_menu(void)
+{
+	if (scene == SCENE_TEST) return cal ? &help_cal : letters ? &help_letters : strokes ? &help_strokes : tilted ? &help_tilted : spirals ? &help_spirals : NULL;
+	if (scene == SCENE_TUNES) return &tunes_menu;
+	return mode_now() ? mode_now()->menu : NULL;
+}
+
 static void open_menu(void)
 {
 	menu_open = menu_new = true;
 	brightness_look();
-	menu_reset(mode_now() ? mode_now()->menu : NULL);   /* opens on the scene's own page, or else on the first */
+	menu_reset(own_menu());   /* opens on the scene's own page, or else on the first */
 	roms_look_again();   /* its cartridges as they are on the server now */
 	menu_t = ms_now();
 	printf("menu\n");
@@ -609,6 +618,16 @@ void app_cal_apply(void)
 {
 	calib_cfg(&cfg);
 	beam_set_cfg(&cfg);
+}
+void app_cal_reset(void)
+{
+	settings.cal_yx = 0;
+	settings.cal_phase = 0;
+	settings.cal_settle = 0;
+	settings.cal_size = 0;
+	app_cal_apply();
+	save_later();
+	calib_print();
 }
 bool app_letters(void) { return letters; }
 void app_letters_enter(void) { letters_enter(); }

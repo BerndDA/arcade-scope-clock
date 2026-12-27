@@ -19,6 +19,7 @@
 #include "pad.h"
 #include "pico/stdlib.h"
 #include "files.h"
+#include "notes.h"
 #include "remote.h"
 #include "settings.h"
 #include "mode.h"
@@ -199,8 +200,43 @@ static void step(int by)
 	if (remote_step(by)) open_tune();
 }
 
+/* ---- its own menu */
+static bool classics, playing_classics;  /* chosen; and what the list was asked for with */
+bool tunes_classics(void) { return classics; }
+void tunes_choose(bool c) { classics = c; }
+
+static const char *menu_value(int i) { (void)i; return classics ? "CLASSICS" : "ALL"; }
+static void menu_change(int i, int dir)
+{
+	(void)i; (void)dir;
+	classics = !classics;
+	notes_option(NOTE_TUNES);
+}
+static const char *const menu_labels[] = {"TUNES"};
+static const char *const menu_help[] = {
+	"ALL: HVSC, 60000 TUNES AT RANDOM",
+	"CLASSICS: YOUR OWN FEW",
+	"",
+	"L/R: ANOTHER TUNE",
+	"A: THE TUNE'S NEXT SONG", NULL};
+const struct menu_app tunes_menu = {.title = "SID TUNES", .n = 1, .labels = menu_labels, .value = menu_value, .change = menu_change, .help = menu_help};
+
+static void look(void)
+{
+	playing_classics = classics;
+	remote_start("tunes", true, -1, NULL, 0);
+	remote_further(!classics);
+	card_wait(files_any() ? "Looking for the tunes" : "No server");
+}
+
 static void poll_server(void)
 {
+	if (classics != playing_classics) {     /* changed in the menu, or the notes came */
+		sid_bus_fade();
+		playing = false;
+		remote_stop();
+		look();
+	}
 	const enum remote_state was = remote_state();
 
 	if (remote_poll()) open_tune();
@@ -216,8 +252,7 @@ void tunes_enter(void)
 	err[0] = 0;
 	sid_bus_flush();   /* the SIDKick told its chip anew: it may have restarted meanwhile */
 	ntunes = 0;
-	remote_start("tunes", true, -1, NULL, 0);
-	card_wait(files_any() ? "Looking for the tunes" : "No server");
+	look();
 }
 
 void tunes_leave(void)

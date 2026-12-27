@@ -52,14 +52,20 @@ bool snes_tunes_in_order(void) { return in_order; }
 void snes_tunes_order(bool o) { in_order = o; }
 
 static const char *const labels[] = {"ORDER"};
+static const char *const help[] = {
+	"RANDOM: EACH SONG ONCE, MIXED",
+	"IN ORDER: GAME BY GAME",
+	"",
+	"L/R: THE SONG",
+	"A: ANOTHER GAME", NULL};
 static const char *value(int i) { (void)i; return in_order ? "IN ORDER" : "RANDOM"; }
 static void change_value(int i, int dir)
 {
 	(void)i; (void)dir;
 	in_order = !in_order;
-	notes_option();
+	notes_option(NOTE_SNES);
 }
-static const struct menu_app own_menu = {"SNES TUNES", 1, labels, value, change_value};
+static const struct menu_app own_menu = {.title = "SNES TUNES", .n = 1, .labels = labels, .value = value, .change = change_value, .help = help};
 
 static uint32_t page;            /* the viewer's start this song has told all to */
 static void to_sid(uint32_t us, uint8_t reg, uint8_t val)

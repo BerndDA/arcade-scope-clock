@@ -131,6 +131,7 @@ void menu_reset(const struct menu_app *a)
 	if (!a) return;
 	page = APP;
 	*page = (struct page){a->title, NULL, a->n, 0, 0};
+	if (a->opened) a->opened();
 }
 
 bool menu_own(void) { return page == APP; }
@@ -177,6 +178,7 @@ static bool change(enum kind k, int dir)
 enum menu_action menu_key(enum menu_key k)
 {
 	if (page == APP) {
+		if (!page->n) return k == MENU_BACK || k == MENU_OK ? MENU_CLOSE : MENU_NONE;
 		switch (k) {
 		case MENU_UP: page->sel = (page->sel + page->n - 1) % page->n; break;
 		case MENU_DOWN: page->sel = (page->sel + 1) % page->n; break;
@@ -241,7 +243,10 @@ int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
 	*title = page->title;
 	*sel = page->sel;
 	if (page == APP) {
-		for (int i = 0; i < page->n; i++) lines[i] = (struct scope_menu_line){app->labels[i], app->value(i), true};
+		for (int i = 0; i < page->n; i++) {
+			const char *const v = app->value(i);
+			lines[i] = (struct scope_menu_line){app->labels[i], v, *v};
+		}
 		return page->n;
 	}
 	for (int i = 0; i < page->n; i++) {
@@ -286,5 +291,15 @@ void menu_draw(struct scope_dl *dl)
 	const char *title;
 	int sel, n = menu_lines(&title, lines, &sel);
 
+	if (page == APP && app->help) {         /* under the values, smaller */
+		const float h = 0.06f;
+		float y = n ? 0.52f - (float)n * 0.15f : 0.55f;
+		for (const char *const *s = app->help; *s; s++, y -= 0.135f) scope_text(dl, *s, -0.85f + scope_text_width(*s, h) / 2, y, h);
+	}
+	if (!n) {
+		scope_text(dl, title, 0, 0.83f, 0.13f);
+		scope_text(dl, "B BACK   MENU: MAIN MENU", 0, -0.86f, 0.07f);
+		return;
+	}
 	scope_menu_draw(dl, title, lines, n, sel, &page->top, page == APP ? "B BACK   MENU: MAIN MENU" : "A SELECT   B BACK");
 }

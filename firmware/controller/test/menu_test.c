@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "help.h"
 #include "menu.h"
 #include "programs.h"
 #include "settings.h"
@@ -27,7 +28,23 @@ bool app_game_there(unsigned game) { return here == game || (reached && on_serve
 bool app_game_may(unsigned game) { return app_game_there(game) || coming; }
 bool app_game_waits(unsigned game) { return waits == game; }
 
-static int bad;
+static int bad, cal_resets;
+void app_cal_reset(void) { cal_resets++; }
+/* A help page: fits beside the round edge, its letters are in the font, and few enough orbits for a list */
+static void fits(const struct menu_app *a)
+{
+	static struct scope_dl dl;
+	int lines = 0;
+	for (const char *const *s = a->help; *s; s++, lines++) {
+		if (scope_text_width(*s, 0.06f) > 1.72f) { printf("%s: too long: %s\n", a->title, *s); bad++; }
+		if (strspn(*s, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 !?.:'-,/") != strlen(*s)) { printf("%s: a letter the font hasn't: %s\n", a->title, *s); bad++; }
+	}
+	menu_reset(a);
+	scope_dl_begin(&dl, 0, 0);
+	menu_draw(&dl);
+	if (lines + a->n > 7 || dl.n >= SCOPE_DL_MAX || scope_dl_orbits(&dl) > 625) { printf("%s: %d lines, %d shapes, %d orbits\n", a->title, lines, dl.n, scope_dl_orbits(&dl)); bad++; }
+	if (!a->n && (menu_key(MENU_DOWN) != MENU_NONE || menu_key(MENU_RIGHT) != MENU_NONE || menu_key(MENU_OK) != MENU_CLOSE)) { printf("%s: its keys\n", a->title); bad++; }
+}
 static int own_values[2];
 static const char *own_value(int i) { static char s[2][8]; snprintf(s[i], 8, "%d", own_values[i]); return s[i]; }
 static void own_change(int i, int dir) { own_values[i] += dir; }
@@ -93,7 +110,7 @@ int main(void)
 	line("NOT LOADED", false, "none on the server");
 	/* a scene's own page: first, then the clock's, then closed; its values are its own */
 	static const char *const labels[] = {"ONE", "TWO"};
-	static const struct menu_app own = {"OWN", 2, labels, own_value, own_change};
+	static const struct menu_app own = {.title = "OWN", .n = 2, .labels = labels, .value = own_value, .change = own_change};
 	menu_reset(&own);
 	if (!menu_own() || menu_lines(&title, l, &sel) != 2 || strcmp(title, "OWN") || strcmp(l[1].label, "TWO") || strcmp(l[1].value, "0")) { printf("not its own page\n"); bad++; }
 	menu_key(MENU_DOWN);
@@ -103,6 +120,14 @@ int main(void)
 	if (menu_main()) { printf("the clock's leads to the clock's\n"); bad++; }
 	menu_reset(NULL);
 	if (menu_own() || menu_main() || menu_key(MENU_BACK) != MENU_CLOSE) { printf("without its own it is another menu\n"); bad++; }
+	static const struct menu_app *const pages[] = {&help_cal, &help_letters, &help_strokes, &help_tilted, &help_spirals};
+	for (unsigned i = 0; i < sizeof pages / sizeof *pages; i++) fits(pages[i]);
+	/* RESET: only the second press, and not one from before the page was closed */
+	menu_reset(&help_cal); menu_key(MENU_OK);
+	menu_reset(&help_cal); menu_key(MENU_OK); menu_key(MENU_LEFT); menu_key(MENU_OK);
+	if (cal_resets) { printf("reset by one press\n"); bad++; }
+	menu_key(MENU_OK); menu_key(MENU_OK);
+	if (cal_resets != 1) { printf("%d resets\n", cal_resets); bad++; }
 	if (!bad) printf("menu_test: ok\n");
 	return bad != 0;
 }
