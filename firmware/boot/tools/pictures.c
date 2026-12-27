@@ -22,7 +22,7 @@ int main(int argc, char **argv)
 {
 	if (argc != 2 || !(out = fopen(argv[1], "w"))) return 1;
 	/* as ../../common/boot/programs.h counts them, and enum show (../src/show.h) */
-	static const char *const names[] = {"CLOCK", "MARIO KART", "DOOM", "F-ZERO", "MARIO WORLD"}, *const texts[] = {"CONNECTING TO WIFI", "LOADING", "WAITING FOR THE SERVER"};
+	static const char *const names[] = {"CLOCK", "MARIO KART", "DOOM", "F-ZERO", "MARIO WORLD", "WOLFENSTEIN"}, *const texts[] = {"CONNECTING TO WIFI", "LOADING", "WAITING FOR THE SERVER"};
 	int end[16], k = 0, n = 0;
 
 	scope_dl_begin(&dl, 0, 0);

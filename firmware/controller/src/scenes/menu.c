@@ -14,7 +14,7 @@ const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "
                                               "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO", "COMICS",
                                               "KIWI DES SCHICKSALS", "VIDEO", "GIANA SISTERS", "TRAILER", "BUBBLE BOBBLE", "VECTREX", "GAME BOY", "FROGGER", "BOULDER DASH", "THRUST", "SNES TUNES", "MOD TUNES", "crazy clock"};
 
-enum kind { SCENE, C64GAME, VXCART, GBCART, SNES, DOOM, DRIFT, SCREEN, EDGE, SIDCHIP, SOUND, SPEAKER, WIFI, CAL, SUB, BRIGHT };
+enum kind { SCENE, C64GAME, VXCART, GBCART, SNES, WOLF, DOOM, DRIFT, SCREEN, EDGE, SIDCHIP, SOUND, SPEAKER, WIFI, CAL, SUB, BRIGHT };
 struct item {
 	const char *label;
 	enum kind kind;
@@ -32,6 +32,7 @@ static const struct item main_items[] = {
 	{"VECTREX", VXCART, SCENE_VECTREX},   /* the value: the cartridge */
 	{"GAME BOY", GBCART, SCENE_GAMEBOY},
 	{"SNES", SNES, 0},                    /* the value: the game, a program of its own */
+	{"WOLFENSTEIN", WOLF, 0},             /* the same */
 	{"DOOM", DOOM, 0},                    /* another, from the server */
 	{"KIWI DES SCHICKSALS", SCENE, SCENE_KIWI},
 	{"SID TUNES", SCENE, SCENE_TUNES},
@@ -71,6 +72,7 @@ static const struct { const char *name; unsigned game; } snes_games[] = {
 	{"MARIO WORLD", BOOT_MWORLD},
 };
 static int snes_game = -1;               /* chosen here; -1: not yet */
+static unsigned game_picked;
 
 #define COUNT(a) ((int)(sizeof a / sizeof a[0]))
 #define N_MAIN COUNT(main_items)
@@ -122,7 +124,7 @@ static bool snes_more(void)
 	for (int i = 0; i < COUNT(snes_games); i++) k += app_game_there(snes_games[i].game);
 	return k > 1;
 }
-unsigned menu_game(void) { return snes_games[snes_game].game; }
+unsigned menu_game(void) { return game_picked; }
 
 void menu_reset(const struct menu_app *a)
 {
@@ -215,6 +217,12 @@ enum menu_action menu_key(enum menu_key k)
 			const int i = snes_shown();
 			if (i < 0) return MENU_NONE;
 			snes_game = i;
+			game_picked = snes_games[i].game;
+			return MENU_GAME;
+		}
+		if (it->kind == WOLF) {
+			if (!app_game_there(BOOT_WOLF)) return MENU_NONE;
+			game_picked = BOOT_WOLF;
 			return MENU_GAME;
 		}
 		if (it->kind == SUB) {
@@ -257,6 +265,10 @@ int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
 		case VXCART: snprintf(v, 24, "%s", roms_label(ROM_VECTREX)); break;
 		case GBCART: snprintf(v, 24, "%s", roms_label(ROM_GAMEBOY)); break;
 		case DOOM: snprintf(v, 24, "%s", doom_there() ? "" : roms_known() ? "NOT LOADED" : "NO SERVER"); edit = false; break;
+		case WOLF:
+			snprintf(v, 24, "%s", app_game_waits(BOOT_WOLF) ? "LOADING" : app_game_there(BOOT_WOLF) ? "" : roms_reached() ? "NOT LOADED" : app_game_may(BOOT_WOLF) ? "LOADING" : "NO SERVER");
+			edit = false;
+			break;
 		case SNES: {
 			const int g = snes_shown();
 			const bool waits = g >= 0 && app_game_waits(snes_games[g].game);

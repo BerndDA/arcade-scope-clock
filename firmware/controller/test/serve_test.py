@@ -160,8 +160,8 @@ with tempfile.TemporaryDirectory() as d:
 
     # the programs for the boot loader, each with its SHA-256
     prog = struct.pack("<II", 0x20082000, 0x10000101) + bytes(5000)
-    assert "kart.bin: not a program" in write(file("doom.bin", prog), file("fzero.bin", prog + b"F"), file("mworld.bin", prog + b"W"), file("kart.bin", bytes(5000)))
-    assert index(disk, "games") == {f"firmware/{n} " + hashlib.sha256(p).hexdigest(): p for n, p in (("DOOM", prog), ("FZERO", prog + b"F"), ("MWORLD", prog + b"W"))}
+    assert "kart.bin: not a program" in write(file("doom.bin", prog), file("fzero.bin", prog + b"F"), file("mworld.bin", prog + b"W"), file("wolf.bin", prog + b"3D"), file("kart.bin", bytes(5000)))
+    assert index(disk, "games") == {f"firmware/{n} " + hashlib.sha256(p).hexdigest(): p for n, p in (("DOOM", prog), ("FZERO", prog + b"F"), ("MWORLD", prog + b"W"), ("WOLF", prog + b"3D"))}
 
     server = subprocess.Popen([sys.executable, TOOL, "--out", out, "--port", "0", tunes + "/a.sid"], stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, text=True)

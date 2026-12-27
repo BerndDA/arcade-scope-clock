@@ -1,0 +1,16 @@
+# The engine's files we take, unchanged but for the functions named after them: these are cut out (tools/lean.py), ours
+# (engine/) take their place, or nothing does (~: an empty body stays, for the static ones)
+wl_act1.cpp
+wl_act2.cpp
+wl_agent.cpp
+wl_draw.cpp HitVertWall HitHorizWall HitHorizDoor HitVertDoor ScalePost GlobalScalePost ScaleShape SimpleScaleShape VGAClearScreen DrawCrosshair ThreeDRefresh
+wl_game.cpp
+wl_inter.cpp
+wl_main.cpp ~CheckParameters ~CheckExeSuffix SignonScreen FinishSignon DoJukebox SaveTheGame LoadTheGame ReadConfig WriteConfig
+wl_menu.cpp CheckForEpisodes SetupSaveGames US_SetScanNames IN_GetScanName
+wl_play.cpp
+wl_state.cpp
+wl_text.cpp
+id_us_1.cpp
+states.cpp
+layouts_gen.cpp

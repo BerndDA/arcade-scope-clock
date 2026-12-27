@@ -65,13 +65,14 @@ static void fits(const struct menu_app *a)
 static int own_values[2];
 static const char *own_value(int i) { static char s[2][8]; snprintf(s[i], 8, "%d", own_values[i]); return s[i]; }
 static void own_change(int i, int dir) { own_values[i] += dir; }
+static const char *label = "SNES";
 static void line(const char *value, bool arrows, const char *what)
 {
 	struct scope_menu_line l[MENU_LINES_MAX];
 	const char *title;
 	int sel;
 	menu_lines(&title, l, &sel);
-	if (strcmp(l[sel].label, "SNES") || strcmp(l[sel].value, value) || l[sel].edit != arrows) {
+	if (strcmp(l[sel].label, label) || strcmp(l[sel].value, value) || l[sel].edit != arrows) {
 		printf("%s: %s \"%s\"%s, not \"%s\"%s\n", what, l[sel].label, l[sel].value, l[sel].edit ? " with arrows" : "", value, arrows ? " with arrows" : "");
 		bad++;
 	}
@@ -125,6 +126,19 @@ int main(void)
 	reached = true;
 	memset(on_server, 0, sizeof on_server);
 	line("NOT LOADED", false, "none on the server");
+	/* Wolfenstein, a line of its own below */
+	menu_key(MENU_DOWN);
+	label = "WOLFENSTEIN";
+	line("NOT LOADED", false, "Wolfenstein isn't on the server");
+	starts(BOOT_NONE, "Wolfenstein isn't on the server");
+	on_server[BOOT_WOLF] = true;
+	line("", false, "Wolfenstein on the server");
+	starts(BOOT_WOLF, "Wolfenstein on the server");
+	reached = false;
+	line("NO SERVER", false, "Wolfenstein without a server");
+	here = BOOT_WOLF;
+	starts(BOOT_WOLF, "Wolfenstein in the flash");
+	here = BOOT_NONE;
 	/* a scene's own page: first, then the clock's, then closed; its values are its own */
 	static const char *const labels[] = {"ONE", "TWO"};
 	static const struct menu_app own = {.title = "OWN", .n = 2, .labels = labels, .value = own_value, .change = own_change};

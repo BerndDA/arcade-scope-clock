@@ -20,5 +20,5 @@ bool app_tilted(void);           /* @tilt's picture is up */
 void app_tilted_enter(void);
 bool app_spirals(void);          /* @spiral's picture is up */
 void app_spirals_enter(void);
-void app_game(unsigned game);    /* restart into BOOT_KART, BOOT_FZERO or BOOT_MWORLD (menu.h: app_game_there) */
+void app_game(unsigned game);    /* restart into BOOT_KART, BOOT_FZERO, BOOT_MWORLD or BOOT_WOLF (menu.h: app_game_there) */
 void app_doom(void);             /* the same into the boot loader, for Doom */

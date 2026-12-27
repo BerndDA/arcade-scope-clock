@@ -23,7 +23,7 @@ enum menu_action {
 	MENU_SCENE,     /* show menu_scene() (and close) */
 	MENU_SETTING,   /* a setting changed: save when the menu closes */
 	MENU_CAL,       /* CALIBRATE: the circle generator's calibration picture (and close) */
-	MENU_GAME,      /* SNES: restart into menu_game(); the boot loader fetches it from the server if another is in the flash */
+	MENU_GAME,      /* SNES, WOLFENSTEIN: restart into menu_game(); the boot loader fetches it from the server if another is in the flash */
 	MENU_DOOM,      /* DOOM: the boot loader fetches it from the server */
 };
 
@@ -44,7 +44,7 @@ bool menu_main(void);    /* from the scene's own page to the clock's first; fals
 enum menu_action menu_key(enum menu_key k);
 enum scene menu_scene(void);
 unsigned menu_game(void);               /* BOOT_KART, ... */
-/* main.c: BOOT_KART (firmware/kart), BOOT_FZERO (firmware/fzero) or BOOT_MWORLD (firmware/marioworld) */
+/* main.c: BOOT_KART (firmware/kart), BOOT_FZERO (firmware/fzero), BOOT_MWORLD (firmware/marioworld) or BOOT_WOLF (firmware/wolfenstein) */
 bool app_game_here(unsigned game);      /* in the flash: it starts at once */
 bool app_game_there(unsigned game);     /* in the flash, or on the server, if that answers */
 bool app_game_may(unsigned game);       /* or perhaps on the server: its list isn't here yet */
@@ -52,5 +52,5 @@ bool app_game_waits(unsigned game);     /* chosen, but the list or what its cart
 void menu_draw(struct scope_dl *dl);
 /* The page as it is drawn, for the pad's card: its title, its lines (at most MENU_LINES_MAX;
  * the values stay valid until the next call) and the chosen one; returns the number of lines */
-#define MENU_LINES_MAX 20
+#define MENU_LINES_MAX 24
 int menu_lines(const char **title, struct scope_menu_line *lines, int *sel);

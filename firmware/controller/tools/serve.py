@@ -14,7 +14,7 @@ What the clock asks for:
                          HVSC's tunes are in further lists, tunesaa.txt ... (hvsc.py makes them); tunes.txt then begins "SCOPE1 <files> <lists>"
     /tunes/<crc32>       the file; a changed file has another address, so an old index never gets a wrong one
     /games.txt           all games: c64/GIANA, vectrex/MINE STORM (the BIOS, first), vectrex/..., gameboy/...,
-                         firmware/DOOM <sha256>, firmware/CLOCK, firmware/KART, firmware/FZERO, firmware/MWORLD: for the boot loader (../../boot)
+                         firmware/DOOM <sha256>, firmware/CLOCK, firmware/KART, firmware/FZERO, firmware/MWORLD, firmware/WOLF: for the boot loader (../../boot)
     /spc/<crc32>         a song of the SNES by itself; its name in the index: GAME/TITLE, a game's one after the other
     /mod/<crc32>         an Amiga module (.mod), or FastTracker's (.xm) as xm.py packs it, up to MOD_MAX bytes
     /radio.txt           the web radio's stations, an M3U playlist: tools/radio.m3u (or a .m3u FILE), without what the clock can't play
@@ -43,7 +43,7 @@ OUT = os.path.join(SERVER, "www")
 C64_GAMES = ("giana", "bubble", "frogger", "boulder", "thrust")
 DEFAULT = [os.path.join(SERVER, "tunes"), os.path.join(SERVER, "comics.bin"),
            *(os.path.join(SERVER, "c64", g + ".c64") for g in C64_GAMES),
-           *(os.path.join(SERVER, "firmware", p + ".bin") for p in ("clock", "kart", "fzero", "mworld", "doom")),
+           *(os.path.join(SERVER, "firmware", p + ".bin") for p in ("clock", "kart", "fzero", "mworld", "wolf", "doom")),
            os.path.join(SERVER, "vectrex", "bios.bin"), os.path.join(SERVER, "vectrex", "carts"), os.path.join(SERVER, "gameboy"), os.path.join(SERVER, "mod"),
            os.path.join(CONTROLLER, "..", "common", "crazy", "more"), os.path.join(SERVER, "acts")]
 SPC = os.path.join(SERVER, "spc")
@@ -178,7 +178,7 @@ def name_of(path, data):
                 if data[:8] != b"C64GAME2":
                     raise Failed("not a C64's state")
                 return "games", "c64/" + game.upper()
-    if base in ("clock.bin", "kart.bin", "fzero.bin", "mworld.bin", "doom.bin"):
+    if base in ("clock.bin", "kart.bin", "fzero.bin", "mworld.bin", "wolf.bin", "doom.bin"):
         if len(data) < 4096 or data[3] != 0x20 or data[7] != 0x10:
             raise Failed("not a program for the Pico")
         return "games", f"firmware/{base[:-4].upper()} {hashlib.sha256(data).hexdigest()}"

@@ -44,7 +44,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | `@tz [TZ]` | show or set the time zone, a POSIX TZ string; Germany (`CET-1CEST,M3.5.0,M10.5.0/3`) by default |
 | `b` | show the pad's reports (again: hide them) |
 | `@scene [NAME\|N]` | the scenes with their numbers, or straight into one by name (its start, case ignored) or number; a game starts at once, not in attract mode |
-| `@kart`, `@fzero`, `@mworld` | Super Mario Kart, F-Zero, Super Mario World, programs of their own ([../boot](../boot/README.md)), as SNES in the menu: the one in the flash starts at once, another the clock loads from the server first, about 9 s ([below](#another-snes-game-into-the-flash)). Right after a start it waits for the Wi-Fi and the server's list (LOADING, at most 45 s; B cancels); back: START or SELECT held there |
+| `@kart`, `@fzero`, `@mworld`, `@wolf` | Super Mario Kart, F-Zero, Super Mario World, [Wolfenstein 3D](../wolfenstein/README.md), programs of their own ([../boot](../boot/README.md)), as SNES and WOLFENSTEIN in the menu: the one in the flash starts at once, another the clock loads from the server first, about 9 s ([below](#another-snes-game-into-the-flash)). Right after a start it waits for the Wi-Fi and the server's list (LOADING, at most 45 s; B cancels); back: START or SELECT held there |
 | `@doom` | Doom from the server, as DOOM in the menu; about 25 s, with a picture of how far it is; back: QUIT GAME there ([../boot](../boot/README.md)) |
 | `@vectrex [NAME\|N]` | the Vectrex's cartridges, or VECTREX with one at once, e.g. `@vectrex clean` |
 | `@mod N` | MOD TUNES with song N of the server's list at once ([below](#mod-tunes)) |
@@ -211,6 +211,7 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | C64 | left/right choose the game, GIANA SISTERS, BUBBLE BOBBLE, FROGGER, BOULDER DASH or THRUST, A starts it |
 | GAME BOY | left/right choose the cartridge, A starts it ([below](#game-boy)) |
 | SNES | left/right choose the game, MARIO KART, F-ZERO or MARIO WORLD, A starts it. The one in the flash is always there and shown first; the others only while the server has them and answers. NO SERVER or NOT LOADED: there is none at all |
+| WOLFENSTEIN | A starts it, from the flash or, if another game is there, from the server. NO SERVER or NOT LOADED: it is in neither |
 | SID TUNES | the tunes, see below |
 | SNES TUNES | the SNES' songs, [below](#snes-tunes) |
 | MOD TUNES | the Amiga's modules, [below](#mod-tunes) |
@@ -282,6 +283,7 @@ python3 tools/serve.py --write --out DIR   # only the folder, for any web server
 | CRAZY CLOCK's further visitors | [../common/crazy/more](../common/crazy/more), and `server/acts/*.lua` ([how to write one](../common/crazy/README.md#a-new-act)) |
 | WEB RADIO's stations | [tools/radio.m3u](tools/radio.m3u) in the repo ([below](#web-radio-radio)) |
 | DOOM, and the clock and Kart after it | `server/firmware/doom.bin` (`make image` in [../doom](../doom/README.md)), `clock.bin` and `kart.bin` (as last flashed) |
+| WOLFENSTEIN, if it isn't in the flash | `server/firmware/wolf.bin` (as last flashed, or `make image` in [../wolfenstein](../wolfenstein/README.md)) |
 | SNES: MARIO KART, F-ZERO, MARIO WORLD, those that aren't in the flash | `server/firmware/kart.bin`, `fzero.bin`, `mworld.bin` (as last flashed; the last two also by `make image` in [../fzero](../fzero/README.md) and [../marioworld](../marioworld/README.md)) |
 
 What is new in them the server finds at its next start, and the clock when its menu opens.
@@ -670,7 +672,7 @@ With a network stored, the Pico connects at start-up and stays connected. The fi
 
 ### Another SNES game into the flash
 
-The flash has room for one SNES game beside the clock ([../boot](../boot/README.md)). When another is chosen, the clock loads it itself ([install.c](src/system/install.c)): it is in the Wi-Fi already, which the boot loader would have to join first. That takes 8 to 9 s from the choice to the game's start instead of 19 to 20 s (2026-12-27; F-Zero, 1.9 MB: erased 3.2 s, written 4.0 s, waited for the network 0.5 s).
+The flash has room for one SNES game, or Wolfenstein, beside the clock ([../boot](../boot/README.md)). When another is chosen, the clock loads it itself ([install.c](src/system/install.c)): it is in the Wi-Fi already, which the boot loader would have to join first. That takes 8 to 9 s from the choice to the game's start instead of 19 to 20 s (2026-12-27; F-Zero, 1.9 MB: erased 3.2 s, written 4.0 s, waited for the network 0.5 s).
 
 - **Two at a time:** the next pieces come into a ring of 128 KB in the [shared RAM](#the-modes-shared-ram) while a block of 64 KB is erased and written. The server may send only as much as fits.
 - **The picture goes on.** Nothing can read the flash while it is written, and core 0 stands still with its interrupts off. Core 1's refills of the beam and all they read lie in the RAM, and its main loop waits there (`beam_hold`). No refill came late.
