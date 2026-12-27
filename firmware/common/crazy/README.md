@@ -8,13 +8,13 @@ The time itself is never changed. Each hand has an offset to it, which a visitor
 
 | Act | What happens |
 | --- | --- |
-| `KART` | One of Mario Kart's eight drivers races in from the left or the right and crashes into the dial: BANG!, numerals fall, the hands spin |
+| `KART` | One of Mario Kart's eight drivers races in from the left or the right and crashes into the dial; numerals fall, the hands spin |
 | `GIANA` | Hops over the dial, jumps on the 12 and stomps; 11, 12 and 1 drop out |
-| `HERO` | Mario leaps to the minute hand and pushes it back, slower and slower, until the clock has had enough: NOPE!, and he flies |
+| `HERO` | Mario leaps to the minute hand and pushes it back, slower and slower, until the clock has had enough, and he flies |
 | `EMBER` | BUBBLE BOBBLE's dragon blows three bubbles; each floats off with a numeral and bursts |
-| `GHOST` | Sneaks up behind the second hand: BOO! It runs twice round, turns, and scares back |
+| `GHOST` | Sneaks up behind the second hand, which runs twice round, turns and scares back |
 | `GUARD` | CORE GUARD: the second hand is the turret and shoots the rocks that come in. For the last one it is empty |
-| `SHELL` | A shell bounces around inside the dial and knocks down numerals; from six on it is a STRIKE! |
+| `SHELL` | A shell bounces around inside the dial and knocks down numerals; from six on it is a strike, with a fanfare |
 | `BANANA` | A kart drops a banana ahead of the second hand, which slips on it, three times round |
 | `KIWI` | The Kiwi des Schicksals rolls over the top. It is heavy |
 | `PARADE` | Each full hour: Giana, Mario, Ember and a kart over the dial, with fireworks |
@@ -33,4 +33,4 @@ The controller shows it as a scene ([main.c](../../controller/src/system/main.c)
 
 ## Another act
 
-A name in `crazy.h` before `CRAZY_PARADE`, an `…_update(dt)` that returns false when it is over, an `…_draw(dl)`, and a line for each in the two `switch`es. `g.at` is the act's time, `g.v` its own variables (zero at the start), `moment(n, when)` is true once. To disturb the clock: `pull` and `let_go` for the hands, `loosen` and `knock` for the numerals, `shake` for the dial, `effect` for bursts and words.
+A name in `crazy.h` before `CRAZY_PARADE`, an `…_update(dt)` that returns false when it is over, an `…_draw(dl)`, and a line for each in the two `switch`es. `g.at` is the act's time, `g.v` its own variables (zero at the start), `moment(n, when)` is true once. To disturb the clock: `pull` and `let_go` for the hands, `loosen` and `knock` for the numerals, `shake` for the dial, `effect` for bursts and rings. No words: movement and sound tell it.

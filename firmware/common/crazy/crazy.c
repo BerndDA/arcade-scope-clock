@@ -35,12 +35,12 @@ struct visit {
 };
 enum { HOME, LOOSE, HELD, BACK };
 enum { GONE, ON_HAND, FALLS };
-enum { BURST, RING, WORD };
+enum { BURST, RING };
 static struct {
 	struct { float off, v, target; bool pulled; } hand[HANDS];
 	struct { float x, y, vx, vy, t; int state; } num[12];
 	struct { float x, y, vx, vy, s, t, rest, wait; int state, hand; float side; } orb[ORBS];
-	struct { float x, y, r, t, life; int kind; const char *word; } fx[FX];
+	struct { float x, y, r, t, life; int kind; } fx[FX];
 	float sx, sy, svx, svy;         /* the dial's shaking */
 	float next_orb, wait, at;       /* the act's time so far */
 	int act, last, hour;
@@ -92,7 +92,7 @@ static void loosen(int i, float vx, float vy)
 	g.num[i].vx = vx;
 	g.num[i].vy = vy;
 }
-static void effect(int kind, float x, float y, float r, float life, const char *word)
+static void effect(int kind, float x, float y, float r, float life)
 {
 	int at = 0;
 	for (int i = 0; i < FX; i++) {
@@ -105,7 +105,6 @@ static void effect(int kind, float x, float y, float r, float life, const char *
 	g.fx[at].r = r;
 	g.fx[at].t = 0.0f;
 	g.fx[at].life = life;
-	g.fx[at].word = word;
 }
 static void shake(float vx, float vy)
 {
@@ -246,7 +245,7 @@ static void orbs_update(float dt, const struct scope_time *t)
 			g.orb[i].rest = 0.0f;
 			if (g.orb[i].t > 14.0f) {
 				g.orb[i].state = GONE;
-				effect(BURST, g.orb[i].x, g.orb[i].y, 0.03f, 0.35f, NULL);
+				effect(BURST, g.orb[i].x, g.orb[i].y, 0.03f, 0.35f);
 				continue;
 			}
 			g.orb[i].vy = between(1.2f, 2.0f);
@@ -312,8 +311,7 @@ static bool kart_update(float dt)
 		g.at = 0.0f;
 		sfx(SCOPE_SFX_BIGBOOM);
 		shake(d * 3.0f, 0.6f);
-		effect(BURST, d * -R, 0.0f, 0.09f, 0.6f, NULL);
-		effect(WORD, d * -0.80f, 0.66f, 0.13f, 0.9f, "BANG!");
+		effect(BURST, d * -R, 0.0f, 0.09f, 0.6f);
 		for (int i = 0; i < 12; i++) if (i % 6 == (v->left ? 3 : 9) % 6 || scope_randf() < 0.45f) loosen(i, d * between(0.3f, 1.2f), between(0.0f, 1.0f));
 		loosen(v->left ? 3 : 9, d * 1.3f, 0.6f);
 		let_go(SECOND, d * 14.0f);
@@ -355,14 +353,13 @@ static bool giana_update(float dt)
 	if (moment(1, 3.0f)) {                /* a stomp, and the top falls off */
 		sfx(SCOPE_SFX_STOMP);
 		shake(0.0f, -2.6f);
-		effect(RING, 0.0f, R, 0.05f, 0.7f, NULL);
+		effect(RING, 0.0f, R, 0.05f, 0.7f);
 		loosen(0, between(-0.2f, 0.2f), 0.0f);
 		loosen(11, -0.5f, 0.2f);
 		loosen(1, 0.5f, 0.2f);
 		let_go(SECOND, 5.0f);
 		let_go(MINUTE, -2.5f);
 	}
-	if (moment(2, 3.5f)) effect(WORD, 0.52f, 0.86f, 0.10f, 1.4f, "HI HI");
 	return t < 7.6f;
 }
 static void giana_draw(struct scope_dl *dl)
@@ -402,8 +399,7 @@ static bool hero_update(float dt, const struct scope_time *t)
 		let_go(MINUTE, 11.0f);
 		let_go(SECOND, 6.0f);
 		shake(0.8f, 0.8f);
-		effect(BURST, v->x, v->y + 0.12f, 0.06f, 0.5f, NULL);
-		effect(WORD, 0.0f, 0.24f, 0.14f, 1.1f, "NOPE!");
+		effect(BURST, v->x, v->y + 0.12f, 0.06f, 0.5f);
 		v->vx = cosf(a) * 1.9f;
 		v->vy = -sinf(a) * 1.2f + 1.3f;
 	}
@@ -467,7 +463,7 @@ static bool ember_update(float dt)
 		if (since > 3.3f || v->bubble[i].y > 0.92f) {
 			v->bubble[i].on = false;
 			sfx(SCOPE_SFX_STOMP);
-			effect(BURST, v->bubble[i].x, v->bubble[i].y, 0.05f, 0.35f, NULL);
+			effect(BURST, v->bubble[i].x, v->bubble[i].y, 0.05f, 0.35f);
 			if (g.num[n].state == HELD) loosen(n, 0.0f, 0.1f);
 		}
 	}
@@ -495,7 +491,6 @@ static bool ghost_update(const struct scope_time *t)
 	float gap = 0.45f;
 	if (at < 2.6f) gap = 0.45f + 1.5f * (1.0f - smooth(at / 2.6f));
 	if (moment(0, 2.6f)) {
-		effect(WORD, 0.0f, -0.28f, 0.15f, 1.0f, "BOO!");
 		sfx(SCOPE_SFX_DIE);
 	}
 	if (at >= 2.6f && at < 5.4f) {        /* it runs, twice round */
@@ -507,7 +502,6 @@ static bool ghost_update(const struct scope_time *t)
 	if (at >= 5.4f && at < 6.1f) pull(SECOND, -0.38f * smooth((at - 5.4f) / 0.2f));    /* and has had enough of it, too */
 	if (moment(2, 6.1f)) {
 		let_go(SECOND, 0.0f);
-		effect(WORD, 0.0f, -0.28f, 0.12f, 0.9f, "BOO YOURSELF!");
 		sfx(SCOPE_SFX_SHOT);
 	}
 	const float a = true_angle(SECOND, t) + (at < 5.4f ? g.hand[SECOND].off : 0.0f) - gap, away = at > 5.6f ? (at - 5.6f) * 1.1f : 0.0f;
@@ -538,18 +532,17 @@ static bool guard_update(float dt, const struct scope_time *t)
 			if (moment(i, due)) { sfx(SCOPE_SFX_SHOT); b->hit = due + (b->r - length[SECOND]) / 4.0f; }
 			if (b->hit > 0.0f && at >= b->hit) {
 				b->dead = true;
-				effect(BURST, sinf(b->a) * b->r, cosf(b->a) * b->r, 0.06f, 0.5f, NULL);
+				effect(BURST, sinf(b->a) * b->r, cosf(b->a) * b->r, 0.06f, 0.5f);
 				sfx(SCOPE_SFX_EXPLODE);
 			}
 		} else if (moment(i, due)) {
 			sfx(SCOPE_SFX_CRUMBLE);           /* click: empty */
-			effect(WORD, 0.0f, -0.28f, 0.12f, 0.8f, "CLICK");
 		} else if (v->done > i && b->r < R + 0.06f) {
 			b->dead = true;
 			let_go(SECOND, 9.0f);
 			shake(-sinf(b->a) * 2.4f, -cosf(b->a) * 2.4f);
 			knock(sinf(b->a) * R_NUM, cosf(b->a) * R_NUM, 0.45f, -sinf(b->a), -cosf(b->a));
-			effect(BURST, sinf(b->a) * R, cosf(b->a) * R, 0.1f, 0.6f, NULL);
+			effect(BURST, sinf(b->a) * R, cosf(b->a) * R, 0.1f, 0.6f);
 			sfx(SCOPE_SFX_BIGBOOM);
 			g.at = 20.0f;
 		}
@@ -594,8 +587,7 @@ static bool shell_update(float dt)
 		v->hits += knock(v->x, v->y, 0.15f, vx, vy);
 		if (g.at + dt >= 6.0f || v->hits >= 11) {
 			g.at = 10.0f;
-			if (v->hits >= 6) effect(WORD, 0.0f, 0.2f, 0.17f, 1.6f, "STRIKE!");
-			else effect(BURST, v->x, v->y, 0.08f, 0.5f, NULL);
+			effect(BURST, v->x, v->y, 0.08f, 0.5f);
 			sfx(v->hits >= 6 ? SCOPE_SFX_CLEAR : SCOPE_SFX_EXPLODE);
 		}
 		return true;
@@ -629,8 +621,7 @@ static bool banana_update(float dt, const struct scope_time *t)
 		v->done = 3;
 		g.at = 20.0f;
 		sfx(SCOPE_SFX_SPRING);
-		effect(WORD, 0.0f, -0.28f, 0.13f, 1.0f, "WHOOPS");
-		effect(BURST, sinf(v->f) * 0.6f, cosf(v->f) * 0.6f, 0.05f, 0.5f, NULL);
+		effect(BURST, sinf(v->f) * 0.6f, cosf(v->f) * 0.6f, 0.05f, 0.5f);
 	}
 	if (g.at >= 20.0f && g.at < 22.2f) {    /* three times round, slower and slower */
 		const float k = 1.0f - (g.at - 20.0f) / 2.2f;
@@ -679,10 +670,6 @@ static bool kiwi_act_update(float dt)
 		shake(0.0f, -1.2f);
 		sfx(SCOPE_SFX_SQUISH);
 	}
-	if (v->done == 3 && v->x > 0.45f) {
-		v->done = 4;
-		effect(WORD, -0.42f, 0.98f, 0.10f, 1.2f, "KIWI!");
-	}
 	return v->x < 1.65f;
 }
 static void kiwi_act_draw(struct scope_dl *dl) { fig_kiwi(dl, g.v.x, g.v.y + CY, KIWI_R, g.v.turn); }
@@ -696,7 +683,7 @@ static bool parade_update(float dt)
 	if (g.at > 0.8f + 0.9f * (float)v->done && v->done < 9) {
 		const float a = between(-2.4f, 2.4f);
 		v->done++;
-		effect(v->done & 1 ? BURST : RING, sinf(a) * 0.45f, cosf(a) * 0.45f, 0.08f, 0.8f, NULL);
+		effect(v->done & 1 ? BURST : RING, sinf(a) * 0.45f, cosf(a) * 0.45f, 0.08f, 0.8f);
 		sfx(SCOPE_SFX_RING);
 	}
 	return g.at < 11.8f;
@@ -839,9 +826,7 @@ void crazy_draw(struct scope_dl *dl, const struct scope_time *t)
 	for (int i = 0; i < FX; i++) {
 		if (g.fx[i].life <= 0.0f) continue;
 		const float k = g.fx[i].t / g.fx[i].life, x = g.fx[i].x, y = g.fx[i].y + CY, r = g.fx[i].r;
-		if (g.fx[i].kind == WORD) {
-			scope_text(dl, g.fx[i].word, x, y + 0.03f * k, r * (0.5f + 0.5f * smooth(k * 6.0f)));
-		} else if (g.fx[i].kind == RING) {
+		if (g.fx[i].kind == RING) {
 			scope_circle(dl, x, y, r * (1.0f + 3.0f * k), 0xFF);
 			if (k > 0.3f) scope_circle(dl, x, y, r * (0.4f + 2.2f * (k - 0.3f)), 0xFF);
 		} else {
