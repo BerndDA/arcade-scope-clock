@@ -192,20 +192,24 @@ static void drift(float *ox, float *oy)
 	*oy = 0.03f * sinf((float)(ms % 823097u) * (two_pi / 823097.0f) + 1.0f);   /* 2 pi 131 s */
 }
 
-/* The Bluetooth rune while the pad is connected. Against burn-in it travels
+/* The radio's mark: the Bluetooth rune while the pad is connected, waves on its right for the
+ * Wi-Fi; without the pad a dot in its place. Against burn-in it travels
  * round the edge, one lap an hour (6 degrees a minute: too slow to see it
  * move), anticlockwise from just left of 12 o'clock, where it starts after
  * a restart. On the tube at 1.17 of the 1.3 edge; on a scope (the 1.3 edge
  * falls past its screen) along its screen's border, 0.07 inside. */
-#define BLE_LAP_MS 3600000u
+#define MARK_LAP_MS 3600000u
+#define MARK_H 0.1f
 
-static void ble_mark(struct scope_dl *dl)
+static void radio_mark(struct scope_dl *dl, bool rune)
 {
-	float u = (float)(time_us_64() / 1000 % BLE_LAP_MS) / (float)BLE_LAP_MS;   /* 0..1 of the lap */
+	const int waves = timesync_waves();
+	if (!rune && !waves) return;
+	float u = (float)(time_us_64() / 1000 % MARK_LAP_MS) / (float)MARK_LAP_MS;   /* 0..1 of the lap */
 
 	if (settings.round) {
 		float a = 1.8326f + u * 6.2831853f;   /* from 105 degrees */
-		scope_ble_mark(dl, 1.17f * cosf(a), 1.17f * sinf(a), 0.1f);
+		scope_radio_mark(dl, 1.17f * cosf(a), 1.17f * sinf(a), MARK_H, rune, waves);
 		return;
 	}
 	scope_dl_gain(dl, 1.0f, 1.0f);   /* the C64's games have their own, and a round edge */
@@ -220,7 +224,7 @@ static void ble_mark(struct scope_dl *dl)
 	case 2: x = -e + 2.0f * e * t; y = -h; break;   /* bottom, to the right */
 	default: x = e; y = -h + 2.0f * h * t; break;   /* right, up */
 	}
-	scope_ble_mark(dl, x, y, 0.1f);
+	scope_radio_mark(dl, x, y, MARK_H, rune, waves);
 }
 
 /* Game input from the serial keys: a terminal sends no key-up, so each key
@@ -846,7 +850,7 @@ int main(void)
 			else if (scene == SCENE_TRAILER) trailer_draw(dl);
 			else tunes_draw(dl, dt);
 			if (!menu_open && pad_picture_due()) pad_picture_take(dl);   /* the pad's card */
-			if (pad.connected && scene != SCENE_TEST) ble_mark(dl);   /* after the snapshot: not on the card */
+			if (scene != SCENE_TEST) radio_mark(dl, pad.connected);   /* after the snapshot: not on the card */
 			list_end(dl);
 		}
 
@@ -900,7 +904,7 @@ int main(void)
 					struct scope_dl *dl = list_begin();
 					gameboy_strokes_draw(dl);
 					if (pad_picture_due()) pad_picture_take(dl);
-					if (pad.connected) ble_mark(dl);
+					radio_mark(dl, pad.connected);
 					list_end(dl);
 				}
 				sleep_us(200);

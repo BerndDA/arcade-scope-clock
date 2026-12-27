@@ -472,18 +472,27 @@ void scope_edge_mark(struct scope_dl *dl, bool round)
 	dl->bright = bright;
 }
 
-void scope_ble_mark(struct scope_dl *dl, float x, float y, float h)
+void scope_radio_mark(struct scope_dl *dl, float x, float y, float h, bool rune, int waves)
 {
 	float a = h / 2.0f, b = h / 4.0f;
 	int was = dl->thin, from = dl->n;
 
+	if (waves > 0) x -= 0.4f * h;
 	/* Short strokes, like text's: on one pass in up to text_thin, else much brighter than the rest */
 	if (dl->text_thin > dl->thin) dl->thin = dl->text_thin;
-	scope_line(dl, x - b, y + b, x + b, y - b);
-	scope_line(dl, x + b, y - b, x, y - a);
-	scope_line(dl, x, y - a, x, y + a);
-	scope_line(dl, x, y + a, x + b, y + b);
-	scope_line(dl, x + b, y + b, x - b, y - b);
+	if (rune) {
+		scope_line(dl, x - b, y + b, x + b, y - b);
+		scope_line(dl, x + b, y - b, x, y - a);
+		scope_line(dl, x, y - a, x, y + a);
+		scope_line(dl, x, y + a, x + b, y + b);
+		scope_line(dl, x + b, y + b, x - b, y - b);
+	} else if (waves > 0) {
+		scope_circle(dl, x, y, 0.1f * h, 0xFF);
+	}
+	/* Each wave is an ellipse round the rune, lit only on the right */
+	for (int i = 0; i < waves && i < 3; i++) {
+		scope_ellipse(dl, x, y, h * (0.55f + 0.25f * (float)i), h * (0.34f + 0.2f * (float)i), 0x18);
+	}
 	dl->thin = was;
 	if (dl->text_window > 0) {
 		scope_dl_window(dl, from, dl->text_window);   /* and windowed like text */

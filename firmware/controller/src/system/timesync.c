@@ -195,6 +195,12 @@ const char *timesync_state(void)
 	}
 }
 
+int timesync_waves(void)
+{
+	if (!chip_ok || state == IDLE) return 0;
+	return state == UP ? 3 : 1 + (int)(now_ms() / 500 % 3);
+}
+
 void clock_set_tz(const char *tz)
 {
 	setenv("TZ", tz, 1);

@@ -193,9 +193,10 @@ void scope_spiral(struct scope_dl *dl, float cx, float cy, float r0, float r1, i
  * the filter needs time from its last phase back to its first */
 void scope_dl_settle(struct scope_dl *dl);
 void scope_line(struct scope_dl *dl, float x1, float y1, float x2, float y2);
-/* The Bluetooth rune, h high, centred on x, y: five lines (the controller
- * shows it while the gamepad is connected) */
-void scope_ble_mark(struct scope_dl *dl, float x, float y, float h);
+/* The radio's mark, centred on x, y: the Bluetooth rune, h high (the controller
+ * shows it while the gamepad is connected), or without it a dot; and 0 to 3
+ * waves on its right (the Wi-Fi). With them it is 1.3 h wide, x its middle */
+void scope_radio_mark(struct scope_dl *dl, float x, float y, float h, bool rune, int waves);
 /* UTF-8 text, centred on x, y; h is the cap height */
 void scope_text(struct scope_dl *dl, const char *s, float x, float y, float h);
 float scope_text_width(const char *s, float h);

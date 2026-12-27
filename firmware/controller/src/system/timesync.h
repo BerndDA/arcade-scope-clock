@@ -20,6 +20,9 @@ void timesync_connect(void);
 void timesync_poll(void);
 /* For the menu: "CONNECTED", "CONNECTING", "RETRY", "OFF" (no network) or "NO CHIP" */
 const char *timesync_state(void);
+/* For the mark on the screen (scope_radio_mark): 3 waves while connected; 1, 2, 3 in turn while
+ * it connects or waits to try again; 0 without a network */
+int timesync_waves(void);
 
 void clock_set_tz(const char *tz);
 /* Local time now; t->set false while the time is unknown */
