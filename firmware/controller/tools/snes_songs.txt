@@ -17,3 +17,260 @@ kart/race-A
 kart/race-C
 kart/race-I
 kart/race-Q
+
+# The best-known of the most popular games (snesmusic.org's top 100), from zophar.net's SPC sets: a folder in server/spc each
+The Legend of Zelda/02 Beginning of the Journey.spc
+The Legend of Zelda/03 Seal of Seven Maidens.spc
+The Legend of Zelda/05a Majestic Castle.spc
+The Legend of Zelda/06 Princess Zelda's Rescue.spc
+The Legend of Zelda/08 Hyrule Field Main Theme.spc
+The Legend of Zelda/09 Kakariko Village.spc
+The Legend of Zelda/14 Lost Ancient Ruins.spc
+The Legend of Zelda/18 Forest of Mystery.spc
+The Legend of Zelda/21 Dark Golden Land.spc
+The Legend of Zelda/22a Black Mist.spc
+The Legend of Zelda/23 Dungeon of Shadows.spc
+The Legend of Zelda/28 The Prince of Darkness.spc
+The Legend of Zelda/30 Epilogue ~ Beautiful Hyrule.spc
+The Legend of Zelda/31 Staff Roll.spc
+Super Mario World/02 Title.spc
+Super Mario World/05 Vanilla Dome.spc
+Super Mario World/10b Super Mario Bros. Remix.spc
+Super Mario World/11a Overworld.spc
+Super Mario World/12a Athletic.spc
+Super Mario World/13a Underground.spc
+Super Mario World/14a Swimming.spc
+Super Mario World/15a Haunted House.spc
+Super Mario World/16a Fortress.spc
+Super Mario World/21a Boss Battle.spc
+Super Mario World/30a The Evil King Bowser.spc
+Super Mario World/37a Cast List.spc
+Yoshi's Island/102 Story Music Box.spc
+Yoshi's Island/103 Yoshi's Island.spc
+Yoshi's Island/107 Flower Garden.spc
+Yoshi's Island/109 Underground.spc
+Yoshi's Island/110 Castle & Fortress.spc
+Yoshi's Island/113 Athletic.spc
+Yoshi's Island/114 Overworld.spc
+Yoshi's Island/118 Big Boss.spc
+Yoshi's Island/123 Bowser.spc
+Yoshi's Island/126 Ending (part 1).spc
+Super Metroid/02 Theme of Super Metroid.spc
+Super Metroid/04 Crateria ~ The Space Pirates Appear.spc
+Super Metroid/05 Brinstar Overgrown with Vegetation Area.spc
+Super Metroid/06 Brinstar Red Soil Swampy Area.spc
+Super Metroid/07 Norfair Hot Lava Area.spc
+Super Metroid/08 Theme of Samus Aran ~ Galactic Warrior.spc
+Super Metroid/10 Maridia Rocky Underwater Area.spc
+Super Metroid/13 Mini Boss Confrontation.spc
+Super Metroid/20 Tourian.spc
+Super Metroid/24 Ending.spc
+Chrono Trigger/102 Chrono Trigger (Looped).spc
+Chrono Trigger/104 Peaceful Days.spc
+Chrono Trigger/105 Memories of Green.spc
+Chrono Trigger/106 Guardia Millennial Fair.spc
+Chrono Trigger/109 Wind Scene.spc
+Chrono Trigger/111 Secret of the Forest.spc
+Chrono Trigger/112 Battle 1.spc
+Chrono Trigger/119 Frog's Theme.spc
+Chrono Trigger/209 Robo's Theme.spc
+Chrono Trigger/213 Brink of Time.spc
+Chrono Trigger/217 Boss Battle 2.spc
+Chrono Trigger/224 Battle with Magus.spc
+Chrono Trigger/303 At the Bottom of Night.spc
+Chrono Trigger/304 Corridors of Time.spc
+Chrono Trigger/306 Schala's Theme.spc
+Chrono Trigger/308 Undersea Palace.spc
+Chrono Trigger/310 Wings That Cross Time.spc
+Chrono Trigger/317 To Far Away Times.spc
+Final Fantasy IV/01 The Prelude.spc
+Final Fantasy IV/02 Red Wings.spc
+Final Fantasy IV/04 Theme of Love.spc
+Final Fantasy IV/07a Main Theme.spc
+Final Fantasy IV/08 Fight 1.spc
+Final Fantasy IV/13 Fight 2.spc
+Final Fantasy IV/28 The Dreadful Fight.spc
+Final Fantasy IV/43 The Final Battle.spc
+Final Fantasy VI/104 Locke.spc
+Final Fantasy VI/105 Battle Theme.spc
+Final Fantasy VI/107 Edgar and Sabin.spc
+Final Fantasy VI/108 Kefka.spc
+Final Fantasy VI/116 The Phantom Train.spc
+Final Fantasy VI/124 The Decisive Battle.spc
+Final Fantasy VI/201 Terra.spc
+Final Fantasy VI/203 Techno de Chocobo.spc
+Final Fantasy VI/204 Forever Rachel!.spc
+Final Fantasy VI/208 Aria de Mezzo Carattere.spc
+Final Fantasy VI/212 Johnny C. Bad.spc
+Final Fantasy VI/305 Dark World.spc
+Final Fantasy VI/307 Searching for Friends.spc
+EarthBound/003 Opening Credits.spc
+EarthBound/019b Onett Theme.spc
+EarthBound/030 Battle Against a Weak Opponent.spc
+EarthBound/050 Ness' Bike.spc
+EarthBound/058 Runaway Five on the Move!.spc
+EarthBound/064 Winters White.spc
+EarthBound/067 Tessie!.spc
+EarthBound/083 The Metropolis of Fourside.spc
+EarthBound/093 Summers, Eternal Tourist Trap.spc
+EarthBound/115 Eight Melodies.spc
+EarthBound/138 Because I Love You.spc
+EarthBound/140 Smiles and Tears.spc
+Donkey Kong Country 2/02 Welcome to Crocodile Isle.spc
+Donkey Kong Country 2/03 Klomp's Romp.spc
+Donkey Kong Country 2/04 Lockjaw's Saga.spc
+Donkey Kong Country 2/05 Jib Jig.spc
+Donkey Kong Country 2/07 Snakey Chantey.spc
+Donkey Kong Country 2/08 Bayou Boogie.spc
+Donkey Kong Country 2/10 Forest Interlude.spc
+Donkey Kong Country 2/12 Flight of the Zinger .spc
+Donkey Kong Country 2/14 Hot-Head Bop.spc
+Donkey Kong Country 2/17 Stickerbrush Symphony.spc
+Donkey Kong Country 2/19 Disco Train.spc
+Donkey Kong Country 2/22 Krook's March.spc
+Donkey Kong Country 2/24 Haunted Chase.spc
+Donkey Kong Country 2/25 In a Snow-Bound Land .spc
+Donkey Kong Country 2/99 Mining Melancholy.spc
+Donkey Kong Country 2/28 Crocodile Cacophony.spc
+Donkey Kong Country 3/04 Northern Kremisphere.spc
+Donkey Kong Country 3/06 Stilt Village.spc
+Donkey Kong Country 3/07 Mill Fever.spc
+Donkey Kong Country 3/08 Jangle Bells.spc
+Donkey Kong Country 3/12 Hot Pursuit.spc
+Donkey Kong Country 3/14 Water World.spc
+Donkey Kong Country 3/15 Cascade Capers.spc
+Donkey Kong Country 3/18 Rockface Rumble.spc
+Donkey Kong Country 3/22 Rocket Run.spc
+Kirby Super Star/05 Green Greens.spc
+Kirby Super Star/08 Boss Battle.spc
+Kirby Super Star/11 King Dedede's Theme.spc
+Kirby Super Star/12 Together with the Spring Breeze.spc
+Kirby Super Star/16 Peanut Plain.spc
+Kirby Super Star/26 Crash! Gourmet Race.spc
+Kirby Super Star/34 Trees in the Depths of the Earth.spc
+Kirby Super Star/41 Halberd ~ Nightmare Warship.spc
+Kirby Super Star/45 Meta Knight's Theme.spc
+Kirby Super Star/54 Marx's Theme.spc
+Super Mario RPG/101 Happy Adventure, Delightful Adventure.spc
+Super Mario RPG/110 Fight Against Monsters.spc
+Super Mario RPG/119 Fight Against an Armed Boss.spc
+Super Mario RPG/128 Beware the Forest's Mushrooms.spc
+Super Mario RPG/134 Docaty Mountain Railroad.spc
+Super Mario RPG/136 And my Name's Booster.spc
+Super Mario RPG/203 The Starlight's Flower.spc
+Super Mario RPG/207 Fight Against Culex.spc
+Super Mario RPG/212 Margarie Margarita.spc
+Super Mario RPG/218 Fight Against Smithy.spc
+Mega Man X/02 Intro Stage.spc
+Mega Man X/06 Zero 2.spc
+Mega Man X/09 Armored Armadillo.spc
+Mega Man X/10 Boomer Kuwanger.spc
+Mega Man X/11 Chill Penguin.spc
+Mega Man X/14 Spark Mandrill.spc
+Mega Man X/15 Sting Chameleon.spc
+Mega Man X/16 Storm Eagle.spc
+Mega Man X/18 Boss Battle.spc
+Mega Man X/24 Sigma Fortress 1.spc
+Mega Man X/32 Castings.spc
+Super Castlevania IV/03 Dracula's Theme.spc
+Super Castlevania IV/06 Theme of Simon.spc
+Super Castlevania IV/07 Forest of Monsters.spc
+Super Castlevania IV/09 The Waterfalls.spc
+Super Castlevania IV/11 Rotating Room.spc
+Super Castlevania IV/19 Chandeliers.spc
+Super Castlevania IV/26 Bloody Tears.spc
+Super Castlevania IV/28 Vampire Killer.spc
+Super Castlevania IV/31 Dracula Battle.spc
+F-Zero/01 Opening Theme.spc
+F-Zero/02 Big Blue.spc
+F-Zero/03 Red Canyon.spc
+F-Zero/04 Fire Field.spc
+F-Zero/05 Silence.spc
+F-Zero/06a White Land I.spc
+F-Zero/07 Port Town.spc
+F-Zero/09 Mute City.spc
+F-Zero/10 Sand Ocean.spc
+F-Zero/11a Death Wind.spc
+Star Fox/109 Corneria.spc
+Star Fox/110 Meteor.spc
+Star Fox/111 Titania.spc
+Star Fox/112 Fortuna.spc
+Star Fox/114 Asteroid & Venom Orbital.spc
+Star Fox/117 Sector X & Sector Z.spc
+Star Fox/118 Sector Y.spc
+Star Fox/136 Main Theme.spc
+Secret of Mana/01 Fear of the Heavens.spc
+Secret of Mana/06 Into the Thick of it (Echo).spc
+Secret of Mana/07 The Color of the Summer Sky.spc
+Secret of Mana/08 Dancing Animals (Echo).spc
+Secret of Mana/09 Distant Thunder.spc
+Secret of Mana/15 What the Forest Taught Me.spc
+Secret of Mana/17 Spirit of the Night.spc
+Secret of Mana/19 Danger.spc
+Secret of Mana/22 Flight into the Unknown.spc
+Secret of Mana/41 Meridian Dance.spc
+Plok/01 Main Theme.spc
+Plok/03 Cotton Island.spc
+Plok/12 Boss.spc
+Plok/13 Beach.spc
+Plok/14 Akrillic.spc
+Plok/18 Cavern.spc
+ActRaiser/02 Sky Palast.spc
+ActRaiser/04 Fillmoa.spc
+ActRaiser/07 Bloodpool ~ Casandora.spc
+ActRaiser/08 Aitos ~ Temple.spc
+ActRaiser/15 Birth of the People.spc
+ActRaiser/18 Ending.spc
+Axelay/01 Axelay.spc
+Axelay/03 Unkai.spc
+Axelay/06 Colony.spc
+Axelay/07 Cosmic Dance.spc
+Turtles in Time/04 Big Apple, 3 A.M..spc
+Turtles in Time/05 Alleycat Blues.spc
+Turtles in Time/06 Sewer Surfin'.spc
+Turtles in Time/08 Technodrome ~ Let's Kick Shell!.spc
+Turtles in Time/12 Prehistoric Turtlesaurus.spc
+Turtles in Time/14 Skull & Crossbones.spc
+Turtles in Time/16 Neon Night-Riders.spc
+Turtles in Time/17 Star Base ~ Where No Turtle Has Gone Before.spc
+Street Fighter II Turbo/04 Ryu.spc
+Street Fighter II Turbo/06 Blanka.spc
+Street Fighter II Turbo/07 Ken.spc
+Street Fighter II Turbo/08 Guile.spc
+Street Fighter II Turbo/09 Chun Li.spc
+Street Fighter II Turbo/12 Balrog.spc
+Street Fighter II Turbo/13 Vega.spc
+Street Fighter II Turbo/14 Sagat.spc
+Street Fighter II Turbo/15 M. Bison.spc
+Contra III/02 Ground Zero.spc
+Contra III/04 Tearing Up the Turnpike.spc
+Contra III/05 Neo Kobe Steel Factory.spc
+Contra III/08 Invasion.spc
+Contra III/11 No Man's Land.spc
+Terranigma/02 Light and Darkness.spc
+Terranigma/03 Hometown.spc
+Terranigma/06 Dark Side Field.spc
+Terranigma/16 Light Side Field.spc
+Terranigma/20 Ever Green.spc
+Terranigma/27 Willful Lion.spc
+Terranigma/33 Shopping.spc
+Terranigma/45 My Beloved Loire.spc
+Killer Instinct/01 Main Theme.spc
+Killer Instinct/06 TJ Combo.spc
+Killer Instinct/12 Fulgore.spc
+Killer Instinct/21 Jago.spc
+Killer Instinct/24 Orchid.spc
+Killer Instinct/30 Sabrewulf.spc
+Top Gear/01 Title.spc
+Top Gear/02 Las Vegas.spc
+Top Gear/03 Hiroshima.spc
+Top Gear/04 Bordeaux.spc
+Top Gear/05 Frankfurt.spc
+Super Mario Kart/03 Choose Your Driver.spc
+Super Mario Kart/13 Bowser's Castle.spc
+Super Mario Kart/15 Choco Island.spc
+Super Mario Kart/17 Koopa Beach.spc
+Super Mario Kart/19 Vanilla Lake.spc
+Super Mario Kart/21 Rainbow Road.spc
+Super Mario Kart/38 Battle Mode.spc
+Super Mario Kart/40 Staff Roll.spc

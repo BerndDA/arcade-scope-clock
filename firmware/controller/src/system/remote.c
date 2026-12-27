@@ -17,6 +17,7 @@
 
 static enum remote_state state;
 static const char *kind;
+static char part[16];           /* the list in use: the kind, or one of its further ones (remote.h) */
 static bool shuffled;
 static char error[48];
 static uint64_t retry_at;
@@ -27,6 +28,8 @@ static uint8_t own[REMOTE_ROOM] MODE_VAR(remote_buf);
 static uint8_t *arena;           /* the files' memory */
 static uint32_t room;
 static int count, cur;           /* cur: the place in order[] */
+static int lists;                /* further ones, for the random order */
+static bool chosen;              /* which one: it is on its way */
 static const uint8_t *file;      /* the chosen one */
 static int getting, ahead;       /* places in order[]: on its way, here before its time; -1: none */
 static uint8_t *getting_at, *ahead_at;
@@ -59,11 +62,29 @@ static void fail(const char *why)
 	state = REMOTE_FAILED;
 }
 
+/* n: 0 the first, else a further one, kind and two letters */
+static void get_list(int n)
+{
+	char url[96];
+
+	if (n) snprintf(part, sizeof part, "%.12s%c%c", kind, 'a' + (n - 1) / 26, 'a' + (n - 1) % 26);
+	else snprintf(part, sizeof part, "%.12s", kind);
+	snprintf(url, sizeof url, FILES_URL "%s.txt", part);
+	getting = ahead = -1;
+	file = NULL;
+	count = 0;
+	fetch_start(url, arena, room - 1);
+	state = REMOTE_INDEX;
+}
+
+/* One of them all, at random */
+static int any_list(void) { return (int)(get_rand_32() % (uint32_t)(lists + 1)); }
+
 static void get(int place, uint8_t *at)
 {
 	char url[96];
 
-	snprintf(url, sizeof url, FILES_URL "%s/%08lx", kind, (unsigned long)list[order[place]].crc);
+	snprintf(url, sizeof url, FILES_URL "%s/%08lx", part, (unsigned long)list[order[place]].crc);
 	getting = place;
 	getting_at = at;
 	fetch_start(url, at, list[order[place]].size);
@@ -110,7 +131,14 @@ static bool read_index(const char *text)
 	struct remote_line l;
 
 	count = 0;
+	const char *const head = text;
 	if (!remote_index(&text)) return false;
+	if (!chosen) {
+		char *end;
+		strtoul(head + 7, &end, 10);
+		const unsigned long n = *end == ' ' ? strtoul(end, NULL, 10) : 0;
+		lists = shuffled && n <= REMOTE_LISTS ? (int)n : 0;
+	}
 	while (remote_next(&text, &l)) {
 		if (!l.size || l.size > room) continue;
 		if (count == REMOTE_MAX) {
@@ -156,6 +184,7 @@ void remote_start(const char *k, bool s, int place, uint8_t *to, uint32_t bytes)
 	arena = to ? to : own;
 	room = to ? bytes : sizeof own;
 	kind = k;
+	lists = 0;
 	shuffled = s;
 	cur = place;
 	count = 0;
@@ -179,11 +208,9 @@ bool remote_poll(void)
 	if (state == REMOTE_INDEX || (state != REMOTE_OFF && getting >= 0)) s = fetch_poll();
 	switch (state) {
 	case REMOTE_WIFI: {
-		char url[96];
 		if (!files_any() || strcmp(timesync_state(), "CONNECTED")) return false;
-		snprintf(url, sizeof url, FILES_URL "%s.txt", kind);
-		fetch_start(url, arena, room - 1);
-		state = REMOTE_INDEX;
+		chosen = false;
+		get_list(0);
 		return false;
 	}
 	case REMOTE_INDEX:
@@ -195,12 +222,20 @@ bool remote_poll(void)
 			fail("no list of files there");
 			return false;
 		}
+		if (!chosen && lists) {
+			const int n = any_list();
+			chosen = true;
+			if (n) {
+				get_list(n);
+				return false;
+			}
+		}
 		if (!count) {
 			fail("no files there");
 			return false;
 		}
 		fetch_stop();   /* free for notes.c */
-		printf("%s: %d from %s\n", kind, count, files_name());
+		printf("%s: %d from %s\n", part, count, files_name());
 		make_order();
 		open_file(false);
 		return false;
@@ -224,7 +259,7 @@ bool remote_poll(void)
 			getting = -1;
 			fetch_stop();
 		}
-		if (!tried && count > 1) {
+		if (!tried && count > 1 && !(lists && cur == count - 1)) {
 			tried = true;
 			const int next = (cur + 1) % count;
 			const uint32_t size = list[order[next]].size;
@@ -242,6 +277,10 @@ bool remote_poll(void)
 bool remote_step(int by)
 {
 	if (!remote_listed()) return false;
+	if (lists && by > 0 && cur + by >= count) {     /* played through: another list */
+		get_list(any_list());
+		return false;
+	}
 	cur = (cur + by + count) % count;
 	return open_file(!by);
 }

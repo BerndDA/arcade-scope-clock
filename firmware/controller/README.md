@@ -12,6 +12,7 @@ make flash WINDOW=5                 # text lit only near its lines' middles, in 
 make flash WINDOW_BRIGHT=1.5        # windowed text brighter by that factor (1, the default; judge it on @strokes, up/down)
 make serve                          # what the clock plays, from this Mac over the home network (below): tunes, comics, songs, games
 make random-tunes                   # 20 random tunes from HVSC into server/tunes/random/ (N=40 FROM=GAMES ...)
+make hvsc                           # all of a local HVSC that plays, 60,000 tunes, for SID TUNES to pick from at random
 make top-tunes                      # 100 hand-picked classics (tools/top_tunes.txt) into server/tunes/top/
 make comics                         # the xkcd comics in tools/comics.txt, converted on this Mac, into server/comics.bin
 make giana D64=game.d64             # a C64 game from your disk image (below); also bubble, frogger, boulder, thrust
@@ -252,7 +253,7 @@ python3 tools/serve.py --write --out DIR   # only the folder, for any web server
 
 | What | From (`server/` in the repo's root, never in git) |
 | --- | --- |
-| SID TUNES | `server/tunes/`, all folders in it |
+| SID TUNES | `server/tunes/`, all folders in it; HVSC straight from its folder (`make hvsc`, [below](#sid-tunes)) |
 | COMICS | `server/comics.bin` (`make comics`) |
 | SNES TUNES | `server/spc/`, the songs [tools/snes_songs.txt](tools/snes_songs.txt) names |
 | MOD TUNES | `server/mod/`, all folders in it: `*.mod` or the Amiga's `mod.*`, and `*.xm`, which it packs; up to 162 KB each |
@@ -265,7 +266,7 @@ python3 tools/serve.py --write --out DIR   # only the folder, for any web server
 
 What is new in them the server finds at its next start, and the clock when its menu opens.
 
-- **What goes out** is only `server/www`, which `make serve` writes anew from the folders above. The clock's notes, Mario Kart's best times, F-Zero's records and Mario World's saves are in its `state/`: the one thing there that can't be made again. In it for each kind an index, `tunes.txt`: `SCOPE1 <files>`, then a line for each file with its bytes, crc32 and name. The file is at `tunes/<crc32>`, so a changed file has another address. A comic is a pack of its own; a SNES song's name is `GAME/TITLE`, a game's songs one after the other.
+- **What goes out** is only `server/www`, which `make serve` writes anew from the folders above. The clock's notes, Mario Kart's best times, F-Zero's records and Mario World's saves are in its `state/`: the one thing there that can't be made again. In it for each kind an index, `tunes.txt`: `SCOPE1 <files>`, then a line for each file with its bytes, crc32 and name (`SCOPE1 <files> <lists>` in `tunes.txt`: there are further lists, HVSC's; `make serve` leaves those as they are). The file is at `tunes/<crc32>`, so a changed file has another address. A comic is a pack of its own; a SNES song's name is `GAME/TITLE`, a game's songs one after the other.
 - **The games** have one list, `games.txt` (`c64/GIANA`, `vectrex/MINE STORM`, which is the BIOS, `gameboy/TETRIS`): the clock keeps it, up to 64 names, so the menu can show the cartridges ([roms.c](src/system/roms.c)). The chosen one's file goes behind the mode's own part of the [shared RAM](#the-modes-shared-ram) and stays there while it plays, so a new game starts at once. The programs for the [boot loader](../boot/README.md) are in this list, too (`firmware/DOOM` and its SHA-256); the clock only looks whether they are there.
 - **The scene and the radio's station** are kept there, too, not in the flash ([notes.c](src/system/notes.c)): 3 s after a change the clock sends them (`PUT /state/clock`), and after a start it asks for them once the Wi-Fi is there, about 10 s in. Until then, without a server, or if they are lost: the digital clock. The server takes up to 32 such notes of 4 KB; a server without PUT does as well.
 - **Mario Kart's best times, F-Zero's records and Mario World's saves** are there, too (`state/kart`, `state/fzero`, `state/mworld`, each cartridge's 2 KB as they are; [times.c](src/system/times.c)). The clock fetches them after its start and hands them to [Kart](../kart/README.md), [F-Zero](../fzero/README.md) and [Mario World](../marioworld/README.md); what comes back it sends on, again every 5 s and later 30 s until the server has it. Chosen right after a start, a game waits for its own (LOADING, at most 15 s). Is the server off since the clock's start, the game begins without them, and what was driven then is stored only if the server has none.
@@ -280,6 +281,7 @@ The ODROID-GO's SD card can hold all of it, so nothing has to run on the Mac. If
 ```sh
 make pad       # the card filled with what make serve serves: only what is new. The clock on USB, the pad connected
 make pad PAD=192.168.178.142    # without the clock on USB: the pad's address
+make pad CARD=/Volumes/NAME     # the card in the Mac's reader: for HVSC's 60,000 files
 ```
 
 - **After `make flash` or `make image`: `make pad`,** if programs are on the card. The clock takes the pad's list as it is, and after Doom it gets the clock that is on the card, also an older one.
@@ -419,6 +421,8 @@ Plays `.sid` files with the shared C64 emulator ([../common/c64](../common/c64/R
 
 **From the server** ([how](#files-from-a-server)): put `.sid` files in `server/tunes/` (it stays out of git: HVSC tunes belong to their composers). While a tune plays the next one in the order is fetched, so it is there when you press right. The two share 72 KB, one at each end; if they don't fit together, or for the tune before, it shows "LOADING" for about a quarter of a second. Up to 1,024 tunes.
 
+**All of HVSC, at random:** `make hvsc` (`HVSC=` its folder `C64Music`, `~/Downloads/C64Music` if not named) runs every tune of a local copy of the [High Voltage SID Collection](https://hvsc.c64.org) in the clock's emulator ([tools/hvsc.py](tools/hvsc.py), 2 minutes) and puts those that play straight into `server/www`; then `make serve` or `make pad`. Release 85: 60,228 of 61,157 tunes, 341 MB; the others are BASIC tunes (589), or stay silent or crash (340). The clock has room for one list of 1,024, so they are in 128 lists of about 470, `tunesaa.txt` ..., each a mixture of all, and the first line of `tunes.txt` says how many there are. On entry the clock takes one of all lists at random, `server/tunes/`'s own among them, and plays it in a random order; after its last tune comes another list. The number on the console, "tune 5/470", is the place in the list.
+
 **Random tunes:** `make random-tunes` ([tools/random_tunes.py](tools/random_tunes.py)) picks 20 tunes at random from the High Voltage SID Collection, downloads them from a mirror ([hafnium.prg.dtu.dk](https://hafnium.prg.dtu.dk/HVSC/C64Music/); `HVSC_MIRROR=...` for another) into `server/tunes/random/` (replacing the last ones), keeps only those the simulator's copy of the C64 emulator plays ([sid-check.js](../../simulator/tools/sid-check.js): not silent, not stuck; a warning such as "loads below $07E8" doesn't count). `make serve` has them with the ones in `tunes/` itself. `N=40` for more, `FROM=GAMES`, `DEMOS` or `ALL` instead of `MUSICIANS`. HVSC has no API: the list of every tune (`DOCUMENTS/Songlengths.md5`, 52,327 tunes, kept in `tunes/` after the first run) gives the paths. Each run brings a new set.
 
 **Classics:** `make top-tunes` does the same with the list in [tools/top_tunes.txt](tools/top_tunes.txt), into `server/tunes/top/`: 100 well-known game tunes, by Rob Hubbard, Martin Galway, Jeroen Tel, Ben Daglish, Matt Gray, Chris Hülsbeck, Tim Follin and others, among them the most remixed (Remix64's statistics of RKO). There is no voted chart to download (HVSC's own Top 100 from 2000 isn't online, CSDb ranks releases, not single tunes), so the list is hand-picked; every path is checked against HVSC's list, and it's easy to edit. 99 play: Chris Hülsbeck's Shades stays silent in the emulator.
@@ -436,7 +440,7 @@ Plays `.spc` files, the SNES' counterpart to `.sid`: a snapshot of the console's
 
 **The picture** ([../common/scope/snes.c](../common/scope/snes.c)): a score that runs to the left, the last four seconds. A note's height is its pitch; at the front each of the eight voices is a ring, as large as it is loud, and as far left or right as the song puts it (also if only one side is connected: the SIDKick mixes to mono). Drums and noise, which have no pitch, are strokes below. The chip only knows how fast a sample is played, so each sample's own pitch is measured when it is first heard ([../common/snes/svoices.c](../common/snes/svoices.c)). `make snes-still SONG=file.spc AT=20` draws it on the Mac.
 
-**From the server** ([how](#files-from-a-server)): the songs [tools/snes_songs.txt](tools/snes_songs.txt) names, in its order, each its `.spc`, straight into the sound RAM; so there is no room for the next one ahead. A song comes in 0.1 to 0.3 s and plays about 2.3 s after the press (measured 2026-12-24). `@snes N` plays song N of `http://<server>/spc.txt`. For other songs: change the list, `make serve` again.
+**From the server** ([how](#files-from-a-server)): the songs [tools/snes_songs.txt](tools/snes_songs.txt) names, in its order, each its `.spc`, straight into the sound RAM; so there is no room for the next one ahead. A song comes in 0.1 to 0.3 s and plays about 2.3 s after the press (measured 2026-12-24). `@snes N` plays song N of `http://<server>/spc.txt`. For other songs: change the list, `make serve` again. Now 273 songs of 28 games, among them the ones snesmusic.org's visitors load most.
 
 **Songs:** your own files, in `server/spc/` in the repo's root, never in the repo.
 

@@ -11,6 +11,7 @@
 #include <stdint.h>
 
 #define REMOTE_MAX  1024      /* files of a kind */
+#define REMOTE_LISTS 676      /* further lists of a kind */
 #define REMOTE_ROOM 0x12000   /* the largest .sid file is 64 KB and its header; a .spc has 66 KB */
 
 enum remote_state {
@@ -23,7 +24,9 @@ enum remote_state {
 
 /* The scene starts; the shared RAM's MODE_REMOTE is fresh. to: the scene's own memory for the files, of this size;
  * NULL: ROOM bytes in MODE_REMOTE_BUF, which must be fresh, too. kind: "tunes". shuffled: in a random order, a new one each
- * time; else as in the list, from place on */
+ * time; else as in the list, from place on. A kind with more files than one list holds has further ones (tools/hvsc.py),
+ * and the first says how many: "SCOPE1 <files> <lists>"; they are tunesaa, tunesab, ... Shuffled, one of them all is taken
+ * at random, and after its last file another; else only the first counts */
 void remote_start(const char *kind, bool shuffled, int place, uint8_t *to, uint32_t size);
 void remote_stop(void);       /* before the scene leaves the shared RAM */
 /* Every frame. True: the chosen file has just come */
@@ -43,7 +46,7 @@ const uint8_t *remote_file(uint32_t *size);   /* the chosen one, when READY; it 
 const char *remote_error(void);
 void remote_hint(char *s, size_t n);   /* for the picture, while there is no file */
 
-/* Also for roms.c. An index (tools/serve.py): "SCOPE1 <files>", then "<bytes> <crc32> <name>" a line */
+/* Also for roms.c. An index (tools/serve.py): "SCOPE1 <files>[ <further lists>]", then "<bytes> <crc32> <name>" a line */
 struct remote_line { uint32_t size, crc; const char *name; int len; };   /* the name isn't ended */
 bool remote_index(const char **p);                          /* it is one; p goes behind its first line */
 bool remote_next(const char **p, struct remote_line *l);    /* false: the end, or not such a line */

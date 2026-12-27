@@ -1,6 +1,7 @@
 /* SID TUNES and COMICS from the server (@server): remote.c, tunes.c, comics.c and the C64 as they are, the network simulated: slow, failing, tunes of
  * all sizes, and somebody at the buttons. What plays has to be whole and the one chosen; nothing may come into the
  * shared RAM once the scene is left. */
+#include <ctype.h>
 #define MODE_VAR(part)
 #include "../src/system/remote.c"
 /* (a second static of the same name) */
@@ -67,6 +68,9 @@ void scope_scene_sound(struct scope_dl *dl, const struct scope_sound *s, float d
 static uint8_t *files[FILES];
 static uint32_t sizes[FILES], crcs[FILES];
 static char index_text[4000];
+static int further;              /* lists beside the first, all with the same files */
+static unsigned asked[30];       /* how often each list */
+static int at_list;
 static int trouble;              /* in 100 fetches */
 
 static const uint8_t *src;
@@ -109,6 +113,15 @@ void fetch_start(const char *url, uint8_t *to, uint32_t max)
 	}
 	CHECK(!strncmp(url, "http://files/", 13) && !strncmp(url + 13, kind, strlen(kind)), "%s", url);
 	url += 13 + strlen(kind);
+	int which = 0;
+	if (islower(url[0]) && islower(url[1])) {
+		which = (url[0] - 'a') * 26 + url[1] - 'a' + 1;
+		CHECK(which <= further, "list %d of %d", which, further);
+		url += 2;
+	}
+	if (!strcmp(url, ".txt")) asked[which]++;
+	else CHECK(which == at_list, "a file of list %d, not %d", which, at_list);
+	at_list = which;
 	CHECK(to >= arena && to + max <= arena + room, "a fetch outside the arena");
 	CHECK(!file || to + max <= file || to >= file + list[order[cur]].size, "a fetch over the file in use");
 	fetches++;
@@ -436,6 +449,40 @@ int main(void)
 	trouble = 0;
 	wifi = "CONNECTED";
 	CHECK(until_plays(1000), "it doesn't come back");
+
+	/* further lists: each comes, one played through goes on to another, also in a bad network */
+	tunes_leave();
+	further = 28;
+	char *const rest = strdup(strchr(index_text, '\n'));
+	n = snprintf(index_text, sizeof index_text, "SCOPE1 %d %d%s", FILES + 1, further, rest);
+	CHECK(n < (int)sizeof index_text, "too long");
+	memset(asked, 0, sizeof asked);
+	tunes_enter();
+	CHECK(until_plays(200), "nothing plays from the further lists");
+	for (int i = 0; i < 400; i++) {
+		unsigned before = 0, after = 0;
+		for (int k = 0; k <= further; k++) before += asked[k];
+		CHECK(cur == i % FILES, "place %d after %d", cur, i);
+		frame((struct scope_input){.right = true});
+		CHECK(until_plays(200), "the next doesn't come");
+		frame((struct scope_input){0});
+		for (int k = 0; k <= further; k++) after += asked[k];
+		CHECK(after - before == (i % FILES == FILES - 1), "%u lists for a tune", after - before);
+	}
+	trouble = 5;
+	for (int i = 0; i < 100000; i++) {
+		if (!rnd(300)) {
+			tunes_leave();
+			CHECK(fs != FETCH_BUSY, "it writes on after the scene");
+			tunes_enter();
+		}
+		frame((struct scope_input){.right = i % 7 == 0, .left = i % 50 == 1});
+	}
+	trouble = 0;
+	for (int k = 0; k <= further; k++) CHECK(asked[k], "list %d never", k);
+	CHECK(until_plays(1000), "it doesn't come back");
+	further = 0;
+	free(rest);
 
 	/* no Wi-Fi, and lists that are none */
 	tunes_leave();

@@ -134,9 +134,9 @@ build:
 flash: build
 	$(MAKE) -C ../boot load N=1 BIN=$(CURDIR)/build/scope_clock.bin
 
-# The gamepad's SD card filled with what make serve serves (PAD=its address, without the clock on USB)
+# The gamepad's SD card filled with what make serve serves (PAD=its address, without the clock on USB; CARD=/Volumes/NAME, the card in this Mac)
 pad:
-	python3 tools/pad_files.py $(if $(PAD),--at $(PAD))
+	python3 tools/pad_files.py $(if $(PAD),--at $(PAD)) $(if $(CARD),--card "$(CARD)")
 
 # A bare Pico 2 W with a SIDKick pico on its pins, no 595s (src/sound/sid_bus.c): its own build folder
 sidkick:
@@ -228,6 +228,12 @@ FROM ?= MUSICIANS
 random-tunes:
 	python3 tools/random_tunes.py $(N) $(FROM)
 
+# All of HVSC the clock plays (HVSC=folder, its C64Music), in lists of their own in server/www: SID TUNES picks at random
+HVSC ?= $(HOME)/Downloads/C64Music
+hvsc:
+	$(MAKE) -C ../common/c64 build-host/sid_test
+	python3 tools/hvsc.py "$(HVSC)"
+
 # A hand-picked list of 100 classics (edit tools/top_tunes.txt), the same way
 top-tunes:
 	python3 tools/random_tunes.py --list tools/top_tunes.txt
@@ -276,4 +282,4 @@ build-host/preview: test/preview.c test/svg.h src/scenes/menu.c src/output/brigh
 clean:
 	rm -rf build-host build build-sidkick
 
-.PHONY: serve pad ard zdf play check build flash sidkick flash-sidkick size comics giana bubble frogger boulder thrust clip random-tunes top-tunes monitor viewer preview clean snes-still mod-still xm-same
+.PHONY: serve pad ard zdf play check build flash sidkick flash-sidkick size comics giana bubble frogger boulder thrust clip random-tunes hvsc top-tunes monitor viewer preview clean snes-still mod-still xm-same

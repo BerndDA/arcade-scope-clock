@@ -5,6 +5,7 @@ files from the pad and needs no server:
     pad_files.py             what is new in server/www (written afresh first, as serve.py --write does); away with what
                              no list there names any more. The clock switches the pad's Wi-Fi on (@pad files over USB)
     pad_files.py --at HOST   without the clock on USB: the pad's address, as its serial log says it
+    pad_files.py --card DIR  the card in this Mac's reader (/Volumes/NAME): much quicker for HVSC's 60,000 files
     --check                  only say what is missing
 
 The files first, the lists last: a list never names a file that isn't there. The clock's saves (state/) are copied only if the pad
@@ -12,6 +13,7 @@ has none; the clock itself keeps them the same in both places. What is stored is
 ../../common/pad/key.py: it may end up in the clock's flash. Standard library only.
 """
 import argparse
+import errno
 import hashlib
 import hmac
 import http.client
@@ -46,7 +48,7 @@ def address():
     sys.exit("the clock doesn't answer (@pad files)")
 
 
-def ask(host, what, path, data=None):
+def over_wifi(host, what, path, data=None):
     """(status, answer)"""
     head = {}
     if data is not None or what == "DELETE":
@@ -65,6 +67,28 @@ def ask(host, what, path, data=None):
             time.sleep(1)
         finally:
             c.close()
+
+
+def on_card(root, what, path, data=None):
+    """The same for the card in the Mac"""
+    path = os.path.join(root, "scope-clock", path[1:])
+    try:
+        if what == "GET":
+            return 200, read(path)
+        if what == "DELETE":
+            os.remove(path)
+        else:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path + ".new", "wb") as f:
+                f.write(data)
+            os.replace(path + ".new", path)
+        return 204, b""
+    except FileNotFoundError:
+        return 404, b""
+    except OSError as e:
+        if e.errno != errno.ENOSPC:
+            raise
+        return 507, b""
 
 
 def names(text):
@@ -89,12 +113,17 @@ def stored(status, path):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--at")
+    p.add_argument("--card")
     p.add_argument("--check", action="store_true")
     a = p.parse_args()
     if subprocess.run([sys.executable, os.path.join(HERE, "serve.py"), "--write"], stdout=subprocess.DEVNULL).returncode:
         sys.exit("serve.py --write failed")
-    host = a.at or address()
-    kinds = sorted(f[:-4] for f in os.listdir(WWW) if re.fullmatch(r"[a-z]{1,12}\.txt", f))
+    if a.card and not os.path.isdir(a.card):
+        sys.exit(f"{a.card}: no such folder")
+    host = a.card or a.at or address()
+    ask = on_card if a.card else over_wifi
+    # tunes.txt after the further lists it speaks of (tunesaa ...)
+    kinds = sorted((f[:-4] for f in os.listdir(WWW) if re.fullmatch(r"[a-z]{1,12}\.txt", f)), key=lambda k: ("tunes", k == "tunes", k) if k.startswith("tunes") else (k, False, k))
     sent, files, t0 = 0, 0, time.time()
     for kind in kinds:
         new = read(os.path.join(WWW, kind + ".txt"))

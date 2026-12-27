@@ -78,6 +78,20 @@ with tempfile.TemporaryDirectory() as d:
     assert not os.path.exists(os.path.join(out, "comics.txt")) and not os.listdir(os.path.join(out, "comics"))
     assert "damaged" in write(file("comics.bin", pack([one])[:8] + b"\xff" * 40), code=1)
 
+    # HVSC's lists (hvsc.py): left alone, and tunes.txt says how many
+    for kind in ("tunesaa", "tunesab"):
+        os.mkdir(os.path.join(out, kind))
+        with open(os.path.join(out, kind, f"{zlib.crc32(a):08x}"), "wb") as f:
+            f.write(a)
+        with open(os.path.join(out, kind + ".txt"), "w") as f:
+            f.write(f"SCOPE1 1\n{len(a)} {zlib.crc32(a):08x} a.sid\n")
+    write(tunes)
+    assert disk("tunes.txt").startswith(b"SCOPE1 2 2\n") and index(disk, "tunesab") == {"a.sid": a}
+    for kind in ("tunesaa", "tunesab"):
+        os.remove(os.path.join(out, kind + ".txt"))
+    write(tunes)
+    assert disk("tunes.txt").startswith(b"SCOPE1 2\n")
+
     def spc(game, title, size):
         d = bytearray(os.urandom(size))
         d[:0x100] = b"SNES-SPC700 Sound File Data v0.30\x1a\x1a\x1a\x1e".ljust(0x100, b"\0")

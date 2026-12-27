@@ -11,6 +11,7 @@ each kind into a folder, then serves it over HTTP until Ctrl+C.
 
 What the clock asks for:
     /tunes.txt           "SCOPE1 <files>", then a line for each: bytes, crc32 (8 hex digits), name
+                         HVSC's tunes are in further lists, tunesaa.txt ... (hvsc.py makes them); tunes.txt then begins "SCOPE1 <files> <lists>"
     /tunes/<crc32>       the file; a changed file has another address, so an old index never gets a wrong one
     /games.txt           all games: c64/GIANA, vectrex/MINE STORM (the BIOS, first), vectrex/..., gameboy/...,
                          firmware/DOOM <sha256>, firmware/CLOCK, firmware/KART, firmware/FZERO, firmware/MWORLD: for the boot loader (../../boot)
@@ -50,6 +51,7 @@ RADIO = os.path.join(HERE, "radio.m3u")
 STATIONS_MAX, STATIONS_TEXT, STATION_NAME = 32, 3072, 40    # src/sound/stations.h
 STATE_MAX, STATES = 4096, 32
 MAGIC = "SCOPE1"
+FURTHER = r"tunes[a-z][a-z]"    # HVSC's lists, from hvsc.py: they stay as they are, and the first of tunes.txt's lines has their number
 TUNE_MAX = 45
 LABEL_MAX = 23              # what the clock keeps of a game's name (ROMS_NAME in src/system/roms.h),
 GAMES_MAX = 64              # and how many games
@@ -332,7 +334,8 @@ def write(out, kinds):
             replace(os.path.join(folder, crc), data)
             plain = "".join(c if " " <= c <= "~" else "?" for c in label)
             lines.append(f"{len(data)} {crc} {plain}\n")
-        replace(os.path.join(out, kind + ".txt"), (f"{MAGIC} {len(lines)}\n" + "".join(lines)).encode("ascii"))
+        further = sum(bool(re.fullmatch(FURTHER + r"\.txt", f)) for f in os.listdir(out)) if kind == "tunes" else 0
+        replace(os.path.join(out, kind + ".txt"), (f"{MAGIC} {len(lines)}{f' {further}' if further else ''}\n" + "".join(lines)).encode("ascii"))
         for old in os.listdir(folder):
             if re.fullmatch(r"[0-9a-f]{8}", old) and old not in crcs:
                 os.remove(os.path.join(folder, old))
@@ -341,7 +344,7 @@ def write(out, kinds):
     # a kind that isn't served any more: only what this script wrote
     for name in os.listdir(out):
         kind, ext = os.path.splitext(name)
-        if ext != ".txt" or kind in kinds:
+        if ext != ".txt" or kind in kinds or re.fullmatch(FURTHER, kind):
             continue
         with open(os.path.join(out, name), "rb") as f:
             if not f.read(len(MAGIC) + 1) == MAGIC.encode() + b" ":
