@@ -300,7 +300,8 @@ ${leg}
 `;
 }
 
-module.exports = { render, AMPL, TB, CONTROLS };
+// The drawing helpers are also for ../hm204-2/hm204-2.js
+module.exports = { render, AMPL, TB, CONTROLS, px, py, n2, text, circle, line, rect, bnc, wrap };
 
 if (require.main === module) {
   const arg = process.argv[2];

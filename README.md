@@ -47,6 +47,7 @@ The 3D model [hardware/arcade-scope-clock.glb](hardware/arcade-scope-clock.glb) 
 | [simulator/](simulator/) | Browser display simulator with the games and the SID emulation (above) |
 | [case/](case/) | Enclosure (OpenSCAD), laser exports and photo renders (Blender) |
 | [docs/hm412/](docs/hm412/) | Hameg HM 412 front panel pictures with the settings for each test setup |
+| [docs/hm204-2/](docs/hm204-2/) | The same for a Hameg HM 204-2: the clock in XY mode |
 
 ## Credits
 
