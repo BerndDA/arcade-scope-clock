@@ -28,6 +28,9 @@ bool app_game_may(unsigned game) { return app_game_there(game) || coming; }
 bool app_game_waits(unsigned game) { return waits == game; }
 
 static int bad;
+static int own_values[2];
+static const char *own_value(int i) { static char s[2][8]; snprintf(s[i], 8, "%d", own_values[i]); return s[i]; }
+static void own_change(int i, int dir) { own_values[i] += dir; }
 static void line(const char *value, bool arrows, const char *what)
 {
 	struct scope_menu_line l[MENU_LINES_MAX];
@@ -88,6 +91,18 @@ int main(void)
 	reached = true;
 	memset(on_server, 0, sizeof on_server);
 	line("NOT LOADED", false, "none on the server");
+	/* a scene's own page: first, then the clock's, then closed; its values are its own */
+	static const char *const labels[] = {"ONE", "TWO"};
+	static const struct menu_app own = {"OWN", 2, labels, own_value, own_change};
+	menu_reset(&own);
+	if (!menu_own() || menu_lines(&title, l, &sel) != 2 || strcmp(title, "OWN") || strcmp(l[1].label, "TWO") || strcmp(l[1].value, "0")) { printf("not its own page\n"); bad++; }
+	menu_key(MENU_DOWN);
+	if (menu_key(MENU_OK) != MENU_NONE || menu_key(MENU_RIGHT) != MENU_NONE || menu_key(MENU_LEFT) != MENU_NONE || own_values[1] != 1 || own_values[0]) { printf("its values: %d %d\n", own_values[0], own_values[1]); bad++; }
+	if (menu_key(MENU_BACK) != MENU_CLOSE) { printf("back doesn't close it\n"); bad++; }
+	if (!menu_main() || menu_own() || (menu_lines(&title, l, &sel), strcmp(title, "MENU"))) { printf("not on to the clock's\n"); bad++; }
+	if (menu_main()) { printf("the clock's leads to the clock's\n"); bad++; }
+	menu_reset(NULL);
+	if (menu_own() || menu_main() || menu_key(MENU_BACK) != MENU_CLOSE) { printf("without its own it is another menu\n"); bad++; }
 	if (!bad) printf("menu_test: ok\n");
 	return bad != 0;
 }

@@ -20,7 +20,7 @@ make monitor                        # the serial console below in this terminal;
 make viewer                         # the picture and the sound on the Mac, in Chrome (below); Ctrl+C stops it
 make flash-sidkick                  # the same for a bare Pico 2 W with a SIDKick pico wired to it (below), in build-sidkick/
 make check                          # host test of stream.c, no Pico needed
-make preview                        # the menu as the beam draws it: build-host/menu-*.png, docs/menu.png; @cal and @strokes: docs/cal.png, docs/strokes.png
+make preview                        # the menu as the beam draws it: build-host/menu-*.png, docs/menu.png, docs/menu-own.png; @cal and @strokes: docs/cal.png, docs/strokes.png
 ```
 
 By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`. The program lies in a partition of its own beside Mario Kart, the Wi-Fi firmware in another. A new Pico: hold BOOTSEL while plugging it in, then `make flash` in [../boot](../boot/README.md), once.
@@ -197,7 +197,7 @@ A spiral's orbit (`scope_spiral`, flagged in px's bit 12) loads the DACs four ti
 
 ## Menu
 
-Menu or Select on the pad (or `m`) opens it over the picture; the game waits behind it. Up and down choose a line (held: repeats after 400 ms every 120 ms), left and right change a value, A picks a line (on a value it steps forward, so one button does it all), B or Menu/Select close it. The pad's screen shows the menu too ([below](#gamepad)). SETTINGS, the last line, opens a second page; there B goes back to the first, Menu/Select close the menu. It always opens on the first page and closes by itself after 30 s without a key. The time isn't set by hand: NTP sets it (or `@18:30` or `@2026-12-24 18:30` on the console, if there is no Wi-Fi).
+Menu or Select on the pad (or `m`) opens it over the picture; the game waits behind it. Up and down choose a line (held: repeats after 400 ms every 120 ms), left and right change a value, A picks a line (on a value it steps forward, so one button does it all), B or Menu/Select close it. The pad's screen shows the menu too ([below](#gamepad)). SETTINGS, the last line, opens a second page; there B goes back to the first, Menu/Select close the menu. It opens on the first page, or on the [scene's own](#a-scenes-own-menu), and closes by itself after 30 s without a key. The time isn't set by hand: NTP sets it (or `@18:30` or `@2026-12-24 18:30` on the console, if there is no Wi-Fi).
 
 | Line | |
 | --- | --- |
@@ -227,9 +227,17 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | SCREEN EDGE | OFF (the start) or ON, for testing: the screen's edge drawn faintly in every scene, to see whether a picture stays inside. With SCREEN TUBE the tube's round edge (just inside 1.3, 67.7 mm on the DG7-74A), with SCOPE the 10 × 8 cm at 0.5 V/cm. It stays put while the picture drifts, so don't leave it on: it can burn in. Also in GAME BOY's, THRUST's and VIDEO's filled pictures (there drawn after each sweep), in Doom and in Mario Kart; not on the test pattern and the setup pages |
 | WI-FI | the state, read only (a network is stored over serial: `@wifi`) |
 
-The shown scene (not the test pattern, VIDEO, TRAILER or GAME BOY) and the web radio's station are kept on the [server](#files-from-a-server). 12 hours, the drift, the screen and its edge, the SID chip, the speaker and the circle generator's calibration (`@cal`) are stored in the settings (version 10; older ones are read and kept): when the menu closes, or 5 s after the last Start or key, so stepping through the scenes doesn't write the flash each time (every write darkens the beam for about 50 ms). After a restart the clock shows the same scene again, once the server has said which. The encoder will drive the same menu: turning for up and down, pressing for OK.
+The shown scene (not the test pattern, VIDEO, TRAILER or GAME BOY), the web radio's station and what a scene's own menu sets are kept on the [server](#files-from-a-server). 12 hours, the drift, the screen and its edge, the SID chip, the speaker and the circle generator's calibration (`@cal`) are stored in the settings (version 10; older ones are read and kept): when the menu closes, or 5 s after the last Start or key, so stepping through the scenes doesn't write the flash each time (every write darkens the beam for about 50 ms). After a restart the clock shows the same scene again, once the server has said which. The encoder will drive the same menu: turning for up and down, pressing for OK.
 
 ![The menu](docs/menu.png) ![SETTINGS](docs/menu-settings.png)
+
+### A scene's own menu
+
+What concerns only one scene isn't in SETTINGS but in a menu of the scene's own. Where there is one, Menu/Select (or `m`) opens it first, the second press leads on to the clock's menu, and the third closes; B closes it at once. In all other scenes the first press opens the clock's menu. So far SNES TUNES has one: ORDER, RANDOM or IN ORDER.
+
+![SNES TUNES' menu](docs/menu-own.png)
+
+Its values are kept on the [server](#files-from-a-server) with the scene and the station, not in the flash. For another scene: a `struct menu_app` ([menu.h](src/scenes/menu.h)) with its lines, in its `struct mode`, and its values in [notes.c](src/system/notes.c).
 
 ## Burn-in drift
 
@@ -268,7 +276,7 @@ What is new in them the server finds at its next start, and the clock when its m
 
 - **What goes out** is only `server/www`, which `make serve` writes anew from the folders above. The clock's notes, Mario Kart's best times, F-Zero's records and Mario World's saves are in its `state/`: the one thing there that can't be made again. In it for each kind an index, `tunes.txt`: `SCOPE1 <files>`, then a line for each file with its bytes, crc32 and name (`SCOPE1 <files> <lists>` in `tunes.txt`: there are further lists, HVSC's; `make serve` leaves those as they are). The file is at `tunes/<crc32>`, so a changed file has another address. A comic is a pack of its own; a SNES song's name is `GAME/TITLE`, a game's songs one after the other.
 - **The games** have one list, `games.txt` (`c64/GIANA`, `vectrex/MINE STORM`, which is the BIOS, `gameboy/TETRIS`): the clock keeps it, up to 64 names, so the menu can show the cartridges ([roms.c](src/system/roms.c)). The chosen one's file goes behind the mode's own part of the [shared RAM](#the-modes-shared-ram) and stays there while it plays, so a new game starts at once. The programs for the [boot loader](../boot/README.md) are in this list, too (`firmware/DOOM` and its SHA-256); the clock only looks whether they are there.
-- **The scene and the radio's station** are kept there, too, not in the flash ([notes.c](src/system/notes.c)): 3 s after a change the clock sends them (`PUT /state/clock`), and after a start it asks for them once the Wi-Fi is there, about 10 s in. Until then, without a server, or if they are lost: the digital clock. The server takes up to 32 such notes of 4 KB; a server without PUT does as well.
+- **The scene, the radio's station and SNES TUNES' order** are kept there, too, not in the flash ([notes.c](src/system/notes.c)): 3 s after a change the clock sends them (`PUT /state/clock`), and after a start it asks for them once the Wi-Fi is there, about 10 s in. What was chosen before they came stays, the rest is taken from them; and as long as it couldn't read them it stores nothing, so nothing is lost there. Until then, without a server, or if they are lost: the digital clock. The server takes up to 32 such notes of 4 KB; a server without PUT does as well.
 - **Mario Kart's best times, F-Zero's records and Mario World's saves** are there, too (`state/kart`, `state/fzero`, `state/mworld`, each cartridge's 2 KB as they are; [times.c](src/system/times.c)). The clock fetches them after its start and hands them to [Kart](../kart/README.md), [F-Zero](../fzero/README.md) and [Mario World](../marioworld/README.md); what comes back it sends on, again every 5 s and later 30 s until the server has it. Chosen right after a start, a game waits for its own (LOADING, at most 15 s). Is the server off since the clock's start, the game begins without them, and what was driven then is stored only if the server has none.
 - **On the clock:** `@fetch http://192.168.178.141:8766/tunes.txt` on the console fetches any file into the modes' shared RAM and prints the time and the crc32, to test. The scene waits meanwhile and starts again after. The server has to say the length; after 5 s without an answer it gives up.
 - **Measured** (2026-12-24, a tune of 56 KB from the Mac, 20 times): 0.1 to 0.9 s, half of them under 0.25 s, all without an error. In SID TUNES the next tune started 3 to 31 ms after the press, 24 times. The games from RAM, a frame on average: GIANA SISTERS 11 ms, BUBBLE BOBBLE 4, FROGGER 7, BOULDER DASH 7, THRUST 13, VECTREX 17, of 20, and Super Mario Land as strokes 1.7 and 4.7 for the drawing, of 16.7; no SID write dropped. 45 changes between all scenes at random, many in the middle of a fetch, without a restart.
@@ -436,7 +444,7 @@ Plays `.spc` files, the SNES' counterpart to `.sid`: a snapshot of the console's
 
 ![SNES TUNES](docs/snes-tunes.png)
 
-**To play:** left/right the song, A the next game. A song plays as long as its file says, fades out, and the next one follows (a file without a length: 2:30). It plays on behind the menu. After SOUND OFF it begins again.
+**To play:** right the next song, left the one before, A another game. The songs come at random (ORDER in the [scene's menu](#a-scenes-own-menu): RANDOM, the start), in an order that is new each time the scene starts, each once before one comes again; the number shown is the song's in the list. With IN ORDER they come as the list has them, a game's together, A is the next game, and the scene goes on where it was left. The switch works at once, the song plays on. A song plays as long as its file says, fades out, and the next one follows (a file without a length: 2:30). It plays on behind the menu. After SOUND OFF it begins again.
 
 **The picture** ([../common/scope/snes.c](../common/scope/snes.c)): a score that runs to the left, the last four seconds. A note's height is its pitch; at the front each of the eight voices is a ring, as large as it is loud, and as far left or right as the song puts it (also if only one side is connected: the SIDKick mixes to mono). Drums and noise, which have no pitch, are strokes below. The chip only knows how fast a sample is played, so each sample's own pitch is measured when it is first heard ([../common/snes/svoices.c](../common/snes/svoices.c)). `make snes-still SONG=file.spc AT=20` draws it on the Mac.
 

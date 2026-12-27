@@ -39,6 +39,7 @@ struct mode {
 	void (*draw)(struct scope_dl *dl);
 	bool (*sid)(uint8_t reg, uint8_t val, uint32_t cycle);   /* the C64's SID writes: true if this one was its own; NULL: no C64 */
 	const char *(*stats)(void);           /* since the last call, for the log; "": nothing to say. NULL: never */
+	const struct menu_app *menu;          /* its own menu, before the clock's; NULL: none */
 };
 
 /* The scene's mode; NULL: it isn't one */

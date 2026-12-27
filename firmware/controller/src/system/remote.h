@@ -24,7 +24,7 @@ enum remote_state {
 
 /* The scene starts; the shared RAM's MODE_REMOTE is fresh. to: the scene's own memory for the files, of this size;
  * NULL: ROOM bytes in MODE_REMOTE_BUF, which must be fresh, too. kind: "tunes". shuffled: in a random order, a new one each
- * time; else as in the list, from place on. A kind with more files than one list holds has further ones (tools/hvsc.py),
+ * time, that begins with the list's file place (-1: any); else as in the list, from place on. A kind with more files than one list holds has further ones (tools/hvsc.py),
  * and the first says how many: "SCOPE1 <files> <lists>"; they are tunesaa, tunesab, ... Shuffled, one of them all is taken
  * at random, and after its last file another; else only the first counts */
 void remote_start(const char *kind, bool shuffled, int place, uint8_t *to, uint32_t size);
@@ -34,12 +34,15 @@ bool remote_poll(void);
 /* The next one (1) or the one before (-1). True: it is here already; else the old one is gone, too, and remote_poll()
  * says when it is here. 0: the same one again, as it is there. Nothing without a list */
 bool remote_step(int by);
+/* The other order from now on; the chosen file stays */
+void remote_shuffle(bool on);
 /* So many steps to the next group's first file (the names' part before a /: a game's songs) */
 int remote_next_group(void);
 
 enum remote_state remote_state(void);
 bool remote_listed(void);     /* there is a list to step through */
-int remote_place(void);
+int remote_place(void);      /* in the order it plays, */
+int remote_number(void);     /* and in the list */
 int remote_count(void);       /* 0 until the list is here */
 uint32_t remote_crc(void);    /* the chosen file's: its name there */
 const uint8_t *remote_file(uint32_t *size);   /* the chosen one, when READY; it stays until the next step */

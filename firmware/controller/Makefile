@@ -271,6 +271,7 @@ preview: build-host/preview
 	for n in 1 2 3; do rsvg-convert build-host/menu-$$n.svg -o build-host/menu-$$n.png; done
 	cp build-host/menu-2.png docs/menu.png
 	cp build-host/menu-3.png docs/menu-settings.png
+	rsvg-convert build-host/menu-own.svg -o docs/menu-own.png
 	rsvg-convert build-host/cal.svg -o docs/cal.png
 	rsvg-convert build-host/strokes.svg -o docs/strokes.png
 	rsvg-convert build-host/snes.svg -o docs/snes-tunes.png

@@ -83,10 +83,13 @@ struct page {
 	const struct item *items;
 	int n, sel, top;
 };
-static struct page pages[2] = {
+static struct page pages[3] = {
 	{"MENU", main_items, N_MAIN, 0, 0},
 	{"SETTINGS", settings_items, N_SETTINGS, 0, 0},
+	{0},                                  /* the scene's own: app */
 };
+#define APP (&pages[2])
+static const struct menu_app *app;
 static struct page *page = &pages[0];
 static enum scene picked;
 
@@ -121,7 +124,23 @@ static bool snes_more(void)
 }
 unsigned menu_game(void) { return snes_games[snes_game].game; }
 
-void menu_reset(void) { page = &pages[0]; }
+void menu_reset(const struct menu_app *a)
+{
+	app = a;
+	page = &pages[0];
+	if (!a) return;
+	page = APP;
+	*page = (struct page){a->title, NULL, a->n, 0, 0};
+}
+
+bool menu_own(void) { return page == APP; }
+
+bool menu_main(void)
+{
+	if (page != APP) return false;
+	page = &pages[0];
+	return true;
+}
 
 /* Changes the value of an item by one step; false if it has none to change */
 static bool change(enum kind k, int dir)
@@ -157,6 +176,15 @@ static bool change(enum kind k, int dir)
 
 enum menu_action menu_key(enum menu_key k)
 {
+	if (page == APP) {
+		switch (k) {
+		case MENU_UP: page->sel = (page->sel + page->n - 1) % page->n; break;
+		case MENU_DOWN: page->sel = (page->sel + 1) % page->n; break;
+		case MENU_BACK: return MENU_CLOSE;
+		default: app->change(page->sel, k == MENU_LEFT ? -1 : 1);
+		}
+		return MENU_NONE;
+	}
 	const struct item *it = &page->items[page->sel];
 
 	switch (k) {
@@ -210,6 +238,12 @@ int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
 {
 	static char val[N_MAIN > N_SETTINGS ? N_MAIN : N_SETTINGS][24];
 
+	*title = page->title;
+	*sel = page->sel;
+	if (page == APP) {
+		for (int i = 0; i < page->n; i++) lines[i] = (struct scope_menu_line){app->labels[i], app->value(i), true};
+		return page->n;
+	}
 	for (int i = 0; i < page->n; i++) {
 		char *v = val[i];
 		bool edit = true;
@@ -243,8 +277,6 @@ int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
 		}
 		lines[i] = (struct scope_menu_line){page->items[i].label, v, edit};
 	}
-	*title = page->title;
-	*sel = page->sel;
 	return page->n;
 }
 
@@ -254,5 +286,5 @@ void menu_draw(struct scope_dl *dl)
 	const char *title;
 	int sel, n = menu_lines(&title, lines, &sel);
 
-	scope_menu_draw(dl, title, lines, n, sel, &page->top, "A SELECT   B BACK");
+	scope_menu_draw(dl, title, lines, n, sel, &page->top, page == APP ? "B BACK   MENU: MAIN MENU" : "A SELECT   B BACK");
 }

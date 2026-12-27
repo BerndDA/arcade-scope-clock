@@ -242,7 +242,7 @@ static void open_menu(void)
 {
 	menu_open = menu_new = true;
 	brightness_look();
-	menu_reset();   /* opens on the first page */
+	menu_reset(mode_now() ? mode_now()->menu : NULL);   /* opens on the scene's own page, or else on the first */
 	roms_look_again();   /* its cartridges as they are on the server now */
 	menu_t = ms_now();
 	printf("menu\n");
@@ -311,6 +311,14 @@ void app_game(unsigned game)
 }
 bool app_game_waits(unsigned game) { return game_waits == game; }
 void app_doom(void) { leave_for(BOOT_DOOM); }
+
+/* Menu while it is open: from the scene's own page to the clock's, from there it closes. False: it closes */
+static bool menu_again(void)
+{
+	menu_t = ms_now();
+	menu_new = true;
+	return menu_main();
+}
 
 static void menu_input(enum menu_key k)
 {
@@ -460,7 +468,8 @@ static void key(int c)
 		case 'a': menu_input(MENU_LEFT); return;
 		case 'd': menu_input(MENU_RIGHT); return;
 		case ' ': case '\r': case '\n': menu_input(MENU_OK); return;
-		case 'm': case 'q': case 8: case 127: menu_input(MENU_BACK); return;
+		case 'm': if (!menu_again()) menu_input(MENU_BACK); return;
+		case 'q': case 8: case 127: menu_input(MENU_BACK); return;
 		default: break;   /* the other keys as usual */
 		}
 	}
@@ -707,7 +716,7 @@ int main(void)
 		uint8_t pressed = pad.buttons & (uint8_t)~pad_prev;
 		pad_prev = pad.buttons;
 		if (menu_open) {
-			if (pressed & (PAD_MENU | PAD_SELECT)) close_menu();
+			if (pressed & (PAD_MENU | PAD_SELECT)) { if (!menu_again()) close_menu(); }
 			else if (pressed & PAD_A) menu_input(MENU_OK);
 			else if (pressed & PAD_B) menu_input(MENU_BACK);
 			if (repeat(&rep_u, pad.up, now)) menu_input(MENU_UP);

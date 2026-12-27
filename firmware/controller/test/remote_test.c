@@ -82,7 +82,7 @@ static bool will_fail, will_damage;
 static int fetches;
 static char stored[96];          /* /state/clock; "": there is none */
 static uint32_t turns;
-static bool putting;
+static bool putting, missing;     /* missing: there are no notes yet */
 uint32_t fetch_turn(void) { return turns; }
 void fetch_put(const char *url, const uint8_t *data, uint32_t n)
 {
@@ -98,7 +98,7 @@ void fetch_put(const char *url, const uint8_t *data, uint32_t n)
 void fetch_start(const char *url, uint8_t *to, uint32_t max)
 {
 	turns++;
-	putting = false;
+	putting = missing = false;
 	if (strstr(url, "/state/")) {
 		src = (const uint8_t *)stored;
 		src_size = (uint32_t)strlen(stored);
@@ -107,6 +107,7 @@ void fetch_start(const char *url, uint8_t *to, uint32_t max)
 		src_got = 0;
 		fs = FETCH_BUSY;
 		will_damage = false;
+		missing = !src_size && !((int)rnd(100) < trouble);
 		will_fail = !src_size || (int)rnd(100) < trouble;
 		next_at = now_us + 20000 + rnd(200000);
 		return;
@@ -167,7 +168,7 @@ enum fetch_state fetch_poll(void) { return fs; }
 void fetch_stop(void) { fs = FETCH_IDLE; turns++; }
 uint32_t fetch_got(void) { return src_got; }
 uint32_t fetch_size(void) { return src_size; }
-const char *fetch_error(void) { return "the server hung up"; }
+const char *fetch_error(void) { return missing ? "the server answered 404" : "the server hung up"; }
 
 /* A tune that only returns, of any length */
 static void make(int i, uint32_t size)
@@ -314,6 +315,9 @@ static void comics_test(void)
 
 /* ---- the notes, beside COMICS, which needs the fetcher itself */
 static char radio_name[40] = "80s80s Depeche Mode";
+static bool in_order;
+bool snes_tunes_in_order(void) { return in_order; }
+void snes_tunes_order(bool o) { in_order = o; }
 const char *radio_station(void) { return radio_name; }
 void radio_want(int n, const char *name) { settings.station = (uint8_t)n; snprintf(radio_name, sizeof radio_name, "%s", name); }
 const char *const scene_names[SCENE_COUNT] = {[0 ... SCENE_COUNT - 1] = "?", [SCENE_TEST] = "TEST", [SCENE_DIGITAL] = "DIGITAL", [SCENE_ANALOG] = "ANALOG", [SCENE_COMICS] = "COMICS", [SCENE_RADIO] = "RADIO"};
@@ -332,7 +336,8 @@ static void clock_starts(void)
 	if (on == SCENE_COMICS) comics_mode.leave();
 	fetch_stop();
 	note_start = WAITS;
-	running = touched = sending = changed = false;
+	running = sending = changed = heard = own_scene = own_station = own_option = false;
+	in_order = false;
 	noted = SCENE_DIGITAL;
 	note_at = 0;
 	tries = 0;
@@ -369,6 +374,35 @@ static void notes_test(void)
 	app_set_scene(SCENE_ANALOG, true);      /* somebody is quicker than the network */
 	notes_run(10);
 	CHECK(on == SCENE_ANALOG && !strncmp(stored, "scene ANALOG", 12), "%d, %s", on, stored);
+	/* SNES TUNES' order: stored, back after a start, and not lost if something else is chosen before the notes are here */
+	strcpy(stored, "scene ANALOG\nstation 4 80s80s Depeche Mode\n");
+	clock_starts();
+	notes_run(5);
+	CHECK(!in_order, "in order from nowhere");
+	in_order = true;
+	notes_option();
+	notes_run(10);
+	CHECK(!strcmp(stored, "scene ANALOG\nstation 4 80s80s Depeche Mode\nsnes in order\n"), "stored: %s", stored);
+	clock_starts();
+	app_set_scene(SCENE_COMICS, true);
+	notes_run(12);
+	CHECK(in_order && on == SCENE_COMICS && settings.station == 4 && !strcmp(stored, "scene COMICS\nstation 4 80s80s Depeche Mode\nsnes in order\n"), "%d, stored: %s", in_order, stored);
+	clock_starts();
+	notes_option();                         /* chosen: RANDOM */
+	notes_run(12);
+	CHECK(!in_order && on == SCENE_COMICS && !strcmp(stored, "scene COMICS\nstation 4 80s80s Depeche Mode\n"), "stored: %s", stored);
+	app_set_scene(SCENE_ANALOG, true);
+	notes_run(10);
+	/* a server that doesn't answer at first: nothing is written over what it knows */
+	strcpy(stored, "scene ANALOG\nstation 4 80s80s Depeche Mode\nsnes in order\n");
+	trouble = 100;
+	clock_starts();
+	app_set_scene(SCENE_COMICS, true);
+	notes_run(40);
+	trouble = 0;
+	app_set_scene(SCENE_DIGITAL, true);
+	notes_run(12);
+	CHECK(strstr(stored, "snes in order") && strstr(stored, "station 4"), "stored: %s", stored);
 	strcpy(stored, "scene RADIO\n");
 	clock_starts();
 	on = SCENE_VIDEO;                       /* (never noted) */

@@ -56,7 +56,7 @@ static void settings_page(void)
 	struct scope_menu_line l[MENU_LINES_MAX];
 	const char *title;
 	int sel;
-	menu_reset();
+	menu_reset(NULL);
 	do { menu_key(MENU_UP); menu_lines(&title, l, &sel); } while (strcmp(l[sel].label, "SETTINGS"));
 	menu_key(MENU_OK);
 }

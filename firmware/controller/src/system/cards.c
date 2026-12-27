@@ -184,7 +184,7 @@ void card_menu(void)
 		pad_card_line(i != sel ? 'M' : lines[i].edit ? 'E' : 'N', "%s\t%s", lines[i].label, v);
 	}
 	pad_card_line('H', "UP / DOWN: choose   LEFT / RIGHT: change");
-	pad_card_line('H', "A: select   B: back   MENU or SELECT: close");
+	pad_card_line('H', "%s", menu_own() ? "B: back   MENU or SELECT: the main menu" : "A: select   B: back   MENU or SELECT: close");
 	pad_overlay_send();
 }
 

@@ -4,6 +4,7 @@
  * the digital face's 12 hours, the burn-in drift, the screen, the Wi-Fi state. Up/down choose a line,
  * left/right change a value, OK picks (on a value it steps forward, so one button does it all;
  * on SETTINGS it opens that page), BACK goes back from SETTINGS, or closes.
+ * A scene can have a page of its own, which comes first; Menu again leads to the clock's.
  * From the pad and the serial keys now, the encoder later (main.c).
  */
 #pragma once
@@ -26,7 +27,18 @@ enum menu_action {
 	MENU_DOOM,      /* DOOM: the boot loader fetches it from the server */
 };
 
-void menu_reset(void);   /* back to the first page, when the menu opens */
+/* A scene's own menu (struct mode's menu): its values, which it keeps itself */
+struct menu_app {
+	const char *title;
+	int n;                          /* lines */
+	const char *const *labels;
+	const char *(*value)(int i);
+	void (*change)(int i, int dir); /* one step */
+};
+/* When the menu opens: on the scene's own page, or without one (NULL) on the first of the clock's */
+void menu_reset(const struct menu_app *app);
+bool menu_own(void);     /* the scene's own page is open */
+bool menu_main(void);    /* from the scene's own page to the clock's first; false: it was there already */
 enum menu_action menu_key(enum menu_key k);
 enum scene menu_scene(void);
 unsigned menu_game(void);               /* BOOT_KART, ... */

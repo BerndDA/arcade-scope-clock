@@ -6,4 +6,7 @@
 #include "mode.h"
 
 extern const struct mode snes_tunes_mode;
+/* The songs in the list's order, or at random (the start). Chosen in the scene's menu, kept in the notes (notes.h) */
+bool snes_tunes_in_order(void);
+void snes_tunes_order(bool in_order);
 void snes_tunes_choose(int i);           /* the one to begin with */

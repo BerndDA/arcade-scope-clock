@@ -178,6 +178,8 @@ const char *timesync_state(void) { return "CONNECTED"; }
 bool files_any(void) { return settings.server[0]; }
 bool files_pad_new(void) { return false; }
 const char *files_name(void) { return settings.server; }
+static int noted;
+void notes_option(void) { noted++; }
 uint32_t get_rand_32(void) { return (uint32_t)rand(); }
 void pad_picture_none(void) {}
 void fetch_start(const char *url, uint8_t *to, uint32_t max)
@@ -312,6 +314,7 @@ static void server_test(const char *spc)
 		n += snprintf(server_list + n, sizeof server_list - (size_t)n, "%d %08x %s/%d\n", STUNE_FILE, server_crc[i], i < 2 ? "A" : "B", i + 1);
 	}
 	strcpy(settings.server, "mac:8766");
+	in_order = true;
 	cur = 0;
 	enter(true);
 	const uint64_t asked = fake_us;
@@ -359,6 +362,53 @@ static void server_test(const char *spc)
 	passes(2, nothing);
 	CHECK(kickp == SIDS, "not the SID again");
 	passes(1, nothing);
+}
+
+/* The random order: each song once, back, another game, one asked for, and the menu's switch at any moment */
+static int comes(void)
+{
+	for (int p = 0; (state == FETCH || state == NONE) && p < 300; p++) passes(0.02f, nothing);
+	CHECK(state != FETCH, "no song comes");
+	CHECK(tune.title[0] == '1' + cur && remote_number() == cur, "%c plays as song %d", tune.title[0], cur + 1);
+	return cur;
+}
+static void random_test(void)
+{
+	int first[SONGS] = {0}, asked = 0;
+
+	in_order = false;
+	for (int i = 0; i < 40; i++) {
+		if (i % 4 == 3) snes_tunes_choose(asked = i % SONGS);
+		enter(true);
+		const int a = comes();
+		CHECK(i % 4 != 3 || a == asked, "song %d, not the %d. asked for", a, asked);
+		first[a] += i % 4 != 3;
+		press(right);
+		const int b = comes();
+		press(right);
+		const int c = comes();
+		CHECK(a != b && b != c && a != c, "a song twice: %d %d %d", a, b, c);
+		press(left);
+		CHECK(comes() == b, "left isn't the one before");
+		press(fire);                            /* 0 and 1 are one game, 2 the other */
+		CHECK((comes() == 2) != (b == 2), "A: song %d after %d", cur, b);
+		const int now = cur;
+		noted = 0;
+		own_menu.change(0, 1);                  /* as in its menu */
+		CHECK(noted == 1 && !strcmp(own_menu.value(0), "IN ORDER"), "the menu: %s", own_menu.value(0));
+		passes(0.1f, nothing);
+		CHECK(state != FETCH && cur == now, "another song by the switch");
+		press(right);
+		if (i & 1) comes();
+		CHECK(cur == (now + 1) % SONGS, "in order: %d after %d", cur, now);
+		in_order = false;                /* also while it is on its way */
+		passes(0.02f, nothing);
+		CHECK(comes() == (now + 1) % SONGS, "another by the switch back");
+		leave();
+		passes(1, nothing);
+	}
+	for (int i = 0; i < SONGS; i++) CHECK(first[i], "never begins with song %d", i);
+	in_order = true;
 }
 
 static void viewer_test(const char *to)
@@ -417,6 +467,7 @@ int main(int argc, char **argv)
 		"",
 #endif
 		SONGS, st.queued_max, st.late_max, up_took, heal_ms);
+	random_test();
 	enter(true);
 
 	/* in and out at random, the radio's DAC mode in between */

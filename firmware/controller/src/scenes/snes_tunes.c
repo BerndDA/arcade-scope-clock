@@ -12,6 +12,7 @@
 
 #include "pico/stdlib.h"
 #include "files.h"
+#include "notes.h"
 #include "remote.h"
 #include "settings.h"
 #include "sid_bus.h"
@@ -28,7 +29,9 @@
 #define SECONDS 150             /* a file that doesn't say its length, */
 #define FADE_MS 8000            /* and then */
 
-static int cur;                 /* the song: its place in the list */
+static int cur;                 /* the song: its number in the list, also in the random order */
+static bool in_order;           /* else at random */
+static bool wanted;             /* it was asked for (@snes) */
 static enum { NONE, FETCH, MUTED, WAIT, LOAD, PLAY } state;     /* FETCH: remote.c has it, or tries */
 static struct stune tune MODE_VAR(spc);
 static struct slink_tx tx MODE_VAR(spc);
@@ -43,7 +46,20 @@ static int8_t volume[4];        /* the song's own $0C, $1C, $2C, $3C */
 static int gain;                /* 256: as it is */
 static struct { uint32_t n, sum, max, slips; } took;
 
-void snes_tunes_choose(int i) { if (i >= 0) cur = i; }     /* (remote.c looks whether it is there) */
+void snes_tunes_choose(int i) { if (i >= 0) { cur = i; wanted = true; } }     /* (remote.c looks whether it is there) */
+
+bool snes_tunes_in_order(void) { return in_order; }
+void snes_tunes_order(bool o) { in_order = o; }
+
+static const char *const labels[] = {"ORDER"};
+static const char *value(int i) { (void)i; return in_order ? "IN ORDER" : "RANDOM"; }
+static void change_value(int i, int dir)
+{
+	(void)i; (void)dir;
+	in_order = !in_order;
+	notes_option();
+}
+static const struct menu_app own_menu = {"SNES TUNES", 1, labels, value, change_value};
 
 static uint32_t page;            /* the viewer's start this song has told all to */
 static void to_sid(uint32_t us, uint8_t reg, uint8_t val)
@@ -74,7 +90,7 @@ static void card(int n)
 	pad_card_line('T', "%s", tune.title[0] ? tune.title : "?");
 	pad_card_line('S', "%s", tune.game[0] ? tune.game : "?");
 	if (tune.artist[0]) pad_card_line('L', "By\t%s", tune.artist);
-	pad_card_line('H', "LEFT / RIGHT: the song   A: the next game");
+	pad_card_line('H', "LEFT / RIGHT: the song   A: %s", in_order ? "the next game" : "another game");
 	pad_card_line('H', "START: next scene   MENU or SELECT: the menu");
 	pad_card_send();
 }
@@ -106,14 +122,14 @@ static void fetch(int by)
 	t = 0;
 	svoices_start(&voices);
 	remote_step(by);        /* (never here at once: no room for a second one) */
-	cur = remote_place();
+	cur = remote_number();
 }
 
 static void fetched(void)
 {
 	uint32_t size;
 
-	cur = remote_place();
+	cur = remote_number();
 	if (!stune_is(remote_file(&size), size)) {
 		printf("snes: %d/%d isn't a song\n", cur + 1, remote_count());
 		return;                 /* "LOADING" stays, until another is chosen */
@@ -188,7 +204,8 @@ static void enter(bool attract)
 	viewer_sid_reset();
 	sid_bus_snes(true);
 	state = FETCH;
-	remote_start("spc", false, cur, file, sizeof file);
+	remote_start("spc", !in_order, in_order || wanted ? cur : -1, file, sizeof file);
+	wanted = false;
 	card_wait(files_any() ? "Looking for the songs" : "No server");
 }
 
@@ -208,6 +225,7 @@ static void update(bool paused, struct scope_input in, struct pad_state pad)
 
 	(void)pad;
 	if (paused) in = (struct scope_input){0};       /* the song plays on behind the menu */
+	remote_shuffle(!in_order);           /* changed in the menu */
 	poll_server();
 	if (in.left && !prev.left) fetch(-1);
 	else if (in.right && !prev.right) fetch(1);
@@ -317,4 +335,5 @@ const struct mode snes_tunes_mode = {
 	.update = update,
 	.draw = draw,
 	.stats = stats,
+	.menu = &own_menu,
 };

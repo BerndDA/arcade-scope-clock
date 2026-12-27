@@ -216,7 +216,7 @@ void tunes_enter(void)
 	err[0] = 0;
 	sid_bus_flush();   /* the SIDKick told its chip anew: it may have restarted meanwhile */
 	ntunes = 0;
-	remote_start("tunes", true, 0, NULL, 0);
+	remote_start("tunes", true, -1, NULL, 0);
 	card_wait(files_any() ? "Looking for the tunes" : "No server");
 }
 

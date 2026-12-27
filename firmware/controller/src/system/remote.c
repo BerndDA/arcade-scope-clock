@@ -29,17 +29,20 @@ static uint8_t *arena;           /* the files' memory */
 static uint32_t room;
 static int count, cur;           /* cur: the place in order[] */
 static int lists;                /* further ones, for the random order */
+static int want;                 /* the random order begins with this file; -1: any */
 static bool chosen;              /* which one: it is on its way */
 static const uint8_t *file;      /* the chosen one */
 static int getting, ahead;       /* places in order[]: on its way, here before its time; -1: none */
 static uint8_t *getting_at, *ahead_at;
 static bool tried;               /* the next one was asked for: not again until another is chosen */
 
-static void make_order(void)
+/* first: a file's number in the list, chosen now; -1: any */
+static void make_order(int first)
 {
+	if (first >= count) first = -1;
 	for (int i = 0; i < count; i++) order[i] = (uint16_t)i;
 	if (!shuffled) {
-		if (cur >= count) cur = 0;
+		cur = first < 0 ? 0 : first;
 		return;
 	}
 	for (int i = count - 1; i > 0; i--) {   /* Fisher-Yates */
@@ -49,6 +52,12 @@ static void make_order(void)
 		order[j] = t;
 	}
 	cur = 0;
+	for (int i = 0; i < count && first >= 0; i++) {
+		if (order[i] != first) continue;
+		order[i] = order[0];
+		order[0] = (uint16_t)first;
+		break;
+	}
 }
 
 static void fail(const char *why)
@@ -186,7 +195,8 @@ void remote_start(const char *k, bool s, int place, uint8_t *to, uint32_t bytes)
 	kind = k;
 	lists = 0;
 	shuffled = s;
-	cur = place;
+	want = place;
+	cur = place < 0 ? 0 : place;
 	count = 0;
 	getting = ahead = -1;
 	file = NULL;
@@ -236,7 +246,8 @@ bool remote_poll(void)
 		}
 		fetch_stop();   /* free for notes.c */
 		printf("%s: %d from %s\n", part, count, files_name());
-		make_order();
+		make_order(shuffled ? want : cur);
+		want = -1;
 		open_file(false);
 		return false;
 	case REMOTE_FILE:
@@ -285,19 +296,40 @@ bool remote_step(int by)
 	return open_file(!by);
 }
 
+void remote_shuffle(bool on)
+{
+	if (on == shuffled || state == REMOTE_OFF) return;
+	shuffled = on;
+	if (!count) {                   /* the list is still to come */
+		if (!on) cur = want < 0 ? 0 : want;
+		want = -1;
+		return;
+	}
+	const bool its = getting == cur;
+	if (getting >= 0 && !its) {     /* the next one, which is another now */
+		fetch_stop();
+		getting = -1;
+	}
+	ahead = -1;
+	tried = false;
+	make_order(order[cur]);
+	if (its) getting = cur;
+}
+
 int remote_next_group(void)
 {
 	if (!remote_listed()) return 0;
 	for (int n = 1; n < count; n++) {
 		const int i = (cur + n) % count;
-		if (list[order[i]].group != list[order[cur]].group || !i) return n;
+		if (list[order[i]].group != list[order[cur]].group || (!i && !shuffled)) return n;
 	}
-	return 0;
+	return shuffled && count > 1;
 }
 
 enum remote_state remote_state(void) { return state; }
 bool remote_listed(void) { return state == REMOTE_FILE || state == REMOTE_READY; }
 int remote_place(void) { return cur; }
+int remote_number(void) { return remote_listed() ? order[cur] : 0; }
 int remote_count(void) { return count; }
 uint32_t remote_crc(void) { return remote_listed() ? list[order[cur]].crc : 0; }
 const char *remote_error(void) { return error; }
