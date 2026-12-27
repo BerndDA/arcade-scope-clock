@@ -36,6 +36,7 @@ int main(int argc, char **argv)
 		uint16_t color[256];
 		memcpy(color, c.cg, 512);
 		const bool ok = since >= 200 && ram[0x124] == k && smk_trace(&t, ram + 0x10000, ram + 0xB00, (const uint16_t *)(void *)vram, color);
+		smk_map_by_hand(&t, k);
 		int n[8] = {0};
 		for (int i = 0; i < t.n; i++) n[t.line[i].kind]++;
 		printf("track %2d: kind %d, map %08x, %3d lines, %4d points (road %d panel %d coin %d wall %d mark %d paint %d start %d)%s\n", k, ram[0x126] >> 1, h, t.n, t.verts,

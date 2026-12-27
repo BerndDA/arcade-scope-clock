@@ -107,6 +107,7 @@ static void trace(void)
 	memcpy(map, ram + 0x10000, sizeof map);
 	memcpy(surf, now, sizeof surf);
 	if (!smk_trace(&track, map, surf, snes->ppu->vram, color)) fprintf(stderr, "a track with more edges than there is room for\n");
+	smk_map_by_hand(&track, ram[0x124]);
 }
 
 /* This frame, for the round tube or a scope; race: a camera to see it by */

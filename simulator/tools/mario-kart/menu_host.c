@@ -35,7 +35,7 @@ int main(int argc, char **argv)
 	int32_t n;
 	smk_learn(title.ram, title.vram, &title.ppu);
 	if (q.ram[0x36] == 0x16) smk_guess(q.ram + 0xB00, q.ram + 0x10000, q.vram, q.color);
-	if (q.ppu.mode == 7) smk_trace(&track, q.ram + 0x10000, q.ram + 0xB00, q.vram, q.color);
+	if (q.ppu.mode == 7) { smk_trace(&track, q.ram + 0x10000, q.ram + 0xB00, q.vram, q.color); smk_map_by_hand(&track, q.ram[0x124]); }
 	if (smk_is_race(q.ram) && argc == 12) {
 		int16_t cam[7];
 		struct smk_kart k[SMK_KARTS];

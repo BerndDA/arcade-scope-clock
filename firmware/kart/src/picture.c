@@ -12,7 +12,7 @@
 
 #define BRIGHT 3.0f             /* the strokes' repeats, times the usual; the dim ones 1, dim ellipses 2: as in the clock's VIDEO scene */
 #define LEAST  0.5f
-#ifndef PIC_ORBITS              /* Super Mario World has more */
+#ifndef PIC_ORBITS              /* Kart and Super Mario World have more: their CMakeLists.txt */
 #define PIC_ORBITS 490          /* 60 pictures a second have 520; a longer one is shown fewer times a second, the game runs on */
 #endif
 

@@ -66,6 +66,17 @@ The same in the browser, with the user's own ROM: [simulator/kart.html](../../si
 
 The game takes longer than alone (4.4 ms), because its ROM is read from the flash, whose small cache the picture uses too, and the radio works beside it. When a frame is late, its picture is left out, and the game keeps its speed: in the menus while loading. Single frames over 16.6 ms are made up for by the next ones. What made the picture fast: a line is compared with a kart's box only if it comes near it; the drawing code and the track being driven lie in the RAM; the brightness that fits is found by halving.
 
+**Orbits:** up to 590 a picture (`PIC_ORBITS`), above that the strokes are made darker. The beam runs free of the game: over 520 orbits it takes longer than one of the game's 60 pictures a second, and now and then one is skipped. The small map took 125 orbits on average, up to 311, as each of its strokes takes a whole one however short: it has lines of its own now ([how](../../simulator/tools/mario-kart/README.md#how-it-is-drawn)), 53 on average. Measured on the Mac (2026-12-28): the first 34 s of all twenty races, 40,800 pictures, for a scope, through the beam's own code at the default settling time:
+
+| Limit, map | Made darker | To half or less | Skipped | Orbits, average |
+| --- | --- | --- | --- | --- |
+| 490, old map | 6,204 (15 %) | 3,257 | 138 | 318 |
+| 590, old map | 1,676 (4 %) | 473 | 450 | 325 |
+| 490, new map | 1,315 | 0 | 0 | 254 |
+| **590, new map** | 0 | 0 | 17 | 255 |
+
+The fullest is Koopa Beach 2 (G) with 547. The camera's way to the start, before those 34 s, is fuller.
+
 **Sound:** the game's sound program runs in our console and writes to a sound chip, of which there is only what the SID needs: how loud each of the eight voices is ([../common/snes/sdsp.c](../common/snes/sdsp.c)). 200 times a second `smksid.c` makes writes for the SID's three voices of it, about 460 a second; the SID's bus sends each at its time, 20 ms after the frame's begin, when the picture is there, too. It takes about 0.2 ms a frame. On the clock no write was more than 32 us late in a race. Against the Mac's version, from LakeSnes: of the title's notes, bass and melody, all are the same, of the first race's 98 % (`make check`); the third voice takes turns between several notes, and which one it has when depends on the start.
 
 **Loading** takes only 14 to 20 frames between two menus. So that the kart driving by is seen, it always drives on to the edge (110 frames), over the next scene, whose music plays already; the pad's buttons count again when it is through.

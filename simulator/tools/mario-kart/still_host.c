@@ -27,6 +27,7 @@ int main(int argc, char **argv)
 	fclose(f);
 	for (int k = 0; k < 7; k++) cam[k] = (int16_t)atoi(argv[3 + k]);
 	const bool ok = smk_trace(&t, ram + 0x10000, ram + 0xB00, vram, color);
+	smk_map_by_hand(&t, ram[0x124]);
 	struct smk_kart k[SMK_KARTS];
 	const int nk = smk_karts(k, ram, cam);
 	struct smk_view v;

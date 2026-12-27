@@ -24,6 +24,8 @@ struct smk_track {
 	uint16_t n, verts;
 	struct { uint16_t from, n; uint8_t kind; } line[SMK_LINES];
 	float x[SMK_VERTS], y[SMK_VERTS];
+	uint8_t small[(SMK_VERTS + 7) / 8];     /* the points the small map takes, a bit each; a line without its first one isn't on it */
+	uint8_t by_hand;                        /* or its map drawn by hand (smk_map_by_hand): which, from 1 */
 };
 /* PANEL and its GLYPH: an item panel's frame and question mark; COIN: one point; MARK: other things on the road
  * (arrows, jumps, oil); PAINT: white lines on it */
@@ -32,6 +34,9 @@ enum { SMK_ROAD, SMK_PANEL, SMK_COIN, SMK_GLYPH, SMK_WALL, SMK_MARK, SMK_PAINT, 
  * vram: the tiles' pixels (mode 7: the high bytes); color: the 256 colours, for what is white on the road (both or
  * neither NULL). False: it didn't fit */
 bool smk_trace(struct smk_track *t, const uint8_t *map, const uint8_t *surface, const uint16_t *vram, const uint16_t *color);
+
+/* After it: the small map of the game's track of that number ($7E0124), where there is one by hand (smklines.c) */
+void smk_map_by_hand(struct smk_track *t, int number);
 
 /* The surfaces guessed from the tiles' colours, for the choice of a course: the game has them only in a race */
 void smk_guess(uint8_t surface[256], const uint8_t *map, const uint16_t *vram, const uint16_t *color);

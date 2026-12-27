@@ -359,6 +359,63 @@ void smk_guess(uint8_t surface[256], const uint8_t *m, const uint16_t *vram, con
 	}
 }
 
+/* The small map: each of its strokes, however short, takes a whole orbit. So for it as few lines as stay within
+ * SMALL_OFF map pixels of the edge (1 is 0.02 mm on a scope), from some of its points to others, and no islands */
+#ifndef SMALL_OFF
+#define SMALL_OFF 16.0f
+#endif
+#define SMALL_ISLAND 80.0f
+static bool chord(const float *x, const float *y, int a, int b)
+{
+	const float dx = x[b] - x[a], dy = y[b] - y[a], l = dx * dx + dy * dy;
+	for (int i = a + 1; i < b; i++) {
+		const float px = x[i] - x[a], py = y[i] - y[a];
+		float s = l > 0.0f ? (px * dx + py * dy) / l : 0.0f;
+		s = s < 0.0f ? 0.0f : s > 1.0f ? 1.0f : s;
+		const float ex = px - s * dx, ey = py - s * dy;
+		if (ex * ex + ey * ey > SMALL_OFF * SMALL_OFF) return false;
+	}
+	return true;
+}
+static void small_map(struct smk_track *t)
+{
+	static uint16_t pieces[SMK_VERTS], before[SMK_VERTS];   /* up to each point: how many at least, and from where the last */
+	memset(t->small, 0, sizeof t->small);
+	t->by_hand = 0;
+	for (int i = 0; i < t->n; i++) {
+		const int from = t->line[i].from, last = t->line[i].n - 1;
+		const float *x = t->x + from, *y = t->y + from;
+		if (t->line[i].kind != SMK_ROAD && t->line[i].kind != SMK_START) continue;
+		float far = 0.0f;
+		for (int j = 1; j <= last; j++) far = fmaxf(far, fabsf(x[j] - x[0]) + fabsf(y[j] - y[0]));
+		if (last < 1 || (t->line[i].kind == SMK_ROAD && far < SMALL_ISLAND)) continue;
+		for (int j = 1; j <= last; j++) pieces[j] = 0xFFFF;
+		pieces[0] = 0;
+		for (int a = 0; a < last; a++) for (int b = a + 1, no = 0; b <= last && no < 12; b++) {   /* (round a bend it won't fit again) */
+			if (!chord(x, y, a, b)) { no++; continue; }
+			no = 0;
+			if (pieces[a] + 1 < pieces[b]) { pieces[b] = (uint16_t)(pieces[a] + 1); before[b] = (uint16_t)a; }
+		}
+		for (int j = last;; j = before[j]) {
+			t->small[(from + j) >> 3] |= (uint8_t)(1 << ((from + j) & 7));
+			if (!j) break;
+		}
+	}
+}
+
+/* The maps drawn by hand, in the map's pixels; -1: the line's end. Koopa Beach 2, whose shallows are a tangle on so
+ * small a map: the shore, the wall one drives round, the start */
+static const int16_t KOOPA_2[][2] = {
+	{250, 325}, {200, 312}, {122, 262}, {130, 195}, {185, 110}, {290, 76}, {365, 98}, {508, 60}, {625, 92}, {700, 150}, {705, 185},
+	{768, 240}, {770, 285}, {895, 380}, {890, 435}, {937, 475}, {908, 545}, {952, 580}, {925, 640}, {938, 785}, {845, 840}, {765, 836}, {640, 777},
+	{615, 800}, {615, 855}, {548, 860}, {540, 925}, {462, 957}, {412, 960}, {335, 913}, {295, 937}, {240, 910}, {145, 875}, {122, 835}, {150, 760},
+	{235, 735}, {218, 690}, {290, 620}, {365, 600}, {350, 545}, {385, 490}, {390, 420}, {415, 380}, {370, 322}, {-1, -1},
+	{218, 312}, {218, 240}, {240, 218}, {576, 218}, {600, 240}, {600, 532}, {854, 535}, {856, 676}, {418, 680}, {262, 835}, {-1, -1},
+	{474, 680}, {473, 314}, {218, 312}, {-1, -1},
+	{656, 284}, {770, 284}, {-1, -1},
+};
+void smk_map_by_hand(struct smk_track *t, int number) { t->by_hand = number == 6; }
+
 bool smk_trace(struct smk_track *t, const uint8_t *m, const uint8_t *surface, const uint16_t *vram, const uint16_t *color)
 {
 	map = m;
@@ -369,6 +426,7 @@ bool smk_trace(struct smk_track *t, const uint8_t *m, const uint8_t *surface, co
 	ok &= things(t, vram);
 	ok &= contours(t, SMK_MARK);
 	if (vram) ok &= paint(t, vram, color);
+	small_map(t);
 	return ok;
 }
 
@@ -815,19 +873,20 @@ int SMK_RAM smk_draw(const struct smk_track *t, const struct smk_view *w, const 
 	const float hz = Y0 + w->les * SX * (w->nz / -w->vz);
 	line(-X_MAX, hz, X_MAX, hz, SMK_BACK);
 	const float ms = 0.62f / 1024.0f, mx = -0.31f, my = hz + 0.03f + 0.62f;
-	for (int i = 0; i < t->n; i++) {
-		if (t->line[i].kind != SMK_ROAD && t->line[i].kind != SMK_START) continue;
-		const float *x = t->x + t->line[i].from, *y = t->y + t->line[i].from;
-		/* so small that short pieces would only be dots: from one point to the next that is far enough, and no islands */
-		const int last = t->line[i].n - 1;
-		float far = 0.0f;
-		for (int j = 1; j <= last; j++) far = fmaxf(far, fabsf(x[j] - x[0]) + fabsf(y[j] - y[0]));
-		if (t->line[i].kind == SMK_ROAD && far < 80.0f) continue;
-		for (int j = 1, k = 0; j <= last; j++) {
-			if (j < last && fabsf(x[j] - x[k]) + fabsf(y[j] - y[k]) < 32.0f) continue;
-			line(mx + ms * x[k], my - ms * y[k], mx + ms * x[j], my - ms * y[j], SMK_BACK);
+	if (t->by_hand) for (int i = 1; i < (int)(sizeof KOOPA_2 / sizeof *KOOPA_2); i++) {
+		const int16_t *const a = KOOPA_2[i - 1], *const b = KOOPA_2[i];
+		if (a[0] >= 0 && b[0] >= 0) line(mx + ms * (float)a[0], my - ms * (float)a[1], mx + ms * (float)b[0], my - ms * (float)b[1], SMK_BACK);
+	}
+	else for (int i = 0; i < t->n; i++) {
+		const int from = t->line[i].from;
+#define ON_IT(p) (t->small[(p) >> 3] >> ((p) & 7) & 1)
+		if (!ON_IT(from)) continue;
+		for (int j = from + 1, k = from; j < from + t->line[i].n; j++) {
+			if (!ON_IT(j)) continue;
+			line(mx + ms * t->x[k], my - ms * t->y[k], mx + ms * t->x[j], my - ms * t->y[j], SMK_BACK);
 			k = j;
 		}
+#undef ON_IT
 	}
 	for (int k = 0; k < n && n_out < max_out; k++) {
 		if (karts[k].driver >= SMK_THROWN) continue;

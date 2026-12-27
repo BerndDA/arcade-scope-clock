@@ -58,7 +58,9 @@ EXPORT int trace(int k)
 	if (since < 200 || ram[0x124] != k) return 0;
 	memset(&kart_tracks[k], 0, sizeof kart_tracks[k]);
 	memcpy(color, con.cg, sizeof color);
-	return smk_trace(&kart_tracks[k], ram + 0x10000, ram + 0xB00, (const uint16_t *)(const void *)vram, color);
+	const bool ok = smk_trace(&kart_tracks[k], ram + 0x10000, ram + 0xB00, (const uint16_t *)(const void *)vram, color);
+	smk_map_by_hand(&kart_tracks[k], k);
+	return ok;
 }
 EXPORT const void *track_data(void) { return kart_tracks; }
 EXPORT int track_bytes(void) { return sizeof kart_tracks; }

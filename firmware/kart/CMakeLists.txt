@@ -27,6 +27,9 @@ set_source_files_properties(${SNES}/w65.c ${SNES}/spc.c PROPERTIES OBJECT_DEPEND
 add_executable(kart_measure src/measure.c ${CONSOLE})
 target_compile_definitions(kart_measure PRIVATE W65_HOT SPC_HOT)
 set_source_files_properties(src/rom.S src/tracks.S PROPERTIES COMPILE_OPTIONS "-I${CMAKE_CURRENT_LIST_DIR}/build-host")
+# (ninja doesn't see what they include: without this new tracks stay out of the firmware)
+set_source_files_properties(src/rom.S PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/build-host/kart.sfc;${CMAKE_CURRENT_LIST_DIR}/build-host/ipl.bin")
+set_source_files_properties(src/tracks.S PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/build-host/tracks.bin")
 target_include_directories(kart_measure PRIVATE ${SNES} ${SNES}/test ${TOOL} ${GAME}/dsp1)
 target_compile_definitions(kart_measure PRIVATE PICO_BUILD USBD_PRODUCT="Arcade Scope Kart")
 target_compile_options(kart_measure PRIVATE -O2 $<$<COMPILE_LANGUAGE:CXX>:-w>)
@@ -47,7 +50,7 @@ add_executable(scope_kart src/main.c src/picture.c src/profile.c src/saves.c src
 pico_generate_pio_header(scope_kart ${CLOCK}/output/beam.pio)
 pico_btstack_make_gatt_header(scope_kart PRIVATE ${CLOCK}/system/clock_gatt.gatt)
 target_include_directories(scope_kart PRIVATE src ${CMAKE_CURRENT_BINARY_DIR} ${SNES} ${SNES}/test ${TOOL} ${GAME}/dsp1 ${DOOM} ${CLOCK}/output ${CLOCK}/system ${CLOCK}/sound ${COMMON}/scope ${COMMON}/boot)
-target_compile_definitions(scope_kart PRIVATE W65_HOT SPC_HOT STACK_KB=8 SMK_LINES=300 SMK_VERTS=1800 SMK_TEXT_LIST=picture_list
+target_compile_definitions(scope_kart PRIVATE W65_HOT SPC_HOT STACK_KB=8 SMK_LINES=300 SMK_VERTS=1800 SMK_TEXT_LIST=picture_list PIC_ORBITS=590
     PICO_USE_STACK_GUARDS=0 USBD_PRODUCT="Arcade Scope Kart" SCOPE_DL_MAX=1100 VIDEO_CHUNK=4 PIC_SHAPES=1 QSIZE=${QSIZE} SID_KICK SID_KICK_SOCKET CFG_TUD_CDC_TX_BUFSIZE=1024)
 if(SOUND STREQUAL "SNES")
     target_compile_definitions(scope_kart PRIVATE KART_SNES SID_BUS_SNES=true USBVIEW_SNES)
