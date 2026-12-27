@@ -655,6 +655,7 @@ int main(void)
 	sid_bus_init();
 	sound_init();
 	bool wifi = timesync_init();
+	if (wifi && settings.ssid[0]) timesync_connect();   /* it joins in the background meanwhile */
 	sleep_ms(1500);     /* time for a serial monitor to attach after the USB reset */
 	if (watchdog_hw->scratch[0] == FAULT_MAGIC) {
 		printf("started again after a hard fault: core %lu, pc %08lx, lr %08lx (exc_return ..%02lx)\n",
@@ -675,8 +676,7 @@ int main(void)
 	       settings.tz, settings.h12 ? "on" : "off", settings.drift ? "on" : "off", settings.round ? "tube (round)" : "scope", settings_edge() ? ", its edge drawn" : "");
 	if (brightness_look()) printf("tube brightness %d of %d (DAC %d)\n", brightness_level(), BRIGHTNESS_MAX, brightness_code());
 	if (wifi) {
-		if (settings.ssid[0]) timesync_connect();
-		else printf("no Wi-Fi network stored: @wifi\n");
+		if (!settings.ssid[0]) printf("no Wi-Fi network stored: @wifi\n");
 		pad_init();
 		video_init();
 	}

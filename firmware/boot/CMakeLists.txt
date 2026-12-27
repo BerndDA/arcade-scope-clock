@@ -4,6 +4,8 @@ include(pico_sdk_import.cmake)
 project(scope_boot C CXX ASM)
 set(CMAKE_C_STANDARD 11)
 pico_sdk_init()
+# The Wi-Fi driver without management frame protection, as the clock's
+include(../common/cyw43/no_mfp.cmake)
 set(CLOCK ${CMAKE_CURRENT_LIST_DIR}/../controller/src/system)
 # With the clock's settings, for the Wi-Fi network and the server
 # and its beam and loading picture. The shapes are drawn on the Mac (tools/pictures.c): no room for the code that draws

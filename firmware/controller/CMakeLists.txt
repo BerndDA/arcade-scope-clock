@@ -6,6 +6,9 @@ project(scope_clock C CXX ASM)
 set(CMAKE_C_STANDARD 11)
 pico_sdk_init()
 
+# The Wi-Fi driver without management frame protection
+include(../common/cyw43/no_mfp.cmake)
+
 set(COMMON ${CMAKE_CURRENT_LIST_DIR}/../common)
 file(GLOB SCOPE_SRC CONFIGURE_DEPENDS ${COMMON}/scope/*.c)   # a new file there joins at the next build
 # The C64 emulator: c64.c (it includes cpu6502.c), and THRUST's picture of its screen, always -O2: the hot path

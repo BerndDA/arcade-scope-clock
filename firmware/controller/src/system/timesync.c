@@ -4,8 +4,8 @@
  * The CYW43 driver runs in the background on core 0 (its interrupt does the
  * Wi-Fi and lwIP work), so nothing here blocks: timesync_poll() walks the
  * connection through its states once per frame. Wi-Fi stays connected and
- * SNTP asks again every hour (SNTP_UPDATE_DELAY in lwipopts.h). A lost
- * connection is retried after a minute.
+ * SNTP asks again every hour (SNTP_UPDATE_DELAY in lwipopts.h). A failed or
+ * lost connection is retried soon, then less and less often (RETRY).
  */
 #include "timesync.h"
 
@@ -22,9 +22,8 @@
 #include "settings.h"
 
 #define CONNECT_MS 30000
-#define RETRY_MS   60000
-#define QUICK_MS   5000    /* the first retries: the first join after a start often fails, the next works */
-#define QUICK_N    3
+#define DOWN_MS    2000    /* a join the driver has forgotten: another one's end came after its begin */
+#define LEAVE_MS   300     /* from leaving a network to the next join: the chip reports the end of the old one late */
 #define Y2000      946684800
 
 enum state { IDLE, CONNECTING, UP, WAIT_RETRY };
@@ -32,14 +31,17 @@ enum state { IDLE, CONNECTING, UP, WAIT_RETRY };
 static bool chip_ok;
 static enum state state = IDLE;
 static uint32_t state_ms;
-static int fails;                    /* in a row: the first QUICK_N are retried after QUICK_MS */
+static bool joined;                  /* a join was begun since the start or the last leave() */
+static int fails;                    /* in a row */
+static uint32_t wait_ms;             /* in WAIT_RETRY */
+/* The wait after each failure in a row, the last one from then on: the first join after a start often fails, the next works */
+static const uint32_t RETRY[] = {LEAVE_MS, 1000, 3000, 5000, 10000, 60000};
 static int64_t offset_us;            /* UTC in us = time_us_64() + offset_us */
 static volatile bool time_known;
 static volatile bool ntp_news;       /* set by SNTP (background interrupt), printed by poll */
 static volatile uint32_t ntp_count;
 
 static uint32_t now_ms(void) { return to_ms_since_boot(get_absolute_time()); }
-static uint32_t retry_ms(void) { return fails >= 1 && fails <= QUICK_N ? QUICK_MS : RETRY_MS; }
 
 /* SNTP_SET_SYSTEM_TIME_US: called by lwIP with the Unix time */
 void timesync_ntp_set(unsigned long sec, unsigned long us)
@@ -74,24 +76,52 @@ static void stop_sntp(void)
 	cyw43_arch_lwip_end();
 }
 
-void timesync_connect(void)
+/* Drops the connection, or the join that failed; the next one not before LEAVE_MS */
+static void leave(void)
 {
-	if (!chip_ok) return;
+	if (!joined) return;
+	joined = false;
 	stop_sntp();
-	cyw43_arch_disable_sta_mode();   /* drops a connection that may exist */
+	cyw43_arch_disable_sta_mode();
 	cyw43_arch_enable_sta_mode();
-	if (!settings.ssid[0]) {
-		set_state(IDLE);
-		return;
-	}
+}
+
+static void retry(void)
+{
+	const int n = (int)(sizeof RETRY / sizeof *RETRY);
+
+	leave();
+	wait_ms = RETRY[fails < n ? fails : n - 1];
+	fails++;
+	set_state(WAIT_RETRY);
+}
+
+static void join(void)
+{
 	printf("wifi: connecting to \"%s\"\n", settings.ssid);
 	int auth = settings.pass[0] ? CYW43_AUTH_WPA2_MIXED_PSK : CYW43_AUTH_OPEN;
 	if (cyw43_arch_wifi_connect_async(settings.ssid, settings.pass[0] ? settings.pass : NULL, (uint32_t)auth)) {
 		printf("wifi: couldn't start connecting\n");
-		set_state(WAIT_RETRY);
+		joined = true;
+		retry();
 		return;
 	}
+	joined = true;
 	set_state(CONNECTING);
+}
+
+void timesync_connect(void)
+{
+	if (!chip_ok) return;
+	const bool was = joined;
+
+	leave();
+	fails = 0;
+	if (!settings.ssid[0]) set_state(IDLE);
+	else if (was) {
+		wait_ms = LEAVE_MS;
+		set_state(WAIT_RETRY);
+	} else join();
 }
 
 static void start_sntp(void)
@@ -130,25 +160,24 @@ void timesync_poll(void)
 	switch (state) {
 	case CONNECTING:
 		if (st == CYW43_LINK_UP) {
-			printf("wifi: connected, %s; asking NTP\n", ip4addr_ntoa(netif_ip4_addr(netif_default)));
+			printf("wifi: connected, %s, after %lu ms (%lu ms since the start); asking NTP\n", ip4addr_ntoa(netif_ip4_addr(netif_default)), (unsigned long)age, (unsigned long)now_ms());
 			start_sntp();
 			set_state(UP);
 			fails = 0;
-		} else if (st == CYW43_LINK_FAIL || st == CYW43_LINK_NONET || st == CYW43_LINK_BADAUTH || age > CONNECT_MS) {
-			fails++;
-			printf("wifi: not connected (%s), again in %d s\n", age > CONNECT_MS ? "timeout" : link_text(st), (int)(retry_ms() / 1000));
-			set_state(WAIT_RETRY);
+		} else if (st == CYW43_LINK_FAIL || st == CYW43_LINK_NONET || st == CYW43_LINK_BADAUTH || age > CONNECT_MS ||
+		           (st == CYW43_LINK_DOWN && age > DOWN_MS)) {
+			retry();
+			printf("wifi: not connected (%s) after %lu ms, again in %lu ms\n", age > CONNECT_MS ? "timeout" : link_text(st), (unsigned long)age, (unsigned long)wait_ms);
 		}
 		break;
 	case UP:
 		if (st != CYW43_LINK_UP) {
-			printf("wifi: connection %s, again in %d s\n", link_text(st), RETRY_MS / 1000);
-			stop_sntp();
-			set_state(WAIT_RETRY);
+			retry();
+			printf("wifi: connection %s, again in %lu ms\n", link_text(st), (unsigned long)wait_ms);
 		}
 		break;
 	case WAIT_RETRY:
-		if (age > retry_ms()) timesync_connect();
+		if (age > wait_ms) join();
 		break;
 	default:
 		break;
