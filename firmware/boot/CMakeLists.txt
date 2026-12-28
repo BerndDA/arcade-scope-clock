@@ -19,7 +19,7 @@ set(DRAW ${CMAKE_CURRENT_LIST_DIR}/tools/pictures.c ${SCENES}/loading.c ${SCOPE}
 add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/pictures.h DEPENDS ${DRAW} ${SCENES}/loading.h ${SCOPE}/scope.h
     COMMAND /usr/bin/cc -std=c11 -O1 -Wall -I${SCENES} -I${SCOPE} -o pictures ${DRAW} -lm
     COMMAND ./pictures pictures.h VERBATIM)
-target_compile_definitions(scope_boot PRIVATE SCOPE_DL_MAX=256 VIDEO_CHUNK=4)
+target_compile_definitions(scope_boot PRIVATE SCOPE_DL_MAX=288 VIDEO_CHUNK=4)
 # The tube's gain, as the clock's build
 set(TUBE "DG7-74A" CACHE STRING "The tube: DG7-74A or DG7-32")
 if(TUBE STREQUAL "DG7-74A")

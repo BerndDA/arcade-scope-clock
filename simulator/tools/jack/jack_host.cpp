@@ -3,7 +3,7 @@
  * Runs the game a tick a frame and writes at each of FRAMES (100,200 or "all", without pictures): u32 frame, u32
  * shapes, u32 the same again, u32 microseconds, the shapes (20 bytes each) and the game's own picture (640 x 400,
  * 4 bytes a pixel: B G R 0). KEYS: U40,.20,S5: up held for 40 frames, none for 20, space for 5; also D L R, N Enter,
- * E Esc, several at once as in US30. FRAMES "rooms": the pictures of all cameras instead, nobody in them.
+ * E Esc, B back in the inventory, several at once as in US30. FRAMES "rooms": the pictures of all cameras instead, nobody in them.
  * JACK_WHERE=1: prints where the one played is, to find a way for KEYS. JACK_SOUNDS=FILE: the game's sounds, each u32
  * frame, u32 bytes and a VOC file.
  * GPL-2.0-or-later, as FITD.
@@ -52,6 +52,7 @@ static void press(void)
         case 'S': Click = 1; break;
         case 'N': key = 0x1c; break;
         case 'E': key = 0x1b; break;
+        case 'B': key = 1; break;
         default: break;
     }
     until = frame + (unsigned)strtoul(keys, (char **)&keys, 10);
@@ -126,7 +127,7 @@ int main(int argc, char **argv)
     where = getenv("JACK_WHERE") != NULL;
     if (getenv("JACK_SOUNDS")) sounds = fopen(getenv("JACK_SOUNDS"), "wb");
     doomlines_wide = getenv("JACKLINES_WIDE") != NULL;
-    if (getenv("JACKLINES_ROOM")) jacklines_room = atoi(getenv("JACKLINES_ROOM"));
+    if (getenv("JACKLINES_ROOM")) jackroom_orbits = atoi(getenv("JACKLINES_ROOM"));
     jack_run();
     return 0;
 }

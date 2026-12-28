@@ -2,39 +2,45 @@
 #include "common.h"
 
 #include <math.h>
+#include <string.h>
 
 #include <algorithm>
-#include <map>
+#include <string>
 #include <vector>
 
-#include "jackart.h"
+#include "jackroom.h"
+#include "jackseen.h"
 #include "jacklines.h"
-#include "jacksys.h"
 #include "jacktrace.h"
 
 #define SHADES 3                /* two faces of one colour differ from this many of its 16 shades on */
 #define DETAIL 40.0f            /* pixels: a smaller figure has only its outline */
-#define BRIDGE 3                /* points of the buffer: a shorter gap in a line is none, a shorter line neither */
+#define CHAIN 600               /* pieces in one line */
+#define HALVES 1600             /* the edges of a body's faces, each of its two faces for itself */
+#define BRIDGE (JACK_FINE + 1)  /* points of the buffer: a shorter gap in a line is none, a shorter line neither */
 
 int doomlines_wide;
 uint8_t doomlines_light = 16;
-int jacklines_room = 300;
 
 /* ---- What goes out ---- */
 
 static doomlines_shape_t *out;
-static int n_out, max_out, cost;
+static int n_out, max_out;
 
 /* As wide as the round screen, its corners cut off; on a scope from edge to edge */
 static float sx(float x) { return (x - 160.0f) / 160.0f * 1.3f; }
 static float sy(float y) { return (100.0f - y) / 100.0f * 0.975f; }
 
+#ifdef DOOMLINES_DIRECT
+extern "C" void picture_put(int kind, int mask, int part, float a, float b, float c, float d);
+#endif
 extern "C" void doomlines_put(int kind, int mask, int part, float a, float b, float c, float d)
 {
-    const float len = kind == DOOMLINES_LINE ? hypotf(c - a, d - b) : 5.0f * std::max(c, d);
-
-    cost += (int)std::clamp(len / 0.45f * (part == DOOMLINES_DIM ? 1.0f : 3.0f * (float)doomlines_light / 16.0f) + 0.5f, 1.0f, 16.0f);
+#ifdef DOOMLINES_DIRECT                 /* the Pico's: straight into the clock's display list (firmware/jack/src/picture.c) */
+    if (n_out < max_out) { n_out++; picture_put(kind, mask, part, a, b, c, d); }
+#else
     if (n_out < max_out) out[n_out++] = { (uint8_t)kind, (uint8_t)mask, (uint8_t)part, doomlines_light, { a, b, c, d } };
+#endif
 }
 
 static void line(float x1, float y1, float x2, float y2, int part) { doomlines_put(DOOMLINES_LINE, 0xff, part, sx(x1), sy(y1), sx(x2), sy(y2)); }
@@ -88,17 +94,34 @@ static bool near(int x, int y, int one, int two)
 
 /* ---- Figures and things ---- */
 
+/* jacktrace.h. Here, because the Pico has only this file of the two */
+void jacktrace_thin(const float (*p)[2], uint8_t *keep, int a, int b, float tol)
+{
+    const float dx = p[b][0] - p[a][0], dy = p[b][1] - p[a][1], len = hypotf(dx, dy);
+    float most = tol;
+    int at = -1;
+
+    for (int i = a + 1; i < b; i++) {
+        const float ex = p[i][0] - p[a][0], ey = p[i][1] - p[a][1], d = len < 0.01f ? hypotf(ex, ey) : fabsf(ex * dy - ey * dx) / len;
+        if (d > most) { most = d; at = i; }
+    }
+    if (at < 0) return;
+    keep[at] = 1;
+    jacktrace_thin(p, keep, a, at, tol);
+    jacktrace_thin(p, keep, at, b, tol);
+}
+
 /* Pieces that meet become polylines again, thinned: a figure's outline is many short edges, each at least an orbit */
 static void chains(std::vector<jack_stroke> &s, int part, float tol, float least)
 {
-    static float p[4096][2];
-    static uint8_t keep[4096];
+    static float p[CHAIN + 2][2];
+    static uint8_t keep[CHAIN + 2];
     const auto close = [](float a, float b, float c, float d) { return fabsf(a - c) < 0.8f && fabsf(b - d) < 0.8f; };
 
     while (!s.empty()) {
         std::vector<jack_stroke> way = { s.back() };
         s.pop_back();
-        for (bool more = true; more && way.size() < 4000;) {
+        for (bool more = true; more && way.size() < CHAIN;) {
             more = false;
             for (size_t i = 0; i < s.size(); i++) {
                 jack_stroke q = s[i];
@@ -148,48 +171,60 @@ static void ball(int id, const jack_prim &p)
     if (mask) doomlines_put(DOOMLINES_ELLIPSE, mask, DOOMLINES_THINGS, sx(c.x), sy(c.y), sx(160.0f + rx), sy(100.0f - ry));
 }
 
-/* An edge between two of a body's faces that look this way; one of them missing: its outline */
-struct edge_t { float x1, y1, x2, y2; int one, two; };
+/* An edge as one of its two faces has it: from its corner k to the next. The key: its ends in 16ths, the same for both */
+struct half_t { int16_t key[4]; uint16_t face; uint8_t k; };
+static half_t halves[HALVES];
+static uint16_t order[HALVES];
 
-static void body(int from, int to)
+static int16_t sixteenth(float v) { return (int16_t)lrintf(std::clamp(v * 16.0f, -32000.0f, 32000.0f)); }
+
+static void body(const jack_body &it)
 {
-    std::map<std::array<int, 4>, edge_t> edges;
     std::vector<jack_stroke> outline, inside;
-    float top = 200.0f, bottom = 0.0f;
+    int n = 0;
 
-    for (int i = from; i < to; i++) {
-        const jack_prim &p = jack_prims[(size_t)i];
+    for (int i = it.from; i < it.to; i++) {
+        const jack_prim &p = jack_prims[i];
         const jack_point *q = &jack_points[p.first];
 
-        for (int k = 0; k < p.n; k++) { top = std::min(top, q[k].y); bottom = std::max(bottom, q[k].y); }
         if (p.kind == JACK_BALL) { ball(i + 1, p); continue; }
         if (p.kind == JACK_LINE) {
             pieces(q[0].x, q[0].y, q[1].x, q[1].y, [&](int x, int y) { return near(x, y, i + 1, i + 1); }, [&](float a, float b, float c, float d) { inside.push_back({ a, b, c, d }); });
             continue;
         }
-        if (p.size <= 0.0f) continue;                           /* its back */
-        for (int k = 0; k < p.n; k++) {
+        for (int k = 0; k < p.n && n < HALVES; k++) {
             const jack_point &a = q[k], &b = q[(k + 1) % p.n];
-            std::array<int, 4> key = { (int)lrintf(a.x * 16.0f), (int)lrintf(a.y * 16.0f), (int)lrintf(b.x * 16.0f), (int)lrintf(b.y * 16.0f) };
+            half_t &h = halves[n];
 
-            if (std::make_pair(key[0], key[1]) > std::make_pair(key[2], key[3])) { std::swap(key[0], key[2]); std::swap(key[1], key[3]); }
-            edge_t &e = edges.try_emplace(key, edge_t{ a.x, a.y, b.x, b.y, 0, 0 }).first->second;
-            if (!e.one) e.one = i + 1; else if (e.one != i + 1) e.two = i + 1;
+            h = { { sixteenth(a.x), sixteenth(a.y), sixteenth(b.x), sixteenth(b.y) }, (uint16_t)(i + 1), (uint8_t)k };
+            if (h.key[0] > h.key[2] || (h.key[0] == h.key[2] && h.key[1] > h.key[3])) { std::swap(h.key[0], h.key[2]); std::swap(h.key[1], h.key[3]); }
+            order[n] = (uint16_t)n;
+            n++;
         }
     }
-    for (const auto &[key, e] : edges) {
-        const bool border = !e.two;
+    std::sort(order, order + n, [](uint16_t a, uint16_t b) {
+        for (int i = 0; i < 4; i++) if (halves[a].key[i] != halves[b].key[i]) return halves[a].key[i] < halves[b].key[i];
+        return a < b;
+    });
+    for (int i = 0, end; i < n; i = end) {      /* two faces of the body that look this way; one of them missing: its outline */
+        const half_t &h = halves[order[i]];
+        const int one = h.face;
+        int two = 0;
 
-        if (!border) {
-            const jack_prim &a = jack_prims[(size_t)e.one - 1], &b = jack_prims[(size_t)e.two - 1];
+        for (end = i + 1; end < n && !memcmp(halves[order[end]].key, h.key, sizeof h.key); end++) if (halves[order[end]].face != one) two = halves[order[end]].face;
+        const jack_prim &a = jack_prims[one - 1];
+        const jack_point &p = jack_points[a.first + h.k], &q = jack_points[a.first + (h.k + 1) % a.n];
 
-            if (bottom - top < DETAIL) continue;
+        if (two) {
+            const jack_prim &b = jack_prims[two - 1];
+
+            if (it.bottom - it.top < DETAIL) continue;
             if ((a.color >> 4) == (b.color >> 4) && abs((a.color & 15) - (b.color & 15)) < SHADES) continue;
         }
-        pieces(e.x1, e.y1, e.x2, e.y2, [&](int x, int y) { return near(x, y, e.one, e.two); }, [&](float a, float b, float c, float d) { (border ? outline : inside).push_back({ a, b, c, d }); });
+        pieces(p.x, p.y, q.x, q.y, [&](int x, int y) { return near(x, y, one, two); }, [&](float a, float b, float c, float d) { (two ? inside : outline).push_back({ a, b, c, d }); });
     }
     /* A stroke is an orbit at least, however short: a small figure has to do with few */
-    const float tall = bottom - top, tol = std::clamp(1.6f - tall * 0.012f, 0.6f, 1.6f);
+    const float tall = it.bottom - it.top, tol = std::clamp(1.6f - tall * 0.012f, 0.6f, 1.6f);
     doomlines_light = (uint8_t)std::clamp(8.0f + tall * 0.1f, 8.0f, 16.0f);
     chains(outline, DOOMLINES_THINGS, tol, std::min(4.0f, 0.25f * tall));
     doomlines_light = 10;
@@ -199,24 +234,37 @@ static void body(int from, int to)
 
 /* ---- The room ---- */
 
-/* Traced once for each picture; its lines are chosen without the figures, so they stay when one walks past */
-static const std::vector<jack_chain> &room(void)
+/* Its lines are chosen without the figures: they stay when one walks past, and end at it */
+static void room(void)
 {
-    static std::map<uint64_t, std::vector<jack_chain>> known;
-    uint64_t h = 14695981039346656037ull;
+    const jack_mark *m;
+    const int n = jackroom(&m);
+    const auto free = [](int x, int y) { return !jack_ids[y][x]; };
 
-    for (int i = 0; i < 320 * 200; i++) h = (h ^ physicalScreen[i] ^ (uint64_t)jack_masks[i] << 8) * 1099511628211ull;
-    const auto [it, fresh] = known.try_emplace(h);
-    if (fresh) it->second = jacktrace(physicalScreen, currentGamePalette[0].data(), jack_masks);     /* (the engine's palette: the one shown may be fading) */
-    return it->second;
+    for (const jack_mark *end = m + n; m < end; m++) {
+        if (!m->round) { pieces(m->a, m->b, m->c, m->d, free, [](float a, float b, float x, float y) { line(a, b, x, y, DOOMLINES_DIM); }); continue; }
+        int mask = 0;
+        for (int k = 0; k < 8; k++) {
+            const float a = ((float)k + 0.5f) * 0.78539816f;
+            const int x = (int)(JACK_FINE * (m->a - m->c * cosf(a))), y = (int)(JACK_FINE * (m->b - m->d * sinf(a)));
+            if (x >= 0 && y >= 0 && x < JACK_W && y < JACK_H && free(x, y)) mask |= 1 << k;
+        }
+        if (mask) doomlines_put(DOOMLINES_ELLIPSE, mask, DOOMLINES_DIM, sx(m->a), sy(m->b), sx(160.0f + m->c), sy(100.0f - m->d));
+    }
 }
 
 /* ---- Texts ---- */
 
+#ifdef JACK_LEAN                        /* firmware/jack: theirs are cut out */
+#define engine_PrintFont(...)
+#define engine_SelectedMessage(...)
+#define engine_SimpleMessage(...)
+#else
 /* The engine's three (font.cpp is built with other names for them), so a text is known as such */
 void engine_PrintFont(int x, int y, char *surface, u8 *s);
 void engine_SelectedMessage(int x, int y, int index, int color1, int color2);
 void engine_SimpleMessage(int x, int y, int index, int color);
+#endif
 
 struct text_t { int x, y, w; bool chosen; std::string s; };
 static std::vector<text_t> texts;
@@ -225,7 +273,9 @@ static void note(int x, int y, const u8 *s, bool chosen)
 {
     const int w = ExtGetSizeFont((u8 *)s);
 
+#ifndef JACK_LEAN
     if (std::all_of(uiLayer.begin(), uiLayer.end(), [](u8 c) { return !c; })) texts.clear();   /* a new page */
+#endif
     if (!*s) return;
     texts.erase(std::remove_if(texts.begin(), texts.end(), [&](const text_t &t) { return abs(t.y - y) < 6 && t.x < x + w && x < t.x + t.w; }), texts.end());
     texts.push_back({ x, y, w, chosen, (const char *)s });
@@ -257,13 +307,22 @@ static std::string plain(const std::string &s)
     return o;
 }
 
+#ifdef JACK_LEAN
+void jacklines_wipe(int x1, int y1, int x2, int y2)
+{
+    texts.erase(std::remove_if(texts.begin(), texts.end(), [=](const text_t &t) { return t.x >= x1 - 2 && t.x + t.w <= x2 + 4 && t.y >= y1 - 2 && t.y + 12 <= y2 + 4; }), texts.end());
+}
+#endif
+
 static void draw_texts(void)
 {
+#ifndef JACK_LEAN
     /* What the engine has wiped off its layer is gone */
     texts.erase(std::remove_if(texts.begin(), texts.end(), [](const text_t &t) {
         for (int y = std::max(0, t.y); y < std::min(200, t.y + 14); y++) for (int x = std::max(0, t.x); x < std::min(320, t.x + t.w); x++) if (uiLayer[(size_t)(y * 320 + x)]) return false;
         return true;
     }), texts.end());
+#endif
     /* A book prints word by word: those of a line together again */
     std::vector<text_t> lines = texts;
     std::sort(lines.begin(), lines.end(), [](const text_t &a, const text_t &b) { return a.y != b.y ? a.y < b.y : a.x < b.x; });
@@ -294,39 +353,10 @@ int jacklines_shapes(doomlines_shape_t *o, int max)
 {
     out = o;
     max_out = max;
-    n_out = cost = 0;
+    n_out = 0;
+    jack_see();
     draw_texts();
-    for (int i = 0, k = 0; i < (int)jack_prims.size(); i = k) {
-        while (k < (int)jack_prims.size() && jack_prims[(size_t)k].body == jack_prims[(size_t)i].body) k++;
-        body(i, k);
-    }
-    if (jack_prims.empty() && texts.size() > 2) return n_out;   /* a page to read: its paper says nothing */
-    if (const std::vector<jack_mark> *drawn = jackart(physicalScreen)) {        /* by hand */
-        for (const jack_mark &m : *drawn) {
-            if (!m.round) {
-                pieces(m.a, m.b, m.c, m.d, [](int x, int y) { return !jack_ids[y][x]; }, [](float a, float b, float x, float y) { line(a, b, x, y, DOOMLINES_DIM); });
-                continue;
-            }
-            int mask = 0;
-            for (int k = 0; k < 8; k++) {
-                const float a = ((float)k + 0.5f) * 0.78539816f;
-                const int x = (int)(JACK_FINE * (m.a - m.c * cosf(a))), y = (int)(JACK_FINE * (m.b - m.d * sinf(a)));
-                if (x >= 0 && y >= 0 && x < JACK_W && y < JACK_H && !jack_ids[y][x]) mask |= 1 << k;
-            }
-            if (mask) doomlines_put(DOOMLINES_ELLIPSE, mask, DOOMLINES_DIM, sx(m.a), sy(m.b), sx(160.0f + m.c), sy(100.0f - m.d));
-        }
-        return n_out;
-    }
-    /* What the lines cost is counted with the figures away: a line hidden for a moment brings no other */
-    float left = (float)jacklines_room;
-    for (const jack_chain &c : room()) {
-        float want = 0.0f;
-
-        for (const jack_stroke &s : c.s) want += std::max(1.0f, hypotf(sx(s.x2) - sx(s.x1), sy(s.y2) - sy(s.y1)) / 0.45f);
-        if (want > left) continue;
-        left -= want;
-        for (const jack_stroke &s : c.s)
-            pieces(s.x1, s.y1, s.x2, s.y2, [](int x, int y) { return !jack_ids[y][x]; }, [](float a, float b, float x, float y) { line(a, b, x, y, DOOMLINES_DIM); });
-    }
+    for (int i = 0; i < jack_n_bodies; i++) body(jack_bodies[i]);
+    if (jack_n_prims || texts.size() <= 2) room();              /* else a page to read: its paper says nothing */
     return n_out;
 }

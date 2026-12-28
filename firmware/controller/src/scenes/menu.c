@@ -14,11 +14,11 @@ const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "
                                               "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO", "COMICS",
                                               "KIWI DES SCHICKSALS", "VIDEO", "GIANA SISTERS", "TRAILER", "BUBBLE BOBBLE", "VECTREX", "GAME BOY", "FROGGER", "BOULDER DASH", "THRUST", "SNES TUNES", "MOD TUNES", "crazy clock"};
 
-enum kind { SCENE, C64GAME, VXCART, GBCART, SNES, WOLF, DOOM, DRIFT, SCREEN, EDGE, SIDCHIP, SOUND, SPEAKER, WIFI, CAL, SUB, BRIGHT };
+enum kind { SCENE, C64GAME, VXCART, GBCART, SNES, OWN, DOOM, DRIFT, SCREEN, EDGE, SIDCHIP, SOUND, SPEAKER, WIFI, CAL, SUB, BRIGHT };
 struct item {
 	const char *label;
 	enum kind kind;
-	enum scene scene;
+	unsigned scene;         /* enum scene; OWN: BOOT_... */
 };
 /* The first page: the scenes and SETTINGS, which opens the second */
 static const struct item main_items[] = {
@@ -32,7 +32,8 @@ static const struct item main_items[] = {
 	{"VECTREX", VXCART, SCENE_VECTREX},   /* the value: the cartridge */
 	{"GAME BOY", GBCART, SCENE_GAMEBOY},
 	{"SNES", SNES, 0},                    /* the value: the game, a program of its own */
-	{"WOLFENSTEIN", WOLF, 0},             /* the same */
+	{"WOLFENSTEIN", OWN, BOOT_WOLF},      /* one game, the same */
+	{"JACK IN THE DARK", OWN, BOOT_JACK},
 	{"DOOM", DOOM, 0},                    /* another, from the server */
 	{"KIWI DES SCHICKSALS", SCENE, SCENE_KIWI},
 	{"SID TUNES", SCENE, SCENE_TUNES},
@@ -220,9 +221,9 @@ enum menu_action menu_key(enum menu_key k)
 			game_picked = snes_games[i].game;
 			return MENU_GAME;
 		}
-		if (it->kind == WOLF) {
-			if (!app_game_there(BOOT_WOLF)) return MENU_NONE;
-			game_picked = BOOT_WOLF;
+		if (it->kind == OWN) {
+			if (!app_game_there(it->scene)) return MENU_NONE;
+			game_picked = it->scene;
 			return MENU_GAME;
 		}
 		if (it->kind == SUB) {
@@ -265,8 +266,8 @@ int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
 		case VXCART: snprintf(v, 24, "%s", roms_label(ROM_VECTREX)); break;
 		case GBCART: snprintf(v, 24, "%s", roms_label(ROM_GAMEBOY)); break;
 		case DOOM: snprintf(v, 24, "%s", doom_there() ? "" : roms_known() ? "NOT LOADED" : "NO SERVER"); edit = false; break;
-		case WOLF:
-			snprintf(v, 24, "%s", app_game_waits(BOOT_WOLF) ? "LOADING" : app_game_there(BOOT_WOLF) ? "" : roms_reached() ? "NOT LOADED" : app_game_may(BOOT_WOLF) ? "LOADING" : "NO SERVER");
+		case OWN:
+			snprintf(v, 24, "%s", app_game_waits(page->items[i].scene) ? "LOADING" : app_game_there(page->items[i].scene) ? "" : roms_reached() ? "NOT LOADED" : app_game_may(page->items[i].scene) ? "LOADING" : "NO SERVER");
 			edit = false;
 			break;
 		case SNES: {

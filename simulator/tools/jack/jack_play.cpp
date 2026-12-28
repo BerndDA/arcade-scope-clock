@@ -9,6 +9,7 @@
 #include <stdlib.h>
 
 #include "jacklines.h"
+#include "jackroom.h"
 #include "jacksys.h"
 extern "C" {
 #include "clock.h"
@@ -85,7 +86,7 @@ int main(int, char **)
     audio = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, NULL);
     if (clock_start(getenv("JACK_CLOCK")) < 0) fprintf(stderr, "clock: no network, or a bad address in JACK_CLOCK\n");
     atexit(quit);
-    if (getenv("JACKLINES_ROOM")) jacklines_room = atoi(getenv("JACKLINES_ROOM"));
+    if (getenv("JACKLINES_ROOM")) jackroom_orbits = atoi(getenv("JACKLINES_ROOM"));
     jack_run();
     return 0;
 }

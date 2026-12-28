@@ -1,5 +1,5 @@
 /*
- * The eight rooms of Jack in the Dark drawn by hand, as lines and ellipses over the game's pictures, for jacklines.cpp
+ * The eight rooms of Jack in the Dark drawn by hand, as lines and ellipses over the game's pictures, for jackroom.cpp
  * instead of what jacktrace.cpp finds in them. GPL-2.0-or-later.
  */
 #pragma once
@@ -8,7 +8,8 @@
 
 #include <vector>
 
-struct jack_mark { bool round; float a, b, c, d; };     /* a line from a, b to c, d; or an ellipse round a, b, its radii c, d */
+#include "jackroom.h"
+
 
 /* The drawing for a picture (320 x 200 indices), NULL: none. Small changes in the picture (its animations) do not matter */
 const std::vector<jack_mark> *jackart(const uint8_t *picture);

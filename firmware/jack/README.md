@@ -1,0 +1,62 @@
+# Jack in the Dark on the clock
+
+Infogrames' small game of 1993 in the engine of Alone in the Dark, on the clock's own Pico 2 W, the way of [Wolfenstein](../wolfenstein/README.md): the engine without its pixels and [its view as strokes](../../simulator/tools/jack/README.md) on core 0, the beam on core 1, the ODROID-GO gamepad over Bluetooth, the sounds by the SIDKick's DAC. A program of its own.
+
+**State (2026-12-29): a start, not yet run on a Pico** ([#24](https://github.com/BerndDA/arcade-scope-clock/issues/24)). It builds, and on the PC the lean engine draws a walk through the house stroke for stroke as the original does.
+
+```
+make check     # on the Mac: a walk and the menus beside the original engine's
+make still FRAMES=1600,3000   # frames of the lean engine as PNGs, build-host/still
+make build     # build/scope_jack.uf2 (LANGUAGE=DEUTSCH ...: after make clean)
+make flash     # the game into Mario Kart's place, and start it; the clock stays. And a copy for the clock's server
+make image     # only that copy: JACK IN THE DARK in the clock's menu loads it
+make viewer    # the picture live on the Mac, over USB, in Chrome
+```
+
+Needs `make get` in [simulator/tools/jack](../../simulator/tools/jack/README.md), the Pico SDK ([../controller/env.sh](../controller/env.sh)), and a boot loader and a clock that know this game ([../boot](../boot/README.md): `make flash` there, once, then in [../controller](../controller)). The game's data and the built firmware, which has it inside, are never in the repo.
+
+| Button | |
+| --- | --- |
+| D-pad | walk, turn; choose |
+| A | look, take, fight; yes |
+| B | held: run; in the inventory and the menu: back |
+| START | the inventory; yes |
+| VOLUME | the sound off and on |
+| MENU | the menu; QUIT there leads back to the clock |
+
+| File | What |
+| --- | --- |
+| [engine.txt](engine.txt), [tools/lean.py](tools/lean.py) | Which of the engine's files we take, which functions are cut out of them and which lines changed; the engine itself stays unchanged in `build/jack` |
+| [engine/](engine) | What takes their place: files and caches ([lean_files.cpp](engine/lean_files.cpp)), screens, windows, sound ([lean_screen.cpp](engine/lean_screen.cpp)); what it wants from its platform ([lean_game.h](engine/lean_game.h)) |
+| [tools/pack.cpp](tools/pack.cpp), [engine/data.h](engine/data.h) | The game's data for the flash, made by the original engine: 912 KB |
+| [src/main.c](src/main.c), [src/picture.c](src/picture.c) | The firmware: sound, pad, console, the way back; the strokes into the clock's display list |
+| [test/](test) | The check on the Mac |
+
+The strokes themselves are the Mac tool's files: [jackseen.cpp](../../simulator/tools/jack/jackseen.cpp), [jacklines.cpp](../../simulator/tools/jack/jacklines.cpp).
+
+## How it fits
+
+- **RAM: 413 of 512 KB** before the heap, which took 33 KB on the PC (32 bits). **Flash: 1.9 of 2.0 MB** in Kart's place.
+- **Read in place:** bodies and animations lie in the flash as the engine's own structs, their `std::vector`s arrays there ([view.h](engine/view.h)). Only a body's joints, which the engine writes, are in the RAM: 10 KB for all 45.
+- **A screen is a number:** which picture was put there. The pictures' strokes, by hand or traced, are made beforehand (94 KB instead of 1.1 MB), and what in a room hides a figure is kept as runs. Windows are frames of four lines.
+- **What hides what** needs the number of the polygon at each point, 320 x 200 (128 KB; the Mac tool has 640 x 400), but how near it is only for 20 rows at a time.
+- **One polygon at a time** goes from the engine to the strokes, without its table of 500.
+- **Which game is in Kart's place** the clock and the boot loader tell by the data's first word, `JCK1`, 1 MB behind the start.
+- **Slower than 5 frames a second** the game itself goes slower: a step would be too long.
+- **Not there:** saving and loading ([#25](https://github.com/BerndDA/arcade-scope-clock/issues/25)), music ([#26](https://github.com/BerndDA/arcade-scope-clock/issues/26)), the menu's other settings, the pictures' own small animations.
+
+## Checked on the PC (2026-12-29)
+
+| | |
+| --- | --- |
+| Walk, 5194 frames, 1.6 million strokes | all the same as the original engine's with the same buffer |
+| Menus, 2923 frames | the same but for the 341 with windows |
+| Keys at random, 12 times, 157,000 frames | no fault found by the address and undefined behaviour sanitizers |
+| Fullest frame | 953 faces and lines, 2851 points, 13 bodies; room for 1400, 4200, 60 |
+| Stack | 7.6 of 16 KB (32 bit build) |
+
+## Over USB
+
+`s` numbers (where one is, time of a frame and of its strokes, orbits, heap, stack), `p` the list on the screen as text, `c` back to the clock, `R`, `W` the picture for the round tube or a scope until the next start; `k` and a letter presses a key: `U` `D` `L` `R` the D-pad, `A`, `B`, `N` START, `E` MENU.
+
+GPL-2.0-or-later, as [FITD](https://github.com/yaz0r/FITD), whose engine it is.

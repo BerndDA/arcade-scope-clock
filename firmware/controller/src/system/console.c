@@ -70,7 +70,7 @@ void console_help(void)
 	       "     @bright [1-10|code 0-4095]  the tube's brightness, on a tube board that has it over I2C\n"
 	       "     @spot  the spot killer's test: 3 s without SYNC, the picture must go dark\n"
 	       "     @scene [NAME|N]  the scenes, or straight into one (a game at once)\n"
-	       "     @kart, @fzero, @mworld, @wolf  Super Mario Kart, F-Zero, Super Mario World, Wolfenstein, programs of their own (back: START held there)\n"
+	       "     @kart, @fzero, @mworld, @wolf, @jack  Super Mario Kart, F-Zero, Super Mario World, Wolfenstein, Jack in the Dark, programs of their own (back: START held there)\n"
 	       "     @doom  Doom from the server (a minute; back: QUIT GAME there)\n"
 	       "     @server [HOST[:PORT]|off]  where the games, tunes and comics come from (make serve on the Mac)\n"
 	       "     @pad files  the gamepad's SD card first, if it has them: its Wi-Fi on, and its address (make pad)\n"
@@ -327,8 +327,8 @@ static void command(const char *s)
 	if (!strncmp(s, "scene", 5) && (!s[5] || s[5] == ' ')) { scene_command(s[5] ? s + 6 : ""); return; }
 	if (!strncmp(s, "vectrex", 7) && (!s[7] || s[7] == ' ')) { cart_command("vectrex", ROM_VECTREX, SCENE_VECTREX, s[7] ? s + 8 : ""); return; }
 	if (!strncmp(s, "fetch ", 6)) { fetch_command(s + 6); return; }
-	if (!strcmp(s, "kart") || !strcmp(s, "fzero") || !strcmp(s, "mworld") || !strcmp(s, "wolf")) {
-		const unsigned game = s[0] == 'k' ? BOOT_KART : s[0] == 'f' ? BOOT_FZERO : s[0] == 'w' ? BOOT_WOLF : BOOT_MWORLD;
+	if (!strcmp(s, "kart") || !strcmp(s, "fzero") || !strcmp(s, "mworld") || !strcmp(s, "wolf") || !strcmp(s, "jack")) {
+		const unsigned game = s[0] == 'k' ? BOOT_KART : s[0] == 'f' ? BOOT_FZERO : s[0] == 'w' ? BOOT_WOLF : s[0] == 'j' ? BOOT_JACK : BOOT_MWORLD;
 		if (app_game_may(game)) app_game(game);
 		else printf("neither in the flash nor on the server (make flash in firmware/%s, make serve)\n", s[0] == 'm' ? "marioworld" : s[0] == 'w' ? "wolfenstein" : s);
 		return;

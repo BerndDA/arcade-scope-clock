@@ -1,21 +1,21 @@
 # The boot loader
 
-The clock and a game, [Super Mario Kart](../kart/README.md), [F-Zero](../fzero/README.md), [Super Mario World](../marioworld/README.md) or [Wolfenstein 3D](../wolfenstein/README.md), lie in the flash side by side, and the menu switches between them (its lines SNES and WOLFENSTEIN; back by START or SELECT held for a second and a half, MENU, too, but in Mario World; in Wolfenstein by QUIT in its menu). There is room for one of the four games: the others come into the same place from [the clock's server](../controller/README.md#files-from-a-server) when they are chosen. The clock [loads them itself](../controller/README.md#another-snes-game-into-the-flash), with a picture and in half the time; the loader does it if that fails. [Doom](../doom/README.md) needs the room of both, so it comes from the server, too, when DOOM is chosen in the menu, and the clock and Kart again after QUIT GAME. The Wi-Fi chip's firmware is in the flash once, for all.
+The clock and a game, [Super Mario Kart](../kart/README.md), [F-Zero](../fzero/README.md), [Super Mario World](../marioworld/README.md), [Wolfenstein 3D](../wolfenstein/README.md) or [Jack in the Dark](../jack/README.md), lie in the flash side by side, and the menu switches between them (its lines SNES and WOLFENSTEIN; back by START or SELECT held for a second and a half, MENU, too, but in Mario World; in Wolfenstein by QUIT in its menu). There is room for one of the four games: the others come into the same place from [the clock's server](../controller/README.md#files-from-a-server) when they are chosen. The clock [loads them itself](../controller/README.md#another-snes-game-into-the-flash), with a picture and in half the time; the loader does it if that fails. [Doom](../doom/README.md) needs the room of both, so it comes from the server, too, when DOOM is chosen in the menu, and the clock and Kart again after QUIT GAME. The Wi-Fi chip's firmware is in the flash once, for all.
 
 ```
 make flash     # once for a Pico: the loader, the Wi-Fi firmware, the clock. The settings stay
 make build     # only build; TALK=1: it tells over USB what it loads
 ```
 
-After that, `make flash` in [../controller](../controller), [../kart](../kart), [../fzero](../fzero), [../marioworld](../marioworld), [../wolfenstein](../wolfenstein) or [../doom](../doom) writes only that program, a game into Kart's place. For the clock and the games it also keeps a copy in `server/firmware/` (not in git: the games have their ROMs in them), which `make serve` offers, a running one at once: what comes back after Doom is what was flashed last.
+After that, `make flash` in [../controller](../controller), [../kart](../kart), [../fzero](../fzero), [../marioworld](../marioworld), [../wolfenstein](../wolfenstein), [../jack](../jack) or [../doom](../doom) writes only that program, a game into Kart's place. For the clock and the games it also keeps a copy in `server/firmware/` (not in git: the games have their ROMs in them), which `make serve` offers, a running one at once: what comes back after Doom is what was flashed last.
 
 | From | Size | What |
 | --- | --- | --- |
-| 0x000000 | 92 KB | The loader (87 KB) with the partition table ([partitions.json](partitions.json)) |
+| 0x000000 | 92 KB | The loader (88 KB) with the partition table ([partitions.json](partitions.json)) |
 | 0x017000 | 4 KB | Its record: what lies in the flash |
 | 0x018000 | 228 KB | The Wi-Fi firmware (227 KB) |
 | 0x051000 | 1724 KB | The clock (0.9 MB) |
-| 0x200000 | 2016 KB | Kart, F-Zero, Mario World (1.8 to 1.9 MB with the game and its tracks or backgrounds) or Wolfenstein (1.7 MB with its data) |
+| 0x200000 | 2016 KB | Kart, F-Zero, Mario World (1.8 to 1.9 MB with the game and its tracks or backgrounds), Wolfenstein (1.7 MB with its data) or Jack in the Dark (2.0 MB with its data) |
 | 0x051000 | 3740 KB | Or Doom, over both (3.7 MB with its WAD) |
 | 0x3F8000 | 16 KB | Free (Kart's best times until 2026-12-24; now on the server) |
 | 0x3FC000 | 4 KB | The clock's settings, outside the partitions; then two unused sectors and a free one |

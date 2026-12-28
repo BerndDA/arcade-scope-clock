@@ -281,9 +281,9 @@ static void close_menu(void)
 
 static void cal_enter(void);
 
-/* Super Mario Kart, F-Zero, Super Mario World and Wolfenstein, programs of their own; one of them is beside this one, the others come from the server
+/* Super Mario Kart, F-Zero, Super Mario World, Wolfenstein and Jack in the Dark, programs of their own; one of them is beside this one, the others come from the server
    (firmware/boot); they come back the same way */
-static const char *game_name(unsigned game) { return game == BOOT_KART ? "KART" : game == BOOT_FZERO ? "FZERO" : game == BOOT_WOLF ? "WOLF" : "MWORLD"; }
+static const char *game_name(unsigned game) { return game == BOOT_KART ? "KART" : game == BOOT_FZERO ? "FZERO" : game == BOOT_WOLF ? "WOLF" : game == BOOT_JACK ? "JACK" : "MWORLD"; }
 bool app_game_here(unsigned game) { return boot_game() == game; }
 bool app_game_there(unsigned game) { return app_game_here(game) || (roms_reached() && roms_firmware(game_name(game))); }
 bool app_game_may(unsigned game) { return app_game_there(game) || (!roms_known() && files_any() && settings.ssid[0]); }
@@ -304,7 +304,7 @@ static void leave_for(unsigned program)
 #define LIST_WAIT_MS 45000
 static unsigned game_waits = BOOT_NONE;
 static uint32_t game_from;
-static bool game_ready(unsigned game) { return game == BOOT_WOLF || times_ready(game == BOOT_KART ? CARRY_KART : game == BOOT_FZERO ? CARRY_FZERO : CARRY_MWORLD); }
+static bool game_ready(unsigned game) { return game == BOOT_WOLF || game == BOOT_JACK || times_ready(game == BOOT_KART ? CARRY_KART : game == BOOT_FZERO ? CARRY_FZERO : CARRY_MWORLD); }
 static void load_game(unsigned game);
 static void game_poll(void)
 {
@@ -610,7 +610,7 @@ static void load_game(unsigned game)
 	sound_pause();
 	uint8_t *ram = mode_ram_rest(0, &room);
 	if (room < INSTALL_RAM) return;
-	load_name = game == BOOT_KART ? "MARIO KART" : game == BOOT_FZERO ? "F-ZERO" : game == BOOT_WOLF ? "WOLFENSTEIN" : "MARIO WORLD";
+	load_name = game == BOOT_KART ? "MARIO KART" : game == BOOT_FZERO ? "F-ZERO" : game == BOOT_WOLF ? "WOLFENSTEIN" : game == BOOT_JACK ? "JACK IN THE DARK" : "MARIO WORLD";
 	snprintf(url, sizeof url, FILES_URL "games/%08lx", (unsigned long)crc);
 	struct beam_stats was, is;
 	loading_begin();

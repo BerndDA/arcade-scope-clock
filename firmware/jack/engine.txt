@@ -1,0 +1,119 @@
+# The engine's files we take, by tools/lean.py. Names after a file: functions cut out of it, ours (engine/) take their
+# place, or nothing does (~: an empty body stays). Below a file, "- old" and "+ new": a piece of a line changed; each
+# must be there once. All its headers come along but config.h (engine/config.h)
+actorList.cpp
+AITD2.cpp startAITD2
+anim.cpp StockInterAnim
+- std::vector<sFrame> BufferAnim;
++ std::array<sFrame, NB_BUFFER_ANIM> BufferAnim;
+anim2d.cpp
+animAction.cpp
+- if (backgroundMode == backgroundModeEnum_3D)
++ if (0)
+cosTable.cpp
+evalVar.cpp
+floor.cpp
+font.cpp PrintFont SelectedMessage SimpleMessage
+gameTime.cpp
+hybrid.cpp ~readSprites AffHyb
+inventory.cpp cleanClip
+- memset(frontBuffer, 0, 320 * 200);
++ jack_blank(frontBuffer);
+JACK.cpp JACK_ReadBook
+life.cpp
+main.cpp Open AffRect loadPalette loadMask createAITD1Mask cleanupAndExit detectGame
+- #include <filesystem>
++
+- aux = (char*)malloc(65068);
++ aux = jack_screen();
+- BufferAnim.resize(NB_BUFFER_ANIM);
++
+- aux2 = (char*)malloc(65068);
++ aux2 = jack_screen();
+mainLoop.cpp
+object.cpp
+renderer.cpp
+# One primitive at a time goes out, so there is no table of them
+- #define NUM_MAX_VERTEX_IN_PRIM 64
++ #define NUM_MAX_VERTEX_IN_PRIM 20
+- #define NUM_MAX_PRIM_ENTRY 500
++ #define NUM_MAX_PRIM_ENTRY 1
+- char primBuffer[30000];
++ char primBuffer[4];
+- char renderBuffer[3261];
++ char renderBuffer[4];
+- primTypeEnum primType = pPrimitive->m_type;
++ primTypeEnum primType = pPrimitive->m_type; if (positionInPrimEntry) { renderFunctions[primTable[0].type](&primTable[0]); positionInPrimEntry = 0; }
+- for(i=0;i<numOfPrimitiveToRender;i++)
++ for(i=0;i<(int)positionInPrimEntry;i++)
+room.cpp
+# Of its menu what there is: go on, quit
+systemMenu.cpp
+- AffBigCadre(80,55,120,70);
++
+- AffOption(1,45,selectedStringNumber);
++
+- AffOption(2,46,selectedStringNumber);
++
+- AffOption(3,41+musicEnabled,selectedStringNumber);
++
+- AffOption(4,43/*+soundToggle*/,selectedStringNumber);
++
+- AffOption(5,49/*+detailToggle*/,selectedStringNumber);
++
+- currentSelectedEntry--;
++ currentSelectedEntry = currentSelectedEntry ? 0 : 6;
+- currentSelectedEntry++;
++ currentSelectedEntry = currentSelectedEntry ? 0 : 6;
+- case 1: // save
++ case 6: lean_quit(); break; case 1:
+- localKey == 0x1B
++ localKey == 0x1B || localKey == 1
+tatou.cpp FastCopyScreen
+track.cpp
+- if(timer - lastTimeForward < 10 && currentProcessedActorPtr->speed != 4)
++ if(lean_running || (timer - lastTimeForward < 10 && currentProcessedActorPtr->speed != 4))
+vars.cpp
+- enum gameTypeEnum g_gameId;
++
+- float renderPointList[6400];
++ float renderPointList[768];
+zv.cpp
+vars.h
+- extern enum gameTypeEnum g_gameId;
++ #define g_gameId JACK
+- std::optional<point3dStruct> m_rotateDelta;
++ lean_maybe<point3dStruct> m_rotateDelta;
+- enum primTypeEnum
++ enum primTypeEnum : u8
+- std::vector<u16> m_points;
++ lean_near<u16> m_points;
+- std::vector<u8> m_scratchBuffer;
++ std::array<u8, 12> m_scratchBuffer;
+- std::vector<point3dStruct> m_vertices;
++ lean_view<point3dStruct> m_vertices;
+- std::vector<uint16> m_groupOrder;
++ lean_view<uint16> m_groupOrder;
+- std::vector<sGroup> m_groups;
++ lean_view<sGroup> m_groups;
+- std::vector<sPrimitive> m_primitives;
++ lean_view<sPrimitive> m_primitives;
+- extern float renderPointList[6400];
++ extern float renderPointList[768];
+- extern unsigned char frontBuffer[320*200];
++ extern unsigned char frontBuffer[4];
+- extern std::array<unsigned char, 320 * 200> uiLayer;
++ extern lean_layer uiLayer;
+anim.h
+- extern std::vector<sFrame> BufferAnim;
++ extern std::array<sFrame, NB_BUFFER_ANIM> BufferAnim;
+- std::vector<sGroupState> m_groups;
++ lean_near<sGroupState> m_groups;
+- std::vector<sFrame> m_frames;
++ lean_view<sFrame> m_frames;
+renderer.h
+- #define NUM_MAX_POINT_IN_POINT_BUFFER 800
++ #define NUM_MAX_POINT_IN_POINT_BUFFER 256
+common.h
+- #define NUM_MAX_TEXT_ENTRY  1000
++ #define NUM_MAX_TEXT_ENTRY  120

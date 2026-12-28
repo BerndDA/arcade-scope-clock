@@ -2,6 +2,8 @@
 
 Jack in the Dark (Infogrames, 1993), the small Christmas game in the engine of Alone in the Dark, as a vector game for the clock, the way of [Doom](../doom/README.md) and [Wolfenstein](../wolfenstein/README.md): on the Mac first, its view on the clock's VIDEO scene.
 
+**On the clock's Pico itself:** [firmware/jack](../../../firmware/jack/README.md), with the strokes from here.
+
 **State: a start.** The game runs without a window, from the credits into the shop and through its cameras, with stills and counts ([below](#result-2026-12-29)). `make play` has not been built yet, and nothing was tried on the clock.
 
 ```
@@ -17,8 +19,10 @@ make play     # the game in a window, its view on the clock (CLOCK=<its address>
 
 | File | What |
 | --- | --- |
-| [jacksys.h](jacksys.h), [jacksys.cpp](jacksys.cpp) | The machine the engine wants, without a graphics card: keeps the frame's polygons and which of them is seen at each point; also makes the game's own picture |
-| [jacklines.h](jacklines.h), [jacklines.cpp](jacklines.cpp) | The frame as strokes |
+| [jacksys.h](jacksys.h), [jacksys.cpp](jacksys.cpp) | The machine the engine wants, without a graphics card: hands on the frame's polygons; also makes the game's own picture |
+| [jackseen.h](jackseen.h), [jackseen.cpp](jackseen.cpp) | The frame's polygons and which of them is seen at each point; without the engine, also the Pico's |
+| [jacklines.h](jacklines.h), [jacklines.cpp](jacklines.cpp) | The frame as strokes, also the Pico's |
+| [jackroom.h](jackroom.h), [jackroom.cpp](jackroom.cpp) | A picture's strokes, by hand or traced |
 | [jacktrace.h](jacktrace.h), [jacktrace.cpp](jacktrace.cpp) | A room's picture traced to polylines, for one that is not drawn; no engine in it |
 | [jackart.h](jackart.h), [jackart.cpp](jackart.cpp) | The eight rooms drawn by hand |
 | [jack_play.cpp](jack_play.cpp) | The game in its window, with Doom's sender ([clock.c](../doom/clock.c)) |
@@ -35,7 +39,7 @@ make play     # the game in a window, its view on the clock (CLOCK=<its address>
 - **Texts** in the clock's font, as wide as the game's, without accents, a page to read without its paper; the chosen line of a menu is brighter and underlined.
 - **The picture** is 4:3 and as wide as the round screen, which cuts off its corners; on a scope (10 x 8 cm, `--wide`) it goes from edge to edge.
 
-**Not there yet:** pictures of a book, music, the Pico.
+**Not there yet:** pictures of a book, music.
 
 ## Result (2026-12-29)
 

@@ -14,22 +14,6 @@ enum { W = 320, H = 200 };
 #define BESIDE 9                /* pixels: what counts as beside a line */
 #define SMOOTH 3                /* points to each side */
 
-void jacktrace_thin(const float (*p)[2], uint8_t *keep, int a, int b, float tol)
-{
-    const float dx = p[b][0] - p[a][0], dy = p[b][1] - p[a][1], len = hypotf(dx, dy);
-    float most = tol;
-    int at = -1;
-
-    for (int i = a + 1; i < b; i++) {
-        const float ex = p[i][0] - p[a][0], ey = p[i][1] - p[a][1], d = len < 0.01f ? hypotf(ex, ey) : fabsf(ex * dy - ey * dx) / len;
-        if (d > most) { most = d; at = i; }
-    }
-    if (at < 0) return;
-    keep[at] = 1;
-    jacktrace_thin(p, keep, a, at, tol);
-    jacktrace_thin(p, keep, at, b, tol);
-}
-
 static void smooth(const float *in, float *out)
 {
     static const float k[7] = { 0.03f, 0.11f, 0.22f, 0.28f, 0.22f, 0.11f, 0.03f };

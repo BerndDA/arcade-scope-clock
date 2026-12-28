@@ -145,6 +145,13 @@ int main(void)
 	here = BOOT_WOLF;
 	starts(BOOT_WOLF, "Wolfenstein in the flash");
 	here = BOOT_NONE;
+	/* Jack in the Dark, the next */
+	menu_key(MENU_DOWN);
+	label = "JACK IN THE DARK";
+	reached = true;
+	line("NOT LOADED", false, "Jack isn't on the server");
+	on_server[BOOT_JACK] = true;
+	starts(BOOT_JACK, "Jack on the server");
 	/* a scene's own page: first, then the clock's, then closed; its values are its own */
 	static const char *const labels[] = {"ONE", "TWO"};
 	static const struct menu_app own = {.title = "OWN", .n = 2, .labels = labels, .value = own_value, .change = own_change};

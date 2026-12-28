@@ -208,7 +208,7 @@ static bool wait_for(uint32_t n)
 
 /* ---- The list */
 struct file { const char *name; uint32_t at, end, size; char path[24]; uint8_t sum[32]; bool there; };
-#define FILES 6
+#define FILES 7
 static struct file files[FILES] = {
 	{.name = "CLOCK", .at = BOOT_CLOCK_AT, .end = BOOT_KART_AT},
 	{.name = "KART", .at = BOOT_KART_AT, .end = BOOT_KART_END},
@@ -216,6 +216,7 @@ static struct file files[FILES] = {
 	{.name = "FZERO", .at = BOOT_KART_AT, .end = BOOT_KART_END},
 	{.name = "MWORLD", .at = BOOT_KART_AT, .end = BOOT_KART_END},
 	{.name = "WOLF", .at = BOOT_KART_AT, .end = BOOT_KART_END},
+	{.name = "JACK", .at = BOOT_KART_AT, .end = BOOT_KART_END},
 };
 
 /* A line: bytes, crc32, "firmware/NAME", the SHA-256 */
@@ -256,7 +257,7 @@ static enum boot_failed list(void)
 	for (int i = 0; i < FILES; i++) if (files[i].there && (files[i].size < 4096 || files[i].size > files[i].end - files[i].at)) return BOOT_TOO_LARGE;
 	return BOOT_OK;
 }
-static struct file *game(unsigned set) { return set == BOOT_KART ? &files[1] : set == BOOT_FZERO ? &files[3] : set == BOOT_MWORLD ? &files[4] : set == BOOT_WOLF ? &files[5] : NULL; }
+static struct file *game(unsigned set) { return set == BOOT_KART ? &files[1] : set == BOOT_FZERO ? &files[3] : set == BOOT_MWORLD ? &files[4] : set == BOOT_WOLF ? &files[5] : set == BOOT_JACK ? &files[6] : NULL; }
 static enum boot_failed look(unsigned set)
 {
 	enum boot_failed e = list();
