@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "beam.h"
+#include "pico/time.h"
 #include "scope.h"
 #include "settings.h"
 
@@ -68,12 +69,32 @@ static void fit(void)
     for (int i = 0; i < dl->n; i++) dl->items[i].every = dl->items[i].every > 0;     /* for the output: 1, on each pass */
 }
 
+static uint32_t told;           /* until then the detail's number is shown, ms; 0: not */
+void picture_detail(void)
+{
+    shapes_detail(true);
+    told = (to_ms_since_boot(get_absolute_time()) + 1500) | 1u;
+}
+static void tell(void)
+{
+    char s[] = "DETAIL 1";
+    const int n = dl->n;
+
+    if (told && (int32_t)(told - to_ms_since_boot(get_absolute_time())) <= 0) told = 0;
+    if (!told) return;
+    s[7] = (char)('1' + shapes_detail(false));
+    dl->bright = 1.0f;
+    scope_text(dl, s, 0.0f, 0.85f, 0.09f);
+    for (int i = n; i < dl->n; i++) dl->items[i].every = 0;     /* as the dim ones: fit() leaves them */
+}
+
 int picture_frame(bool level)
 {
     begin();
     const int shown = shapes(level, SHAPES);
 
     if (shown < 0) return shown;                /* the list isn't published: the last one stays */
+    if (level) tell();
     fit();
     if (settings_edge()) scope_edge_mark(dl, settings.round);
     beam_frame_publish(dl);

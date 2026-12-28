@@ -94,5 +94,6 @@ int main(int argc, char **argv)
     if (clock_start(getenv("WOLF_CLOCK")) < 0) fprintf(stderr, "clock: no network, or a bad address in WOLF_CLOCK\n");
     atexit(clock_stop);
     if (getenv("WOLFLINES_STONES")) wolflines_stones = atoi(getenv("WOLFLINES_STONES"));
+    if (getenv("WOLFLINES_DETAIL")) wolflines_detail = atoi(getenv("WOLFLINES_DETAIL")) % WOLFLINES_DETAILS;
     return wolf_main(argc, argv);
 }

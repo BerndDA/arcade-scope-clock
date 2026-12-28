@@ -20,5 +20,8 @@ extern int wolflines_most[3];
 int wolflines_art(int tile, bool across, const int8_t (**l)[4]);
 /* A weapon's frame (0 to 4), in its sprite's pixels, y down; how many lines */
 int wolflines_weapon(int weapon, int frame, int8_t (*out)[4], int max);
-/* The orbits for the plain walls' joints, at most; 0: none */
+/* The orbits for the plain walls' joints, at most; 0: none; -1 (the start): as the detail has it */
 extern int wolflines_stones;
+/* How far away one still sees what is on the walls: 0 near, 1 (the start) farther, still at 50 Hz, 2 farthest, down to 35 Hz */
+#define WOLFLINES_DETAILS 3
+extern int wolflines_detail;

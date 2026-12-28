@@ -5,7 +5,7 @@
 //   node still.js --demo=0 --stats         the counts over the whole demo, no pictures
 //   node still.js --screens                title, menus and a level's end: screen-*.png, all of them in screens.png
 //   node still.js --sheet                  walls and sprites: the game's picture, its lines beside it
-// --wide: for a scope's screen. --stones=0: plain walls without their joints (else at most 200 orbits for them). Engine and data: build/wolf (make get); pictures to build/wolf/still.
+// --wide: for a scope's screen. --stones=0: plain walls without their joints (else as the detail has it). --detail=0..2: how far away one sees what is on the walls (wolflines.h; else 1). Engine and data: build/wolf (make get); pictures to build/wolf/still.
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const { orbits, phosphor, png } = require('../orbit-game/orbits');
 const { host, WOLF, DATA } = require('./build');
@@ -18,7 +18,7 @@ const NAMES = ['title', 'credits', 'rated', 'scores', 'main', 'episode', 'newgam
 const places = args.filter(a => /^-?[\d.]+,-?[\d.]+,-?[\d.]+$/.test(a)), spots = demo || SCREENS ? [] : places.length ? places : ['29.5,57.5,0', '34.5,48.5,90', '39.5,36.5,180', '41.5,34.5,45'];
 const what = SCREENS ? 'screens' : demo ? `demo${demo}:${STATS ? 'all' : opt('frames', '60,150,300,450')}` : opt('frames', '8');
 const file = path.join(OUT, `out-${process.pid}.bin`), bytes = STATS ? 0 : 640 * 400 * 4, got = [];
-const said = execFileSync('sh', ['-c', 'exec "$0" "$@" 2>&1 >/dev/null', process.env.WOLF_HOST || host(), file, what, ...spots, '--', '--configdir', RUN, '--nowait', ...(demo ? ['--demotest'] : ['--tedlevel', level, `--${opt('skill', 'hard')}`])].filter(a => !(demo && a === '--nowait')), { cwd: DATA, env: { ...process.env, ...(opt('stones', '') ? { WOLFLINES_STONES: opt('stones') } : {}), ...(WIDE ? { WOLFLINES_WIDE: '1' } : {}) }, timeout: 20000 });
+const said = execFileSync('sh', ['-c', 'exec "$0" "$@" 2>&1 >/dev/null', process.env.WOLF_HOST || host(), file, what, ...spots, '--', '--configdir', RUN, '--nowait', ...(demo ? ['--demotest'] : ['--tedlevel', level, `--${opt('skill', 'hard')}`])].filter(a => !(demo && a === '--nowait')), { cwd: DATA, env: { ...process.env, ...(opt('stones', '') ? { WOLFLINES_STONES: opt('stones') } : {}), ...(opt('detail', '') ? { WOLFLINES_DETAIL: opt('detail') } : {}), ...(WIDE ? { WOLFLINES_WIDE: '1' } : {}) }, timeout: 20000 });
 const b = fs.readFileSync(file); fs.unlinkSync(file);
 for (let p = 0, i = 0; p + 16 <= b.length; i++) {
   const [frame, n, want, us] = [0, 4, 8, 12].map(k => b.readUInt32LE(p + k)); p += 16;
@@ -28,7 +28,7 @@ for (let p = 0, i = 0; p + 16 <= b.length; i++) {
   const r = orbits(s, WIDE ? 9 : 1.3, 3, true), tot = r.lit + r.dark;
   got.push({ frame, tot, n: want, us });
   if (STATS) continue;
-  const name = (SCREENS ? `screen-${NAMES[i]}` : demo ? `demo${demo}-${frame}` : `level${level}-${(spots[i] || frame + '').replace(/,/g, '_')}`) + (WIDE ? '-wide' : '') + (opt('stones', '') ? `-stones${opt('stones')}` : ''), N = 720, W = 960, out = Buffer.alloc((W + N) * N * 3), ph = phosphor(r, N, !WIDE);
+  const name = (SCREENS ? `screen-${NAMES[i]}` : demo ? `demo${demo}-${frame}` : `level${level}-${(spots[i] || frame + '').replace(/,/g, '_')}`) + (WIDE ? '-wide' : '') + (opt('stones', '') ? `-stones${opt('stones')}` : '') + (opt('detail', '') ? `-detail${opt('detail')}` : ''), N = 720, W = 960, out = Buffer.alloc((W + N) * N * 3), ph = phosphor(r, N, !WIDE);
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < W; x++) { const o = p + 4 * ((y * 400 / N | 0) * 640 + (x * 640 / W | 0)), q = 3 * (y * (W + N) + x); out[q] = b[o + 2]; out[q + 1] = b[o + 1]; out[q + 2] = b[o]; }   // 4:3, as on a monitor
     if (WIDE) for (let x = 0; x < N; x++) { const X = Math.abs((x + .5) / N * 2 - 1) * 1.36, Y = Math.abs((y + .5) / N * 2 - 1) * 1.36, d = 1.36 * 2 / N; if (X < 1.32 + d && Y < 1.06 + d && (X >= 1.32 || Y >= 1.06)) ph.fill(60, 3 * (y * N + x), 3 * (y * N + x) + 3); }   // a scope's 10 x 8 cm

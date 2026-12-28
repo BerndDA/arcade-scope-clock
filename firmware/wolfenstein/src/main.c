@@ -127,7 +127,7 @@ static void stats(void)
     sid_bus_get_stats(&s, true);
     printf("level %d, frames %u: %.1f ms each, most %.1f, of it strokes %.1f, most %.1f\n", lean_level(), (unsigned)work.frames, (double)((float)work.us / n / 1000.0f),
            (double)((float)work.most / 1000.0f), (double)((float)work.draw / n / 1000.0f), (double)((float)work.draw_most / 1000.0f));
-    printf("most: strokes %d, orbits %d, frames made darker %d; faces %d, things %d, covers %d\n", work.strokes, work.orbits, picture_crowded(), m[0], m[1], m[2]);
+    printf("detail %d, most: strokes %d, orbits %d, frames made darker %d; faces %d, things %d, covers %d\n", shapes_detail(false) + 1, work.strokes, work.orbits, picture_crowded(), m[0], m[1], m[2]);
     printf("refill %u us, late %u | sound late %u us, dropped %u | stack %u of %u | pad %s\n", (unsigned)b.fill_us, (unsigned)b.late, (unsigned)s.late_max, (unsigned)s.dropped,
            (unsigned)(sizeof stack - 4 * i), (unsigned)sizeof stack, pad_get().connected ? "there" : "not there");
     printf("sound: %.1f %% of the time, most %u us at once, queued at most %u\n", (double)(100.0f * (float)mix_sum / (float)(time_us_32() - mix_since)), (unsigned)mix_most, (unsigned)s.queued_max);
@@ -161,6 +161,7 @@ static void console(void)
     if (c == 'R' || c == 'W') shapes_wide(c == 'W');            /* the round picture, a scope's: until the next start */
     if (c == 's') stats();
     if (c == 'p') picture_print();
+    if (c == 'd') picture_detail();
     if (c == 'c') lean_quit();
 }
 

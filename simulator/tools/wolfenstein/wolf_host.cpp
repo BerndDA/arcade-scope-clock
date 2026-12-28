@@ -220,6 +220,7 @@ int main(int argc, char **argv)
     n_places = own - 3;
     doomlines_wide = getenv("WOLFLINES_WIDE") != NULL;
     if (getenv("WOLFLINES_STONES")) wolflines_stones = atoi(getenv("WOLFLINES_STONES"));
+    if (getenv("WOLFLINES_DETAIL")) wolflines_detail = atoi(getenv("WOLFLINES_DETAIL")) % WOLFLINES_DETAILS;
     setenv("SDL_VIDEODRIVER", "dummy", 1);
     setenv("SDL_AUDIODRIVER", "dummy", 1);
     setenv("SDL_RENDER_DRIVER", "software", 1);

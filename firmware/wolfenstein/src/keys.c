@@ -9,9 +9,11 @@
 #include "SDL_keys.h"
 #include "lean_game.h"
 #include "pad.h"
+#include "picture.h"
 #include "pico/time.h"
 
 #define STRAFE_MS 200           /* B held: walk sideways */
+#define DETAIL_MS 500           /* VOLUME held: how far away one sees what is on the walls */
 
 enum { LEFT, RIGHT, UP, DOWN, A, B, SELECT, START, MENU, BUTTONS };
 static bool run;
@@ -37,7 +39,8 @@ void keys_poll(bool level)
 {
     static int held[BUTTONS];
     static bool was[BUTTONS], volume, strafe;
-    static uint32_t b_since;
+    static uint32_t b_since, v_since;
+    static bool v_done;
     const struct pad_state p = pad_get();
     const bool is[BUTTONS] = { p.left, p.right, p.up, p.down, p.buttons & PAD_A, p.buttons & PAD_B, p.buttons & PAD_SELECT, p.buttons & PAD_START, p.buttons & PAD_MENU };
     const uint32_t now = to_ms_since_boot(get_absolute_time());
@@ -51,6 +54,8 @@ void keys_poll(bool level)
     const bool sideways = is[B] && held[B] == SDLK_SPACE && now - b_since > STRAFE_MS;
     if (sideways != strafe) { strafe = sideways; lean_key(SDLK_LALT, strafe); }
     const bool v = p.buttons & PAD_VOLUME;
-    if (v && !volume) { run = !run; lean_key(SDLK_LSHIFT, run); }
+    if (v && !volume) { v_since = now; v_done = false; }
+    if (v && !v_done && level && now - v_since > DETAIL_MS) { v_done = true; picture_detail(); }
+    if (!v && volume && !v_done) { run = !run; lean_key(SDLK_LSHIFT, run); }
     volume = v;
 }

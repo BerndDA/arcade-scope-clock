@@ -21,8 +21,10 @@ Needs `make get` in [simulator/tools/wolfenstein](../../simulator/tools/wolfenst
 | B | open, push; held: walk sideways | back, no |
 | SELECT | the next weapon | |
 | START | pause | select |
-| VOLUME | run, walk | |
+| VOLUME | run, walk; held for half a second: the next detail, 1 to 3 | |
 | MENU | the menu; QUIT there leads back to the clock | back |
+
+**Detail:** how far away one sees what is on the walls, 1 to 3, 2 at each start ([the numbers](../../simulator/tools/wolfenstein/README.md#how-it-is-drawn)). Its number stands at the top for a moment; it isn't kept.
 
 | File | What |
 | --- | --- |
@@ -43,6 +45,8 @@ Needs `make get` in [simulator/tools/wolfenstein](../../simulator/tools/wolfenst
 
 ## Measured
 
+With detail 1. The start is now 2: in the first room 7 to 8 ms a frame with each of the three (2026-12-29), long corridors not measured.
+
 On the clock, 2026-12-28, about 1,400 frames of level 1, over USB (`s`):
 
 | | |
@@ -55,6 +59,6 @@ On the clock, 2026-12-28, about 1,400 frames of level 1, over USB (`s`):
 
 ## Over USB
 
-`s` numbers (time of a frame and of its strokes, orbits, sound, stack), `p` the list on the screen as text, `c` back to the clock, `R`, `W` the picture for the round tube or a scope until the next start; `k` and a letter presses a key: `E` Escape, `N` Enter, `U` `D` `L` `R` the arrows, `F` fire, `S` open, `W` the next weapon.
+`s` numbers (time of a frame and of its strokes, orbits, sound, stack), `p` the list on the screen as text, `d` the next detail, `c` back to the clock, `R`, `W` the picture for the round tube or a scope until the next start; `k` and a letter presses a key: `E` Escape, `N` Enter, `U` `D` `L` `R` the arrows, `F` fire, `S` open, `W` the next weapon.
 
 GPL-2.0, as [Intenseflow](https://github.com/fabiangreffrath/intenseflow), whose engine it is.

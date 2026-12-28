@@ -249,6 +249,17 @@ static void draw(float ua, float va, float w1, float ub, float vb, float w2, int
 
 /* ----------------------------------------------------------- on the walls */
 
+/* How far away one still sees what is on the walls, by 1 / depth: the plain walls' longest joints, all of them; the
+   pictures' frames, all of them; the same for doors. And the orbits: for the joints, for the whole frame (625 are 50 Hz,
+   892 are 35) */
+static const struct { float joints, all_joints, frame, all, door, all_door; int stones, orbits; } DETAIL[WOLFLINES_DETAILS] = {
+    { 0.2f, 0.3f, 0.09f, 0.24f, 0.09f, 0.3f, 200, 600 },
+    { 0.08f, 0.14f, 0.05f, 0.12f, 0.05f, 0.12f, 400, 600 },
+    { 0.05f, 0.09f, 0.04f, 0.08f, 0.04f, 0.08f, 650, 840 },
+};
+int wolflines_detail = 1;
+#define SEEN DETAIL[wolflines_detail]
+
 /* Pictures on the walls, drawn by hand over the game's: lines x1 y1 x2 y2 in 64ths of a tile, y down; the first `far`
    of them also from afar. */
 typedef struct { uint8_t n, far; const int8_t (*l)[4]; } art_t;
@@ -419,14 +430,11 @@ static void picture(const int8_t (*l)[4], int n, bool across, bool mirror, float
 }
 
 /* The plain tiles in sight, for the end: dim, a third of the beam time, and only what the frame has left */
-#define PLAIN_TILES 48
-#define PLAIN_FAR   0.2f        /* 1 / depth: from here on their longest joints, */
-#define PLAIN_NEAR  0.3f        /* from here all */
+#define PLAIN_TILES 128
 typedef struct { const art_t *a; float w, at, from; bool across, mirror; } tile_t;
 static tile_t tiles[PLAIN_TILES];
 static int n_tiles;
-int wolflines_stones = 200;     /* orbits for them, at most; 0: walls without */
-#define ORBITS 600              /* a frame's: 625 are 50 Hz */
+int wolflines_stones = -1;      /* orbits for them, at most; 0: walls without; -1: as the detail has it */
 
 static void plain(int tile, bool across, bool mirror, float at, float from)
 {
@@ -438,7 +446,7 @@ static void plain(int tile, bool across, bool mirror, float at, float from)
         if (!a) return;
         w = 1.0f;
     }
-    if (w < PLAIN_FAR) return;
+    if (w < SEEN.joints) return;
     if (k == PLAIN_TILES) { if (tiles[k - 1].w >= w) return; } else n_tiles++;
     if (k == PLAIN_TILES) k--;
     for (; k && tiles[k - 1].w < w; k--) tiles[k] = tiles[k - 1];           /* the nearest first */
@@ -447,13 +455,13 @@ static void plain(int tile, bool across, bool mirror, float at, float from)
 
 static void plain_walls(void)
 {
-    const int from = cost, most = ORBITS - cost < wolflines_stones ? ORBITS - cost : wolflines_stones;
+    const int from = cost, left = SEEN.orbits - cost, stones = wolflines_stones < 0 ? SEEN.stones : wolflines_stones, most = left < stones ? left : stones;
 
     for (int pass = 0; pass < 2; pass++) for (int i = 0; i < n_tiles; i++) {   /* first the longest joints of all */
         const tile_t *t = &tiles[i];
         const int n = pass ? t->a->n - t->a->far : t->a->far;
 
-        if (pass && t->w < PLAIN_NEAR) break;
+        if (pass && t->w < SEEN.all_joints) break;
         if (cost - from + n > most) return;
         picture(t->a->l + (pass ? t->a->far : 0), n, t->across, t->mirror, t->at, t->from, DOOMLINES_DIM);
     }
@@ -472,8 +480,8 @@ static void on_walls(const face_t *f)
         const float near = maxf(f->w1, f->w2);
         const bool lift = d->lock == dr_elevator;
 
-        if (near < 0.09f) return;
-        picture(lift ? LIFT : PLAIN, lift ? (near > 0.24f ? (int)(sizeof LIFT / 4) : 6) : near > 0.3f ? (int)(sizeof PLAIN / 4) : 4, v, false, at, from);
+        if (near < SEEN.door) return;
+        picture(lift ? LIFT : PLAIN, lift ? (near > SEEN.all ? (int)(sizeof LIFT / 4) : 6) : near > SEEN.all_door ? (int)(sizeof PLAIN / 4) : 4, v, false, at, from);
         if (const char key = key_of(d->lock)) {                 /* its key's letter, never mirrored */
             float l[16][4], w;
             const int n = doomlines_letter(key, l, 16, &w);
@@ -509,8 +517,8 @@ static void on_walls(const face_t *f)
         const art_t *a = (tile & 0x80) || jamb ? NULL : art(tile & 0x3f, across);
         float u, v, w;
 
-        if (a && on_face(across, at, (float)i + 0.5f, 0.5f, &u, &v, &w) && w > 0.09f)
-            picture(a->l, w > 0.24f ? a->n : a->far, across, across == ((f->plane & 1) != 0), at, (float)i)     /* as one reads it from there */;
+        if (a && on_face(across, at, (float)i + 0.5f, 0.5f, &u, &v, &w) && w > SEEN.frame)
+            picture(a->l, w > SEEN.all ? a->n : a->far, across, across == ((f->plane & 1) != 0), at, (float)i)     /* as one reads it from there */;
         if (!a && !(tile & 0x80) && !jamb) plain(tile & 0x3f, across, across == ((f->plane & 1) != 0), at, (float)i);
         if (i == two) break;
     }
