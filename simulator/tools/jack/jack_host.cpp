@@ -55,12 +55,12 @@ static void press(void)
 
 static void rooms(void)
 {
-    static char picture[64000 + 768 + 1024];
-    const int n = (int)PAK_getNumFiles("CAMERA16");
+    static char picture[1 << 18];
+    const int n = (int)PAK_getNumFiles("CAMERA16") + 1;          /* (it leaves out the last) */
 
     memset(jack_masks, 0, sizeof jack_masks);
     for (int i = 0; i < n; i++) {
-        if (getPakSize("CAMERA16", i) != 64000 + 768 || !LoadPak("CAMERA16", i, picture)) continue;
+        if (getPakSize("CAMERA16", i) < 64000 + 768 || getPakSize("CAMERA16", i) > (int)sizeof picture || !LoadPak("CAMERA16", i, picture)) continue;
         memcpy(physicalScreen, picture, 64000);
         copyPalette(picture + 64000, currentGamePalette);
         convertPaletteIfRequired(currentGamePalette);

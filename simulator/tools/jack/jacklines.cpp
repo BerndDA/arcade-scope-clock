@@ -12,7 +12,7 @@
 #include "jacktrace.h"
 
 #define SHADES 3                /* two faces of one colour differ from this many of its 16 shades on */
-#define DETAIL 24.0f            /* pixels: a smaller figure has only its outline */
+#define DETAIL 40.0f            /* pixels: a smaller figure has only its outline */
 #define BRIDGE 3                /* points of the buffer: a shorter gap in a line is none, a shorter line neither */
 
 int doomlines_wide;
@@ -24,8 +24,9 @@ int jacklines_room = 300;
 static doomlines_shape_t *out;
 static int n_out, max_out, cost;
 
-static float sx(float x) { return (x - 160.0f) / 160.0f * (doomlines_wide ? 1.3f : 1.04f); }
-static float sy(float y) { return (100.0f - y) / 100.0f * (doomlines_wide ? 0.975f : 0.78f); }
+/* As wide as the round screen, its corners cut off; on a scope from edge to edge */
+static float sx(float x) { return (x - 160.0f) / 160.0f * 1.3f; }
+static float sy(float y) { return (100.0f - y) / 100.0f * 0.975f; }
 
 extern "C" void doomlines_put(int kind, int mask, int part, float a, float b, float c, float d)
 {
@@ -87,7 +88,7 @@ static bool near(int x, int y, int one, int two)
 /* ---- Figures and things ---- */
 
 /* Pieces that meet become polylines again, thinned: a figure's outline is many short edges, each at least an orbit */
-static void chains(std::vector<jack_stroke> &s, int part, float tol)
+static void chains(std::vector<jack_stroke> &s, int part, float tol, float least)
 {
     static float p[4096][2];
     static uint8_t keep[4096];
@@ -114,6 +115,9 @@ static void chains(std::vector<jack_stroke> &s, int part, float tol)
                 break;
             }
         }
+        float all = 0.0f;
+        for (const jack_stroke &q : way) all += hypotf(q.x2 - q.x1, q.y2 - q.y1);
+        if (all < least) continue;
         int n = 0;
         p[n][0] = way[0].x1; p[n][1] = way[0].y1; keep[n++] = 1;
         for (const jack_stroke &q : way) { p[n][0] = q.x2; p[n][1] = q.y2; keep[n++] = 0; }
@@ -183,9 +187,12 @@ static void body(int from, int to)
         }
         pieces(e.x1, e.y1, e.x2, e.y2, [&](int x, int y) { return near(x, y, e.one, e.two); }, [&](float a, float b, float c, float d) { (border ? outline : inside).push_back({ a, b, c, d }); });
     }
-    chains(outline, DOOMLINES_THINGS, 0.6f);
+    /* A stroke is an orbit at least, however short: a small figure has to do with few */
+    const float tall = bottom - top, tol = std::clamp(1.6f - tall * 0.012f, 0.6f, 1.6f);
+    doomlines_light = (uint8_t)std::clamp(8.0f + tall * 0.1f, 8.0f, 16.0f);
+    chains(outline, DOOMLINES_THINGS, tol, std::min(4.0f, 0.25f * tall));
     doomlines_light = 10;
-    chains(inside, DOOMLINES_THINGS, 0.8f);
+    chains(inside, DOOMLINES_THINGS, tol + 0.3f, 6.0f);
     doomlines_light = 16;
 }
 
@@ -217,6 +224,7 @@ static void note(int x, int y, const u8 *s, bool chosen)
 {
     const int w = ExtGetSizeFont((u8 *)s);
 
+    if (std::all_of(uiLayer.begin(), uiLayer.end(), [](u8 c) { return !c; })) texts.clear();   /* a new page */
     if (!*s) return;
     texts.erase(std::remove_if(texts.begin(), texts.end(), [&](const text_t &t) { return abs(t.y - y) < 6 && t.x < x + w && x < t.x + t.w; }), texts.end());
     texts.push_back({ x, y, w, chosen, (const char *)s });
@@ -234,6 +242,20 @@ static void message(int x, int y, int index, bool chosen)
 void SelectedMessage(int x, int y, int index, int c1, int c2) { message(x, y, index, true); engine_SelectedMessage(x, y, index, c1, c2); }
 void SimpleMessage(int x, int y, int index, int color) { message(x, y, index, false); engine_SimpleMessage(x, y, index, color); }
 
+/* The accents of DOS (code page 437), which the clock's font lacks here */
+static std::string plain(const std::string &s)
+{
+    static const char map[] = "CueaaaaceeeiiiAAEaAooouuyOUcLYPfaiounN";
+    std::string o = s;
+
+    for (char &c : o) {
+        const int k = (u8)c;
+        if (k >= 0x80 && k < 0x80 + (int)sizeof map - 1) c = map[k - 0x80];
+        else if (k == 0xe1) c = 's';
+    }
+    return o;
+}
+
 static void draw_texts(void)
 {
     /* What the engine has wiped off its layer is gone */
@@ -241,12 +263,25 @@ static void draw_texts(void)
         for (int y = std::max(0, t.y); y < std::min(200, t.y + 14); y++) for (int x = std::max(0, t.x); x < std::min(320, t.x + t.w); x++) if (uiLayer[(size_t)(y * 320 + x)]) return false;
         return true;
     }), texts.end());
-    for (const text_t &t : texts) {
-        const float wide = sx(160.0f + (float)t.w), one = doomlines_text_width(t.s.c_str(), 1.0f), h = std::min(0.085f, wide / std::max(0.01f, one)), w = one * h;
+    /* A book prints word by word: those of a line together again */
+    std::vector<text_t> lines = texts;
+    std::sort(lines.begin(), lines.end(), [](const text_t &a, const text_t &b) { return a.y != b.y ? a.y < b.y : a.x < b.x; });
+    for (size_t i = 0; i + 1 < lines.size();) {
+        text_t &t = lines[i];
+        const text_t &n = lines[i + 1];
+
+        if (t.y != n.y || t.chosen != n.chosen || n.x - t.x - t.w > 16) { i++; continue; }
+        t.s += " " + n.s;
+        t.w = n.x + n.w - t.x;
+        lines.erase(lines.begin() + (long)i + 1);
+    }
+    for (const text_t &t : lines) {
+        const std::string c = plain(t.s);
+        const float wide = sx(160.0f + (float)t.w), one = doomlines_text_width(c.c_str(), 1.0f), h = std::min(0.080f, wide / std::max(0.01f, one)), w = one * h;
         const float x = sx((float)t.x + (float)t.w * 0.5f) - w * 0.5f, y = sy((float)t.y + 12.0f);
 
         doomlines_light = t.chosen ? 16 : 11;
-        doomlines_text(t.s.c_str(), x, y, h, DOOMLINES_OWN);
+        doomlines_text(c.c_str(), x, y, h, DOOMLINES_OWN);
         if (t.chosen) doomlines_put(DOOMLINES_LINE, 0xff, DOOMLINES_OWN, x, y - 0.03f, x + w, y - 0.03f);
     }
     doomlines_light = 16;
@@ -264,6 +299,7 @@ int jacklines_shapes(doomlines_shape_t *o, int max)
         while (k < (int)jack_prims.size() && jack_prims[(size_t)k].body == jack_prims[(size_t)i].body) k++;
         body(i, k);
     }
+    if (jack_prims.empty() && texts.size() > 2) return n_out;   /* a page to read: its paper says nothing */
     /* What the lines cost is counted with the figures away: a line hidden for a moment brings no other */
     float left = (float)jacklines_room;
     for (const jack_chain &c : room()) {

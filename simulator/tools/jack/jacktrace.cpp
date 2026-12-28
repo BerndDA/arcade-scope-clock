@@ -10,7 +10,8 @@ enum { W = 320, H = 200 };
 #define STRONG 26.0f            /* an edge starts at this step in light, */
 #define WEAK   10.0f            /* and goes on down to this */
 #define SHORT  9                /* pixels: shorter ones are the dither's */
-#define TOL    0.9f
+#define TOL    1.3f
+#define BESIDE 9                /* pixels: what counts as beside a line */
 #define SMOOTH 3                /* points to each side */
 
 void jacktrace_thin(const float (*p)[2], uint8_t *keep, int a, int b, float tol)
@@ -133,5 +134,34 @@ std::vector<jack_chain> jacktrace(const uint8_t *picture, const uint8_t *pal, co
         all.push_back(c);
     }
     std::stable_sort(all.begin(), all.end(), [](const jack_chain &a, const jack_chain &b) { return a.weight > b.weight; });
-    return all;
+    /* The best first; one that runs beside lines already there the same way (floorboards, bricks) counts little */
+    static uint8_t beside[W * H][4], now[W * H];                /* how many lines of these four directions pass near */
+    std::vector<jack_chain> sorted;
+    const auto walk = [](const jack_chain &c, auto f) {
+        for (const jack_stroke &s : c.s) {
+            const float dx = s.x2 - s.x1, dy = s.y2 - s.y1;
+            const int n = (int)hypotf(dx, dy) + 1, way = (int)lrintf(atan2f(dy, dx) / 3.14159265f * 4.0f + 8.0f) & 3;
+            for (int i = 0; i <= n; i++) f(std::clamp((int)(s.x1 + dx * (float)i / (float)n), 0, W - 1), std::clamp((int)(s.y1 + dy * (float)i / (float)n), 0, H - 1), way);
+        }
+    };
+    memset(beside, 0, sizeof beside);
+    while (!all.empty()) {
+        size_t best = 0;
+        float most = -1.0f;
+
+        for (size_t i = 0; i < all.size() && all[i].weight > most; i++) {       /* (sorted: none after that can be better) */
+            int n = 0, sum = 0;
+            walk(all[i], [&](int x, int y, int way) { n++; sum += std::min<int>(beside[y * W + x][way], 3); });
+            const float w = all[i].weight * expf(-1.1f * (float)sum / (float)std::max(n, 1));
+            if (w > most) { most = w; best = i; }
+        }
+        sorted.push_back(all[best]);
+        all.erase(all.begin() + (long)best);
+        memset(now, 0, sizeof now);
+        walk(sorted.back(), [&](int x, int y, int way) {
+            for (int b = std::max(0, y - BESIDE); b <= std::min(H - 1, y + BESIDE); b++) for (int a = std::max(0, x - BESIDE); a <= std::min(W - 1, x + BESIDE); a++)
+                if (!(now[b * W + a] & 1 << way)) { now[b * W + a] |= (uint8_t)(1 << way); if (beside[b * W + a][way] < 255) beside[b * W + a][way]++; }
+        });
+    }
+    return sorted;
 }

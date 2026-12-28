@@ -11,7 +11,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const args = process.argv.slice(2), opt = (k, d) => { const a = args.find(s => s.startsWith(`--${k}=`)); return a ? a.split('=')[1] : d; };
 const STATS = args.includes('--stats'), ROOMS = args.includes('--rooms'), WIDE = args.includes('--wide');
 const file = path.join(OUT, `out-${process.pid}.bin`), bytes = STATS ? 0 : 640 * 400 * 4, got = [], made = [];
-execFileSync(host(), [file, STATS ? 'all' : ROOMS ? 'rooms' : opt('frames', '100,300,600'), opt('keys', STATS ? '.600' : '')], { cwd: DATA, env: { ...process.env, ...(WIDE ? { JACKLINES_WIDE: '1' } : {}), ...(opt('room', '') ? { JACKLINES_ROOM: opt('room') } : {}) }, stdio: ['ignore', 'ignore', 'inherit'], timeout: 120000 });
+execFileSync(process.env.JACK_HOST || host(), [file, STATS ? 'all' : ROOMS ? 'rooms' : opt('frames', '100,300,600'), opt('keys', STATS ? '.600' : '')], { cwd: DATA, env: { ...process.env, ...(WIDE ? { JACKLINES_WIDE: '1' } : {}), ...(opt('room', '') ? { JACKLINES_ROOM: opt('room') } : {}) }, stdio: ['ignore', 'ignore', 'inherit'], timeout: 120000 });
 const b = fs.readFileSync(file); fs.unlinkSync(file);
 for (let p = 0; p + 16 <= b.length;) {
   const [frame, n, , us] = [0, 4, 8, 12].map(k => b.readUInt32LE(p + k)); p += 16;
