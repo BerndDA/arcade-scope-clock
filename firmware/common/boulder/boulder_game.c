@@ -13,7 +13,10 @@
 #define EDGE_Y 0.94f         /* the cave above and below it is cut: the text's place */
 #define GRAINS_TO 540        /* orbits, of the 625 a picture may have */
 
-/* A tile's size in picture units: 17, 12 or 9 of them across the round screen */
+/* On a scope the view is its whole screen, not round: so large that the texts above and below still fit (with the drift) */
+#define SCOPE_GAIN 0.70f
+
+/* A tile's size in picture units: 17, 12 or 9 of them across the round screen, 18, 14 or 10 across a scope's */
 static const float zooms[] = {0.155f, 0.21f, 0.29f};
 #define ZOOMS ((int)(sizeof zooms / sizeof zooms[0]))
 static int zoom;             /* kept from game to game */
@@ -27,6 +30,7 @@ static uint32_t frame;
 static int still, shown;     /* frames without a button; frames since the start */
 static bool cave;            /* one is in memory */
 static int cave_age;         /* frames since it is */
+static float view = SCOPE_TUBE_R;    /* how far it is seen to each side: the round screen, or a scope's */
 static float cam_x, cam_y;   /* the view's middle, in tiles */
 static float man_x, man_y;   /* Rockford, gliding */
 static bool man, man_moves;
@@ -142,7 +146,8 @@ static void look(bool jump)
 	size += (directed ? 0.04f : 0.12f) * (zooms[directed ? director() : zoom] - size);
 
 	/* The view's middle stays so far from the cave's edge that little of what is outside shows; and Rockford so near it */
-	const float half = SCOPE_TUBE_R / size, min_x = half - 1.4f, min_y = EDGE_Y / size - 0.45f;
+	const bool wide = view > SCOPE_TUBE_R;       /* (the round edge leaves less of the outside to be seen) */
+	const float half = view / size, min_x = half - (wide ? 0.4f : 1.4f), min_y = EDGE_Y / size - 0.45f;
 	int at = -1;
 
 	for (int i = 0; i < BD_W * BD_H && at < 0; i++) {
@@ -371,7 +376,7 @@ static void edges(struct scope_dl *dl, bool upright, int a0, int a1, int b0, int
 
 static void a_cave(struct scope_dl *dl)
 {
-	const float half = SCOPE_TUBE_R / size, high = EDGE_Y / size;
+	const float half = view / size, high = EDGE_Y / size;
 	int x0 = (int)floorf(cam_x - half), x1 = (int)(cam_x + half), y0 = (int)floorf(cam_y - high), y1 = (int)(cam_y + high);
 
 	if (x0 < 0) x0 = 0;
@@ -387,7 +392,7 @@ static void a_cave(struct scope_dl *dl)
 		const float cx = (float)x + 0.5f, cy = (float)y + 0.5f;
 		float mx, my;
 
-		if (px(cx) * px(cx) + py(cy) * py(cy) > (SCOPE_TUBE_R + 0.5f * size) * (SCOPE_TUBE_R + 0.5f * size)) continue;
+		if (view <= SCOPE_TUBE_R && px(cx) * px(cx) + py(cy) * py(cy) > (SCOPE_TUBE_R + 0.5f * size) * (SCOPE_TUBE_R + 0.5f * size)) continue;
 		if (cave_age < 200 && (i * 37) % 101 > cave_age / 2) continue;   /* a new cave comes bit by bit */
 		place(i, &mx, &my);
 		switch (k) {
@@ -475,11 +480,11 @@ void boulder_game_draw(struct scope_dl *dl, bool demo, const char *press)
 {
 	char s[24], t[32];
 
-	if (!(dl->round_r > 0.0f)) {   /* a scope: the round picture made to fit its height */
-		scope_dl_round(dl, SCOPE_TUBE_R);
-		scope_dl_gain(dl, SCOPE_FIT_ROUND, SCOPE_FIT_ROUND);
-	}
+	const bool scope = !(dl->round_r > 0.0f);
+
+	if (scope) scope_dl_gain(dl, SCOPE_GAIN, SCOPE_GAIN);
 	reach = dl->gain_x > 0.0f ? 1.0f / dl->gain_x : 1.0f;
+	view = scope ? reach : SCOPE_TUBE_R;    /* (the camera's from the next frame on) */
 	if (mem[BD_TITLE]) { a_title(dl, demo, press); return; }
 
 	const bool numbers = line(s);

@@ -109,8 +109,8 @@ int main(int argc, char **argv)
 	expect("an empty file", frogger_boot(d64, 0, roms, state), FROGGER_NO_IMAGE);
 	expect("the game: to its playfield", frogger_boot(d64, len, roms, state), FROGGER_OK);
 
-	/* Ten minutes of the demo, at each tube's gain */
-	for (int tube = 0; tube < 2; tube++) {
+	/* Ten minutes of the demo, at each tube's gain, and on a scope */
+	for (int tube = 0; tube < 3; tube++) {
 		int most = 0, sum = 0, n = 0, homes = 0, lost = 0;
 
 		srand((unsigned)tube + 1);
@@ -120,7 +120,8 @@ int main(int argc, char **argv)
 		for (int i = 0; i < 30000; i++) {
 			if (!frogger_game_demo((uint32_t)rand())) expect("it runs on", 0, 1);
 			known(ram);
-			scope_dl_round(&dl, SCOPE_TUBE_R);
+			scope_dl_round(&dl, tube == 2 ? 0.0f : SCOPE_TUBE_R);
+			scope_dl_box(&dl, tube == 2 ? SCOPE_SCREEN_X : 0.0f, tube == 2 ? SCOPE_SCREEN_Y : 0.0f);
 			scope_dl_gain(&dl, tube ? SCOPE_DG7_74A_GAIN_X : 1.0f, tube ? SCOPE_DG7_74A_GAIN_Y : 1.0f);
 			scope_dl_begin(&dl, 0.0f, 0.0f);
 			frogger_game_draw(&dl, i & 1, "PRESS A");
@@ -134,7 +135,7 @@ int main(int argc, char **argv)
 		homes = frogger_game_homes();
 		lost = frogger_game_lost();
 		printf("%s, 10 min of the demo: %d orbits, at most %d; %d frogs home, %d games over; %d SID writes\n",
-		       tube ? "DG7-74A" : "DG7-32", sum / n, most, homes, lost, writes);
+		       tube == 2 ? "a scope" : tube ? "DG7-74A" : "DG7-32", sum / n, most, homes, lost, writes);
 		expect("it plays", homes > 10 && writes > 3000 && most <= SCOPE_ORBITS_PER_FRAME, 1);
 	}
 

@@ -85,18 +85,24 @@ static void known(const uint8_t *mem)
 }
 
 static struct scope_dl dl;
-static int most, sum, count;
+#define SCOPE_MOST 694       /* 45 Hz: more of the cave is seen there; only cave J needs it */
+static int most, sum, count, most_scope;
 
-static void picture(bool wide, bool demo)
+/* which: a round screen at the DG7-32's gain, at the DG7-74A's, a scope */
+static void picture(int which, bool demo)
 {
+	const bool wide = which == 0, scope = which == 2;
+
 	known(boulder_game_ram());
-	scope_dl_round(&dl, SCOPE_TUBE_R);
+	scope_dl_round(&dl, scope ? 0.0f : SCOPE_TUBE_R);
+	scope_dl_box(&dl, scope ? SCOPE_SCREEN_X : 0.0f, scope ? SCOPE_SCREEN_Y : 0.0f);
 	scope_dl_gain(&dl, wide ? 1.0f : SCOPE_DG7_74A_GAIN_X, wide ? 1.0f : SCOPE_DG7_74A_GAIN_Y);
 	scope_dl_begin(&dl, 0.0f, 0.0f);
 	boulder_game_draw(&dl, demo, "PRESS A");
 	const int o = orbits(&dl);
 
-	if (o > most) most = o;
+	if (scope && o > most_scope) most_scope = o;
+	if (!scope && o > most) most = o;
 	sum += o;
 	count++;
 	if (dl.dropped) expect("all shapes fit", 0, 1);
@@ -122,17 +128,17 @@ int main(int argc, char **argv)
 	int exits = 0;
 	for (int i = 0; i < 6000; i++) {
 		if (!boulder_game_demo()) expect("the demo runs on", 0, 1);
-		picture(i & 1, true);
-		if (dir && *dir && i % 250 == 120 && !(i & 1)) svg(&dl, dir, i);
+		picture(i % 3, true);
+		if (dir && *dir && i % 250 == 120) svg(&dl, dir, i);
 		if (boulder_in_cave(ram)) for (int k = 0; k < BD_W * BD_H; k++) exits += ram[BD_CAVE + k] == BD_EXIT;
 	}
 	expect("the demo opens the exit", exits > 0, 1);
 	printf("the demo: %d orbits, at most %d; %d SID writes\n", sum / count, most, writes);
-	expect("in time", most <= SCOPE_ORBITS_PER_FRAME, 1);
+	expect("in time", most <= SCOPE_ORBITS_PER_FRAME && most_scope <= SCOPE_MOST, 1);
 
 	/* All caves, zoomed in and out on the way, at the first and the last level, with random hands */
 	for (int cave = 1; cave <= 16; cave++) {
-		most = sum = count = 0;
+		most = sum = count = most_scope = 0;
 		for (int level = 0; level < 5; level += 4) {
 			static const uint8_t way[] = {1, 2, 4, 8, 8, 2, 0};
 			int j = 0, men = 0;
@@ -145,14 +151,14 @@ int main(int argc, char **argv)
 				if (i % 15 == 0) j = i < 300 ? 0 : way[rand() % 7];
 				if (!boulder_game_play(j & 1, j & 2, j & 4, j & 8, i > 5 && i < 20, i == 2500)) expect("it runs on", 0, 1);
 				if (i % 700 == 650) boulder_game_zoom();
-				picture(i & 1, false);
+				picture(level ? 2 : i & 1, false);
 				if (dir && *dir && level == 0 && i % 700 == 600) svg(&dl, dir, 100000 + 10 * cave + i / 700);
 				men |= 1 << (ram[BD_MEN] & 15);
 			}
 			if (!(men & 7)) expect("a life is lost", 0, 1);
 		}
-		printf("cave %c: %d orbits, at most %d\n", 'A' + cave - 1, sum / count, most);
-		expect("in time", most <= SCOPE_ORBITS_PER_FRAME, 1);
+		printf("cave %c: %d orbits, at most %d, on a scope %d\n", 'A' + cave - 1, sum / count, most, most_scope);
+		expect("in time", most <= SCOPE_ORBITS_PER_FRAME && most_scope <= SCOPE_MOST, 1);
 	}
 	for (int i = 0xa001; i < BD_OURS_WAS; i++) if (ram[i]) expect("the game leaves our memory alone", 0, 1);
 	expect("the game leaves our memory alone", 1, 1);

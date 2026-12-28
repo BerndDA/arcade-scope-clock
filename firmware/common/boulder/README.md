@@ -18,7 +18,7 @@ RUN/STOP, which gives up a life, is put there the same way, with the joystick re
 
 ## The picture
 
-The cave stands in memory as 40 x 22 tiles, a byte each (`$0850`). The game's scrolling and its characters aren't looked at. The view is round and follows Rockford, 17 tiles across, or zoomed in 12 or 9 (`boulder_game_zoom()`). In the demo (`boulder_game_demo()`) it keeps him in the middle and changes the zoom by itself: wide while the cave comes, then near and far in turn, 6 s each.
+The cave stands in memory as 40 x 22 tiles, a byte each (`$0850`). The game's scrolling and its characters aren't looked at. The view is round and follows Rockford, 17 tiles across, or zoomed in 12 or 9 (`boulder_game_zoom()`). On a scope (SCREEN SCOPE) it is the whole 10 x 8 cm, 18, 14 or 10 tiles across, each a little larger (`SCOPE_GAIN`); cave J's many bricks then take up to 673 orbits, 46 Hz, all others stay at 50. In the demo (`boulder_game_demo()`) it keeps him in the middle and changes the zoom by itself: wide while the cave comes, then near and far in turn, 6 s each.
 
 | In the game | Here |
 | --- | --- |

@@ -14,6 +14,7 @@
 
 #define SCALE 0.0077f        /* picture units per C64 pixel: the outer bays just fit the round screen */
 #define MID_X 160.0f
+#define SCOPE_GAIN (0.97f / (160.0f * SCALE))    /* a scope: all 320 pixels in its 10 cm, less the drift */
 #define MID_Y 104.0f
 
 #define LANES 8              /* from the start to the bank: four of the road, four of the river */
@@ -465,7 +466,7 @@ static void lane(struct scope_dl *dl, const struct lane *l, float y)
 			int end = c;
 
 			while (end < 40 && (is[end] == FR_LOG_LEFT || is[end] == FR_LOG)) end++;
-			/* one that goes on beyond the edge: the round screen cuts it there */
+			/* one that goes on beyond the edge: the screen's edge cuts it there */
 			a_log(dl, is[c] == FR_LOG_LEFT ? x : x - 24.0f, end < 40 ? 8.0f * (float)end + 8.0f + off : 344.0f, y);
 		}
 	}
@@ -614,10 +615,7 @@ void frogger_game_draw(struct scope_dl *dl, bool demo, const char *press)
 {
 	char s[40];
 
-	if (!(dl->round_r > 0.0f)) {   /* a scope: the round picture made to fit its height */
-		scope_dl_round(dl, SCOPE_TUBE_R);
-		scope_dl_gain(dl, SCOPE_FIT_ROUND, SCOPE_FIT_ROUND);
-	}
+	if (!(dl->round_r > 0.0f)) scope_dl_gain(dl, SCOPE_GAIN, SCOPE_GAIN);   /* a scope: the whole playfield, its corners too */
 	reach = dl->gain_x > 0.0f ? 1.0f / dl->gain_x : 1.0f;
 	if (card) {
 		scope_text(dl, "GAME OVER", 0.0f, 0.25f, 0.14f);

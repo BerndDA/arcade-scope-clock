@@ -34,6 +34,6 @@ Everything is read from the screen's characters (`$8800`) and the sprites, and d
 | From level 2, level 3 | a crocodile among the logs; a snake on the median (sprite 2), a second frog on a log (sprite 1) |
 | Score, lives, time | the clock's font |
 
-The whole playfield fits the round screen, at 0.0077 picture units per pixel; the bank's and start's corners are cut. On the DG7-32 the outputs don't reach the screen's edge at the sides, so what would sit beyond is left out. In the demo: about 460 orbits, 576 at most, of the 625 that 50 Hz allows. Levels 1 to 3 were looked at; what later ones may add would be missing from the picture.
+The whole playfield fits the round screen, at 0.0077 picture units per pixel; the bank's and start's corners are cut. On a scope (SCREEN SCOPE) all 320 pixels fill its 10 cm (`SCOPE_GAIN`), nothing cut. On the DG7-32 the outputs don't reach the screen's edge at the sides, so what would sit beyond is left out. In the demo: about 460 orbits, 576 at most, of the 625 that 50 Hz allows. Levels 1 to 3 were looked at; what later ones may add would be missing from the picture.
 
 The demo's player looks six hops ahead: for each it works out from the lanes' steps where it would stand and what would hit it. It isn't good, just alive for a while.
