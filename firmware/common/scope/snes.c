@@ -10,10 +10,12 @@
 
 #include "scope.h"
 
+/* Across, for the round tube; on a scope's screen all of it wider (widen) */
 #define NOW_X 0.34f             /* where the notes come from, */
 #define PAN_X 0.62f             /* the rings of what is in the middle, */
 #define PAN_W 0.24f             /* and so far to the sides */
 #define LEFT_X -0.92f
+#define RIGHT_X 0.957f          /* the loudest ring's edge */
 #define SPAN 4.0f               /* seconds on the screen */
 #define SPEED ((NOW_X - LEFT_X) / SPAN)
 #define LOW -0.36f              /* the pitches' room */
@@ -31,6 +33,8 @@ static int mine[8];             /* the note a voice is at, from 1; 0: none */
 static float last, loudest, low, high;
 static bool ranged;
 
+/* How much wider than on the tube */
+static float widen(const struct scope_dl *dl) { return scope_dl_reach(dl, RIGHT_X) / RIGHT_X; }
 static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 
 static void chevron(struct scope_dl *dl, float x, float y, float dir)
@@ -117,20 +121,22 @@ static void range(float now)
 
 static void score(struct scope_dl *dl, const struct scope_snes *s)
 {
+	const float wide = widen(dl), left = wide * LEFT_X, from = wide * NOW_X, speed = wide * SPEED;
+
 	score_hears(s);
 	range(s->now);
 	dl->thin = 3;                   /* short strokes no brighter than long ones */
 	for (int k = nnotes > NOTES ? nnotes - NOTES : 0; k < nnotes; k++) {
 		const struct line *const n = &notes[k % NOTES];
-		const float x1 = fmaxf(LEFT_X, NOW_X - (s->now - n->from) * SPEED), x2 = NOW_X - (s->now - n->to) * SPEED - 0.012f;
-		if (x2 < LEFT_X || x2 - x1 < 0.004f) continue;
+		const float x1 = fmaxf(left, from - (s->now - n->from) * speed), x2 = from - (s->now - n->to) * speed - 0.012f;
+		if (x2 < left || x2 - x1 < 0.004f) continue;
 		const float y = clampf(height(n->note), LOW - 0.04f, HIGH + 0.04f);
 		dl->bright = 0.35f + 0.65f * n->level;
 		scope_line(dl, x1, y, x2, y);
 	}
 	for (int k = nhits > HITS ? nhits - HITS : 0; k < nhits; k++) {
-		const float x = NOW_X - (s->now - hits[k % HITS].at) * SPEED, l = hits[k % HITS].level;
-		if (x < LEFT_X || l < QUIET) continue;
+		const float x = from - (s->now - hits[k % HITS].at) * speed, l = hits[k % HITS].level;
+		if (x < left || l < QUIET) continue;
 		dl->bright = 0.35f + 0.65f * l;
 		scope_line(dl, x, DRUMS - 0.02f - 0.07f * l, x, DRUMS + 0.02f + 0.07f * l);
 	}
@@ -141,29 +147,31 @@ static void score(struct scope_dl *dl, const struct scope_snes *s)
 		const float l = loudness(v->level);
 		if (l < QUIET) continue;
 		const float y = v->note < 0.0f ? DRUMS : clampf(height(v->note), LOW - 0.04f, HIGH + 0.04f);
-		scope_circle(dl, PAN_X + PAN_W * clampf(v->pan, -1.0f, 1.0f), y, 0.012f + 0.085f * l, 0xFF);
+		scope_circle(dl, wide * (PAN_X + PAN_W * clampf(v->pan, -1.0f, 1.0f)), y, 0.012f + 0.085f * l, 0xFF);
 	}
 }
 
 void scope_scene_snes(struct scope_dl *dl, const struct scope_snes *s)
 {
+	const float wide = widen(dl);
+	const bool scope = wide > 1.0f;
 	char txt[64];
 
 	if (s->state) {
 		scope_text(dl, "SNES TUNES", 0.0f, 0.72f, 0.07f);
 		if (s->count > 0) {
-			fit(dl, s->title, 32, 0.3f, 0.13f, 1.7f);
-			fit(dl, s->game, 28, 0.08f, 0.065f, 1.7f);
+			fit(dl, s->title, 32, 0.3f, 0.13f, 1.7f * wide);
+			fit(dl, s->game, 28, 0.08f, 0.065f, 1.7f * wide);
 		}
 		scope_text(dl, s->state, 0.0f, -0.24f, 0.06f);
 		if (s->loaded >= 0.0f) bar(dl, -0.36f, 0.4f, s->loaded);
 		if (s->count <= 0) return;
 		snprintf(txt, sizeof txt, "%d/%d", s->index, s->count);
 	} else {
-		fit(dl, s->title, 32, 0.86f, 0.085f, 1.3f);
-		fit(dl, s->game, 28, 0.735f, 0.045f, 1.3f);
+		fit(dl, s->title, 32, 0.86f, scope ? 0.095f : 0.085f, scope ? 2.4f : 1.3f);
+		fit(dl, s->game, scope ? 40 : 28, 0.735f, scope ? 0.055f : 0.045f, scope ? 2.4f : 1.3f);
 		score(dl, s);
-		bar(dl, -0.79f, 0.6f, s->length > 0 ? s->now / (float)s->length : 0.0f);
+		bar(dl, -0.79f, 0.6f * wide, s->length > 0 ? s->now / (float)s->length : 0.0f);
 		snprintf(txt, sizeof txt, "%d/%d   %d:%02d", s->index, s->count, s->seconds / 60, s->seconds % 60);
 	}
 	const float y = s->state ? -0.62f : -0.91f, hw = scope_text_width(txt, 0.05f) / 2.0f + 0.06f;

@@ -150,6 +150,9 @@ void scope_dl_box(struct scope_dl *dl, float x, float y);
  * Centres (the drift too) and sizes are scaled; the round edge and the
  * brightness (path_len) stay in picture units. */
 void scope_dl_gain(struct scope_dl *dl, float gx, float gy);
+/* How far to each side a scene that likes width may go, in picture units: on a scope's screen (scope_dl_box)
+ * to its edges, with room for the drift; else tube, what suits the round screen */
+float scope_dl_reach(const struct scope_dl *dl, float tube);
 /* The screen's edge, faint, to see where it ends; it stays put, whatever the drift. Round: a
  * circle at SCOPE_TUBE_R, sized by the list's gain, in SCOPE_EDGE_ORBITS orbits (a long shape has
  * 16). Else a scope's 10 x 8 cm at 0.5 V/cm: the outputs' ±1 and ±0.8, whatever the gain. */

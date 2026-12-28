@@ -8,7 +8,7 @@
 
 #include "scope.h"
 
-#define WIDE 0.92f              /* half of what the channels have */
+#define WIDE 0.92f              /* half of what the channels have on the round tube; on a scope as far as its screen goes */
 #define WAVES 0.50f             /* the oscilloscopes' middle */
 #define ROW 0.128f              /* from row to row */
 #define NOW -0.20f              /* the one that plays */
@@ -54,7 +54,7 @@ static void cell(struct scope_dl *dl, const struct scope_mod_cell *c, float x, f
 static void waves(struct scope_dl *dl, const struct scope_mod *s, int n)
 {
 	const int lines = (n + 7) / 8, each = (n + lines - 1) / lines;
-	const float wide = 2.0f * WIDE / (float)(each < 4 ? 4 : each), high = lines > 1 ? 0.42f / (float)lines : 0.30f;
+	const float wide = 2.0f * scope_dl_reach(dl, WIDE) / (float)(each < 4 ? 4 : each), high = lines > 1 ? 0.42f / (float)lines : 0.30f;
 	const int step = lines > 1 ? 3 : each > 4 ? 2 : 1;      /* narrow ones with fewer strokes */
 
 	for (int c = 0; c < n; c++) {
@@ -76,8 +76,9 @@ static void waves(struct scope_dl *dl, const struct scope_mod *s, int n)
 static void song(struct scope_dl *dl, const struct scope_mod *s)
 {
 	const int n = s->channels < 1 ? 1 : s->channels > SCOPE_MOD_CHANNELS ? SCOPE_MOD_CHANNELS : s->channels;
-	const float wide = 2.0f * WIDE / (float)(n < 4 ? 4 : n), left = -wide * (float)(n - 1) / 2.0f;
-	const float h = n > 6 ? 0.036f : n > 4 ? 0.045f : 0.055f;
+	const float half = scope_dl_reach(dl, WIDE);
+	const float wide = 2.0f * half / (float)(n < 4 ? 4 : n), left = -wide * (float)(n - 1) / 2.0f;
+	const float h = (n > 6 ? 0.036f : n > 4 ? 0.045f : 0.055f) * (half > 1.0f ? 1.25f : 1.0f);
 
 	waves(dl, s, n);
 	for (int r = 0; r < SCOPE_MOD_ROWS; r++) {
@@ -96,26 +97,28 @@ static void song(struct scope_dl *dl, const struct scope_mod *s)
 		}
 	}
 	dl->bright = 1.0f;
-	scope_line(dl, -WIDE, NOW + ROW / 2.0f, WIDE, NOW + ROW / 2.0f);
-	scope_line(dl, -WIDE, NOW - ROW / 2.0f, WIDE, NOW - ROW / 2.0f);
+	scope_line(dl, -half, NOW + ROW / 2.0f, half, NOW + ROW / 2.0f);
+	scope_line(dl, -half, NOW - ROW / 2.0f, half, NOW - ROW / 2.0f);
 }
 
 void scope_scene_mod(struct scope_dl *dl, const struct scope_mod *s)
 {
+	const float half = scope_dl_reach(dl, WIDE), line = 0.6f * half / WIDE;
+	const bool scope = half > 1.0f;
 	char txt[64];
 
 	if (s->state) {
 		scope_text(dl, "MOD TUNES", 0.0f, 0.72f, 0.07f);
-		if (s->count > 0) fit(dl, s->title, 24, 0.25f, 0.13f, 1.7f);
-		fit(dl, s->state, 40, -0.24f, 0.06f, 1.7f);
+		if (s->count > 0) fit(dl, s->title, 24, 0.25f, 0.13f, scope ? 2.4f : 1.7f);
+		fit(dl, s->state, 40, -0.24f, 0.06f, scope ? 2.4f : 1.7f);
 		if (s->count <= 0) return;
 		snprintf(txt, sizeof txt, "%d/%d", s->index, s->count);
 	} else {
-		fit(dl, s->title, 24, 0.83f, 0.085f, 1.2f);
+		fit(dl, s->title, 24, 0.83f, scope ? 0.1f : 0.085f, scope ? 2.4f : 1.2f);
 		song(dl, s);
 		const float part = s->length > 0 ? clampf((float)s->seconds / (float)s->length, 0.0f, 1.0f) : 0.0f;
-		scope_line(dl, -0.6f, -0.76f, 0.6f, -0.76f);
-		if (part > 0.005f) scope_line(dl, -0.6f, -0.785f, -0.6f + 1.2f * part, -0.785f);
+		scope_line(dl, -line, -0.76f, line, -0.76f);
+		if (part > 0.005f) scope_line(dl, -line, -0.785f, -line + 2.0f * line * part, -0.785f);
 		snprintf(txt, sizeof txt, "%d/%d   %d:%02d", s->index, s->count, s->seconds / 60, s->seconds % 60);
 	}
 	const float y = s->state ? -0.62f : -0.88f, hw = scope_text_width(txt, 0.05f) / 2.0f + 0.06f;

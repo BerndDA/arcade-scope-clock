@@ -146,14 +146,20 @@ void scope_scene_sound(struct scope_dl *dl, const struct scope_sound *snd, float
 		scope_text(dl, snd->hint, 0.0f, -0.36f, 0.08f);
 		return;
 	}
+	/* Half its width; a scope's screen has room for longer and larger texts */
+	const float side = scope_dl_reach(dl, 0.85f), most = 2.0f * side;
+	const bool wide = side > 1.0f;
 	const uint8_t *r = snd->regs;
 	float vol = (float)(r[0x18] & 15) / 15.0f;
 	char txt[80];
 	if (snd->mode == SCOPE_SND_TUNE) {
-		scope_text_clean(txt, sizeof txt, snd->name, 22);
-		scope_text(dl, txt, 0.0f, 0.9f, 0.08f);
-		scope_text_clean(txt, sizeof txt, snd->author, 26);
-		scope_text(dl, txt, 0.0f, 0.78f, 0.06f);
+		scope_text_clean(txt, sizeof txt, snd->name, wide ? 32 : 22);
+		float h = wide ? 0.095f : 0.08f, w = scope_text_width(txt, h);
+		scope_text(dl, txt, 0.0f, 0.9f, wide && w > most ? h * most / w : h);
+		scope_text_clean(txt, sizeof txt, snd->author, wide ? 36 : 26);
+		h = wide ? 0.07f : 0.06f;
+		w = scope_text_width(txt, h);
+		scope_text(dl, txt, 0.0f, wide ? 0.765f : 0.78f, wide && w > most ? h * most / w : h);
 	} else {
 		scope_text(dl, snd->mode == SCOPE_SND_DRIVER ? "CLOCK SOUND DRIVER" : "SID IDLE", 0.0f, 0.86f, 0.09f);
 	}
@@ -194,7 +200,7 @@ void scope_scene_sound(struct scope_dl *dl, const struct scope_sound *snd, float
 		dl->bright = nact ? 0.35f : 1.0f;
 		for (int k = 0; k <= N; k++) {
 			int j = (int)floorf((float)k / (float)N * (float)(nd - 1) + 0.5f);
-			float X = -0.85f + 1.7f * (float)k / (float)N, Y = 0.47f + 0.2f * digi[j < nd - 1 ? j : nd - 1];
+			float X = -side + 2.0f * side * (float)k / (float)N, Y = 0.47f + 0.2f * digi[j < nd - 1 ? j : nd - 1];
 			if (k) {
 				scope_line(dl, px, py, X, Y);
 			}
@@ -221,7 +227,7 @@ void scope_scene_sound(struct scope_dl *dl, const struct scope_sound *snd, float
 			for (int i = 0; i < nact; i++) {
 				s += act[i]->e * wave_val(act[i]->c, fmodf(act[i]->hz * t, 1.0f), act[i]->pw);
 			}
-			float X = -0.85f + 1.7f * (float)k / (float)N, Y = 0.47f + 0.2f * s / norm;
+			float X = -side + 2.0f * side * (float)k / (float)N, Y = 0.47f + 0.2f * s / norm;
 			if (k) {
 				scope_line(dl, px, py, X, Y);
 			}
@@ -229,13 +235,13 @@ void scope_scene_sound(struct scope_dl *dl, const struct scope_sound *snd, float
 			py = Y;
 		}
 	} else if (nd <= 0) {
-		scope_line(dl, -0.85f, 0.47f, 0.85f, 0.47f);
+		scope_line(dl, -side, 0.47f, side, 0.47f);
 	}
 
 	/* One ring per voice: size = envelope, dot = pitch class (like an hour hand), note name inside */
 	for (int i = 0; i < 3; i++) {
 		const struct voice *x = &v[i];
-		float cx = (float)(i - 1) * 0.55f, cy = 0.02f, rr = 0.045f + 0.15f * (x->muted ? 0.0f : x->e);
+		float cx = (float)(i - 1) * (wide ? 0.85f : 0.55f), cy = 0.02f, rr = 0.045f + 0.15f * (x->muted ? 0.0f : x->e);
 		scope_circle(dl, cx, cy, rr, 0xFF);
 		if (x->e > 0.03f && x->hz > 15.0f && !x->muted && (x->c & 0xF0)) {
 			int mi = (int)floorf(69.0f + 12.0f * log2f(x->hz / 440.0f) + 0.5f), pc = ((mi % 12) + 12) % 12;
@@ -306,16 +312,17 @@ void scope_scene_sound(struct scope_dl *dl, const struct scope_sound *snd, float
 			tgt[k] += w * 4.0f * sqrtf(fmaxf(0.0f, s1 * s1 + s2 * s2 - c * s1 * s2)) / (float)nd;
 		}
 	}
+	const float floor_x = scope_dl_reach(dl, 0.8f), bars = floor_x * 0.9375f;
 	for (int k = 0; k < NBANDS; k++) {
 		float h = tgt[k] > 0.0f ? clampf((20.0f * log10f(tgt[k]) + 42.0f) / 42.0f, 0.0f, 1.0f) : 0.0f;
 		bands[k] = fmaxf(h, bands[k] - dt * 1.6f);
-		float X = -0.75f + 1.5f * ((float)k + 0.5f) / NBANDS;
+		float X = -bars + 2.0f * bars * ((float)k + 0.5f) / NBANDS;
 		if (bands[k] > 0.02f) {
 			scope_line(dl, X, -0.86f, X, -0.86f + 0.42f * bands[k]);
 		}
 	}
-	scope_line(dl, -0.8f, -0.9f, 0.8f, -0.9f);
+	scope_line(dl, -floor_x, -0.9f, floor_x, -0.9f);
 	if (r[0x17] & 7) {   /* filter cutoff */
-		scope_circle(dl, -0.75f + 1.5f * clampf(logf(cutoff_hz(snd) / lo) / LN, 0.0f, 1.0f), -0.95f, 0.015f, 0xFF);
+		scope_circle(dl, -bars + 2.0f * bars * clampf(logf(cutoff_hz(snd) / lo) / LN, 0.0f, 1.0f), -0.95f, 0.015f, 0xFF);
 	}
 }

@@ -43,6 +43,11 @@ void scope_dl_gain(struct scope_dl *dl, float gx, float gy)
 	dl->gain_y = gy;
 }
 
+float scope_dl_reach(const struct scope_dl *dl, float tube)
+{
+	return dl->box_x > 0.0f ? dl->box_x / (dl->gain_x > 0.0f ? dl->gain_x : 1.0f) - 0.05f : tube;   /* (the drift: 0.03) */
+}
+
 static float gain_x(const struct scope_dl *dl) { return dl->gain_x > 0.0f ? dl->gain_x : 1.0f; }
 static float gain_y(const struct scope_dl *dl) { return dl->gain_y > 0.0f ? dl->gain_y : 1.0f; }
 
