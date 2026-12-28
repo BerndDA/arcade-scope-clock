@@ -127,7 +127,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | [mod_tunes.c](src/scenes/mod_tunes.c), [mod_tunes.h](src/scenes/mod_tunes.h) | MOD TUNES: the Amiga's modules and FastTracker's songs from the server, mixed on the clock ([../common/mod](../common/mod/README.md)), played as the radio is |
 | [clock_menu.c](src/scenes/clock_menu.c), [clock_menu.h](src/scenes/clock_menu.h) | The clock faces' own menu |
 | [crazy_scene.c](src/scenes/crazy_scene.c), [crazy_scene.h](src/scenes/crazy_scene.h) | CRAZY CLOCK as a mode: the acts from the server ([../common/crazy](../common/crazy/README.md)) |
-| [dac_menu.c](src/scenes/dac_menu.c), [dac_menu.h](src/scenes/dac_menu.h) | WEB RADIO's and MOD TUNES' own menus: the SIDKick's LED |
+| [dac_menu.c](src/scenes/dac_menu.c), [dac_menu.h](src/scenes/dac_menu.h) | WEB RADIO's, MOD TUNES' and GAME BOY's own menus: the SIDKick's LED |
 | [help.c](src/scenes/help.c), [help.h](src/scenes/help.h) | The setup pictures' own menus: their help, the calibration's RESET |
 | [snes_tunes.c](src/scenes/snes_tunes.c), [snes_tunes.h](src/scenes/snes_tunes.h) | SNES TUNES: the songs from the server, their program on our sound processor ([../common/snes](../common/snes/README.md)), the sound from the SIDKick |
 | [gameboy_scene.c](src/scenes/gameboy_scene.c), [gameboy_scene.h](src/scenes/gameboy_scene.h) | GAME BOY: the shared Game Boy ([../common/gameboy](../common/gameboy/README.md)) with the ROMs from the server, its screen as lines (vfill.c), or Super Mario Land as strokes ([../common/marioland](../common/marioland/README.md)) |
@@ -245,6 +245,7 @@ What concerns only one scene isn't in SETTINGS but in a menu of the scene's own.
 | DIGITAL CLOCK, ANALOG CLOCK, CRAZY CLOCK | FACE: DIGITAL, ANALOG or CRAZY; 12 HOURS: the digital face; CHIMES: OFF silences the quarter hours' chimes and the hour's strokes, in the games, too; SOUNDS: the crazy face's effects, OFF at first |
 | SNES TUNES | ORDER: RANDOM or IN ORDER |
 | WEB RADIO, MOD TUNES | SIDKICK LED: OFF keeps the SIDKick's LED dark while its DAC plays, where it flashes white with the sound. Each has its own value; for VIDEO's sound and VECTREX's samples the LED stays on ([how](#a-sidkick-pico-in-the-sid-boards-socket)) |
+| GAME BOY | SIDKICK LED: OFF keeps it dark in this scene, while the SIDKick is the SID: its three voices light it red, green and blue, together white. Only the pad's MENU opens it, Select is the game's |
 | SID TUNES | TUNES: ALL (all of HVSC's lists, if they are there) or CLASSICS (only `server/tunes/`) |
 | The calibration (`@cal`) | What to look for with each value, and RESET, as `@cal reset`: it asks once more first |
 | The other setup pictures (letters, strokes, tilted ellipses, spirals) | Only help: what the picture shows and what the arrows do |
@@ -515,7 +516,7 @@ The simulator plays the same pack: its Comics scene, `server/comics.bin` loaded 
 - **CS#** is low for exactly one PHI2 high half, as in a C64, so each write is taken once. A config byte taken twice would also set the one after it.
 - **Started late:** if the SIDKick gets its 5 V after the clock, it misses the volume and the chip sent at the start. Going into SID TUNES and out again sends both.
 
-- **Its LED dark in the DAC mode** (SIDKICK LED in the [menus of WEB RADIO and MOD TUNES](#a-scenes-own-menu)): config byte 51 of its firmware, 0 dark, 1 its colours, sent over the bus and not stored in its flash. It is in no release note or published source: found in the code of 0.31 beta ([sid_bus.c](src/sound/sid_bus.c), `send_led`). It works at once, while samples play. The way out of the DAC mode doesn't reset it, so the clock turns the LED on again each time the SIDKick becomes the SID. Doom and Wolfenstein leave it on.
+- **Its LED dark in the DAC mode** (SIDKICK LED in the [menus of WEB RADIO and MOD TUNES](#a-scenes-own-menu)): config byte 51 of its firmware, 0 dark, 1 its colours, sent over the bus and not stored in its flash. It is in no release note or published source: found in the code of 0.31 beta ([sid_bus.c](src/sound/sid_bus.c), `send_led`). It works at once, while samples play. The way out of the DAC mode doesn't reset it, so the clock turns the LED on again each time the SIDKick becomes the SID. Doom and Wolfenstein leave it on. The same byte darkens it as the SID, which GAME BOY uses (`sid_bus_sid_led`; seen on the chip, 2026-12-29).
 - **Its LED steadily white:** RES# has been low for 8 s or more with PHI2 running, so the board's 595s don't drive it: a loose wire of J1's pins 1 (+3V3), 9 (OE#), 11, 12 or 13. Unplug the SID board's 5 V before fixing it: when RES# goes high after that long, the SIDKick restores its factory settings.
 
 `@sidtest` sounds right on the hardware (2026-12-16), over eight single wires.

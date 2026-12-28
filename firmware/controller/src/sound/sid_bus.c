@@ -277,7 +277,8 @@ static void __not_in_flash_func(send_model)(void)
 }
 
 /* Its LED (locked): dark or not. Only its own firmware has these commands */
-static volatile bool dac_dark;    /* wanted in the DAC mode */
+static volatile bool dac_dark;    /* wanted in the DAC mode, */
+static volatile bool sid_dark;    /* and as the SID */
 static volatile int led = -1;     /* what it was told: 1 on, 0 dark; -1 unknown, it may be dark from before the clock's restart */
 /* The config bytes from 31 on, as far as its LED's, 51: the others at their defaults (its filters), which it has.
  * $D41E chooses 64 of them at a time, and byte n (up to 31) only by 224 + n; each write to $D41D goes on to the next */
@@ -382,7 +383,7 @@ static bool __not_in_flash_func(kick_up)(void)
 		if (kick == RESTARTING) {
 			write_reg(SID_BUS_CMD | 0x1F, 0xFA);   /* only for one older than v0.22, which didn't restart */
 			led = -1;
-			send_led(false);
+			send_led(sid_dark);
 			if (model >= 0) send_model();          /* last: it hears nothing while it applies that */
 			kick = CHIP_SENT;
 			kick_us = time_us_64() + MODEL_HOLD_US;
@@ -441,6 +442,7 @@ static void __not_in_flash_func(send_due)(void)
 		 * go, 4 us each, held up the beam's refill on core 1: VIDEO's blocks last 0.5 ms, then the DMA sent what lies behind them */
 		const uint32_t nx = h + 1;
 		const bool stale = in_dac && q[h % QSIZE].reg == 0x18 && nx != q_tail && q[nx % QSIZE].reg == 0x18 && (int32_t)(q[nx % QSIZE].due - now) <= 0;
+		if (!in_dac && !held) send_led(sid_dark);   /* (not heard while it applied its chip; mostly nothing to do) */
 		if (!stale)
 #endif
 		write_reg(q[h % QSIZE].reg, q[h % QSIZE].val);
@@ -690,8 +692,17 @@ void sid_bus_dac_led(bool on)
 	if (kick == UP && in_dac) send_led(dac_dark);   /* else when it goes into the DAC mode */
 	unlock(irq);
 }
+void sid_bus_sid_led(bool on)
+{
+	uint32_t irq = lock();
+	sid_dark = !on;
+	if (held && time_us_64() >= hold_us) held = false;
+	if (kick == UP && !in_dac && !held) send_led(sid_dark);   /* else when it is up, or before the next write */
+	unlock(irq);
+}
 #else
 void sid_bus_dac_led(bool on) { (void)on; }
+void sid_bus_sid_led(bool on) { (void)on; }
 #endif
 
 void sid_bus_get_stats(struct sid_bus_stats *st, bool reset)

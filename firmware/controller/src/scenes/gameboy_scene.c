@@ -7,6 +7,7 @@
 
 #include "beam.h"
 #include "c64.h"   /* C64_OUT_CLOCK_HZ */
+#include "dac_menu.h"
 #include "gameboy.h"
 #include "marioland.h"
 #include "mode.h"
@@ -141,6 +142,7 @@ static void enter(bool attract)
 	(void)attract;                       /* (only from the menu) */
 	loaded = false;
 	why = NULL;
+	sid_bus_sid_led(dac_led_on(DAC_GAMEBOY));
 	memset(&took, 0, sizeof took);
 	memset(held, 0, sizeof held);
 	uint8_t *const end = (uint8_t *)mode_ram_rest(MODE_GAMEBOY, &rest) + rest;
@@ -182,6 +184,7 @@ static void run(void)
 static void leave(void)
 {
 	roms_stop();
+	sid_bus_sid_led(true);
 	loading = false;
 	picture_off();
 	loaded = false;
@@ -367,4 +370,5 @@ const struct mode gameboy_mode = {
 	.update = update,
 	.draw = draw,   /* no picture: why not */
 	.stats = stats,
+	.menu = &gameboy_menu,
 };

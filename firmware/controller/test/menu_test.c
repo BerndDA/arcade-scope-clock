@@ -46,6 +46,8 @@ bool sound_chimes(void) { return chimes; }
 void sound_set_chimes(bool on) { chimes = on; }
 void notes_option(enum note_option o) { noted_options |= o; }
 void sid_bus_dac_led(bool on) { (void)on; }
+static bool sid_led = true;
+void sid_bus_sid_led(bool on) { sid_led = on; }
 #define SID_KICK
 #include "../src/scenes/dac_menu.c"
 #undef SID_KICK
@@ -179,7 +181,7 @@ int main(void)
 	if (!crazy_on || noted_options != (NOTE_HOURS | NOTE_CHIMES | NOTE_CRAZY)) { printf("no crazy sounds\n"); bad++; }
 	if (!chimes) { printf("the chimes aren't on again\n"); bad++; }
 	/* WEB RADIO's and MOD TUNES': a value for each */
-	fits(&radio_menu); fits(&mod_menu);
+	fits(&radio_menu); fits(&mod_menu); fits(&gameboy_menu);
 	noted_options = 0;
 	if (!dac_led_on(DAC_RADIO)) dac_led(DAC_RADIO, true);
 	if (!dac_led_on(DAC_MOD)) dac_led(DAC_MOD, true);
@@ -192,6 +194,15 @@ int main(void)
 	menu_reset(&radio_menu);
 	menu_key(MENU_LEFT);
 	if (!dac_led_on(DAC_RADIO) || dac_led_on(DAC_MOD) || noted_options != (NOTE_RADIO_LED | NOTE_MOD_LED)) { printf("the LEDs aren't independent\n"); bad++; }
+	/* GAME BOY's: seen at once only while it is on */
+	menu_reset(&gameboy_menu);
+	face = SCENE_DIGITAL;
+	if (dac_led_on(DAC_GAMEBOY)) menu_key(MENU_OK);
+	if (dac_led_on(DAC_GAMEBOY) || !sid_led || !(noted_options & NOTE_GAMEBOY_LED)) { printf("GAME BOY's LED: wrong in another scene\n"); bad++; }
+	face = SCENE_GAMEBOY;
+	menu_key(MENU_OK);
+	menu_key(MENU_OK);
+	if (dac_led_on(DAC_GAMEBOY) || sid_led || dac_led_on(DAC_MOD)) { printf("GAME BOY's LED isn't off\n"); bad++; }
 	if (!bad) printf("menu_test: ok\n");
 	return bad != 0;
 }

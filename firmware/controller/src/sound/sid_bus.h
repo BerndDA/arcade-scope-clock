@@ -66,8 +66,11 @@ void sid_bus_model(bool is8580);
 bool sid_bus_8580(void);   /* the chip last asked for (the viewer follows it) */
 
 /* The SIDKick's RGB LED while it is in its DAC mode, where it flashes with the sound: on (the start) or dark. At once,
- * also while samples play. As a SID its LED is always on. Nothing without a SIDKick */
+ * also while samples play. Nothing without a SIDKick */
 void sid_bus_dac_led(bool on);
+/* The same while it is the SID, where its three voices are red, green and blue, all together white. Who turns it off
+ * turns it on again */
+void sid_bus_sid_led(bool on);
 
 struct sid_bus_stats {
 	uint32_t writes;     /* sent */

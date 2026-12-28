@@ -60,7 +60,7 @@ void sid_bus_flush(void) {}
 void sid_bus_fade(void) {}
 void sid_bus_model(bool m) { (void)m; }
 #include "dac_menu.h"
-static bool led[2] = {true, true};
+static bool led[DAC_SCENES] = {true, true, true};
 bool dac_led_on(enum dac_scene s) { return led[s]; }
 void dac_led(enum dac_scene s, bool on) { led[s] = on; }
 void viewer_sid(uint32_t due, uint8_t reg, uint8_t val, uint32_t hz) { (void)due; (void)reg; (void)val; (void)hz; }
@@ -368,7 +368,7 @@ void sound_set_chimes(bool c) { chimes = c; }
 static void clock_starts(void)
 {
 	settings.h12 = crazy_on = false;
-	chimes = led[0] = led[1] = true;
+	chimes = led[0] = led[1] = led[2] = true;
 	if (on == SCENE_COMICS) comics_mode.leave();
 	fetch_stop();
 	note_start = WAITS;
@@ -445,15 +445,15 @@ static void notes_test(void)
 	notes_run(12);
 	CHECK(settings.h12 && !chimes && crazy_on && !led[DAC_RADIO] && led[DAC_MOD], "12 hours %d, chimes %d", settings.h12, chimes);
 	clock_starts();
-	settings.h12 = crazy_on = false; chimes = led[DAC_RADIO] = true; led[DAC_MOD] = false;
-	notes_option(NOTE_RADIO_LED); notes_option(NOTE_MOD_LED); notes_option(NOTE_CRAZY); notes_option(NOTE_HOURS); notes_option(NOTE_CHIMES);
+	settings.h12 = crazy_on = false; chimes = led[DAC_RADIO] = true; led[DAC_MOD] = led[DAC_GAMEBOY] = false;
+	notes_option(NOTE_RADIO_LED); notes_option(NOTE_MOD_LED); notes_option(NOTE_GAMEBOY_LED); notes_option(NOTE_CRAZY); notes_option(NOTE_HOURS); notes_option(NOTE_CHIMES);
 	notes_run(12);
-	CHECK(!settings.h12 && chimes && strstr(stored, "hours 24\nsnes in order\nmod led off\n"), "stored: %s", stored);
+	CHECK(!settings.h12 && chimes && strstr(stored, "hours 24\nsnes in order\nmod led off\ngame boy led off\n"), "stored: %s", stored);
 	clock_starts();
 	notes_run(12);
-	CHECK(led[DAC_RADIO] && !led[DAC_MOD], "the LEDs after a start: %d, %d", led[DAC_RADIO], led[DAC_MOD]);
-	led[DAC_MOD] = true;
-	notes_option(NOTE_MOD_LED);
+	CHECK(led[DAC_RADIO] && !led[DAC_MOD] && !led[DAC_GAMEBOY], "the LEDs after a start: %d, %d", led[DAC_RADIO], led[DAC_MOD]);
+	led[DAC_MOD] = led[DAC_GAMEBOY] = true;
+	notes_option(NOTE_MOD_LED); notes_option(NOTE_GAMEBOY_LED);
 	notes_run(10);
 	clock_starts();
 	notes_option(NOTE_SNES);                         /* chosen: RANDOM */

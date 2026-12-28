@@ -537,6 +537,32 @@ int main(int argc, char **argv)
 	passes(0.7f, nothing);
 	CHECK(!config_wrong, "%d other settings changed", config_wrong);
 	CHECK(kickp == SIDS && !dac && led_byte == 1, "as the SID again: LED %d", led_byte);
+	/* dark as the SID, too (GAME BOY): at once, over a new chip, a restart and the DAC mode; its notes go on */
+	sid_bus_sid_led(false);
+	CHECK(led_byte == 0 && !config_us, "not dark at once as the SID");
+	sid_bus_queue(time_us_32(), 0x18, 5);
+	passes(0.01f, nothing);
+	CHECK(sid[0x18] == 5, "the note after it is lost: %d", sid[0x18]);
+	sid_bus_restart();
+	passes(1.0f, nothing);
+	CHECK(kickp == SIDS && led_byte == 0, "lit after a restart");
+	sid_bus_dac_led(true);
+	sid_bus_queue(time_us_32(), SID_BUS_CMD | 0x1F, 0xFC);
+	passes(0.1f, nothing);
+	CHECK(dac && led_byte == 1, "dark in the DAC mode by the SID's value");
+	sid_bus_flush();
+	passes(1.0f, nothing);
+	CHECK(!dac && led_byte == 0, "lit after the DAC mode");
+	sid_bus_model(!sid_bus_8580());         /* it hears nothing while it applies that: */
+	sid_bus_sid_led(true);
+	CHECK(led_byte == 0, "sent to one that doesn't hear");
+	passes(0.02f, nothing);
+	sid_bus_queue(time_us_32(), 0x18, 6);
+	passes(0.05f, nothing);
+	CHECK(led_byte == 1 && sid[0x18] == 6 && !config_wrong, "not on again with the next note: LED %d, volume %d", led_byte, sid[0x18]);
+	sid_bus_model(!sid_bus_8580());
+	passes(0.05f, nothing);
+	sid_bus_dac_led(false);
 	enter(true);
 
 	/* in and out at random, the radio's DAC mode in between */

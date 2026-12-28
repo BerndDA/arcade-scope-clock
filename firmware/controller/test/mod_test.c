@@ -45,6 +45,7 @@ void sid_bus_flush(void) { dac_mode = false; last_due = time_us_32(); }
 void sid_bus_model(bool b) { (void)b; }
 static bool lit;
 void sid_bus_dac_led(bool on) { lit = on; }
+void sid_bus_sid_led(bool on) { (void)on; }
 enum scene app_scene(void) { return SCENE_MOD; }
 void notes_option(enum note_option o) { (void)o; }
 void sid_bus_get_stats(struct sid_bus_stats *s, bool r) { (void)r; memset(s, 0, sizeof *s); }
