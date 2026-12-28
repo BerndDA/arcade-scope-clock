@@ -21,7 +21,7 @@ function build(name, extra = [], window = false) {
   const warn = ['-O2', '-Wall', '-Wextra', '-Wdouble-promotion', '-Wno-unused-parameter'], inc = ['-I', __dirname, '-I', DOOM, '-I', SCOPE];
   const c = ['doomtext.c', ...extra].map(f => { const o = path.join(OBJ, f + '.o'); execFileSync('cc', ['-std=gnu99', ...warn, ...inc, '-c', path.join(DOOM, f), '-o', o], { stdio: 'inherit' }); return o; });
   // Each file for itself: the window's sees the real SDL, the others the empty one in stub
-  const own = [`${name}.cpp`, 'jacksys.cpp', 'jacklines.cpp', 'jacktrace.cpp'].map((f, i) => { const o = path.join(OBJ, f + '.o'), real = window && !i; execFileSync('c++', ['-std=c++20', ...warn, ...inc, ...(real ? sdl('--cflags').map(a => a.replace(/^-I/, '-isystem')) : ['-isystem', STUB, '-isystem', SRC]), '-c', path.join(__dirname, f), '-o', o], { stdio: 'inherit' }); return o; });
+  const own = [`${name}.cpp`, 'jacksys.cpp', 'jacklines.cpp', 'jacktrace.cpp', 'jackart.cpp'].map((f, i) => { const o = path.join(OBJ, f + '.o'), real = window && !i; execFileSync('c++', ['-std=c++20', ...warn, ...inc, ...(real ? sdl('--cflags').map(a => a.replace(/^-I/, '-isystem')) : ['-isystem', STUB, '-isystem', SRC]), '-c', path.join(__dirname, f), '-o', o], { stdio: 'inherit' }); return o; });
   execFileSync('c++', [...own, ...c, LIB, ...(window ? sdl('--libs') : []), '-lz', '-lm', '-o', `${exe}.${process.pid}`], { stdio: 'inherit' });
   fs.renameSync(`${exe}.${process.pid}`, exe);   // whole, also when two run at once
   return exe;

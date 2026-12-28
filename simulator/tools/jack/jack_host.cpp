@@ -4,18 +4,22 @@
  * shapes, u32 the same again, u32 microseconds, the shapes (20 bytes each) and the game's own picture (640 x 400,
  * 4 bytes a pixel: B G R 0). KEYS: U40,.20,S5: up held for 40 frames, none for 20, space for 5; also D L R, N Enter,
  * E Esc, several at once as in US30. FRAMES "rooms": the pictures of all cameras instead, nobody in them.
+ * JACK_WHERE=1: prints where the one played is, to find a way for KEYS. JACK_SOUNDS=FILE: the game's sounds, each u32
+ * frame, u32 bytes and a VOC file.
  * GPL-2.0-or-later, as FITD.
  */
 #include "common.h"
 
 #include <chrono>
 
+#include "jackart.h"
 #include "jacklines.h"
 #include "jacksys.h"
 
 static FILE *file;
 static const char *frames, *keys;
-static bool all;
+static bool all, where;
+static FILE *sounds;
 static unsigned frame;
 
 static void write_out(void)
@@ -66,6 +70,11 @@ static void rooms(void)
         convertPaletteIfRequired(currentGamePalette);
         memcpy(jack_palette, currentGamePalette.data(), sizeof jack_palette);
         frame = (unsigned)i;
+        uint32_t r[JACKART_ROWS];
+        jackart_rows(physicalScreen, r);
+        printf("rows %d:", i);
+        for (uint32_t v : r) printf(" 0x%08x,", v);
+        printf("\n");
         write_out();
     }
 }
@@ -86,12 +95,24 @@ unsigned jack_frame(void)
             frames = end + 1;
         }
     }
+    if (where && frame % 10 == 0 && currentCameraTargetActor >= 0) {
+        const tObject &o = ListObjets[(size_t)currentCameraTargetActor];
+
+        printf("%u room %d camera %d at %d %d heading %d\n", frame, currentRoom, NumCamera, o.worldX + o.stepX, o.worldZ + o.stepZ, o.beta);
+    }
     press();
     if (all && !*keys && !JoyD && !Click && !key) { fclose(file); exit(0); }     /* all: as long as there are keys */
     return 1;
 }
 
-void jack_sound(const unsigned char *, int) {}
+void jack_sound(const unsigned char *voc, int size)
+{
+    const uint32_t h[2] = { frame, (uint32_t)size };
+
+    if (!sounds) return;
+    fwrite(h, sizeof h, 1, sounds);
+    fwrite(voc, 1, (size_t)size, sounds);
+}
 
 int main(int argc, char **argv)
 {
@@ -102,6 +123,8 @@ int main(int argc, char **argv)
     frames = argv[2];
     keys = argc > 3 ? argv[3] : "";
     all = !strcmp(frames, "all");
+    where = getenv("JACK_WHERE") != NULL;
+    if (getenv("JACK_SOUNDS")) sounds = fopen(getenv("JACK_SOUNDS"), "wb");
     doomlines_wide = getenv("JACKLINES_WIDE") != NULL;
     if (getenv("JACKLINES_ROOM")) jacklines_room = atoi(getenv("JACKLINES_ROOM"));
     jack_run();

@@ -9,6 +9,7 @@ make get GAME=<zip or folder>   # once: the engine, and the game's files from yo
 make rooms    # every camera's picture, its lines beside it: build/jack/still/rooms.png
 make stills   # the game at some moments, its lines beside it (FRAMES=100,300 KEYS=U60,L20)
 make stats    # the orbits over a stretch of the game
+make film     # a film, the game beside the strokes, with its sounds: build/jack/film.mp4 (KEYS=, TO=3000)
 make play     # the game in a window, its view on the clock (CLOCK=<its address> if it isn't found)
 ```
 
@@ -18,16 +19,19 @@ make play     # the game in a window, its view on the clock (CLOCK=<its address>
 | --- | --- |
 | [jacksys.h](jacksys.h), [jacksys.cpp](jacksys.cpp) | The machine the engine wants, without a graphics card: keeps the frame's polygons and which of them is seen at each point; also makes the game's own picture |
 | [jacklines.h](jacklines.h), [jacklines.cpp](jacklines.cpp) | The frame as strokes |
-| [jacktrace.h](jacktrace.h), [jacktrace.cpp](jacktrace.cpp) | A room's picture traced to polylines; no engine in it |
+| [jacktrace.h](jacktrace.h), [jacktrace.cpp](jacktrace.cpp) | A room's picture traced to polylines, for one that is not drawn; no engine in it |
+| [jackart.h](jackart.h), [jackart.cpp](jackart.cpp) | The eight rooms drawn by hand |
 | [jack_play.cpp](jack_play.cpp) | The game in its window, with Doom's sender ([clock.c](../doom/clock.c)) |
-| [jack_host.cpp](jack_host.cpp), [still.js](still.js) | Without a window: stills, statistics |
+| [jack_host.cpp](jack_host.cpp), [still.js](still.js) | Without a window: stills, statistics; `JACK_WHERE=1` prints where the one played is, to find a way for `KEYS` |
+| [film.js](film.js) | The film: its parts are made side by side, the game runs the same with the same keys |
 | [build.js](build.js), [stub/](stub) | Build: the engine without its files for SDL, bgfx and ImGui; the headers it still names are empty ones |
 
 ## How it is drawn
 
 - **Figures and things** are real polygons in this engine, 3D before painted rooms. An edge with only one face towards the eye is outline, bright; one between two colours (a collar, a glove, a face) is drawn dimmer, and only on figures at least 40 pixels high. Edges between faces of one colour are left out. What meets becomes a polyline again and is thinned, a small figure more and dimmer: a stroke is an orbit at least, however short.
 - **What hides what** comes from a buffer (640 x 400) with the number of the polygon seen at each point: an edge is drawn where one of its faces is seen beside it. The game's own masks (what in a room stands before a figure) are applied to it the same way, so a figure goes behind the furniture, and the room's lines end at the figure.
-- **Rooms** are pictures of 320 x 200. Their edges are found once for each camera (smoothed against the dither, only the crest of each step, what is shorter than 9 pixels left out), longest and strongest first, those along a mask before others; one that runs beside lines already there (floorboards, bricks) counts less. They are dim and get at most 300 orbits (`--room=`), chosen without the figures, so no line comes or goes when somebody walks past.
+- **Rooms** are pictures of 320 x 200, the game has only eight. They are drawn by hand over those pictures, as lines and ellipses in the game's pixels: walls, counter, doors and shelves as they are, of the toys only those that can be recognised, of the floor some boards. A picture is known by eight of its rows, of which four must fit. They are dim, and end at the figures.
+- **A picture that is not drawn** is traced: its edges are found once for each camera (smoothed against the dither, only the crest of each step, what is shorter than 9 pixels left out), longest and strongest first, those along a mask before others; one that runs beside lines already there (floorboards, bricks) counts less. They get at most 300 orbits (`--room=`), chosen without the figures, so no line comes or goes when somebody walks past.
 - **Texts** in the clock's font, as wide as the game's, without accents, a page to read without its paper; the chosen line of a menu is brighter and underlined.
 - **The picture** is 4:3 and as wide as the round screen, which cuts off its corners; on a scope (10 x 8 cm, `--wide`) it goes from edge to edge.
 
@@ -35,6 +39,6 @@ make play     # the game in a window, its view on the clock (CLOCK=<its address>
 
 ## Result (2026-12-29)
 
-At the usual 3 times beam time per length, counted by the firmware's own picture code, over a walk from the credits through four cameras (3749 frames): median 410 orbits, 95 % below 501, at most 521; the most in a single still 568. So all of them stay below the 625 orbits that 50 Hz allow. A room takes some 300 of them, figures and things 110 to 250, a page of the credits 417.
+At the usual 3 times beam time per length, counted by the firmware's own picture code, over a walk from the street through six of the eight cameras (2590 frames of a film): median 393 orbits, 95 % below 466, at most 520; 50 Hz allow 625. A room takes 210 to 340 of them, figures and things 60 to 250, a page of the credits 417.
 
-The figures read well from some 60 pixels on. The game has only eight cameras, and their traced rooms are the weak part: shelves full of toys become loose bits.
+The figures read well from some 60 pixels on; far away they are a bright spot. Traced, the rooms had taken as much and their shelves were loose bits: hence drawn. The two of the store room have been seen only without figures.

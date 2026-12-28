@@ -3,6 +3,7 @@
 #   make rooms    every camera's picture, its lines beside it: build/jack/still/rooms.png
 #   make stills   the game at some moments, its lines beside it (KEYS=, FRAMES=: still.js)
 #   make stats    the orbits over a stretch of the game (KEYS=)
+#   make film     a film of it, the game beside the strokes, with its sounds: build/jack/film.mp4 (KEYS=, TO=<last tick>; film.js)
 #   make play     the game in a window, its view on the clock, found on the network (CLOCK=<its address> if not)
 JACK = $(abspath ../../../build/jack)
 SOURCE = 543e22bc78b64405537ae545ecd382dcdf2c12b2
@@ -10,6 +11,7 @@ GAME ?=
 CLOCK ?=
 KEYS ?=
 FRAMES ?=
+TO ?=
 
 play:
 	node build.js
@@ -32,4 +34,7 @@ stills:
 stats:
 	node still.js --stats $(if $(KEYS),--keys=$(KEYS))
 
-.PHONY: play get rooms stills stats
+film:
+	node film.js $(if $(TO),--to=$(TO)) $(if $(KEYS),--keys=$(KEYS))
+
+.PHONY: play get rooms stills stats film

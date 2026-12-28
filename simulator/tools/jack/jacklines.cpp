@@ -7,6 +7,7 @@
 #include <map>
 #include <vector>
 
+#include "jackart.h"
 #include "jacklines.h"
 #include "jacksys.h"
 #include "jacktrace.h"
@@ -300,6 +301,22 @@ int jacklines_shapes(doomlines_shape_t *o, int max)
         body(i, k);
     }
     if (jack_prims.empty() && texts.size() > 2) return n_out;   /* a page to read: its paper says nothing */
+    if (const std::vector<jack_mark> *drawn = jackart(physicalScreen)) {        /* by hand */
+        for (const jack_mark &m : *drawn) {
+            if (!m.round) {
+                pieces(m.a, m.b, m.c, m.d, [](int x, int y) { return !jack_ids[y][x]; }, [](float a, float b, float x, float y) { line(a, b, x, y, DOOMLINES_DIM); });
+                continue;
+            }
+            int mask = 0;
+            for (int k = 0; k < 8; k++) {
+                const float a = ((float)k + 0.5f) * 0.78539816f;
+                const int x = (int)(JACK_FINE * (m.a - m.c * cosf(a))), y = (int)(JACK_FINE * (m.b - m.d * sinf(a)));
+                if (x >= 0 && y >= 0 && x < JACK_W && y < JACK_H && !jack_ids[y][x]) mask |= 1 << k;
+            }
+            if (mask) doomlines_put(DOOMLINES_ELLIPSE, mask, DOOMLINES_DIM, sx(m.a), sy(m.b), sx(160.0f + m.c), sy(100.0f - m.d));
+        }
+        return n_out;
+    }
     /* What the lines cost is counted with the figures away: a line hidden for a moment brings no other */
     float left = (float)jacklines_room;
     for (const jack_chain &c : room()) {
