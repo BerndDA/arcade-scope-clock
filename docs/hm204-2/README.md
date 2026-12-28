@@ -6,6 +6,7 @@ The front panel of the HM 204-2 and the sockets on its back, redrawn from the "F
 | --- | --- |
 | [00-panel.svg](00-panel.svg) | the bare panel |
 | [01-clock-xy.svg](01-clock-xy.svg) | the clock on this scope: XY mode with Z, SCREEN SCOPE, the test pattern's corners on the screen's |
+| [02-calibrator-overshoot.svg](02-calibrator-overshoot.svg) | does CH. I overshoot: the scope's own calibrator on it, at the clock's .5 V/DIV. (the first letter after a long jump of the beam sat too high) |
 
 ## The scope in short
 

@@ -1,0 +1,350 @@
+{
+ "title": "CH. I: does it overshoot?",
+ "subtitle": "The scope's own calibrator on CH. I. On the clock's picture the first letter after a long jump of the beam sat too high.",
+ "state": {
+  "xy": false,
+  "coupling1": "DC",
+  "volts1": ".5 V",
+  "timebase": ".1 ms",
+  "trig": "AC"
+ },
+ "steps": [
+  {
+   "control": "bnc1",
+   "text": "Unplug the clock from CH. I. A plain wire or a 1:1 cable goes here, only its inner conductor. No 10:1 probe: its own trimmer would add the same kind of error.",
+   "badge": {
+    "bnc1": -130
+   }
+  },
+  {
+   "control": "cal",
+   "text": "The other end into the CAL. socket 2V.",
+   "badge": {
+    "cal": 35
+   }
+  },
+  {
+   "control": "calFast",
+   "text": "This button out: 1 kHz.",
+   "badge": {
+    "calFast": -60
+   }
+  },
+  {
+   "control": "xy",
+   "text": "X-Y out: the time base runs again.",
+   "badge": {
+    "xy": -60
+   }
+  },
+  {
+   "control": "buttons",
+   "text": "All four out: only CH. I, not inverted."
+  },
+  {
+   "control": "coupling1",
+   "text": "DC.",
+   "badge": {
+    "coupling1": -90
+   }
+  },
+  {
+   "control": "volts1",
+   "text": ".5 V/DIV., the clock's range: each range has its own trimmers. The small knob at CAL. and pushed in: 4 cm high.",
+   "badge": {
+    "volts1": -60
+   }
+  },
+  {
+   "control": "timebase",
+   "text": ".1 ms/DIV., the small knob at CAL.: about one period on the screen.",
+   "badge": {
+    "timebase": -60
+   }
+  },
+  {
+   "control": "level",
+   "text": "LEVEL pushed in (automatic), about the middle. I/II, ALT. and EXT. out, the slide switch beside them on AC.",
+   "badge": {
+    "level": 60
+   }
+  },
+  {
+   "control": "screen",
+   "text": "Green, good: flat tops up to the edge. Orange, CH. I overshoots: a peak after every edge that settles within a division or so, drawn much too large here. Really it is a millimetre at most, so set FOCUS sharp and look along a graticule line."
+  },
+  {
+   "control": "bnc2",
+   "text": "The same on CH. II to compare: wire, DC and .5 V/DIV. there, CHI/II and the trigger's I/II pressed in. Only CH. I peaks: its attenuator (switch contacts, trimmers). Both peak: the Y output stage they share. Neither: look at the clock's signal.",
+   "badge": {
+    "bnc2": 60
+   }
+  }
+ ],
+ "screen": {
+  "traces": [
+   {
+    "points": [
+     [
+      -5.0,
+      2.6
+     ],
+     [
+      -4.794,
+      2.397
+     ],
+     [
+      -4.588,
+      2.263
+     ],
+     [
+      -4.381,
+      2.174
+     ],
+     [
+      -4.175,
+      2.115
+     ],
+     [
+      -3.969,
+      2.076
+     ],
+     [
+      -3.763,
+      2.05
+     ],
+     [
+      -3.556,
+      2.033
+     ],
+     [
+      -3.35,
+      2.022
+     ],
+     [
+      -3.144,
+      2.015
+     ],
+     [
+      -2.938,
+      2.01
+     ],
+     [
+      -2.731,
+      2.006
+     ],
+     [
+      -2.525,
+      2.004
+     ],
+     [
+      -2.319,
+      2.003
+     ],
+     [
+      -2.113,
+      2.002
+     ],
+     [
+      -1.906,
+      2.001
+     ],
+     [
+      -1.7,
+      2.001
+     ],
+     [
+      -1.494,
+      2.001
+     ],
+     [
+      -1.287,
+      2.0
+     ],
+     [
+      -1.081,
+      2.0
+     ],
+     [
+      -0.875,
+      2.0
+     ],
+     [
+      -0.669,
+      2.0
+     ],
+     [
+      -0.462,
+      2.0
+     ],
+     [
+      -0.256,
+      2.0
+     ],
+     [
+      -0.05,
+      2.0
+     ]
+    ],
+    "color": "#e07000",
+    "width": 4
+   },
+   {
+    "points": [
+     [
+      0.05,
+      -2.6
+     ],
+     [
+      0.256,
+      -2.397
+     ],
+     [
+      0.463,
+      -2.263
+     ],
+     [
+      0.669,
+      -2.174
+     ],
+     [
+      0.875,
+      -2.115
+     ],
+     [
+      1.081,
+      -2.076
+     ],
+     [
+      1.288,
+      -2.05
+     ],
+     [
+      1.494,
+      -2.033
+     ],
+     [
+      1.7,
+      -2.022
+     ],
+     [
+      1.906,
+      -2.015
+     ],
+     [
+      2.112,
+      -2.01
+     ],
+     [
+      2.319,
+      -2.006
+     ],
+     [
+      2.525,
+      -2.004
+     ],
+     [
+      2.731,
+      -2.003
+     ],
+     [
+      2.937,
+      -2.002
+     ],
+     [
+      3.144,
+      -2.001
+     ],
+     [
+      3.35,
+      -2.001
+     ],
+     [
+      3.556,
+      -2.001
+     ],
+     [
+      3.763,
+      -2.0
+     ],
+     [
+      3.969,
+      -2.0
+     ],
+     [
+      4.175,
+      -2.0
+     ],
+     [
+      4.381,
+      -2.0
+     ],
+     [
+      4.588,
+      -2.0
+     ],
+     [
+      4.794,
+      -2.0
+     ],
+     [
+      5.0,
+      -2.0
+     ]
+    ],
+    "color": "#e07000",
+    "width": 4
+   },
+   {
+    "points": [
+     [
+      -5,
+      2
+     ],
+     [
+      -0.05,
+      2
+     ]
+    ]
+   },
+   {
+    "points": [
+     [
+      0.05,
+      -2
+     ],
+     [
+      5,
+      -2
+     ]
+    ]
+   },
+   {
+    "points": [
+     [
+      0,
+      2
+     ],
+     [
+      0,
+      -2
+     ]
+    ],
+    "width": 1
+   }
+  ],
+  "labels": [
+   {
+    "x": -2.4,
+    "y": 1.5,
+    "text": "flat: good"
+   },
+   {
+    "x": -2.5,
+    "y": 2.75,
+    "text": "peak: overshoot (exaggerated)",
+    "color": "#b05000"
+   }
+  ]
+ }
+}
