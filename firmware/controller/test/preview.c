@@ -25,13 +25,14 @@ void sid_bus_mute(bool on) { (void)on; }
 
 struct settings settings = {.drift = true, .round = true};
 
-bool roms_firmware(const char *name) { (void)name; return true; }
 bool roms_known(void) { return true; }
 bool roms_reached(void) { return true; }
-bool app_game_here(unsigned game) { return game == BOOT_MWORLD; }
-bool app_game_there(unsigned game) { (void)game; return true; }
-bool app_game_may(unsigned game) { (void)game; return true; }
-bool app_game_waits(unsigned game) { (void)game; return false; }
+bool app_game_waits(const char *name) { (void)name; return false; }
+const char *shelf_title(const char *name) { return name; }
+const char *shelf_next(const char *from, int dir) { (void)dir; return *from == 'M' ? "F-ZERO" : "MARIO WORLD"; }
+bool shelf_there(const char *name) { return *name; }
+bool shelf_here(const char *name) { return *name == 'M'; }
+bool shelf_coming(void) { return false; }
 const char *timesync_state(void) { return "CONNECTED"; }
 void sid_bus_speaker(bool on) { (void)on; }
 

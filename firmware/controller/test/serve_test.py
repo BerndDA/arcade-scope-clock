@@ -158,10 +158,27 @@ with tempfile.TemporaryDirectory() as d:
     for n in range(7):
         os.remove(games[n])
 
-    # the programs for the boot loader, each with its SHA-256
+    # the programs for the boot loader, each with its SHA-256 and its title: all there are in the folder
     prog = struct.pack("<II", 0x20082000, 0x10000101) + bytes(5000)
-    assert "kart.bin: not a program" in write(file("doom.bin", prog), file("fzero.bin", prog + b"F"), file("mworld.bin", prog + b"W"), file("wolf.bin", prog + b"3D"), file("jack.bin", prog + b"J"), file("kart.bin", bytes(5000)))
-    assert index(disk, "games") == {f"firmware/{n} " + hashlib.sha256(p).hexdigest(): p for n, p in (("DOOM", prog), ("FZERO", prog + b"F"), ("MWORLD", prog + b"W"), ("WOLF", prog + b"3D"), ("JACK", prog + b"J"))}
+
+    def titled(text):
+        p = bytearray(prog)
+        struct.pack_into("<5I", p, 0x124, 0x7188EBF2, 0x10000400, 0x10000408, 0, 0xE71AA390)
+        struct.pack_into("<2I", p, 0x400, 0x10000420, 0x10000410)
+        struct.pack_into("<3I", p, 0x410, 0x50520006, 0xB6A07C19, 0x10000430)
+        struct.pack_into("<3I", p, 0x420, 0x50520006, 0x02031C86, 0x10000450)
+        p[0x430:0x430 + len(text)] = text
+        return bytes(p)
+    folder = os.path.join(d, "firmware")
+    os.mkdir(folder)
+    programs = {"doom": prog, "fzero": prog + b"F", "jack": titled(b"Jack in the Dark"), "newgame8": titled(b"A NEW GAME WITH A LONG NAME"), "clock": prog + b"C"}
+    for n, p in {**programs, "kart": bytes(5000), "too-long-a-name": prog}.items():
+        file(f"../firmware/{n}.bin", p)
+    file("../firmware/half.bin.new", prog)
+    said = write(folder)
+    assert "kart.bin: not a program" in said and "too-long-a-name.bin: a program's name" in said and "half" not in said, said
+    titles = {"fzero": " F-ZERO", "jack": " JACK IN THE DARK", "newgame8": " A NEW GAME WIT"}
+    assert index(disk, "games") == {f"firmware/{n.upper()} {hashlib.sha256(p).hexdigest()}{titles.get(n, '')}": p for n, p in programs.items()}, list(index(disk, "games"))
 
     server = subprocess.Popen([sys.executable, TOOL, "--out", out, "--port", "0", tunes + "/a.sid"], stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, text=True)

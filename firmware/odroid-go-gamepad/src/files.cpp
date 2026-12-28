@@ -179,14 +179,17 @@ static bool isSigned(const char *what, const char *path, uint32_t size, uint32_t
 
 // What the screen calls a large file: its program's name, from the list. "": a small one
 static const char *title(const char *path, size_t size) {
-  static const char *const names[][2] = {{"KART", "MARIO KART"}, {"FZERO", "F-ZERO"}, {"MWORLD", "MARIO WORLD"}, {"DOOM", "DOOM"}, {"CLOCK", "THE CLOCK"}};
   if (size < 300000) return "";
   File f = SD.open(String(ROOT) + "/games.txt");
-  const char *found = "PROGRAM";
+  static char found[20];
+  strcpy(found, "PROGRAM");
   while (f && f.available()) {
     const String l = f.readStringUntil('\n');
     if (l.indexOf(strrchr(path, '/') + 1) < 0) continue;
-    for (const auto &n : names) if (l.indexOf(String("firmware/") + n[0] + " ") >= 0) found = n[1];
+    const int at = l.indexOf("firmware/") + 9, sum = l.indexOf(' ', at), title = l.indexOf(' ', sum + 1);
+    if (at < 9 || sum < 0) continue;
+    const String name = title > 0 ? l.substring(title + 1) : l.substring(at, sum);     // "firmware/JACK <sha256> JACK IN THE DARK"
+    snprintf(found, sizeof found, "%s", name == "CLOCK" ? "THE CLOCK" : name.c_str());
   }
   if (f) f.close();
   return found;

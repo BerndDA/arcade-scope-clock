@@ -1,5 +1,9 @@
-/* The game's own memory behind the battery (2 KB: best times, cups won). It comes from the clock and goes back there,
- * for the server: ../../common/boot/carry.h, ../../controller/src/system/times.h */
+/*
+ * What a program keeps from one time to the next, 2 KB: it comes from the clock and goes back there, for the server and
+ * the gamepad's card (carry.h, ../../controller/src/system/times.h), as /state/<name>, by the target's name in CMake
+ * without "scope_". A program builds saves.c, calls these and is done: neither the clock nor the server has to know it.
+ * The SNES games give their cartridge's battery memory, another its own struct, padded to SAVE_BYTES; zeros: nothing yet.
+ */
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

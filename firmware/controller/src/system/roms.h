@@ -32,9 +32,10 @@ void roms_choose(enum rom_kind k, int i);
 void roms_step(enum rom_kind k, int dir);
 const char *roms_label(enum rom_kind k);                /* its name, or why there is none */
 
-/* The boot loader (firmware/boot) can load it from there: DOOM, CLOCK. Only the list's word */
+/* A program for the boot loader (firmware/boot) is there, by name: DOOM, CLOCK, ... Only the list's word */
 bool roms_firmware(const char *name);
 bool roms_program(const char *name, uint32_t *size, uint32_t *crc);   /* the same, and which file it is */
+const char *roms_title(const char *name);               /* what people call it; "": the list doesn't say */
 
 /* A game's file to `to`, at most max bytes; at_end: to the end of these. By its name, or NULL: the list's i-th.
  * The memory is ours until roms_stop() */

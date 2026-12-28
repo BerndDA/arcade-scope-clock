@@ -101,8 +101,8 @@ build-host/roms_test: test/roms_test.c src/system/roms.c src/system/roms.h src/s
 	@mkdir -p build-host
 	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -Itest/fake $(filter -I%,$(CFLAGS)) '-DMODE_VAR(x)=' -o $@ test/roms_test.c src/system/remote.c src/system/crc32.c
 
-# Mario Kart's best times, the clock's side and Kart's
-build-host/times_test: test/times_test.c src/system/times.c src/system/times.h ../common/boot/carry.h ../kart/src/saves.c ../kart/src/saves.h
+# What the games keep, the clock's side and theirs
+build-host/times_test: test/times_test.c src/system/times.c src/system/times.h ../common/boot/carry.h ../common/boot/saves.c ../common/boot/saves.h
 	@mkdir -p build-host
 	cc -std=gnu11 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/boot -o $@ test/times_test.c
 
@@ -254,9 +254,9 @@ build-host/install_test: test/install_test.c src/system/install.c src/system/ins
 	@mkdir -p build-host
 	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/boot -o $@ test/install_test.c src/system/install.c src/system/crc32.c
 
-build-host/menu_test: test/menu_test.c src/scenes/dac_menu.c src/scenes/clock_menu.c src/scenes/help.c src/scenes/help.h src/scenes/menu.c src/output/brightness.c src/scenes/menu.h src/system/roms.h ../common/boot/programs.h
+build-host/menu_test: test/menu_test.c src/scenes/dac_menu.c src/scenes/clock_menu.c src/scenes/help.c src/scenes/help.h src/scenes/menu.c src/output/brightness.c src/scenes/menu.h src/system/roms.h src/system/shelf.c src/system/shelf.h ../common/boot/programs.h
 	@mkdir -p build-host
-	cc $(CFLAGS) -I../common/snes -I../common/boot -o $@ test/menu_test.c src/scenes/clock_menu.c src/scenes/help.c src/scenes/menu.c -DSID_BUS_PARALLEL src/output/brightness.c $(wildcard ../common/scope/*.c) -lm
+	cc $(CFLAGS) -I../common/snes -I../common/boot -o $@ test/menu_test.c src/scenes/clock_menu.c src/scenes/help.c src/scenes/menu.c src/system/shelf.c -DSID_BUS_PARALLEL src/output/brightness.c $(wildcard ../common/scope/*.c) -lm
 
 build-host/brightness_test: test/brightness_test.c src/output/brightness.c src/output/brightness.h src/scenes/menu.c src/scenes/menu.h test/fake/hardware/i2c.h
 	@mkdir -p build-host

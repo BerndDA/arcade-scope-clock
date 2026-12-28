@@ -246,10 +246,14 @@ int main(void)
 	trouble = 0;
 	char games[sizeof index_text];
 	strcpy(games, strchr(index_text, '\n') + 1);
-	snprintf(index_text, sizeof index_text, "SCOPE1 %d\n3818664 0badcafe firmware/DOOM %064d\n%s", count_there() + 1, 7, games);
+	snprintf(index_text, sizeof index_text, "SCOPE1 %d\n3818664 0badcafe firmware/DOOM %064d\n5000 0badcaf0 firmware/JACK %064d JACK IN THE DARK\n5000 0badcaf1 firmware/CLOCKWRK %064d TWELVE LETTERS AND MORE\n%s", count_there() + 3, 7, 8, 9, games);
 	roms_look_again();
 	comes(3000);
 	CHECK(roms_known() && roms_firmware("DOOM") && !roms_firmware("DOO") && !roms_firmware("CLOCK"), "the programs");
+	uint32_t size, crc;
+	CHECK(roms_program("JACK", &size, &crc) && size == 5000 && crc == 0x0badcaf0 && !strcmp(roms_title("JACK"), "JACK IN THE DARK"), "%s", roms_title("JACK"));
+	CHECK(!*roms_title("DOOM") && !*roms_title("KART") && !strcmp(roms_name(ROM_FIRMWARE, 0), "DOOM") && roms_count(ROM_FIRMWARE) == 3, "%s", roms_title("DOOM"));
+	CHECK(!strcmp(roms_title("CLOCKWRK"), "TWELVE LETTERS"), "%s", roms_title("CLOCKWRK"));     /* what there is room for */
 	make_index();
 	roms_look_again();
 	comes(3000);

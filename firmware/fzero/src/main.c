@@ -87,7 +87,7 @@ void __attribute__((used)) fault_note(const uint32_t *f)
 	watchdog_hw->scratch[0] = FAULT;
 	watchdog_hw->scratch[1] = f[6];
 	watchdog_hw->scratch[2] = f[5];
-	boot_note(BOOT_FZERO);          /* else the clock starts */
+	boot_note(BOOT_GAME);          /* else the clock starts */
 	watchdog_reboot(0, 0, 0);
 	for (;;) tight_loop_contents();
 }

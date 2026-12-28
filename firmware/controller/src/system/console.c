@@ -26,6 +26,7 @@
 #include "radio.h"
 #include "roms.h"
 #include "settings.h"
+#include "shelf.h"
 #include "sidtest.h"
 #include "brightness.h"
 #include "timesync.h"
@@ -70,8 +71,7 @@ void console_help(void)
 	       "     @bright [1-10|code 0-4095]  the tube's brightness, on a tube board that has it over I2C\n"
 	       "     @spot  the spot killer's test: 3 s without SYNC, the picture must go dark\n"
 	       "     @scene [NAME|N]  the scenes, or straight into one (a game at once)\n"
-	       "     @kart, @fzero, @mworld, @wolf, @jack  Super Mario Kart, F-Zero, Super Mario World, Wolfenstein, Jack in the Dark, programs of their own (back: START held there)\n"
-	       "     @doom  Doom from the server (a minute; back: QUIT GAME there)\n"
+	       "     @NAME  a program of its own by its name, as GAMES in the menu: @kart, @fzero, @doom, ... @games lists them\n"
 	       "     @server [HOST[:PORT]|off]  where the games, tunes and comics come from (make serve on the Mac)\n"
 	       "     @pad files  the gamepad's SD card first, if it has them: its Wi-Fi on, and its address (make pad)\n"
 	       "     @fetch URL  a file from the server (make serve on the Mac) into RAM, and how fast it came\n"
@@ -315,6 +315,26 @@ static void spot_command(void)
 	printf("spot killer: SYNC %s for %d s: dark now, then the picture again = it works\n", sync_runs() ? "STILL RUNS" : "off", SPOT_MS / 1000);
 }
 
+static void games_command(void)
+{
+	const char *const first = shelf_next("", 1), *n = first;
+
+	if (!*first) { printf("no game in the flash, none on the server%s\n", roms_reached() ? " (make image in its folder, make serve)" : ", which doesn't answer"); return; }
+	do printf("  %-8s  %s%s\n", n, shelf_title(n), shelf_here(n) ? " (in the flash)" : shelf_whole(n) ? " (over the clock)" : ""); while (strcmp(n = shelf_next(n, 1), first));
+}
+/* @jack; false: there is none of that name */
+static bool game_command(const char *s)
+{
+	char name[BOOT_NAME];
+	const size_t n = strlen(s);
+
+	if (!n || n >= sizeof name) return false;
+	for (size_t i = 0; i < n; i++) if (!isalnum((unsigned char)s[i])) return false;
+	for (size_t i = 0; i <= n; i++) name[i] = (char)(s[i] >= 'a' && s[i] <= 'z' ? s[i] - 32 : s[i]);
+	if (!shelf_there(name) && !(shelf_coming() && isalpha((unsigned char)*s))) return false;
+	app_game(name);
+	return true;
+}
 static void command(const char *s)
 {
 	if (!strncmp(s, "bright", 6) && (!s[6] || s[6] == ' ')) { bright_command(s[6] ? s + 7 : ""); return; }
@@ -327,13 +347,7 @@ static void command(const char *s)
 	if (!strncmp(s, "scene", 5) && (!s[5] || s[5] == ' ')) { scene_command(s[5] ? s + 6 : ""); return; }
 	if (!strncmp(s, "vectrex", 7) && (!s[7] || s[7] == ' ')) { cart_command("vectrex", ROM_VECTREX, SCENE_VECTREX, s[7] ? s + 8 : ""); return; }
 	if (!strncmp(s, "fetch ", 6)) { fetch_command(s + 6); return; }
-	if (!strcmp(s, "kart") || !strcmp(s, "fzero") || !strcmp(s, "mworld") || !strcmp(s, "wolf") || !strcmp(s, "jack")) {
-		const unsigned game = s[0] == 'k' ? BOOT_KART : s[0] == 'f' ? BOOT_FZERO : s[0] == 'w' ? BOOT_WOLF : s[0] == 'j' ? BOOT_JACK : BOOT_MWORLD;
-		if (app_game_may(game)) app_game(game);
-		else printf("neither in the flash nor on the server (make flash in firmware/%s, make serve)\n", s[0] == 'm' ? "marioworld" : s[0] == 'w' ? "wolfenstein" : s);
-		return;
-	}
-	if (!strcmp(s, "doom")) { if (roms_firmware("DOOM") && roms_firmware("CLOCK")) app_doom(); else printf("Doom isn't on the server (make image in firmware/doom, make serve), or the clock for the way back isn't\n"); return; }
+	if (!strcmp(s, "games")) { games_command(); return; }
 	if (!strcmp(s, "wifi")) { ask(LINE_SSID, "Wi-Fi network (SSID; empty forgets it): "); return; }
 	if (!strncmp(s, "sidline", 7) && (!s[7] || s[7] == ' ')) { sidline_command(s[7] ? (unsigned)atoi(s + 8) : 0); return; }
 	if (!strcmp(s, "sidtest")) {
@@ -405,6 +419,8 @@ static void command(const char *s)
 		clock_print();
 		return;
 	}
+
+	if (game_command(s)) return;      /* the last: no game takes a command's name */
 
 	struct scope_time t;
 	int y, mo, d, h, mi, sec = 0, n;

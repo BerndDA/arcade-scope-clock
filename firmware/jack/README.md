@@ -9,11 +9,11 @@ make check     # on the Mac: a walk and the menus beside the original engine's
 make still FRAMES=1600,3000   # frames of the lean engine as PNGs, build-host/still
 make build     # build/scope_jack.uf2 (LANGUAGE=DEUTSCH ...: after make clean)
 make flash     # the game into Mario Kart's place, and start it; the clock stays. And a copy for the clock's server
-make image     # only that copy: JACK IN THE DARK in the clock's menu loads it
+make image     # only that copy: GAMES, JACK IN THE DARK in the clock's menu loads it
 make viewer    # the picture live on the Mac, over USB, in Chrome
 ```
 
-Needs `make get` in [simulator/tools/jack](../../simulator/tools/jack/README.md), the Pico SDK ([../controller/env.sh](../controller/env.sh)), and a boot loader and a clock that know this game ([../boot](../boot/README.md): `make flash` there, once, then in [../controller](../controller)). The game's data and the built firmware, which has it inside, are never in the repo.
+Needs `make get` in [simulator/tools/jack](../../simulator/tools/jack/README.md), the Pico SDK ([../controller/env.sh](../controller/env.sh)) and the boot loader ([../boot](../boot/README.md): `make flash` there, once, for the loader and the clock). The game's data and the built firmware, which has it inside, are never in the repo.
 
 | Button | |
 | --- | --- |
@@ -41,7 +41,6 @@ The strokes themselves are the Mac tool's files: [jackseen.cpp](../../simulator/
 - **A screen is a number:** which picture was put there. The pictures' strokes, by hand or traced, are made beforehand (94 KB instead of 1.1 MB), and what in a room hides a figure is kept as runs. Windows are frames of four lines.
 - **What hides what** needs the number of the polygon at each point, 320 x 200 (128 KB; the Mac tool has 640 x 400), but how near it is only for 20 rows at a time.
 - **One polygon at a time** goes from the engine to the strokes, without its table of 500.
-- **Which game is in Kart's place** the clock and the boot loader tell by the data's first word, `JCK1`, 1 MB behind the start.
 - **Slower than 5 frames a second** the game itself goes slower: a step would be too long.
 - **Not there:** saving and loading ([#25](https://github.com/BerndDA/arcade-scope-clock/issues/25)), music ([#26](https://github.com/BerndDA/arcade-scope-clock/issues/26)), the menu's other settings, the pictures' own small animations.
 

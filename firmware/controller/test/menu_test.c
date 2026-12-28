@@ -1,4 +1,4 @@
-/* The menu's SNES line: which games it offers, with a server and without (make check) */
+/* The menu's GAMES: which it offers, with a server and without, by shelf.c (make check) */
 #include <stdio.h>
 #include <string.h>
 
@@ -8,25 +8,36 @@
 #include "settings.h"
 #include "sid_bus.h"
 #include "timesync.h"
+#include "../src/system/files.h"
 #include "../src/system/roms.h"
+#include "../src/system/shelf.h"
 
 struct settings settings;
-static unsigned here, waits = BOOT_NONE;
-static bool reached, coming;            /* the server answers; its list is still to come */
-static bool on_server[8];
+static const char *waits = "";
+static bool reached;                    /* the server answers */
+/* Its list. NEWGAME8: one that nothing in the clock knows */
+static struct { const char *name, *title; bool there; uint32_t size; } on_server[] = {
+	{"CLOCK", "", true, 1500000}, {"DOOM", "DOOM", true, 3818664}, {"FZERO", "F-ZERO", true, 1700000}, {"KART", "MARIO KART", true, 1700000}, {"NEWGAME8", "", true, 5000},
+};
+#define ON_SERVER 5
+static int entry(int i) { for (int k = 0; k < ON_SERVER; k++) if (on_server[k].there && !i--) return k; return -1; }
+static int entry_of(const char *name) { for (int k = 0; k < ON_SERVER; k++) if (on_server[k].there && !strcmp(on_server[k].name, name)) return k; return -1; }
 
 const char *roms_label(enum rom_kind k) { (void)k; return ""; }
 void roms_step(enum rom_kind k, int dir) { (void)k; (void)dir; }
 void sid_bus_mute(bool on) { (void)on; }
 void sid_bus_speaker(bool on) { (void)on; }
-bool roms_firmware(const char *name) { (void)name; return false; }
-bool roms_known(void) { return reached; }
+bool roms_firmware(const char *name) { return entry_of(name) >= 0; }
+bool roms_program(const char *name, uint32_t *size, uint32_t *crc) { const int k = entry_of(name); if (k >= 0) { *size = on_server[k].size; *crc = 0; } return k >= 0; }
+const char *roms_title(const char *name) { const int k = entry_of(name); return k < 0 ? "" : on_server[k].title; }
+int roms_count(enum rom_kind k) { int n = 0; (void)k; while (entry(n) >= 0) n++; return n; }
+const char *roms_name(enum rom_kind k, int i) { (void)k; return on_server[entry(i)].name; }
+bool files_any(void) { return true; }
+static bool known;
+bool roms_known(void) { return known; }
 bool roms_reached(void) { return reached; }
 const char *timesync_state(void) { return "CONNECTED"; }
-bool app_game_here(unsigned game) { return here == game; }
-bool app_game_there(unsigned game) { return here == game || (reached && on_server[game]); }
-bool app_game_may(unsigned game) { return app_game_there(game) || coming; }
-bool app_game_waits(unsigned game) { return waits == game; }
+bool app_game_waits(const char *name) { return *name && !strcmp(waits, name); }
 
 #include "clock_menu.h"
 #include "notes.h"
@@ -71,7 +82,7 @@ static void fits(const struct menu_app *a)
 static int own_values[2];
 static const char *own_value(int i) { static char s[2][8]; snprintf(s[i], 8, "%d", own_values[i]); return s[i]; }
 static void own_change(int i, int dir) { own_values[i] += dir; }
-static const char *label = "SNES";
+static const char *label = "GAMES";
 static void line(const char *value, bool arrows, const char *what)
 {
 	struct scope_menu_line l[MENU_LINES_MAX];
@@ -83,10 +94,10 @@ static void line(const char *value, bool arrows, const char *what)
 		bad++;
 	}
 }
-static void starts(unsigned game, const char *what)
+static void starts(const char *game, const char *what)
 {
 	const enum menu_action a = menu_key(MENU_OK);
-	if (game == BOOT_NONE ? a != MENU_NONE : a != MENU_GAME || menu_game() != game) { printf("%s: starts something else\n", what); bad++; }
+	if (!*game ? a != MENU_NONE : a != MENU_GAME || strcmp(menu_game(), game)) { printf("%s: starts something else\n", what); bad++; }
 }
 
 int main(void)
@@ -94,64 +105,63 @@ int main(void)
 	struct scope_menu_line l[MENU_LINES_MAX];
 	const char *title;
 	int sel;
-	for (int i = 0; i < MENU_LINES_MAX && (menu_lines(&title, l, &sel), strcmp(l[sel].label, "SNES")); i++) menu_key(MENU_DOWN);
+	for (int i = 0; i < MENU_LINES_MAX && (menu_lines(&title, l, &sel), strcmp(l[sel].label, "GAMES")); i++) menu_key(MENU_DOWN);
 
-	here = BOOT_FZERO;
-	line("F-ZERO", false, "no server");
+	/* no server */
+	for (int k = 0; k < ON_SERVER; k++) on_server[k].there = false;
+	line("NO SERVER", false, "no network");
+	strcpy(settings.ssid, "home");
+	line("LOADING", false, "the list comes");
+	starts("", "the list comes");
+	known = true;
+	line("NO SERVER", false, "nothing there");
+	starts("", "nothing there");
+	shelf_flash("WOLF", "WOLFENSTEIN");
+	line("WOLFENSTEIN", false, "one in the flash, no server");
 	menu_key(MENU_RIGHT);
-	line("F-ZERO", false, "no server, right");
-	starts(BOOT_FZERO, "no server");
-	reached = on_server[BOOT_KART] = on_server[BOOT_FZERO] = on_server[BOOT_MWORLD] = true;
-	line("F-ZERO", true, "the server is there");
+	line("WOLFENSTEIN", false, "right");
+	starts("WOLF", "in the flash");
+	shelf_flash("OLDER", "");
+	line("OLDER", false, "one without a title");
+	/* and with one */
+	reached = true;
+	shelf_flash("FZERO", "");
+	for (int k = 0; k < ON_SERVER; k++) on_server[k].there = true;
+	line("F-ZERO", true, "the server is there");            /* never the clock itself */
 	menu_key(MENU_RIGHT);
-	line("MARIO WORLD", true, "right");
+	line("MARIO KART", true, "right");
 	menu_key(MENU_RIGHT);
-	line("MARIO KART", true, "right, round");
+	line("NEWGAME8", true, "one nobody knows");
+	starts("NEWGAME8", "one nobody knows");
+	menu_key(MENU_RIGHT);
+	line("DOOM", true, "right, round");
+	if (!shelf_whole("DOOM") || shelf_whole("KART") || shelf_whole("NOTHERE")) { printf("what lies over the clock\n"); bad++; }
+	starts("DOOM", "from the server");
+	on_server[0].there = false;
+	line("F-ZERO", true, "no clock for the way back from Doom");
 	menu_key(MENU_LEFT);
-	line("MARIO WORLD", true, "left, round");
-	starts(BOOT_MWORLD, "from the server");
-	waits = BOOT_MWORLD;
+	line("NEWGAME8", true, "left, round");
+	on_server[0].there = true;
+	shelf_flash("JACK", "JACK IN THE DARK");
+	menu_key(MENU_RIGHT);
+	menu_key(MENU_LEFT);
+	menu_key(MENU_LEFT);
+	line("MARIO KART", true, "to and fro");
+	for (int i = 0; i < 2; i++) menu_key(MENU_RIGHT);
+	line("JACK IN THE DARK", true, "in the flash, and not on the server");
+	menu_key(MENU_LEFT);
+	waits = "NEWGAME8";
 	line("LOADING", false, "it waits");
 	menu_key(MENU_LEFT);
 	line("LOADING", false, "no other meanwhile");
-	waits = BOOT_NONE;
+	waits = "";
 	reached = false;
-	line("F-ZERO", false, "the server went away");
-	starts(BOOT_FZERO, "the server went away");
+	line("JACK IN THE DARK", false, "the server went away");
+	starts("JACK", "the server went away");
+	shelf_flash("", "");
 	reached = true;
-	on_server[BOOT_MWORLD] = false;
-	menu_key(MENU_RIGHT);
-	line("MARIO KART", true, "one isn't on the server");
-	here = BOOT_NONE;
-	reached = false;
-	line("NO SERVER", false, "nothing there");
-	starts(BOOT_NONE, "nothing there");
-	coming = true;
-	line("LOADING", false, "the list comes");
-	coming = false;
-	reached = true;
-	memset(on_server, 0, sizeof on_server);
+	for (int k = 0; k < ON_SERVER; k++) on_server[k].there = false;
 	line("NOT LOADED", false, "none on the server");
-	/* Wolfenstein, a line of its own below */
-	menu_key(MENU_DOWN);
-	label = "WOLFENSTEIN";
-	line("NOT LOADED", false, "Wolfenstein isn't on the server");
-	starts(BOOT_NONE, "Wolfenstein isn't on the server");
-	on_server[BOOT_WOLF] = true;
-	line("", false, "Wolfenstein on the server");
-	starts(BOOT_WOLF, "Wolfenstein on the server");
-	reached = false;
-	line("NO SERVER", false, "Wolfenstein without a server");
-	here = BOOT_WOLF;
-	starts(BOOT_WOLF, "Wolfenstein in the flash");
-	here = BOOT_NONE;
-	/* Jack in the Dark, the next */
-	menu_key(MENU_DOWN);
-	label = "JACK IN THE DARK";
-	reached = true;
-	line("NOT LOADED", false, "Jack isn't on the server");
-	on_server[BOOT_JACK] = true;
-	starts(BOOT_JACK, "Jack on the server");
 	/* a scene's own page: first, then the clock's, then closed; its values are its own */
 	static const char *const labels[] = {"ONE", "TWO"};
 	static const struct menu_app own = {.title = "OWN", .n = 2, .labels = labels, .value = own_value, .change = own_change};

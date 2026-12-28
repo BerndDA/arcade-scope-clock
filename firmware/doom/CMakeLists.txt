@@ -39,6 +39,8 @@ set(CLOCKS ${CLOCK}/output/beam.c ${CLOCK}/output/stream.c ${CLOCK}/output/vfill
     ${CLOCK}/system/settings.c ${CLOCK}/system/pad.c ${COMMON}/pad/padlink.c ${CLOCK}/sound/sid_bus.c)
 list(REMOVE_ITEM NAMES ${DOOM}/am_map.c)     # doommap.c includes it
 add_executable(scope_doom ${OURS} ${CLOCKS} ${SIM}/doommap.c ${NAMES} ${ANGLES})
+# The clock, its server and the boot loader know it by the target's name (../common/boot/programs.h), people by this
+pico_set_program_description(scope_doom "DOOM")
 pico_generate_pio_header(scope_doom ${CLOCK}/output/beam.pio)
 pico_btstack_make_gatt_header(scope_doom PRIVATE ${CLOCK}/system/clock_gatt.gatt)
 target_include_directories(scope_doom PRIVATE engine src ${CMAKE_CURRENT_BINARY_DIR} ${SIM} ${CLOCK}/output ${CLOCK}/system ${CLOCK}/sound ${COMMON}/scope ${COMMON}/snes ${COMMON}/boot ${COMMON}/pad ${CMAKE_CURRENT_LIST_DIR}/../../build/pad)

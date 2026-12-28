@@ -45,8 +45,10 @@ set(COMMON ${CMAKE_CURRENT_LIST_DIR}/../common)
 set(DOOM ${CMAKE_CURRENT_LIST_DIR}/../doom/src)
 set(CLOCKS ${CLOCK}/output/beam.c ${CLOCK}/output/stream.c ${CLOCK}/output/vfill.c ${CLOCK}/output/calib.c ${CLOCK}/output/spirals.c
     ${CLOCK}/system/settings.c ${CLOCK}/system/pad.c ${CLOCK}/sound/sid_bus.c)
-add_executable(scope_kart src/main.c src/picture.c src/profile.c src/saves.c src/scene.c ${SOUNDS} src/tracks.S ${DOOM}/usbview.c ${CLOCKS} ${CONSOLE}
+add_executable(scope_kart src/main.c src/picture.c src/profile.c ${COMMON}/boot/saves.c src/scene.c ${SOUNDS} src/tracks.S ${DOOM}/usbview.c ${CLOCKS} ${CONSOLE}
     ${TOOL}/smklines.c ${TOOL}/smkmenus.c ${TOOL}/smkdrivers.c ${COMMON}/scope/dlist.c)
+# The clock, its server and the boot loader know it by the target's name (../common/boot/programs.h), people by this
+pico_set_program_description(scope_kart "MARIO KART")
 pico_generate_pio_header(scope_kart ${CLOCK}/output/beam.pio)
 pico_btstack_make_gatt_header(scope_kart PRIVATE ${CLOCK}/system/clock_gatt.gatt)
 target_include_directories(scope_kart PRIVATE src ${CMAKE_CURRENT_BINARY_DIR} ${SNES} ${SNES}/test ${TOOL} ${GAME}/dsp1 ${DOOM} ${CLOCK}/output ${CLOCK}/system ${CLOCK}/sound ${COMMON}/scope ${COMMON}/boot)

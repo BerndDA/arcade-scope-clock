@@ -53,6 +53,17 @@ static int find_name(enum rom_kind k, const char *name)
 	return -1;
 }
 
+/* A program's line goes on with its SHA-256, for the boot loader, and its title: kept as "JACK", 0, "JACK IN THE DARK" */
+static void program(char *name, const char *s, int len)
+{
+	const char *const sum = memchr(s, ' ', (size_t)len), *const title = sum ? memchr(sum + 1, ' ', (size_t)(len - (sum + 1 - s))) : NULL;
+	const int n = sum ? (int)(sum - s) : len;
+
+	if (n >= ROMS_NAME - 1) return;              /* (none has so long a name) */
+	name[n] = name[n + 1] = 0;
+	if (title) snprintf(name + n + 1, (size_t)(ROMS_NAME - 1 - n), "%.*s", len - (int)(title + 1 - s), title + 1);
+}
+
 static bool read_list(void)
 {
 	char was[ROM_KINDS][ROMS_NAME];
@@ -69,7 +80,9 @@ static bool read_list(void)
 			list[count].crc = l.crc;
 			list[count].size = l.size & 0xFFFFFF;
 			list[count].kind = (uint8_t)k;
-			snprintf(list[count++].name, ROMS_NAME, "%.*s", l.len - n, l.name + n);
+			char *const name = list[count++].name;
+			snprintf(name, ROMS_NAME, "%.*s", l.len - n, l.name + n);
+			if (k == ROM_FIRMWARE) program(name, l.name + n, l.len - n);
 			break;
 		}
 	}
@@ -149,16 +162,18 @@ void roms_forget(void)
 	roms_look_again();
 }
 
-bool roms_program(const char *name, uint32_t *size_is, uint32_t *crc)   /* behind it in the list: its SHA-256 */
+bool roms_program(const char *name, uint32_t *size_is, uint32_t *crc)
 {
-	const size_t n = strlen(name);
-	for (int i = 0; i < count; i++)
-		if (list[i].kind == ROM_FIRMWARE && !strncmp(list[i].name, name, n) && list[i].name[n] == ' ') {
-			*size_is = list[i].size;
-			*crc = list[i].crc;
-			return true;
-		}
-	return false;
+	const int i = find_name(ROM_FIRMWARE, name), n = i < 0 ? -1 : find(ROM_FIRMWARE, i);
+	if (n < 0) return false;
+	*size_is = list[n].size;
+	*crc = list[n].crc;
+	return true;
+}
+const char *roms_title(const char *name)
+{
+	const int i = find_name(ROM_FIRMWARE, name), n = i < 0 ? -1 : find(ROM_FIRMWARE, i);
+	return n < 0 ? "" : list[n].name + strlen(list[n].name) + 1;
 }
 bool roms_firmware(const char *name)
 {

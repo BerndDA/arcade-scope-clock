@@ -14,7 +14,8 @@ What the clock asks for:
                          HVSC's tunes are in further lists, tunesaa.txt ... (hvsc.py makes them); tunes.txt then begins "SCOPE1 <files> <lists>"
     /tunes/<crc32>       the file; a changed file has another address, so an old index never gets a wrong one
     /games.txt           all games: c64/GIANA, vectrex/MINE STORM (the BIOS, first), vectrex/..., gameboy/...,
-                         firmware/DOOM <sha256>, firmware/CLOCK, firmware/KART, firmware/FZERO, firmware/MWORLD, firmware/WOLF, firmware/JACK: for the boot loader (../../boot)
+                         firmware/CLOCK <sha256>, firmware/JACK <sha256> JACK IN THE DARK, ...: every program in firmware/, for the clock's
+                         menu and the boot loader (../../boot): its file's name, and the title from its description in CMake
     /spc/<crc32>         a song of the SNES by itself; its name in the index: GAME/TITLE, a game's one after the other
     /mod/<crc32>         an Amiga module (.mod), or FastTracker's (.xm) as xm.py packs it, up to MOD_MAX bytes
     /radio.txt           the web radio's stations, an M3U playlist: tools/radio.m3u (or a .m3u FILE), without what the clock can't play
@@ -43,7 +44,7 @@ OUT = os.path.join(SERVER, "www")
 C64_GAMES = ("giana", "bubble", "frogger", "boulder", "thrust")
 DEFAULT = [os.path.join(SERVER, "tunes"), os.path.join(SERVER, "comics.bin"),
            *(os.path.join(SERVER, "c64", g + ".c64") for g in C64_GAMES),
-           *(os.path.join(SERVER, "firmware", p + ".bin") for p in ("clock", "kart", "fzero", "mworld", "wolf", "jack", "doom")),
+           os.path.join(SERVER, "firmware"),
            os.path.join(SERVER, "vectrex", "bios.bin"), os.path.join(SERVER, "vectrex", "carts"), os.path.join(SERVER, "gameboy"), os.path.join(SERVER, "mod"),
            os.path.join(CONTROLLER, "..", "common", "crazy", "more"), os.path.join(SERVER, "acts")]
 SPC = os.path.join(SERVER, "spc")
@@ -59,6 +60,8 @@ GAMES_MAX = 64              # and how many games
 GAMEBOY_MAX = 0x20000       # it has room for a cartridge of 128 KB
 MOD_MAX = 162 * 1024        # MOD_ROOM in src/scenes/mod_tunes.c
 ACT_MAX = 24 * 1024         # a script for CRAZY CLOCK (../common/crazy)
+PROGRAM_NAME, PROGRAM_LABEL = 8, 22     # a program's name, and that with its title (ROMS_NAME, too)
+TITLES = {"KART": "MARIO KART", "FZERO": "F-ZERO", "MWORLD": "MARIO WORLD", "WOLF": "WOLFENSTEIN"}  # of builds from before they had their own
 MINE_STORM = "vectrex/MINE STORM"      # the BIOS, with this game in it: always there, always first
 
 
@@ -104,6 +107,31 @@ def vectrex_name(rom, path):
                 if len(name) >= 2:
                     return name
     return clean(stem(path))
+
+
+def program_title(data):
+    """Its description, by the SDK's table in the image (../common/boot/programs.h reads it, too); "" if it has none"""
+    def word(at):
+        return struct.unpack_from("<I", data, at)[0] if 0 <= at <= len(data) - 4 else 0
+    for at in range(0, 0x400, 4):
+        if word(at) == 0x7188EBF2 and word(at + 16) == 0xE71AA390:
+            first, last = (word(at + k) - 0x10000000 for k in (4, 8))
+            for p in range(max(first, 0), min(last, len(data)), 4):
+                e = word(p) - 0x10000000
+                if word(e) & 0xFFFF == 6 and word(e + 4) == 0xB6A07C19:
+                    text = word(e + 8) - 0x10000000
+                    return clean(data[text:text + 32].split(b"\0")[0].decode("latin-1")) if text >= 0 else ""
+    return ""
+
+
+def program_label(path, data):
+    name = stem(path).upper()
+    if len(data) < 4096 or data[3] != 0x20 or data[7] != 0x10:
+        raise Failed("not a program for the Pico")
+    if not re.fullmatch(r"[A-Z0-9]{1,%d}" % PROGRAM_NAME, name):
+        raise Failed(f"a program's name has {PROGRAM_NAME} letters and digits at most")
+    title = (program_title(data) or TITLES.get(name, ""))[:PROGRAM_LABEL - len(name)].strip()
+    return f"firmware/{name} {hashlib.sha256(data).hexdigest()} {title}".strip()
 
 
 def is_spc(data):
@@ -178,16 +206,14 @@ def name_of(path, data):
                 if data[:8] != b"C64GAME2":
                     raise Failed("not a C64's state")
                 return "games", "c64/" + game.upper()
-    if base in ("clock.bin", "kart.bin", "fzero.bin", "mworld.bin", "wolf.bin", "jack.bin", "doom.bin"):
-        if len(data) < 4096 or data[3] != 0x20 or data[7] != 0x10:
-            raise Failed("not a program for the Pico")
-        return "games", f"firmware/{base[:-4].upper()} {hashlib.sha256(data).hexdigest()}"
     if base == "bios.bin":
         if len(data) != 8192:
             raise Failed(f"{len(data)} bytes, a Vectrex BIOS has 8192")
         return "games", MINE_STORM
     if ext == ".vec" or os.path.basename(os.path.dirname(os.path.abspath(path))) == "carts":
         return "games", "vectrex/" + vectrex_name(data, path)[:LABEL_MAX]
+    if ext == ".bin":
+        return "games", program_label(path, data)
     raise Failed("what kind of file?")
 
 
@@ -195,7 +221,7 @@ def in_folders(paths):
     for p in paths:
         if os.path.isdir(p):
             yield from sorted((os.path.join(d, f) for d, _, fs in os.walk(p) for f in fs if not f.startswith(".")
-                               and (os.path.basename(d) == "carts" or f.lower().endswith((".sid", ".gb", ".gbc", ".vec", ".spc", ".xm", ".lua")) or is_mod(f))),
+                               and (os.path.basename(d) == "carts" or (os.path.basename(d) == "firmware" and f.endswith(".bin")) or f.lower().endswith((".sid", ".gb", ".gbc", ".vec", ".spc", ".xm", ".lua")) or is_mod(f))),
                               key=str.lower)
         else:
             yield p

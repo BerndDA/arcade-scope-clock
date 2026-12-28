@@ -2,11 +2,13 @@
 #include "menu.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "brightness.h"
 #include "programs.h"
 #include "roms.h"
 #include "settings.h"
+#include "shelf.h"
 #include "sid_bus.h"
 #include "timesync.h"
 
@@ -14,11 +16,11 @@ const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "
                                               "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO", "COMICS",
                                               "KIWI DES SCHICKSALS", "VIDEO", "GIANA SISTERS", "TRAILER", "BUBBLE BOBBLE", "VECTREX", "GAME BOY", "FROGGER", "BOULDER DASH", "THRUST", "SNES TUNES", "MOD TUNES", "crazy clock"};
 
-enum kind { SCENE, C64GAME, VXCART, GBCART, SNES, OWN, DOOM, DRIFT, SCREEN, EDGE, SIDCHIP, SOUND, SPEAKER, WIFI, CAL, SUB, BRIGHT };
+enum kind { SCENE, C64GAME, VXCART, GBCART, PROGRAM, DRIFT, SCREEN, EDGE, SIDCHIP, SOUND, SPEAKER, WIFI, CAL, SUB, BRIGHT };
 struct item {
 	const char *label;
 	enum kind kind;
-	unsigned scene;         /* enum scene; OWN: BOOT_... */
+	unsigned scene;
 };
 /* The first page: the scenes and SETTINGS, which opens the second */
 static const struct item main_items[] = {
@@ -31,10 +33,7 @@ static const struct item main_items[] = {
 	{"C64", C64GAME, 0},                  /* the value: the game */
 	{"VECTREX", VXCART, SCENE_VECTREX},   /* the value: the cartridge */
 	{"GAME BOY", GBCART, SCENE_GAMEBOY},
-	{"SNES", SNES, 0},                    /* the value: the game, a program of its own */
-	{"WOLFENSTEIN", OWN, BOOT_WOLF},      /* one game, the same */
-	{"JACK IN THE DARK", OWN, BOOT_JACK},
-	{"DOOM", DOOM, 0},                    /* another, from the server */
+	{"GAMES", PROGRAM, 0},                /* the value: which, a program of its own */
 	{"KIWI DES SCHICKSALS", SCENE, SCENE_KIWI},
 	{"SID TUNES", SCENE, SCENE_TUNES},
 	{"SNES TUNES", SCENE, SCENE_SNES},
@@ -66,14 +65,7 @@ static const struct { const char *name; enum scene scene; } c64_games[] = {
 	{"THRUST", SCENE_THRUST},
 };
 static int c64_game;
-/* The SNES', each a program of its own: one is in the flash, the others on the server. Only those that are there */
-static const struct { const char *name; unsigned game; } snes_games[] = {
-	{"MARIO KART", BOOT_KART},
-	{"F-ZERO", BOOT_FZERO},
-	{"MARIO WORLD", BOOT_MWORLD},
-};
-static int snes_game = -1;               /* chosen here; -1: not yet */
-static unsigned game_picked;
+static char game[BOOT_NAME];             /* of the programs (shelf.h) the one chosen here; "": not yet */
 
 #define COUNT(a) ((int)(sizeof a / sizeof a[0]))
 #define N_MAIN COUNT(main_items)
@@ -96,36 +88,17 @@ static const struct menu_app *app;
 static struct page *page = &pages[0];
 static enum scene picked;
 
-/* On the server, and the clock for the way back */
-static bool doom_there(void) { return roms_firmware("DOOM") && roms_firmware("CLOCK"); }
+/* The one shown: the chosen one, else the one that starts at once, else the first; "": none is there */
+static const char *shown(void)
+{
+	const char *const first = shelf_next("", 1), *n = first;
 
-/* The one shown: the chosen one, else the one that starts at once, else the first; -1: none is there */
-static int snes_shown(void)
-{
-	int any = -1;
-	if (snes_game >= 0 && (app_game_there(snes_games[snes_game].game) || app_game_waits(snes_games[snes_game].game))) return snes_game;
-	for (int i = COUNT(snes_games) - 1; i >= 0; i--) {
-		if (app_game_here(snes_games[i].game)) return i;
-		if (app_game_there(snes_games[i].game)) any = i;
-	}
-	return any;
+	if (shelf_there(game) || app_game_waits(game)) return game;
+	do if (shelf_here(n)) return n; while (strcmp(n = shelf_next(n, 1), first));
+	return first;
 }
-static void snes_step(int dir)
-{
-	const int n = COUNT(snes_games), from = snes_shown();
-	if (from < 0 || app_game_waits(snes_games[from].game)) return;   /* it is about to start */
-	for (int i = 1; i <= n; i++) {
-		const int to = (from + dir * i + n * n) % n;
-		if (app_game_there(snes_games[to].game)) { snes_game = to; return; }
-	}
-}
-static bool snes_more(void)
-{
-	int k = 0;
-	for (int i = 0; i < COUNT(snes_games); i++) k += app_game_there(snes_games[i].game);
-	return k > 1;
-}
-unsigned menu_game(void) { return game_picked; }
+static void take(const char *name) { if (name != game) snprintf(game, sizeof game, "%s", name); }
+const char *menu_game(void) { return game; }
 
 void menu_reset(const struct menu_app *a)
 {
@@ -201,7 +174,11 @@ enum menu_action menu_key(enum menu_key k)
 		}
 		if (it->kind == VXCART) { roms_step(ROM_VECTREX, k == MENU_RIGHT ? 1 : -1); return MENU_NONE; }   /* (not stored) */
 		if (it->kind == GBCART) { roms_step(ROM_GAMEBOY, k == MENU_RIGHT ? 1 : -1); return MENU_NONE; }
-		if (it->kind == SNES) { snes_step(k == MENU_RIGHT ? 1 : -1); return MENU_NONE; }
+		if (it->kind == PROGRAM) {
+			const char *const n = shown();
+			if (!app_game_waits(n)) take(shelf_next(n, k == MENU_RIGHT ? 1 : -1));   /* else it is about to start */
+			return MENU_NONE;
+		}
 		if (it->kind == BRIGHT) { brightness_set(brightness_level() + (k == MENU_RIGHT ? 1 : -1)); return MENU_NONE; }   /* kept in the DAC, not in the settings */
 		return change(it->kind, k == MENU_RIGHT ? 1 : -1) ? MENU_SETTING : MENU_NONE;
 	case MENU_OK:
@@ -213,18 +190,9 @@ enum menu_action menu_key(enum menu_key k)
 			else brightness_look();   /* perhaps it has come */
 			return MENU_NONE;
 		}
-		if (it->kind == DOOM) return doom_there() ? MENU_DOOM : MENU_NONE;
-		if (it->kind == SNES) {
-			const int i = snes_shown();
-			if (i < 0) return MENU_NONE;
-			snes_game = i;
-			game_picked = snes_games[i].game;
-			return MENU_GAME;
-		}
-		if (it->kind == OWN) {
-			if (!app_game_there(it->scene)) return MENU_NONE;
-			game_picked = it->scene;
-			return MENU_GAME;
+		if (it->kind == PROGRAM) {
+			take(shown());
+			return *game ? MENU_GAME : MENU_NONE;
 		}
 		if (it->kind == SUB) {
 			page = &pages[1];
@@ -265,16 +233,11 @@ int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
 		case C64GAME: snprintf(v, 24, "%s", c64_games[c64_game].name); break;
 		case VXCART: snprintf(v, 24, "%s", roms_label(ROM_VECTREX)); break;
 		case GBCART: snprintf(v, 24, "%s", roms_label(ROM_GAMEBOY)); break;
-		case DOOM: snprintf(v, 24, "%s", doom_there() ? "" : roms_known() ? "NOT LOADED" : "NO SERVER"); edit = false; break;
-		case OWN:
-			snprintf(v, 24, "%s", app_game_waits(page->items[i].scene) ? "LOADING" : app_game_there(page->items[i].scene) ? "" : roms_reached() ? "NOT LOADED" : app_game_may(page->items[i].scene) ? "LOADING" : "NO SERVER");
-			edit = false;
-			break;
-		case SNES: {
-			const int g = snes_shown();
-			const bool waits = g >= 0 && app_game_waits(snes_games[g].game);
-			snprintf(v, 24, "%s", waits ? "LOADING" : g >= 0 ? snes_games[g].name : roms_reached() ? "NOT LOADED" : app_game_may(BOOT_KART) ? "LOADING" : "NO SERVER");
-			edit = !waits && snes_more();
+		case PROGRAM: {
+			const char *const n = shown();
+			const bool waits = app_game_waits(n);
+			snprintf(v, 24, "%s", waits ? "LOADING" : *n ? shelf_title(n) : roms_reached() ? "NOT LOADED" : shelf_coming() ? "LOADING" : "NO SERVER");
+			edit = !waits && *n && strcmp(shelf_next(n, 1), n);
 			break;
 		}
 		case DRIFT: snprintf(v, 16, "%s", settings.drift ? "ON" : "OFF"); break;

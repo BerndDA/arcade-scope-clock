@@ -219,7 +219,7 @@ static void play(void)
     watchdog_enable(8000, true);
     sound_run();
     lean_run(jack_data);
-    boot_into(BOOT_JACK);                       /* over: from the title */
+    boot_into(BOOT_GAME);                       /* over: from the title */
 }
 
 static void card(void)

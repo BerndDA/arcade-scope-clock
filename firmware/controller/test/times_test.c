@@ -1,4 +1,4 @@
-/* The games' records: the clock's side (src/system/times.c) and the games' (../kart/src/saves.c, for F-Zero, too) in turn,
+/* What the games keep: the clock's side (src/system/times.c) and the games' (../common/boot/saves.c) in turn, five of them for three places,
  * now the one, now the other, with a server and a gamepad that come and go, crashes and power cuts at random. What was driven gets to
  * both that are there; what is there is never lost for times driven without it, and nothing is stored where nobody looked. */
 #include <stdio.h>
@@ -6,25 +6,29 @@
 #include <string.h>
 
 #define CARRY_HOST
+static const char *const names[] = {"kart", "fzero", "mworld", "jack", "newgame8"};
+#define GAMES 5
 static int G;          /* the game of this round */
-#define SAVES_GAME G
+static int P;          /* and its place */
+static int lies;       /* the one in the flash */
+#define SAVES_NAME names[G]
 #include "../src/system/times.c"
-#include "../../kart/src/saves.c"
+#include "../../common/boot/saves.c"
 
 #define CHECK(c, ...) do { if (!(c)) { printf("times_test: line %d, round %d: ", __LINE__, round_no); printf(__VA_ARGS__); printf("\n"); exit(1); } } while (0)
 
-struct carry carry_ram[CARRY_GAMES];
+struct carry carry_ram[CARRY_PLACES];
 struct settings settings;
 static int round_no;
 static uint64_t now;
 static const char *wifi = "CONNECTED";
-static struct store { uint8_t file[FILE_BYTES]; uint32_t size; bool has, seen; } stores[PLACES][CARRY_GAMES];
+static struct store { uint8_t file[FILE_BYTES]; uint32_t size; bool has, seen; } stores[PLACES][GAMES];
 static uint8_t want[CARRY_BYTES], got_put[FILE_BYTES];
 static bool on[PLACES], putting;
 static int asked, asked_at;     /* for whose, and where */
-#define SRAM keeps[G].sram
-#define KNOWN keeps[G].known
-#define NEWS keeps[G].news
+#define SRAM keeps[P].sram
+#define KNOWN keeps[P].known
+#define NEWS keeps[P].news
 static uint32_t turns, size_is, puts_n;
 static enum fetch_state fs;
 static uint8_t *to;
@@ -43,8 +47,8 @@ static void begin(const char *u)
 	asked_at = strncmp(u, base[ON_PAD], strlen(base[ON_PAD])) ? ON_SERVER : ON_PAD;
 	const char *f = u + strlen(base[asked_at]);
 	CHECK(!strncmp(u, base[asked_at], strlen(base[asked_at])), "%s", u);
-	for (asked = 0; asked < CARRY_GAMES && strcmp(f, name[asked]); asked++) ;
-	CHECK(asked < CARRY_GAMES, "%s", u);
+	for (asked = 0; asked < GAMES && strcmp(f, names[asked]); asked++) ;
+	CHECK(asked < GAMES, "%s", u);
 	fs = FETCH_BUSY;
 	turns++;
 	done_at = now + 100000 + (uint64_t)(rand() % 300000);
@@ -72,9 +76,35 @@ static void clock_starts(void)
 {
 	memset(keeps, 0, sizeof keeps);
 	running = sending = false;
-	for (int p = 0; p < PLACES; p++) for (int g = 0; g < CARRY_GAMES; g++) stores[p][g].seen = false;
+	for (int p = 0; p < PLACES; p++) for (int g = 0; g < GAMES; g++) stores[p][g].seen = false;
 	fs = FETCH_IDLE; turns++;
 	times_take();
+	int news = 0;
+	for (int i = 0; i < CARRY_PLACES; i++) news += keeps[i].news;
+	times_likely(names[lies]);
+	for (int i = 0; i < CARRY_PLACES; i++) news -= keeps[i].news;
+	CHECK(!news, "lost for a guess");
+	P = find(names[G]);
+}
+/* The game is chosen: whatever waits to be stored stays, if there is a place for it */
+static int dropped;
+static void want_it(void)
+{
+	struct keep was[CARRY_PLACES];
+	int news = 0;
+	memcpy(was, keeps, sizeof was);
+	times_want(names[G]);
+	lies = G;
+	P = find(names[G]);
+	CHECK(P >= 0, "no place");
+	for (int i = 0; i < CARRY_PLACES; i++) news += was[i].news && strcmp(was[i].name, names[G]);
+	for (int i = 0; i < CARRY_PLACES; i++) {
+		if (!was[i].news) continue;
+		const int now_at = find(was[i].name);
+		if (now_at < 0) { CHECK(news == CARRY_PLACES, "%s was lost, with a place free", was[i].name); dropped++; continue; }
+		CHECK(keeps[now_at].news && keeps[now_at].gen == was[i].gen && !memcmp(keeps[now_at].sram, was[i].sram, CARRY_BYTES), "%s changed", was[i].name);
+		CHECK(carry_good(now_at) && !memcmp(carry_at(now_at)->sram, was[i].sram, CARRY_BYTES), "%s wouldn't outlast a crash", was[i].name);
+	}
 }
 static void clock_runs(int seconds)
 {
@@ -89,54 +119,78 @@ static void power_cut(void) { for (size_t i = 0; i < sizeof carry_ram; i++) ((ui
 int main(void)
 {
 	static uint8_t game[CARRY_BYTES];
-	int races = 0, cuts = 0, kept_back = 0, moved = 0;
+	int offline = 0, races = 0, cuts = 0, kept_back = 0, moved = 0;
 
 	srand(1);
 	strcpy(settings.ssid, "home");
-	CHECK(times_ready(0) && times_ready(1) && times_ready(2), "it waits without a server");
+	times_want("");
+	CHECK(!*keeps[0].name && !*keeps[1].name && !*keeps[2].name, "somebody without a name");
+	times_want("JACK");
+	CHECK(times_ready("JACK"), "it waits without a server");
 	strcpy(settings.server, "mac:8766");
-	CHECK(!times_ready(0) && !times_ready(1) && !times_ready(2), "it doesn't wait");
+	CHECK(!times_ready("JACK"), "it doesn't wait");
+	times_want("jack");
+	CHECK(find("jack") == 2 && !*keeps[0].name && !*keeps[1].name, "twice, or not where the last is");
 	/* one from before the gamepad had any: without its generation */
 	memset(stores[ON_SERVER][0].file, 7, stores[ON_SERVER][0].size = CARRY_BYTES);
 	stores[ON_SERVER][0].has = true;
 	power_cut();
 	clock_starts();
 	for (round_no = 0; round_no < 6000; round_no++) {
-		G = rand() % CARRY_GAMES;
-		on[ON_PAD] = rand() % 3;
-		on[ON_SERVER] = rand() % 3;
+		G = rand() % (rand() % 2 ? 3 : GAMES);
+		if (offline) offline--;
+		else if (!(rand() % 60)) offline = 12;                     /* a while without both */
+		if (offline) on[0] = on[1] = false;
+		want_it();
+		if (!offline) on[ON_PAD] = rand() % 3;
+		if (!offline) on[ON_SERVER] = rand() % 3;
 		wifi = rand() % 10 ? "CONNECTED" : "RETRY";
 		clock_runs(rand() % 3 ? 90 : rand() % 3);
-		if (!strcmp(wifi, "CONNECTED") && times_ready(G) && KNOWN && !NEWS)
-			for (int p = 0; p < PLACES; p++) if (on[p] && stores[p][G].seen && stores[p][G].has && gen_of(&stores[p][G]) == keeps[G].gen) CHECK(!memcmp(SRAM, stores[p][G].file, CARRY_BYTES), "the clock has others than %s", place_name[p]);
+		if (!strcmp(wifi, "CONNECTED") && times_ready(names[G]) && KNOWN && !NEWS)
+			for (int p = 0; p < PLACES; p++) if (on[p] && stores[p][G].seen && stores[p][G].has && gen_of(&stores[p][G]) == keeps[P].gen) CHECK(!memcmp(SRAM, stores[p][G].file, CARRY_BYTES), "the clock has others than %s", place_name[p]);
 		if (!(rand() % 6)) { power_cut(); cuts++; clock_starts(); continue; }
-		if (!(rand() % 6)) { clock_starts(); continue; }           /* the clock crashes, or is flashed */
+		if (!(rand() % 6)) { if (rand() % 2) lies = rand() % GAMES; clock_starts(); continue; }           /* the clock crashes, or is flashed */
 
 		/* into the game; the others' wait meanwhile */
-		struct keep others[CARRY_GAMES];
+		struct keep others[CARRY_PLACES];
 		memcpy(others, keeps, sizeof others);
 		const bool based = KNOWN;
 		uint8_t before[CARRY_BYTES];
 		memcpy(before, SRAM, sizeof before);
 		times_hand();
-		saves_begin();
-		saves_load(game);
+		const bool before_names = G < 3 && rand() % 2;           /* built before the names */
+		CHECK(!before_names || P == G, "%s isn't where it always was", names[G]);
+		if (before_names) {
+			if (carry_good(G)) memcpy(game, carry_at(G)->sram, sizeof game);
+			else memset(game, 0, sizeof game);
+		} else {
+			saves_begin();
+			saves_load(game);
+		}
 		CHECK(!memcmp(game, before, sizeof game), "the game has others than the clock");
 		const int n = rand() % 3;
 		for (int k = 0; k < n; k++) {
 			for (int i = rand() % 30; i >= 0; i--) game[rand() % CARRY_BYTES] = (uint8_t)rand();
 			game[0]++;
-			for (int f = 0; f < 100; f++) saves_frame(game);
-			CHECK(saves_done(), "not kept");
+			if (before_names) {
+				struct carry *const c = carry_at(G);
+				c->flags = (carry_good(G) ? c->flags : 0) | CARRY_NEW;
+				memcpy(c->sram, game, sizeof game);
+				c->magic = CARRY_MAGIC;
+				c->check = carry_sum(c, offsetof(struct carry, check));
+			} else {
+				for (int f = 0; f < 100; f++) saves_frame(game);
+				CHECK(saves_done(), "not kept");
+			}
 			races++;
-			if (!(rand() % 5)) { saves_begin(); memset(game, 1, sizeof game); saves_load(game); }   /* the game crashes */
+			if (!before_names && !(rand() % 5)) { saves_begin(); memset(game, 1, sizeof game); saves_load(game); }   /* the game crashes */
 		}
 		memcpy(want, game, sizeof want);
 		if (!(rand() % 8)) { power_cut(); cuts++; clock_starts(); continue; }
 		clock_starts();
 		CHECK(!memcmp(SRAM, want, sizeof want), "lost on the way back");
-		for (int o = 0; o < CARRY_GAMES; o++) if (o != G) CHECK(!memcmp(keeps[o].sram, others[o].sram, CARRY_BYTES) && keeps[o].known == others[o].known && keeps[o].news == others[o].news && keeps[o].gen == others[o].gen, "another game's lost on the way");
-		if (rand() % 2) continue;                                  /* or at once into something else */
+		for (int o = 0; o < CARRY_PLACES; o++) if (o != P) CHECK(!memcmp(keeps[o].sram, others[o].sram, CARRY_BYTES) && keeps[o].known == others[o].known && keeps[o].news == others[o].news && keeps[o].gen == others[o].gen, "another game's lost on the way");
+		if (offline || rand() % 2) continue;                                  /* or at once into something else */
 		if (!(rand() % 3)) { on[0] = on[1] = false; clock_runs(40); clock_starts(); }   /* both are late, the clock crashes meanwhile */
 		if (n) CHECK(!memcmp(SRAM, want, sizeof want), "lost while both were off");
 		on[ON_PAD] = rand() % 3;
@@ -154,10 +208,10 @@ int main(void)
 		}
 		for (int p = 0; p < PLACES; p++) {
 			if (!on[p]) { CHECK(!memcmp(&stores[p][G].file, old[p].file, CARRY_BYTES), "stored where nobody is"); continue; }
-			if (keeps[G].any) CHECK(stores[p][G].has && !memcmp(SRAM, stores[p][G].file, CARRY_BYTES), "not on %s", place_name[p]);
+			if (keeps[P].any) CHECK(stores[p][G].has && !memcmp(SRAM, stores[p][G].file, CARRY_BYTES), "not on %s", place_name[p]);
 			moved += !n && old[p].has && memcmp(old[p].file, stores[p][G].file, CARRY_BYTES);
 		}
 	}
-	printf("best times: %d changes, %u times stored, %d power cuts, %d times the older ones kept, %d from the one to the other: ok\n", races, (unsigned)puts_n, cuts, kept_back, moved);
+	printf("what the games keep: %d changes, %u times stored, %d power cuts, %d times the older ones kept, %d from the one to the other, %d without a place: ok\n", races, (unsigned)puts_n, cuts, kept_back, moved, dropped);
 	return 0;
 }

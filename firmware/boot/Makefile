@@ -1,9 +1,10 @@
-# The boot loader: the clock and Super Mario Kart side by side, the Wi-Fi firmware once: README.md
+# The boot loader: the clock and a game side by side, the Wi-Fi firmware once: README.md
 #   make build    build/scope_boot.uf2, and the Wi-Fi firmware for its partition
 #   make flash    once for a Pico (or after ../doom, which writes over it): both, then the clock. The settings stay
 #   make build TALK=1   it tells over USB what it loads
 #   make build TUBE=DG7-32   for the other tube, as in ../controller (kept)
-#   make load N=1 BIN=file.bin   a program into partition N (1 the clock, 2 Kart, F-Zero, Super Mario World, Wolfenstein or Jack in the Dark), for the Makefiles there
+#   make load N=1 BIN=file.bin   a program into partition N (1 the clock, 2 a game), for the Makefiles there
+#   make check    main.c and load.c on the Mac, with a simulated flash and server, crashes and power cuts
 PICO = . ../controller/env.sh &&
 # The clock's own number: the SIDKick on USB is a Pico, too
 CLOCK = --ser 46B26BC426FFEDA9
@@ -18,9 +19,10 @@ flash: build
 	$(PICO) picotool reboot -u $(CLOCK) && sleep 3
 	$(PICO) picotool load build/scope_boot_wifi_firmware.bin -t bin -p 0 -u -v $(CLOCK)
 	$(MAKE) load N=1 BIN=$(abspath ../controller/build/scope_clock.bin)
-# What is flashed is what the server has for the way back from Doom. The record (src/main.c): erased, the clock and Kart
+# What is flashed is what the server has for the way back from Doom. The record (src/main.c): erased, the clock and a game
 IMAGES = ../../server/firmware
-NAME = $(if $(filter 1,$(N)),clock,$(or $(findstring fzero,$(notdir $(BIN))),$(findstring mworld,$(notdir $(BIN))),$(findstring wolf,$(notdir $(BIN))),$(findstring jack,$(notdir $(BIN))),kart))
+# scope_jack.bin: jack.bin there, and JACK for the clock and this loader (../common/boot/programs.h)
+NAME = $(patsubst scope_%,%,$(basename $(notdir $(BIN))))
 there = @$(PICO) picotool info $(CLOCK) -F > /dev/null; picotool partition info $(CLOCK) 2>/dev/null | grep -q '00051000->00200000' || \
 	{ picotool reboot $(CLOCK); echo "no boot loader on this Pico, or an older one: make flash in firmware/boot first"; exit 1; }
 load:
@@ -33,7 +35,14 @@ load-doom:
 	$(there)
 	$(PICO) picotool erase -r 10017000 10018000 $(CLOCK) > /dev/null
 	$(PICO) picotool load $(BIN) -t bin -o 0x10051000 --ignore-partitions -u -v $(CLOCK)
-	python3 -c "import struct; open('build/record.bin', 'wb').write(struct.pack('<I', 0xB0075C02).ljust(256, b'\xff') + bytes(256))"
+	python3 -c "import struct; open('build/record.bin', 'wb').write(struct.pack('<I8s', 0xB0075C02, b'DOOM').ljust(256, b'\xff') + bytes(256))"
 	$(PICO) picotool load build/record.bin -t bin -o 0x10017000 --ignore-partitions -v $(CLOCK) && picotool reboot $(CLOCK)
 
-.PHONY: build flash load load-doom
+check: build-host/boot_test
+	build-host/boot_test
+build-host/boot_test: test/boot_test.c test/fake/sdk.h src/main.c src/load.c src/load.h src/show.h ../common/boot/boot.h ../common/boot/programs.h
+	@mkdir -p build-host
+	cc -std=gnu11 -O2 -g -fsanitize=undefined -fno-sanitize-recover -Wall -Wextra -Wno-return-type -Dmain=loader -Itest/fake -I../controller/test/fake -I../common/boot -I../controller/src/system -Isrc -c -o build-host/main.o src/main.c
+	cc -std=gnu11 -O2 -g -fsanitize=undefined -fno-sanitize-recover -Wall -Wextra -Itest/fake -I../controller/test/fake -I../common/boot -I../controller/src/system -Isrc -o $@ test/boot_test.c build-host/main.o src/load.c
+
+.PHONY: build flash check load load-doom

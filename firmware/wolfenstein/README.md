@@ -8,11 +8,11 @@ The shareware's first episode played on the clock's own Pico 2 W, the way of [Do
 make check     # on the Mac: the four demos beside the original engine's; our AdLib beside its exact one
 make build     # build/scope_wolf.uf2
 make flash     # the game into Mario Kart's place, and start it; the clock stays. And a copy for the clock's server
-make image     # only that copy: WOLFENSTEIN in the clock's menu loads it
+make image     # only that copy: GAMES, WOLFENSTEIN in the clock's menu loads it
 make viewer    # the picture live on the Mac, over USB, in Chrome
 ```
 
-Needs `make get` in [simulator/tools/wolfenstein](../../simulator/tools/wolfenstein/README.md), the Pico SDK ([../controller/env.sh](../controller/env.sh)), and a boot loader and a clock that know this game ([../boot](../boot/README.md): `make flash` there, once). The game's data and the built firmware, which has it inside, are never in the repo.
+Needs `make get` in [simulator/tools/wolfenstein](../../simulator/tools/wolfenstein/README.md), the Pico SDK ([../controller/env.sh](../controller/env.sh)) and the boot loader ([../boot](../boot/README.md): `make flash` there, once). The game's data and the built firmware, which has it inside, are never in the repo.
 
 | Button | In a level | In a menu |
 | --- | --- | --- |
@@ -39,7 +39,6 @@ Needs `make get` in [simulator/tools/wolfenstein](../../simulator/tools/wolfenst
 
 - **RAM: 262 of 512 KB, flash: 1.7 of 2.0 MB** in Kart's place. No pixels are kept: of the pictures the flash has only the fonts' widths and the sprites' traces.
 - **The rays stay.** The engine still follows its 320 rays a frame, as they decide what the player sees and who sees him; only the drawing is cut.
-- **Which game is in Kart's place** the clock and the boot loader tell by the data's first word, `WFL1`, 1 MB behind the start, where the others have their cartridge's title.
 - **Sound:** one stream of bytes, 14084 a second, twice the rate of the game's own samples, to the SIDKick in its DAC mode, mixed by an interrupt every 5 ms. The AdLib is our own, in float, at twice that rate with a filter behind it, else harsh sounds fold back (up to 5 dB more). Beside the engine's exact one all songs and effects are within 2.6 dB in each of three bands, `make check` allows 3.
 - **Not there:** saving and loading ([#22](https://github.com/BerndDA/arcade-scope-clock/issues/22)), the choice of keys and of the view's size (all grey in the menu); the high scores are forgotten at the end ([#23](https://github.com/BerndDA/arcade-scope-clock/issues/23)). The story text at the episode's end has no strokes ([#21](https://github.com/BerndDA/arcade-scope-clock/issues/21)).
 

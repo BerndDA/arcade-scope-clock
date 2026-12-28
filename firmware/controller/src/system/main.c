@@ -43,6 +43,7 @@
 #include "scope.h"
 #include "selfcheck.h"
 #include "settings.h"
+#include "shelf.h"
 #include "sid_bus.h"
 #include "sound.h"
 #include "timesync.h"
@@ -281,13 +282,9 @@ static void close_menu(void)
 
 static void cal_enter(void);
 
-/* Super Mario Kart, F-Zero, Super Mario World, Wolfenstein and Jack in the Dark, programs of their own; one of them is beside this one, the others come from the server
-   (firmware/boot); they come back the same way */
-static const char *game_name(unsigned game) { return game == BOOT_KART ? "KART" : game == BOOT_FZERO ? "FZERO" : game == BOOT_WOLF ? "WOLF" : game == BOOT_JACK ? "JACK" : "MWORLD"; }
-bool app_game_here(unsigned game) { return boot_game() == game; }
-bool app_game_there(unsigned game) { return app_game_here(game) || (roms_reached() && roms_firmware(game_name(game))); }
-bool app_game_may(unsigned game) { return app_game_there(game) || (!roms_known() && files_any() && settings.ssid[0]); }
-static void leave_for(unsigned program)
+/* The programs beside this one (shelf.h): one is in the flash, the others come from the server (firmware/boot); they come
+   back the same way */
+static void leave_for(const char *name)
 {
 	if (save_pending) settings_save();
 	brightness_save();
@@ -295,40 +292,40 @@ static void leave_for(unsigned program)
 	sid_bus_mute(true);
 	pad_sleep(true);   /* else the pad holds on to this connection for its 4 s and takes no new one */
 	sleep_ms(150);
-	if (program != BOOT_DOOM) times_hand();
-	boot_into(program);
+	if (!shelf_whole(name)) times_hand();
+	boot_into_name(name);
 }
-/* Right after the start the Wi-Fi isn't there yet, often only at its second try. So a game waits for its best times,
+/* Right after the start the Wi-Fi isn't there yet, often only at its second try. So a game waits for what it keeps,
    and one that isn't in the flash for the server's list, which says whether it is there */
 #define GAME_WAIT_MS 15000
 #define LIST_WAIT_MS 45000
-static unsigned game_waits = BOOT_NONE;
+static char game_waits[BOOT_NAME];
 static uint32_t game_from;
-static bool game_ready(unsigned game) { return game == BOOT_WOLF || game == BOOT_JACK || times_ready(game == BOOT_KART ? CARRY_KART : game == BOOT_FZERO ? CARRY_FZERO : CARRY_MWORLD); }
-static void load_game(unsigned game);
+static void load_game(const char *name);
 static void game_poll(void)
 {
-	if (game_waits == BOOT_NONE) return;
+	if (!*game_waits) return;
 	const uint32_t t = ms_now() - game_from;
-	if (app_game_there(game_waits)) {
-		if (game_ready(game_waits) || t > GAME_WAIT_MS) {
-			if (!app_game_here(game_waits)) load_game(game_waits);   /* if it didn't work, the boot loader tries it */
+	if (shelf_there(game_waits)) {
+		if (shelf_whole(game_waits)) leave_for(game_waits);
+		times_want(game_waits);
+		if (times_ready(game_waits) || t > GAME_WAIT_MS) {
+			if (!shelf_here(game_waits)) load_game(game_waits);   /* if it didn't work, the boot loader tries it */
 			leave_for(game_waits);
 		}
 	} else if (roms_reached() || t > LIST_WAIT_MS) {
-		printf("%s: neither in the flash nor on the server%s\n", game_name(game_waits), roms_reached() ? "" : ", which doesn't answer");
-		game_waits = BOOT_NONE;
+		printf("%s: neither in the flash nor on the server%s\n", game_waits, roms_reached() ? "" : ", which doesn't answer");
+		*game_waits = 0;
 		menu_new = true;
 	}
 }
-void app_game(unsigned game)
+void app_game(const char *name)
 {
-	if (game_waits == BOOT_NONE) game_from = ms_now();
-	game_waits = game;
+	if (!*game_waits) game_from = ms_now();
+	snprintf(game_waits, sizeof game_waits, "%s", name);
 	game_poll();
 }
-bool app_game_waits(unsigned game) { return game_waits == game; }
-void app_doom(void) { leave_for(BOOT_DOOM); }
+bool app_game_waits(const char *name) { return *name && !strcmp(game_waits, name); }
 
 /* Menu while it is open: from the scene's own page to the clock's, from there it closes. False: it closes */
 static bool menu_again(void)
@@ -343,12 +340,11 @@ static void menu_input(enum menu_key k)
 	menu_t = ms_now();
 	menu_new = true;
 	switch (menu_key(k)) {
-	case MENU_CLOSE: game_waits = BOOT_NONE; close_menu(); break;
-	case MENU_SCENE: game_waits = BOOT_NONE; set_scene(menu_scene(), false); close_menu(); break;
+	case MENU_CLOSE: *game_waits = 0; close_menu(); break;
+	case MENU_SCENE: *game_waits = 0; set_scene(menu_scene(), false); close_menu(); break;
 	case MENU_SETTING: save_later(); break;
 	case MENU_CAL: cal_enter(); close_menu(); break;
 	case MENU_GAME: app_game(menu_game()); break;
-	case MENU_DOOM: app_doom(); break;
 	default: break;
 	}
 }
@@ -581,7 +577,7 @@ static void list_end(struct scope_dl *dl)
 	);
 }
 
-/* ---- A SNES game from the server (install.c): how far it is. Core 1 moves the picture (loading.c) while the
+/* ---- A game from the server (install.c): how far it is. Core 1 moves the picture (loading.c) while the
  * flash is written; between two blocks it gets the next mark. No sound */
 static const char *load_name;
 static uint32_t load_from;
@@ -597,20 +593,20 @@ static void load_step(uint32_t done, uint32_t of)
 	list_end(dl);
 	if (!done) beam_animate(loading_tick);
 }
-static void load_game(unsigned game)
+static void load_game(const char *name)
 {
 	uint32_t size, crc;
 	size_t room;
 	char url[96];
 
-	if (vice_active() || !roms_program(game_name(game), &size, &crc)) return;
+	if (vice_active() || !roms_program(name, &size, &crc)) return;
 	set_scene(SCENE_DIGITAL, true);   /* nobody has the shared RAM or the SID */
 	sidtest_stop();
 	digi_stop();
 	sound_pause();
 	uint8_t *ram = mode_ram_rest(0, &room);
 	if (room < INSTALL_RAM) return;
-	load_name = game == BOOT_KART ? "MARIO KART" : game == BOOT_FZERO ? "F-ZERO" : game == BOOT_WOLF ? "WOLFENSTEIN" : game == BOOT_JACK ? "JACK IN THE DARK" : "MARIO WORLD";
+	load_name = shelf_title(name);
 	snprintf(url, sizeof url, FILES_URL "games/%08lx", (unsigned long)crc);
 	struct beam_stats was, is;
 	loading_begin();
@@ -685,7 +681,11 @@ int main(void)
 {
 	uint32_t stat_t = 0;
 
+	char game[BOOT_NAME], title[BOOT_TITLE] = "";
+	if (boot_game(game)) program_title((const uint8_t *)(XIP_NOCACHE_NOALLOC_NOTRANSLATE_BASE + BOOT_KART_AT), BOOT_KART_END - BOOT_KART_AT, title);
+	shelf_flash(game, title);
 	times_take();
+	times_likely(game);   /* most likely the next: so it won't have to wait */
 	stdio_init_all();
 	scope_srand(get_rand_32());
 	bool stored = settings_load();

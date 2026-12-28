@@ -15,14 +15,15 @@ const char *roms_label(enum rom_kind k) { (void)k; return ""; }
 void roms_step(enum rom_kind k, int dir) { (void)k; (void)dir; }
 void sid_bus_mute(bool on) { (void)on; }
 void sid_bus_speaker(bool on) { (void)on; }
-bool roms_firmware(const char *name) { (void)name; return false; }
 bool roms_known(void) { return false; }
 bool roms_reached(void) { return false; }
 const char *timesync_state(void) { return ""; }
-bool app_game_here(unsigned game) { (void)game; return false; }
-bool app_game_there(unsigned game) { (void)game; return false; }
-bool app_game_may(unsigned game) { (void)game; return false; }
-bool app_game_waits(unsigned game) { (void)game; return false; }
+bool app_game_waits(const char *name) { (void)name; return false; }
+const char *shelf_title(const char *name) { return name; }
+const char *shelf_next(const char *from, int dir) { (void)from; (void)dir; return ""; }
+bool shelf_there(const char *name) { (void)name; return false; }
+bool shelf_here(const char *name) { (void)name; return false; }
+bool shelf_coming(void) { return false; }
 
 i2c_inst_t fake_i2c1;
 static bool plugged;

@@ -27,6 +27,8 @@ set(OURS src/main.c src/picture.c src/keys.c src/shapes.cpp ${LEAN} ${STROKES} $
 set(CLOCKS ${CLOCK}/output/beam.c ${CLOCK}/output/stream.c ${CLOCK}/output/vfill.c ${CLOCK}/output/calib.c ${CLOCK}/output/spirals.c
     ${CLOCK}/system/settings.c ${CLOCK}/system/pad.c ${CLOCK}/sound/sid_bus.c)
 add_executable(scope_wolf ${OURS} src/data.S ${DOOM}/usbview.c ${CLOCKS} ${ENGINE})
+# The clock, its server and the boot loader know it by the target's name (../common/boot/programs.h), people by this
+pico_set_program_description(scope_wolf "WOLFENSTEIN")
 pico_generate_pio_header(scope_wolf ${CLOCK}/output/beam.pio)
 pico_btstack_make_gatt_header(scope_wolf PRIVATE ${CLOCK}/system/clock_gatt.gatt)
 target_include_directories(scope_wolf PRIVATE src engine ${CMAKE_CURRENT_BINARY_DIR} ${SIM} ${DOOMSIM} ${DOOM} ${CLOCK}/output ${CLOCK}/system ${CLOCK}/sound ${COMMON}/scope ${COMMON}/snes ${COMMON}/boot)
@@ -53,7 +55,7 @@ target_link_libraries(scope_wolf pico_stdlib pico_rand pico_multicore hardware_p
     pico_cyw43_arch_none pico_btstack_ble pico_btstack_cyw43)
 # The Wi-Fi firmware from its partition, shared with the clock (../boot)
 pico_use_wifi_firmware_partition(scope_wolf NO_EMBEDDED_PT)
-# The data always at the same place, so a changed program is flashed quickly, and the game is known by it (../common/boot/boot.h)
+# The data always at the same place, so a changed program is flashed quickly
 target_link_options(scope_wolf PRIVATE -Wl,--print-memory-usage,--section-start=.wolf_data=0x10100000)
 pico_enable_stdio_usb(scope_wolf 1)
 pico_enable_stdio_uart(scope_wolf 0)
