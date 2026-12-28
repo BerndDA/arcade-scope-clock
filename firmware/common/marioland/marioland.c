@@ -15,6 +15,10 @@
 #define SCALE 0.015f                 /* picture units a pixel */
 #define MID_X 80.0f
 #define MID_Y 88.0f
+/* On a scope: 160 x 128 pixels are its 10 x 8 cm, so the playfield fills the screen, its corners too */
+#define SCOPE_GAIN (2.0f * SCOPE_SCREEN_X / (160.0f * SCALE))
+#define SCOPE_MID_Y 80.0f            /* rows 2 to 17 */
+#define SCOPE_TITLE 0.8f             /* the title's gain: it is laid out for the round screen */
 
 /* The game's own notes, at $FF00 on */
 #define SCROLL_X 0xA4                /* for the next frame */
@@ -43,6 +47,7 @@ static uint32_t frame;
 static const uint8_t *map;           /* the game's 32 x 32 tiles, a ring */
 static float left;                   /* the first column's place */
 static struct scope_dl *dl;
+static float mid_y;                  /* the pixel row in the screen's middle */
 
 bool marioland_is(const uint8_t *rom, uint32_t size) { return size >= 0x10000 && !memcmp(rom + 0x134, "SUPER MARIOLAND", 15); }
 size_t marioland_size(void) { return sizeof *m; }
@@ -65,7 +70,7 @@ void marioland_before(void)
 /* ---------------------------------------------------------------- strokes, in the Game Boy's pixels */
 
 static float px(float x) { return (x - MID_X) * SCALE; }
-static float py(float y) { return (MID_Y - y) * SCALE; }
+static float py(float y) { return (mid_y - y) * SCALE; }
 static void stroke(float x1, float y1, float x2, float y2) { scope_line(dl, px(x1), py(y1), px(x2), py(y2)); }
 static void arc(float x, float y, float rx, float ry, uint8_t mask) { scope_ellipse(dl, px(x), py(y), rx * SCALE, ry * SCALE, mask); }
 #define TOP 0x0F
@@ -666,17 +671,16 @@ static void title(void)
 void marioland_draw(struct scope_dl *to)
 {
 	dl = to;
-	if (!(dl->round_r > 0.0f)) {         /* a scope: the round picture made to fit its height */
-		scope_dl_round(dl, SCOPE_TUBE_R);
-		scope_dl_gain(dl, SCOPE_FIT_ROUND, SCOPE_FIT_ROUND);
-	}
 	gb = gameboy_look();
+	const bool scope = !(dl->round_r > 0.0f), titled = gb.high[STATE] == STATE_TITLE;
+	mid_y = scope && !titled ? SCOPE_MID_Y : MID_Y;
+	if (scope) scope_dl_gain(dl, titled ? SCOPE_TITLE : SCOPE_GAIN, titled ? SCOPE_TITLE : SCOPE_GAIN);
 	if (!(gb.high[LCDC] & 0x80)) return;   /* its screen is off */
 	map = gb.vram + (gb.high[LCDC] & 8 ? 0x1C00 : 0x1800);
 	left = -8.0f - (float)(scroll & 7);
 	for (int r = 0; r < 18; r++)
 		for (int c = 0; c < 24; c++) m->map[r][c] = ring(c, r);
-	if (gb.high[STATE] == STATE_TITLE) title();
+	if (titled) title();
 	else {
 		masses();
 		sky();
@@ -688,7 +692,7 @@ void marioland_draw(struct scope_dl *to)
 	if (gb.high[STATE] == 0 && (t[0] == 0 || t[0] >= 10) && t[1] < 10 && t[2] < 10 && frame % 60 < 40) {
 		const char s[] = {'T', 'I', 'M', 'E', ' ', (char)('0' + t[1]), (char)('0' + t[2]), 0};
 		near(1.0f);
-		scope_text(dl, s, 0.0f, -1.0f, 0.09f);
+		scope_text(dl, s, 0.0f, scope ? -0.84f : -1.0f, 0.09f);   /* (on a scope in the ground: there is nothing below) */
 	}
 	near(1.0f);
 }

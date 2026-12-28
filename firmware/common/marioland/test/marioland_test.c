@@ -13,6 +13,7 @@
 
 static uint64_t mem[0x10000 / 8];
 static struct scope_dl dl;
+static bool on_scope;                /* SCREEN SCOPE, 10 x 8 cm, instead of the round tube; SCOPE=1 for a still */
 static uint8_t screen[GAMEBOY_H][GAMEBOY_W], rom_data[0x20000];
 static void line(const uint8_t *s, int y) { memcpy(screen[y], s, GAMEBOY_W); }
 
@@ -62,8 +63,15 @@ static int run(uint32_t size, int level, int frames, bool high, const char *out,
 		marioland_before();
 		if (!gameboy_frame(out != NULL)) { printf("the game crashed\n"); exit(1); }
 		scope_dl_begin(&dl, 0.0f, 0.0f);
-		scope_dl_round(&dl, SCOPE_TUBE_R);
-		scope_dl_gain(&dl, SCOPE_DG7_74A_GAIN_X, SCOPE_DG7_74A_GAIN_Y);
+		if (on_scope) {
+			scope_dl_round(&dl, 0.0f);
+			scope_dl_box(&dl, SCOPE_SCREEN_X, SCOPE_SCREEN_Y);
+			scope_dl_gain(&dl, SCOPE_FIT_GAIN, SCOPE_FIT_GAIN);
+		} else {
+			scope_dl_round(&dl, SCOPE_TUBE_R);
+			scope_dl_box(&dl, 0.0f, 0.0f);
+			scope_dl_gain(&dl, SCOPE_DG7_74A_GAIN_X, SCOPE_DG7_74A_GAIN_Y);
+		}
 		marioland_draw(&dl);
 		for (int i = 0; i < argc; i++) if (atoi(argv[i]) == f) put(out, f);
 		if (getenv("LOG") && f % 20 == 0) { printf("%d:", f); for (int i = 0; i < 40; i++) if (gb->oam[4 * i] && gb->oam[4 * i] < 160 && (i < 3 || i > 6)) printf(" %02x", gb->oam[4 * i + 2]); printf("\n"); }
@@ -85,13 +93,18 @@ int main(int argc, char **argv)
 	if (!f) { perror(argv[1]); return 1; }
 	const uint32_t size = (uint32_t)fread(rom_data, 1, sizeof rom_data, f);
 	fclose(f);
+	on_scope = getenv("SCOPE") != NULL;
 	if (argc > 4) {
 		int last = 0;
 		for (int i = 4; i < argc; i++) if (atoi(argv[i]) > last) last = atoi(argv[i]);
 		return run(size, atoi(argv[3]), last, getenv("HIGH") != NULL, argv[2], argc - 4, argv + 4);
 	}
 	int bad = 0;
-	for (int l = -1; l < 12; l++) bad += run(size, l, 3000, true, NULL, 0, NULL);
+	for (int k = 0; k < 2; k++) {
+		on_scope = k;
+		printf(k ? "on a scope\n" : "on the tube\n");
+		for (int l = -1; l < 12; l++) bad += run(size, l, 3000, true, NULL, 0, NULL);
+	}
 	printf(bad ? "%d too much\n" : "marioland: ok\n", bad);
 	return bad != 0;
 }

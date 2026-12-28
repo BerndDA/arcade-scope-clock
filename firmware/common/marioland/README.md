@@ -6,14 +6,14 @@ Super Mario Land (Game Boy) drawn by the clock instead of shown as a raster pict
 | --- | --- |
 | [marioland.h](marioland.h), [marioland.c](marioland.c) | The rules and the drawings. About 5 KB of memory from the caller |
 | [test/marioland_test.c](test/marioland_test.c) | Plays into all twelve levels and counts the orbits |
-| [test/still.js](test/still.js) | What the tube shows, beside the Game Boy's own picture (needs `ffmpeg`) |
+| [test/still.js](test/still.js) | What the tube or a scope shows, beside the Game Boy's own picture (needs `ffmpeg`) |
 
 ```
-make check ROM=game.gb                       # every level within the 625 orbits of a picture; with the sanitizers
-make still ROM=game.gb LEVEL=0 FRAMES="700 900"   # build-host/still.png; LEVEL -1 (the title) to 11, HIGH=1: see further into it
+make check ROM=game.gb                       # every level within the 625 orbits of a picture, on the tube and on a scope; with the sanitizers
+make still ROM=game.gb LEVEL=0 FRAMES="700 900"   # build-host/still.png; LEVEL -1 (the title) to 11, HIGH=1: see further into it; SCOPE=1: on a scope
 ```
 
-**The view** is the whole playfield without the status bar, whose room makes the rest larger; the score, coins and lives aren't shown. When the time runs out, the last 99 blink at the bottom.
+**The view** is the whole playfield without the status bar, whose room makes the rest larger; the score, coins and lives aren't shown. When the time runs out, the last 99 blink at the bottom. On the round tube the picture's corners are cut. On a scope (SCREEN SCOPE) the playfield, 160 × 128 pixels, fills the 10 × 8 cm exactly, corners too: 0.625 mm a pixel, a third larger than the round picture fitted to its height would be; the burn-in drift takes up to 2 pixels off an edge.
 
 **The rules** hold for all four worlds, though each has its own tiles:
 

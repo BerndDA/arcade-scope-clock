@@ -431,7 +431,7 @@ The ROMs are your own files and aren't in the repo: `server/gameboy/*.gb`, [from
 
 **The picture:** 144 lines, 108 sweeps a second. On the tube its corners reach the round edge; it wanders with the burn-in drift. If upright edges are double, the timing is off, as with `play.js --lines`: `@gameboy phase -2.0` and so on until they are single, then set `PHASE` in [gameboy_scene.c](src/scenes/gameboy_scene.c) to it (-1.2, VIDEO's value on the HM 412). The viewer and the pad's card don't show it, as VIDEO's.
 
-**SUPER MARIO LAND is drawn as strokes** instead, like the clock's own games, from the game's tile map and sprites ([../common/marioland](../common/marioland/README.md)); the viewer and the card show it too. `@gameboy picture` shows its screen as the other games', `@gameboy strokes` draws it again (not stored).
+**SUPER MARIO LAND is drawn as strokes** instead, like the clock's own games, from the game's tile map and sprites ([../common/marioland](../common/marioland/README.md)); the viewer and the card show it too. With SCREEN SCOPE its playfield fills the 10 × 8 cm. `@gameboy picture` shows its screen as the other games', `@gameboy strokes` draws it again (not stored).
 
 **How:** while it plays, the frames and the dither tables are in the display lists' memory, and the Game Boy and its ROM in the [shared RAM](#the-modes-shared-ram); behind the menu the lists have theirs back. Drawn as strokes, a game leaves the lists alone. The main loop runs a frame when it is due, 59.7 a second; when it falls behind, the game keeps its speed and up to two pictures in a row are left out.
 
