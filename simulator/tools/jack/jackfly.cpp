@@ -315,6 +315,11 @@ static const float HER_HEAD[3] = { -5330.0f, -1230.0f, 2440.0f }, HER_EYE[3] = {
 #define GIVES 48                /* her movement with the sweets */
 #define MIRROR_BODY 14          /* she with the mirror in her hand */
 #define HER_TICKS 100           /* so long her face, then his again */
+/* The gum machine: the dime, the handle and the bending down, all one movement; seen past the glass */
+#define PLAYS 63
+static const float GUM_AT[3] = { -5420.0f, -1290.0f, 1130.0f }, GUM_EYE[3] = { -5700.0f, -1580.0f, 80.0f };
+/* The game follows a toy for a moment: they come out from the wall, there is no place behind them */
+#define SMALL 1000.0f
 static bool before_jack(const float *head)
 {
     static bool on;
@@ -344,12 +349,19 @@ static unsigned follow(const fly_data *d, unsigned (*frame)(void), unsigned tick
     eye[2] = std::clamp(eye[2], (float)in[2] + 150.0f, (float)in[3] - 150.0f);
     const float free = std::max(0.5f, way(d, head, eye));
     for (int k = 0; k < 3; k++) eye[k] = head[k] + (eye[k] - head[k]) * free;
-    static bool hers;
+    static enum { BEHIND, HIS, HERS, GUM, TOY } last_shot;
     static unsigned given;
-    const bool talk = before_jack(head), gives = talk && (o.ANIM == GIVES || o.bodyNum == MIRROR_BODY), her = gives && given < HER_TICKS, cut = her != hers;
+    const bool talk = before_jack(head), gives = talk && (o.ANIM == GIVES || o.bodyNum == MIRROR_BODY), gum = currentRoom == 0 && o.ANIM == PLAYS && hypotf(head[0] - GUM_AT[0], head[2] - GUM_AT[2]) < 800.0f;
+    const float tall = (float)(o.worldY + o.stepY - o.zv.ZVY1);
+    const auto shot = tall < SMALL ? TOY : gum ? GUM : !talk ? BEHIND : gives && given < HER_TICKS ? HERS : HIS;
+    const bool cut = shot != last_shot && (shot >= HERS || last_shot >= HERS);
     given = gives ? given + ticks : 0;
-    if (talk) for (int k = 0; k < 3; k++) { eye[k] = her ? HER_EYE[k] : JACK_EYE[k]; to[k] = her ? HER_HEAD[k] : JACK_HEAD[k]; }
-    hers = her;
+    if (shot == TOY) {                          /* before it, a little to the side */
+        const float side[2] = { ahead[0] * 0.87f - ahead[1] * 0.5f, ahead[1] * 0.87f + ahead[0] * 0.5f }, foot = head[1] + 1300.0f;
+        const float at[3] = { head[0] + side[0] * 1500.0f, foot - tall - 450.0f, head[2] + side[1] * 1500.0f }, it[3] = { head[0], foot - tall * 0.6f, head[2] };
+        for (int k = 0; k < 3; k++) { eye[k] = at[k]; to[k] = it[k]; }
+    } else if (shot != BEHIND) for (int k = 0; k < 3; k++) { eye[k] = shot == GUM ? GUM_EYE[k] : shot == HERS ? HER_EYE[k] : JACK_EYE[k]; to[k] = shot == GUM ? GUM_AT[k] : shot == HERS ? HER_HEAD[k] : JACK_HEAD[k]; }
+    last_shot = shot;
     const float soon = behind.on && !cut ? 1.0f - expf(-(float)ticks / 18.0f) : 1.0f, look_soon = behind.on && !cut ? 1.0f - expf(-(float)ticks / 10.0f) : 1.0f;
     for (int k = 0; k < 3; k++) { behind.at[k] += (eye[k] - behind.at[k]) * soon; behind.to[k] += (to[k] - behind.to[k]) * look_soon; }
     if (!behind.on) {

@@ -131,7 +131,8 @@ const fly_data *jackfly_data(void)
 
     return d;
 }
-int jackroom_camera(void) { return shown.picture >= 1 && shown.picture <= FLY_CAMERAS ? shown.picture - 1 : -1; }
+/* With a window over it none: else the camera behind draws the room into the window */
+int jackroom_camera(void) { return !shown.n && shown.picture >= 1 && shown.picture <= FLY_CAMERAS ? shown.picture - 1 : -1; }
 void osystem_startFrame(void) {}
 void osystem_stopFrame(void) {}
 void osystem_drawBackground(void) {}

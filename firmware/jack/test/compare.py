@@ -3,7 +3,7 @@
 windows: a menu may look different (the lean engine has frames instead of the windows' pictures and a shorter menu of
 its own), but before and after it the frames are the same
 demo: the whole game; its windows may look different, and the last pictures, traced otherwise. What goes another way stays
-different for longer than any of these"""
+different for longer than any of these, and none of them has many more strokes"""
 import struct
 import sys
 
@@ -27,6 +27,8 @@ if sys.argv[3:] == ["demo"]:
         run = run + 1 if x != y else 0
         most = max(most, run)
     if most > 500: sys.exit("another way: %d frames in a row with other strokes" % most)
+    more = max(len(y) - len(x) for x, y in zip(a, b)) // 20
+    if more > 60: sys.exit("up to %d strokes more than the original: the room behind a window?" % more)
 elif len(sys.argv) > 3:
     if not other or a[-60:] != b[-60:]: sys.exit("no menu, or other strokes after it: %d frames, the last %s" % (len(other), other[-1:]))
 elif other: sys.exit("%d frames with other strokes, the first %d" % (len(other), other[0] + 1))

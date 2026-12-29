@@ -76,7 +76,7 @@ MENUS = $(IN),L60,N4,.60,D4,.30,S4,.40,D4,.30,U4,.30,B4,.40,B4,.80,E4,.60,D4,.30
 KEYS = $(WALK)
 check: $(H)/lean_host $(DATA)
 	@node -e "require('$(abspath $(SIM))/build.js').coarse()"
-	@$(MAKE) --no-print-directory -j4 check-walk check-menus check-song check-demo
+	@$(MAKE) --no-print-directory -j5 check-walk check-menus check-song check-demo check-behind
 check-walk: WAY = $(WALK)
 check-menus: WAY = $(MENUS)
 check-walk check-menus: check-%:
@@ -91,16 +91,17 @@ check-song:
 	@cd $(JACK)/data && ../obj/jack_song $(CURDIR)/$(H)/song/original
 	@$(H)/lean_host $(DATA) $(H)/song/lean song
 	@python3 test/song.py $(H)/song/original $(H)/song/lean 14084 $(H)/song/song.wav
-# The whole demo, to the game's end: the original engine and ours, stroke by stroke
-check-demo:
-	@mkdir -p $(H)/demo
-	@cd $(JACK)/data && JACK_DEMO=1 ../obj/jack_host1 $(CURDIR)/$(H)/demo/original all > /dev/null
-	@$(H)/lean_host $(DATA) $(H)/demo/lean demo 2> $(H)/demo/lean.log || { tail -20 $(H)/demo/lean.log; exit 1; }
-	@tail -1 $(H)/demo/lean.log
-	@printf 'demo: '; python3 test/compare.py $(H)/demo/original $(H)/demo/lean demo
+# The whole demo, to the game's end: the original engine and ours, stroke by stroke; and with the camera behind
+check-behind: export JACK_FOLLOW = 1
+check-demo check-behind: check-%:
+	@mkdir -p $(H)/$*
+	@cd $(JACK)/data && JACK_DEMO=1 ../obj/jack_host1 $(CURDIR)/$(H)/$*/original all > /dev/null
+	@$(H)/lean_host $(DATA) $(H)/$*/lean demo 2> $(H)/$*/lean.log || { tail -20 $(H)/$*/lean.log; exit 1; }
+	@tail -1 $(H)/$*/lean.log
+	@printf '$*: '; python3 test/compare.py $(H)/$*/original $(H)/$*/lean demo
 still: $(H)/lean_host $(DATA)
 	@$(H)/lean_host $(DATA) $(H)/still.bin $(KEYS)
 	@node test/still.js $(H)/still.bin $(FRAMES) $(H)/still
 
-.PHONY: build image flash viewer check check-walk check-menus check-song check-demo still clean
+.PHONY: build image flash viewer check check-walk check-menus check-song check-demo check-behind still clean
 .SECONDARY:

@@ -5,7 +5,7 @@ Infogrames' small game of 1993 in the engine of Alone in the Dark, on the clock'
 **State (2026-12-30): it runs on the clock** ([measured](#on-the-clock-2026-12-30); what is still to be tried: [#24](https://github.com/BerndDA/arcade-scope-clock/issues/24)). On the PC the lean engine draws a walk through the house stroke for stroke as the original does.
 
 ```
-make check     # on the Mac: a walk and the menus beside the original engine's, the song beside its exact chip (build-host/song/song.wav)
+make check     # on the Mac: a walk, the menus and the demo (with either camera) beside the original engine's, the song beside its exact chip (build-host/song/song.wav)
 make still FRAMES=1600,3000   # frames of the lean engine as PNGs, build-host/still
 make build     # build/scope_jack.uf2 (LANGUAGE=DEUTSCH ...: after make clean)
 make flash     # the game into Mario Kart's place, and start it; the clock stays. And a copy for the clock's server

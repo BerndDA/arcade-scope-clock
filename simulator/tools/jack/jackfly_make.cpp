@@ -304,6 +304,7 @@ static void gum(std::vector<fly_stroke> &o)
         const float y = (float)(GUM_NECK - p[1]), out = GUM_GLASS + 5.0f;
         put(o, side == 0 ? vec{ x + out, y, z + p[0] } : vec{ x + p[0], y, side == 1 ? z + out : z - out }, { 33.0f, 33.0f, 0.0f }, FLY_ROUND, 0, side == 0 ? 4 : 4 | 2 << 3);
     }
+    for (const float w : { -1.0f, 1.0f }) put(o, { x - GUM_GLASS, GUM_LID, z + w * (GUM_GLASS + 25.0f) }, { x + GUM_GLASS, GUM_LID, z + w * (GUM_GLASS + 25.0f) }, FLY_LINE, 0, FLY_BRIGHT);   /* the lid's lower edge */
     front_box(55.0f, -960.0f, -1040.0f);
     put(o, { front, -1090.0f, z - 30.0f }, { front, -1140.0f, z + 30.0f }, FLY_LINE, 0, FLY_BRIGHT);
 }
@@ -344,6 +345,74 @@ static void jack(std::vector<fly_stroke> &o)
     }
 }
 
+/* The shelves behind the counter: each camera's drawing has its own bits of each board, a dozen lines beside each other.
+   Here each once, and on them a few toys in front view, the ones to be seen there in the game */
+#define SHELF_X (-8000)                         /* their front */
+#define SHELF_FROM (-1900)                      /* z */
+#define SHELF_TO 5100
+#define COUNTER (-900)                          /* its top */
+static bool of_shelf(const fly_stroke &s)
+{
+    const auto at = [](const int16_t *p) { return (p[0] <= SHELF_X + 60 || (p[0] <= -6620 && p[1] >= COUNTER - 50)) && p[2] >= SHELF_FROM - 60 && p[2] <= SHELF_TO + 100; };
+    return at(s.a) && (s.kind == FLY_ROUND || at(s.b));
+}
+/* On the counter's top only its edges */
+static bool of_top(const fly_stroke &s)
+{
+    const auto at = [](const int16_t *p) { return p[0] >= -6700 && p[0] <= -5350 && p[1] >= COUNTER - 15 && p[1] <= COUNTER + 60 && p[2] >= -2100; };
+    return s.kind != FLY_ROUND && at(s.a) && at(s.b);
+}
+
+struct toy_t { char what; int16_t z, y; };      /* its middle, the board it stands on */
+static void shelves(std::vector<fly_stroke> &o)
+{
+    static const toy_t TOYS[] = {
+        { 'b', -1350, -2500 }, { 'b', -850, -2500 }, { 'c', 700, -2500 }, { 'b', 2100, -2500 }, { 'd', 2850, -2500 }, { 'b', 4250, -2500 },
+        { 'o', -1300, -2000 }, { 'x', -500, -2000 }, { 'k', 900, -2000 }, { 'o', 2300, -2000 }, { 'x', 3000, -2000 }, { 'c', 4200, -2000 },
+        { 'k', -1200, -1500 }, { 'd', 500, -1500 }, { 'o', 1250, -1500 }, { 'k', 2500, -1500 }, { 'f', 3850, -1500 }, { 'x', 4600, -1500 },
+        { 'x', -1000, -1000 }, { 'x', 200, -1000 }, { 'f', 1200, -1000 }, { 'x', 2700, -1000 }, { 'k', 4000, -1000 } };
+    const float x = SHELF_X, in = SHELF_X - 60;
+    const auto ln = [&](float z1, float y1, float z2, float y2) { put(o, { in, y1, z1 }, { in, y2, z2 }, FLY_LINE); };
+    const auto rd = [&](float z, float y, float r) { put(o, { in, y, z }, { r, r, 0.0f }, FLY_ROUND, 0, 4); };
+
+    for (const float y : { -2500.0f, -2000.0f, -1500.0f, -1000.0f, -500.0f }) put(o, { x, y, SHELF_FROM }, { x, y, SHELF_TO }, FLY_LINE);
+    put(o, { -8400.0f, 0.0f, SHELF_FROM }, { x, 0.0f, SHELF_FROM }, FLY_LINE);
+    for (int i = 0; i <= 4; i++) {              /* the uprights; below drawers, each with a knob */
+        const float z = SHELF_FROM + 1750.0f * (float)i;
+        put(o, { x, i == 0 || i == 4 ? -2500.0f : -2000.0f, z }, { x, 0.0f, z }, FLY_LINE);
+        if (i < 4) put(o, { x + 5.0f, -250.0f, z + 875.0f }, { 45.0f, 45.0f, 0.0f }, FLY_ROUND, 0, 4);
+    }
+    for (const toy_t &t : TOYS) {
+        const float z = t.z, y = t.y;
+
+        switch (t.what) {
+        case 'b':                               /* a bear */
+            rd(z, y - 130.0f, 125.0f); rd(z, y - 330.0f, 85.0f); rd(z - 75.0f, y - 410.0f, 38.0f); rd(z + 75.0f, y - 410.0f, 38.0f);
+            break;
+        case 'o':                               /* a ball */
+            rd(z, y - 160.0f, 155.0f); ln(z - 110.0f, y - 265.0f, z + 110.0f, y - 55.0f);
+            break;
+        case 'x':                               /* a box with a lid */
+            ln(z - 210.0f, y, z - 210.0f, y - 270.0f); ln(z - 210.0f, y - 270.0f, z + 210.0f, y - 270.0f); ln(z + 210.0f, y - 270.0f, z + 210.0f, y); ln(z - 210.0f, y - 190.0f, z + 210.0f, y - 190.0f);
+            break;
+        case 'k':                               /* skittles */
+            for (const float k : { -170.0f, 0.0f, 170.0f }) { ln(z + k - 60.0f, y, z + k - 20.0f, y - 250.0f); ln(z + k + 60.0f, y, z + k + 20.0f, y - 250.0f); rd(z + k, y - 295.0f, 40.0f); }
+            break;
+        case 'd':                               /* a drum */
+            ln(z - 160.0f, y, z - 160.0f, y - 250.0f); ln(z + 160.0f, y, z + 160.0f, y - 250.0f); ln(z - 160.0f, y - 250.0f, z + 160.0f, y - 250.0f);
+            ln(z - 160.0f, y - 250.0f, z - 53.0f, y); ln(z - 53.0f, y, z + 53.0f, y - 250.0f); ln(z + 53.0f, y - 250.0f, z + 160.0f, y);
+            break;
+        case 'c':                               /* a car */
+            rd(z - 150.0f, y - 60.0f, 60.0f); rd(z + 150.0f, y - 60.0f, 60.0f);
+            ln(z - 260.0f, y - 70.0f, z - 260.0f, y - 180.0f); ln(z - 260.0f, y - 180.0f, z + 260.0f, y - 180.0f); ln(z + 260.0f, y - 180.0f, z + 260.0f, y - 70.0f); ln(z - 260.0f, y - 70.0f, z + 260.0f, y - 70.0f);
+            ln(z - 130.0f, y - 180.0f, z - 80.0f, y - 300.0f); ln(z - 80.0f, y - 300.0f, z + 90.0f, y - 300.0f); ln(z + 90.0f, y - 300.0f, z + 140.0f, y - 180.0f);
+            break;
+        default:                                /* the green face */
+            rd(z, y - 180.0f, 175.0f); rd(z - 65.0f, y - 225.0f, 32.0f); rd(z + 65.0f, y - 225.0f, 32.0f); ln(z - 80.0f, y - 90.0f, z + 80.0f, y - 110.0f);
+        }
+    }
+}
+
 /* A room as one, for a camera of our own: of what several of its drawings (the best first) have the best one's, a floor
    of its own */
 static void room(std::vector<uint16_t> &out, const std::vector<fly_stroke> &o, const fly_data &d, int number, std::initializer_list<int> drawings)
@@ -357,7 +426,7 @@ static void room(std::vector<uint16_t> &out, const std::vector<fly_stroke> &o, c
     for (const int c : drawings) {
         for (int i = d.from[c]; i < d.from[c + 1]; i++) {
             const fly_stroke s = o[(size_t)i];
-            if (!(s.too & have) && !floor(s) && inside(s) && !(number == 0 && (of_gum(s) || of_jack(s))) && (c != 7 || s.a[0] < -1650)) out.push_back((uint16_t)i);    /* (the window's lettering is for those outside) */
+            if (!(s.too & have) && !floor(s) && inside(s) && !(number == 0 && (of_gum(s) || of_jack(s) || of_shelf(s) || of_top(s))) && (c != 7 || s.a[0] < -1650)) out.push_back((uint16_t)i);    /* (the window's lettering is for those outside) */
         }
         have |= 1 << c;
     }
@@ -367,7 +436,7 @@ static void room(std::vector<uint16_t> &out, const std::vector<fly_stroke> &o, c
         bool twice = false;
 
         for (int k = 1; k <= 2; k++) { const int u = ((s.side >> 3 & 3) + k) % 3; twice |= b.b[u] - b.a[u] <= 100 && s.a[u] == b.b[u]; }   /* a thin board: one line for it */
-        if ((!(s.too & have) || (s.box >= gum_box && s.box < gum_box + 3)) && !twice && !(number == 0 && of_jack(s)) && b.room == number && inside(s)) out.push_back((uint16_t)i);
+        if ((!(s.too & have) || (number == 0 && of_top(s)) || (s.box >= gum_box && s.box < gum_box + 3)) && !twice && !(number == 0 && (of_jack(s) || (of_shelf(s) && s.a[0] <= SHELF_X + 60) || (s.a[0] == s.b[0] && s.a[0] < -8600))) && b.room == number && inside(s)) out.push_back((uint16_t)i);
     }
     for (int i = d.from[FLY_CAMERAS + 1]; i < d.from[FLY_CAMERAS + 2]; i++) if (o[(size_t)i].a[0] == in[0]) out.push_back((uint16_t)i);
     fprintf(stderr, "jackfly: room %d: %zu strokes\n", number, out.size() - first);
@@ -408,6 +477,7 @@ const fly_data *jackfly_make(uint32_t *size)
     for (fly_stroke &s : o) if (s.kind == FLY_EDGE && s.box >= gum_box && s.box < gum_box + 3) s.side |= FLY_BRIGHT;
     gum(o);
     jack(o);
+    shelves(o);
     d.from[FLY_CAMERAS + 2] = (uint16_t)o.size();
     room(numbers, o, d, 0, { 0, 3, 5, 4, 7 });
     for (size_t i = own; i < o.size(); i++) numbers.push_back((uint16_t)i);

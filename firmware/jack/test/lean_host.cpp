@@ -1,7 +1,7 @@
 /*
  * The lean engine without a Pico: lean_host DATA OUT KEYS: every frame as its strokes, in the form of
  * simulator/tools/jack/jack_host.cpp ("all") and with its KEYS, for compare.py. The data is mapped read only, as the
- * flash is. SOUND=FILE: the sound, too (8 bits, LEAN_SOUND_HZ). KEYS "song": only the song, to OUT, for song.py. GPL-2.0-or-later, as FITD.
+ * flash is. SOUND=FILE: the sound, too (8 bits, LEAN_SOUND_HZ). JACK_FOLLOW=1: the camera behind. KEYS "song": only the song, to OUT, for song.py. GPL-2.0-or-later, as FITD.
  */
 #include <fcntl.h>
 #ifdef __APPLE__
@@ -110,6 +110,7 @@ int main(int argc, char **argv)
     if (!(file = fopen(argv[2], "wb"))) { perror(argv[2]); return 1; }
     if (getenv("SOUND")) sound = fopen(getenv("SOUND"), "wb");
     keys = argv[3];
+    lean_follow(getenv("JACK_FOLLOW") != NULL);
     if (!strcmp(keys, "demo")) lean_demo_start();
     heap_before = in_use();
     lean_run(mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, d, 0));
