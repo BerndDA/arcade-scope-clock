@@ -7,6 +7,7 @@
 
 #include <map>
 
+#include "jackfly.h"
 #include "jackroom.h"
 #include "jacksys.h"
 
@@ -182,6 +183,10 @@ int main(int argc, char **argv)
         char *p = loadFromItd((std::string(name) + ".ITD").c_str());
         add(name, -1, plain(p, (size_t)fileSize));
     }
+    uint32_t size;
+    const fly_data *fly = jackfly_make(&size);
+    if (!fly) { fprintf(stderr, "pack: no flights\n"); return 1; }
+    add("FLIGHTS", -1, plain((const char *)fly, size));
 
     bytes o(sizeof(data_t) + files.size() * sizeof(data_entry));
     std::vector<data_entry> e(files.size());

@@ -28,11 +28,11 @@ Needs `make get` in [simulator/tools/jack](../../simulator/tools/jack/README.md)
 | --- | --- |
 | [engine.txt](engine.txt), [tools/lean.py](tools/lean.py) | Which of the engine's files we take, which functions are cut out of them and which lines changed; the engine itself stays unchanged in `build/jack` |
 | [engine/](engine) | What takes their place: files and caches ([lean_files.cpp](engine/lean_files.cpp)), screens, windows, sound ([lean_screen.cpp](engine/lean_screen.cpp)), the song ([lean_music.cpp](engine/lean_music.cpp)); what it wants from its platform ([lean_game.h](engine/lean_game.h)) |
-| [tools/pack.cpp](tools/pack.cpp), [engine/data.h](engine/data.h) | The game's data for the flash, made by the original engine: 921 KB |
+| [tools/pack.cpp](tools/pack.cpp), [engine/data.h](engine/data.h) | The game's data for the flash, made by the original engine: 966 KB |
 | [src/main.c](src/main.c), [src/picture.c](src/picture.c) | The firmware: sound, pad, console, the way back; the strokes into the clock's display list |
 | [test/](test) | The check on the Mac |
 
-The strokes themselves are the Mac tool's files: [jackseen.cpp](../../simulator/tools/jack/jackseen.cpp), [jacklines.cpp](../../simulator/tools/jack/jacklines.cpp).
+The strokes themselves are the Mac tool's files: [jackseen.cpp](../../simulator/tools/jack/jackseen.cpp), [jacklines.cpp](../../simulator/tools/jack/jacklines.cpp), and [jackfly.cpp](../../simulator/tools/jack/jackfly.cpp) for the [flights between the cameras](../../simulator/tools/jack/README.md#how-it-is-drawn), whose data (46 KB) `pack.cpp` makes.
 
 ## How it fits
 
@@ -61,8 +61,9 @@ The strokes themselves are the Mac tool's files: [jackseen.cpp](../../simulator/
 | | |
 | --- | --- |
 | A frame | 37.9 ms on average over the first 3666, at most 66; in the first room 58 ms, 39 of them the strokes |
-| Beam | never late; at most 550 orbits, none made darker |
-| Heap, stack | 19 KB; 3.5 of 16 KB |
+| A frame of a flight | 68 ms, at most 92: about ten for a flight. Walls 8 ms, figures 14, what hides what 14, outlines 11, the room's strokes 17 |
+| Beam | never late; at most 600 orbits on that way, none made darker |
+| Heap, stack | 19 KB; 4.2 of 16 KB |
 | Sound | with the song 10 % of the time, without under 1 %; nothing dropped. With it a frame in the shop takes 57 ms |
 
 ## Over USB

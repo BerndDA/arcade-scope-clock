@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <map>
 
+#include "jackart.h"
+#include "jackfly.h"
 #include "jackroom.h"
 #include "jacksys.h"
 
@@ -38,7 +40,17 @@ bool fileExists(const char *name)
 /* The engine is single-threaded here: its frame ends, the program around it looks at it, a new one starts */
 static unsigned ticks = 1;
 u32 osystem_startOfFrame(void) { jack_new(); return ticks ? ticks : 1; }
-void osystem_endOfFrame(void) { ticks = jack_frame(); }
+void osystem_endOfFrame(void) { ticks = jackfly(jack_frame, ticks) ? 1 : jack_frame(); }
+
+/* The flights between the cameras (jackfly.cpp); JACK_FLY=0: cuts, as the game has them */
+const fly_data *jackfly_data(void)
+{
+    static const bool wanted = !getenv("JACK_FLY") || atoi(getenv("JACK_FLY"));
+    static const fly_data *d = wanted ? jackfly_make(NULL) : NULL;
+
+    return d;
+}
+int jackroom_camera(void) { return jackart_camera(physicalScreen); }
 
 void osystem_startFrame(void) {}
 void osystem_stopFrame(void) {}

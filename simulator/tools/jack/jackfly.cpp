@@ -1,0 +1,265 @@
+/* See jackfly.h. GPL-2.0-or-later, as FITD. */
+#include "common.h"
+
+#include <math.h>
+
+#include <algorithm>
+
+#include "jackfly.h"
+#include "jacklines.h"
+#include "jackseen.h"
+
+extern const s16 cosTable[];
+void SetPosCamera(int x, int y, int z);
+void SetAngleCamera(int x, int y, int z);
+void SetProjection(int x, int y, int a, int b, int c);
+
+#define NEAR 60.0f
+#define PAUSE 60                /* ticks after a flight: a camera that changes again before is a cut, as at a zone's border */
+
+static struct { float at[3], m[3][3], focal[3]; } eye;
+static struct { bool on; float t; int from, to; } fly;
+bool jackfly_on(void) { return fly.on; }
+static uint8_t there[256];                      /* the boxes that hide something from here */
+
+static const fly_box *boxes(const fly_data *d) { return (const fly_box *)(d + 1); }
+static const fly_stroke *strokes(const fly_data *d) { return (const fly_stroke *)(boxes(d) + d->boxes); }
+
+/* ---- The camera ---- */
+
+/* As the engine turns a point (renderer.cpp's transformPoint()) */
+static void look(const int *at, const int *angle, const int *focal)
+{
+    const auto c = [&](int i) { return (float)cosTable[angle[i] & 0x3ff] / 32768.0f; };
+    const auto s = [&](int i) { return (float)cosTable[(angle[i] + 0x100) & 0x3ff] / 32768.0f; };
+    const float xc = c(0), xs = s(0), yc = c(1), ys = s(1), zc = c(2), zs = s(2);
+
+    for (int k = 0; k < 3; k++) {
+        const float p[3] = { k == 0 ? 1.0f : 0.0f, k == 1 ? 1.0f : 0.0f, k == 2 ? 1.0f : 0.0f };
+        const float x = p[0] * ys - p[2] * yc, z = p[0] * yc + p[2] * ys, y = p[1] * xs - z * xc;
+
+        eye.m[0][k] = x * zs - y * zc;
+        eye.m[1][k] = x * zc + y * zs;
+        eye.m[2][k] = p[1] * xc + z * xs;
+        eye.at[k] = (float)at[k];
+        eye.focal[k] = (float)focal[k];
+    }
+}
+
+struct seen_t { float x, y, z; };               /* before its place on the screen */
+static seen_t turn(const float *p)
+{
+    const float d[3] = { p[0] - eye.at[0], p[1] - eye.at[1], p[2] - eye.at[2] };
+    const auto r = [&](int i) { return eye.m[i][0] * d[0] + eye.m[i][1] * d[1] + eye.m[i][2] * d[2]; };
+
+    return { r(0), r(1), r(2) + eye.focal[0] };
+}
+static seen_t cut(const seen_t &a, const seen_t &b) { const float t = (NEAR - a.z) / (b.z - a.z); return { a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, NEAR }; }
+static jack_point screen(const seen_t &p) { return { p.x * eye.focal[1] / p.z + 160.0f, p.y * eye.focal[2] / p.z + 100.0f, p.z }; }
+
+/* ---- What hides ---- */
+
+static bool hides(const fly_data *d, const fly_box &b)
+{
+    const int16_t *r = d->rooms[b.room];
+
+    if ((b.away & 1 && eye.at[0] <= r[0]) || (b.away & 2 && eye.at[0] >= r[1]) || (b.away & 4 && eye.at[2] <= r[2]) || (b.away & 8 && eye.at[2] >= r[3])) return false;
+    if (b.away & 16 && eye.at[0] < FLY_FRONT) return false;
+    for (int k = 0; k < 3; k++) if (eye.at[k] <= (float)b.a[k] - 80.0f || eye.at[k] >= (float)b.b[k] + 80.0f) return true;
+    return false;                               /* we fly through it */
+}
+
+static void walls(const fly_data *d)
+{
+    for (int i = 0; i < d->boxes; i++) {
+        const fly_box &b = boxes(d)[i];
+
+        if (!(there[i] = hides(d, b))) continue;
+        if ((b.b[0] - b.a[0] <= 100) + (b.b[1] - b.a[1] <= 100) + (b.b[2] - b.a[2] <= 100) >= 2) continue;   /* a bar: not worth its time */
+        for (int k = 0; k < 6; k++) {
+            const int axis = k >> 1, u = (axis + 1) % 3, w = (axis + 2) % 3;
+            const int16_t *side = k & 1 ? b.b : b.a;
+            seen_t v[4];
+            jack_point out[8];
+            int n = 0;
+
+            if (k & 1 ? eye.at[axis] <= side[axis] : eye.at[axis] >= side[axis]) continue;
+            for (int c = 0; c < 4; c++) {
+                float p[3];
+
+                p[axis] = side[axis];
+                p[u] = c == 1 || c == 2 ? b.b[u] : b.a[u];
+                p[w] = c >= 2 ? b.b[w] : b.a[w];
+                v[c] = turn(p);
+            }
+            for (int c = 0; c < 4; c++) {
+                const seen_t &p = v[c], &q = v[(c + 1) & 3];
+
+                if (p.z >= NEAR) out[n++] = screen(p);
+                if ((p.z >= NEAR) != (q.z >= NEAR)) out[n++] = screen(cut(p, q));
+            }
+            if (n >= 3) jack_wall(out, n);
+        }
+    }
+}
+
+/* ---- The strokes ---- */
+
+static float sx(float x) { return (x - 160.0f) / 160.0f * 1.3f; }
+static float sy(float y) { return (100.0f - y) / 100.0f * 0.975f; }
+
+static void line(const fly_stroke &s)
+{
+    const float pa[3] = { (float)s.a[0], (float)s.a[1], (float)s.a[2] }, pb[3] = { (float)s.b[0], (float)s.b[1], (float)s.b[2] };
+    seen_t a = turn(pa), b = turn(pb);
+
+    if (a.z < NEAR && b.z < NEAR) return;
+    if (a.z < NEAR) a = cut(a, b); else if (b.z < NEAR) b = cut(b, a);
+    const jack_point p = screen(a), q = screen(b);
+    const float dx = q.x - p.x, dy = q.y - p.y, wa = 1.0f / p.z, wb = 1.0f / q.z, k[4] = { -dx, dx, -dy, dy }, l[4] = { p.x, 319.9f - p.x, p.y, 199.9f - p.y };
+    float t0 = 0.0f, t1 = 1.0f;
+
+    for (int i = 0; i < 4; i++) {
+        if (k[i] == 0.0f) { if (l[i] < 0.0f) return; continue; }
+        const float t = l[i] / k[i];
+        if (k[i] < 0.0f) t0 = std::max(t0, t); else t1 = std::min(t1, t);
+    }
+    if (t0 >= t1) return;
+    const float len = (t1 - t0) * std::max(fabsf(dx), fabsf(dy));
+    if (len < 1.0f) return;
+    const int n = std::max(1, (int)ceilf(len * 0.34f));  /* a look at every third pixel */
+    int from = -1, last = -1;
+    const auto end = [&]() {
+        if (from >= 0 && (last - from >= 1 || n <= 1)) {
+            const float c = t0 + (t1 - t0) * (float)from / (float)n, e = t0 + (t1 - t0) * (float)last / (float)n;
+            doomlines_put(DOOMLINES_LINE, 0xff, DOOMLINES_DIM, sx(p.x + dx * c), sy(p.y + dy * c), sx(p.x + dx * e), sy(p.y + dy * e));
+        }
+        from = -1;
+    };
+
+    for (int i = 0; i <= n; i++) {
+        const float t = t0 + (t1 - t0) * (float)i / (float)n;
+
+        if (!jack_open(p.x + dx * t, p.y + dy * t, wa + (wb - wa) * t)) { if (from >= 0 && i - last > 1) end(); continue; }
+        if (from < 0) from = i;
+        last = i;
+    }
+    end();
+}
+
+static void ellipse(const fly_stroke &s)
+{
+    const float c[3] = { (float)s.a[0], (float)s.a[1], (float)s.a[2] };
+    const seen_t v = turn(c);
+
+    if (v.z < NEAR) return;
+    const jack_point p = screen(v);
+    const float rx = (float)s.b[0] * eye.focal[1] / v.z, ry = (float)s.b[1] * eye.focal[2] / v.z;
+    if (rx < 100.0f && ry < 100.0f && jack_open(p.x, p.y, 1.0f / v.z)) doomlines_put(DOOMLINES_ELLIPSE, 0xff, DOOMLINES_DIM, sx(p.x), sy(p.y), sx(160.0f + rx), sy(100.0f - ry));
+}
+
+/* Of a box's edge a face that looks here */
+static bool faces(const fly_stroke &s)
+{
+    const int axis = s.side >> 3;
+
+    if (!there[s.box]) return false;
+    if (s.side & 4) return true;
+    for (int i = 0; i < 2; i++) {
+        const int u = (axis + 1 + i) % 3;
+        if (s.side >> i & 1 ? eye.at[u] > (float)s.a[u] : eye.at[u] < (float)s.a[u]) return true;
+    }
+    return false;
+}
+
+static void drawing(const fly_data *d, int i, int without)
+{
+    for (const fly_stroke *s = strokes(d) + d->from[i], *e = strokes(d) + d->from[i + 1]; s < e; s++) {
+        if (s->too & without) continue;
+        if (s->kind == FLY_ROUND) ellipse(*s); else if (s->kind == FLY_LINE || faces(*s)) line(*s);
+    }
+}
+
+/* First the one's drawing, last the other's, between them both, but not twice what both have; the boxes' edges where
+   neither has a line */
+bool jackfly_room(void)
+{
+    const fly_data *d = jackfly_data();
+
+    if (!fly.on) return false;
+    const bool a = fly.t < 0.8f, b = fly.t > 0.3f, first = fly.t <= 0.6f;
+
+    if (a) drawing(d, fly.from, first ? 0 : 1 << fly.to);
+    if (b) drawing(d, fly.to, first && a ? 1 << fly.from : 0);
+    if (fly.t > 0.05f && fly.t < 0.95f) drawing(d, FLY_CAMERAS, (a ? 1 << fly.from : 0) | (b ? 1 << fly.to : 0));
+    return true;
+}
+
+/* ---- The flight ---- */
+
+static int turned(int from, int to) { return ((to - from + 512) & 1023) - 512; }
+
+/* Where the shop's two doors are; the store room is behind the one, the street before the other */
+static const int16_t DOOR[2][3] = { { -8600, -1050, -4300 }, { -1600, -1050, -2100 } };
+static int place(const fly_camera &c) { return c.at[0] < -8600 ? 0 : c.at[0] > 5000 ? 2 : 1; }          /* (the one before the window looks in: no way round) */
+
+static void figures(void)
+{
+    for (int i = 0; i < NbAffObjets; i++) {
+        if (Index[i] & 0x8000) continue;
+        const tObject &o = ListObjets[(size_t)Index[i]];
+
+        if (o.indexInWorld == -1 || o.bodyNum == -1 || o.objectType & (AF_SPECIAL | AF_OBJ_2D)) continue;
+        if (sBody *b = HQR_Get(HQ_Bodys, o.bodyNum)) AffObjet(o.worldX + o.stepX, o.worldY + o.stepY, o.worldZ + o.stepZ, o.alpha, o.beta, o.gamma, b);
+    }
+}
+
+static void view(const int *at, const int *angle, const int *focal)
+{
+    const roomDataStruct &r = roomDataTable[(size_t)currentRoom];
+
+    SetAngleCamera(angle[0], angle[1], angle[2]);
+    SetPosCamera(at[0] - r.worldX * 10, at[1] + r.worldY * 10, at[2] + r.worldZ * 10);
+    SetProjection(160, 100, focal[0], focal[1], focal[2]);
+}
+
+bool jackfly(unsigned (*frame)(void), unsigned ticks_before)
+{
+    static int last = -1, rest;
+    const fly_data *d = jackfly_data();
+    const int from = last, to = jackroom_camera();
+
+    last = to;
+    if (rest > 0) rest -= (int)ticks_before;
+    if (!d || from < 0 || to < 0 || from == to || rest > 0 || currentRoom < 0) return false;
+    const fly_camera &a = d->cameras[from], &b = d->cameras[to];
+    if (!place(a) && !place(b)) return false;   /* in the store room the two look at each other: nothing to see on the way */
+    const int door = place(a) == place(b) ? -1 : !place(a) || !place(b) ? 0 : 1;
+    const float ticks = 30.0f + 0.05f * (float)abs(turned(a.angle[1], b.angle[1]));
+    int at[3], angle[3], focal[3];
+
+    fly = { true, 0.0f, from, to };
+    for (float t = 1.0f; t < ticks;) {          /* (a slow frame only makes it coarser) */
+        const float u = t / ticks, s = u * u * (3.0f - 2.0f * u);
+
+        fly.t = u;
+        for (int k = 0; k < 3; k++) {
+            const float p = a.at[k], q = b.at[k];
+
+            at[k] = (int)(door < 0 ? p + (q - p) * s : (1.0f - s) * (1.0f - s) * p + 2.0f * s * (1.0f - s) * (2.0f * (float)DOOR[door][k] - (p + q) * 0.5f) + s * s * q);
+            angle[k] = (a.angle[k] + (int)lrintf((float)turned(a.angle[k], b.angle[k]) * s)) & 1023;
+            focal[k] = (int)((float)a.focal[k] + (float)(b.focal[k] - a.focal[k]) * s);
+        }
+        look(at, angle, focal);
+        view(at, angle, focal);
+        jack_new();
+        walls(d);
+        figures();
+        t += (float)frame();
+    }
+    fly.on = false;
+    for (int k = 0; k < 3; k++) { at[k] = b.at[k]; angle[k] = b.angle[k]; focal[k] = b.focal[k]; }
+    view(at, angle, focal);                     /* the game's own again */
+    rest = PAUSE;
+    return true;
+}

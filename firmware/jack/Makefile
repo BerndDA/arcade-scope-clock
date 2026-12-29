@@ -18,7 +18,7 @@ LANGUAGE = ENGLISH
 FILES = $(shell awk '/^[A-Za-z0-9]+\.cpp/ { print $$1 }' engine.txt)
 ADLIB = ../wolfenstein/engine
 LEAN = $(notdir $(wildcard engine/*.cpp)) adlib.cpp
-STROKES = jackseen.cpp jacklines.cpp
+STROKES = jackseen.cpp jacklines.cpp jackfly.cpp
 HEADS = $(wildcard engine/*.h $(SIM)/*.h $(DOOMSIM)/*.h ../common/scope/*.h $(ADLIB)/adlib.h)
 INC = -DNDEBUG -DJACK_FINE=1 -DJACK_LEAN -include engine/config.h -I engine -I $(SIM) -I $(DOOMSIM) -I ../common/scope -isystem $(H)/engine -isystem $(SIM)/stub
 CXX = c++ -std=gnu++20 -g -O2 -fsanitize=address,undefined -fno-sanitize=alignment,shift,signed-integer-overflow $(INC)
@@ -46,7 +46,7 @@ $(H)/engine/cut: engine.txt tools/lean.py
 	python3 tools/lean.py $(SRC) $(H)/engine
 	@touch $@
 # The game's data for the flash, by the original engine
-$(DATA): tools/pack.cpp engine/data.h engine/view.h $(SIM)/jackart.cpp $(SIM)/jacktrace.cpp $(SIM)/jackroom.cpp $(SIM)/build.js
+$(DATA): tools/pack.cpp engine/data.h engine/view.h $(SIM)/jackart.cpp $(SIM)/jacktrace.cpp $(SIM)/jackroom.cpp $(SIM)/jackfly_make.cpp $(SIM)/jackfly.h $(SIM)/build.js
 	@mkdir -p $(H)
 	node -e "require('$(abspath $(SIM))/build.js').pack()"
 	cd $(JACK)/data && ../obj/jack_pack $(CURDIR)/$@.new $(LANGUAGE) && mv $(CURDIR)/$@.new $(CURDIR)/$@

@@ -19,6 +19,7 @@
 #include <algorithm>
 
 #include "doomlines.h"
+#include "jackfly.h"
 #include "jacklines.h"
 #include "lean_game.h"
 
@@ -71,7 +72,8 @@ unsigned lean_frame(void)
     lean_most();
     heap = std::max(heap, in_use());
     if (sound) { uint8_t b[LEAN_SOUND_HZ / 60]; if (!lean_sound(b, sizeof b)) memset(b, 128, sizeof b); fwrite(b, 1, sizeof b, sound); }
-    if (frame >= until) {
+    if (jackfly_on()) until++;                                  /* the game waits, and so do the keys */
+    else if (frame >= until) {
         int joy = 0, key = 0;
         bool click = false;
 

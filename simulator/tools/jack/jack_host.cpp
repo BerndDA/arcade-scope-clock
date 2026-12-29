@@ -13,6 +13,7 @@
 #include <chrono>
 
 #include "jackart.h"
+#include "jackfly.h"
 #include "jacklines.h"
 #include "jacksys.h"
 
@@ -40,6 +41,8 @@ static void write_out(void)
 static void press(void)
 {
     static unsigned until;
+
+    if (jackfly_on()) { until++; return; }                      /* a flight between two cameras: the game waits */
 
     if (frame < until) return;                                  /* the one before is still held */
     JoyD = Click = key = 0;
@@ -96,11 +99,13 @@ unsigned jack_frame(void)
             frames = end + 1;
         }
     }
-    if (where && frame % 10 == 0 && currentCameraTargetActor >= 0) {
+    if (where && !jackfly_on() && frame % 10 == 0 && currentCameraTargetActor >= 0) {
         const tObject &o = ListObjets[(size_t)currentCameraTargetActor];
 
         printf("%u room %d camera %d at %d %d heading %d\n", frame, currentRoom, NumCamera, o.worldX + o.stepX, o.worldZ + o.stepZ, o.beta);
     }
+    static bool flight;
+    if (where && jackfly_on() != flight) printf("%u %s\n", frame, (flight = !flight) ? "flight" : "there");
     press();
     if (all && !*keys && !JoyD && !Click && !key) { fclose(file); exit(0); }     /* all: as long as there are keys */
     return 1;

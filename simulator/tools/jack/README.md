@@ -25,6 +25,8 @@ make play     # the game in a window, its view on the clock (CLOCK=<its address>
 | [jackroom.h](jackroom.h), [jackroom.cpp](jackroom.cpp) | A picture's strokes, by hand or traced |
 | [jacktrace.h](jacktrace.h), [jacktrace.cpp](jacktrace.cpp) | A room's picture traced to polylines, for one that is not drawn; no engine in it |
 | [jackart.h](jackart.h), [jackart.cpp](jackart.cpp) | The eight rooms drawn by hand |
+| [jackfly.h](jackfly.h), [jackfly.cpp](jackfly.cpp) | The flight from one camera to the next, also the Pico's |
+| [jackfly_make.cpp](jackfly_make.cpp) | What it needs, made from the game's files: the drawings in space, the boxes that hide them |
 | [jack_play.cpp](jack_play.cpp) | The game in its window, with Doom's sender ([clock.c](../doom/clock.c)) |
 | [jack_host.cpp](jack_host.cpp), [still.js](still.js) | Without a window: stills, statistics; `JACK_WHERE=1` prints where the one played is, to find a way for `KEYS` |
 | [film.js](film.js) | The film: its parts are made side by side, the game runs the same with the same keys |
@@ -36,6 +38,10 @@ make play     # the game in a window, its view on the clock (CLOCK=<its address>
 - **What hides what** comes from a buffer (640 x 400) with the number of the polygon seen at each point: an edge is drawn where one of its faces is seen beside it. The game's own masks (what in a room stands before a figure) are applied to it the same way, so a figure goes behind the furniture, and the room's lines end at the figure.
 - **Rooms** are pictures of 320 x 200, the game has only eight. They are drawn by hand over those pictures, as lines and ellipses in the game's pixels: walls, counter, doors and shelves as they are, of the toys only those that can be recognised, of the floor some boards. A picture is known by eight of its rows, of which four must fit. They are dim, and end at the figures.
 - **A picture that is not drawn** is traced: its edges are found once for each camera (smoothed against the dither, only the crest of each step, what is shorter than 9 pixels left out), longest and strongest first, those along a mask before others; one that runs beside lines already there (floorboards, bricks) counts less. They get at most 300 orbits (`--room=`), chosen without the figures, so no line comes or goes when somebody walks past.
+- **From camera to camera** the game cuts; here the view flies over in 0.5 to 0.9 s and the game waits. Seen from the cameras themselves nothing is changed.
+  - The engine knows each room as boxes against which its figures bump, and where each camera stands. A ray through each stroke of a drawing finds the box behind it, so the stroke gets a place in space; what is a toy on a shelf lies flat on the shelf's front.
+  - The first camera's strokes are drawn up to 0.8 of the way, the second's from 0.3 on, only once where both have a line, and between them the boxes' own edges. The boxes hide what is behind them, by a buffer of 160 x 100. Figures are drawn by the engine through the moving camera.
+  - To the street and the store room it flies through the door. Between the two cameras in the store room, and within a second after a flight, it stays a cut. `JACK_FLY=0`: cuts everywhere.
 - **Texts** in the clock's font, as wide as the game's, without accents, a page to read without its paper; the chosen line of a menu is brighter and underlined.
 - **The picture** is 4:3 and as wide as the round screen, which cuts off its corners; on a scope (10 x 8 cm, `--wide`) it goes from edge to edge.
 

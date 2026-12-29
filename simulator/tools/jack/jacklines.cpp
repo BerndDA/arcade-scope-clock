@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "jackfly.h"
 #include "jackroom.h"
 #include "jackseen.h"
 #include "jacklines.h"
@@ -357,6 +358,7 @@ int jacklines_shapes(doomlines_shape_t *o, int max)
     jack_see();
     draw_texts();
     for (int i = 0; i < jack_n_bodies; i++) body(jack_bodies[i]);
+    if (jackfly_room()) return n_out;
     if (jack_n_prims || texts.size() <= 2) room();              /* else a page to read: its paper says nothing */
     return n_out;
 }

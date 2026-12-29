@@ -104,7 +104,7 @@ static uint32_t fault[2];
 static uint32_t stack[STACK_KB * 256];          /* our own: the SDK's is too small. Filled, to see how much is used */
 #define UNUSED 0x5ac0ffeeu
 
-static struct { uint32_t frames, draw, draw_most, us, most; int strokes, orbits; } work;
+static struct { uint32_t frames, draw, draw_most, us, most, flown, fly, fly_most; int strokes, orbits; } work;
 
 static void stats(void)
 {
@@ -122,6 +122,7 @@ static void stats(void)
     sid_bus_get_stats(&s, true);
     printf("%s; frames %u: %.1f ms each, most %.1f, of it strokes %.1f, most %.1f\n", lean_where(), (unsigned)work.frames, (double)((float)work.us / n / 1000.0f),
            (double)((float)work.most / 1000.0f), (double)((float)work.draw / n / 1000.0f), (double)((float)work.draw_most / 1000.0f));
+    if (work.flown) printf("flights: %u frames, %.1f ms each, most %.1f\n", (unsigned)work.flown, (double)((float)work.fly / (float)work.flown / 1000.0f), (double)((float)work.fly_most / 1000.0f));
     printf("most: strokes %d, orbits %d, frames made darker %d; faces %d, points %d, bodies %d, left out %d | heap %u\n", work.strokes, work.orbits, picture_crowded(), m[0], m[1], m[2], m[3], (unsigned)heap.uordblks);
     printf("refill %u us, late %u | sound late %u us, dropped %u | stack %u of %u | pad %s\n", (unsigned)b.fill_us, (unsigned)b.late, (unsigned)s.late_max, (unsigned)s.dropped,
            (unsigned)(sizeof stack - 4 * i), (unsigned)sizeof stack, pad_get().connected ? "there" : "not there");
@@ -174,7 +175,8 @@ unsigned lean_frame(void)
     const uint32_t b = time_us_32(), draw = b - a, us = b - last;
     uint64_t now;
 
-    if (work.frames++) { work.us += us; if (us > work.most) work.most = us; }
+    if (lean_flight()) { work.flown++; work.fly += us; if (us > work.fly_most) work.fly_most = us; }
+    else if (work.frames++) { work.us += us; if (us > work.most) work.most = us; }
     work.draw += draw;
     if (draw > work.draw_most) work.draw_most = draw;
     if (n > work.strokes) work.strokes = n;

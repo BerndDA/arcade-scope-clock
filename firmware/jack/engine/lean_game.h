@@ -9,6 +9,7 @@ extern "C" {
 #endif
 
 void lean_run(const void *data);                /* the game, until it is over */
+bool lean_flight(void);                         /* the frame is one of a flight between two cameras */
 int lean_shapes(int max);                       /* the frame as strokes, by picture_put(): how many */
 void lean_keys(int joy, bool click, int key);   /* joy: 1 up, 2 down, 4 left, 8 right; key: 0x1c the inventory, 1 back, 0x1b the menu */
 extern bool lean_running;                        /* a step forward is a run, without the double tap */

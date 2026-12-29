@@ -235,9 +235,8 @@ static std::vector<jack_mark> read(const char *s)
     return m;
 }
 
-const std::vector<jack_mark> *jackart(const uint8_t *picture)
+int jackart_camera(const uint8_t *picture)
 {
-    static std::vector<jack_mark> drawn[sizeof rooms / sizeof rooms[0]];
     uint32_t rows[JACKART_ROWS];
 
     jackart_rows(picture, rows);
@@ -245,9 +244,17 @@ const std::vector<jack_mark> *jackart(const uint8_t *picture)
         int same = 0;
 
         for (int r = 0; r < JACKART_ROWS; r++) same += rooms[i].rows[r] == rows[r];
-        if (same < JACKART_ROWS / 2) continue;                  /* (an animation may have changed some) */
-        if (drawn[i].empty()) drawn[i] = read(rooms[i].art);
-        return &drawn[i];
+        if (same >= JACKART_ROWS / 2) return (int)i;            /* (an animation may have changed some) */
     }
-    return NULL;
+    return -1;
+}
+
+const std::vector<jack_mark> *jackart(const uint8_t *picture)
+{
+    static std::vector<jack_mark> drawn[sizeof rooms / sizeof rooms[0]];
+    const int i = jackart_camera(picture);
+
+    if (i < 0) return NULL;
+    if (drawn[i].empty()) drawn[i] = read(rooms[i].art);
+    return &drawn[i];
 }

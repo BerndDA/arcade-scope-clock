@@ -10,6 +10,7 @@
 #include <atomic>
 
 #include "data.h"
+#include "jackfly.h"
 #include "jacklines.h"
 #include "jackroom.h"
 #include "jackseen.h"
@@ -122,13 +123,21 @@ void osystem_setPalette(u8 *) {}
 
 static unsigned ticks = 1;
 u32 osystem_startOfFrame(void) { jack_new(); return ticks ? ticks : 1; }
-void osystem_endOfFrame(void) { ticks = lean_frame(); }
+void osystem_endOfFrame(void) { ticks = jackfly(lean_frame, ticks) ? 1 : lean_frame(); }
+const fly_data *jackfly_data(void)
+{
+    static const fly_data *d = (const fly_data *)lean_data("FLIGHTS", -1, NULL);
+
+    return d;
+}
+int jackroom_camera(void) { return shown.picture >= 1 && shown.picture <= FLY_CAMERAS ? shown.picture - 1 : -1; }
 void osystem_startFrame(void) {}
 void osystem_stopFrame(void) {}
 void osystem_drawBackground(void) {}
 void osystem_refreshFrontTextureBuffer(void) {}
 void osystem_flip(unsigned char *) {}
 
+bool lean_flight(void) { return jackfly_on(); }
 int lean_shapes(int max) { return jacklines_shapes(NULL, max); }
 const int *lean_most(void)
 {

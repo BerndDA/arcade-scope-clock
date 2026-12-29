@@ -39,7 +39,12 @@ void jack_poly(const float *p, int n, int color, int material);
 void jack_line(const float *p, int color);
 void jack_ball(const float *p, int color, int material, float size);
 void jack_body_end(void);
+/* For a flight (jackfly.cpp): what only hides, from either side, coarser and apart from the bodies: a convex polygon, n at
+   most 8. After jack_new(), before jack_see() */
+void jack_wall(const jack_point *p, int n);
 /* What stands before the bodies so far, between l, t and r, b (the game's pixels). mask: its first row, how many, for
    each and one more where its runs begin, then the runs: from x to before x */
 void jack_hide(const uint16_t *mask, int l, int t, int r, int b);
 void jack_see(void);                            /* all this into jack_ids, once a frame */
+/* After it, for a flight: whether a point at 1 / z = w is seen, walls and bodies considered, a little behind them, too */
+bool jack_open(float x, float y, float w);

@@ -1,0 +1,303 @@
+/*
+ * What jackfly.cpp needs, from the game's own files: the drawings of its eight cameras (jackart.cpp) put into space, onto
+ * the boxes against which its figures bump, and those boxes' edges. On the Mac only: for the Pico it is in the flash
+ * (firmware/jack/tools/pack.cpp). GPL-2.0-or-later, as FITD.
+ */
+#include "common.h"
+
+#include <math.h>
+
+#include <algorithm>
+#include <array>
+
+#include "jackfly.h"
+#include "jackroom.h"
+
+extern const s16 cosTable[];
+
+typedef std::array<float, 3> vec;
+#define FAR 20000.0f            /* what no box is behind: the sky */
+#define GROUND 0.0f             /* the floor and the shop's ceiling are no boxes */
+#define CEILING (-3000.0f)
+
+/* The rooms: 0 the shop, 1 the street, 2 the store room */
+static const int16_t ROOMS[4][4] = { { -8500, -1700, -5300, 5100 }, {}, { -10900, -8700, -5300, 1200 }, {} };
+static std::vector<fly_box> boxes, panes;       /* panes: the shop windows, seen through */
+
+static void rooms(void)
+{
+    boxes.clear();
+    panes.clear();
+    for (size_t r = 0; r < roomDataTable.size() && r < 3; r++) {
+        const roomDataStruct &room = roomDataTable[r];
+        const int at[3] = { (int)room.worldX * 10, -(int)room.worldY * 10, -(int)room.worldZ * 10 };
+
+        for (size_t i = 0; i < room.hardColTable.size(); i++) {
+            const hardColStruct &h = room.hardColTable[i];
+            fly_box b = { { (int16_t)(h.zv.ZVX1 + at[0]), (int16_t)(h.zv.ZVY1 + at[1]), (int16_t)(h.zv.ZVZ1 + at[2]) }, { (int16_t)(h.zv.ZVX2 + at[0]), (int16_t)(h.zv.ZVY2 + at[1]), (int16_t)(h.zv.ZVZ2 + at[2]) }, (uint8_t)r, 0 };
+            const int16_t *in = ROOMS[r];
+
+            if (h.type == 9 || (r != 1 && b.b[1] - b.a[1] > 9000)) continue;             /* a zone; a house beside */
+            if (b.a[1] == -2800 && b.b[1] == -500 && (r == 1 || (i >= 8 && b.b[0] - b.a[0] == 100))) { panes.push_back(b); continue; }
+            if (r == 1) b.away = b.b[0] <= -1300 ? 16 : 0;
+            else if (h.type != 3) b.away = (uint8_t)((b.b[0] <= in[0] + 100 ? 1 : 0) | (b.a[0] >= in[1] - 1 ? 2 : 0) | (b.b[2] <= in[2] + 100 ? 4 : 0) | (b.a[2] >= in[3] - 100 ? 8 : 0));
+            boxes.push_back(b);
+        }
+    }
+    if (boxes.size() > 255) { fprintf(stderr, "jackfly: %zu boxes\n", boxes.size()); exit(1); }
+}
+
+/* ---- A drawing into space ---- */
+
+struct view_t { vec at; float m[3][3], f[3]; };
+static view_t view(const fly_camera &c)
+{
+    const auto co = [&](int i) { return (float)cosTable[c.angle[i] & 0x3ff] / 32768.0f; };
+    const auto si = [&](int i) { return (float)cosTable[(c.angle[i] + 0x100) & 0x3ff] / 32768.0f; };
+    view_t v;
+
+    for (int k = 0; k < 3; k++) {
+        const float px = k == 0, py = k == 1, pz = k == 2, x = px * si(1) - pz * co(1), z = px * co(1) + pz * si(1), y = py * si(0) - z * co(0);
+
+        v.m[0][k] = x * si(2) - y * co(2);
+        v.m[1][k] = x * co(2) + y * si(2);
+        v.m[2][k] = py * co(0) + z * si(0);
+        v.at[(size_t)k] = c.at[k];
+        v.f[k] = c.focal[k];
+    }
+    return v;
+}
+
+struct face { int axis; float at; };            /* axis 3: the sky */
+struct look_t { vec o, d; float t; face f; vec at(float s) const { return { o[0] + d[0] * s, o[1] + d[1] * s, o[2] + d[2] * s }; } };
+
+static bool stands(const fly_box &b, const vec &e)       /* as jackfly.cpp's hides() */
+{
+    const int16_t *r = ROOMS[b.room];
+    bool in = true;
+
+    if ((b.away & 1 && e[0] <= r[0]) || (b.away & 2 && e[0] >= r[1]) || (b.away & 4 && e[2] <= r[2]) || (b.away & 8 && e[2] >= r[3]) || (b.away & 16 && e[0] < FLY_FRONT)) return false;
+    for (size_t k = 0; k < 3; k++) in &= e[k] > (float)b.a[k] - 80.0f && e[k] < (float)b.b[k] + 80.0f;
+    return !in;
+}
+
+/* What is first behind a point of the picture */
+static look_t ray(const view_t &v, float x, float y, bool glass)
+{
+    const float q[3] = { (x - 160.0f) / v.f[1], (y - 100.0f) / v.f[2], 1.0f };
+    look_t h;
+
+    for (size_t k = 0; k < 3; k++) {
+        h.d[k] = v.m[0][k] * q[0] + v.m[1][k] * q[1] + v.m[2][k] * q[2];
+        h.o[k] = v.at[k] - v.m[2][k] * v.f[0];
+    }
+    h.t = FAR;
+    h.f = { 3, 0.0f };
+    const auto box = [&](const fly_box &b) {
+        float t0 = -1e9f, t1 = 1e9f;
+        int axis = 0;
+
+        if (!stands(b, v.at)) return;
+        for (int k = 0; k < 3; k++) {
+            const float o = h.o[(size_t)k], d = h.d[(size_t)k];
+
+            if (fabsf(d) < 1e-9f) { if (o < b.a[k] || o > b.b[k]) return; continue; }
+            const float s = ((float)b.a[k] - o) / d, e = ((float)b.b[k] - o) / d;
+            if (std::min(s, e) > t0) { t0 = std::min(s, e); axis = k; }
+            t1 = std::min(t1, std::max(s, e));
+        }
+        if (t0 < t1 && t0 > v.f[0] && t0 < h.t) { h.t = t0; h.f = { axis, h.o[(size_t)axis] + h.d[(size_t)axis] * t0 }; }
+    };
+    const auto flat = [&](float at, float x1, float x2, float z1, float z2) {
+        const float t = (at - h.o[1]) / h.d[1];
+
+        if (!(t > v.f[0] && t < h.t)) return;
+        const vec p = h.at(t);
+        if (p[0] >= x1 && p[0] <= x2 && p[2] >= z1 && p[2] <= z2) { h.t = t; h.f = { 1, at }; }
+    };
+    for (const fly_box &b : boxes) box(b);
+    if (glass) for (const fly_box &b : panes) box(b);
+    flat(GROUND, -12000.0f, 12000.0f, -12000.0f, 12000.0f);
+    flat(CEILING, ROOMS[0][0], ROOMS[0][1], ROOMS[0][2], ROOMS[0][3]);
+    return h;
+}
+
+static bool same(const face &a, const face &b) { return a.axis == b.axis && fabsf(a.at - b.at) <= 80.0f; }
+
+static vec onto(const view_t &v, float x, float y, const face &f, bool glass)
+{
+    const look_t h = ray(v, x, y, glass);
+
+    if (f.axis == 3) return h.at(FAR);
+    const float t = (f.at - h.o[(size_t)f.axis]) / h.d[(size_t)f.axis];
+    return h.at(t > v.f[0] && t < FAR ? t : h.t);
+}
+
+static int16_t whole(float x) { return (int16_t)std::clamp((int)lrintf(x), -32000, 32000); }
+static void put(std::vector<fly_stroke> &o, const vec &a, const vec &b, int kind, int box = 0, int side = 0)
+{
+    fly_stroke s = {};
+
+    for (size_t k = 0; k < 3; k++) { s.a[k] = whole(a[k]); s.b[k] = whole(b[k]); }
+    s.kind = (uint8_t)kind;
+    s.box = (uint8_t)box;
+    s.side = (uint8_t)side;
+    o.push_back(s);
+}
+
+static void drawing(std::vector<fly_stroke> &o, const jack_mark *m, int n, const view_t &v, bool glass)
+{
+    for (const jack_mark *end = m + n; m < end; m++) {
+        if (m->round) {
+            const look_t h = ray(v, m->a, m->b, glass);
+            put(o, h.at(h.t), { m->c / v.f[1] * h.t, m->d / v.f[2] * h.t, 0.0f }, FLY_ROUND);
+            continue;
+        }
+        const float dx = m->c - m->a, dy = m->d - m->b;
+        const int looks = std::clamp((int)ceilf(hypotf(dx, dy) / 4.0f), 2, 24);
+        face f[24];
+        int most = 0, which = 0;
+
+        for (int i = 0; i < looks; i++) { const float t = ((float)i + 0.5f) / (float)looks; f[i] = ray(v, m->a + dx * t, m->b + dy * t, glass).f; }
+        const auto part = [&](float s, float e, const face &g) { put(o, onto(v, m->a + dx * s, m->b + dy * s, g, glass), onto(v, m->a + dx * e, m->b + dy * e, g, glass), FLY_LINE); };
+        for (int i = 0; i < looks; i++) { const int c = (int)std::count_if(f, f + looks, [&](const face &g) { return same(g, f[i]); }); if (c > most) { most = c; which = i; } }
+        /* Along an edge it flickers between the faces beside it: onto the one that has most of it */
+        if (10 * most >= 7 * looks) { part(0.0f, 1.0f, f[which]); continue; }
+        for (int i = 0, j; i < looks; i = j) {
+            for (j = i + 1; j < looks && same(f[j], f[i]); j++) {}
+            if (j - i >= 2 || looks < 4) part((float)i / (float)looks, (float)j / (float)looks, f[i]);
+        }
+    }
+}
+
+/* ---- The boxes' edges ---- */
+
+static bool filled(const vec &p)
+{
+    if (p[1] > GROUND) return true;
+    for (const fly_box &b : boxes) if (p[0] > b.a[0] && p[0] < b.b[0] && p[1] > b.a[1] && p[1] < b.b[1] && p[2] > b.a[2] && p[2] < b.b[2]) return true;
+    return false;
+}
+
+/* Of all boxes as one body: where two of them are flush there is none */
+static void edges(std::vector<fly_stroke> &o)
+{
+    const size_t first = o.size();
+
+    for (size_t i = 0; i < boxes.size(); i++) for (int c = 0; c < 12; c++) {
+        const fly_box &b = boxes[i];
+        const size_t axis = (size_t)(c >> 2), u = (axis + 1) % 3, w = (axis + 2) % 3;
+        const float pu = c & 1 ? b.b[u] : b.a[u], pw = c & 2 ? b.b[w] : b.a[w];
+        std::vector<float> cuts = { (float)b.a[axis], (float)b.b[axis] };
+
+        if (b.room == 1 && b.a[0] > -1000) continue;                    /* the fountain: its drawing says more */
+        for (const fly_box &x : boxes) for (const float t : { (float)x.a[axis], (float)x.b[axis] }) if (t > cuts[0] && t < (float)b.b[axis]) cuts.push_back(t);
+        std::sort(cuts.begin(), cuts.end());
+        int now = -1;
+        float from = 0.0f;
+        const auto end = [&](float to) {
+            vec p, q;
+
+            p[u] = q[u] = pu; p[w] = q[w] = pw; p[axis] = from; q[axis] = to;
+            if (now < 0 || to - from < 100.0f) return;
+            for (size_t k = first; k < o.size(); k++) {                 /* another box has it */
+                const fly_stroke &s = o[k];
+                if ((size_t)(s.side >> 3) == axis && fabsf((float)s.a[u] - pu) < 30.0f && fabsf((float)s.a[w] - pw) < 30.0f && s.a[axis] <= from + 30.0f && s.b[axis] >= to - 30.0f) return;
+            }
+            put(o, p, q, FLY_EDGE, (int)i, (int)(axis << 3) | now);
+        };
+        for (size_t k = 0; k + 1 < cuts.size(); k++) {
+            int in = 0, n = 0, side = -1;
+
+            if (cuts[k + 1] - cuts[k] < 1.0f) continue;
+            for (int d = 0; d < 4; d++) {
+                vec p;
+                p[axis] = (cuts[k] + cuts[k + 1]) * 0.5f;
+                p[u] = pu + (d & 1 ? 25.0f : -25.0f);
+                p[w] = pw + (d & 2 ? 25.0f : -25.0f);
+                if (filled(p)) { in |= 1 << d; n++; }
+            }
+            if (n == 1) side = (in & 5 ? 1 : 0) | (in & 3 ? 2 : 0);     /* it looks away from the one that is filled */
+            else if (n == 3 || in == 6 || in == 9) side = 4;
+            if (side != now) { end(cuts[k]); now = side; from = cuts[k]; }
+        }
+        end(cuts.back());
+    }
+}
+
+/* ---- What two drawings have both ---- */
+
+static float away(const vec &p, const fly_stroke &s)
+{
+    float l = 0.0f, t = 0.0f, d = 0.0f;
+
+    for (size_t k = 0; k < 3; k++) { const float e = (float)(s.b[k] - s.a[k]); l += e * e; t += e * (p[k] - (float)s.a[k]); }
+    t = l > 0.0f ? std::clamp(t / l, 0.0f, 1.0f) : 0.0f;
+    for (size_t k = 0; k < 3; k++) { const float e = (float)s.a[k] + (float)(s.b[k] - s.a[k]) * t - p[k]; d += e * e; }
+    return sqrtf(d);
+}
+
+static bool along(const fly_stroke &a, const fly_stroke &b)
+{
+    float ab = 0.0f, aa = 0.0f, bb = 0.0f;
+
+    for (int k = 0; k < 3; k++) { const float x = (float)(a.b[k] - a.a[k]), y = (float)(b.b[k] - b.a[k]); ab += x * y; aa += x * x; bb += y * y; }
+    return ab * ab > 0.94f * aa * bb;
+}
+
+static bool in_drawing(const fly_stroke &s, const std::vector<fly_stroke> &all, int from, int to)
+{
+    int n = 0;
+
+    if (s.kind == FLY_ROUND) {
+        for (int i = from; i < to; i++) {
+            const fly_stroke &o = all[(size_t)i];
+            if (o.kind == FLY_ROUND && hypotf(hypotf((float)(o.a[0] - s.a[0]), (float)(o.a[1] - s.a[1])), (float)(o.a[2] - s.a[2])) < 60.0f + 0.5f * (float)s.b[1]) return true;
+        }
+        return false;
+    }
+    for (int k = 0; k < 7; k++) {
+        const float t = ((float)k + 0.5f) / 7.0f;
+        const vec p = { s.a[0] + (float)(s.b[0] - s.a[0]) * t, s.a[1] + (float)(s.b[1] - s.a[1]) * t, s.a[2] + (float)(s.b[2] - s.a[2]) * t };
+
+        for (int i = from; i < to; i++) if (all[(size_t)i].kind != FLY_ROUND && along(s, all[(size_t)i]) && away(p, all[(size_t)i]) < 120.0f) { n++; break; }
+    }
+    return n >= 4;
+}
+
+const fly_data *jackfly_make(uint32_t *size)
+{
+    static std::vector<uint8_t> all;
+    static char raw[1 << 18];
+    static uint32_t none[320 * 200];
+    std::vector<fly_stroke> o;
+    fly_data d = {};
+
+    rooms();
+    d.magic = FLY_MAGIC;
+    d.boxes = (uint16_t)boxes.size();
+    memcpy(d.rooms, ROOMS, sizeof d.rooms);
+    for (int i = 0; i < FLY_CAMERAS; i++) {
+        const cameraDataStruct &c = g_currentFloorCameraData[(size_t)i];
+        palette_t pal;
+        const jack_mark *m;
+
+        d.cameras[i] = { { (int16_t)(c.x * 10), (int16_t)(-c.y * 10), (int16_t)(-c.z * 10) }, { (int16_t)c.alpha, (int16_t)c.beta, (int16_t)c.gamma }, { (int16_t)c.focal1, (int16_t)c.focal2, (int16_t)c.focal3 } };
+        if (!LoadPak("CAMERA16", i, raw)) return NULL;
+        copyPalette(raw + 64000, pal);
+        convertPaletteIfRequired(pal);
+        const int n = jackroom_marks((const uint8_t *)raw, pal[0].data(), none, &m);
+        d.from[i] = (uint16_t)o.size();
+        drawing(o, m, n, view(d.cameras[i]), i == 1);
+    }
+    d.from[FLY_CAMERAS] = (uint16_t)o.size();
+    edges(o);
+    d.from[FLY_CAMERAS + 1] = (uint16_t)o.size();
+    for (fly_stroke &s : o) for (int c = 0; c < FLY_CAMERAS; c++) if (in_drawing(s, o, d.from[c], d.from[c + 1])) s.too |= (uint8_t)(1 << c);
+    all.resize(sizeof d + boxes.size() * sizeof(fly_box) + o.size() * sizeof(fly_stroke));
+    memcpy(all.data(), &d, sizeof d);
+    memcpy(all.data() + sizeof d, boxes.data(), boxes.size() * sizeof(fly_box));
+    memcpy(all.data() + sizeof d + boxes.size() * sizeof(fly_box), o.data(), o.size() * sizeof(fly_stroke));
+    if (size) *size = (uint32_t)all.size();
+    return (const fly_data *)all.data();
+}
