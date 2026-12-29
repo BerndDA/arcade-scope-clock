@@ -36,6 +36,8 @@ static void body_new(void)
     bottom = 0.0f;
 }
 
+float jack_nearer = 1.0f;
+
 void jack_new(void)
 {
     jack_n_prims = jack_n_points = jack_n_bodies = n_hides = 0;
@@ -68,7 +70,7 @@ static void add(int kind, const float *p, int n, int color, int material, float 
     if (x2 + round < -1.0f || x1 - round > 321.0f || y2 + round < -1.0f || y1 - round > 201.0f) return;
     if (jack_n_prims >= JACK_PRIMS || jack_n_points + n > JACK_POINTS || jack_n_bodies >= JACK_BODIES) { jack_lost++; return; }
     jack_prims[jack_n_prims++] = { (uint8_t)kind, (uint8_t)color, (uint8_t)material, (uint8_t)n, (uint16_t)jack_n_points, size };
-    for (int i = 0; i < n; i++) jack_points[jack_n_points++] = { p[3 * i], p[3 * i + 1], p[3 * i + 2] };
+    for (int i = 0; i < n; i++) jack_points[jack_n_points++] = { p[3 * i], p[3 * i + 1], p[3 * i + 2] * jack_nearer };
 }
 
 static void high(const float *p, int n) { for (int i = 0; i < n; i++) { top = std::min(top, p[3 * i + 1]); bottom = std::max(bottom, p[3 * i + 1]); } }
@@ -119,7 +121,7 @@ static inline void mark(int x, int y, float w, uint16_t id)
 }
 
 /* Row by row, from its left to its right side. 1 / z is what is even over a polygon on the screen */
-static void triangle(const jack_point *a, const jack_point *b, const jack_point *c, uint16_t id)
+static void JACK_HOT triangle(const jack_point *a, const jack_point *b, const jack_point *c, uint16_t id)
 {
     const float k = JACK_FINE, p[4][2] = { { a->x * k, a->y * k }, { b->x * k, b->y * k }, { c->x * k, c->y * k }, { a->x * k, a->y * k } };
     const float bx = p[1][0] - p[0][0], by = p[1][1] - p[0][1], cx = p[2][0] - p[0][0], cy = p[2][1] - p[0][1], area = bx * cy - by * cx;
@@ -152,7 +154,7 @@ static void triangle(const jack_point *a, const jack_point *b, const jack_point 
     }
 }
 
-static void draw(const jack_prim &p, uint16_t id)
+static void JACK_HOT draw(const jack_prim &p, uint16_t id)
 {
     const jack_point *q = &jack_points[p.first];
 
@@ -191,7 +193,7 @@ static void hide(const uint16_t *m, const int16_t *clip)
     }
 }
 
-void jack_see(void)
+void JACK_HOT jack_see(void)
 {
     if (seen) return;
     seen = fresh = true;
@@ -223,7 +225,7 @@ void jack_see(void)
 
 /* ---- A flight's walls ---- */
 
-void jack_wall(const jack_point *p, int n)
+void JACK_HOT jack_wall(const jack_point *p, int n)
 {
     float best = 0.0f, gx = 0.0f, gy = 0.0f, w0, slope[8], y1 = FLT_MAX, y2 = -FLT_MAX;
 
@@ -270,7 +272,7 @@ void jack_wall(const jack_point *p, int n)
 }
 
 /* Each point's farthest neighbour: so a line on a wall's edge isn't lost in it */
-static void thin(void)
+static void JACK_HOT thin(void)
 {
     uint16_t above[WALL_W], here[WALL_W];
 
@@ -285,7 +287,7 @@ static void thin(void)
 }
 
 /* 1 / z of the body's polygon seen there. The last few are kept: one line passes few */
-static float near(int x, int y, int id)
+static float JACK_HOT near(int x, int y, int id)
 {
     static struct { const jack_prim *p; float w, gx, gy; } known[16];
     const jack_prim *p = &jack_prims[id - 1];
@@ -312,7 +314,7 @@ static float near(int x, int y, int id)
     return k.w + ((float)x + 0.5f) / JACK_FINE * k.gx + ((float)y + 0.5f) / JACK_FINE * k.gy;
 }
 
-bool jack_open(float x, float y, float w)
+bool JACK_HOT jack_open(float x, float y, float w)
 {
     const int px = (int)(x * JACK_FINE), py = (int)(y * JACK_FINE);
 

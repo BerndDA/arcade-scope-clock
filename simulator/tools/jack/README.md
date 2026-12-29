@@ -42,6 +42,10 @@ make play     # the game in a window, its view on the clock (CLOCK=<its address>
   - The engine knows each room as boxes against which its figures bump, and where each camera stands. A ray through each stroke of a drawing finds the box behind it, so the stroke gets a place in space; what is a toy on a shelf lies flat on the shelf's front.
   - The first camera's strokes are drawn up to 0.8 of the way, the second's from 0.3 on, only once where both have a line, and between them the boxes' own edges. The boxes hide what is behind them, by a buffer of 160 x 100. Figures are drawn by the engine through the moving camera.
   - To the street and the store room it flies through the door. Between the two cameras in the store room, and within a second after a flight, it stays a cut. `JACK_FLY=0`: cuts everywhere.
+- **The camera behind** the one played, in the shop so far (`JACK_FOLLOW=1`; on the clock in the menu, CAMERA): the game goes on switching its own cameras unseen.
+  - The shop's five drawings become one: of an edge that several have only the best one's line, a thin board as one line, and a floor of its own instead of theirs, whose boards crossed. 982 strokes.
+  - The camera follows with a delay, inside the walls and closer where something is behind it. It shows all figures of the room, not only those the game's camera would.
+  - The toy train in the shop window is made for the camera outside only: its loop is larger and lies below the sill. It is moved along that camera's lines of sight until it stands on the rails, so from outside nothing changes.
 - **Texts** in the clock's font, as wide as the game's, without accents, a page to read without its paper; the chosen line of a menu is brighter and underlined.
 - **The picture** is 4:3 and as wide as the round screen, which cuts off its corners; on a scope (10 x 8 cm, `--wide`) it goes from edge to edge.
 

@@ -23,7 +23,7 @@ set(DOOM ${CMAKE_CURRENT_LIST_DIR}/../doom/src)
 file(GLOB LEAN CONFIGURE_DEPENDS engine/*.cpp)
 list(APPEND LEAN ${CMAKE_CURRENT_LIST_DIR}/../wolfenstein/engine/adlib.cpp)      # the song's chip
 set(STROKES ${SIM}/jackseen.cpp ${SIM}/jacklines.cpp ${SIM}/jackfly.cpp)
-set(OURS src/main.c src/picture.c ${LEAN} ${STROKES} ${DOOMSIM}/doomtext.c)
+set(OURS src/main.c src/picture.c ${COMMON}/boot/saves.c ${LEAN} ${STROKES} ${DOOMSIM}/doomtext.c)
 set(CLOCKS ${CLOCK}/output/beam.c ${CLOCK}/output/stream.c ${CLOCK}/output/vfill.c ${CLOCK}/output/calib.c ${CLOCK}/output/spirals.c
     ${CLOCK}/system/settings.c ${CLOCK}/system/pad.c ${CLOCK}/sound/sid_bus.c)
 add_executable(scope_jack ${OURS} src/data.S ${DOOM}/usbview.c ${CLOCKS} ${ENGINE})
@@ -36,7 +36,7 @@ target_include_directories(scope_jack SYSTEM PRIVATE ${HOST}/engine ${SIM}/stub)
 # No video, no picture on the pad: their buffers small
 target_compile_definitions(scope_jack PRIVATE STACK_KB=16 PICO_USE_STACK_GUARDS=0 USBD_PRODUCT="Arcade Scope Jack" DOOMLINES_DIRECT
     SCOPE_DL_MAX=1100 VIDEO_CHUNK=4 PIC_SHAPES=1 QSIZE=512 CFG_TUD_CDC_TX_BUFSIZE=1024 SID_KICK SID_KICK_SOCKET
-    JACK_LEAN JACK_FINE=1 NDEBUG)
+    JACK_LEAN JACK_FINE=1 JACK_RAM NDEBUG)
 # The clock's hardware, as it is built: see ../controller/CMakeLists.txt
 set(TUBE "DG7-74A" CACHE STRING "The tube: DG7-74A or DG7-32")
 if(TUBE STREQUAL "DG7-74A")

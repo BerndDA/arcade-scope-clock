@@ -145,9 +145,10 @@ static void put(std::vector<fly_stroke> &o, const vec &a, const vec &b, int kind
     o.push_back(s);
 }
 
-static void drawing(std::vector<fly_stroke> &o, const jack_mark *m, int n, const view_t &v, bool glass)
+static void drawing(std::vector<fly_stroke> &o, const jack_mark *m, int n, const view_t &v, float glass_to)
 {
     for (const jack_mark *end = m + n; m < end; m++) {
+        const bool glass = std::max(m->b, m->round ? m->b : m->d) < glass_to;           /* above it: painted on the window */
         if (m->round) {
             const look_t h = ray(v, m->a, m->b, glass);
             put(o, h.at(h.t), { m->c / v.f[1] * h.t, m->d / v.f[2] * h.t, 0.0f }, FLY_ROUND);
@@ -265,6 +266,34 @@ static bool in_drawing(const fly_stroke &s, const std::vector<fly_stroke> &all, 
     return n >= 4;
 }
 
+/* The shop as one, for a camera of our own: of what several drawings have the best one's, a floor of its own */
+static void shop(std::vector<fly_stroke> &o, const fly_data &d)
+{
+    static const uint8_t DRAWINGS[] = { 0, 3, 5, 4, 7 };                /* the best first */
+    const auto floor = [](const fly_stroke &s) { return s.kind != FLY_ROUND && s.a[1] > -60 && s.b[1] > -60; };
+    const auto inside = [](const fly_stroke &s) { return s.a[0] >= ROOMS[0][0] - 300 && s.a[0] <= ROOMS[0][1] + 300 && s.a[2] >= ROOMS[0][2] - 300 && s.a[2] <= ROOMS[0][3] + 300; };
+    const size_t first = o.size();
+    int have = 0;
+
+    for (const uint8_t c : DRAWINGS) {
+        for (int i = d.from[c]; i < d.from[c + 1]; i++) {
+            const fly_stroke s = o[(size_t)i];
+            if (!(s.too & have) && !floor(s) && inside(s) && (c != 7 || s.a[0] < -1650)) o.push_back(s);      /* (the lettering is for those outside) */
+        }
+        have |= 1 << c;
+    }
+    for (int i = d.from[FLY_CAMERAS]; i < d.from[FLY_CAMERAS + 1]; i++) {
+        const fly_stroke s = o[(size_t)i];
+        const fly_box &b = boxes[s.box];
+        bool twice = false;
+
+        for (int k = 1; k <= 2; k++) { const int u = ((s.side >> 3) + k) % 3; twice |= b.b[u] - b.a[u] <= 100 && s.a[u] == b.b[u]; }   /* a thin board: one line for it */
+        if (!(s.too & have) && !twice && inside(s)) o.push_back(s);
+    }
+    for (int z = ROOMS[0][2] + 650; z < ROOMS[0][3]; z += 1300) put(o, { (float)ROOMS[0][0], 0.0f, (float)z }, { (float)ROOMS[0][1], 0.0f, (float)z }, FLY_LINE);
+    fprintf(stderr, "jackfly: the shop: %zu strokes\n", o.size() - first);
+}
+
 const fly_data *jackfly_make(uint32_t *size)
 {
     static std::vector<uint8_t> all;
@@ -288,12 +317,14 @@ const fly_data *jackfly_make(uint32_t *size)
         convertPaletteIfRequired(pal);
         const int n = jackroom_marks((const uint8_t *)raw, pal[0].data(), none, &m);
         d.from[i] = (uint16_t)o.size();
-        drawing(o, m, n, view(d.cameras[i]), i == 1);
+        drawing(o, m, n, view(d.cameras[i]), i == 1 ? 200.0f : i == 7 ? 75.0f : 0.0f);
     }
     d.from[FLY_CAMERAS] = (uint16_t)o.size();
     edges(o);
     d.from[FLY_CAMERAS + 1] = (uint16_t)o.size();
     for (fly_stroke &s : o) for (int c = 0; c < FLY_CAMERAS; c++) if (in_drawing(s, o, d.from[c], d.from[c + 1])) s.too |= (uint8_t)(1 << c);
+    shop(o, d);
+    d.from[FLY_CAMERAS + 2] = (uint16_t)o.size();
     all.resize(sizeof d + boxes.size() * sizeof(fly_box) + o.size() * sizeof(fly_stroke));
     memcpy(all.data(), &d, sizeof d);
     memcpy(all.data() + sizeof d, boxes.data(), boxes.size() * sizeof(fly_box));

@@ -86,7 +86,7 @@ template <typename S, typename P> static void pieces(float x1, float y1, float x
 }
 
 /* Whether one of two primitives is seen at a point or beside it */
-static bool near(int x, int y, int one, int two)
+static bool JACK_HOT near(int x, int y, int one, int two)
 {
     for (int b = std::max(0, y - 1); b <= std::min(JACK_H - 1, y + 1); b++) for (int a = std::max(0, x - 1); a <= std::min(JACK_W - 1, x + 1); a++)
         if (jack_ids[b][a] && (jack_ids[b][a] == one || jack_ids[b][a] == two)) return true;
@@ -113,7 +113,7 @@ void jacktrace_thin(const float (*p)[2], uint8_t *keep, int a, int b, float tol)
 }
 
 /* Pieces that meet become polylines again, thinned: a figure's outline is many short edges, each at least an orbit */
-static void chains(std::vector<jack_stroke> &s, int part, float tol, float least)
+static void JACK_HOT chains(std::vector<jack_stroke> &s, int part, float tol, float least)
 {
     static float p[CHAIN + 2][2];
     static uint8_t keep[CHAIN + 2];
@@ -179,7 +179,7 @@ static uint16_t order[HALVES];
 
 static int16_t sixteenth(float v) { return (int16_t)lrintf(std::clamp(v * 16.0f, -32000.0f, 32000.0f)); }
 
-static void body(const jack_body &it)
+static void JACK_HOT body(const jack_body &it)
 {
     std::vector<jack_stroke> outline, inside;
     int n = 0;
@@ -309,6 +309,7 @@ static std::string plain(const std::string &s)
 }
 
 #ifdef JACK_LEAN
+void jacklines_option(int x, int y, const char *s, bool chosen) { note(x - ExtGetSizeFont((u8 *)s) / 2, y, (const u8 *)s, chosen); }
 void jacklines_wipe(int x1, int y1, int x2, int y2)
 {
     texts.erase(std::remove_if(texts.begin(), texts.end(), [=](const text_t &t) { return t.x >= x1 - 2 && t.x + t.w <= x2 + 4 && t.y >= y1 - 2 && t.y + 12 <= y2 + 4; }), texts.end());

@@ -21,8 +21,7 @@ enum { FLY_LINE, FLY_ROUND, FLY_EDGE };
 struct fly_stroke { int16_t a[3], b[3]; uint8_t kind, too, box, side; };
 struct fly_data {
     uint32_t magic;
-    uint16_t boxes, from[FLY_CAMERAS + 2];      /* the strokes of each camera's drawing, the boxes' edges after them */
-    uint16_t none;
+    uint16_t boxes, from[FLY_CAMERAS + 3];      /* the strokes of each camera's drawing, the boxes' edges after them, then the shop as one */
     fly_camera cameras[FLY_CAMERAS];
     int16_t rooms[4][4];                        /* a room's inside: x from, to, z from, to */
     /* fly_box[boxes], fly_stroke[...] */
@@ -34,9 +33,12 @@ const fly_data *jackfly_data(void);
 int jackroom_camera(void);
 
 /* A frame of the game is there: if it is another camera's than the last, the flight to it, each of its pictures by
-   frame(), which returns the ticks it took; ticks: those of the frame before. True: one was made, the frame itself isn't there any more */
-bool jackfly(unsigned (*frame)(void), unsigned ticks);
+   frame(), which returns the ticks it took; ticks: those of the frame before. The ticks for the game if one was made: the frame itself isn't there any more; else 0 */
+unsigned jackfly(unsigned (*frame)(void), unsigned ticks);
 bool jackfly_on(void);                          /* frame() is one of a flight */
+/* A trial: in the shop our own camera instead, which follows the one played (the game's switch on unseen) */
+extern bool jackfly_follow;
+bool jackfly_follows(void);                     /* it does, for the frame that is being drawn */
 /* For jacklines.cpp: the room's strokes in a flight; false: there is none */
 bool jackfly_room(void);
 

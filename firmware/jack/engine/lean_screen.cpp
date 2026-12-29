@@ -123,7 +123,7 @@ void osystem_setPalette(u8 *) {}
 
 static unsigned ticks = 1;
 u32 osystem_startOfFrame(void) { jack_new(); return ticks ? ticks : 1; }
-void osystem_endOfFrame(void) { ticks = jackfly(lean_frame, ticks) ? 1 : lean_frame(); }
+void osystem_endOfFrame(void) { const unsigned t = jackfly(lean_frame, ticks); ticks = t ? t : lean_frame(); }
 const fly_data *jackfly_data(void)
 {
     static const fly_data *d = (const fly_data *)lean_data("FLIGHTS", -1, NULL);
@@ -138,6 +138,14 @@ void osystem_refreshFrontTextureBuffer(void) {}
 void osystem_flip(unsigned char *) {}
 
 bool lean_flight(void) { return jackfly_on(); }
+/* For the engine: this figure needs no drawing, it is not to be seen */
+bool lean_elsewhere(int acts)
+{
+    if (acts || !jackfly_follows()) return false;       /* one that hits needs it: where its hand is */
+    BBox3D1 = BBox3D2 = 32000;
+    BBox3D3 = BBox3D4 = -32000;
+    return true;
+}
 int lean_shapes(int max) { return jacklines_shapes(NULL, max); }
 const int *lean_most(void)
 {
@@ -184,12 +192,16 @@ void osystem_drawMask(int room, int k)
 #define VOICES 4
 static struct { const uint8_t *volatile at; const uint8_t *end; uint32_t step, part, since; } voices[VOICES];
 
+static struct { char *p; int size; } last_sound;
+void lean_sound_again(void) { if (last_sound.p) osystem_playSample(last_sound.p, last_sound.size); }
+
 void osystem_playSample(char *p, int size)
 {
     const uint8_t *v = (const uint8_t *)p;
     static uint32_t plays;
 
     if (size < 34 || v[26] != 1) return;
+    last_sound = { p, size };
     const int n = std::min((v[27] | v[28] << 8 | v[29] << 16) - 2, size - 32), hz = 1000000 / (256 - v[30]);
     auto *o = &voices[0];
     for (auto &x : voices) if (!x.at) { o = &x; break; } else if (x.since < o->since) o = &x;
@@ -214,8 +226,10 @@ static bool mix(uint8_t *out, int n)
 
     for (auto &v : voices) any |= v.at != NULL;
     if (!any && !on) return false;
+    const float loud = MUSIC * lean_music_gain();
+    const int sounds = (int)(256.0f * lean_sound_gain());
     for (int i = 0; i < n; i++) {
-        int s = (int)lrintf(music[i] * MUSIC);
+        int s = 0;
 
         for (auto &v : voices) if (const uint8_t *p = v.at) {
             s += (p[0] - 128) + (((p[1] - p[0]) * (int)v.part) >> 16);
@@ -224,7 +238,7 @@ static bool mix(uint8_t *out, int n)
             v.part &= 0xffff;
             v.at = p + 1 < v.end ? p : NULL;
         }
-        out[i] = (uint8_t)std::clamp(s + 128, 0, 255);
+        out[i] = (uint8_t)std::clamp(((s * sounds) >> 8) + (int)lrintf(music[i] * loud) + 128, 0, 255);
     }
     on = any;                                   /* once more after the last: silence */
     return true;

@@ -39,8 +39,17 @@ bool fileExists(const char *name)
 
 /* The engine is single-threaded here: its frame ends, the program around it looks at it, a new one starts */
 static unsigned ticks = 1;
+static std::vector<uint8_t> own;                /* in the trial: the game's picture by its own camera */
+static bool have_own;
 u32 osystem_startOfFrame(void) { jack_new(); return ticks ? ticks : 1; }
-void osystem_endOfFrame(void) { ticks = jackfly(jack_frame, ticks) ? 1 : jack_frame(); }
+void osystem_endOfFrame(void) { 
+    static const bool wanted = getenv("JACK_FOLLOW") != NULL;           /* JACK_FOLLOW=1: the trial of jackfly.h */
+
+    jackfly_follow = wanted;
+    if (wanted) { own.resize(JACK_W * JACK_H * 4); have_own = false; jack_picture(own.data()); have_own = true; }
+    const unsigned t = jackfly(jack_frame, ticks);
+    ticks = t ? t : jack_frame();
+}
 
 /* The flights between the cameras (jackfly.cpp); JACK_FLY=0: cuts, as the game has them */
 const fly_data *jackfly_data(void)
@@ -136,6 +145,7 @@ void osystem_drawMask(int room, int k)
 
 void jack_picture(uint8_t *out)
 {
+    if (have_own) { memcpy(out, own.data(), own.size()); return; }
     jack_see();
     for (int y = 0; y < JACK_H; y++) for (int x = 0; x < JACK_W; x++, out += 4) {
         const int o = y / JACK_FINE * 320 + x / JACK_FINE, id = jack_ids[y][x];

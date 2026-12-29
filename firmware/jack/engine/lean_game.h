@@ -10,8 +10,17 @@ extern "C" {
 
 void lean_run(const void *data);                /* the game, until it is over */
 bool lean_flight(void);                         /* the frame is one of a flight between two cameras */
+void lean_follow(bool on);                      /* the camera behind the one played, or the game's own */
+/* The menu's choices, from and to what is kept from one time to the next (its first 64 bytes) */
+void lean_options_load(const uint8_t *kept);
+void lean_options_keep(uint8_t *kept);
 int lean_shapes(int max);                       /* the frame as strokes, by picture_put(): how many */
 void lean_keys(int joy, bool click, int key);   /* joy: 1 up, 2 down, 4 left, 8 right; key: 0x1c the inventory, 1 back, 0x1b the menu */
+/* For the engine (engine.txt): the menu's own rows, y: the first's; the next from one on; left, right on it */
+void lean_option(int row, int y, int chosen);
+int lean_next(int row, int by);
+void lean_change(int row, int by);
+bool lean_elsewhere(int acts);
 extern bool lean_running;                        /* a step forward is a run, without the double tap */
 const int *lean_most(void);                     /* the fullest frame's faces and lines, their points, bodies; left out */
 const char *lean_where(void);

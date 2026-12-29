@@ -30,6 +30,9 @@ main.cpp Open AffRect loadPalette loadMask createAITD1Mask cleanupAndExit detect
 +
 - aux2 = (char*)malloc(65068);
 + aux2 = jack_screen();
+# With the camera behind (jackfly.cpp) the figures are drawn there, not for the game's own
+- AffObjet(actorPtr->worldX + actorPtr->stepX
++ if (!lean_elsewhere(actorPtr->animActionType)) AffObjet(actorPtr->worldX + actorPtr->stepX
 # The next song when one is over: here it asks for the same again
 mainLoop.cpp
 - 			/*
@@ -69,19 +72,21 @@ systemMenu.cpp
 - AffBigCadre(80,55,120,70);
 +
 - AffOption(1,45,selectedStringNumber);
-+
++ const int top = WindowY1 + ((WindowY2 - WindowY1) / 2) - (NB_OPTIONS * SIZE_FONT) / 2;
 - AffOption(2,46,selectedStringNumber);
 +
 - AffOption(3,41+musicEnabled,selectedStringNumber);
-+
++ lean_option(2, top, selectedStringNumber);
 - AffOption(4,43/*+soundToggle*/,selectedStringNumber);
-+
++ lean_option(3, top, selectedStringNumber);
 - AffOption(5,49/*+detailToggle*/,selectedStringNumber);
-+
++ lean_option(4, top, selectedStringNumber);
+- if(localJoyD == 1) // up
++ if (localJoyD & 12) { lean_change(currentSelectedEntry, localJoyD & 8 ? 1 : -1); AntiRebond = 1; } if (localJoyD == 1)
 - currentSelectedEntry--;
-+ currentSelectedEntry = currentSelectedEntry ? 0 : 6;
++ currentSelectedEntry = lean_next(currentSelectedEntry, -1);
 - currentSelectedEntry++;
-+ currentSelectedEntry = currentSelectedEntry ? 0 : 6;
++ currentSelectedEntry = lean_next(currentSelectedEntry, 1);
 - case 1: // save
 + case 6: lean_quit(); break; case 1:
 - localKey == 0x1B

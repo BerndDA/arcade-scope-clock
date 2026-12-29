@@ -11,6 +11,7 @@
 #include "beam.h"
 #include "calib.h"
 #include "pad.h"
+#include "saves.h"
 #include "settings.h"
 #include "sid_bus.h"
 
@@ -152,6 +153,7 @@ static void keys(void)
             before = (char)c;
             usbview_idle(0);                    /* no line inside a packet */
             if (c == 'R' || c == 'W') doomlines_wide = c == 'W';        /* the round picture, a scope's: until the next start */
+            if (c == 'f' || c == 'F') lean_follow(c == 'F');            /* the camera: the game's own, behind */
             if (c == 's') stats();
             if (c == 'p') picture_print();
             if (c == 'c') lean_quit();
@@ -166,6 +168,7 @@ static void keys(void)
 }
 
 #define TICKS_MOST 12           /* a frame that took longer: the game goes slower, nobody walks through a wall */
+static uint8_t kept[SAVE_BYTES];                /* from one time to the next: the menu's choices */
 unsigned lean_frame(void)
 {
     static uint64_t last_tick;
@@ -177,6 +180,8 @@ unsigned lean_frame(void)
 
     if (lean_flight()) { work.flown++; work.fly += us; if (us > work.fly_most) work.fly_most = us; }
     else if (work.frames++) { work.us += us; if (us > work.most) work.most = us; }
+    lean_options_keep(kept);
+    saves_frame(kept);
     work.draw += draw;
     if (draw > work.draw_most) work.draw_most = draw;
     if (n > work.strokes) work.strokes = n;
@@ -196,6 +201,7 @@ unsigned lean_frame(void)
 /* QUIT: back to the clock, which lies beside us in the flash */
 void lean_quit(void)
 {
+    for (int i = 0; i < 200 && !saves_done(); i++) saves_frame(kept);
     sid_bus_mute(true);
     pad_sleep(true);                            /* else the pad holds on to this connection for its 4 s and takes no new one */
     sleep_ms(150);
@@ -220,6 +226,8 @@ static void play(void)
 {
     watchdog_enable(8000, true);
     sound_run();
+    saves_load(kept);
+    lean_options_load(kept);
     lean_run(jack_data);
     boot_into(BOOT_GAME);                       /* over: from the title */
 }
@@ -249,6 +257,7 @@ int main(void)
     const bool stored = settings_load();        /* the clock's: only read */
     calib_cfg(&cfg);
     doomlines_wide = !settings.round;             /* the menu's SCREEN: TUBE or SCOPE */
+    saves_begin();
     beam_start(&cfg);
     picture_text("JACK IN THE DARK", "LOADING");
     sound_start();

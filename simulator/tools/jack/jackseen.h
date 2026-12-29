@@ -7,6 +7,13 @@
 
 #include <stdint.h>
 
+/* What a frame spends its time in, on the Pico in RAM */
+#ifdef JACK_RAM
+#define JACK_HOT __attribute__((noinline, section(".time_critical.jack")))
+#else
+#define JACK_HOT
+#endif
+
 /* The buffer: the game's 320 x 200, this many times finer */
 #ifndef JACK_FINE
 #define JACK_FINE 2
@@ -39,6 +46,7 @@ void jack_poly(const float *p, int n, int color, int material);
 void jack_line(const float *p, int color);
 void jack_ball(const float *p, int color, int material, float size);
 void jack_body_end(void);
+extern float jack_nearer;                       /* what comes next is this many times as far as it says, usually 1 */
 /* For a flight (jackfly.cpp): what only hides, from either side, coarser and apart from the bodies: a convex polygon, n at
    most 8. After jack_new(), before jack_see() */
 void jack_wall(const jack_point *p, int n);
