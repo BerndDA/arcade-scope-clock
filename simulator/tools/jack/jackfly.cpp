@@ -320,6 +320,39 @@ static const float HER_HEAD[3] = { -5330.0f, -1230.0f, 2440.0f }, HER_EYE[3] = {
 static const float GUM_AT[3] = { -5420.0f, -1290.0f, 1130.0f }, GUM_EYE[3] = { -5700.0f, -1580.0f, 80.0f };
 /* The game follows a toy for a moment: they come out from the wall, there is no place behind them */
 #define SMALL 1000.0f
+/* The marionette before her: both from the side, the oil between them */
+#define STRINGS 37
+static const float SIDE_EYE[3] = { -2300.0f, -1350.0f, 2050.0f };
+/* The drum at the open chest: her face, then the toys on their way into it, one after the other; her face again for each
+   that is in */
+#define DRUM_BODY 1
+#define DRUMS 87
+static const float CHEST[3] = { -5000.0f, -450.0f, -1600.0f }, DRUM_AT[3] = { -4750.0f, -1130.0f, -446.0f }, DRUM_EYE[3] = { -4350.0f, -1500.0f, -1450.0f }, TOYS_EYE[3] = { -4150.0f, -1250.0f, -3800.0f };
+
+/* Where a figure is, in all rooms' space; false: there is none */
+static bool figure_at(int body, const roomDataStruct &r, float *x, float *z)
+{
+    for (const tObject &o : ListObjets) if (o.indexInWorld != -1 && o.bodyNum == body) { *x = (float)(o.worldX + o.stepX + r.worldX * 10); *z = (float)(o.worldZ + o.stepZ - r.worldZ * 10); return true; }
+    return false;
+}
+
+/* The three that dance: how many are left, and where the first of them is */
+static int dancers(const roomDataStruct &r, float *x, float *z)
+{
+    static const int8_t BODIES[] = { 0, 2, 3 };
+    float least = 1e9f;
+    int n = 0;
+
+    for (const int b : BODIES) {
+        float at[2];
+        if (!figure_at(b, r, &at[0], &at[1])) continue;
+        const float far = hypotf(at[0] - CHEST[0], at[1] - CHEST[2]);
+        n++;
+        if (far < least) { least = far; *x = at[0]; *z = at[1]; }
+    }
+    return n;
+}
+
 static bool before_jack(const float *head)
 {
     static bool on;
@@ -349,17 +382,37 @@ static unsigned follow(const fly_data *d, unsigned (*frame)(void), unsigned tick
     eye[2] = std::clamp(eye[2], (float)in[2] + 150.0f, (float)in[3] - 150.0f);
     const float free = std::max(0.5f, way(d, head, eye));
     for (int k = 0; k < 3; k++) eye[k] = head[k] + (eye[k] - head[k]) * free;
-    static enum { BEHIND, HIS, HERS, GUM, TOY } last_shot;
+    static enum { BEHIND, HIS, HERS, GUM, TOY, SIDE, DRUM, DANCE } last_shot;
     static unsigned given;
     const bool talk = before_jack(head), gives = talk && (o.ANIM == GIVES || o.bodyNum == MIRROR_BODY), gum = currentRoom == 0 && o.ANIM == PLAYS && hypotf(head[0] - GUM_AT[0], head[2] - GUM_AT[2]) < 800.0f;
     const float tall = (float)(o.worldY + o.stepY - o.zv.ZVY1);
-    const auto shot = tall < SMALL ? TOY : gum ? GUM : !talk ? BEHIND : gives && given < HER_TICKS ? HERS : HIS;
+    static float stood[3];
+    static unsigned still, left;
+    static int toys;
+    float px = 0.0f, pz = 0.0f, tx = CHEST[0], tz = CHEST[2];
+    const bool moved = fabsf(head[0] - stood[0]) + fabsf(head[2] - stood[1]) + fabsf((float)o.beta - stood[2]) > 1.0f;
+    still = moved ? 0 : still + ticks;
+    stood[0] = head[0]; stood[1] = head[2]; stood[2] = (float)o.beta;
+    const bool stands = currentRoom == 0 && still >= 12;        /* who walks wants to see where to */
+    const bool strings = stands && tall >= SMALL && figure_at(STRINGS, r, &px, &pz) && hypotf(px - head[0], pz - head[2]) < 1900.0f;
+    const bool drums = stands && o.bodyNum == DRUM_BODY && o.ANIM == DRUMS && hypotf(head[0] - CHEST[0], head[2] - CHEST[2]) < 1700.0f;
+    const int now_toys = drums ? dancers(r, &tx, &tz) : 0;
+    left = !drums || now_toys < toys ? 0 : left + ticks;        /* since the last one went in */
+    toys = now_toys;
+    const auto shot = tall < SMALL ? TOY : drums ? (left < 130 || !toys ? DRUM : DANCE) : strings ? SIDE : gum ? GUM : !talk ? BEHIND : gives && given < HER_TICKS ? HERS : HIS;
     const bool cut = shot != last_shot && (shot >= HERS || last_shot >= HERS);
     given = gives ? given + ticks : 0;
     if (shot == TOY) {                          /* before it, a little to the side */
         const float side[2] = { ahead[0] * 0.87f - ahead[1] * 0.5f, ahead[1] * 0.87f + ahead[0] * 0.5f }, foot = head[1] + 1300.0f;
         const float at[3] = { head[0] + side[0] * 1500.0f, foot - tall - 450.0f, head[2] + side[1] * 1500.0f }, it[3] = { head[0], foot - tall * 0.6f, head[2] };
         for (int k = 0; k < 3; k++) { eye[k] = at[k]; to[k] = it[k]; }
+    } else if (shot == SIDE) {
+        const float it[3] = { (head[0] + px) * 0.5f, -760.0f, (head[2] + pz) * 0.5f };
+        for (int k = 0; k < 3; k++) { eye[k] = SIDE_EYE[k]; to[k] = it[k]; }
+        eye[2] = it[2];
+    } else if (shot == DRUM || shot == DANCE) {
+        const float it[3] = { CHEST[0] + (tx - CHEST[0]) * 0.55f, CHEST[1], CHEST[2] + (tz - CHEST[2]) * 0.55f };
+        for (int k = 0; k < 3; k++) { eye[k] = shot == DRUM ? DRUM_EYE[k] : TOYS_EYE[k]; to[k] = shot == DRUM ? DRUM_AT[k] : it[k]; }
     } else if (shot != BEHIND) for (int k = 0; k < 3; k++) { eye[k] = shot == GUM ? GUM_EYE[k] : shot == HERS ? HER_EYE[k] : JACK_EYE[k]; to[k] = shot == GUM ? GUM_AT[k] : shot == HERS ? HER_HEAD[k] : JACK_HEAD[k]; }
     last_shot = shot;
     const float soon = behind.on && !cut ? 1.0f - expf(-(float)ticks / 18.0f) : 1.0f, look_soon = behind.on && !cut ? 1.0f - expf(-(float)ticks / 10.0f) : 1.0f;
