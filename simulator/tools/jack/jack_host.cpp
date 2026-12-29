@@ -1,0 +1,109 @@
+/*
+ * Jack in the Dark without a window, for still.js: jack_host OUT FRAMES [KEYS], in the folder with the game's files.
+ * Runs the game a tick a frame and writes at each of FRAMES (100,200 or "all", without pictures): u32 frame, u32
+ * shapes, u32 the same again, u32 microseconds, the shapes (20 bytes each) and the game's own picture (640 x 400,
+ * 4 bytes a pixel: B G R 0). KEYS: U40,.20,S5: up held for 40 frames, none for 20, space for 5; also D L R, N Enter,
+ * E Esc, several at once as in US30. FRAMES "rooms": the pictures of all cameras instead, nobody in them.
+ * GPL-2.0-or-later, as FITD.
+ */
+#include "common.h"
+
+#include <chrono>
+
+#include "jacklines.h"
+#include "jacksys.h"
+
+static FILE *file;
+static const char *frames, *keys;
+static bool all;
+static unsigned frame;
+
+static void write_out(void)
+{
+    static doomlines_shape_t s[DOOMLINES_MAX];
+    static uint8_t picture[JACK_W * JACK_H * 4];
+    const auto a = std::chrono::steady_clock::now();
+    const uint32_t n = (uint32_t)jacklines_shapes(s, DOOMLINES_MAX);
+    const uint32_t h[4] = { frame, n, n, (uint32_t)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - a).count() };
+
+    fwrite(h, sizeof h, 1, file);
+    fwrite(s, sizeof s[0], n, file);
+    if (all) return;
+    jack_picture(picture);
+    fwrite(picture, 1, sizeof picture, file);
+}
+
+static void press(void)
+{
+    static unsigned until;
+
+    if (frame < until) return;                                  /* the one before is still held */
+    JoyD = Click = key = 0;
+    if (!*keys) return;
+    for (; *keys && !(*keys >= '0' && *keys <= '9'); keys++) switch (*keys) {
+        case 'U': JoyD |= 1; break;
+        case 'D': JoyD |= 2; break;
+        case 'L': JoyD |= 4; break;
+        case 'R': JoyD |= 8; break;
+        case 'S': Click = 1; break;
+        case 'N': key = 0x1c; break;
+        case 'E': key = 0x1b; break;
+        default: break;
+    }
+    until = frame + (unsigned)strtoul(keys, (char **)&keys, 10);
+}
+
+static void rooms(void)
+{
+    static char picture[64000 + 768 + 1024];
+    const int n = (int)PAK_getNumFiles("CAMERA16");
+
+    memset(jack_masks, 0, sizeof jack_masks);
+    for (int i = 0; i < n; i++) {
+        if (getPakSize("CAMERA16", i) != 64000 + 768 || !LoadPak("CAMERA16", i, picture)) continue;
+        memcpy(physicalScreen, picture, 64000);
+        copyPalette(picture + 64000, currentGamePalette);
+        convertPaletteIfRequired(currentGamePalette);
+        memcpy(jack_palette, currentGamePalette.data(), sizeof jack_palette);
+        frame = (unsigned)i;
+        write_out();
+    }
+}
+
+unsigned jack_frame(void)
+{
+    frame++;
+    if (!strcmp(frames, "rooms")) { rooms(); fclose(file); exit(0); }
+    if (all) {
+        write_out();
+    } else {
+        char *end;
+        const unsigned long next = strtoul(frames, &end, 10);
+
+        if (frame >= next) {
+            write_out();
+            if (*end != ',') { fclose(file); exit(0); }
+            frames = end + 1;
+        }
+    }
+    press();
+    if (all && !*keys && !JoyD && !Click && !key) { fclose(file); exit(0); }     /* all: as long as there are keys */
+    return 1;
+}
+
+void jack_sound(const unsigned char *, int) {}
+
+int main(int argc, char **argv)
+{
+    if (argc < 3 || !(file = fopen(argv[1], "wb"))) {
+        fprintf(stderr, "usage: jack_host OUT FRAME[,FRAME...]|all|rooms [KEYS]\n");
+        return 2;
+    }
+    frames = argv[2];
+    keys = argc > 3 ? argv[3] : "";
+    all = !strcmp(frames, "all");
+    doomlines_wide = getenv("JACKLINES_WIDE") != NULL;
+    if (getenv("JACKLINES_ROOM")) jacklines_room = atoi(getenv("JACKLINES_ROOM"));
+    jack_run();
+    return 0;
+}
