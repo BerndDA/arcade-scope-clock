@@ -307,9 +307,14 @@ static float way(const fly_data *d, const float *p, const float *q)
     return most;
 }
 
-/* Whoever stands before Jack's box talks to him: close to his face then */
+/* Whoever stands before Jack's box talks to him: close to his face then; to hers from beside the box while she gives him
+   something, with cuts, as in a film */
 #define JACK_BODY 16
 static const float JACK_HEAD[3] = { -5700.0f, -1720.0f, 2421.0f }, JACK_EYE[3] = { -4640.0f, -1820.0f, 2650.0f };
+static const float HER_HEAD[3] = { -5330.0f, -1230.0f, 2440.0f }, HER_EYE[3] = { -5700.0f, -1480.0f, 3200.0f };
+#define GIVES 48                /* her movement with the sweets */
+#define MIRROR_BODY 14          /* she with the mirror in her hand */
+#define HER_TICKS 100           /* so long her face, then his again */
 static bool before_jack(const float *head)
 {
     static bool on;
@@ -339,8 +344,13 @@ static unsigned follow(const fly_data *d, unsigned (*frame)(void), unsigned tick
     eye[2] = std::clamp(eye[2], (float)in[2] + 150.0f, (float)in[3] - 150.0f);
     const float free = std::max(0.5f, way(d, head, eye));
     for (int k = 0; k < 3; k++) eye[k] = head[k] + (eye[k] - head[k]) * free;
-    if (before_jack(head)) for (int k = 0; k < 3; k++) { eye[k] = JACK_EYE[k]; to[k] = JACK_HEAD[k]; }
-    const float soon = behind.on ? 1.0f - expf(-(float)ticks / 18.0f) : 1.0f, look_soon = behind.on ? 1.0f - expf(-(float)ticks / 10.0f) : 1.0f;
+    static bool hers;
+    static unsigned given;
+    const bool talk = before_jack(head), gives = talk && (o.ANIM == GIVES || o.bodyNum == MIRROR_BODY), her = gives && given < HER_TICKS, cut = her != hers;
+    given = gives ? given + ticks : 0;
+    if (talk) for (int k = 0; k < 3; k++) { eye[k] = her ? HER_EYE[k] : JACK_EYE[k]; to[k] = her ? HER_HEAD[k] : JACK_HEAD[k]; }
+    hers = her;
+    const float soon = behind.on && !cut ? 1.0f - expf(-(float)ticks / 18.0f) : 1.0f, look_soon = behind.on && !cut ? 1.0f - expf(-(float)ticks / 10.0f) : 1.0f;
     for (int k = 0; k < 3; k++) { behind.at[k] += (eye[k] - behind.at[k]) * soon; behind.to[k] += (to[k] - behind.to[k]) * look_soon; }
     if (!behind.on) {
         behind.gone = 1.0f;
