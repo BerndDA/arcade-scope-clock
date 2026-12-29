@@ -199,10 +199,6 @@ void StockInterAnim(sFrame &to, sBody *b)
 
 int makeSave(int) { return 0; }
 int restoreSave(int, int) { return 0; }
-int initMusicDriver(void) { return 0; }
-void playMusic(int n) { currentMusic = (s16)n; }
-int fadeMusic(int, int, int) { return -1; }
-unsigned int musicChrono;
 void playSequence(int, int, int) {}
 extern "C" { char homePath[512]; }
 int initBgfxGlue(int, char **) { return 1; }

@@ -39,7 +39,7 @@ make play     # the game in a window, its view on the clock (CLOCK=<its address>
 - **Texts** in the clock's font, as wide as the game's, without accents, a page to read without its paper; the chosen line of a menu is brighter and underlined.
 - **The picture** is 4:3 and as wide as the round screen, which cuts off its corners; on a scope (10 x 8 cm, `--wide`) it goes from edge to edge.
 
-**Not there yet:** pictures of a book, music.
+**Not there yet:** pictures of a book, music (the clock's firmware [has it](../../../firmware/jack/README.md#how-it-fits)).
 
 ## Result (2026-12-29)
 

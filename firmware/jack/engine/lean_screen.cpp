@@ -5,12 +5,15 @@
  */
 #include "common.h"
 
+#include <math.h>
+
 #include <atomic>
 
 #include "data.h"
 #include "jacklines.h"
 #include "jackroom.h"
 #include "jackseen.h"
+#include "lean_music.h"
 #include "lean_screen.h"
 
 lean_layer uiLayer;
@@ -192,15 +195,18 @@ void osystem_playSample(char *p, int size)
     o->at = v + 32;
 }
 
-bool lean_sound(uint8_t *out, int n)
+#define PART 32
+#define MUSIC 26.0f                             /* a voice of the song at its loudest, of 127: Wolfenstein's */
+static bool mix(uint8_t *out, int n)
 {
     static bool on;
-    bool any = false;
+    float music[PART] = {};
+    bool any = lean_music(music, n);
 
     for (auto &v : voices) any |= v.at != NULL;
     if (!any && !on) return false;
     for (int i = 0; i < n; i++) {
-        int s = 0;
+        int s = (int)lrintf(music[i] * MUSIC);
 
         for (auto &v : voices) if (const uint8_t *p = v.at) {
             s += (p[0] - 128) + (((p[1] - p[0]) * (int)v.part) >> 16);
@@ -213,6 +219,16 @@ bool lean_sound(uint8_t *out, int n)
     }
     on = any;                                   /* once more after the last: silence */
     return true;
+}
+bool lean_sound(uint8_t *out, int n)
+{
+    bool any = false;
+
+    for (int k; n > 0; out += k, n -= k) {
+        k = std::min(n, PART);
+        if (mix(out, k)) any = true; else memset(out, 128, (size_t)k);
+    }
+    return any;
 }
 
 /* ---- Keys ---- */

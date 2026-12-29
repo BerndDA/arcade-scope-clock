@@ -165,7 +165,7 @@ int main(int argc, char **argv)
     HQ_Bodys = HQR_InitRessource<sBody>("LISTBODY", 37000, 50);
     HQ_Anims = HQR_InitRessource<sAnimation>("LISTANIM", 30000, 80);
     LoadEtage(16);                              /* the game's only floor */
-    for (const std::string name : { "LISTBODY", "LISTANIM", "LISTLIFE", "LISTTRAK", "LISTHYB", "LISTMAT", "LISTSAMP", "ETAGE16", "MASK16", "ANIM16", "CAMERA16", "ITD_RESS", language.c_str() }) {
+    for (const std::string name : { "LISTBODY", "LISTANIM", "LISTLIFE", "LISTTRAK", "LISTHYB", "LISTMAT", "LISTSAMP", "LISTMUS", "ETAGE16", "MASK16", "ANIM16", "CAMERA16", "ITD_RESS", language.c_str() }) {
         const int n = (int)PAK_getNumFiles(name.c_str()) + 1;    /* (it leaves out the last) */
 
         if (!fileExists((name + ".PAK").c_str())) { fprintf(stderr, "pack: no %s.PAK here\n", name.c_str()); return 1; }

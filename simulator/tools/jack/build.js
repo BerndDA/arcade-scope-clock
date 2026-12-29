@@ -31,4 +31,6 @@ const host = () => build('jack_host'), coarse = () => build('jack_host1', [], fa
 if (require.main === module) play();
 // coarse: with the Pico's buffer, pack: its data (firmware/jack)
 const pack = () => build('jack_pack', [], false, path.join(ROOT, 'firmware', 'jack', 'tools', 'pack.cpp'));
-module.exports = { host, coarse, pack, play, JACK, DATA };
+// song: the game's song by the engine's own chip, to compare (firmware/jack)
+const song = () => build('jack_song', [], false, path.join(ROOT, 'firmware', 'jack', 'test', 'song.cpp'));
+module.exports = { host, coarse, pack, song, play, JACK, DATA };

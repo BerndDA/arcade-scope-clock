@@ -1,11 +1,11 @@
 # Jack in the Dark on the clock
 
-Infogrames' small game of 1993 in the engine of Alone in the Dark, on the clock's own Pico 2 W, the way of [Wolfenstein](../wolfenstein/README.md): the engine without its pixels and [its view as strokes](../../simulator/tools/jack/README.md) on core 0, the beam on core 1, the ODROID-GO gamepad over Bluetooth, the sounds by the SIDKick's DAC. A program of its own.
+Infogrames' small game of 1993 in the engine of Alone in the Dark, on the clock's own Pico 2 W, the way of [Wolfenstein](../wolfenstein/README.md): the engine without its pixels and [its view as strokes](../../simulator/tools/jack/README.md) on core 0, the beam on core 1, the ODROID-GO gamepad over Bluetooth, music and sounds by the SIDKick's DAC. A program of its own.
 
 **State (2026-12-30): it runs on the clock** ([measured](#on-the-clock-2026-12-30); what is still to be tried: [#24](https://github.com/BerndDA/arcade-scope-clock/issues/24)). On the PC the lean engine draws a walk through the house stroke for stroke as the original does.
 
 ```
-make check     # on the Mac: a walk and the menus beside the original engine's
+make check     # on the Mac: a walk and the menus beside the original engine's, the song beside its exact chip (build-host/song/song.wav)
 make still FRAMES=1600,3000   # frames of the lean engine as PNGs, build-host/still
 make build     # build/scope_jack.uf2 (LANGUAGE=DEUTSCH ...: after make clean)
 make flash     # the game into Mario Kart's place, and start it; the clock stays. And a copy for the clock's server
@@ -27,8 +27,8 @@ Needs `make get` in [simulator/tools/jack](../../simulator/tools/jack/README.md)
 | File | What |
 | --- | --- |
 | [engine.txt](engine.txt), [tools/lean.py](tools/lean.py) | Which of the engine's files we take, which functions are cut out of them and which lines changed; the engine itself stays unchanged in `build/jack` |
-| [engine/](engine) | What takes their place: files and caches ([lean_files.cpp](engine/lean_files.cpp)), screens, windows, sound ([lean_screen.cpp](engine/lean_screen.cpp)); what it wants from its platform ([lean_game.h](engine/lean_game.h)) |
-| [tools/pack.cpp](tools/pack.cpp), [engine/data.h](engine/data.h) | The game's data for the flash, made by the original engine: 912 KB |
+| [engine/](engine) | What takes their place: files and caches ([lean_files.cpp](engine/lean_files.cpp)), screens, windows, sound ([lean_screen.cpp](engine/lean_screen.cpp)), the song ([lean_music.cpp](engine/lean_music.cpp)); what it wants from its platform ([lean_game.h](engine/lean_game.h)) |
+| [tools/pack.cpp](tools/pack.cpp), [engine/data.h](engine/data.h) | The game's data for the flash, made by the original engine: 921 KB |
 | [src/main.c](src/main.c), [src/picture.c](src/picture.c) | The firmware: sound, pad, console, the way back; the strokes into the clock's display list |
 | [test/](test) | The check on the Mac |
 
@@ -36,13 +36,14 @@ The strokes themselves are the Mac tool's files: [jackseen.cpp](../../simulator/
 
 ## How it fits
 
-- **RAM: 413 of 512 KB** before the heap, which took 33 KB on the PC (32 bits). **Flash: 1.9 of 2.0 MB** in Kart's place.
+- **RAM: 423 of 512 KB** before the heap, which took 33 KB on the PC (32 bits). **Flash: 1.9 of 2.0 MB** in Kart's place.
 - **Read in place:** bodies and animations lie in the flash as the engine's own structs, their `std::vector`s arrays there ([view.h](engine/view.h)). Only a body's joints, which the engine writes, are in the RAM: 10 KB for all 45.
 - **A screen is a number:** which picture was put there. The pictures' strokes, by hand or traced, are made beforehand (94 KB instead of 1.1 MB), and what in a room hides a figure is kept as runs. Windows are frames of four lines.
 - **What hides what** needs the number of the polygon at each point, 320 x 200 (128 KB; the Mac tool has 640 x 400), but how near it is only for 20 rows at a time.
 - **One polygon at a time** goes from the engine to the strokes, without its table of 500.
 - **Slower than 5 frames a second** the game itself goes slower: a step would be too long.
-- **Not there:** saving and loading ([#25](https://github.com/BerndDA/arcade-scope-clock/issues/25)), music ([#26](https://github.com/BerndDA/arcade-scope-clock/issues/26)), the menu's other settings, the pictures' own small animations.
+- **Music:** the game has one song, for the AdLib. The engine's own player plays it, 58.8 steps a second, on [Wolfenstein's chip](../wolfenstein/engine/adlib.cpp), mixed with the sounds by their interrupt. Two things that the engine leaves out are there: the fade, and the next song when one is over (the game asks for the same again).
+- **Not there:** saving and loading ([#25](https://github.com/BerndDA/arcade-scope-clock/issues/25)), the menu's other settings, the pictures' own small animations.
 
 ## Checked on the PC (2026-12-29)
 
@@ -53,6 +54,7 @@ The strokes themselves are the Mac tool's files: [jackseen.cpp](../../simulator/
 | Keys at random, 12 times, 157,000 frames | no fault found by the address and undefined behaviour sanitizers |
 | Fullest frame | 953 faces and lines, 2851 points, 13 bodies; room for 1400, 4200, 60 |
 | Stack | 7.6 of 16 KB (32 bit build) |
+| Song (2026-12-30) | 146 s, as the original's; within 1.2 dB in each of three bands, 95 % of its seconds within 2.9 dB |
 
 ## On the clock (2026-12-30)
 
@@ -61,7 +63,7 @@ The strokes themselves are the Mac tool's files: [jackseen.cpp](../../simulator/
 | A frame | 37.9 ms on average over the first 3666, at most 66; in the first room 58 ms, 39 of them the strokes |
 | Beam | never late; at most 550 orbits, none made darker |
 | Heap, stack | 19 KB; 3.5 of 16 KB |
-| Sound | under 1 % of the time, nothing dropped |
+| Sound | with the song 10 % of the time, without under 1 %; nothing dropped. With it a frame in the shop takes 57 ms |
 
 ## Over USB
 

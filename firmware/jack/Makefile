@@ -6,7 +6,7 @@
 #   make image     only that copy: JACK IN THE DARK in the clock's menu loads it
 #   make viewer    the picture live over USB, in Chrome (../controller's viewer page); Ctrl+C stops it
 #   make check     on the Mac: the lean engine's strokes are the original's, on a way through the game and through its
-#                  menus (but for the windows themselves)
+#                  menus (but for the windows themselves); the song beside the original's (build-host/song/song.wav)
 #   make still FRAMES=1000,2300 [KEYS=...]   frames of the lean engine as PNGs, to build-host/still
 JACK = $(abspath ../../build/jack)
 SRC = $(JACK)/fitd/FitdLib
@@ -16,9 +16,10 @@ H = build-host
 DATA = $(H)/data.bin
 LANGUAGE = ENGLISH
 FILES = $(shell awk '/^[A-Za-z0-9]+\.cpp/ { print $$1 }' engine.txt)
-LEAN = $(notdir $(wildcard engine/*.cpp))
+ADLIB = ../wolfenstein/engine
+LEAN = $(notdir $(wildcard engine/*.cpp)) adlib.cpp
 STROKES = jackseen.cpp jacklines.cpp
-HEADS = $(wildcard engine/*.h $(SIM)/*.h $(DOOMSIM)/*.h ../common/scope/*.h)
+HEADS = $(wildcard engine/*.h $(SIM)/*.h $(DOOMSIM)/*.h ../common/scope/*.h $(ADLIB)/adlib.h)
 INC = -DNDEBUG -DJACK_FINE=1 -DJACK_LEAN -include engine/config.h -I engine -I $(SIM) -I $(DOOMSIM) -I ../common/scope -isystem $(H)/engine -isystem $(SIM)/stub
 CXX = c++ -std=gnu++20 -g -O2 -fsanitize=address,undefined -fno-sanitize=alignment,shift,signed-integer-overflow $(INC)
 WARN = -Wall -Wextra -Wdouble-promotion -Wno-unused-parameter -Wno-missing-field-initializers
@@ -56,6 +57,9 @@ $(H)/e/%.o: $(H)/engine/cut $(HEADS) Makefile
 $(H)/o/%.o: engine/%.cpp $(H)/engine/cut $(HEADS) Makefile
 	@mkdir -p $(H)/o
 	$(CXX) $(WARN) -c $< -o $@
+$(H)/o/%.o: $(ADLIB)/%.cpp $(H)/engine/cut $(HEADS) Makefile
+	@mkdir -p $(H)/o
+	$(CXX) $(WARN) -c $< -o $@
 $(H)/o/%.o: $(SIM)/%.cpp $(H)/engine/cut $(HEADS) Makefile
 	@mkdir -p $(H)/o
 	$(CXX) $(WARN) -c $< -o $@
@@ -72,7 +76,7 @@ MENUS = $(IN),L60,N4,.60,D4,.30,S4,.40,D4,.30,U4,.30,B4,.40,B4,.80,E4,.60,D4,.30
 KEYS = $(WALK)
 check: $(H)/lean_host $(DATA)
 	@node -e "require('$(abspath $(SIM))/build.js').coarse()"
-	@$(MAKE) --no-print-directory -j4 check-walk check-menus
+	@$(MAKE) --no-print-directory -j4 check-walk check-menus check-song
 check-walk: WAY = $(WALK)
 check-menus: WAY = $(MENUS)
 check-walk check-menus: check-%:
@@ -81,9 +85,15 @@ check-walk check-menus: check-%:
 	@$(H)/lean_host $(DATA) $(H)/$*/lean $(WAY) 2> $(H)/$*/lean.log || { tail -20 $(H)/$*/lean.log; exit 1; }
 	@tail -1 $(H)/$*/lean.log
 	@printf '$*: '; python3 test/compare.py $(H)/$*/original $(H)/$*/lean $(filter menus,$*)
+check-song:
+	@mkdir -p $(H)/song
+	@node -e "require('$(abspath $(SIM))/build.js').song()"
+	@cd $(JACK)/data && ../obj/jack_song $(CURDIR)/$(H)/song/original
+	@$(H)/lean_host $(DATA) $(H)/song/lean song
+	@python3 test/song.py $(H)/song/original $(H)/song/lean 14084 $(H)/song/song.wav
 still: $(H)/lean_host $(DATA)
 	@$(H)/lean_host $(DATA) $(H)/still.bin $(KEYS)
 	@node test/still.js $(H)/still.bin $(FRAMES) $(H)/still
 
-.PHONY: build image flash viewer check check-walk check-menus still clean
+.PHONY: build image flash viewer check check-walk check-menus check-song still clean
 .SECONDARY:

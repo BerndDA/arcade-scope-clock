@@ -30,7 +30,24 @@ main.cpp Open AffRect loadPalette loadMask createAITD1Mask cleanupAndExit detect
 +
 - aux2 = (char*)malloc(65068);
 + aux2 = jack_screen();
+# The next song when one is over: here it asks for the same again
 mainLoop.cpp
+- 			/*
++
+- 			*/
++
+# The song's player, its chip and what calls it are ours (lean_music.cpp). The fade was left out: a step a step here
+music.cpp sendAdlib musicUpdate initialialize initMusicDriver fadeMusic playMusic destroyMusicDriver
+-     initialialize,
++     NULL,
+- struct FM_OPL* virtualOpl;
++
+- int fadeParam[3];
++ bool music_runs(void) { for (auto &c : channelTable2) if (c.dataPtr && !(c.var4 & 0x40)) return true; return false; }
+-         if(entry->var1A != entry->var1D)
++         if (entry->var1A != entry->var1D) entry->var1D += entry->var1A > entry->var1D ? 1 : -1; if (0)
+-     char al;
++     signed char al;
 object.cpp
 renderer.cpp
 # One primitive at a time goes out, so there is no table of them

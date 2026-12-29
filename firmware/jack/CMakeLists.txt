@@ -21,6 +21,7 @@ set(CLOCK ${CMAKE_CURRENT_LIST_DIR}/../controller/src)
 set(COMMON ${CMAKE_CURRENT_LIST_DIR}/../common)
 set(DOOM ${CMAKE_CURRENT_LIST_DIR}/../doom/src)
 file(GLOB LEAN CONFIGURE_DEPENDS engine/*.cpp)
+list(APPEND LEAN ${CMAKE_CURRENT_LIST_DIR}/../wolfenstein/engine/adlib.cpp)      # the song's chip
 set(STROKES ${SIM}/jackseen.cpp ${SIM}/jacklines.cpp)
 set(OURS src/main.c src/picture.c ${LEAN} ${STROKES} ${DOOMSIM}/doomtext.c)
 set(CLOCKS ${CLOCK}/output/beam.c ${CLOCK}/output/stream.c ${CLOCK}/output/vfill.c ${CLOCK}/output/calib.c ${CLOCK}/output/spirals.c

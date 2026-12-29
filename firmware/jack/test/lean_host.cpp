@@ -1,7 +1,7 @@
 /*
  * The lean engine without a Pico: lean_host DATA OUT KEYS: every frame as its strokes, in the form of
  * simulator/tools/jack/jack_host.cpp ("all") and with its KEYS, for compare.py. The data is mapped read only, as the
- * flash is. SOUND=FILE: the sound, too (8 bits, LEAN_SOUND_HZ). GPL-2.0-or-later, as FITD.
+ * flash is. SOUND=FILE: the sound, too (8 bits, LEAN_SOUND_HZ). KEYS "song": only the song, to OUT, for song.py. GPL-2.0-or-later, as FITD.
  */
 #include <fcntl.h>
 #ifdef __APPLE__
@@ -21,6 +21,8 @@
 #include "doomlines.h"
 #include "jacklines.h"
 #include "lean_game.h"
+
+extern "C" void playMusic(int n);
 
 static FILE *file, *sound;
 static const char *keys;
@@ -53,6 +55,15 @@ unsigned lean_frame(void)
     static doomlines_shape_t s[DOOMLINES_MAX];
     static unsigned until;
     static bool idle;
+
+    if (!strcmp(keys, "song")) {
+        uint8_t b[256];
+        playMusic(-1);
+        playMusic(0);
+        for (int i = 0; i < 600 * LEAN_SOUND_HZ / 256 && lean_sound(b, sizeof b); i++) fwrite(b, 1, sizeof b, file);
+        fclose(file);
+        _Exit(0);
+    }
     const uint32_t n = (uint32_t)jacklines_shapes(s, DOOMLINES_MAX), h[4] = { ++frame, n, n, 0 };
 
     fwrite(h, sizeof h, 1, file);
