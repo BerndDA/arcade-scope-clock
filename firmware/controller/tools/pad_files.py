@@ -69,6 +69,20 @@ def over_wifi(host, what, path, data=None):
             c.close()
 
 
+def there(host, path, size):
+    """A large file already stored whole, from a run that broke off before its list: only the answer's head is read. (The pad
+    checks the crc32 before it gives a file its name)"""
+    c = http.client.HTTPConnection(host, PORT, timeout=15)
+    try:
+        c.request("GET", path)
+        r = c.getresponse()
+        return r.status == 200 and r.getheader("Content-Length") == str(size)
+    except (OSError, http.client.HTTPException):
+        return False
+    finally:
+        c.close()
+
+
 def on_card(root, what, path, data=None):
     """The same for the card in the Mac"""
     path = os.path.join(root, "scope-clock", path[1:])
@@ -138,6 +152,9 @@ def main():
             continue
         for c in more:
             data = read(os.path.join(WWW, kind, c))
+            if not a.card and len(data) > 500000 and there(host, f"/{kind}/{c}", len(data)):
+                print(f"  {c}: {len(data) // 1024} KB, already there", flush=True)
+                continue
             t = time.time()
             stored(ask(host, "PUT", f"/{kind}/{c}", data)[0], f"/{kind}/{c}")
             files, sent = files + 1, sent + len(data)
