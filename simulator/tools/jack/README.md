@@ -4,7 +4,7 @@ Jack in the Dark (Infogrames, 1993), the small Christmas game in the engine of A
 
 **On the clock's Pico itself:** [firmware/jack](../../../firmware/jack/README.md), with the strokes from here.
 
-**State: a start.** The game runs without a window, from the credits into the shop and through its cameras, with stills and counts ([below](#result-2026-12-29)). `make play` has not been built yet, and nothing was tried on the clock.
+**State: a start.** The game runs without a window, from the credits into the shop and through its cameras, with stills and counts ([below](#result-2026-12-29)). `make play` builds on the Mac, but has not been played yet, and nothing was tried on the clock.
 
 ```
 make get GAME=<zip or folder>   # once: the engine, and the game's files from your copy, to build/jack

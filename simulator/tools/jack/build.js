@@ -5,7 +5,8 @@ const fs = require('fs'), path = require('path'), os = require('os'), { execFile
 const ROOT = path.join(__dirname, '..', '..', '..'), JACK = path.join(ROOT, 'build', 'jack'), SRC = path.join(JACK, 'fitd', 'FitdLib'), DATA = path.join(JACK, 'data');
 const DOOM = path.join(__dirname, '..', 'doom'), SCOPE = path.join(ROOT, 'firmware', 'common', 'scope'), STUB = path.join(__dirname, 'stub');
 const LEAVE = /^(osystem.*|rendererBGFX|bgfxGlue|imguiBGFX|debugger|debugFont|input|threadCode)\.cpp$/;
-const RENAMES = { 'font.cpp': ['PrintFont', 'SelectedMessage', 'SimpleMessage'].map(n => `-D${n}=engine_${n}`) };
+const FLAGS = { 'font.cpp': ['PrintFont', 'SelectedMessage', 'SimpleMessage'].map(n => `-D${n}=engine_${n}`),
+  'hqr.cpp': ['-fno-inline'] };   // else clang leaves out HQR_Reset<sBody>, which floor.cpp wants
 const sdl = what => execFileSync('pkg-config', [what, 'sdl3']).toString().trim().split(/\s+/).filter(Boolean);
 function build(name, extra = [], window = false, main = path.join(__dirname, name + '.cpp'), more = []) {
   if (!fs.existsSync(SRC) || !fs.existsSync(path.join(DATA, 'PERE.PAK'))) { console.error(`Jack in the Dark is missing in ${JACK}: make get`); process.exit(1); }
@@ -13,7 +14,7 @@ function build(name, extra = [], window = false, main = path.join(__dirname, nam
   fs.mkdirSync(OBJ, { recursive: true });
   if (!fs.existsSync(LIB)) {
     const list = fs.readdirSync(SRC).filter(f => /\.cpp$/.test(f) && !LEAVE.test(f));
-    const lines = list.map(f => ['-O2', '-w', '-std=c++20', '-I', STUB, '-I', SRC, ...(RENAMES[f] || []), '-c', path.join(SRC, f), '-o', path.join(OBJ, f + '.o')]);
+    const lines = list.map(f => ['-O2', '-w', '-std=c++20', '-I', STUB, '-I', SRC, ...(FLAGS[f] || []), '-c', path.join(SRC, f), '-o', path.join(OBJ, f + '.o')]);
     const quoted = lines.map(l => l.map(a => `'${a.replace(/'/g, `'\\''`)}'`).join(' ')).join('\n');
     execFileSync('sh', ['-c', `tr '\\n' '\\0' | xargs -0 -n 1 -P ${Math.max(2, os.cpus().length >> 1)} sh -c 'eval "c++ $0"'`], { input: quoted, stdio: ['pipe', 'inherit', 'inherit'] });
     execFileSync('ar', ['rcs', LIB, ...list.map(f => path.join(OBJ, f + '.o'))]);

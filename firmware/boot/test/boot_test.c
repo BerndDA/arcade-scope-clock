@@ -24,7 +24,7 @@
 
 int loader(void);               /* main.c's main() */
 
-uint8_t __attribute__((aligned(0x10000))) fake_flash[FLASH];
+uint8_t __attribute__((aligned(0x4000))) fake_flash[FLASH];     /* a page of an Apple Silicon Mac, for mmap(); its linker takes 32 KB at most */
 struct fake_powman *powman_hw;
 static struct shared { struct fake_powman regs; uint32_t at, wrote; char title[24]; } *shared;
 uint64_t fake_us;

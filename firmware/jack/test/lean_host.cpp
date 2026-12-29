@@ -4,7 +4,11 @@
  * flash is. SOUND=FILE: the sound, too (8 bits, LEAN_SOUND_HZ). GPL-2.0-or-later, as FITD.
  */
 #include <fcntl.h>
+#ifdef __APPLE__
+#include <malloc/malloc.h>
+#else
 #include <malloc.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,6 +26,17 @@ static FILE *file, *sound;
 static const char *keys;
 static unsigned frame;
 static size_t heap, heap_before;                /* built for 32 bits: about the Pico's */
+
+static size_t in_use(void)
+{
+#ifdef __APPLE__
+    malloc_statistics_t t;
+    malloc_zone_statistics(NULL, &t);
+    return t.size_in_use;
+#else
+    return mallinfo2().uordblks;
+#endif
+}
 
 static void end(const char *why)
 {
@@ -43,7 +58,7 @@ unsigned lean_frame(void)
     fwrite(h, sizeof h, 1, file);
     fwrite(s, sizeof s[0], n, file);
     lean_most();
-    heap = std::max(heap, (size_t)mallinfo2().uordblks);
+    heap = std::max(heap, in_use());
     if (sound) { uint8_t b[LEAN_SOUND_HZ / 60]; if (!lean_sound(b, sizeof b)) memset(b, 128, sizeof b); fwrite(b, 1, sizeof b, sound); }
     if (frame >= until) {
         int joy = 0, key = 0;
@@ -80,7 +95,7 @@ int main(int argc, char **argv)
     if (!(file = fopen(argv[2], "wb"))) { perror(argv[2]); return 1; }
     if (getenv("SOUND")) sound = fopen(getenv("SOUND"), "wb");
     keys = argv[3];
-    heap_before = mallinfo2().uordblks;
+    heap_before = in_use();
     lean_run(mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, d, 0));
     end("over");
 }
