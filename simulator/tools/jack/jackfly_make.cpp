@@ -266,19 +266,20 @@ static bool in_drawing(const fly_stroke &s, const std::vector<fly_stroke> &all, 
     return n >= 4;
 }
 
-/* The shop as one, for a camera of our own: of what several drawings have the best one's, a floor of its own */
-static void shop(std::vector<fly_stroke> &o, const fly_data &d)
+/* A room as one, for a camera of our own: of what several of its drawings (the best first) have the best one's, a floor
+   of its own */
+static void room(std::vector<uint16_t> &out, const std::vector<fly_stroke> &o, const fly_data &d, int number, std::initializer_list<int> drawings)
 {
-    static const uint8_t DRAWINGS[] = { 0, 3, 5, 4, 7 };                /* the best first */
+    const int16_t *in = ROOMS[number];
     const auto floor = [](const fly_stroke &s) { return s.kind != FLY_ROUND && s.a[1] > -60 && s.b[1] > -60; };
-    const auto inside = [](const fly_stroke &s) { return s.a[0] >= ROOMS[0][0] - 300 && s.a[0] <= ROOMS[0][1] + 300 && s.a[2] >= ROOMS[0][2] - 300 && s.a[2] <= ROOMS[0][3] + 300; };
-    const size_t first = o.size();
+    const auto inside = [&](const fly_stroke &s) { return s.a[0] >= in[0] - 300 && s.a[0] <= in[1] + 300 && s.a[2] >= in[2] - 300 && s.a[2] <= in[3] + 300; };
+    const size_t first = out.size();
     int have = 0;
 
-    for (const uint8_t c : DRAWINGS) {
+    for (const int c : drawings) {
         for (int i = d.from[c]; i < d.from[c + 1]; i++) {
             const fly_stroke s = o[(size_t)i];
-            if (!(s.too & have) && !floor(s) && inside(s) && (c != 7 || s.a[0] < -1650)) o.push_back(s);      /* (the lettering is for those outside) */
+            if (!(s.too & have) && !floor(s) && inside(s) && (c != 7 || s.a[0] < -1650)) out.push_back((uint16_t)i);    /* (the window's lettering is for those outside) */
         }
         have |= 1 << c;
     }
@@ -288,10 +289,10 @@ static void shop(std::vector<fly_stroke> &o, const fly_data &d)
         bool twice = false;
 
         for (int k = 1; k <= 2; k++) { const int u = ((s.side >> 3) + k) % 3; twice |= b.b[u] - b.a[u] <= 100 && s.a[u] == b.b[u]; }   /* a thin board: one line for it */
-        if (!(s.too & have) && !twice && inside(s)) o.push_back(s);
+        if (!(s.too & have) && !twice && b.room == number && inside(s)) out.push_back((uint16_t)i);
     }
-    for (int z = ROOMS[0][2] + 650; z < ROOMS[0][3]; z += 1300) put(o, { (float)ROOMS[0][0], 0.0f, (float)z }, { (float)ROOMS[0][1], 0.0f, (float)z }, FLY_LINE);
-    fprintf(stderr, "jackfly: the shop: %zu strokes\n", o.size() - first);
+    for (int i = d.from[FLY_CAMERAS + 1]; i < d.from[FLY_CAMERAS + 2]; i++) if (o[(size_t)i].a[0] == in[0]) out.push_back((uint16_t)i);
+    fprintf(stderr, "jackfly: room %d: %zu strokes\n", number, out.size() - first);
 }
 
 const fly_data *jackfly_make(uint32_t *size)
@@ -300,6 +301,7 @@ const fly_data *jackfly_make(uint32_t *size)
     static char raw[1 << 18];
     static uint32_t none[320 * 200];
     std::vector<fly_stroke> o;
+    std::vector<uint16_t> numbers;
     fly_data d = {};
 
     rooms();
@@ -323,12 +325,17 @@ const fly_data *jackfly_make(uint32_t *size)
     edges(o);
     d.from[FLY_CAMERAS + 1] = (uint16_t)o.size();
     for (fly_stroke &s : o) for (int c = 0; c < FLY_CAMERAS; c++) if (in_drawing(s, o, d.from[c], d.from[c + 1])) s.too |= (uint8_t)(1 << c);
-    shop(o, d);
+    for (const int r : { 0, 2 }) for (int z = ROOMS[r][2] + 650; z < ROOMS[r][3]; z += 1300) put(o, { (float)ROOMS[r][0], 0.0f, (float)z }, { (float)ROOMS[r][1], 0.0f, (float)z }, FLY_LINE);
     d.from[FLY_CAMERAS + 2] = (uint16_t)o.size();
-    all.resize(sizeof d + boxes.size() * sizeof(fly_box) + o.size() * sizeof(fly_stroke));
+    room(numbers, o, d, 0, { 0, 3, 5, 4, 7 });
+    d.whole[1] = (uint16_t)numbers.size();
+    room(numbers, o, d, 2, { 2, 6 });
+    d.whole[2] = (uint16_t)numbers.size();
+    all.resize(sizeof d + boxes.size() * sizeof(fly_box) + o.size() * sizeof(fly_stroke) + numbers.size() * 2);
     memcpy(all.data(), &d, sizeof d);
     memcpy(all.data() + sizeof d, boxes.data(), boxes.size() * sizeof(fly_box));
     memcpy(all.data() + sizeof d + boxes.size() * sizeof(fly_box), o.data(), o.size() * sizeof(fly_stroke));
+    memcpy(all.data() + all.size() - numbers.size() * 2, numbers.data(), numbers.size() * 2);
     if (size) *size = (uint32_t)all.size();
     return (const fly_data *)all.data();
 }

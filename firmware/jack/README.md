@@ -22,13 +22,13 @@ Needs `make get` in [simulator/tools/jack](../../simulator/tools/jack/README.md)
 | B | held: run; in the inventory and the menu: back |
 | START | the inventory; yes |
 | VOLUME | the sound off and on |
-| MENU | the menu; QUIT there leads back to the clock. Left and right change MUSIC and SOUNDS (OFF, 1 to 10) and CAMERA: BEHIND the one played, in the shop so far, or FIXED, the game's own. Kept for the next time (`/state/jack`, [saves.h](../common/boot/saves.h)) |
+| MENU | the menu; QUIT there leads back to the clock. Left and right change MUSIC and SOUNDS (OFF, 1 to 10) and CAMERA: BEHIND the one played, in the shop and the store room, or FIXED, the game's own. Kept for the next time (`/state/jack`, [saves.h](../common/boot/saves.h)) |
 
 | File | What |
 | --- | --- |
 | [engine.txt](engine.txt), [tools/lean.py](tools/lean.py) | Which of the engine's files we take, which functions are cut out of them and which lines changed; the engine itself stays unchanged in `build/jack` |
 | [engine/](engine) | What takes their place: files and caches ([lean_files.cpp](engine/lean_files.cpp)), screens, windows, sound ([lean_screen.cpp](engine/lean_screen.cpp)), the song ([lean_music.cpp](engine/lean_music.cpp)), the menu's own rows ([lean_options.cpp](engine/lean_options.cpp)); what it wants from its platform ([lean_game.h](engine/lean_game.h)) |
-| [tools/pack.cpp](tools/pack.cpp), [engine/data.h](engine/data.h) | The game's data for the flash, made by the original engine: 981 KB |
+| [tools/pack.cpp](tools/pack.cpp), [engine/data.h](engine/data.h) | The game's data for the flash, made by the original engine: 992 KB |
 | [src/main.c](src/main.c), [src/picture.c](src/picture.c) | The firmware: sound, pad, console, the way back; the strokes into the clock's display list |
 | [test/](test) | The check on the Mac |
 
@@ -61,7 +61,7 @@ The strokes themselves are the Mac tool's files: [jackseen.cpp](../../simulator/
 | | |
 | --- | --- |
 | A frame | 37.9 ms on average over the first 3666, at most 66; in the first room 58 ms, 39 of them the strokes |
-| With the camera behind | 40 ms towards the shop's door, 68 to 80 ms across the whole shop. The game's figures are drawn for that camera only, those out of its sight not at all, and what takes longest (`JACK_HOT`) runs in RAM; before that 73 and 93 to 102 ms |
+| With the camera behind | 40 ms towards the shop's door, 68 to 80 ms across the whole shop. The game's figures are drawn for that camera only, those out of its sight not at all, and what takes longest (`JACK_HOT`) runs in RAM; before that 73 and 93 to 102 ms. A walk through the shop: median 70, at most 90 ms, 651 orbits. The store room is not measured on the clock yet; on the Mac it has at most 705 orbits |
 | A frame of a flight | 68 ms, at most 92: about ten for a flight. Walls 8 ms, figures 14, what hides what 14, outlines 11, the room's strokes 17 |
 | Beam | never late; at most 600 orbits on that way, none made darker |
 | Heap, stack | 19 KB; 4.2 of 16 KB |

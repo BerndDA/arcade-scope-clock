@@ -22,6 +22,7 @@ static const char *frames, *keys;
 static bool all, where;
 static FILE *sounds;
 static unsigned frame;
+static bool steering = getenv("JACK_WAY") != NULL;
 
 static void write_out(void)
 {
@@ -38,6 +39,35 @@ static void write_out(void)
     fwrite(picture, 1, sizeof picture, file);
 }
 
+/* JACK_WAY=x,z;x,z: once the keys are used up, the one played is steered along these points (in the game's units, all
+   rooms in one space, as in jackfly.h); the frames end there, or after 1500 without getting nearer */
+static bool steer(void)
+{
+    static const char *way = getenv("JACK_WAY");
+    static float nearest = 1e9f;
+    static unsigned since;
+    float x, z;
+
+    if (!way || currentCameraTargetActor < 0 || sscanf(way, "%f,%f", &x, &z) != 2) return false;
+    const tObject &o = ListObjets[(size_t)currentCameraTargetActor];
+    const roomDataStruct &r = roomDataTable[(size_t)currentRoom];
+    const float dx = x - (float)(o.worldX + o.stepX + r.worldX * 10), dz = z - (float)(o.worldZ + o.stepZ - r.worldZ * 10), d = hypotf(dx, dz);
+    const int want = (int)lrintf(atan2f(dx, -dz) * 162.97466f), off = ((want - o.beta + 512) & 1023) - 512;
+
+    if (d < nearest - 20.0f) { nearest = d; since = frame; }
+    if (d < 250.0f || frame - since > 1500) {
+        printf("%u %s %.0f %.0f\n", frame, d < 250.0f ? "at" : "never reached", (double)x, (double)z);
+        way = strchr(way, ';');
+        if (way) way++;
+        nearest = 1e9f;
+        since = frame;
+        return way != NULL;
+    }
+    JoyD = (char)(off > 24 ? 4 : off < -24 ? 8 : 0);
+    if (abs(off) < 120) JoyD |= 1;
+    return true;
+}
+
 static void press(void)
 {
     static unsigned until;
@@ -46,7 +76,7 @@ static void press(void)
 
     if (frame < until) return;                                  /* the one before is still held */
     JoyD = Click = key = 0;
-    if (!*keys) return;
+    if (!*keys) { steering = steer(); return; }
     for (; *keys && !(*keys >= '0' && *keys <= '9'); keys++) switch (*keys) {
         case 'U': JoyD |= 1; break;
         case 'D': JoyD |= 2; break;
@@ -107,7 +137,7 @@ unsigned jack_frame(void)
     static bool flight;
     if (where && jackfly_on() != flight) printf("%u %s\n", frame, (flight = !flight) ? "flight" : "there");
     press();
-    if (all && !*keys && !JoyD && !Click && !key) { fclose(file); exit(0); }     /* all: as long as there are keys */
+    if (all && !*keys && !steering && !JoyD && !Click && !key) { fclose(file); exit(0); }     /* all: as long as there are keys */
     return 1;
 }
 

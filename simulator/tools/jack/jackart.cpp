@@ -246,7 +246,7 @@ int jackart_camera(const uint8_t *picture)
         int same = 0;
 
         for (int r = 0; r < JACKART_ROWS; r++) same += rooms[i].rows[r] == rows[r];
-        if (same >= JACKART_ROWS / 2) return (int)i;            /* (an animation may have changed some) */
+        if (same >= 2) return (int)i;           /* (animations may have changed most, as in the store room) */
     }
     return -1;
 }

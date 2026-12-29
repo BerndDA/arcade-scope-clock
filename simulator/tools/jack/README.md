@@ -28,8 +28,8 @@ make play     # the game in a window, its view on the clock (CLOCK=<its address>
 | [jackfly.h](jackfly.h), [jackfly.cpp](jackfly.cpp) | The flight from one camera to the next, also the Pico's |
 | [jackfly_make.cpp](jackfly_make.cpp) | What it needs, made from the game's files: the drawings in space, the boxes that hide them |
 | [jack_play.cpp](jack_play.cpp) | The game in its window, with Doom's sender ([clock.c](../doom/clock.c)) |
-| [jack_host.cpp](jack_host.cpp), [still.js](still.js) | Without a window: stills, statistics; `JACK_WHERE=1` prints where the one played is, to find a way for `KEYS` |
-| [film.js](film.js) | The film: its parts are made side by side, the game runs the same with the same keys |
+| [jack_host.cpp](jack_host.cpp), [still.js](still.js) | Without a window: stills, statistics; `JACK_WHERE=1` prints where the one played is, to find a way for `KEYS`. `JACK_WAY="x,z;x,z"` steers them along these points once the keys are used up (all rooms in one space, as in [jackfly.h](jackfly.h)); a point not reached is given up after 1500 frames |
+| [film.js](film.js) | The film: its parts are made side by side, the game runs the same with the same keys. The game has no demo of its own: `JACK_FOLLOW=1 JACK_WAY=...` makes one, on the left the game's own cameras, on the right the camera behind |
 | [build.js](build.js), [stub/](stub) | Build: the engine without its files for SDL, bgfx and ImGui; the headers it still names are empty ones |
 
 ## How it is drawn
@@ -42,7 +42,7 @@ make play     # the game in a window, its view on the clock (CLOCK=<its address>
   - The engine knows each room as boxes against which its figures bump, and where each camera stands. A ray through each stroke of a drawing finds the box behind it, so the stroke gets a place in space; what is a toy on a shelf lies flat on the shelf's front.
   - The first camera's strokes are drawn up to 0.8 of the way, the second's from 0.3 on, only once where both have a line, and between them the boxes' own edges. The boxes hide what is behind them, by a buffer of 160 x 100. Figures are drawn by the engine through the moving camera.
   - To the street and the store room it flies through the door. Between the two cameras in the store room, and within a second after a flight, it stays a cut. `JACK_FLY=0`: cuts everywhere.
-- **The camera behind** the one played, in the shop so far (`JACK_FOLLOW=1`; on the clock in the menu, CAMERA): the game goes on switching its own cameras unseen.
+- **The camera behind** the one played, in the shop and the store room (`JACK_FOLLOW=1`; on the clock in the menu, CAMERA): the game goes on switching its own cameras unseen. The street is only the intro and keeps the game's camera; from there the view glides through the door. Near the door between the two rooms both are drawn.
   - The shop's five drawings become one: of an edge that several have only the best one's line, a thin board as one line, and a floor of its own instead of theirs, whose boards crossed. 982 strokes.
   - The camera follows with a delay, inside the walls and closer where something is behind it. It shows all figures of the room, not only those the game's camera would.
   - The toy train in the shop window is made for the camera outside only: its loop is larger and lies below the sill. It is moved along that camera's lines of sight until it stands on the rails, so from outside nothing changes.

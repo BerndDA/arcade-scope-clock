@@ -20,7 +20,9 @@ void SetProjection(int x, int y, int a, int b, int c);
 static struct { float at[3], m[3][3], focal[3]; } eye;
 static struct { bool on; float t; int from, to; } fly;
 bool jackfly_on(void) { return fly.on; }
-static struct { bool on; float at[3], to[3]; } behind;          /* the camera that follows: the eye, and what it looks at */
+/* The camera that follows: the eye, and what it looks at; which rooms are drawn (1 the shop, 2 the store room); when it
+   begins, the way there from the game's own (from, where it is, where it looks), 0 to 1 */
+static struct { bool on; float at[3], to[3]; int rooms, from; float gone, from_at[3], from_to[3]; } behind;
 static uint8_t there[256];                      /* the boxes that hide something from here */
 
 static const fly_box *boxes(const fly_data *d) { return (const fly_box *)(d + 1); }
@@ -174,6 +176,18 @@ static bool faces(const fly_stroke &s)
     return false;
 }
 
+/* A room as one: 0 the shop, 1 the store room */
+static void JACK_HOT whole(const fly_data *d, int room)
+{
+    const fly_stroke *all = strokes(d);
+    const uint16_t *number = (const uint16_t *)(all + d->from[FLY_CAMERAS + 2]);
+
+    for (int i = d->whole[room]; i < d->whole[room + 1]; i++) {
+        const fly_stroke &s = all[number[i]];
+        if (s.kind == FLY_ROUND) ellipse(s); else if (s.kind == FLY_LINE || faces(s)) line(s);
+    }
+}
+
 static void JACK_HOT drawing(const fly_data *d, int i, int without)
 {
     for (const fly_stroke *s = strokes(d) + d->from[i], *e = strokes(d) + d->from[i + 1]; s < e; s++) {
@@ -189,7 +203,9 @@ bool jackfly_room(void)
     const fly_data *d = jackfly_data();
 
     if (behind.on) {                            /* all the drawings of the shop as one */
-        drawing(d, FLY_CAMERAS + 1, 0);
+        if (behind.rooms & 1) whole(d, 0);
+        if (behind.rooms & 2) whole(d, 1);
+        if (behind.gone < 0.6f) drawing(d, behind.from, 0);
         return true;
     }
     if (!fly.on) return false;
@@ -259,7 +275,7 @@ static void figures(const fly_data *d, const int *at, const int *angle, const in
     }
 }
 
-/* ---- The trial: a camera that follows ---- */
+/* ---- A camera that follows ---- */
 
 bool jackfly_follow;
 
@@ -284,17 +300,20 @@ static float way(const fly_data *d, const float *p, const float *q)
     return most;
 }
 
-bool jackfly_follows(void) { return jackfly_follow && jackfly_data() && currentRoom == 0 && currentCameraTargetActor >= 0 && jackroom_camera() >= 0; }
+bool jackfly_follows(void) { return jackfly_follow && jackfly_data() && (currentRoom == 0 || currentRoom == 2) && currentCameraTargetActor >= 0 && jackroom_camera() >= 0; }
 
-static unsigned follow(const fly_data *d, unsigned (*frame)(void), unsigned ticks)
+static unsigned follow(const fly_data *d, unsigned (*frame)(void), unsigned ticks, int from)
 {
     if (!jackfly_follows()) { behind.on = false; return 0; }
     const tObject &o = ListObjets[(size_t)currentCameraTargetActor];
-    const roomDataStruct &r = roomDataTable[0];
+    const roomDataStruct &r = roomDataTable[(size_t)currentRoom];
     const float a = (float)o.beta * 0.0061359232f, head[3] = { (float)(o.worldX + o.stepX + r.worldX * 10), (float)(o.worldY + o.stepY - r.worldY * 10) - 1300.0f, (float)(o.worldZ + o.stepZ - r.worldZ * 10) };
     const float ahead[2] = { sinf(a), -cosf(a) };
     float eye[3] = { head[0] - ahead[0] * 2100.0f, head[1] - 800.0f, head[2] - ahead[1] * 2100.0f }, to[3] = { head[0] + ahead[0] * 900.0f, head[1] + 300.0f, head[2] + ahead[1] * 900.0f };
-    const int16_t *in = d->rooms[0];
+    const int16_t *shop = d->rooms[0], *store = d->rooms[2], *here = d->rooms[currentRoom];
+    const float door = hypotf(head[0] - (float)DOOR[0][0], head[2] - (float)DOOR[0][2]);
+    const bool through = door < 2600.0f && fabsf(head[2] - (float)DOOR[0][2]) < 700.0f;         /* it may stay behind in the other room */
+    const int16_t in[4] = { through ? store[0] : here[0], through ? shop[1] : here[1], here[2], here[3] };
 
     eye[0] = std::clamp(eye[0], (float)in[0] + 150.0f, (float)in[1] - 150.0f);
     eye[2] = std::clamp(eye[2], (float)in[2] + 150.0f, (float)in[3] - 150.0f);
@@ -302,10 +321,38 @@ static unsigned follow(const fly_data *d, unsigned (*frame)(void), unsigned tick
     for (int k = 0; k < 3; k++) eye[k] = head[k] + (eye[k] - head[k]) * free;
     const float soon = behind.on ? 1.0f - expf(-(float)ticks / 18.0f) : 1.0f, look_soon = behind.on ? 1.0f - expf(-(float)ticks / 10.0f) : 1.0f;
     for (int k = 0; k < 3; k++) { behind.at[k] += (eye[k] - behind.at[k]) * soon; behind.to[k] += (to[k] - behind.to[k]) * look_soon; }
-    behind.on = true;
+    if (!behind.on) {
+        behind.gone = 1.0f;
+        if (from >= 0 && from != (int)WINDOW) {
+            const fly_camera &c = d->cameras[from];
+            const int p[3] = { c.at[0], c.at[1], c.at[2] }, q[3] = { c.angle[0], c.angle[1], c.angle[2] }, g[3] = { c.focal[0], c.focal[1], c.focal[2] };
 
-    const float f[3] = { behind.to[0] - behind.at[0], behind.to[1] - behind.at[1], behind.to[2] - behind.at[2] }, l = std::max(1.0f, sqrtf(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]));
-    const int at[3] = { (int)behind.at[0], (int)behind.at[1], (int)behind.at[2] }, focal[3] = { 50, 230, 192 };
+            look(p, q, g);
+            for (int k = 0; k < 3; k++) { behind.from_at[k] = ::eye.at[k]; behind.from_to[k] = ::eye.m[2][k]; }
+            behind.from = from;
+            behind.gone = 0.0f;
+        }
+    }
+    behind.on = true;
+    behind.rooms = door < 3000.0f ? 3 : currentRoom == 0 ? 1 : 2;
+    float now[3], f[3], l = 0.0f;               /* the eye, and where it looks, on the way there, too */
+    for (int k = 0; k < 3; k++) { now[k] = behind.at[k]; f[k] = behind.to[k] - behind.at[k]; l += f[k] * f[k]; }
+    l = std::max(1.0f, sqrtf(l));
+    if (behind.gone < 1.0f) {
+        behind.gone = std::min(1.0f, behind.gone + (float)ticks / 55.0f);
+        const float u = behind.gone, s = u * u * (3.0f - 2.0f * u);
+        const int out = d->cameras[behind.from].at[0] > 5000;           /* from the street: by its door */
+
+        for (int k = 0; k < 3; k++) {
+            const float p = behind.from_at[k], q = behind.at[k], w = out ? 2.0f * (float)DOOR[1][k] - (p + q) * 0.5f : (p + q) * 0.5f;
+            now[k] = (1.0f - s) * (1.0f - s) * p + 2.0f * s * (1.0f - s) * w + s * s * q;
+            f[k] = behind.from_to[k] + (f[k] / l - behind.from_to[k]) * s;
+        }
+        l = std::max(0.01f, sqrtf(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]));
+        if (out && u < 0.45f) behind.rooms = 0; /* what one sees of it through the windows is too much */
+    }
+
+    const int at[3] = { (int)now[0], (int)now[1], (int)now[2] }, focal[3] = { 50, 230, 192 };
     const int angle[3] = { (int)lrintf(asinf(f[1] / l) * 162.97466f) & 1023, (int)lrintf(atan2f(f[0], f[2]) * 162.97466f) & 1023, 0 };
     look(at, angle, focal);
     view(at, angle, focal);
@@ -335,7 +382,7 @@ unsigned jackfly(unsigned (*frame)(void), unsigned ticks_before)
 
     last = to;
     if (rest > 0) rest -= (int)ticks_before;
-    if (jackfly_follow && d && to >= 0) { if (const unsigned t = follow(d, frame, ticks_before)) return t; }
+    if (jackfly_follow && d && to >= 0) { if (const unsigned t = follow(d, frame, ticks_before, from)) return t; }
     else behind.on = false;
     if (!d || from < 0 || to < 0 || from == to || rest > 0 || currentRoom < 0) return 0;
     const fly_camera &a = d->cameras[from], &b = d->cameras[to];
