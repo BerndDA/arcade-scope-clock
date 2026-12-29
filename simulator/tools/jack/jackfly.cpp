@@ -307,6 +307,19 @@ static float way(const fly_data *d, const float *p, const float *q)
     return most;
 }
 
+/* Whoever stands before Jack's box talks to him: close to his face then */
+#define JACK_BODY 16
+static const float JACK_HEAD[3] = { -5700.0f, -1720.0f, 2421.0f }, JACK_EYE[3] = { -4640.0f, -1820.0f, 2650.0f };
+static bool before_jack(const float *head)
+{
+    static bool on;
+
+    if (currentRoom != 0 || hypotf(head[0] - JACK_HEAD[0], head[2] - JACK_HEAD[2]) > (on ? 950.0f : 750.0f)) return on = false;
+    on = false;
+    for (const tObject &x : ListObjets) on |= x.indexInWorld != -1 && x.bodyNum == JACK_BODY;
+    return on;
+}
+
 bool jackfly_follows(void) { return jackfly_follow && jackfly_data() && (currentRoom == 0 || currentRoom == 2) && currentCameraTargetActor >= 0 && jackroom_camera() >= 0; }
 
 static unsigned follow(const fly_data *d, unsigned (*frame)(void), unsigned ticks, int from)
@@ -326,6 +339,7 @@ static unsigned follow(const fly_data *d, unsigned (*frame)(void), unsigned tick
     eye[2] = std::clamp(eye[2], (float)in[2] + 150.0f, (float)in[3] - 150.0f);
     const float free = std::max(0.5f, way(d, head, eye));
     for (int k = 0; k < 3; k++) eye[k] = head[k] + (eye[k] - head[k]) * free;
+    if (before_jack(head)) for (int k = 0; k < 3; k++) { eye[k] = JACK_EYE[k]; to[k] = JACK_HEAD[k]; }
     const float soon = behind.on ? 1.0f - expf(-(float)ticks / 18.0f) : 1.0f, look_soon = behind.on ? 1.0f - expf(-(float)ticks / 10.0f) : 1.0f;
     for (int k = 0; k < 3; k++) { behind.at[k] += (eye[k] - behind.at[k]) * soon; behind.to[k] += (to[k] - behind.to[k]) * look_soon; }
     if (!behind.on) {

@@ -179,15 +179,77 @@ static uint16_t order[HALVES];
 
 static int16_t sixteenth(float v) { return (int16_t)lrintf(std::clamp(v * 16.0f, -32000.0f, 32000.0f)); }
 
+/* Jack of the title: his face is what one has to see of him. He is known by his spring, that many lines of its colour; his
+   eyes and his mouth have a colour each, which nothing else of him has */
+#define SPRING 9
+#define EYE 9
+#define MOUTH 5
+static bool is_jack(const jack_body &it)
+{
+    int n = 0;
+
+    for (int i = it.from; i < it.to; i++) n += jack_prims[i].kind == JACK_LINE && jack_prims[i].color >> 4 == SPRING;
+    return n > 20;
+}
+
+static bool thin_line(const jack_prim &p) { return p.kind == JACK_LINE && (p.color >> 4 != SPRING || p.color == SPRING * 16 + 15); }   /* black ones on his face: not drawn */
+
+/* near(), or one of those is there */
+static bool near_thin(int x, int y, int one, int two, const jack_body &it)
+{
+    if (near(x, y, one, two)) return true;
+    for (int b = std::max(0, y - 1); b <= std::min(JACK_H - 1, y + 1); b++) for (int a = std::max(0, x - 1); a <= std::min(JACK_W - 1, x + 1); a++) {
+        const int id = jack_ids[b][a] - 1;
+        if (id >= it.from && id < it.to && thin_line(jack_prims[id])) return true;
+    }
+    return false;
+}
+
+/* A pupil in the middle of each eye: its faces, those that touch */
+static void pupils(const jack_body &it)
+{
+    float eye[4][3] = {};                       /* area, middle times area */
+    int whose[JACK_BODIES], faces[JACK_BODIES], n = 0;
+
+    for (int i = it.from; i < it.to && n < JACK_BODIES; i++) if (jack_prims[i].kind == JACK_POLY && jack_prims[i].color >> 4 == EYE) { whose[n] = n; faces[n++] = i; }
+    const auto touch = [](const jack_prim &a, const jack_prim &b) {
+        for (int i = 0; i < a.n; i++) for (int k = 0; k < b.n; k++) if (fabsf(jack_points[a.first + i].x - jack_points[b.first + k].x) + fabsf(jack_points[a.first + i].y - jack_points[b.first + k].y) < 0.1f) return true;
+        return false;
+    };
+    for (int i = 0; i < n; i++) for (int k = 0; k < i; k++) if (whose[k] != whose[i] && touch(jack_prims[faces[i]], jack_prims[faces[k]])) { const int from = whose[i], to = whose[k]; for (int j = 0; j < n; j++) if (whose[j] == from) whose[j] = to; }
+    for (int e = 0, m = 0; e < n && m < 4; e++) {
+        float *at = eye[m], seen = 0.0f;
+
+        for (int i = 0; i < n; i++) if (whose[i] == e) {
+            const jack_prim &p = jack_prims[faces[i]];
+            const jack_point *q = &jack_points[p.first];
+
+            for (int k = 1; k + 1 < p.n; k++) {
+                const float a = 0.5f * ((q[k].x - q[0].x) * (q[k + 1].y - q[0].y) - (q[k + 1].x - q[0].x) * (q[k].y - q[0].y));
+                at[0] += a; at[1] += a * (q[0].x + q[k].x + q[k + 1].x) / 3.0f; at[2] += a * (q[0].y + q[k].y + q[k + 1].y) / 3.0f;
+            }
+        }
+        if (at[0] < 10.0f) { at[0] = at[1] = at[2] = 0.0f; continue; }
+        const float x = at[1] / at[0], y = at[2] / at[0], round = std::clamp(0.2f * sqrtf(at[0]), 0.8f, 3.0f);
+        const int px = (int)(JACK_FINE * x), py = (int)(JACK_FINE * y);
+        m++;
+        if (px < 0 || py < 0 || px >= JACK_W || py >= JACK_H) continue;
+        for (int i = 0; i < n; i++) if (whose[i] == e && near(px, py, faces[i] + 1, faces[i] + 1)) seen = 1.0f;
+        if (seen > 0.0f) doomlines_put(DOOMLINES_ELLIPSE, 0xff, DOOMLINES_THINGS, sx(x), sy(y), sx(160.0f + round * 1.2f), sy(100.0f - round));
+    }
+}
+
 static void JACK_HOT body(const jack_body &it)
 {
-    std::vector<jack_stroke> outline, inside;
+    std::vector<jack_stroke> outline, inside, face;
+    const bool jack = is_jack(it);
     int n = 0;
 
     for (int i = it.from; i < it.to; i++) {
         const jack_prim &p = jack_prims[i];
         const jack_point *q = &jack_points[p.first];
 
+        if (jack && (p.kind == JACK_BALL || thin_line(p))) continue;
         if (p.kind == JACK_BALL) { ball(i + 1, p); continue; }
         if (p.kind == JACK_LINE) {
             pieces(q[0].x, q[0].y, q[1].x, q[1].y, [&](int x, int y) { return near(x, y, i + 1, i + 1); }, [&](float a, float b, float c, float d) { inside.push_back({ a, b, c, d }); });
@@ -219,15 +281,25 @@ static void JACK_HOT body(const jack_body &it)
         if (two) {
             const jack_prim &b = jack_prims[two - 1];
 
+            if (jack) {
+                const int c = a.color >> 4, e = b.color >> 4;
+                if (c != e && (c == EYE || e == EYE || c == MOUTH || e == MOUTH)) pieces(p.x, p.y, q.x, q.y, [&](int x, int y) { return near_thin(x, y, one, two, it); }, [&](float a, float b, float c, float d) { face.push_back({ a, b, c, d }); });
+                continue;
+            }
             if (it.bottom - it.top < DETAIL) continue;
             if ((a.color >> 4) == (b.color >> 4) && abs((a.color & 15) - (b.color & 15)) < SHADES) continue;
         }
-        pieces(p.x, p.y, q.x, q.y, [&](int x, int y) { return near(x, y, one, two); }, [&](float a, float b, float c, float d) { (two ? inside : outline).push_back({ a, b, c, d }); });
+        pieces(p.x, p.y, q.x, q.y, [&](int x, int y) { return jack ? near_thin(x, y, one, two, it) : near(x, y, one, two); }, [&](float a, float b, float c, float d) { (two ? inside : outline).push_back({ a, b, c, d }); });
     }
     /* A stroke is an orbit at least, however short: a small figure has to do with few */
     const float tall = it.bottom - it.top, tol = std::clamp(1.6f - tall * 0.012f, 0.6f, 1.6f);
     doomlines_light = (uint8_t)std::clamp(8.0f + tall * 0.1f, 8.0f, 16.0f);
     chains(outline, DOOMLINES_THINGS, tol, std::min(4.0f, 0.25f * tall));
+    if (jack) {
+        doomlines_light = 16;
+        chains(face, DOOMLINES_THINGS, 0.5f, 2.0f);
+        pupils(it);
+    }
     doomlines_light = 10;
     chains(inside, DOOMLINES_THINGS, tol + 0.3f, 6.0f);
     doomlines_light = 16;
