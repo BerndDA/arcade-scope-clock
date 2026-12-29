@@ -2,7 +2,7 @@
 
 Infogrames' small game of 1993 in the engine of Alone in the Dark, on the clock's own Pico 2 W, the way of [Wolfenstein](../wolfenstein/README.md): the engine without its pixels and [its view as strokes](../../simulator/tools/jack/README.md) on core 0, the beam on core 1, the ODROID-GO gamepad over Bluetooth, the sounds by the SIDKick's DAC. A program of its own.
 
-**State (2026-12-29): a start, not yet run on a Pico** ([#24](https://github.com/BerndDA/arcade-scope-clock/issues/24)). It builds, and on the PC the lean engine draws a walk through the house stroke for stroke as the original does.
+**State (2026-12-30): it runs on the clock** ([measured](#on-the-clock-2026-12-30); what is still to be tried: [#24](https://github.com/BerndDA/arcade-scope-clock/issues/24)). On the PC the lean engine draws a walk through the house stroke for stroke as the original does.
 
 ```
 make check     # on the Mac: a walk and the menus beside the original engine's
@@ -53,6 +53,15 @@ The strokes themselves are the Mac tool's files: [jackseen.cpp](../../simulator/
 | Keys at random, 12 times, 157,000 frames | no fault found by the address and undefined behaviour sanitizers |
 | Fullest frame | 953 faces and lines, 2851 points, 13 bodies; room for 1400, 4200, 60 |
 | Stack | 7.6 of 16 KB (32 bit build) |
+
+## On the clock (2026-12-30)
+
+| | |
+| --- | --- |
+| A frame | 37.9 ms on average over the first 3666, at most 66; in the first room 58 ms, 39 of them the strokes |
+| Beam | never late; at most 550 orbits, none made darker |
+| Heap, stack | 19 KB; 3.5 of 16 KB |
+| Sound | under 1 % of the time, nothing dropped |
 
 ## Over USB
 
