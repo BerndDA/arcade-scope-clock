@@ -40,31 +40,45 @@ static void write_out(void)
 }
 
 /* JACK_WAY=x,z;x,z: once the keys are used up, the one played is steered along these points (in the game's units, all
-   rooms in one space, as in jackfly.h); the frames end there, or after 1500 without getting nearer */
+   rooms in one space, as in jackfly.h); the frames end there. x,z,N: stands there N frames; @x,z,N: turns to look at that
+   point, then stands N frames. A point is given up after JACK_PATIENCE frames (1500) without getting nearer */
 static bool steer(void)
 {
     static const char *way = getenv("JACK_WAY");
+    static const unsigned patience = getenv("JACK_PATIENCE") ? (unsigned)atoi(getenv("JACK_PATIENCE")) : 1500;
     static float nearest = 1e9f;
-    static unsigned since;
+    static unsigned since, stand;
+    static bool walks;
+    static int turns;
     float x, z;
+    unsigned wait = 0;
 
-    if (!way || currentCameraTargetActor < 0 || sscanf(way, "%f,%f", &x, &z) != 2) return false;
+    if (frame < stand) return true;
+    if (!way || currentCameraTargetActor < 0) return false;
+    const bool look = *way == '@';
+    if (sscanf(way + look, "%f,%f,%u", &x, &z, &wait) < 2) return false;
+    if (!since) since = frame;
     const tObject &o = ListObjets[(size_t)currentCameraTargetActor];
     const roomDataStruct &r = roomDataTable[(size_t)currentRoom];
     const float dx = x - (float)(o.worldX + o.stepX + r.worldX * 10), dz = z - (float)(o.worldZ + o.stepZ - r.worldZ * 10), d = hypotf(dx, dz);
     const int want = (int)lrintf(atan2f(dx, -dz) * 162.97466f), off = ((want - o.beta + 512) & 1023) - 512;
+    const bool there = look ? abs(off) < 16 : d < 250.0f;
 
     if (d < nearest - 20.0f) { nearest = d; since = frame; }
-    if (d < 250.0f || frame - since > 1500) {
-        printf("%u %s %.0f %.0f\n", frame, d < 250.0f ? "at" : "never reached", (double)x, (double)z);
+    if (there || frame - since > patience) {
+        printf("%u %s %.0f %.0f\n", frame, there ? "at" : "never reached", (double)x, (double)z);
         way = strchr(way, ';');
         if (way) way++;
         nearest = 1e9f;
         since = frame;
-        return way != NULL;
+        stand = frame + wait;
+        if (wait || !way) { walks = false; turns = 0; }
+        return way != NULL || wait;
     }
-    JoyD = (char)(off > 24 ? 4 : off < -24 ? 8 : 0);
-    if (abs(off) < 120) JoyD |= 1;
+    /* starts late and ends late, so that the steps and turns don't stutter */
+    if (abs(off) < 10) turns = 0; else if (abs(off) > 36 || look) turns = off > 0 ? 4 : 8;
+    if (look || abs(off) > 200) walks = false; else if (abs(off) < 100) walks = true;
+    JoyD = (char)(turns | (walks ? 1 : 0));
     return true;
 }
 
