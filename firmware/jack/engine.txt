@@ -21,6 +21,9 @@ inventory.cpp cleanClip
 + jack_blank(frontBuffer);
 JACK.cpp JACK_ReadBook
 life.cpp
+# The smoke of a figure that is already gone has no room
+- if (currentRoom != room)
++ if (room >= 0 && currentRoom != room)
 main.cpp Open AffRect loadPalette loadMask createAITD1Mask cleanupAndExit detectGame
 - #include <filesystem>
 +
@@ -80,7 +83,7 @@ systemMenu.cpp
 - AffOption(4,43/*+soundToggle*/,selectedStringNumber);
 + lean_option(3, top, selectedStringNumber);
 - AffOption(5,49/*+detailToggle*/,selectedStringNumber);
-+ lean_option(4, top, selectedStringNumber);
++ lean_option(4, top, selectedStringNumber); lean_option(5, top, selectedStringNumber);
 - if(localJoyD == 1) // up
 + if (localJoyD & 12) { lean_change(currentSelectedEntry, localJoyD & 8 ? 1 : -1); AntiRebond = 1; } if (localJoyD == 1)
 - currentSelectedEntry--;
@@ -88,7 +91,7 @@ systemMenu.cpp
 - currentSelectedEntry++;
 + currentSelectedEntry = lean_next(currentSelectedEntry, 1);
 - case 1: // save
-+ case 6: lean_quit(); break; case 1:
++ case 5: lean_demo(); break; case 6: lean_quit(); break; case 1:
 - localKey == 0x1B
 + localKey == 0x1B || localKey == 1
 tatou.cpp FastCopyScreen

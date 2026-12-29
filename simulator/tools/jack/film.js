@@ -1,18 +1,18 @@
 // Jack in the Dark as strokes: a film, the game's own picture beside the clock's, with the game's sounds.
 //   node film.js --keys=... [--from=1] [--to=3000] [--out=NAME]   keys as in jack_host.cpp; to build/jack/NAME.mp4 (film)
-// 30 frames a second, every second tick of the game. The parts are made side by side, each by a game of its own (it runs the
+// 30 frames a second, every second tick of the game; with JACK_TICKS=4 15, as on the clock (the demo: JACK_DEMO=1). The parts are made side by side, each by a game of its own (it runs the
 // same with the same keys). Engine and data: build/jack (make get).
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync, spawn } = require('child_process');
 const { orbits, phosphor } = require('../orbit-game/orbits');
 const { host, JACK, DATA } = require('./build');
 const args = process.argv.slice(2), opt = (k, d) => { const a = args.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
-const FROM = +opt('from', 1), TO = +opt('to', 3000), KEYS = opt('keys', ''), N = 720, W = 960, RATE = 11025, DIR = path.join(JACK, 'film');
+const FROM = +opt('from', 1), TO = +opt('to', 3000), KEYS = opt('keys', ''), TICKS = +process.env.JACK_TICKS || 1, STEP = TICKS > 1 ? 1 : 2, N = 720, W = 960, RATE = 11025, DIR = path.join(JACK, 'film');
 
 function part(list, out) {                      // one part, in a process of its own
   const file = out + '.bin';
   execFileSync(process.env.JACK_HOST, [file, list.join(','), KEYS], { cwd: DATA, stdio: ['ignore', 'ignore', 'inherit'] });
   const fd = fs.openSync(file, 'r'), head = Buffer.alloc(16), pic = Buffer.alloc(640 * 400 * 4), img = Buffer.alloc((W + N) * N * 3);
-  const enc = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W + N}x${N}`, '-r', '30', '-i', '-', '-c:v', 'libx264', '-crf', '20', '-preset', 'fast', '-threads', '1', '-pix_fmt', 'yuv420p', out], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const enc = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W + N}x${N}`, '-r', String(60 / TICKS / STEP), '-i', '-', '-c:v', 'libx264', '-crf', '20', '-preset', 'fast', '-threads', '1', '-pix_fmt', 'yuv420p', out], { stdio: ['pipe', 'inherit', 'inherit'] });
   const counts = [];
   (async () => {
     while (fs.readSync(fd, head) === 16) {
@@ -34,13 +34,13 @@ function part(list, out) {                      // one part, in a process of its
 }
 
 function sound(file, wav) {                     // the game's VOC files, each from its tick on
-  const b = fs.readFileSync(file), n = Math.ceil((TO - FROM + 1) / 60 * RATE), mix = new Float32Array(n), out = Buffer.alloc(44 + 2 * n);
+  const b = fs.readFileSync(file), n = Math.ceil((TO - FROM + 1) * TICKS / 60 * RATE), mix = new Float32Array(n), out = Buffer.alloc(44 + 2 * n);
   let made = 0;
   for (let p = 0; p + 8 <= b.length;) {
     const frame = b.readUInt32LE(p), size = b.readUInt32LE(p + 4), v = b.subarray(p + 8, p + 8 + size);
     p += 8 + size;
     if (frame < FROM || frame > TO || size < 34 || v[26] !== 1) continue;
-    const len = Math.min(v.readUIntLE(27, 3) - 2, size - 32), step = 1e6 / (256 - v[30]) / RATE, at = Math.round((frame - FROM) / 60 * RATE);
+    const len = Math.min(v.readUIntLE(27, 3) - 2, size - 32), step = 1e6 / (256 - v[30]) / RATE, at = Math.round((frame - FROM) * TICKS / 60 * RATE);
     for (let i = 0; i * step < len && at + i < n; i++) mix[at + i] += (v[32 + (i * step | 0)] - 128) / 128;
     made++;
   }
@@ -54,7 +54,7 @@ function sound(file, wav) {                     // the game's VOC files, each fr
 if (process.env.JACK_PART) part(...JSON.parse(process.env.JACK_PART)); else (async () => {
   const env = { ...process.env, JACK_HOST: process.env.JACK_HOST || host() }, K = os.cpus().length, all = [];
   fs.mkdirSync(DIR, { recursive: true });
-  for (let f = FROM; f <= TO; f += 2) all.push(f);
+  for (let f = FROM; f <= TO; f += STEP) all.push(f);
   const lists = Array.from({ length: K }, (_, i) => all.slice(i * all.length / K | 0, (i + 1) * all.length / K | 0)), files = lists.map((_, i) => path.join(DIR, `part-${i}.mp4`));
   const snd = path.join(DIR, 'sounds.bin'), wav = path.join(DIR, 'sounds.wav'), txt = path.join(DIR, 'parts.txt'), out = path.join(JACK, `${opt('out', 'film')}.mp4`);
   execFileSync(env.JACK_HOST, [snd + '.shapes', String(TO), KEYS], { cwd: DATA, env: { ...env, JACK_SOUNDS: snd }, stdio: ['ignore', 'ignore', 'inherit'] });

@@ -10,6 +10,7 @@
 #include <atomic>
 
 #include "data.h"
+#include "jackdemo.h"
 #include "jackfly.h"
 #include "jacklines.h"
 #include "jackroom.h"
@@ -123,7 +124,7 @@ void osystem_setPalette(u8 *) {}
 
 static unsigned ticks = 1;
 u32 osystem_startOfFrame(void) { jack_new(); return ticks ? ticks : 1; }
-void osystem_endOfFrame(void) { const unsigned t = jackfly(lean_frame, ticks); ticks = t ? t : lean_frame(); }
+void osystem_endOfFrame(void) { const unsigned t = jackfly(lean_frame, ticks); ticks = jackdemo_frame(t ? t : lean_frame()); }
 const fly_data *jackfly_data(void)
 {
     static const fly_data *d = (const fly_data *)lean_data("FLIGHTS", -1, NULL);
@@ -137,6 +138,8 @@ void osystem_drawBackground(void) {}
 void osystem_refreshFrontTextureBuffer(void) {}
 void osystem_flip(unsigned char *) {}
 
+void lean_demo_start(void) { jackdemo_start(); }
+bool lean_demo_on(void) { return jackdemo_on(); }
 bool lean_flight(void) { return jackfly_on(); }
 /* For the engine: this figure needs no drawing, it is not to be seen */
 bool lean_elsewhere(int acts)

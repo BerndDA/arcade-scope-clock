@@ -37,4 +37,13 @@ stats:
 film:
 	node film.js $(if $(TO),--to=$(TO)) $(if $(KEYS),--keys=$(KEYS))
 
-.PHONY: play get rooms stills stats film
+# The demo's keys from its way (demo.way): plays it once, says where it got to
+demo:
+	node -e "require('./build.js').host()"
+	cd $(JACK)/data && JACK_PATIENCE=60 JACK_TICKS=4 JACK_FOLLOW=1 JACK_TRACE=1 JACK_RECORD=$(CURDIR)/jackdemo_keys.inc \
+	  JACK_WAY="$$(grep -v '^#' $(CURDIR)/demo.way | grep . | tail -n +2 | paste -sd ';' -)" \
+	  ../obj/jack_host /dev/null all "$$(grep -v '^#' $(CURDIR)/demo.way | grep . | head -1)" 2> /dev/null | grep -aE "never reached|hasn't got|says:  .*END" | tee $(JACK)/demo.txt
+	@grep -q "THE  *END" $(JACK)/demo.txt && ! grep -qE "never|hasn't" $(JACK)/demo.txt
+	node -e "require('./build.js').host()"
+
+.PHONY: play get rooms stills stats film demo

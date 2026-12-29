@@ -24,6 +24,22 @@ typedef std::array<float, 3> vec;
 static const int16_t ROOMS[4][4] = { { -8500, -1700, -5300, 5100 }, {}, { -10900, -8700, -5300, 1200 }, {} };
 static std::vector<fly_box> boxes, panes;       /* panes: the shop windows, seen through */
 
+/* The gum machine on the counter: the game has one low box for it, we its stand and its glass; what else is on it is drawn
+   by hand (gum()), the cameras' drawings of it only fit their own places */
+static const int16_t GUM[3] = { -5650, -900, 1150 };            /* the middle of its foot */
+#define GUM_STAND 130                           /* half as wide */
+#define GUM_GLASS 180
+#define GUM_NECK (-1190)                        /* y: the glass from here */
+#define GUM_LID (-1555)
+#define GUM_TOP (-1665)
+static int gum_box = -1;                        /* the stand; the glass and the lid are the next */
+
+static bool of_gum(const fly_stroke &s)
+{
+    const auto at = [&](const int16_t *p) { return abs(p[0] - GUM[0]) <= 260 && abs(p[2] - GUM[2]) <= 260 && p[1] < GUM[1] - 40 && p[1] > GUM_TOP - 60; };
+    return s.kind == FLY_ROUND ? at(s.a) : at(s.a) && at(s.b);
+}
+
 static void rooms(void)
 {
     boxes.clear();
@@ -37,6 +53,14 @@ static void rooms(void)
             fly_box b = { { (int16_t)(h.zv.ZVX1 + at[0]), (int16_t)(h.zv.ZVY1 + at[1]), (int16_t)(h.zv.ZVZ1 + at[2]) }, { (int16_t)(h.zv.ZVX2 + at[0]), (int16_t)(h.zv.ZVY2 + at[1]), (int16_t)(h.zv.ZVZ2 + at[2]) }, (uint8_t)r, 0 };
             const int16_t *in = ROOMS[r];
 
+            if (r == 0 && b.a[0] <= GUM[0] && b.b[0] >= GUM[0] && b.a[2] <= GUM[2] && b.b[2] >= GUM[2] && b.b[1] < GUM[1]) {
+                const auto part = [&](int half, int from, int to) { boxes.push_back({ { (int16_t)(GUM[0] - half), (int16_t)to, (int16_t)(GUM[2] - half) }, { (int16_t)(GUM[0] + half), (int16_t)from, (int16_t)(GUM[2] + half) }, 0, 0 }); };
+                gum_box = (int)boxes.size();
+                part(GUM_STAND, GUM[1], GUM_NECK);
+                part(GUM_GLASS, GUM_NECK, GUM_LID);
+                part(GUM_GLASS + 20, GUM_LID, GUM_TOP);
+                continue;
+            }
             if (h.type == 9 || (r != 1 && b.b[1] - b.a[1] > 9000)) continue;             /* a zone; a house beside */
             if (b.a[1] == -2800 && b.b[1] == -500 && (r == 1 || (i >= 8 && b.b[0] - b.a[0] == 100))) { panes.push_back(b); continue; }
             if (r == 1) b.away = b.b[0] <= -1300 ? 16 : 0;
@@ -266,6 +290,24 @@ static bool in_drawing(const fly_stroke &s, const std::vector<fly_stroke> &all, 
     return n >= 4;
 }
 
+/* The gum machine: the gum balls on the sides to be seen, and in front the coin's slot and the flap */
+static void gum(std::vector<fly_stroke> &o)
+{
+    static const int16_t BALLS[][2] = { { -115, 55 }, { -38, 60 }, { 40, 54 }, { 116, 62 }, { -75, 130 }, { 2, 136 }, { 78, 128 }, { -30, 205 } };
+    const float x = GUM[0], z = GUM[2], front = x + GUM_STAND + 5.0f;
+    const auto front_box = [&](float w, float y1, float y2) {
+        put(o, { front, y1, z - w }, { front, y1, z + w }, FLY_LINE, 0, FLY_BRIGHT); put(o, { front, y2, z - w }, { front, y2, z + w }, FLY_LINE, 0, FLY_BRIGHT);
+        put(o, { front, y1, z - w }, { front, y2, z - w }, FLY_LINE, 0, FLY_BRIGHT); put(o, { front, y1, z + w }, { front, y2, z + w }, FLY_LINE, 0, FLY_BRIGHT);
+    };
+
+    for (const auto &p : BALLS) for (int side = 0; side < 3; side++) {
+        const float y = (float)(GUM_NECK - p[1]), out = GUM_GLASS + 5.0f;
+        put(o, side == 0 ? vec{ x + out, y, z + p[0] } : vec{ x + p[0], y, side == 1 ? z + out : z - out }, { 33.0f, 33.0f, 0.0f }, FLY_ROUND, 0, side == 0 ? 4 : 4 | 2 << 3);
+    }
+    front_box(55.0f, -960.0f, -1040.0f);
+    put(o, { front, -1090.0f, z - 30.0f }, { front, -1140.0f, z + 30.0f }, FLY_LINE, 0, FLY_BRIGHT);
+}
+
 /* A room as one, for a camera of our own: of what several of its drawings (the best first) have the best one's, a floor
    of its own */
 static void room(std::vector<uint16_t> &out, const std::vector<fly_stroke> &o, const fly_data &d, int number, std::initializer_list<int> drawings)
@@ -279,7 +321,7 @@ static void room(std::vector<uint16_t> &out, const std::vector<fly_stroke> &o, c
     for (const int c : drawings) {
         for (int i = d.from[c]; i < d.from[c + 1]; i++) {
             const fly_stroke s = o[(size_t)i];
-            if (!(s.too & have) && !floor(s) && inside(s) && (c != 7 || s.a[0] < -1650)) out.push_back((uint16_t)i);    /* (the window's lettering is for those outside) */
+            if (!(s.too & have) && !floor(s) && inside(s) && !(number == 0 && of_gum(s)) && (c != 7 || s.a[0] < -1650)) out.push_back((uint16_t)i);    /* (the window's lettering is for those outside) */
         }
         have |= 1 << c;
     }
@@ -288,8 +330,8 @@ static void room(std::vector<uint16_t> &out, const std::vector<fly_stroke> &o, c
         const fly_box &b = boxes[s.box];
         bool twice = false;
 
-        for (int k = 1; k <= 2; k++) { const int u = ((s.side >> 3) + k) % 3; twice |= b.b[u] - b.a[u] <= 100 && s.a[u] == b.b[u]; }   /* a thin board: one line for it */
-        if (!(s.too & have) && !twice && b.room == number && inside(s)) out.push_back((uint16_t)i);
+        for (int k = 1; k <= 2; k++) { const int u = ((s.side >> 3 & 3) + k) % 3; twice |= b.b[u] - b.a[u] <= 100 && s.a[u] == b.b[u]; }   /* a thin board: one line for it */
+        if ((!(s.too & have) || (s.box >= gum_box && s.box < gum_box + 3)) && !twice && b.room == number && inside(s)) out.push_back((uint16_t)i);
     }
     for (int i = d.from[FLY_CAMERAS + 1]; i < d.from[FLY_CAMERAS + 2]; i++) if (o[(size_t)i].a[0] == in[0]) out.push_back((uint16_t)i);
     fprintf(stderr, "jackfly: room %d: %zu strokes\n", number, out.size() - first);
@@ -326,8 +368,12 @@ const fly_data *jackfly_make(uint32_t *size)
     d.from[FLY_CAMERAS + 1] = (uint16_t)o.size();
     for (fly_stroke &s : o) for (int c = 0; c < FLY_CAMERAS; c++) if (in_drawing(s, o, d.from[c], d.from[c + 1])) s.too |= (uint8_t)(1 << c);
     for (const int r : { 0, 2 }) for (int z = ROOMS[r][2] + 650; z < ROOMS[r][3]; z += 1300) put(o, { (float)ROOMS[r][0], 0.0f, (float)z }, { (float)ROOMS[r][1], 0.0f, (float)z }, FLY_LINE);
+    const size_t machine = o.size();
+    for (fly_stroke &s : o) if (s.kind == FLY_EDGE && s.box >= gum_box && s.box < gum_box + 3) s.side |= FLY_BRIGHT;
+    gum(o);
     d.from[FLY_CAMERAS + 2] = (uint16_t)o.size();
     room(numbers, o, d, 0, { 0, 3, 5, 4, 7 });
+    for (size_t i = machine; i < o.size(); i++) numbers.push_back((uint16_t)i);
     d.whole[1] = (uint16_t)numbers.size();
     room(numbers, o, d, 2, { 2, 6 });
     d.whole[2] = (uint16_t)numbers.size();

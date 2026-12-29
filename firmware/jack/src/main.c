@@ -23,6 +23,7 @@
 
 #include "boot.h"
 
+#include "jackdemo.h"
 #include "lean_game.h"
 #include "picture.h"
 #include "doomlines.h"
@@ -135,6 +136,8 @@ static void stats(void)
     memset(&work, 0, sizeof work);
 }
 
+static uint8_t kept[SAVE_BYTES];                /* from one time to the next: the menu's choices */
+
 /* The pad: the cross walks and turns, A looks, takes, fights (the game's space bar), B runs and is no in the menus,
    START the inventory, MENU the game's menu, VOLUME the sound. Over USB the same: k and a letter, for a tenth of a second */
 static void keys(void)
@@ -157,6 +160,7 @@ static void keys(void)
             if (c == 's') stats();
             if (c == 'p') picture_print();
             if (c == 'c') lean_quit();
+            if (c == 'D') lean_demo();
         }
     }
     const bool b = p.buttons & PAD_B || usb == 'B', v = p.buttons & PAD_VOLUME;
@@ -167,8 +171,25 @@ static void keys(void)
     volume = v;
 }
 
+/* The demo starts as the game does, from nothing: a note over the restart. A button ends it, the same way */
+#define DEMO 0x4a444d4fu
+void lean_demo(void)
+{
+    for (int i = 0; i < 200 && !saves_done(); i++) saves_frame(kept);
+    watchdog_hw->scratch[0] = DEMO;
+    boot_into(BOOT_GAME);
+}
+static void demo_keys(void)
+{
+    const struct pad_state p = pad_get();
+    static bool rest;                           /* the one that chose DEMO is up again */
+    const bool any = p.up || p.down || p.left || p.right || p.buttons & (PAD_A | PAD_B | PAD_START | PAD_MENU);
+
+    if (!any) rest = true;
+    else if (rest) boot_into(BOOT_GAME);
+}
+
 #define TICKS_MOST 12           /* a frame that took longer: the game goes slower, nobody walks through a wall */
-static uint8_t kept[SAVE_BYTES];                /* from one time to the next: the menu's choices */
 unsigned lean_frame(void)
 {
     static uint64_t last_tick;
@@ -191,7 +212,8 @@ unsigned lean_frame(void)
         pad_poll();
         keys();
         usbview_idle(0);
-    } while ((now = time_us_64() * 60 / 1000000) == last_tick);
+        if (lean_demo_on()) demo_keys();
+    } while ((now = time_us_64() * 60 / 1000000) < last_tick + (lean_demo_on() && !lean_flight() ? JACKDEMO_TICKS : 1));
     const uint64_t ticks = now - last_tick;
     last_tick = now;
     last = time_us_32();
@@ -222,12 +244,14 @@ void lean_stop(const char *why)
 
 /* ------------------------------------------------------------------ start */
 
+static bool demo;
 static void play(void)
 {
     watchdog_enable(8000, true);
     sound_run();
     saves_load(kept);
     lean_options_load(kept);
+    if (demo) lean_demo_start();
     lean_run(jack_data);
     boot_into(BOOT_GAME);                       /* over: from the title */
 }
@@ -252,6 +276,7 @@ int main(void)
     static struct stream_cfg cfg;
 
     if (watchdog_hw->scratch[0] == FAULT) { fault[0] = watchdog_hw->scratch[1]; fault[1] = watchdog_hw->scratch[2]; }
+    demo = watchdog_hw->scratch[0] == DEMO;
     watchdog_hw->scratch[0] = 0;
     stdio_init_all();
     const bool stored = settings_load();        /* the clock's: only read */

@@ -22,7 +22,7 @@ Needs `make get` in [simulator/tools/jack](../../simulator/tools/jack/README.md)
 | B | held: run; in the inventory and the menu: back |
 | START | the inventory; yes |
 | VOLUME | the sound off and on |
-| MENU | the menu; QUIT there leads back to the clock. Left and right change MUSIC and SOUNDS (OFF, 1 to 10) and CAMERA: BEHIND the one played, in the shop and the store room, or FIXED, the game's own. Kept for the next time (`/state/jack`, [saves.h](../common/boot/saves.h)) |
+| MENU | the menu; QUIT there leads back to the clock. Left and right change MUSIC and SOUNDS (OFF, 1 to 10) and CAMERA: BEHIND the one played, in the shop and the store room, or FIXED, the game's own. DEMO: the whole game from the start, by itself, in about 6 minutes ([how](../../simulator/tools/jack/README.md#the-demo)); a button ends it, and the game starts from its title. Kept for the next time (`/state/jack`, [saves.h](../common/boot/saves.h)) |
 
 | File | What |
 | --- | --- |
@@ -32,7 +32,7 @@ Needs `make get` in [simulator/tools/jack](../../simulator/tools/jack/README.md)
 | [src/main.c](src/main.c), [src/picture.c](src/picture.c) | The firmware: sound, pad, console, the way back; the strokes into the clock's display list |
 | [test/](test) | The check on the Mac |
 
-The strokes themselves are the Mac tool's files: [jackseen.cpp](../../simulator/tools/jack/jackseen.cpp), [jacklines.cpp](../../simulator/tools/jack/jacklines.cpp), and [jackfly.cpp](../../simulator/tools/jack/jackfly.cpp) for the [flights between the cameras](../../simulator/tools/jack/README.md#how-it-is-drawn), whose data (46 KB) `pack.cpp` makes.
+The strokes themselves are the Mac tool's files: [jackseen.cpp](../../simulator/tools/jack/jackseen.cpp), [jacklines.cpp](../../simulator/tools/jack/jacklines.cpp), [jackdemo.cpp](../../simulator/tools/jack/jackdemo.cpp) for the demo, and [jackfly.cpp](../../simulator/tools/jack/jackfly.cpp) for the [flights between the cameras](../../simulator/tools/jack/README.md#how-it-is-drawn), whose data (46 KB) `pack.cpp` makes.
 
 ## How it fits
 
@@ -51,6 +51,7 @@ The strokes themselves are the Mac tool's files: [jackseen.cpp](../../simulator/
 | --- | --- |
 | Walk, 5194 frames, 1.6 million strokes | all the same as the original engine's with the same buffer |
 | Menus, 2923 frames | the same but for the 341 with windows |
+| Demo (2026-12-30), 6112 frames, 1.8 million strokes | the whole game to its last picture, the same but for 1285 with windows or the last pictures, which are traced otherwise |
 | Keys at random, 12 times, 157,000 frames | no fault found by the address and undefined behaviour sanitizers |
 | Fullest frame | 953 faces and lines, 2851 points, 13 bodies; room for 1400, 4200, 60 |
 | Stack | 7.6 of 16 KB (32 bit build) |
@@ -61,7 +62,8 @@ The strokes themselves are the Mac tool's files: [jackseen.cpp](../../simulator/
 | | |
 | --- | --- |
 | A frame | 37.9 ms on average over the first 3666, at most 66; in the first room 58 ms, 39 of them the strokes |
-| With the camera behind | 40 ms towards the shop's door, 68 to 80 ms across the whole shop. The game's figures are drawn for that camera only, those out of its sight not at all, and what takes longest (`JACK_HOT`) runs in RAM; before that 73 and 93 to 102 ms. A walk through the shop: median 70, at most 90 ms, 651 orbits. The store room is not measured on the clock yet; on the Mac a walk through both rooms has at most 764 orbits |
+| With the camera behind | 40 ms towards the shop's door, 68 to 80 ms across the whole shop. The game's figures are drawn for that camera only, those out of its sight not at all, and what takes longest (`JACK_HOT`) runs in RAM; before that 73 and 93 to 102 ms. A walk through the shop: median 70, at most 90 ms, 651 orbits. The store room, in the demo: median 42, at most 87 ms, 647 orbits |
+| The demo | to THE END as on the Mac (which has at most 764 orbits), by its log every 3 s; the shop median 40, at most 84 ms, 754 orbits. A frame has 67 ms: the few longer ones make it some seconds longer |
 | A frame of a flight | 68 ms, at most 92: about ten for a flight. Walls 8 ms, figures 14, what hides what 14, outlines 11, the room's strokes 17 |
 | Beam | never late; at most 600 orbits on that way, none made darker |
 | Heap, stack | 19 KB; 4.2 of 16 KB |
@@ -69,6 +71,6 @@ The strokes themselves are the Mac tool's files: [jackseen.cpp](../../simulator/
 
 ## Over USB
 
-`s` numbers (where one is, time of a frame and of its strokes, orbits, heap, stack), `p` the list on the screen as text, `c` back to the clock, `R`, `W` the picture for the round tube or a scope until the next start, `F`, `f` the camera behind or the game's own; `k` and a letter presses a key: `U` `D` `L` `R` the D-pad, `A`, `B`, `N` START, `E` MENU.
+`s` numbers (where one is, time of a frame and of its strokes, orbits, heap, stack), `p` the list on the screen as text, `c` back to the clock, `R`, `W` the picture for the round tube or a scope until the next start, `F`, `f` the camera behind or the game's own, `D` the demo; `k` and a letter presses a key: `U` `D` `L` `R` the D-pad, `A`, `B`, `N` START, `E` MENU.
 
 GPL-2.0-or-later, as [FITD](https://github.com/yaz0r/FITD), whose engine it is.

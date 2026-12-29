@@ -1,0 +1,25 @@
+# The demo's way through the game, for make demo: the steps of JACK_WAY (jack_host.cpp), in the game's units; frames
+# are 1/15 s. The first line are KEYS, the others go together.
+
+# Into the shop: knock (the first line: KEYS)
+.75,S1,.50,S1,.310
+
+# The chest: a drum
+-3800,-2300;-4150,-1700;>-5000,-1500,12;+32,6;*;!.20
+# The dime by the stove, the oil lamp behind the counter
+-4300,-2700;-5900,-2700;>-7033,-2707,28;!.8;-7250,-2300;-7250,-100;>-6916,529,26;!.8
+# The dime into the gum machine: sweets, and the soldier at the back wakes up
+-7250,-2200;-5900,-2700;-4400,-2500;-4300,-500;-4900,1150;>-5650,1150,12;+25,0;*;!.20
+# Oil before the soldier's feet
+-4300,1500;@-4000,4500,70;+26,4;!.8;*;!.60
+# The toys come: the drum behind the chest, until all three have danced into it
+-4400,-200;>-5000,-700,10;@-6000,-3000,70;+24,0;!.570
+# The store room: vanity case and mirror
+-4300,-800;-4300,-2500;-6500,-4000;-7700,-4300;-9100,-4300;>-9015,-4982,40;!.10
+# The case before the two dolls; it lies at one's feet, so it is left once more. The candy stick
+-9700,-3400;-9700,-2300;@-9700,-1300,20;+12,10;*;!.45;~;-10300,-2400;=;-10280,-1650;>-10260,-1255,40;!.15
+# Back to Jack: candy, then the mirror
+-10250,-2500;-10200,-3300;-9200,-4300;-7700,-4300;-6500,-4000;-4300,-2500;-4300,0
+-4900,2421;>-5736,2421,25;+14,3;!.60;+17,0
+# He is gone, the rest goes by itself
+!.2500

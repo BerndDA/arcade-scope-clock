@@ -9,6 +9,8 @@ extern "C" {
 #endif
 
 void lean_run(const void *data);                /* the game, until it is over */
+void lean_demo_start(void);                     /* before lean_run(): the demo */
+bool lean_demo_on(void);
 bool lean_flight(void);                         /* the frame is one of a flight between two cameras */
 void lean_follow(bool on);                      /* the camera behind the one played, or the game's own */
 /* The menu's choices, from and to what is kept from one time to the next (its first 64 bytes) */
@@ -31,6 +33,7 @@ bool lean_sound(uint8_t *out, int n);
 /* From the program: */
 unsigned lean_frame(void);                      /* a frame is there; returns the ticks since the last, 60 a second, at least 1 */
 void lean_quit(void);                           /* QUIT in the game's menu */
+void lean_demo(void);                           /* DEMO there: the game from its start, by itself (jackdemo.h) */
 void lean_stop(const char *why);
 
 #ifdef __cplusplus

@@ -310,9 +310,18 @@ static std::string plain(const std::string &s)
 
 #ifdef JACK_LEAN
 void jacklines_option(int x, int y, const char *s, bool chosen) { note(x - ExtGetSizeFont((u8 *)s) / 2, y, (const u8 *)s, chosen); }
+#endif
 void jacklines_wipe(int x1, int y1, int x2, int y2)
 {
     texts.erase(std::remove_if(texts.begin(), texts.end(), [=](const text_t &t) { return t.x >= x1 - 2 && t.x + t.w <= x2 + 4 && t.y >= y1 - 2 && t.y + 12 <= y2 + 4; }), texts.end());
+}
+#ifndef JACK_LEAN
+/* A window drawn anew: what stood in it is gone, also where the new texts lie over it */
+void engine_AffBigCadre(int x, int y, int width, int height);
+void AffBigCadre(int x, int y, int width, int height)
+{
+    jacklines_wipe(x - width / 2, y - height / 2, x + width / 2, y + height / 2);
+    engine_AffBigCadre(x, y, width, height);
 }
 #endif
 

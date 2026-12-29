@@ -12,6 +12,7 @@ make rooms    # every camera's picture, its lines beside it: build/jack/still/ro
 make stills   # the game at some moments, its lines beside it (FRAMES=100,300 KEYS=U60,L20)
 make stats    # the orbits over a stretch of the game
 make film     # a film, the game beside the strokes, with its sounds: build/jack/film.mp4 (KEYS=, TO=3000)
+make demo     # the demo's keys anew, from its way (demo.way); after that make check in firmware/jack
 make play     # the game in a window, its view on the clock (CLOCK=<its address> if it isn't found)
 ```
 
@@ -27,9 +28,10 @@ make play     # the game in a window, its view on the clock (CLOCK=<its address>
 | [jackart.h](jackart.h), [jackart.cpp](jackart.cpp) | The eight rooms drawn by hand |
 | [jackfly.h](jackfly.h), [jackfly.cpp](jackfly.cpp) | The flight from one camera to the next, also the Pico's |
 | [jackfly_make.cpp](jackfly_make.cpp) | What it needs, made from the game's files: the drawings in space, the boxes that hide them |
+| [jackdemo.h](jackdemo.h), [jackdemo.cpp](jackdemo.cpp), [demo.way](demo.way) | The demo, also the Pico's: the whole game played by itself ([below](#the-demo)) |
 | [jack_play.cpp](jack_play.cpp) | The game in its window, with Doom's sender ([clock.c](../doom/clock.c)) |
-| [jack_host.cpp](jack_host.cpp), [still.js](still.js) | Without a window: stills, statistics; `JACK_WHERE=1` prints where the one played is, to find a way for `KEYS`. `JACK_WAY="x,z;x,z"` steers them along these points once the keys are used up (all rooms in one space, as in [jackfly.h](jackfly.h)); `x,z,N` stands there N frames, `@x,z,N` turns to look at a point first. A point not reached is given up after `JACK_PATIENCE` frames (1500). A walk without bumping into anything: `-3500,-2300;-3800,-600;-3800,2000;-3400,3400;@-2080,4150,300;-4100,2500;@-5740,2420,150;-3900,0;-3900,-2700;-6000,-4600;-7700,-5000;-9600,-2600;-9700,-2300;@-10000,-850,200;@-10800,-4000,150` after the `IN` of [firmware/jack/Makefile](../../../firmware/jack/Makefile); between the toys at the store room's door only a slanting way fits |
-| [film.js](film.js) | The film: its parts are made side by side, the game runs the same with the same keys. The game has no demo of its own: `JACK_FOLLOW=1 JACK_WAY=...` makes one, on the left the game's own cameras, on the right the camera behind |
+| [jack_host.cpp](jack_host.cpp), [still.js](still.js) | Without a window: stills, statistics; `JACK_WHERE=1` prints where the one played is, to find a way for `KEYS`. `JACK_WAY="x,z;x,z"` steers them along these points once the keys are used up (all rooms in one space, as in [jackfly.h](jackfly.h)); `x,z,N` stands there N frames, `@x,z,N` turns to look at a point first; the other steps (keys, things from the inventory) are in its head. `JACK_TRACE=1` prints what changes in the game. A point not reached is given up after `JACK_PATIENCE` frames (1500). A walk without bumping into anything: `-3500,-2300;-3800,-600;-3800,2000;-3400,3400;@-2080,4150,300;-4100,2500;@-5740,2420,150;-3900,0;-3900,-2700;-6000,-4600;-7700,-5000;-9600,-2600;-9700,-2300;@-10000,-850,200;@-10800,-4000,150` after the `IN` of [firmware/jack/Makefile](../../../firmware/jack/Makefile); between the toys at the store room's door only a slanting way fits |
+| [film.js](film.js) | The film: its parts are made side by side, the game runs the same with the same keys. `JACK_FOLLOW=1 JACK_WAY=...`: on the left the game's own cameras, on the right the camera behind. The demo: `JACK_TICKS=4 JACK_DEMO=1 JACK_FOLLOW=1 node film.js --to=5241` |
 | [build.js](build.js), [stub/](stub) | Build: the engine without its files for SDL, bgfx and ImGui; the headers it still names are empty ones |
 
 ## How it is drawn
@@ -42,12 +44,20 @@ make play     # the game in a window, its view on the clock (CLOCK=<its address>
   - The engine knows each room as boxes against which its figures bump, and where each camera stands. A ray through each stroke of a drawing finds the box behind it, so the stroke gets a place in space; what is a toy on a shelf lies flat on the shelf's front.
   - The first camera's strokes are drawn up to 0.8 of the way, the second's from 0.3 on, only once where both have a line, and between them the boxes' own edges. The boxes hide what is behind them, by a buffer of 160 x 100. Figures are drawn by the engine through the moving camera.
   - To the street and the store room it flies through the door. Between the two cameras in the store room, and within a second after a flight, it stays a cut. `JACK_FLY=0`: cuts everywhere.
-- **The camera behind** the one played, in the shop and the store room (`JACK_FOLLOW=1`; on the clock in the menu, CAMERA): the game goes on switching its own cameras unseen. The street is only the intro and keeps the game's camera; from there the view glides through the door. Near the door between the two rooms both are drawn.
+- **The camera behind** the one played, in the shop and the store room (`JACK_FOLLOW=1`; on the clock in the menu, CAMERA): the game goes on switching its own cameras unseen. The street is only the intro and keeps the game's camera; from there the view glides through the door. Near the door between the two rooms both are drawn. The gum machine on the counter, where the dime goes, has a shape of its own (`gum()` in [jackfly_make.cpp](jackfly_make.cpp)), a little brighter than the room: put together from the cameras' drawings it could not be made out.
   - The shop's five drawings become one: of an edge that several have only the best one's line, a thin board as one line, and a floor of its own instead of theirs, whose boards crossed. 982 strokes.
   - The camera follows with a delay, inside the walls and closer where something is behind it. It shows all figures of the room, not only those the game's camera would.
   - The toy train in the shop window is made for the camera outside only: its loop is larger and lies below the sill. It is moved along that camera's lines of sight until it stands on the rails, so from outside nothing changes.
 - **Texts** in the clock's font, as wide as the game's, without accents, a page to read without its paper; the chosen line of a menu is brighter and underlined.
 - **The picture** is 4:3 and as wide as the round screen, which cuts off its corners; on a scope (10 x 8 cm, `--wide`) it goes from edge to edge.
+
+## The demo
+
+The game has none, so here is one: the whole game in 5:49 minutes, from the knock at the door to its last pictures. [demo.way](demo.way) says where to go and what to use, at a pace one can follow: in the inventory a rest at each row, a look at what is chosen, two seconds for what is found. `make demo` plays it once and keeps only the keys held at each frame ([jackdemo_keys.inc](jackdemo_keys.inc), 1.2 KB of text, nothing of the game).
+
+Played back, each of the engine's frames gets its keys and always 4 of the game's 60 ticks a second, and the engine's `rand()` is ours: so it goes the same way on the Mac and on the clock, with each camera setting. If the way changes: nine variants of its waits in the shop all came to the end, it doesn't hang on a frame.
+
+**The end** was never to be seen before: the engine reads three numbers after a command that has one in this game, and stumbled right after THE END. Ours steps back (`playSequence()`), and seven pictures of Alone in the Dark 2 follow, as in the original. They are traced, and hard to make out.
 
 **Not there yet:** pictures of a book, music (the clock's firmware [has it](../../../firmware/jack/README.md#how-it-fits)).
 

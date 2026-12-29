@@ -10,7 +10,7 @@
 
 #define OPTIONS_MAGIC 0x314f434a                /* "JCO1" */
 #define LOUDEST 10
-enum { CONTINUE, MUSIC = 2, SOUNDS, CAMERA, QUIT = 6 };         /* the menu's rows */
+enum { CONTINUE, MUSIC = 2, SOUNDS, CAMERA, DEMO, QUIT };         /* the menu's rows */
 
 static struct { uint32_t magic; uint8_t music, sounds, follow, none; } now = { OPTIONS_MAGIC, LOUDEST, LOUDEST, 1, 0 };
 static float music_gain = 1.0f, sound_gain = 1.0f;
@@ -40,7 +40,7 @@ void lean_follow(bool on) { now.follow = on; use(); }
 
 int lean_next(int row, int by)
 {
-    static const int8_t rows[] = { CONTINUE, MUSIC, SOUNDS, CAMERA, QUIT };
+    static const int8_t rows[] = { CONTINUE, MUSIC, SOUNDS, CAMERA, DEMO, QUIT };
     const int n = (int)sizeof rows;
 
     for (int i = 0; i < n; i++) if (rows[i] == row) return rows[(i + by + n) % n];
@@ -52,6 +52,7 @@ void lean_option(int row, int y, int chosen)
     char s[32];
 
     if (row == CAMERA) snprintf(s, sizeof s, "CAMERA %s", now.follow ? "BEHIND" : "FIXED");
+    else if (row == DEMO) snprintf(s, sizeof s, "DEMO");
     else {
         const int n = row == MUSIC ? now.music : now.sounds;
         if (n) snprintf(s, sizeof s, "%s %d", row == MUSIC ? "MUSIC" : "SOUNDS", n); else snprintf(s, sizeof s, "%s OFF", row == MUSIC ? "MUSIC" : "SOUNDS");

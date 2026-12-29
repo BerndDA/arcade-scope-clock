@@ -8,6 +8,7 @@
 #include <map>
 
 #include "jackart.h"
+#include "jackdemo.h"
 #include "jackfly.h"
 #include "jackroom.h"
 #include "jacksys.h"
@@ -39,6 +40,7 @@ bool fileExists(const char *name)
 
 /* The engine is single-threaded here: its frame ends, the program around it looks at it, a new one starts */
 static unsigned ticks = 1;
+void (*jack_record)(void);                      /* the keys of the engine's next frame are there */
 static std::vector<uint8_t> own;                /* in the trial: the game's picture by its own camera */
 static bool have_own;
 u32 osystem_startOfFrame(void) { jack_new(); return ticks ? ticks : 1; }
@@ -48,7 +50,8 @@ void osystem_endOfFrame(void) {
     jackfly_follow = wanted;
     if (wanted) { own.resize(JACK_W * JACK_H * 4); have_own = false; jack_picture(own.data()); have_own = true; }
     const unsigned t = jackfly(jack_frame, ticks);
-    ticks = t ? t : jack_frame();
+    ticks = jackdemo_frame(t ? t : jack_frame());
+    if (jack_record) { jack_record(); ticks = JACKDEMO_TICKS; }
 }
 
 /* The flights between the cameras (jackfly.cpp); JACK_FLY=0: cuts, as the game has them */
@@ -191,6 +194,10 @@ int jackroom(const jack_mark **m) { return jackroom_marks(physicalScreen, curren
 void osystem_playSample(char *p, int size) { jack_sound((const unsigned char *)p, size); }
 int osystem_playTrack(int) { return 0; }
 void osystem_playAdlib(void) {}
+
+/* The game's last command but one has one number, the engine reads three, as in the later games: back, and its last
+   pictures come */
+void playSequence(int, int, int) { currentLifePtr -= 4; }
 
 void jack_run(void)
 {

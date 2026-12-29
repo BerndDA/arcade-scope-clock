@@ -199,7 +199,9 @@ void StockInterAnim(sFrame &to, sBody *b)
 
 int makeSave(int) { return 0; }
 int restoreSave(int, int) { return 0; }
-void playSequence(int, int, int) {}
+/* The game's last command but one has one number, the engine reads three, as in the later games: back, and its last
+   pictures come */
+void playSequence(int, int, int) { currentLifePtr -= 4; }
 extern "C" { char homePath[512]; }
 int initBgfxGlue(int, char **) { return 1; }
 

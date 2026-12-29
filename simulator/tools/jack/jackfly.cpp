@@ -135,7 +135,7 @@ static void JACK_HOT line(const fly_stroke &s)
     const auto end = [&]() {
         if (from >= 0 && (last - from >= 1 || n <= 1)) {
             const float c = t0 + (t1 - t0) * (float)from / (float)n, e = t0 + (t1 - t0) * (float)last / (float)n;
-            doomlines_put(DOOMLINES_LINE, 0xff, DOOMLINES_DIM, sx(p.x + dx * c), sy(p.y + dy * c), sx(p.x + dx * e), sy(p.y + dy * e));
+            doomlines_put(DOOMLINES_LINE, 0xff, s.side & FLY_BRIGHT ? DOOMLINES_WALLS : DOOMLINES_DIM, sx(p.x + dx * c), sy(p.y + dy * c), sx(p.x + dx * e), sy(p.y + dy * e));
         }
         from = -1;
     };
@@ -157,7 +157,14 @@ static void ellipse(const fly_stroke &s)
 
     if (v.z < NEAR) return;
     const jack_point p = screen(v);
-    const float rx = (float)s.b[0] * eye.focal[1] / v.z, ry = (float)s.b[1] * eye.focal[2] / v.z;
+    float rx = (float)s.b[0] * eye.focal[1] / v.z;
+    const float ry = (float)s.b[1] * eye.focal[2] / v.z;
+    if (s.side) {                               /* on a side: the narrower, the more it is seen from beside */
+        const int axis = s.side >> 3 & 3;
+        const float t = fabsf(eye.at[axis] - (float)s.a[axis]) / v.z;
+        if (t < 0.35f) return;
+        rx *= std::min(t, 1.0f);
+    }
     if (behind.on && rx < 1.5f) return;
     if (rx < 100.0f && ry < 100.0f && jack_open(p.x, p.y, 1.0f / v.z)) doomlines_put(DOOMLINES_ELLIPSE, 0xff, DOOMLINES_DIM, sx(p.x), sy(p.y), sx(160.0f + rx), sy(100.0f - ry));
 }
@@ -165,7 +172,7 @@ static void ellipse(const fly_stroke &s)
 /* Of a box's edge a face that looks here */
 static bool faces(const fly_stroke &s)
 {
-    const int axis = s.side >> 3;
+    const int axis = s.side >> 3 & 3;
 
     if (!there[s.box]) return false;
     if (s.side & 4) return true;

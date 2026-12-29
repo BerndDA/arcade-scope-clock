@@ -72,6 +72,7 @@ unsigned lean_frame(void)
     lean_most();
     heap = std::max(heap, in_use());
     if (sound) { uint8_t b[LEAN_SOUND_HZ / 60]; if (!lean_sound(b, sizeof b)) memset(b, 128, sizeof b); fwrite(b, 1, sizeof b, sound); }
+    if (lean_demo_on()) return 1;
     if (jackfly_on()) until++;                                  /* the game waits, and so do the keys */
     else if (frame >= until) {
         int joy = 0, key = 0;
@@ -96,6 +97,7 @@ unsigned lean_frame(void)
     return 1;
 }
 void lean_quit(void) { end("quit"); }
+void lean_demo(void) { end("the demo"); }
 void lean_stop(const char *why) { fprintf(stderr, "stopped: %s\n", why); _Exit(1); }
 
 int main(int argc, char **argv)
@@ -108,6 +110,7 @@ int main(int argc, char **argv)
     if (!(file = fopen(argv[2], "wb"))) { perror(argv[2]); return 1; }
     if (getenv("SOUND")) sound = fopen(getenv("SOUND"), "wb");
     keys = argv[3];
+    if (!strcmp(keys, "demo")) lean_demo_start();
     heap_before = in_use();
     lean_run(mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, d, 0));
     end("over");

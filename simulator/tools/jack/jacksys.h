@@ -21,6 +21,7 @@ void jack_picture(uint8_t *out);
 /* For the program around it: a frame is there (keys go into JoyD, Click, key now); returns the ticks that passed, 1 or
    more (60 a second) */
 unsigned jack_frame(void);
+extern void (*jack_record)(void);               /* after each: the keys for the next of the engine's frames are there */
 /* A sound of the game: a VOC file's data */
 void jack_sound(const unsigned char *voc, int size);
 /* Runs the game, from the folder with its files */

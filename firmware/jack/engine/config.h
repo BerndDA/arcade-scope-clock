@@ -23,6 +23,9 @@ typedef int8_t s8;
 typedef int16_t s16;
 typedef int32_t s32;
 
+#define rand jack_rand                          /* jackdemo.h: the same on the Mac and here */
+extern "C" int jack_rand(void);
+
 #define ASSERT(e)
 #define ASSERT_PTR(e)
 
