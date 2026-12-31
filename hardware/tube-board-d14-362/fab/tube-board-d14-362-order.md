@@ -37,6 +37,7 @@ Written by `hardware/tools/order_list.py` from `tools/design.py`; don't edit, ch
 | 11 | JST VH crimp contact, and some spare | JST SVH-21T-P1.1 ([LCSC C160349](https://www.lcsc.com/product-detail/C160349.html)) | Socket wires to J3, J4, J6: AWG 22-18, 1.7-3.0 mm over the insulation |
 | 11 x ~25 cm | HV wire, silicone, AWG 22 (0.35 mm2), rated >= 3 kV DC, 1.7-3.0 mm outside, several colours | e.g. Letronic UL 3239, 10 kV, 2.79 mm, 778310 + colour | Socket to J3, J4 and J6: up to 1.75 kV between the wires |
 | 1 | Insulated (ceramic or plastic) trimming tool |  | RV1 and RV2 sit at up to -1.4 kV |
+| 1 | HV probe for a multimeter with a 10 MOhm input, 1000:1, at least 2 kV DC | e.g. Fluke 80K-6 (6 kV) | First tests and the tube's cut-off (README, Measuring points); a way to fix its tip to a wire end, too |
 | 1 | 2.54 mm Dupont housing, 2-pin, with contacts |  | The rotation coil's wires to J8; turned round, the trace turns the other way |
 | 1 | USB-C cable |  | 15 V in, from the charger's second port |
 | 1 | Dupont cable, 4 wires, female-female, ~30 cm |  | I2C: controller J3 to J7 (brightness) |

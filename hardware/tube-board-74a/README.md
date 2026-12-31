@@ -56,7 +56,7 @@ JLCPCB: 22 extended parts, as before.
 
 Assumed, not measured: how L1 saturates, the diodes' recovery (from the data sheets' maximum), and no layout inductance. L1's current in the first 0.3 ms, as HT charges to 15 V through D3, isn't covered by any limit, as in every boost.
 
-**Checklists to print,** with the measuring points on the board's picture (written by [tools/bringup.py](tools/bringup.py)): [1, as delivered](tube-board-74a-bringup-1.pdf), without L1 and so without high voltage; [2, all parts but no tube](tube-board-74a-bringup-2.pdf), low voltage first, then L1.
+**Checklists to print,** with the measuring points on the board's picture (written by [tools/bringup.py](tools/bringup.py)): [1, as delivered](tube-board-74a-bringup-1.pdf), without L1 and so without high voltage; [2, all parts but no tube](tube-board-74a-bringup-2.pdf), low voltage first, then L1. The second needs a meter for 1000 V DC; one that ends at 250 V (VC130-1) must not be used there.
 
 **To measure at the first power-on,** before the tube is connected: HT steady at ~252 V with the deflection running; the voltage across R6–R8 (÷ 0.73 Ω is L1's current) a straight ramp, its spike at turn-on gone at U3 pin 3; N3 about −750 V and H750 about +750 V, also with the deflection's load off; Q2 and L1 only warm.
 

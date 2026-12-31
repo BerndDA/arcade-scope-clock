@@ -84,13 +84,15 @@ Named on the board. The ones at high voltage are holes: with the power off and e
 
 | Point | Net | For |
 | --- | --- | --- |
-| TP5 GND | ground | the meter's black lead, a scope's ground clip |
+| TP5 GND | ground | the meter's black lead, the ground clip of the HV probe and of the scope |
 | TP2 HT, TP6 ACC, TP8 G5 | +252 V, about +126 V each | the supplies; ACC and G5 with the tube connected, too |
 | TP3 K, TP7 G1 | about −1375 V, down to −1500 V | the cathode, and the grid against it: the tube's cut-off ([below](#brightness-r79-sets-the-ceiling)) |
 | TP4 G_NEG | about −1500 V | the grid rail |
 | TP1 SYNC, TP9 DEFL_OK, TP10 ISO_IN | 0–5 V | the scope's trigger; the monitor and what it does to the blanking (ISO_IN low: beam on) |
 
 Everything else is reached on J3, J4 and J6 while their plugs are off, and on the parts' own pads.
+
+**Checklists to print,** with these and the other points on the board's picture (written by [tools/bringup.py](tools/bringup.py); their expected values are calculated, nothing is measured yet): [1, as delivered](tube-board-d14-362-bringup-1.pdf), without L1 and so without high voltage; [2, all parts but no tube](tube-board-d14-362-bringup-2.pdf), low voltage first, then L1. The second needs an HV probe, 1000:1 for a meter with a 10 MΩ input, for at least 2 kV DC: every high voltage is measured through it and to ground, 1 mV on the meter being 1 V. So a small meter will do (the VC130-1 ends at 250 V and must not touch even HT without the probe), and it never floats at the cathode's voltage.
 
 ### Picture size
 
@@ -118,11 +120,11 @@ The sheet allows the grid 20 V above the cut-off, averaged over 1 ms, and never 
 
 **100k is only for measuring the tube.** It keeps the 20 V only if the cut-off follows the voltage: the sheet gives −22 to −65 V at 2000 V, which times 0.75 is −49 V, −51.5 V at the highest 1585 V, with just 0.5 V to spare. That scaling is an assumption; the sheet says nothing about 1500 V. And the tubes spread so widely that one in the middle of the range (−33 V) stays dark with 100k. So measure the cut-off in volts, then choose:
 
-1. With the power off and everything discharged, connect a battery-powered meter between G1 and K (TP7 and TP3, beside J3, whose pins are under the plug). **Both, and with them the whole meter, are at −1375 V when the power is on**: leads and clips for at least 2 kV, the meter on an insulating plate away from everything, not touched until the power is off and the capacitors are discharged.
-2. Draw a slow circle with the beam never blanked, start at the dimmest setting (DAC at its highest, about −61 V) and turn the brightness up only until the circle just appears. The meter shows the cut-off. Measure ACC to ground and the cathode's voltage too: the cut-off belongs to them.
+1. G1 and K (TP7 and TP3, beside J3, whose pins are under the plug) are measured one after the other, each to ground, through the HV probe: its ground clip on TP5, never on K, the meter on its 2 V range for both. G1 minus K is the grid's voltage, 1 mV for 1 V. Move the probe only with the power off and everything discharged. The meter's and the probe's errors mostly cancel; about 3 V remain.
+2. Draw a slow circle with the beam never blanked, start at the dimmest setting (DAC at its highest, about −61 V) and turn the brightness up only until the circle just appears. Leave it there and read G1, then K: the difference is the cut-off. Measure ACC too: the cut-off belongs to these voltages.
 3. Nothing visible up to DAC 0 V: fit 62k and start again at 2, then 47k. Each step adds at most 15 V, so a tube that was still dark stays within the 20 V, whatever its cut-off.
 4. Fit the R79 whose line in the table is nearest to the measured cut-off, on the deeper side. That puts the ceiling 15 V above it. The other 5 V are for the eye (a circle appears a little above the cut-off), the meter and drift.
-5. Measure once more: at DAC 0 V and RV1 at 0 the grid may be at most 15 V above the measured cut-off. Go there from the dimmest setting and stop if the meter gets there first; then R79 has to be larger. This also takes out the board's own tolerances, about ±6 V.
+5. Measure once more: at DAC 0 V and RV1 at 0 the grid may be at most 15 V above the measured cut-off. Go there from the dimmest setting in small steps and read G1 and K at each: the beam's current moves K by some volts, so an older reading of K won't do. Stop if the difference gets there first; then R79 has to be larger. This also takes out the board's own tolerances, about ±6 V.
 
 No picture at all can also mean a fault: check focus, heater and the voltages before changing R79. R79 is at the cathode's −1375 V: change it only with the power off and the capacitors discharged.
 

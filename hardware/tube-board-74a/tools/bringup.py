@@ -276,6 +276,8 @@ The tube, its cables and the a2 wire stay off for this whole sheet.</div>
 round K carry high voltage once L1 is in. Green: J5's jumper. Purple: X and Y to ground, two jumpers on J2 (pins 1–2 and 3–4).</p>
 <p><b>You need:</b> a battery multimeter and leads for 1000 V DC, insulated clips, a 22 Ω 5 W resistor, a 4.5 V battery pack (3 × AA), one AA cell,
 plastic standoffs. For E and H: a scope with 10:1 probes for at least 300 V.</p>
+<div class=warn><b>Not with a meter that ends at 250 V, such as the VC130-1:</b> from test D on there are up to 264 V at HT, −520 V at K and 650 V at a2.
+Use a meter for 1000 V DC.</div>
 <section><h2>A. Fit the parts, all but L1</h2>{ul(
     "The test wires in J2 and J5 are out",
     "C10: plus in the square pad, at the + mark. The wrong way round it bursts",
