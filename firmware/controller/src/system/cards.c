@@ -12,6 +12,7 @@
 #include "pad.h"
 #include "roms.h"
 #include "settings.h"
+#include "sidkick_card.h"
 #include "timesync.h"
 
 /* What a C64 game is about, or why there is none. NULL: none of the cartridges */
@@ -232,6 +233,27 @@ void card_tilted(void)
 	pad_card_line('T', "Tilted ellipses");
 	pad_card_line('X', "Each orbit on its own phase of the cosine square wave. Right: WAIT on, the filter gets time to follow "
 	                   "(dark orbits). Left: WAIT off, the orbits start skewed. Up/down: turning or standing. START leaves.");
+	pad_card_send();
+}
+
+/* @sidkick: at each new phase */
+void card_sidkick(void)
+{
+	const struct sidkick_view *const v = sidkick_look();
+	char s[32];
+
+	pad_picture_later(0);
+	pad_card_begin();
+	pad_card_line('K', "SIDKICK");
+	pad_card_line('T', "%s", v->phase == SIDKICK_DONE ? "Done" : v->phase == SIDKICK_FAILED ? "It didn't work" : "New firmware");
+	if (v->phase == SIDKICK_WRITES) pad_card_line('X', "%s goes into the SIDKick over the SID's bus. Don't switch anything off.", v->text);
+	else if (v->phase == SIDKICK_FAILED) {
+		sidkick_line(s, sizeof s, v);
+		pad_card_line('S', "%s", s);
+		pad_card_line('X', "%s", v->whole & 1 ? "Just once more: make update in firmware/sidkick on the Mac." :
+		              "Once more: make update in firmware/sidkick on the Mac. If it isn't heard any more: make flash there, over its USB.");
+	} else if (v->phase == SIDKICK_DONE) pad_card_line('X', "The SIDKick starts anew.");
+	else pad_card_line('X', "It comes from the Mac over USB: make update in firmware/sidkick.");
 	pad_card_send();
 }
 

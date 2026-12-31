@@ -237,7 +237,7 @@ static volatile int model = -1;   /* the chip it was told to emulate; unknown: s
 #define SID_BUS_SNES false        /* true: the SNES' sound chip from the start (../../../kart) */
 #endif
 static volatile bool snes = SID_BUS_SNES, want_snes = SID_BUS_SNES;   /* what it was started as; what it shall be */
-static volatile enum { UP, RESTARTING, CHIP_SENT } kick;
+static volatile enum { UP, RESTARTING, CHIP_SENT, TAKEN } kick;    /* TAKEN: sid_bus_take */
 static volatile uint64_t kick_us; /* when the next step is due */
 static volatile bool in_dac;      /* it got $FC */
 static volatile bool image_dac;   /* the DAC mode is wanted again */
@@ -348,6 +348,7 @@ static void restart_same(const uint8_t *regs, bool dac, int chip)
 /* The alarm: the next step, if it is due. False: not up yet, the alarm is set */
 static bool __not_in_flash_func(kick_up)(void)
 {
+	if (kick == TAKEN) return false;       /* (an alarm that was pending) */
 	while (kick != UP) {
 		const uint64_t now = time_us_64();
 #ifdef SID_BUS_WIRE
@@ -623,6 +624,57 @@ bool sid_bus_back(struct sback *b)
 #endif
 }
 
+#ifdef SID_BUS_WIRE
+bool sid_bus_wired(void) { return true; }
+bool sid_bus_take(void)
+{
+	uint32_t irq = lock();
+	const bool ok = kick == UP && !snes && !want_snes && !in_dac;
+	if (ok) {
+		alarm_cancel();
+		armed = false;
+		q_head = q_tail;
+		held = false;
+		kick = TAKEN;
+#ifndef SID_BUS_PARALLEL
+		ctl &= (uint16_t)~CTL_AMP_EN;   /* goes out with the first write */
+#endif
+	}
+	unlock(irq);
+	return ok;
+}
+void sid_bus_raw(uint8_t reg, uint8_t val)
+{
+	uint32_t irq = lock();          /* no interrupt in a write: it has to last one cycle of PHI2 */
+	if (kick == TAKEN) bus_write(reg, val);
+	unlock(irq);
+}
+int sid_bus_heard(void)
+{
+	while (uart_is_readable(uart0)) {
+		const uint32_t c = uart_get_hw(uart0)->dr;
+		if (!(c & (UART_UARTDR_FE_BITS | UART_UARTDR_BE_BITS))) return (int)(c & 0xFF);
+	}
+	return -1;
+}
+void sid_bus_give(void)
+{
+	uint32_t irq = lock();
+	if (kick == TAKEN) {
+		const int chip = model;
+		restart();
+		model = chip;
+	}
+	unlock(irq);
+}
+#else
+bool sid_bus_wired(void) { return false; }
+bool sid_bus_take(void) { return false; }
+void sid_bus_raw(uint8_t reg, uint8_t val) { (void)reg; (void)val; }
+int sid_bus_heard(void) { return -1; }
+void sid_bus_give(void) {}
+#endif
+
 bool sid_bus_missed(void)
 {
 	static uint32_t up;
@@ -671,7 +723,9 @@ void sid_bus_model(bool is8580)
 	if (model == (int)is8580) return;
 	uint32_t irq = lock();   /* the four together, before any queued write */
 	model = is8580;
-	if (kick != UP) {
+	if (kick == TAKEN) {
+		/* sent after the restart that follows */
+	} else if (kick != UP) {
 		kick = RESTARTING;   /* sent when it is up, or once more if the other chip just was */
 	} else {
 		send_model();

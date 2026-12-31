@@ -61,7 +61,7 @@ enum sload_result {
 };
 enum { SLOAD_MOST = 4 + SLOAD_SECTOR, SLOAD_READ_MOST = 1024, SLOAD_SUMS_MOST = 256 };
 #define SLOAD_IDLE_US 10000000u
-#define SLOAD_WAIT_US 3000000u          /* a sector's erasing takes 0.4 s at worst, its writing less */
+#define SLOAD_WAIT_US 1000000u          /* a sector is erased in 0.4 s at worst, and written in less than 0.1 */
 #define SLOAD_VERSION 1
 
 struct sload_info {

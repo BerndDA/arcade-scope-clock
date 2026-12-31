@@ -12,6 +12,7 @@ SO, flash_bin, base_bin, others = sys.argv[1], sys.argv[2], sys.argv[3], sys.arg
 sys.argv = [sys.argv[0], flash_bin, base_bin]
 sys.path[:0] = [__file__.rsplit("/", 1)[0], __file__.rsplit("/", 1)[0] + "/../tools"]
 import loader                                                   # noqa: E402
+from bus import update                                          # noqa: E402  (the Mac's side as it is)
 from image import LOADER, FLASH, blocks, note, start_sector     # noqa: E402
 
 SECTOR, SNES, LOAD, NOTES, UPDATER = 4096, 0x100000, 0x1F0000, 0x1F1000, 0x1F3000
@@ -92,27 +93,6 @@ class Sidkick:
         if self.dead: raise EOFError
         assert r and r[0] == want, f"{command} {data[:8].hex()}: {r}, not {want}"
         return r[1]
-
-
-def sums(k, at, n):
-    r = b""
-    while n:
-        m = min(n, 256)
-        r += k.ask("S", struct.pack("<HH", at, m))
-        at, n = at + m, n - m
-    return struct.unpack(f"<{len(r) // 4}I", r)
-
-
-def update(k, part, want, start, keep=()):
-    """As the clock will do it: only what differs, the first sector last"""
-    at, end = (0, SNES) if part == 0 else (SNES, LOAD)
-    has = sums(k, at // SECTOR, (end - at) // SECTOR)
-    todo = [s for s in range(at, end, SECTOR) if s not in keep and has[(s - at) // SECTOR] != zlib.crc32(want[s:s + SECTOR])]
-    i = k.ask("I")
-    if not todo and i[1] >> part & 1 and struct.unpack_from("<I", i, 4 + 4 * part)[0] == start: return
-    k.ask("O", bytes([part]))
-    for s in todo[1:] + todo[:1]: k.ask("W", struct.pack("<I", s) + want[s:s + SECTOR])
-    k.ask("C", struct.pack("<BI", part, start))
 
 
 tried = {}

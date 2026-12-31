@@ -54,6 +54,7 @@
 #include "viewer.h"
 #include "digi_play.h"
 #include "sidtest.h"
+#include "sidkick_card.h"
 #include "radio.h"
 #include "roms.h"
 
@@ -70,9 +71,11 @@ static bool letters;   /* @letters: the letters' brightness test instead */
 static bool strokes;   /* @strokes: lines lit only where the beam runs fastest, instead */
 static bool tilted;    /* @tilt: tilted ellipses, the atom */
 static bool spirals;   /* @spiral: a spiral of quarter ellipses */
+static bool updates;   /* @sidkick: the SIDKick's updater */
 
 static enum scene scene = SCENE_DIGITAL;
 static enum scene before_video = SCENE_DIGITAL;   /* back there when the stream ends */
+static enum scene before_updates = SCENE_DIGITAL;
 static enum scene before_trailer = SCENE_DIGITAL; /* and there when the trailer is over */
 
 static uint32_t ms_now(void) { return to_ms_since_boot(get_absolute_time()); }
@@ -102,6 +105,14 @@ static void set_scene(enum scene s, bool attract)
 	if (vice_active() && needs_sid(s)) {
 		printf("%s: not while VICE has the SID\n", scene_names[s]);
 		return;
+	}
+	if (updates) {
+		if (sidkick_busy()) {
+			printf("%s: not while the SIDKick is written\n", scene_names[s]);
+			return;
+		}
+		sidkick_leave();
+		updates = false;
 	}
 	cal = false;
 	letters = false;
@@ -259,6 +270,7 @@ static const struct menu_app *own_menu(void)
 
 static void open_menu(void)
 {
+	if (updates && sidkick_busy()) return;
 	menu_open = menu_new = true;
 	brightness_look();
 	menu_reset(own_menu());   /* opens on the scene's own page, or else on the first */
@@ -519,6 +531,31 @@ static void key(int c)
 	}
 }
 
+/* ---- @sidkick: new firmware for the SIDKick (sidkick.c) */
+void app_sidkick(void)
+{
+	if (!sid_bus_wired()) { sidkick_enter(); return; }      /* (it says why) */
+	if (updates) {
+		if (!sidkick_busy()) sidkick_enter();           /* again */
+		return;
+	}
+	if (menu_open) close_menu();
+	before_updates = scene;
+	sidtest_stop();
+	digi_stop();
+	set_scene(SCENE_TEST, true);
+	updates = scene == SCENE_TEST && sidkick_enter();
+}
+static void updates_poll(void)
+{
+	static enum sidkick_phase was;
+
+	if (!updates) { was = SIDKICK_OFF; return; }
+	sidkick_poll();
+	if (sidkick_look()->phase != was) { was = sidkick_look()->phase; card_sidkick(); }
+	if (sidkick_over()) set_scene(before_updates, true);
+}
+
 /* A list to draw into: the drift, and the tube's edge and size */
 static int last_n, last_orbits;   /* for the statistics */
 static float last_ox, last_oy;
@@ -735,7 +772,7 @@ int main(void)
 	for (;;) {
 		int c;
 		while (!vice_active() && (c = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT)
-			if (!vice_byte(c)) key(c);
+			if (!sidkick_byte(c) && !vice_byte(c)) key(c);
 		vice_poll();
 		timesync_poll();
 		pad_poll();
@@ -815,10 +852,13 @@ int main(void)
 			printf("video: asked for by the Mac\n");
 			set_scene(SCENE_VIDEO, true);
 		}
-		if (!vice_active() && scene != SCENE_VIDEO) roms_poll();
-		if (!menu_open && !vice_active()) notes_poll();
-		if (!vice_active() && scene != SCENE_VIDEO) times_poll();
-		game_poll();
+		updates_poll();
+		if (!updates) {         /* (no long wait meanwhile) */
+			if (!vice_active() && scene != SCENE_VIDEO) roms_poll();
+			if (!menu_open && !vice_active()) notes_poll();
+			if (!vice_active() && scene != SCENE_VIDEO) times_poll();
+			game_poll();
+		}
 		radio_poll();
 		digi_update();
 		sidtest_update();
@@ -844,6 +884,7 @@ int main(void)
 				menu_draw(dl);
 				card_menu();
 			}
+			else if (updates) sidkick_draw(dl, sidkick_look(), (float)(now % 60000) / 1000.0f);
 			else if (scene == SCENE_TEST && cal) calib_draw(dl);
 			else if (scene == SCENE_TEST && letters) letters_draw(dl);
 			else if (scene == SCENE_TEST && strokes) strokes_draw(dl);

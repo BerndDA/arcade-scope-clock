@@ -10,5 +10,6 @@ void card_menu(void);      /* every frame while the menu is open: only a change 
 void card_cal(void);       /* the calibration picture */
 void card_letters(void);   /* @letters */
 void card_strokes(void);   /* @strokes */
-void card_tilted(void);    /* @tilt */
+void card_tilted(void);
+void card_sidkick(void);    /* @tilt */
 void card_spirals(void);   /* @spiral */

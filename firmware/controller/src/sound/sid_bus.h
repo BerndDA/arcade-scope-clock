@@ -46,6 +46,14 @@ void sid_bus_snes(bool on);
 bool sid_bus_up(void);
 /* As the SNES' sound chip, by the wire back: did it say something in the last 0.1 s, and what (or NULL)? */
 bool sid_bus_back(struct sback *b);
+/* The bus for who brings the SIDKick new firmware (sidkick.h). wired: this build has one, with a wire back. take: nothing
+ * else goes out any more, the speaker is off; false: it is still starting, or the SNES' sound chip: again later. Then raw:
+ * a write at once, 4 us, and heard: the next byte on the wire, -1: none. give: it is started anew, as the SID */
+bool sid_bus_wired(void);
+bool sid_bus_take(void);
+void sid_bus_raw(uint8_t reg, uint8_t val);
+int sid_bus_heard(void);
+void sid_bus_give(void);
 /* Once a frame: did it miss a write since the last call? The writer then repeats sooner (slink_again) */
 bool sid_bus_missed(void);
 /* Between tunes, without the click of a flush: drop what is queued, the

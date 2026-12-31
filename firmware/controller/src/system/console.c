@@ -86,6 +86,7 @@ void console_help(void)
 	       "     @radio  web radio on the SID: the stations and options; @radio N [options] plays one, @radio off\n"
 	       "     @sidtest  voices, data bits and volume in turn, to find a bad bus line (again: stop)\n"
 	       "     @sidline [BAUD]  what comes back from the SIDKick on GP1, for a second\n"
+	       "     @sidkick  new firmware for the SIDKick over the SID's bus: make update in firmware/sidkick says it\n"
 	       "     @cal  calibrate the circle generator: arrows up/down choose SIZE, Y/X, PHASE or SETTLE,\n"
 	       "           left/right change it (stored); @cal again: the test pattern; @cal reset\n"
 	       "     @letters  the letters' brightness: left/right THIN (short strokes on fewer passes), up/down the\n"
@@ -350,6 +351,7 @@ static void command(const char *s)
 	if (!strcmp(s, "games")) { games_command(); return; }
 	if (!strcmp(s, "wifi")) { ask(LINE_SSID, "Wi-Fi network (SSID; empty forgets it): "); return; }
 	if (!strncmp(s, "sidline", 7) && (!s[7] || s[7] == ' ')) { sidline_command(s[7] ? (unsigned)atoi(s + 8) : 0); return; }
+	if (!strcmp(s, "sidkick") || !strcmp(s, "sidkick update")) { app_sidkick(); return; }
 	if (!strcmp(s, "sidtest")) {
 		if (app_scene() == SCENE_TUNES || app_scene() == SCENE_RADIO || app_scene() == SCENE_TRAILER || mode_of(app_scene())) printf("sidtest: not in SID TUNES, WEB RADIO, TRAILER, COMICS, VIDEO or a game (they have the SID)\n");
 		else sidtest_command();

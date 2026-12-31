@@ -53,6 +53,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | `@radio`, `@radio N [options]`, `@radio http://...`, `@radio off` | web radio on the SID (below): the stations, play one, stop |
 | `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
 | `@sidline [BAUD]` | what comes over the SIDKick's wire back to GP1 ([../sidkick](../sidkick/README.md#the-way-back)), for a second: 1 Mbaud unless said otherwise. It counts the errors in the bytes that the tryout firmware sends (key `a`); the SNES firmware's packets, 800 bytes a second, are all "out of order" |
+| `@sidkick` | calls the SIDKick's updater and shows the update card ([below](#new-firmware-for-the-sidkick)); `make update` in [../sidkick](../sidkick/README.md#updates-over-the-bus) says it by itself |
 | `@cal`, `@cal reset` | calibrating the circle generator ([below](#calibrating-the-circle-generator)): arrows up/down choose SIZE, Y/X, PHASE or SETTLE, left/right change it; `@cal` again: the test pattern |
 | `@bright`, `@bright N`, `@bright code N` | the tube's brightness as BRIGHTNESS in the menu: show it, set and save 1 to 10, or the DAC's own value (0 the brightest, 4095), not saved, for measuring |
 | `@spot` | tests the circle generator's spot killer: SYNC off for 3 s while the picture is still drawn, so nothing can burn in. Dark, then the picture again: it works; the picture stays: it doesn't, or Z isn't connected. Unplugging the controller doesn't show this: BLANK's pull-down darkens the beam then |
@@ -107,6 +108,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | **[src/sound/](src/sound)** | **the SID board and what plays on it** |
 | [sound.c](src/sound/sound.c), [sound.h](src/sound/sound.h) | The clock's own sounds with the shared driver ([../common/sound](../common/sound/README.md)): effects, BEAM RUNNER's music (the level's), chimes |
 | [sid_bus.c](src/sound/sid_bus.c), [sid_bus.h](src/sound/sid_bus.h) | The SID board's bus (PHI2, the 595s on SPI1, CS#, OE#) and the timed queue of writes |
+| [sidkick.c](src/sound/sidkick.c), [sidkick.h](src/sound/sidkick.h), [sidkick_card.c](src/scenes/sidkick_card.c) | `@sidkick`: new firmware for the SIDKick from USB to the SID's bus, and the card that shows it |
 | [sidtest.c](src/sound/sidtest.c), [sidtest.h](src/sound/sidtest.h) | `@sidtest`: voices, data bits and volume in turn, to find a bad bus line |
 | [tunes.c](src/sound/tunes.c), [tunes.h](src/sound/tunes.h) | SID TUNES: the tunes from the server, the C64 emulator's play calls, the Sound scene's input |
 | [digi_play.c](src/sound/digi_play.c), [digi_play.h](src/sound/digi_play.h), [digi_clip.S](src/sound/digi_clip.S), [digi/clip.raw](digi/clip.raw) | Sampled sound on the SID, for the radio and `@digi`: the test clip, played from the flash (`CLIP=1`) |
@@ -536,6 +538,18 @@ The simulator plays the same pack: its Comics scene, `server/comics.bin` loaded 
 - **Its LED steadily white:** RES# has been low for 8 s or more with PHI2 running, so the board's 595s don't drive it: a loose wire of J1's pins 1 (+3V3), 9 (OE#), 11, 12 or 13. Unplug the SID board's 5 V before fixing it: when RES# goes high after that long, the SIDKick restores its factory settings.
 
 `@sidtest` sounds right on the hardware (2026-12-16), over eight single wires.
+
+### New firmware for the SIDKick
+
+![The update card](docs/sidkick.png)
+
+`make update` in [../sidkick](../sidkick/README.md#updates-over-the-bus), with the clock on USB; the SIDKick's own USB isn't needed. The card isn't in the menu: it comes with the update (or with `@sidkick`) and goes by itself, and the scene from before is back. While it writes, neither the pad nor the keys change the scene.
+
+- **The clock only passes on** ([sidkick.c](src/sound/sidkick.c)): the packets go from USB to the bus byte by byte, so it needs no memory for them, and the checksum is the Mac's all the way to the SIDKick. The answers come over the wire back and go to USB as lines. What is sent and whether it is right the Mac decides ([bus.py](../sidkick/tools/bus.py)).
+- **Meanwhile the bus is taken** (`sid_bus_take` in [sid_bus.c](src/sound/sid_bus.c)): no sound of the clock gets in between, and the speaker is off. Afterwards the SIDKick is started anew and is the SID.
+- **Only with** `SID=SIDKICK` and the wire back.
+- **Tested on the Mac** (`make check`, [test/sidkick_test.py](test/sidkick_test.py)): `bus.py`, the clock's end and the updater as they are, with simulated hardware: 32 KB in 1.3 s, with lost writes, cut off, and with the Mac gone in the middle of a packet. On the clock (2027-01-01): a sector there and back, 0.6 s each with the comparing.
+- `make sidkick-stills`: the picture above.
 
 ## VICE's sound on the SID board
 

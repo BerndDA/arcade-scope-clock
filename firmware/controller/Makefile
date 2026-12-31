@@ -42,7 +42,7 @@
 #   make preview  the menu, @cal and @strokes as the beam draws them
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc/output -Isrc/sound -Isrc/scenes -Isrc/system -I../common/crazy -I../common/scope
 
-check: build-host/weather_test build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/snes_wire_test build-host/song.spc build-host/roms_test build-host/times_test build-host/mod_test build-host/menu_test build-host/install_test build-host/brightness_test build-host/stations_test
+check: build-host/sidkick.so build-host/weather_test build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/snes_wire_test build-host/song.spc build-host/roms_test build-host/times_test build-host/mod_test build-host/menu_test build-host/install_test build-host/brightness_test build-host/stations_test
 	build-host/menu_test
 	build-host/weather_test
 	build-host/brightness_test
@@ -57,6 +57,7 @@ check: build-host/weather_test build-host/remote_test build-host/stream_test bui
 	node ../../simulator/tools/snes-check.js build-host/snes-view
 	build-host/roms_test > build-host/roms_test.log || { tail -3 build-host/roms_test.log; exit 1; }; tail -1 build-host/roms_test.log
 	build-host/times_test
+	[ ! -f ../sidkick/build/flash.bin ] || python3 test/sidkick_test.py build-host/sidkick.so ../sidkick/build/flash.bin
 	python3 test/serve_test.py
 	python3 test/xm_test.py
 	build-host/remote_test > build-host/remote_test.log || { tail -3 build-host/remote_test.log; exit 1; }; tail -1 build-host/remote_test.log
@@ -70,6 +71,17 @@ build-host/snes_test: test/snes_test.c src/system/viewer.c src/system/viewer.h s
 build-host/snes_wire_test: test/snes_test.c src/system/viewer.c src/system/viewer.h src/system/remote.c src/system/remote.h test/fake/fake.h src/scenes/snes_tunes.c src/sound/sid_bus.c src/sound/sid_bus.h $(wildcard $(SNES)/*.c $(SNES)/*.h)
 	@mkdir -p build-host
 	cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -Wdouble-promotion -DSPC_DIRTY -Itest/fake $(filter -I%,$(CFLAGS)) -I$(SNES) '-DMODE_VAR(x)=' -DSID_BUS_WIRE -o $@ test/snes_test.c src/system/viewer.c ../common/scope/dlist.c src/system/remote.c src/system/crc32.c $(addprefix $(SNES)/,stune.c sdsp.c slink.c schip.c spc.c svoices.c) -lm
+# an update of the SIDKick over the bus: the Mac's tool, the clock's end and the updater's (test/sidkick_test.py)
+build-host/sidkick.so: test/sidkick_host.c test/fake/fake.h src/sound/sidkick.c src/sound/sidkick.h src/sound/sid_bus.c src/sound/sid_bus.h ../sidkick/src/update.c ../sidkick/src/update.h ../sidkick/src/pulse.h $(SNES)/sload.h $(SNES)/slink.h
+	@mkdir -p build-host
+	cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -Wno-unused-function -shared -fPIC -Itest/fake $(filter -I%,$(CFLAGS)) -I$(SNES) -o $@ test/sidkick_host.c ../sidkick/src/update.c
+# the update card: build-host/sidkick.png
+sidkick-stills:
+	@mkdir -p build-host
+	cc $(CFLAGS) -I../common/snes -o build-host/sidkick_still test/sidkick_still.c src/scenes/sidkick_card.c $(wildcard ../common/scope/*.c) -lm
+	build-host/sidkick_still
+	(echo "<svg xmlns='http://www.w3.org/2000/svg' width='1920' height='480'>"; for n in 1 2 3 4; do echo "<g transform='translate($$((n * 480 - 480)) 0)'>"; cat build-host/sidkick-$$n.svg; echo "</g>"; done; echo "</svg>") > build-host/sidkick.svg
+	rsvg-convert build-host/sidkick.svg -o build-host/sidkick.png
 build-host/song.spc: $(SNES)/test/song.py
 	@mkdir -p build-host
 	python3 $< $@
@@ -296,4 +308,4 @@ build-host/preview: test/preview.c test/svg.h src/scenes/clock_menu.c src/scenes
 clean:
 	rm -rf build-host build build-sidkick
 
-.PHONY: serve pad ard zdf play check build flash sidkick flash-sidkick size comics giana bubble frogger boulder thrust clip random-tunes hvsc top-tunes monitor viewer preview clean snes-still mod-still xm-same
+.PHONY: sidkick-stills serve pad ard zdf play check build flash sidkick flash-sidkick size comics giana bubble frogger boulder thrust clip random-tunes hvsc top-tunes monitor viewer preview clean snes-still mod-still xm-same

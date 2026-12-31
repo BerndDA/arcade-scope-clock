@@ -77,6 +77,11 @@ $(B)/update.so: src/update.c test/light.c src/update.h src/pulse.h $(SNES)/sload
 	cc -std=gnu11 -O2 -Wall -Wextra -fsanitize=undefined -fno-sanitize-recover=all -shared -fPIC -Isrc -I$(SNES) $< test/light.c -o $@
 # its parts don't depend on each other: side by side
 PARTS_LOADER = check-start check-update check-dac check-led $(addprefix check-flash-,$(notdir $(OTHER)))
+# Ours over the SID's bus, by the clock on USB (not the SIDKick's own USB); look: only compares
+update: image check-loader
+	python3 tools/bus.py snes $(B)/flash.bin
+look: image
+	python3 tools/bus.py look $(B)/flash.bin
 check-loader: image $(B)/venv/ok $(B)/update.so
 	@$(MAKE) --no-print-directory -j4 $(PARTS_LOADER)
 check-start: ; $(B)/venv/bin/python test/loader.py $(B)/flash.bin $(BASE)
@@ -91,4 +96,4 @@ check: $(B)/player
 	@cc -std=gnu11 -O2 -Wall -Wextra -Isrc test/pulse.c src/pulse.c -o $(B)/pulse && $(B)/pulse
 	@cc -std=gnu11 -O2 -Wall -Wextra -Isrc -I$(SNES) test/bench.c src/bench.c $(SNES)/schip.c -o $(B)/bench && $(B)/bench
 
-.PHONY: $(PARTS_LOADER) loader build tryout run image flash unflash check-loader check FORCE
+.PHONY: update look $(PARTS_LOADER) loader build tryout run image flash unflash check-loader check FORCE
