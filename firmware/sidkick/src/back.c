@@ -42,3 +42,9 @@ void back_send(const struct sback *s)
 	sback_pack(b, s);
 	for (int i = 0; i < SBACK_SIZE; i++) uart_get_hw(uart1)->dr = b[i];
 }
+
+void back_bytes(const uint8_t *b, uint32_t n)
+{
+	back_ready();
+	if (on) uart_write_blocking(uart1, b, n);
+}

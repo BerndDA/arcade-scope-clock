@@ -32,7 +32,7 @@ SNES = ../common/snes
 CHIP = FE07A113D0193951
 
 loader: $(B)/start.bin
-$(B)/loader.elf: src/loader.c src/loader.ld $(SNES)/slink.h $(SNES)/schip.h
+$(B)/loader.elf: src/loader.c src/loader.ld $(SNES)/slink.h $(SNES)/sload.h $(SNES)/schip.h
 	@mkdir -p $(B)
 	$(ENV) cd $(CURDIR) && CC=$$(command -v arm-none-eabi-gcc || ls $$PICO_TOOLCHAIN_PATH/bin/arm-none-eabi-gcc) && \
 	$$CC -mcpu=cortex-m33 -mthumb -mfloat-abi=soft -Os -std=gnu11 -Wall -Wextra -ffreestanding -nostdlib -fno-pic \
@@ -65,22 +65,30 @@ $(B)/player: test/player.c src/player.c $(KART)/src/sound_snes.c $(SNES)/slink.c
 	@cc -std=gnu11 -O2 -Wall -Wextra -Wdouble-promotion -Isrc -I$(SNES) -I$(SNES)/test -I$(KART)/src -I$(TOOL) $(filter %.c,$^) $(PARTS) -lc++ -lm -o $@
 FORCE:
 image: build $(B)/loader.elf $(BASE) $(OTHER)
-	python3 tools/image.py $(BASE) $(B)/loader.raw $(B) $(B)/pico/snes_flash.bin
+	python3 tools/image.py $(BASE) $(B)/loader.raw $(B) $(B)/pico/snes_flash.bin $(B)/pico/updater.bin
 flash: image check-loader
 	$(ENV) cd $(CURDIR) && python3 tools/flash.py install $(BASE) $(B)/flash.bin $(CHIP) $(OTHER)
 unflash: image
 	$(ENV) cd $(CURDIR) && python3 tools/flash.py remove $(BASE) $(B)/flash.bin $(CHIP) $(OTHER)
 $(B)/venv/ok:
 	python3.11 -m venv $(B)/venv && $(B)/venv/bin/pip -q install unicorn==2.1.3 && touch $@
-check-loader: image $(B)/venv/ok
-	$(B)/venv/bin/python test/loader.py $(B)/flash.bin $(BASE)
-	$(B)/venv/bin/python test/dac.py $(BACKUP) $(PLAIN) $(B)/skpico-0.31.bin
-	$(B)/venv/bin/python test/led.py $(B)/skpico-0.31.bin ../controller/src/sound/sid_bus.c
-	set -e; for o in $(OTHER); do test/flash.sh $(BASE) $(B)/flash.bin $$o; done
+$(B)/update.so: src/update.c test/light.c src/update.h src/pulse.h $(SNES)/sload.h
+	@mkdir -p $(B)
+	cc -std=gnu11 -O2 -Wall -Wextra -fsanitize=undefined -fno-sanitize-recover=all -shared -fPIC -Isrc -I$(SNES) $< test/light.c -o $@
+# its parts don't depend on each other: side by side
+PARTS_LOADER = check-start check-update check-dac check-led $(addprefix check-flash-,$(notdir $(OTHER)))
+check-loader: image $(B)/venv/ok $(B)/update.so
+	@$(MAKE) --no-print-directory -j4 $(PARTS_LOADER)
+check-start: ; $(B)/venv/bin/python test/loader.py $(B)/flash.bin $(BASE)
+check-update: ; $(B)/venv/bin/python test/update.py $(B)/update.so $(B)/flash.bin $(BASE) $(OTHER)
+check-dac: ; $(B)/venv/bin/python test/dac.py $(BACKUP) $(PLAIN) $(B)/skpico-0.31.bin
+check-led: ; $(B)/venv/bin/python test/led.py $(B)/skpico-0.31.bin ../controller/src/sound/sid_bus.c
+$(addprefix check-flash-,$(notdir $(OTHER))): check-flash-%: ; test/flash.sh $(BASE) $(B)/flash.bin $(filter %/$*,$(OTHER))
 check: $(B)/player
 	@$(B)/player "$(ROM)" $(THEIRS)/theirs.bin 6000 $(if $(WAV),$(B)/player.pcm)
 	@$(if $(WAV),python3 -c "import wave; w = wave.open('$(B)/player.wav', 'wb'); w.setparams((2, 2, 32000, 0, 'NONE', '')); w.writeframes(open('$(B)/player.pcm', 'rb').read())")
 	@cc -std=gnu11 -O2 -Wall -Wextra -Wdouble-promotion -Isrc test/glow.c src/glow.c -lm -o $(B)/glow && $(B)/glow
+	@cc -std=gnu11 -O2 -Wall -Wextra -Isrc test/pulse.c src/pulse.c -o $(B)/pulse && $(B)/pulse
 	@cc -std=gnu11 -O2 -Wall -Wextra -Isrc -I$(SNES) test/bench.c src/bench.c $(SNES)/schip.c -o $(B)/bench && $(B)/bench
 
-.PHONY: loader build tryout run image flash unflash check-loader check FORCE
+.PHONY: $(PARTS_LOADER) loader build tryout run image flash unflash check-loader check FORCE

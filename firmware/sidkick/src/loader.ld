@@ -1,4 +1,4 @@
-/* The loader, in the flash's last 64 KB: what image.py fills in, then its start */
+/* The loader, in the flash's last 64 KB: its name, then its start */
 ENTRY(loader)
 SECTIONS
 {

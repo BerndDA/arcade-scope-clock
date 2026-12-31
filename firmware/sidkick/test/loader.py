@@ -10,7 +10,9 @@ flash, backup = open(sys.argv[1], "rb").read(), open(sys.argv[2], "rb").read()
 FLASH, OURS = 0x10000000, 0x100000
 RESETS, CLOCKS, XOSC, WATCHDOG, TIMER, SIO = 0x40020000, 0x40010000, 0x40048000, 0x400D8000, 0x400B0000, 0xD0000000
 IO, PADS, TICKS = 0x40028000, 0x40038000, 0x40108000
-original, ours = struct.unpack_from("<II", backup), struct.unpack_from("<II", flash, OURS)
+UPDATER, NOTES = 0x1F3000, 0x1F1000
+original, ours, updater = (struct.unpack_from("<II", *a) for a in ((backup,), (flash, OURS), (flash, UPDATER)))
+NAMES = {ours[1]: "ours", original[1]: "the original", updater[1]: "the updater"}
 
 
 def run(reason, bus, image=flash):
@@ -45,7 +47,7 @@ def run(reason, bus, image=flash):
         if 0xD0000000 <= a < 0xD0000100: driven.append(a)
 
     def on_code(uc, a, size, d):
-        if a in (original[1] & ~1, ours[1] & ~1): end[0] = a | 1; uc.emu_stop()
+        if a | 1 in (struct.unpack_from("<I", image, NOTES + 4)[0], original[1], ours[1], updater[1]): end[0] = a | 1; uc.emu_stop()
 
     u.hook_add(UC_HOOK_MEM_READ, on_read); u.hook_add(UC_HOOK_MEM_WRITE, on_write); u.hook_add(UC_HOOK_CODE, on_code)
     regs = lambda: {a: get(a) for a in [RESETS, CLOCKS + 0x30] + [IO + 4 + 8 * p for p in range(48)] + [PADS + 4 + 4 * p for p in range(48)]}
@@ -61,17 +63,36 @@ fail = 0
 def must(name, got, start, vtor):
     global fail
     ok = got[0] == start[0] and got[1] == start[1] and got[2] == vtor and not got[4] and not got[5]
-    print(f"{name}: {'ours' if got[1] == ours[1] else 'the original' if got[1] == original[1] else got[1]} after {got[3]} us" + ("" if ok else f"  WRONG: {got}"))
+    print(f"{name}: {NAMES.get(got[1], got[1])} after {got[3]} us" + ("" if ok else f"  WRONG: {got}"))
     fail |= not ok
 
 
 say = lambda us: (0x19 + us // 500 % 4, b"SNES"[us // 500 % 4])
-snes = FLASH + OURS
-must("power on, the bus says SNES", run(0, say), original, 0)
-must("started anew, SNES", run(1, say), ours, snes)
-must("started anew, SNES from the third letter on", run(2, lambda us: say(us + 1200)), ours, snes)
-must("started anew, SNES only after 40 ms", run(1, lambda us: say(us) if us > 40000 else (0x18, 0)), ours, snes)
-must("started anew, nothing", run(1, lambda us: (0x1F, 0xF9)), original, 0)
-must("started anew, a SID's notes", run(1, lambda us: (us // 7 % 25, us * 37 % 251)), original, 0)
-must("started anew, SNES, but ours isn't there", run(1, say, flash[:OURS] + b"\xff" * 0xF0000 + flash[0x1F0000:]), original, 0)
-sys.exit(fail)
+updt = lambda us: (0x19 + us // 500 % 4, b"UPDT"[us // 500 % 4])
+blank = lambda at, b=flash: b[:at] + b"\xff" * 4096 + b[at + 4096:]
+
+
+def main():
+    snes = FLASH + OURS
+    must("power on, the bus says SNES", run(0, say), original, 0)
+    must("started anew, SNES", run(1, say), ours, snes)
+    must("started anew, SNES from the third letter on", run(2, lambda us: say(us + 1200)), ours, snes)
+    must("started anew, SNES only after 40 ms", run(1, lambda us: say(us) if us > 40000 else (0x18, 0)), ours, snes)
+    must("started anew, nothing", run(1, lambda us: (0x1F, 0xF9)), original, 0)
+    must("started anew, a SID's notes", run(1, lambda us: (us // 7 % 25, us * 37 % 251)), original, 0)
+    must("started anew, SNES, but ours isn't whole", run(1, say, blank(NOTES + 4096)), original, 0)
+    upd = FLASH + UPDATER
+    must("started anew, UPDT", run(1, updt), updater, upd)
+    must("power on, the bus says UPDT", run(0, updt), original, 0)
+    must("started anew, UPDT, and nothing is whole", run(1, updt, blank(NOTES, blank(NOTES + 4096))), updater, upd)
+    must("power on, the SID isn't whole", run(0, lambda us: (0, 0), blank(NOTES)), updater, upd)
+    must("started anew, the SID isn't whole", run(1, lambda us: (0, 0), blank(NOTES)), updater, upd)
+    must("started anew, the SID isn't whole, SNES", run(1, say, blank(NOTES)), ours, snes)
+    for i in range(16):
+        torn = bytearray(flash); torn[NOTES + i:NOTES + 16] = b"\xff" * (16 - i)
+        got = run(0, lambda us: (0, 0), bytes(torn))
+        if got[1] != updater[1]: must(f"the SID's note cut off after {i} bytes", got, updater, upd)
+    sys.exit(fail)
+
+
+if __name__ == "__main__": main()

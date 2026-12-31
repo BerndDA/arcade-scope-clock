@@ -1,10 +1,12 @@
 /*
- * The SIDKick pico's loader: which of its two firmwares starts. It sits in the upper, empty half of the flash; the
+ * The SIDKick pico's loader: which of its firmwares starts. It sits in the upper, empty half of the flash; the
  * original's start address is bent to it (tools/image.py), all else of the original stays as and where it was.
  *
  * After power on: the original, at once. After a restart (the clock's $FF, $FB to $D41F makes the original start
- * the chip anew, $FC, $F9 ours, ../common/snes/slink.h): it looks at the SID's bus for LISTEN_US, and if the clock says SNES there, ours.
+ * the chip anew, $FC, $F9 ours, ../common/snes/slink.h): it looks at the SID's bus for LISTEN_US, and if the clock says SNES there, ours,
+ * if it says UPDT, the updater (updater.c).
  * It can take its time: the SID board's 595s keep a write's address and data on the lines until the next.
+ * A firmware is started only if its note says that it is whole (../common/snes/sload.h); without the original's: the updater.
  * What it needs of the chip it puts back as the boot ROM left it. No SDK, no RAM but the stack.
  */
 #include <stdbool.h>
@@ -21,7 +23,8 @@
 #include "hardware/regs/watchdog.h"
 #include "hardware/regs/xosc.h"
 
-#include "slink.h"                  /* slink_word */
+#include "sload.h"
+#include "slink.h"                  /* slink_said */
 
 #define LISTEN_US 60000             /* the clock says it from the restart on, for longer than that takes */
 #define ADR0 14                     /* the SIDKick's pins: D0-D7 on 0-7, A0-A4 on 14-18 (pins.h). Never an output */
@@ -33,9 +36,12 @@
 #define FUNC(p) REG(IO_BANK0_BASE + IO_BANK0_GPIO0_CTRL_OFFSET + 8u * (p))
 #define USED (RESETS_RESET_IO_BANK0_BITS | RESETS_RESET_PADS_BANK0_BITS | RESETS_RESET_TIMER0_BITS)
 
-/* tools/image.py writes both: where the original starts, where our firmware's vectors are */
-struct where { char is[8]; uint32_t original, ours; };
-const volatile struct where __attribute__((section(".where"), used)) where = { { 'S', 'K', 'L', 'O', 'A', 'D', 'E', 'R' }, 0, 0 };
+/* Its name and version; it starts right behind them (SLOAD_ENTRY). Version 1 had the original's start address here */
+struct name { char is[8]; uint32_t version, none; };
+const struct name __attribute__((section(".where"), used)) name = { { 'S', 'K', 'L', 'O', 'A', 'D', 'E', 'R' }, 2, 0 };
+#define NOTE(part) ((const volatile struct sload_note *)(SLOAD_XIP + SLOAD_AT_NOTES + (part) * SLOAD_SECTOR))
+
+enum heard { NOTHING, SNES, UPDATER };
 
 static void crystal(void)
 {
@@ -51,12 +57,12 @@ static void reference(uint32_t source)
 	while (!(REG(CLOCKS_BASE + CLOCKS_CLK_REF_SELECTED_OFFSET) >> (source & CLOCKS_CLK_REF_CTRL_SRC_BITS) & 1)) {}
 }
 
-static bool said_snes(void)
+static enum heard listen(void)
 {
 	const uint32_t held = REG(RESETS_BASE + RESETS_RESET_OFFSET) & USED;
 	const uint32_t ref = REG(CLOCKS_BASE + CLOCKS_CLK_REF_CTRL_OFFSET);
-	uint32_t pad[END], func[END], state = 0;
-	bool said = false;
+	uint32_t pad[END], func[END], snes = 0, updater = 0;
+	enum heard said = NOTHING;
 
 	REG(RESETS_BASE + REG_ALIAS_CLR_BITS + RESETS_RESET_OFFSET) = USED;
 	while (~REG(RESETS_BASE + RESETS_RESET_DONE_OFFSET) & USED) {}
@@ -75,7 +81,10 @@ static bool said_snes(void)
 	uint32_t was = 0;
 	while (!said && REG(TIMER0_BASE + TIMER_TIMERAWL_OFFSET) - from < LISTEN_US) {
 		const uint32_t in = REG(SIO_BASE + SIO_GPIO_IN_OFFSET) & PINS;
-		if (in == was) said = slink_word(&state, in >> ADR0, in & 0xFF);       /* twice the same: not in the middle of a change */
+		if (in == was) {                        /* twice the same: not in the middle of a change */
+			if (slink_word(&snes, in >> ADR0, in & 0xFF)) said = SNES;
+			if (slink_said(SLINK_UPDATER, &updater, in >> ADR0, in & 0xFF)) said = UPDATER;
+		}
 		was = in;
 	}
 
@@ -92,16 +101,19 @@ static void __attribute__((noreturn)) go(uint32_t stack, uint32_t start)
 	__builtin_unreachable();
 }
 
+static void __attribute__((noreturn)) go_to(uint32_t at)
+{
+	const volatile uint32_t *const vectors = (const volatile uint32_t *)(SLOAD_XIP + at);
+
+	REG(PPB_BASE + 0xED08) = SLOAD_XIP + at;        /* VTOR */
+	go(vectors[0], vectors[1]);
+}
+
 void __attribute__((noreturn, section(".entry"))) loader(void)
 {
-	const uint32_t ours = where.ours;
-	const volatile uint32_t *const vectors = (const volatile uint32_t *)ours;
+	const enum heard said = REG(WATCHDOG_BASE + WATCHDOG_REASON_OFFSET) ? listen() : NOTHING;
 
-	if (REG(WATCHDOG_BASE + WATCHDOG_REASON_OFFSET)
-		&& vectors[0] - SRAM_BASE <= SRAM_END - SRAM_BASE && vectors[1] - ours < 0x100000 && vectors[1] & 1    /* there is one */
-		&& said_snes()) {
-		REG(PPB_BASE + 0xED08) = ours;      /* VTOR */
-		go(vectors[0], vectors[1]);
-	}
-	go(*(const volatile uint32_t *)XIP_BASE, where.original);
+	if (said == SNES && sload_whole(NOTE(SLOAD_SNES))) go_to(SLOAD_AT_SNES);
+	if (said == UPDATER || !sload_whole(NOTE(SLOAD_SID))) go_to(SLOAD_AT_UPDATER);
+	go(*(const volatile uint32_t *)XIP_BASE, NOTE(SLOAD_SID)->start);
 }

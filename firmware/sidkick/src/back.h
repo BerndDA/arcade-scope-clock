@@ -9,4 +9,6 @@ bool back_phi2(void);
 /* Again and again: switches the pin on and off with the clock. True: a packet may be sent */
 bool back_ready(void);
 void back_send(const struct sback *s);
+/* Any bytes, and waits for them; not without the clock */
+void back_bytes(const uint8_t *b, uint32_t n);
 void back_off(void);

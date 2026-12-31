@@ -6,9 +6,13 @@ The SIDKick pico in the SID board's socket (an RP2350 with 2 MB of flash, the DA
 
 | Where in the flash | What |
 | --- | --- |
-| `0x10000000` | The SIDKick's own firmware, as and where it was: it writes its settings to fixed places. Only its start address leads to the loader (three bytes) |
+| `0x10000000` | The SIDKick's own firmware, as and where it was: it writes its settings to fixed places. Only its start address leads to the loader (three bytes), and its image block no longer to a second one (three more, [below](#updates-over-the-bus)) |
 | `0x10100000` | Ours, up to 960 KB |
 | `0x101F0000` | The loader ([src/loader.c](src/loader.c)), one sector |
+| `0x101F1000`, `0x101F2000` | Two notes, a sector each: the SID is whole, ours is |
+| `0x101F3000` | The updater ([src/updater.c](src/updater.c)), up to 52 KB |
+
+All of it is on the chip since 2027-01-01.
 
 **Which one starts:** after power on always the SID, at once. To the SNES: the clock starts the chip anew (`$FF`, `$FB` to `$D41F`; `$FC`, `$F9`, as at the end of the web radio, only sets firmware 0.30 and 0.31 up anew, without the loader: found in their code), and the loader then looks at the bus for 60 ms; if the clock says `SNES` there, ours starts. The clock sends `$FC`, `$F9` too, in case ours runs already, but 5 ms later: right behind `$FF`, `$FB` they overtook them, and in 4 of 6 tries its own firmware set itself up anew and stayed the SID (2026-12-28; since then 8 of 8). The game says it for 0.65 s at its start (`SID_BUS_SNES` in [sid_bus.c](../controller/src/sound/sid_bus.c); the clock's SNES TUNES by `sid_bus_snes`), and after power on once more at 1.2 s, when the SIDKick is up for sure. Back: `$FC`, `$F9`, which start the chip anew when ours runs. So the clock's own firmware, which sends them at its start, needs no change.
 
@@ -24,6 +28,17 @@ A wire from the SIDKick's `A8/IO`, one of the two pads on its top (meant for a s
 - **Neither drives the other without power:** the SIDKick sends only while it sees the clock's PHI2; the clock's pin is always an input. Its pull-up has to be there before PHI2 runs: the SIDKick's own firmware takes a low on `A8` for a second SID's select. A program for the clock from before the wire has no pull-up: Doom's sound was garbled with one (2026-12-25).
 - **Not in the SID mode:** its own firmware says nothing there; that needs its source, and 0.31's isn't published.
 
+## Updates over the bus
+
+New firmware without USB and boot mode: the clock sends it over the SID's bus, the SIDKick answers over the wire back ([#27](https://github.com/BerndDA/arcade-scope-clock/issues/27)). **So far** both are on the chip (2027-01-01): the new loader switches between SID and SNES as before, three times of three. The updater is tested on the Mac only, as the clock can't call it yet.
+
+- **How it starts:** as the SNES does, only the word is `UPDT`. It starts the chip anew when told, or after 10 s without a packet.
+- **How it goes:** a sector of 4 KB at a time into the RAM, its checksum compared, written, read again, answered. The updater tells the checksum of each sector, so only what differs is sent (from 0.30 to 0.31: 24 sectors) and the SIDKick's settings can stay. The protocol: [sload.h](../common/snes/sload.h); the rules, without hardware: [src/update.c](src/update.c).
+- **Nothing half written starts:** before anything changes, the part's note is erased, and written again when all is there. Without ours the SID plays on; without the SID's the loader starts the updater, also after power on, and the update is done once more.
+- **What is left to USB:** the first sector, which the boot ROM needs. While it is replaced (only with another version of the SID) the power must stay, else the chip comes up in its boot mode, and `make flash` goes on. In the test that is 2 of 406 steps. For this its image block points to itself: as released it points to a second one at the firmware's end, and the boot ROM would have found nothing while that was being replaced.
+- **What it can't write:** loader, notes and updater, and a first sector that doesn't lead to the loader. So a new loader or updater needs `make flash`.
+- **The LED** ([src/pulse.c](src/pulse.c)), from the updater's first moment: blue, breathing, while it waits; orange, like a heart, while it writes: don't switch off; green for 0.7 s when all is whole; red, blinking, when something failed. Core 1 does it, because core 0 stands still while a sector is erased.
+
 ## Its parts
 
 [src/bus.pio](src/bus.pio) looks at the bus once each PHI2 cycle and hands over what comes with CS# low; [src/bus.c](src/bus.c) gives each write its time. [src/dac.c](src/dac.c) plays 32,000 stereo samples a second. [src/player.c](src/player.c) makes samples of the writes, each heard 4 ms after it came, so that their distances stay; [src/main.c](src/main.c) has it on core 1, bus and USB on core 0. It is silent when no write comes for 0.3 s, and when what comes isn't our protocol but a SID's notes. Both sides play the same, half left, half right, until `m`: only one may be connected. The RGB LED glows with the music, calmer than the SID firmware's ([src/glow.c](src/glow.c)): it wanders through the colours of the SNES' buttons, 12 s each, and swells with the sound over about a second, at most 40 of 255; dark in silence. The PIO sends it ([src/led.c](src/led.c)), so no interrupt waits. Pins: [src/pins.h](src/pins.h), found on the chip. `player.c` also runs in the clock's viewer page, as WebAssembly: after a change, `make` in [../../simulator/wasm](../../simulator/wasm). **Not those of the published source**, which is for another board: it has an output where this one has PHI2.
@@ -33,13 +48,13 @@ A wire from the SIDKick's `A8/IO`, one of the two pads on its top (meant for a s
 | Command | What |
 | --- | --- |
 | `make loader` | To `build/`: `start.bin` (the first 4 KB with the new start address), `loader.bin`, and `original.bin` (the first 4 KB as they were). Nothing is sent |
-| `make image` | `build/flash.bin`: the whole flash as it shall be, its own firmware, ours and the loader. Nothing is sent |
-| `make check-loader` | The loader's code in an emulated processor ([test/loader.py](test/loader.py)): which firmware starts in which case, pins and clocks left as they were; the DAC mode's loudness; and `flash.py` against a file, cut off at each write |
-| `make flash` | Ours and the loader into the flash, the SIDKick in its boot mode ([tools/flash.py](tools/flash.py)). It writes only if the flash is as expected, the start address last, and reads all again. `SKPICO=0.30`: with its own firmware as it came |
+| `make image` | `build/flash.bin`: the whole flash as it shall be, its own firmware, ours, the loader, the notes and the updater. Nothing is sent |
+| `make check-loader` | The loader's code in an emulated processor ([test/loader.py](test/loader.py)): which firmware starts in which case, pins and clocks left as they were; the DAC mode's loudness; the updater's rules with the power cut off at each step ([test/update.py](test/update.py)); and `flash.py` against a file, cut off at each write. Its parts run side by side, 20 s |
+| `make flash` | Ours, the loader and the updater into the flash, the SIDKick in its boot mode ([tools/flash.py](tools/flash.py)). It writes only if the flash is as expected, the start address last, and reads all again. Only the SIDKick's settings (`0x3000`, which it saves itself) may be others: they stay. `SKPICO=0.30`: with its own firmware as it came |
 | `make unflash` | Out again: only its own firmware left, 0.31 beta or with `SKPICO=0.30` the flash as in the backup |
 | `make tryout` | Loads [src/tryout.c](src/tryout.c) into the SIDKick's RAM (in its boot mode) and starts it; its flash stays untouched, and switched off and on it is the SID again. Over USB, a letter each: `d` and `p` the pins, `w` the bus' writes, `t` a tone on the DAC, `s` the sound chip's speed, `a` and `A` the way back at 1 and 3 Mbaud (the clock: `@sidline`), `5` 1 kHz on `A5/A6`, to find a wire on the wrong pad, `b` back to the boot mode |
 | `make run` | Loads the sound chip into the RAM and starts it, the flash untouched as well; if a firmware of ours is running, it is sent to the boot mode first. Over USB: `s` writes, losses, load, loudest sample since the last `s`; `m` one side or two; `+` `-` the volume; `b`; `?`. From the RAM it ignores the clock's call back to the SID: it would be gone |
-| `make check` | The game in our console, the clock's end ([../kart/src/sound_snes.c](../kart/src/sound_snes.c)), the bus with its times and `player.c`, beside a chip told directly; `WAV=1`: to be heard, `build/player.wav`. The LED's colours: never a flash, dark in silence. And the checksum the tryout's `s` must report |
+| `make check` | The game in our console, the clock's end ([../kart/src/sound_snes.c](../kart/src/sound_snes.c)), the bus with its times and `player.c`, beside a chip told directly; `WAV=1`: to be heard, `build/player.wav`. The LED's colours: never a flash, dark in silence; the updater's: at most three flashes a second. And the checksum the tryout's `s` must report |
 
 [tools/image.py](tools/image.py) checks the backup first: the right firmware, nothing in the upper half, no hash or signature over the start address.
 
@@ -51,7 +66,7 @@ A wire from the SIDKick's `A8/IO`, one of the two pads on its top (meant for a s
 - **Its DAC mode is silent as released:** the sound has 32 bits now, but the DAC mode (the web radio, VIDEO's sound, samples) still makes 16-bit samples, `(x - 128) << 7`, 90 dB too quiet. [tools/version.py](tools/version.py) makes that `<< 22` in its three places, as loud as 0.30; [test/dac.py](test/dac.py) runs the firmware's own code with all 256 values in an emulated processor, 0.30 and 0.31 before and after. A later version may have it right: look first.
 - **Its LED can be off:** config byte 51 (0 dark, 1 its colours, 2 and 3 one colour), read by its sound loop itself, so it works at once and without `$FE`. `$D41E` chooses 64 config bytes at a time, not one; only 224 + n starts at byte n, up to 31, so the clock writes 31 to 50 as they are and then 51 (`send_led` in [sid_bus.c](../controller/src/sound/sid_bus.c)). [test/led.py](test/led.py) runs that through the firmware's own code.
 - **What the clock needs is the same** in the code of both: the commands to `$D41F` (`$FF`, `$FB`; `$FC`, `$F9` to `$FB`), the settings' place and layout, their defaults.
-- **Its settings are the defaults** now. The chip came with 6581 and with bus timings of its own (7 and 11, the defaults are 3 and 12), which are in the backup: should it misread the bus, those can be tried, but with care: since 0.31 with the defaults the web radio crackles less on high tones (by ear, 2026-12-25). Why isn't known: the timings, or the DAC's other data clock in 0.31 (samples skipped or repeated less often). To find out: 7 and 11 in 0.31.
+- **Its settings were the defaults** when 0.31 came, its sector empty; it has saved its own there since. On 2027-01-01 they were those of the backup in all that is known of them, 7 and 11 among them: so these seem to be its defaults on this board, not the published source's 3 and 12. What follows here was written before. The chip came with 6581 and with bus timings of its own (7 and 11, the defaults are 3 and 12), which are in the backup: should it misread the bus, those can be tried, but with care: since 0.31 with the defaults the web radio crackles less on high tones (by ear, 2026-12-25). Why isn't known: the timings, or the DAC's other data clock in 0.31 (samples skipped or repeated less often). To find out: 7 and 11 in 0.31.
 - **Back to 0.30:** `make flash SKPICO=0.30`, boot mode as always. While one version replaces the other the first sector is empty: cut off there, the chip comes up in its boot mode, and the same command goes on.
 
 ## Backup and boot mode

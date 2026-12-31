@@ -73,14 +73,16 @@ struct slink_rx {
 void slink_listen(struct slink_rx *r, struct schip *chip);
 enum slink_event slink_heard(struct slink_rx *r, uint8_t adr, uint8_t val);
 
-/* The loader's: a look at address and data (they stay on the lines between two writes). True: the word was said */
-static inline bool slink_word(uint32_t *state, uint32_t adr, uint32_t val)
+/* The loader's: a look at address and data (they stay on the lines between two writes). True: the word was said, four
+ * letters, each unlike the one before */
+static inline bool slink_said(const char *word, uint32_t *state, uint32_t adr, uint32_t val)
 {
-	static const uint8_t word[4] = { 'S', 'N', 'E', 'S' };
 	const uint32_t n = *state;
 
-	if (n && adr == 0x18 + n && val == word[n - 1]) return false;       /* still the same */
-	if (n < 4 && adr == 0x19 + n && val == word[n]) return ++*state == 4;
-	*state = adr == 0x19 && val == word[0];
+	if (n && adr == 0x18 + n && val == (uint8_t)word[n - 1]) return false;      /* still the same */
+	if (n < 4 && adr == 0x19 + n && val == (uint8_t)word[n]) return ++*state == 4;
+	*state = adr == 0x19 && val == (uint8_t)word[0];
 	return false;
 }
+static inline bool slink_word(uint32_t *state, uint32_t adr, uint32_t val) { return slink_said("SNES", state, adr, val); }
+#define SLINK_UPDATER "UPDT"            /* the other word: the updater (sload.h) */
