@@ -53,6 +53,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | `@radio`, `@radio N [options]`, `@radio http://...`, `@radio off` | web radio on the SID (below): the stations, play one, stop |
 | `@sidtest` | a fixed test on the SID to find a bad bus line ([below](#without-the-sid-board-a-sidkick-pico)); again: stop |
 | `@sidline [BAUD]` | what comes over the SIDKick's wire back to GP1 ([../sidkick](../sidkick/README.md#the-way-back)), for a second: 1 Mbaud unless said otherwise. It counts the errors in the bytes that the tryout firmware sends (key `a`); the SNES firmware's packets, 800 bytes a second, are all "out of order" |
+| `@sidpower`, `@sidpower on` | whether the SIDKick has power, and with it the power board's 5 V. Without, the lines to the circle generator and the SID board rest (no picture on the scope, no sound; the viewer goes on) until it has; the clock looks by itself at its start, but not again once they are on: so say it after switching the power board off with USB in. `on`: on, whatever it finds, for example with the SID board unplugged. Only with `SID=SIDKICK` and the wire back to GP1. Why: [lines.h](src/output/lines.h), [#29](https://github.com/BerndDA/arcade-scope-clock/issues/29) |
 | `@sidkick` | calls the SIDKick's updater and shows the update card ([below](#new-firmware-for-the-sidkick)); `make update` in [../sidkick](../sidkick/README.md#updates-over-the-bus) says it by itself |
 | `@cal`, `@cal reset` | calibrating the circle generator ([below](#calibrating-the-circle-generator)): arrows up/down choose SIZE, Y/X, PHASE or SETTLE, left/right change it; `@cal` again: the test pattern |
 | `@bright`, `@bright N`, `@bright code N` | the tube's brightness as BRIGHTNESS in the menu: show it, set and save 1 to 10, or the DAC's own value (0 the brightest, 4095), not saved, for measuring |
@@ -99,6 +100,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | [beam.pio](src/output/beam.pio) | The PIO programs: `orbit`, `dac_spi`, and `capture` for the self-check |
 | [stream.c](src/output/stream.c), [stream.h](src/output/stream.h) | Display list to the two streams (platform-free, tested on the host) |
 | [vfill.c](src/output/vfill.c), [vfill.h](src/output/vfill.h) | A video frame as the streams for the PIO: rings or lines at 16 MHz |
+| [lines.c](src/output/lines.c), [lines.h](src/output/lines.h) | The lines to the circle generator and the SID board off while the power board is, so that the Pico on USB doesn't feed them |
 | [selfcheck.c](src/output/selfcheck.c), [selfcheck.h](src/output/selfcheck.h) | Records GP2..GP19 with PIO1 (into a picture list that is free meanwhile) and compares with what was sent |
 | [calib.c](src/output/calib.c), [calib.h](src/output/calib.h) | `@cal`: size, the circles' Y/X, the blanking's phase and the settle time, and their picture |
 | [letters.c](src/output/letters.c), [letters.h](src/output/letters.h) | `@letters`: the same text with and without THIN, at four sizes, WINDOW's brightness, the list padded to 312 orbits |

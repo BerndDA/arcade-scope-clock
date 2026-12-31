@@ -27,6 +27,7 @@
 #include "roms.h"
 #include "settings.h"
 #include "shelf.h"
+#include "lines.h"
 #include "sidtest.h"
 #include "brightness.h"
 #include "timesync.h"
@@ -86,6 +87,7 @@ void console_help(void)
 	       "     @radio  web radio on the SID: the stations and options; @radio N [options] plays one, @radio off\n"
 	       "     @sidtest  voices, data bits and volume in turn, to find a bad bus line (again: stop)\n"
 	       "     @sidline [BAUD]  what comes back from the SIDKick on GP1, for a second\n"
+	       "     @sidpower  has the SIDKick power? If not, the lines to the scope and the SID rest; @sidpower on: on all the same\n"
 	       "     @sidkick  new firmware for the SIDKick over the SID's bus: make update in firmware/sidkick says it\n"
 	       "     @cal  calibrate the circle generator: arrows up/down choose SIZE, Y/X, PHASE or SETTLE,\n"
 	       "           left/right change it (stored); @cal again: the test pattern; @cal reset\n"
@@ -350,6 +352,7 @@ static void command(const char *s)
 	if (!strncmp(s, "fetch ", 6)) { fetch_command(s + 6); return; }
 	if (!strcmp(s, "games")) { games_command(); return; }
 	if (!strcmp(s, "wifi")) { ask(LINE_SSID, "Wi-Fi network (SSID; empty forgets it): "); return; }
+	if (!strcmp(s, "sidpower") || !strcmp(s, "sidpower on")) { lines_command(s[8] ? s + 9 : ""); return; }
 	if (!strncmp(s, "sidline", 7) && (!s[7] || s[7] == ' ')) { sidline_command(s[7] ? (unsigned)atoi(s + 8) : 0); return; }
 	if (!strcmp(s, "sidkick") || !strcmp(s, "sidkick update")) { app_sidkick(); return; }
 	if (!strcmp(s, "sidtest")) {

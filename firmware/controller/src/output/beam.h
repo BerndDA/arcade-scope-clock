@@ -31,6 +31,10 @@ void beam_set_cfg(const struct stream_cfg *cfg);
 struct scope_dl *beam_frame_begin(void);
 void beam_frame_publish(struct scope_dl *dl);
 
+/* Core 0, for lines.c: the pads are about to go off (true), or on again (false): the lists go on being shown, to nobody,
+ * without the DACs' half; then both start again in step */
+void beam_rest(bool on);
+
 /* Core 0: stop the output (beam dark) and park core 1 in RAM with its
  * interrupts off, so the flash can be written; then start it again */
 void beam_pause(void);

@@ -137,12 +137,16 @@ static void __not_in_flash_func(refill)(int b)
 	stats.chunks++;
 }
 
+/* beam_rest: wanted; and so: the DACs' half stands, the orbits' alone keeps the time. That half waits for LDAC at the pin,
+ * which doesn't move while its pad is off: both would stop for good */
+static volatile bool rest_want, resting;
+
 static void __not_in_flash_func(dma_irq)(void)
 {
 	for (int b = 0; b < 2; b++) {
 		if (dma_irqn_get_channel_status(1, ch_pin[b])) {
 			dma_irqn_acknowledge_channel(1, ch_pin[b]);
-			done[b] |= 1;
+			done[b] |= resting ? 3 : 1;
 		}
 		if (dma_irqn_get_channel_status(1, ch_spi[b])) {
 			dma_irqn_acknowledge_channel(1, ch_spi[b]);
@@ -190,8 +194,8 @@ static void start_output(void)
 	pio_clkdiv_restart_sm_mask(pio, 1u << ORBIT_SM | 1u << SPI_SM);
 	pio_sm_exec(pio, ORBIT_SM, pio_encode_jmp(off_orbit));
 	pio_sm_exec(pio, SPI_SM, pio_encode_jmp(off_spi));
-	pio_enable_sm_mask_in_sync(pio, 1u << ORBIT_SM | 1u << SPI_SM);
-	dma_start_channel_mask(1u << ch_pin[0] | 1u << ch_spi[0]);
+	pio_enable_sm_mask_in_sync(pio, 1u << ORBIT_SM | (resting ? 0 : 1u << SPI_SM));
+	dma_start_channel_mask(1u << ch_pin[0] | (resting ? 0 : 1u << ch_spi[0]));
 }
 
 /* Beam dark, LDAC and the chip selects high, nothing moving */
@@ -380,6 +384,11 @@ static void core1_main(void)
 			park();
 			start_output();
 		}
+		if (rest_want != resting) {
+			stop_output();
+			__atomic_store_n(&resting, rest_want, __ATOMIC_RELEASE);
+			start_output();
+		}
 		if (video_want != video_on) {   /* both start dark, without a frame or a list */
 			struct stream_cfg c = stream.cfg;
 			stop_output();
@@ -399,6 +408,13 @@ void beam_set_cfg(const struct stream_cfg *cfg)
 	for (int i = 0; i < 100 && __atomic_load_n(&cfg_new, __ATOMIC_ACQUIRE); i++) sleep_ms(1);
 	cfg_next = *cfg;
 	__atomic_store_n(&cfg_new, true, __ATOMIC_RELEASE);
+}
+
+void beam_rest(bool on)
+{
+	rest_want = on;
+	__sev();
+	while (__atomic_load_n(&resting, __ATOMIC_ACQUIRE) != on) tight_loop_contents();
 }
 
 static void video_switch(bool on)

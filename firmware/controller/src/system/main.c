@@ -25,6 +25,7 @@
 #include "game.h"
 #include "vectrex_scene.h"
 #include "gameboy_scene.h"
+#include "lines.h"
 #include "led.h"
 #include "files.h"
 #include "install.h"
@@ -728,12 +729,15 @@ int main(void)
 	bool stored = settings_load();
 	clock_set_tz(settings.tz);
 	calib_cfg(&cfg);
+	lines_look();
 	beam_start(&cfg);   /* first: it claims its PIO state machines and DMA channels */
 	sid_bus_mute(settings.sound_off);
 	sid_bus_speaker(!settings.speaker_off);   /* before the start-up enables the amplifier */
 	sid_bus_init();
 	sound_init();
+	lines_start();
 	bool wifi = timesync_init();
+	lines_usb(wifi);
 	if (wifi && settings.ssid[0]) timesync_connect();   /* it joins in the background meanwhile */
 	sleep_ms(1500);     /* time for a serial monitor to attach after the USB reset */
 	if (watchdog_hw->scratch[0] == FAULT_MAGIC) {
@@ -935,6 +939,7 @@ int main(void)
 			stat_now = false;
 		}
 
+		lines_poll();
 		watchdog_update();
 		next = delayed_by_ms(next, 20);
 		while (video_playing() && !time_reached(next)) {   /* its frames come at their own times */
