@@ -253,13 +253,13 @@ static void pad_command(void)
 	char host[32];
 	enum files_find f;
 
-	if (strcmp(timesync_state(), "CONNECTED") || !files_pad()) { printf("pad files: none (%s)\n", !files_pad() ? "no gamepad, or it just failed" : timesync_state()); return; }
+	if (strcmp(timesync_state(), "CONNECTED") || !files_pad()) { printf("pad files: none (%s)\n", !files_pad() ? files_pad_why() : timesync_state()); return; }
 	while ((f = files_pad_find(host, sizeof host)) == FILES_WAIT) {
 		watchdog_update();
 		sleep_ms(20);
 	}
 	if (f == FILES_AT) printf("pad files: http://%s/\n", host);
-	else printf("pad files: none\n");
+	else printf("pad files: none (%s)\n", files_pad_why());
 }
 
 /* @bright: what the tube board's DAC holds; N: a level, saved; code N: the DAC's own value, not saved */

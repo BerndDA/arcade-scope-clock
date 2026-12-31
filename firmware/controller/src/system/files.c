@@ -14,6 +14,7 @@
 
 static uint64_t asked, used, skip;   /* skip: not before */
 static bool was_there, was_pad, any_yet;
+static char failed[48];              /* why, the last time */
 
 static bool connected(void) { return pad_files(NULL) != PAD_FILES_NONE; }
 bool files_any(void) { return settings.server[0] || connected(); }
@@ -31,8 +32,20 @@ bool files_pad_new(void)
 void files_pad_failed(const char *why)
 {
 	printf("files: the gamepad: %s%s\n", why, settings.server[0] ? "; from the server for a minute" : "");
+	snprintf(failed, sizeof failed, "%s", why);
 	skip = time_us_64() + SKIP_US;
 	used = 0;
+}
+
+const char *files_pad_why(void)
+{
+	static char s[96];
+
+	if (!connected()) return "no gamepad connected, or its firmware has no files";
+	if (!settings.ssid[0]) return "no Wi-Fi network stored: @wifi";
+	if (time_us_64() >= skip) return failed;
+	snprintf(s, sizeof s, "the gamepad: %s; asked again in %d s", failed, (int)((skip - time_us_64()) / 1000000) + 1);
+	return s;
 }
 
 void files_pad_used(void) { used = time_us_64(); }
