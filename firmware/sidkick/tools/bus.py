@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """New firmware for the SIDKick over the SID's bus: the clock on USB passes it on (../../controller/src/sound/sidkick.h):
   bus.py snes FLASH.bin     ours, from the whole flash as it shall be (image.py)
+  bus.py sid FLASH.bin KNOWN.bin... [--defaults]    the SIDKick's own; KNOWN: other versions which may be on the chip (whole
+                            flashes, as flash.py takes them). Its settings stay as it saved them, or --defaults: the file's
   bus.py look FLASH.bin     only compares; nothing is written
 Only the sectors that differ are sent. The SIDKick reads each again after writing it, and a part that isn't whole isn't
-started; at the end all is compared once more. Cut off: the same again."""
+started; at the end all is compared once more. Cut off: the same again. Only while the SID's first sector is replaced,
+the last one, the power must stay: cut off there, the chip comes up in its boot mode, and make flash goes on over its USB."""
 import os
+import re
 import select
 import struct
 import subprocess
@@ -14,7 +18,9 @@ import tty
 import zlib
 from pathlib import Path
 
-SECTOR, SNES, LOADER, NOTES, UPDATER, SIZE = 4096, 0x100000, 0x1F0000, 0x1F1000, 0x1F3000, 0x200000
+from image import start_sector
+
+SECTOR, SNES, LOADER, NOTES, UPDATER, SETTINGS, SIZE = 4096, 0x100000, 0x1F0000, 0x1F1000, 0x1F3000, 0x3000, 0x200000
 PARTS = {0: (0, SNES), 1: (SNES, LOADER)}
 RESULTS = ["ok", "it doesn't know that", "not there", "the part isn't open", "the chip wouldn't start with that", "the flash isn't as written"]
 
@@ -49,6 +55,23 @@ def update(k, part, want, start, keep=(), begins=lambda n: None):
     if [s for s in differ(k, *PARTS[part], want) if s not in keep]: raise Failed("it isn't as sent")
     k.ask("C", struct.pack("<BI", part, start))
     return len(todo)
+
+
+def version(b):
+    """Of the SIDKick's own firmware"""
+    m = re.search(rb"(\d\.\d+)/U?(?:DAC|PWM)64\0", b[:SNES])
+    return m[1].decode() if m else "?"
+
+
+def before_sid(k, want, known, defaults):
+    """What is there now? Only what we know is replaced, or what an update left half done. Returns the sectors that stay"""
+    has, whole = sums(k, 0, SNES // SECTOR), k.ask("I")[1] & 1
+    is_it = lambda b: all(has[s // SECTOR] == zlib.crc32(b[s:s + SECTOR]) for s in range(0, SNES, SECTOR) if s != SETTINGS)
+    if whole and not any(is_it(b) for b in [want[:SNES]] + [start_sector(b) + b[SECTOR:SNES] for b in known]):
+        raise Failed("the SIDKick's own firmware is none we know: nothing was written")
+    page = k.ask("R", struct.pack("<IH", SETTINGS, 256))
+    saved = page[0] != 0xFF and has[SETTINGS // SECTOR] == zlib.crc32(page.ljust(SECTOR, b"\xff"))     # as it saves them itself
+    return (SETTINGS,) if saved and not defaults else ()
 
 
 class Port:
@@ -131,11 +154,10 @@ class Clock:
     def close(self): self.ask("L")
 
 
-def run(port, what, want, tell=print):
+def run(port, what, want, tell=print, known=(), defaults=False):
     """True: something was written"""
     k = Clock(port)
     tell(k.ready.replace("sidkick: ready", "the updater answers"))
-    ours = struct.unpack_from("<I", want, SNES + 4)[0]
     try:
         if differ(k, LOADER, NOTES, want): tell("its loader is another one: only make flash changes it")
         if what == "look":
@@ -145,24 +167,30 @@ def run(port, what, want, tell=print):
             return False
         def begins(n):
             tell(f"{n} sectors to write, {4 * n} KB")
-            k.say(n, "SNES")
+            k.say(n, name)
+        part = 0 if what == "sid" else 1
+        name = f"SID {version(want)}" if what == "sid" else "SNES"
+        keep = before_sid(k, want, known, defaults) if what == "sid" else ()
+        if what == "sid": tell(f"{name}, " + ("the SIDKick's settings stay" if keep else "with the file's settings"))
         t = port.now()
-        n = update(k, 1, want, ours, begins=begins)
+        n = update(k, part, want, struct.unpack_from("<I", want, NOTES + part * SECTOR + 4)[0], keep, begins)
         took = port.now() - t
         k.close()
     except Failed as e:
         try: k.say(0xFFFF, "SEE THE MAC")
         except Failed: pass
-        raise Failed(f"{e}. Nothing half written starts: the same once more") from e
+        raise Failed(str(e) + ("" if "nothing was written" in str(e) else ". Nothing half written starts: the same once more")) from e
     tell("it has that already: nothing written" if n is None else f"written and compared in {took:.1f} s" + (f", {k.again} packets said again" if k.again else ""))
     return n is not None
 
 
 def main():
-    if len(sys.argv) != 3 or sys.argv[1] not in ("snes", "look"): sys.exit(__doc__)
-    want = Path(sys.argv[2]).read_bytes()
+    args = [a for a in sys.argv[1:] if a != "--defaults"]
+    if len(args) < 2 or args[0] not in ("snes", "sid", "look") or (len(args) > 2 and args[0] != "sid"): sys.exit(__doc__)
+    want, known = Path(args[1]).read_bytes(), [Path(p).read_bytes() for p in args[2:]]
     if len(want) != SIZE or want[LOADER:LOADER + 8] != b"SKLOADER" or b"SIDKick SNES" not in want[SNES:LOADER]: sys.exit("not a whole flash with our firmware: make image")
-    try: run(Port(), sys.argv[1], want)
+    if any(len(b) != SIZE for b in known): sys.exit("KNOWN: a whole flash each")
+    try: run(Port(), args[0], want, known=known, defaults="--defaults" in sys.argv)
     except Failed as e: sys.exit(f"bus.py: {e}")
 
 

@@ -57,7 +57,7 @@ check: build-host/sidkick.so build-host/weather_test build-host/remote_test buil
 	node ../../simulator/tools/snes-check.js build-host/snes-view
 	build-host/roms_test > build-host/roms_test.log || { tail -3 build-host/roms_test.log; exit 1; }; tail -1 build-host/roms_test.log
 	build-host/times_test
-	[ ! -f ../sidkick/build/flash.bin ] || python3 test/sidkick_test.py build-host/sidkick.so ../sidkick/build/flash.bin
+	[ ! -f ../sidkick/build/flash.bin ] || python3 test/sidkick_test.py build-host/sidkick.so ../sidkick/build/flash.bin ../sidkick/build/skpico-0.31.bin ../../build/sidkick/sidkick-original.bin
 	python3 test/serve_test.py
 	python3 test/xm_test.py
 	build-host/remote_test > build-host/remote_test.log || { tail -3 build-host/remote_test.log; exit 1; }; tail -1 build-host/remote_test.log

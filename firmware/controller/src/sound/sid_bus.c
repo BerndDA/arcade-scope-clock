@@ -69,7 +69,7 @@ static const uint8_t PIN_D[8] = {0, 1, 9, 10, 11, 12, 13, 14};
 static const uint8_t PIN_A[5] = {15, 22, 26, 27, 28};
 static uint32_t d_bits[256], a_bits[32], bus_mask;
 
-static void __not_in_flash_func(bus_write)(uint8_t reg, uint8_t val)
+static void __no_inline_not_in_flash_func(bus_write)(uint8_t reg, uint8_t val)
 {
 	reg &= 0x1F;
 	gpio_put_masked(bus_mask, a_bits[reg] | d_bits[val]);
@@ -122,7 +122,9 @@ static void __not_in_flash_func(strobe)(void)
 }
 #endif
 
-static void __not_in_flash_func(bus_write)(uint8_t reg, uint8_t val)
+/* Never inlined: in a caller in the flash it would run from there, and a wait for the flash between PHI2's look and CS#
+ * lost a write in 100,000 (2027-01-01) */
+static void __no_inline_not_in_flash_func(bus_write)(uint8_t reg, uint8_t val)
 {
 	shift_out((uint16_t)(ctl | (reg & 0x1Fu) << 8 | val));
 #ifdef SID_KICK_SOCKET

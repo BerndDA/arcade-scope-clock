@@ -80,6 +80,9 @@ PARTS_LOADER = check-start check-update check-dac check-led $(addprefix check-fl
 # Ours over the SID's bus, by the clock on USB (not the SIDKick's own USB); look: only compares
 update: image check-loader
 	python3 tools/bus.py snes $(B)/flash.bin
+# The SIDKick's own, 0.31 or with SKPICO=0.30 that; its settings stay, or DEFAULTS=1: those of the file
+update-sid: image check-loader
+	python3 tools/bus.py sid $(B)/flash.bin $(BASE) $(OTHER) $(if $(DEFAULTS),--defaults)
 look: image
 	python3 tools/bus.py look $(B)/flash.bin
 check-loader: image $(B)/venv/ok $(B)/update.so
@@ -96,4 +99,4 @@ check: $(B)/player
 	@cc -std=gnu11 -O2 -Wall -Wextra -Isrc test/pulse.c src/pulse.c -o $(B)/pulse && $(B)/pulse
 	@cc -std=gnu11 -O2 -Wall -Wextra -Isrc -I$(SNES) test/bench.c src/bench.c $(SNES)/schip.c -o $(B)/bench && $(B)/bench
 
-.PHONY: update look $(PARTS_LOADER) loader build tryout run image flash unflash check-loader check FORCE
+.PHONY: update update-sid look $(PARTS_LOADER) loader build tryout run image flash unflash check-loader check FORCE

@@ -37,7 +37,8 @@ static uint64_t alarm_at;
 /* ---- the SIDKick */
 static enum { SIDS, LOADS, STARTS, UPDATER_ON, BOOTS_SID, SNES_ON } is;
 static uint64_t from_us, deaf;                    /* deaf: it writes its flash until then */
-static uint8_t flash_[SLOAD_FLASH], was1f;
+static uint8_t __attribute__((aligned(4))) flash_[SLOAD_FLASH];
+static uint8_t was1f;
 static struct update up;
 static uint32_t word, lose, lost, heard_sid;
 static uint8_t wire[4096];
@@ -58,7 +59,7 @@ static const struct update_chip chip_ = { flash_, f_erase, f_program, f_say };
 static void restarts(void) { is = LOADS; from_us = fake_us + 3000; word = 0; }
 static void kick_time(void)
 {
-	if (is == LOADS && fake_us > from_us + 60000) { is = BOOTS_SID; from_us = fake_us; }
+	if (is == LOADS && fake_us > from_us + 60000) { is = flash_[SLOAD_AT_UPDATER] == 0xFF || sload_whole((const struct sload_note *)(const void *)(flash_ + SLOAD_AT_NOTES)) ? BOOTS_SID : STARTS; from_us = fake_us; }
 	if (is == BOOTS_SID && fake_us > from_us + 380000) is = SIDS;
 	if (is == STARTS && fake_us > from_us + 25000) { is = UPDATER_ON; update_start(&up, &chip_); }
 	if (is == UPDATER_ON && up.leave && fake_us > from_us) restarts();

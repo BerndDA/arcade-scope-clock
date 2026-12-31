@@ -1,5 +1,5 @@
 """An update of the SIDKick from the Mac's tool to its flash, all of it as it is but the hardware (sidkick_host.c): all goes
-right, on a bad bus, too, and after every cut; what the Mac does wrong does no harm. sidkick_test.py LIB FLASH.bin"""
+right, on a bad bus, too, and after every cut; what the Mac does wrong does no harm. sidkick_test.py LIB FLASH.bin BASE.bin OTHER.bin"""
 import ctypes as c
 import random
 import struct
@@ -89,6 +89,37 @@ bus.run(p, "snes", new, quiet); assert chip() == new; ends("and again")
 # packets when nobody waits for them: no keys
 k0 = look(4); b = b"W\1" + struct.pack("<H", 4100) + b"m" * 4100; p.write(b"\x10" + b + struct.pack("<I", zlib.crc32(b))); wait(1)
 assert look(4) == k0 and chip() == new, "a packet was taken for keys"
+# The SIDKick's own firmware: another version on the chip, with settings it saved
+from image import note, start_sector                            # noqa: E402
+base, other = (Path(a).read_bytes() for a in sys.argv[3:5])
+saved = (b"\0\x0c\1" + rnd.randbytes(253)).ljust(4096, b"\xff")
+def with_settings(b, s): return b[:0x3000] + s + b[0x4000:]
+old = start_sector(other) + other[0x1000:0x100000] + flash[0x100000:0x1F1000] + note(struct.unpack_from("<I", other, 4)[0]).ljust(4096, b"\xff") + flash[0x1F2000:]
+known = [base, other]
+p = start(with_settings(old, saved)); told = []
+assert bus.run(p, "sid", flash, told.append, known) and chip() == with_settings(flash, saved), "another version"
+print(f"its own firmware: {told}"); assert look(1) == look(2); ends("another version")
+assert not bus.run(p, "sid", flash, quiet, known); ends("the same version")
+bus.run(p, "sid", old, quiet, known); assert chip() == with_settings(old, saved), "and back"; ends("and back")
+bus.run(p, "sid", flash, quiet, known, True); assert chip() == flash, "the file's settings"; ends("the file's settings")
+bad = with_settings(old, saved[:300] + b"x" + saved[301:]); p = start(bad); bus.run(p, "sid", flash, quiet, known); assert chip() == flash, "what isn't settings was kept"
+strange = bytearray(old); strange[0x19005] ^= 1; p = start(bytes(strange))
+try: bus.run(p, "sid", flash, quiet, known); sys.exit("an unknown firmware was replaced")
+except bus.Failed as e: assert "nothing was written" in str(e), e
+assert chip() == strange; wait(20)
+p = start(with_settings(old, saved), lose=20000); bus.run(p, "sid", flash, quiet, known); assert chip() == with_settings(flash, saved) and look(6), "on a bad bus"
+for cut in (1, 2, 30, 200, 380):
+    p = start(with_settings(old, saved), cut)
+    try: bus.run(p, "sid", flash, quiet, known); sys.exit("no cut")
+    except bus.Failed: pass
+    half = chip(); assert half[0x1F1000:0x1F2000] == b"\xff" * 4096 or cut == 1, f"cut at {cut}: it says it is whole"
+    bus.run(start(half), "sid", flash, quiet, known); assert chip() == with_settings(flash, saved), f"once more after a cut at {cut}"
+# the Mac goes away in the middle: there is no SID, the updater waits, and our firmware can still be sent
+p = start(with_settings(old, saved)); k = bus.Clock(p); k.ask("O", b"\0"); wait(25)
+assert look(0) == FAILED and look(3) == 3, "the updater doesn't wait"
+bus.run(p, "snes", new, quiet); assert chip()[0x100000:0x1F0000] == new[0x100000:0x1F0000]
+bus.run(p, "sid", flash, quiet, known); assert chip()[:0x100000] == with_settings(flash, saved)[:0x100000]; ends("the SID again")
+print("its own firmware: settings kept, an unknown one left alone, cut off, the Mac gone: right")
 # no updater in the chip, the loader's first version: it says so, and the SID is back
 p = start(flash[:0x1F0000] + b"\xff" * 0x10000)
 try: bus.run(p, "snes", new, quiet); sys.exit("an answer from nobody")
