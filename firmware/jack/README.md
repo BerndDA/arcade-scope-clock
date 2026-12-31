@@ -27,7 +27,7 @@ Needs `make get` in [simulator/tools/jack](../../simulator/tools/jack/README.md)
 | File | What |
 | --- | --- |
 | [engine.txt](engine.txt), [tools/lean.py](tools/lean.py) | Which of the engine's files we take, which functions are cut out of them and which lines changed; the engine itself stays unchanged in `build/jack` |
-| [engine/](engine) | What takes their place: files and caches ([lean_files.cpp](engine/lean_files.cpp)), screens, windows, sound ([lean_screen.cpp](engine/lean_screen.cpp)), the song ([lean_music.cpp](engine/lean_music.cpp)), the menu's own rows ([lean_options.cpp](engine/lean_options.cpp)); what it wants from its platform ([lean_game.h](engine/lean_game.h)) |
+| [engine/](engine) | What takes their place: files and caches ([lean_files.cpp](engine/lean_files.cpp)), screens, windows, sound ([lean_screen.cpp](engine/lean_screen.cpp)), a figure's faces ([lean_faces.cpp](engine/lean_faces.cpp)), the song ([lean_music.cpp](engine/lean_music.cpp)), the menu's own rows ([lean_options.cpp](engine/lean_options.cpp)); what it wants from its platform ([lean_game.h](engine/lean_game.h)) |
 | [tools/pack.cpp](tools/pack.cpp), [engine/data.h](engine/data.h) | The game's data for the flash, made by the original engine: 992 KB |
 | [src/main.c](src/main.c), [src/picture.c](src/picture.c) | The firmware: sound, pad, console, the way back; the strokes into the clock's display list |
 | [test/](test) | The check on the Mac |
@@ -37,7 +37,7 @@ The strokes themselves are the Mac tool's files: [jackseen.cpp](../../simulator/
 ## How it fits
 
 - **RAM: 423 of 512 KB** before the heap, which took 33 KB on the PC (32 bits). **Flash: 1.9 of 2.0 MB** in Kart's place.
-- **Read in place:** bodies and animations lie in the flash as the engine's own structs, their `std::vector`s arrays there ([view.h](engine/view.h)). Only a body's joints, which the engine writes, are in the RAM: 10 KB for all 45.
+- **Read in place:** bodies and animations lie in the flash as the engine's own structs, their `std::vector`s arrays there ([view.h](engine/view.h)). Only a body's joints, which the engine writes, are in the RAM: 10 KB for all 45. A body's faces are bytes in a row instead ([data.h](engine/data.h)).
 - **A screen is a number:** which picture was put there. The pictures' strokes, by hand or traced, are made beforehand (94 KB instead of 1.1 MB), and what in a room hides a figure is kept as runs. Windows are frames of four lines.
 - **What hides what** needs the number of the polygon at each point, 320 x 200 (128 KB; the Mac tool has 640 x 400), but how near it is only for 20 rows at a time.
 - **One polygon at a time** goes from the engine to the strokes, without its table of 500.
@@ -63,7 +63,7 @@ The strokes themselves are the Mac tool's files: [jackseen.cpp](../../simulator/
 | --- | --- |
 | A frame | 37.9 ms on average over the first 3666, at most 66; in the first room 58 ms, 39 of them the strokes |
 | With the camera behind | 40 ms towards the shop's door, 68 to 80 ms across the whole shop. The game's figures are drawn for that camera only, those out of its sight not at all, and what takes longest (`JACK_HOT`) runs in RAM; before that 73 and 93 to 102 ms. A walk through the shop: median 70, at most 90 ms, 651 orbits. The store room, in the demo: median 42, at most 87 ms, 647 orbits |
-| Faster (2027-01-01), the same strokes | the demo's shop with the camera behind: median 41 ms instead of 62, the worst second and a half 62 instead of 96, the worst picture 72 instead of 112. A face counts only in the bands it reaches, a wall only at the points that are looked at, a line beside the picture is dropped before its divisions, an edge whose faces are nowhere seen isn't followed, and while the camera rests its walls stay. The rows above and below are from before |
+| Faster (2027-01-01), the same strokes | the demo's shop with the camera behind: median 34 ms instead of 62, the worst second and a half 49 instead of 96, the worst picture 58 instead of 112. A face counts only in the bands it reaches, a wall only at the points that are looked at, a line beside the picture is dropped before its divisions, an edge whose faces are nowhere seen isn't followed, and while the camera rests its walls stay. A figure that is hidden as a whole has its faces not even read, and the faces of the others are dropped before they are copied: 3 ms instead of 12. What turns a figure's points runs in RAM. The rows above and below are from before |
 | The demo | to THE END as on the Mac (which has at most 764 orbits), by its log every 3 s; the shop median 40, at most 84 ms, 754 orbits. A frame has 67 ms: the few longer ones make it some seconds longer |
 | The talk with Jack, from close by | at most 43 ms, 477 orbits |
 | A frame of a flight | 68 ms, at most 92: about ten for a flight. Walls 8 ms, figures 14, what hides what 14, outlines 11, the room's strokes 17 |

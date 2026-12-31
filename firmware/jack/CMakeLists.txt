@@ -45,6 +45,7 @@ endif()
 # The engine for size, what draws and mixes for speed
 set(LEAN_H "-include;${CMAKE_CURRENT_LIST_DIR}/engine/config.h;-std=gnu++20")
 set_source_files_properties(${ENGINE} PROPERTIES COMPILE_OPTIONS "-Os;-w;${LEAN_H}")
+set_source_files_properties(${HOST}/engine/renderer.cpp PROPERTIES COMPILE_OPTIONS "-O2;-w;${LEAN_H}")
 set_source_files_properties(${LEAN} ${STROKES} PROPERTIES COMPILE_OPTIONS "-O2;-Wall;-Wextra;-Wno-unused-parameter;-Wno-missing-field-initializers;-Wdouble-promotion;${LEAN_H}")
 set_source_files_properties(src/main.c src/picture.c ${DOOMSIM}/doomtext.c PROPERTIES COMPILE_OPTIONS "-O2;-Wall;-Wextra;-Wno-unused-parameter;-Wdouble-promotion")
 set_source_files_properties(${CLOCKS} PROPERTIES COMPILE_OPTIONS "-O3")

@@ -44,6 +44,11 @@ extern uint16_t jack_ids[JACK_H][JACK_W];
 
 void jack_new(void);                            /* a new frame */
 void jack_poly(const float *p, int n, int color, int material);
+/* The same for firmware/jack: its corners' numbers among points; false: not drawn, one is nearer than the engine allows */
+bool jack_face(const float (*points)[3], const uint8_t *corner, int n, int color, int material);
+/* Whether all of a figure is beside the picture or behind walls: its points, those nearer than that left out; the size of
+   its largest ball, in the game's units, times the lens */
+bool jack_hidden(const float (*points)[3], int n, float ball);
 void jack_line(const float *p, int color);
 void jack_ball(const float *p, int color, int material, float size);
 void jack_body_end(void);

@@ -56,7 +56,7 @@ music.cpp sendAdlib musicUpdate initialialize initMusicDriver fadeMusic playMusi
 +     signed char al;
 object.cpp
 renderer.cpp
-# One primitive at a time goes out, so there is no table of them
+# A figure's faces go out by lean_faces.cpp, so there is no table of them
 - #define NUM_MAX_VERTEX_IN_PRIM 64
 + #define NUM_MAX_VERTEX_IN_PRIM 20
 - #define NUM_MAX_PRIM_ENTRY 500
@@ -65,10 +65,21 @@ renderer.cpp
 + char primBuffer[4];
 - char renderBuffer[3261];
 + char renderBuffer[4];
-- primTypeEnum primType = pPrimitive->m_type;
-+ primTypeEnum primType = pPrimitive->m_type; if (positionInPrimEntry) { renderFunctions[primTable[0].type](&primTable[0]); positionInPrimEntry = 0; }
+- sPrimitive* pPrimitive = &pBody->m_primitives[i];
++ sPrimitive* pPrimitive = NULL;
 - for(i=0;i<numOfPrimitiveToRender;i++)
 + for(i=0;i<(int)positionInPrimEntry;i++)
+- out = primBuffer;
++ out = primBuffer; numOfPrimitiveToRender = lean_faces(pBody); numPrim = 0;
+# What moves a figure's points, in RAM
+- void transformPoint(float* ax, float* bx, float* cx)
++ void JACK_HOT transformPoint(float* ax, float* bx, float* cx)
+- void RotateList(point3dStruct* pointPtr, int numOfPoint)
++ void JACK_HOT RotateList(point3dStruct* pointPtr, int numOfPoint)
+- int AnimNuage(int x,int y,int z,int alpha,int beta,int gamma, sBody* pBody)
++ int JACK_HOT AnimNuage(int x,int y,int z,int alpha,int beta,int gamma, sBody* pBody)
+- int RotateNuage(int x,int y,int z,int alpha,int beta,int gamma, sBody* pBody)
++ int JACK_HOT RotateNuage(int x,int y,int z,int alpha,int beta,int gamma, sBody* pBody)
 room.cpp
 # Of its menu what there is: go on, quit
 systemMenu.cpp
@@ -122,7 +133,7 @@ vars.h
 - std::vector<sGroup> m_groups;
 + lean_view<sGroup> m_groups;
 - std::vector<sPrimitive> m_primitives;
-+ lean_view<sPrimitive> m_primitives;
++ lean_view<u8> m_primitives;
 - extern float renderPointList[6400];
 + extern float renderPointList[768];
 - extern unsigned char frontBuffer[320*200];

@@ -61,7 +61,7 @@ void jack_body_end(void)
 }
 
 /* Kept only if it may be on the screen (round: a ball reaches beyond its point) */
-static void add(int kind, const float *p, int n, int color, int material, float size, float round)
+static void JACK_HOT add(int kind, const float *p, int n, int color, int material, float size, float round)
 {
     float x1 = FLT_MAX, x2 = -FLT_MAX, y1 = FLT_MAX, y2 = -FLT_MAX;
 
@@ -89,6 +89,29 @@ void jack_poly(const float *p, int n, int color, int material)
     }
     high(p, n);
     if (area > 0.0f) add(JACK_POLY, p, n, color, material, 0.0f, 0.0f);         /* else its back */
+}
+
+bool JACK_HOT jack_face(const float (*points)[3], const uint8_t *corner, int n, int color, int material)
+{
+    float area = 0.0f, y1 = top, y2 = bottom;
+    const float *a = points[corner[0]];
+
+    for (int i = 0; i < n; i++) {
+        const float *b = points[corner[i + 1 < n ? i + 1 : 0]];
+
+        if (a[2] <= 100.0f) return false;
+        area += a[0] * b[1] - b[0] * a[1];
+        y1 = std::min(y1, a[1]);
+        y2 = std::max(y2, a[1]);
+        a = b;
+    }
+    top = y1;
+    bottom = y2;
+    if (area <= 0.0f) return true;
+    float p[3 * 20];
+    for (int i = 0; i < n; i++) memcpy(p + 3 * i, points[corner[i]], 3 * sizeof *p);
+    add(JACK_POLY, p, n, color, material, 0.0f, 0.0f);
+    return true;
 }
 
 void jack_line(const float *p, int color)
@@ -207,7 +230,11 @@ void JACK_HOT jack_see(void)
 {
     if (seen) return;
     seen = fresh = true;
-    memset(jack_ids, 0, sizeof jack_ids);
+    static int wide[BANDS][2];                  /* what the last frame wrote in each band */
+    for (int b = 0; b < BANDS; b++) {
+        for (int y = b * BAND; y < (b + 1) * BAND && wide[b][1] > wide[b][0]; y++) memset(&jack_ids[y][wide[b][0]], 0, (size_t)(wide[b][1] - wide[b][0]) * sizeof jack_ids[0][0]);
+        wide[b][0] = wide[b][1] = 0;
+    }
     static uint8_t reach[JACK_PRIMS][2];        /* each one's bands, the first and the last */
     int left[BANDS], right[BANDS];              /* where bodies are in each */
     for (int i = 0; i < BANDS; i++) { left[i] = JACK_W; right[i] = 0; }
@@ -227,6 +254,8 @@ void JACK_HOT jack_see(void)
     }
     for (int k = 0; k < BANDS; k++) {
         if (left[k] >= right[k]) continue;      /* nobody there */
+        wide[k][0] = std::max(0, left[k] - 1);
+        wide[k][1] = std::min(JACK_W, right[k] + 1);
         int h = 0;
 
         band = k * BAND;
@@ -244,7 +273,7 @@ void jack_walls_again(void) { walled = kept; }
 
 void JACK_HOT jack_wall(const jack_point *p, int n)
 {
-    float best = 0.0f, gx = 0.0f, gy = 0.0f, w0, slope[8], x1 = FLT_MAX, x2 = -FLT_MAX, y1 = FLT_MAX, y2 = -FLT_MAX;
+    float best = 0.0f, gx = 0.0f, gy = 0.0f, w0, x1 = FLT_MAX, x2 = -FLT_MAX, y1 = FLT_MAX, y2 = -FLT_MAX;
 
     if (!walled) { memset(walls, 0, sizeof walls); walled = true; kept = false; }
     for (int i = 0; i < n; i++) { x1 = std::min(x1, p[i].x); x2 = std::max(x2, p[i].x); y1 = std::min(y1, p[i].y); y2 = std::max(y2, p[i].y); }
@@ -260,20 +289,23 @@ void JACK_HOT jack_wall(const jack_point *p, int n)
     }
     if (best < 1e-3f) return;
     w0 = 1.0f / p->z - p->x * gx - p->y * gy;
-    for (int i = 0; i < n; i++) {
-        const jack_point &a = p[i], &b = p[(i + 1) % n];
-
-        slope[i] = a.y != b.y ? (b.x - a.x) / (b.y - a.y) : 0.0f;
-    }
     const int from = y1 <= 1.0f ? 0 : (int)ceilf((y1 - 1.0f) * 0.5f), to = y2 >= 199.0f ? WALL_H - 1 : (int)floorf((y2 - 1.0f) * 0.5f);
+    struct { float x, y, slope; int from, to; } side[8];        /* those that cross a row, which ones */
+    int sides = 0;
+    for (int i = 0; i < n; i++) {
+        const jack_point &a = p[i], &b = p[i + 1 < n ? i + 1 : 0];
+        const float high = std::min(a.y, b.y), low = std::max(a.y, b.y);
+        const int f = high <= 1.0f ? 0 : (int)ceilf((high - 1.0f) * 0.5f), t = low > 199.0f ? WALL_H - 1 : (int)ceilf((low - 1.0f) * 0.5f) - 1;
+
+        if (f <= t) side[sides++] = { a.x, a.y, (b.x - a.x) / (b.y - a.y), f, t };
+    }
     for (int row = from; row <= to; row++) {
         const float y = 2.0f * (float)row + 1.0f;
         float l = FLT_MAX, r = -FLT_MAX;
 
-        for (int i = 0; i < n; i++) {
-            const jack_point &a = p[i], &b = p[(i + 1) % n];
-            if ((a.y <= y) == (b.y <= y)) continue;
-            const float x = a.x + (y - a.y) * slope[i];
+        for (int i = 0; i < sides; i++) {
+            if (row < side[i].from || row > side[i].to) continue;
+            const float x = side[i].x + (y - side[i].y) * side[i].slope;
             l = std::min(l, x);
             r = std::max(r, x);
         }
@@ -323,6 +355,29 @@ static float JACK_HOT near(int x, int y, int id)
         }
     }
     return k.w + ((float)x + 0.5f) / JACK_FINE * k.gx + ((float)y + 0.5f) / JACK_FINE * k.gy;
+}
+
+bool JACK_HOT jack_hidden(const float (*p)[3], int n, float ball)
+{
+    float x1 = FLT_MAX, x2 = -FLT_MAX, y1 = FLT_MAX, y2 = -FLT_MAX, z = FLT_MAX;
+
+    for (const float (*end)[3] = p + n; p < end; p++) {
+        const float *q = *p;
+
+        if (q[2] <= 100.0f) continue;
+        x1 = std::min(x1, q[0]); x2 = std::max(x2, q[0]);
+        y1 = std::min(y1, q[1]); y2 = std::max(y2, q[1]);
+        z = std::min(z, q[2]);
+    }
+    if (z == FLT_MAX) return true;
+    const float round = ball / z * 1.2f + 3.0f;
+    x1 -= round; x2 += round; y1 -= round; y2 += round;
+    if (x2 < 0.0f || x1 > 320.0f || y2 < 0.0f || y1 > 200.0f) return true;
+    if (!walled) return false;
+    const int l = (int)(std::max(x1, 0.0f) * 0.5f), r = std::min((int)(x2 * 0.5f), WALL_W - 1), b = std::min((int)(y2 * 0.5f), WALL_H - 1);
+    const int w = (int)(WALL_ONE / (z * jack_nearer) * 1.001f) + 1;     /* its nearest point */
+    for (int y = (int)(std::max(y1, 0.0f) * 0.5f); y <= b; y++) for (const uint16_t *o = &walls[y][l], *end = &walls[y][r]; o <= end; o++) if (*o <= w) return false;
+    return true;
 }
 
 bool JACK_HOT jack_open(float x, float y, float w)

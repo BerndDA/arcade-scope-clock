@@ -12,7 +12,9 @@
 struct data_entry { char name[12]; int32_t index; uint32_t at, size; };
 struct data_t { uint32_t magic, size, n; data_entry e[]; };
 
-/* LISTBODY's: where its parts are, from this struct on, and how many */
+/* LISTBODY's: where its parts are, from this struct on, and how many. Its faces as bytes in a row, read much faster than
+   the engine's structs: first the largest ball's size (two bytes), then for each: type << 5 | corners, color, material, each
+   corner's vertex, a ball's size (two bytes) */
 struct data_part { uint32_t at, n; };
 struct data_body { uint16_t flags; int16_t zv[6]; uint8_t scratch[12]; uint16_t none; data_part vertices, order, groups, primitives; };
 /* LISTANIM's */

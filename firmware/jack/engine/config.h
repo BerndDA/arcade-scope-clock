@@ -31,6 +31,7 @@ extern "C" int jack_rand(void);
 
 #include "view.h"
 #include "lean_game.h"
+#include "jackseen.h"                           /* JACK_HOT */
 
 #define printf(...) ((void)0)                    /* what it tells about itself: the viewer is on that wire */
 

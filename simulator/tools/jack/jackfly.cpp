@@ -51,7 +51,7 @@ static void look(const int *at, const int *angle, const int *focal)
 }
 
 struct seen_t { float x, y, z; };               /* before its place on the screen */
-static seen_t turn(const float *p)
+static seen_t JACK_HOT turn(const float *p)
 {
     const float d[3] = { p[0] - eye.at[0], p[1] - eye.at[1], p[2] - eye.at[2] };
     const auto r = [&](int i) { return eye.m[i][0] * d[0] + eye.m[i][1] * d[1] + eye.m[i][2] * d[2]; };
@@ -119,6 +119,8 @@ static void JACK_HOT walls(const fly_data *d)
         if (!(there[i] = hides(d, b))) continue;
         if ((b.b[0] - b.a[0] <= 100) + (b.b[1] - b.a[1] <= 100) + (b.b[2] - b.a[2] <= 100) >= 2) continue;   /* a bar: not worth its time */
         if (beside(b)) continue;
+        seen_t at[8];                           /* its corners, bit k: the farther one along axis k */
+        uint8_t have = 0;
         for (int k = 0; k < 6; k++) {
             const int axis = k >> 1, u = (axis + 1) % 3, w = (axis + 2) % 3;
             const int16_t *side = k & 1 ? b.b : b.a;
@@ -128,12 +130,14 @@ static void JACK_HOT walls(const fly_data *d)
 
             if (k & 1 ? eye.at[axis] <= side[axis] : eye.at[axis] >= side[axis]) continue;
             for (int c = 0; c < 4; c++) {
-                float p[3];
+                const int i = (k & 1) << axis | (c == 1 || c == 2) << u | (c >= 2) << w;
 
-                p[axis] = side[axis];
-                p[u] = c == 1 || c == 2 ? b.b[u] : b.a[u];
-                p[w] = c >= 2 ? b.b[w] : b.a[w];
-                v[c] = turn(p);
+                if (!(have >> i & 1)) {
+                    const float p[3] = { (float)(i & 1 ? b.b : b.a)[0], (float)(i & 2 ? b.b : b.a)[1], (float)(i & 4 ? b.b : b.a)[2] };
+                    at[i] = turn(p);
+                    have |= (uint8_t)(1 << i);
+                }
+                v[c] = at[i];
             }
             for (int c = 0; c < 4; c++) {
                 const seen_t &p = v[c], &q = v[(c + 1) & 3];

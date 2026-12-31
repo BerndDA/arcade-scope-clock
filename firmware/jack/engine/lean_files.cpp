@@ -115,7 +115,7 @@ static sAnimation anims[ANIMS];
 static sHybrid *hybrids[10];
 static sGroup joints[JOINTS];
 
-static_assert(sizeof(sPrimitive) == 16 && sizeof(sGroup) == 24 && sizeof(sGroupState) == 16 && sizeof(sFrame) == 16, "as tools/pack.cpp has them");
+static_assert(sizeof(sGroup) == 24 && sizeof(sGroupState) == 16 && sizeof(sFrame) == 16, "as tools/pack.cpp has them");
 
 template <typename P> static const P *part(const void *of, const data_part &p) { return (const P *)((const char *)of + p.at); }
 
@@ -133,7 +133,7 @@ static void bodies_new(const data_entry *first, int n)
         b.startAnim = NULL;
         b.m_vertices = { part<point3dStruct>(&d, d.vertices), d.vertices.n };
         b.m_groupOrder = { part<uint16>(&d, d.order), d.order.n };
-        b.m_primitives = { part<sPrimitive>(&d, d.primitives), d.primitives.n };
+        b.m_primitives = { part<uint8_t>(&d, d.primitives), d.primitives.n };
         if (d.groups.n > MOST_JOINTS || g + d.groups.n > joints + JOINTS) { lean_stop("TOO MANY JOINTS"); return; }
         memcpy((void *)g, part<sGroup>(&d, d.groups), d.groups.n * sizeof *g);
         b.m_groups = { g, d.groups.n };

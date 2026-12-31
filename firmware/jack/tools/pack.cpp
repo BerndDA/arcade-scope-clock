@@ -23,7 +23,6 @@ void jack_sound(const unsigned char *, int) {}
 /* As engine/config.h's changes make vars.h and anim.h (engine.txt) */
 struct state_t { int16_t type; point3dStruct delta; lean_maybe<point3dStruct> rotate; };
 struct group_t { int16_t start, vertices, base; int8_t org, group; state_t state; };
-struct primitive_t { uint8_t type, material, color, even; uint16_t size; lean_near<uint16_t> points; };
 struct frame_t { uint16_t time; point3dStruct step; lean_near<state_t> groups; };
 
 typedef std::vector<uint8_t> bytes;
@@ -60,23 +59,30 @@ static bytes body(void *raw)
     data_body d = {};
     bytes b(sizeof d);
     std::vector<group_t> g;
-    std::vector<primitive_t> p;
+    bytes p(2);                                 /* data.h */
+    unsigned most = 0;
 
     if (s->m_scratchBuffer.size() > sizeof d.scratch) { fprintf(stderr, "pack: scratch of %zu bytes\n", s->m_scratchBuffer.size()); exit(1); }
     d.flags = s->m_flags;
     memcpy(d.zv, &s->m_zv, sizeof d.zv);
     memcpy(d.scratch, s->m_scratchBuffer.data(), s->m_scratchBuffer.size());
     for (sGroup &x : s->m_groups) g.push_back({ x.m_start, x.m_numVertices, x.m_baseVertices, x.m_orgGroup, x.m_numGroup, state(x.m_state) });
-    for (sPrimitive &x : s->m_primitives) p.push_back({ (uint8_t)x.m_type, x.m_material, x.m_color, x.m_even, x.m_size, {} });
+    for (sPrimitive &x : s->m_primitives) {
+        const int type = x.m_type == processPrim_PolyTexture9 || x.m_type == processPrim_PolyTexture10 ? primTypeEnum_Poly : x.m_type;
+        const size_t n = type == primTypeEnum_Poly ? x.m_points.size() : type == primTypeEnum_Line ? 2 : 1;
+
+        if (type > primTypeEnum_Zixel || type == primTypeEnum_Disk || type == primTypeEnum_Cylinder || n > 20 || s->m_vertices.size() > 256) { fprintf(stderr, "pack: a face of type %d, %zu corners\n", type, n); exit(1); }
+        p.insert(p.end(), { (uint8_t)(type << 5 | n), x.m_color, x.m_material });
+        for (size_t i = 0; i < n; i++) p.push_back((uint8_t)x.m_points[i]);
+        if (type == primTypeEnum_Sphere) { p.push_back((uint8_t)x.m_size); p.push_back((uint8_t)(x.m_size >> 8)); most = std::max<unsigned>(most, x.m_size); }
+        if (type == primTypeEnum_Zixel) most = std::max(most, 20u);
+    }
+    p[0] = (uint8_t)most;
+    p[1] = (uint8_t)(most >> 8);
     d.vertices = { put(b, s->m_vertices.data(), s->m_vertices.size()), (uint32_t)s->m_vertices.size() };
     d.order = { put(b, s->m_groupOrder.data(), s->m_groupOrder.size()), (uint32_t)s->m_groupOrder.size() };
     d.groups = { put(b, g.data(), g.size()), (uint32_t)g.size() };
-    d.primitives = { put(b, p.data(), p.size()), (uint32_t)p.size() };
-    for (size_t i = 0; i < p.size(); i++) {
-        const std::vector<u16> &v = s->m_primitives[i].m_points;
-        const uint32_t at = put(b, v.data(), v.size());
-        place<uint16_t>(b, d.primitives.at + (uint32_t)(i * sizeof(primitive_t) + offsetof(primitive_t, points)), at, v.size());
-    }
+    d.primitives = { put(b, p.data(), p.size()), (uint32_t)s->m_primitives.size() };
     memcpy(b.data(), &d, sizeof d);
     return b;
 }

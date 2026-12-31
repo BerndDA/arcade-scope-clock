@@ -23,6 +23,8 @@ void lean_option(int row, int y, int chosen);
 int lean_next(int row, int by);
 void lean_change(int row, int by);
 bool lean_elsewhere(int acts);
+struct sBody;
+int lean_faces(const struct sBody *b);          /* its faces to jackseen.cpp, from renderPointList: how many */
 extern bool lean_running;                        /* a step forward is a run, without the double tap */
 const int *lean_most(void);                     /* the fullest frame's faces and lines, their points, bodies; left out */
 const char *lean_where(void);
