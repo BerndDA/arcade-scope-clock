@@ -41,6 +41,7 @@ From [Philips' data sheet](https://frank.pocnet.net/other/CRT_Heerlen/D14-362xx_
 | Brightness ceiling | R79 100k, was 82k | At most 20 V above the cut-off, where the D13-621GH allows 30 V: [Brightness](#brightness-r79-sets-the-ceiling) |
 | Heater | R22 14.7k, was 15k: 6.24 V, was 6.13 V | With 15k the lowest output with tolerances is 5.94 V, below the sheet's 6.0 V |
 | J4, J3 | The same nets on the same pins, other tube pins | [Connections](#connections) |
+| J4, J6 | J4 a JST VH, was an XH; J6 a 2-pin JST VH, was a solder pad | One kind of wire for the whole tube, and nothing soldered to the board: [The wire](#the-wire) |
 
 PS1 (6 W), the slow start, fast blanking, the dimming over I2C and the monitor are unchanged.
 
@@ -48,7 +49,7 @@ PS1 (6 W), the slow start, fast blanking, the dimming over I2C and the monitor a
 
 ## Connections
 
-**Don't use a D13-621GH's cable:** the plugs fit, the tube pins are different.
+**Don't use a D13-621GH's cable:** J3's plug fits, the tube pins are different.
 
 | Connector | Pin | Net | Tube pin (base B12-246) |
 | --- | --- | --- | --- |
@@ -56,8 +57,8 @@ PS1 (6 W), the slow start, fast blanking, the dimming over I2C and the monitor a
 | | 2 | K | 2 (k) |
 | | 3 | HTR | 1 (heater) |
 | | 4 | K | 14 (heater) |
-| **J6** solder pad, about −1090 V | 1 | G3_OUT | 4 (g3, focus) |
-| **J4** JST XH, about +40 to +210 V | 1 | PLATE_Y1 | **7 (y2)** |
+| **J6** JST VH, 2-pin, about −1090 V | 1 or 2 | G3_OUT | 4 (g3, focus) |
+| **J4** JST VH, 6-pin, about +40 to +210 V | 1 | PLATE_Y1 | **7 (y2)** |
 | | 2 | PLATE_Y2 | **9 (y1)** |
 | | 3 | ACC | 12 (g2, g4) |
 | | 4 | G5 | 6 (g5) |
@@ -66,9 +67,16 @@ PS1 (6 W), the slow start, fast blanking, the dimming over I2C and the monitor a
 
 - The sheet counts the pins **from below** (seen from the socket side). Positions 8 and 10 have no pin. **Pin 5 is connected inside the tube: leave it free.**
 - Y1 and Y2 are crossed on purpose: a positive input takes PLATE_X1 and PLATE_Y1 down, so the spot moves to PLATE_X2 and PLATE_Y2. On this tube right is x2 and top is y1.
+- **J6** has the focus on both pins: one wire, in either place of the plug; the other place stays empty.
 - **J8** may be plugged either way: turned round, the trace turns the other way.
 - J1, J2, J5 and J7 are as on the [DG7-74A board](../tube-board-74a/README.md#connections).
 - Socket: Philips 55594 (solder tags) or the one from the oscilloscope the tube comes from. Keep that oscilloscope's mu-metal shield and the tube's rotation coil (its leads are at least 35 cm long).
+
+### The wire
+
+All 11 wires to the socket are the same: **silicone HV wire, AWG 22 (0.35 mm²), rated for 3 kV DC or more, 1.7 to 3.0 mm over the insulation**, several colours. For example Letronic's UL 3239, 10 kV, 2.79 mm, 778310 + colour. Wires of J3 and J4 are up to 1.75 kV apart, so 1 kV wire isn't enough, not even for J4 in the same bundle.
+
+J3, J4 and J6 are all JST VH and take the same contact, SVH-21T-P1.1 (AWG 22–18, 1.7–3.0 mm). An XH contact takes 1.9 mm at most, too little for most 3 kV wire. The plugs have 4, 6 and 2 places, so they can't be mixed up unnoticed. Focus has its own plug because it is up to 335 V above the cathode, and VH is rated for 250 V.
 
 ### Picture size
 

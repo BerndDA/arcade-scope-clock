@@ -67,15 +67,15 @@ FP_CP400 = "Capacitor_THT:CP_Radial_D8.0mm_P3.50mm"
 FP_SOT23_5 = "Package_TO_SOT_SMD:SOT-23-5"
 FP_IDC10 = "Connector_IDC:IDC-Header_2x05_P2.54mm_Vertical"
 FP_HDR2 = "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
-FP_JST6 = "Connector_JST:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical"
-FP_VH4 = "Connector_JST:JST_VH_B4P-VH_1x04_P3.96mm_Vertical"     # J3 only: keyed apart from J4
+FP_VH2 = "Connector_JST:JST_VH_B2P-VH_1x02_P3.96mm_Vertical"
+FP_VH4 = "Connector_JST:JST_VH_B4P-VH_1x04_P3.96mm_Vertical"
+FP_VH6 = "Connector_JST:JST_VH_B6P-VH_1x06_P3.96mm_Vertical"
 FP_MGJ6 = "ScopeClock:Converter_DCDC_Murata_MGJ6DxxxxxxSC_THT" 
 FP_QFN20 = "Package_DFN_QFN:QFN-20-1EP_3x3mm_P0.4mm_EP1.65x1.65mm"
 FP_C1812 = "Capacitor_SMD:C_1812_4532Metric"                  # 100 nF 1 kV for the ladder
 FP_HDR4 = "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"
 FP_SOIC16W = "ScopeClock:SOIC-16W_HV_7.5x10.3mm_P1.27mm_Clearance8.1mm"   # both isolators: TI's HV pads, 8.1 mm apart (KiCad's leave 7.3)
 FP_SOT23_6 = "Package_TO_SOT_SMD:SOT-23-6"
-FP_HVWIRE = "Connector_Wire:SolderWire-1sqmm_1x01_D1.4mm_OD3.9mm"   # 3 mm HV wire, soldered in (held at the case grommet)
 
 GROUPS = [
     ("ACC (g2, g4): astigmatism", 44, 162, 76, 186),
@@ -136,13 +136,16 @@ part("J2", "Connector_Generic:Conn_02x05_Odd_Even", "From circle generator J6", 
     "1": "X_IN", "3": "Y_IN", "5": "BLANK_IN", "7": "SYNC_IN",
     "2": "GND", "4": "GND", "6": "GND", "8": "GND", "9": "GND", "10": None})
 TP("TP1", "SYNC_IN", 21, 79)
-# cathode group: ~-1375 V to ground, g1 down to -1500 V; within the plug at most ~120 V. JST VH
-# (3.96 mm), not XH like J4: the two plugs can't be swapped. the focus is up to 335 V above K: its own wire (J6)
+# All three are JST VH (3.96 mm), for one kind of wire to the whole tube: 3 kV or more, up to 3.0 mm over the insulation (an XH
+# contact takes 1.9 mm at most). 4, 2 and 6 pins tell the plugs apart.
+# cathode group: ~-1375 V to ground, g1 down to -1500 V; within the plug at most ~120 V. The focus is up to 335 V above K,
+# more than neighbouring VH pins may have (250 V): its own plug, J6
 part("J3", "Connector_Generic:Conn_01x04", "Tube: g1, k, h, h", FP_VH4, 14, 86,
      {"1": "G1_OUT", "2": "K", "3": "HTR", "4": "K"})
-part("J6", "Connector_Generic:Conn_01x01", "Tube: focus (HV wire)", FP_HVWIRE, 26, 86, {"1": "G3_OUT"})
+# one wire, in either place: both pins carry the focus, so the header has two solder joints and no loose metal beside them
+part("J6", "Connector_Generic:Conn_01x02", "Tube: focus", FP_VH2, 26, 86, {"1": "G3_OUT", "2": "G3_OUT"})
 # deflection group (+15 to +240 V)
-part("J4", "Connector_Generic:Conn_01x06", "Tube: y2, y1, g2+g4, g5, x1, x2", FP_JST6, 14, 98,
+part("J4", "Connector_Generic:Conn_01x06", "Tube: y2, y1, g2+g4, g5, x1, x2", FP_VH6, 14, 98,
      {"1": "PLATE_Y1", "2": "PLATE_Y2", "3": "ACC", "4": "G5", "5": "PLATE_X1", "6": "PLATE_X2"})
 for i in range(4):
     part(f"H{i + 1}", "Mechanical:MountingHole", "M3", "MountingHole:MountingHole_3.2mm_M3",
@@ -521,10 +524,10 @@ BY_REF = {
     'Q5': ('C20069146', 'MMBTA92'),
     'C10': ('', 'EGS2GM4R7F12OT, 4.7 uF 400 V radial (LCSC C112470)'),
     'J2': ('', '2x5 box header 2.54 (LCSC C5665)'),
-    'J3': ('', 'JST B4P-VH (3.96 mm, 4-pin)'),
-    'J4': ('', 'JST B6B-XH-A (2.5 mm, 6-pin)'),
+    'J3': ('', 'JST B4P-VH (3.96 mm, 4-pin; LCSC C160317)'),
+    'J4': ('', 'JST B6P-VH (3.96 mm, 6-pin; LCSC C160314)'),
     'J5': ('', '2.54 mm pin header 1x02, plus a jumper (or a 2-pin Dupont housing to the switch)'),
-    'J6': ('', 'Solder pad for the focus HV wire (the wire is on the order list)'),
+    'J6': ('', 'JST B2P-VH (3.96 mm, 2-pin; LCSC C160315)'),
     'J8': ('', '2.54 mm pin header 1x02'),
     'J7': ('', '2.54 mm pin header 1x04 (a 4-wire Dupont cable from the controller\'s J3)'),
     'U9': ('C5216237', 'ISO1640DWR'),
@@ -555,12 +558,11 @@ finish(jlc=JLC, by_ref=BY_REF)
 ORDER_EXTRAS = [
     (1, "CRT Philips D14-362GH (or GY; /93: with a graticule inside)", "", "The display. Its rotation coil and mu-metal shield: keep the donor's"),
     (1, "Socket for the base B12-246, Philips 55594 (solder tags)", "", "On the tube's base; or the donor's"),
-    (1, "JST XH housing, 6-pin", "JST XHP-6", "Socket wires to J4 (deflection, g2+g4, g5)"),
-    (6, "JST XH crimp contact", "JST SXH-001T-P0.6", "Socket wires to J4"),
+    (1, "JST VH housing, 6-pin", "JST VHR-6N (LCSC C157896)", "Socket wires to J4 (deflection, g2+g4, g5)"),
     (1, "JST VH housing, 4-pin", "JST VHR-4N", "Socket wires to J3 (cathode group)"),
-    (4, "JST VH crimp contact", "JST SVH-21T-P1.1", "Socket wires to J3"),
-    ("5 x ~25 cm", "HV wire, silicone, rated >= 3 kV DC, heater pair >= 0.35 mm2", "", "g1, k, h, h and focus (J3, J6): up to 1.75 kV from the deflection wires"),
-    ("6 x ~25 cm", "HV wire, silicone or PTFE, rated >= 1 kV", "", "Socket to J4"),
+    (1, "JST VH housing, 2-pin", "JST VHR-2N", "The focus wire to J6, in either place; the other stays empty"),
+    (11, "JST VH crimp contact, and some spare", "JST SVH-21T-P1.1 (LCSC C160349)", "Socket wires to J3, J4, J6: AWG 22-18, 1.7-3.0 mm over the insulation"),
+    ("11 x ~25 cm", "HV wire, silicone, AWG 22 (0.35 mm2), rated >= 3 kV DC, 1.7-3.0 mm outside, several colours", "e.g. Letronic UL 3239, 10 kV, 2.79 mm, 778310 + colour", "Socket to J3, J4 and J6: up to 1.75 kV between the wires"),
     (1, "Insulated (ceramic or plastic) trimming tool", "", "RV1 and RV2 sit at up to -1.4 kV"),
     (1, "2.54 mm Dupont housing, 2-pin, with contacts", "", "The rotation coil's wires to J8; turned round, the trace turns the other way"),
     (1, "USB-C cable", "", "15 V in, from the charger's second port"),
