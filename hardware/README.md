@@ -47,7 +47,7 @@ These go in `placement.py`. All are optional, and the defaults suit a 2-layer JL
 
 ## Boards
 
-- [controller/](controller/): Pico 2 W (soldered on its pin headers), two 74HCT541 buffers to 5 V logic, encoder, I2C and GPIO expansion headers, 2×10 IDC to the circle generator ([J1's pinout](controller/controller-J1.png)). 2 layers, 82 × 62 mm.
+- [controller/](controller/): Pico 2 W (soldered on its pin headers), two 74HCT541 buffers to 5 V logic, encoder, I2C and GPIO expansion headers, 2×10 IDC to the circle generator (pinouts: [J1](controller/controller-J1.png), [J2, the encoder](controller/controller-J2.png), [J3, I2C](controller/controller-J3.png), [J4, expansion](controller/controller-J4.png)). 2 layers, 82 × 62 mm.
 - [circle-generator/](circle-generator/): the analog board, 4 layers, 140 × 88 mm; how it works and its limits (orbit frequency, orbits per frame, refresh) in its [README](circle-generator/README.md). Round circles depend on it: keep the filter pairs matched, use C0G capacitors, a star ground, and keep analog and digital returns separate. It also carries the spot killer, so the tube board is protected later too.
 - [power/](power/): USB-C 5 V in, TPS65131 for ±14.5 V, LC filters, JST-XH 5 out to the circle generator ([J2's pinout](power/power-J2.png), [J3, the power switch](power/power-J3.png)). 2 layers, 60 × 40 mm.
 - [tube-board/](tube-board/): the DG7-32 CRT driver, a separate high-voltage project (up to ~750 V): own USB-C 15 V PD input, MC34063 HT boost with negative charge pumps, isolated heater and blanking, push-pull deflection amplifiers. It reads the same 2×5 interface as the scope. Routed, with fab files, not built yet (128 × 88 mm).
