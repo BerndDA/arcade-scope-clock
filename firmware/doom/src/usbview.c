@@ -235,6 +235,8 @@ void usbview_idle(uint32_t us)
     while (time_us_32() - a < us) if (!some()) sleep_us(50);
 }
 
+bool usbview_busy(void) { return on && (next || kind); }
+
 void usbview_reuse(const struct scope_dl *dl)
 {
     if (next == dl) { next = NULL; skipped++; }

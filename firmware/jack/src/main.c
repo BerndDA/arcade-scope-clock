@@ -189,6 +189,7 @@ static void demo_keys(void)
     else if (rest) boot_into(BOOT_GAME);
 }
 
+#define VIEW_US 15000           /* as long a frame waits for its picture to go out to the viewer */
 #define TICKS_MOST 12           /* a frame that took longer: the game goes slower, nobody walks through a wall */
 unsigned lean_frame(void)
 {
@@ -211,9 +212,10 @@ unsigned lean_frame(void)
         watchdog_update();
         pad_poll();
         keys();
-        usbview_idle(0);
+        if (usbview_busy()) usbview_idle(500);  /* (the viewer's page is on: the picture to it takes some 10 ms) */
         if (lean_demo_on()) demo_keys();
-    } while ((now = time_us_64() * 60 / 1000000) < last_tick + (lean_demo_on() && !lean_flight() ? JACKDEMO_TICKS : 1));
+        now = time_us_64() * 60 / 1000000;
+    } while ((usbview_busy() && time_us_32() - b < VIEW_US) || now < last_tick + (lean_demo_on() && !lean_flight() ? JACKDEMO_TICKS : 1));
     const uint64_t ticks = now - last_tick;
     last_tick = now;
     last = time_us_32();
