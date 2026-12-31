@@ -5,7 +5,7 @@
  * left/right change a value, OK picks (on a value it steps forward, so one button does it all;
  * on SETTINGS it opens that page), BACK goes back from SETTINGS, or closes.
  * A scene can have a page of its own, which comes first; Menu again leads to the clock's.
- * From the pad and the serial keys now, the encoder later (main.c).
+ * From the pad, the serial keys and the encoder, which has rules of its own (menu_knob_...; main.c).
  */
 #pragma once
 
@@ -35,12 +35,19 @@ struct menu_app {
 	void (*change)(int i, int dir); /* one step */
 	void (*opened)(void);           /* NULL: nothing to do */
 	const char *const *help;        /* up to a NULL; NULL: none */
+	bool press;                     /* its lines are buttons: the encoder presses them, and doesn't turn their values */
 };
 /* When the menu opens: on the scene's own page, or without one (NULL) on the first of the clock's */
 void menu_reset(const struct menu_app *app);
 bool menu_own(void);     /* the scene's own page is open */
 bool menu_main(void);    /* from the scene's own page to the clock's first; false: it was there already */
 enum menu_action menu_key(enum menu_key k);
+/* The encoder: turning chooses a line; a push picks it, or, on a line with values, lets turning change the value
+ * (then there are arrows around it) until the next push, which starts a game or keeps a setting */
+void menu_knob(void);                   /* it opened the menu: the hints are for it */
+enum menu_action menu_knob_turn(int dir);
+enum menu_action menu_knob_push(void);
+bool menu_knob_done(void);              /* held: ends changing a value; false: it wasn't */
 enum scene menu_scene(void);
 const char *menu_game(void);            /* its name (../system/shelf.h) */
 bool app_game_waits(const char *name);  /* main.c: chosen, but the list or what it keeps is still on its way */

@@ -88,6 +88,7 @@ static struct page pages[3] = {
 static const struct menu_app *app;
 static struct page *page = &pages[0];
 static enum scene picked;
+static bool knob, turning;               /* the encoder is in use; it changes the chosen line's value */
 
 /* The one shown: the chosen one, else the one that starts at once, else the first; "": none is there */
 static const char *shown(void)
@@ -104,6 +105,7 @@ const char *menu_game(void) { return game; }
 void menu_reset(const struct menu_app *a)
 {
 	app = a;
+	knob = turning = false;
 	page = &pages[0];
 	if (!a) return;
 	page = APP;
@@ -116,6 +118,7 @@ bool menu_own(void) { return page == APP; }
 bool menu_main(void)
 {
 	if (page != APP) return false;
+	turning = false;
 	page = &pages[0];
 	return true;
 }
@@ -151,7 +154,7 @@ static bool change(enum kind k, int dir)
 	}
 }
 
-enum menu_action menu_key(enum menu_key k)
+static enum menu_action press(enum menu_key k)
 {
 	if (page == APP) {
 		if (!page->n) return k == MENU_BACK || k == MENU_OK ? MENU_CLOSE : MENU_NONE;
@@ -211,9 +214,15 @@ enum menu_action menu_key(enum menu_key k)
 	return MENU_NONE;
 }
 
+enum menu_action menu_key(enum menu_key k)
+{
+	knob = turning = false;   /* the pad or a key */
+	return press(k);
+}
+
 enum scene menu_scene(void) { return picked; }
 
-int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
+static int page_lines(const char **title, struct scope_menu_line *lines, int *sel)
 {
 	static char val[N_MAIN > N_SETTINGS ? N_MAIN : N_SETTINGS][24];
 
@@ -260,6 +269,66 @@ int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
 	return page->n;
 }
 
+int menu_lines(const char **title, struct scope_menu_line *lines, int *sel)
+{
+	const int n = page_lines(title, lines, sel);
+
+	if (n && knob && !turning) lines[*sel].edit = false;   /* the arrows: only while turning changes it */
+	return n;
+}
+
+/* ---- The encoder */
+void menu_knob(void) { knob = true; }
+
+enum menu_action menu_knob_turn(int dir)
+{
+	knob = true;
+	if (turning) return press(dir > 0 ? MENU_RIGHT : MENU_LEFT);
+	return press(dir > 0 ? MENU_DOWN : MENU_UP);
+}
+
+/* The chosen line has a value that is picked first, and then started */
+static bool starts(void)
+{
+	if (page == APP) return false;
+	const enum kind k = page->items[page->sel].kind;
+	return k == C64GAME || k == VXCART || k == GBCART || k == PROGRAM;
+}
+
+enum menu_action menu_knob_push(void)
+{
+	struct scope_menu_line lines[MENU_LINES_MAX];
+	const char *title;
+	int sel;
+
+	knob = true;
+	if (turning) {
+		turning = false;
+		return starts() ? press(MENU_OK) : MENU_NONE;
+	}
+	if (page_lines(&title, lines, &sel) && lines[sel].edit && !(page == APP && app->press)) {
+		turning = true;
+		return MENU_NONE;
+	}
+	return press(MENU_OK);
+}
+
+bool menu_knob_done(void)
+{
+	const bool was = turning;
+
+	knob = true;
+	turning = false;
+	return was;
+}
+
+static const char *hint(void)
+{
+	if (!knob) return page == APP ? "B BACK   MENU: MAIN MENU" : "A SELECT   B BACK";
+	if (turning) return starts() ? "TURN: WHICH   PUSH: START" : "TURN: CHANGE   PUSH: OK";
+	return page == APP ? "HOLD: MAIN MENU" : page == &pages[0] ? "PUSH: SELECT   HOLD: CLOSE" : "PUSH: SELECT   HOLD: BACK";
+}
+
 void menu_draw(struct scope_dl *dl)
 {
 	struct scope_menu_line lines[MENU_LINES_MAX];
@@ -273,8 +342,8 @@ void menu_draw(struct scope_dl *dl)
 	}
 	if (!n) {
 		scope_text(dl, title, 0, 0.83f, 0.13f);
-		scope_text(dl, "B BACK   MENU: MAIN MENU", 0, -0.86f, 0.07f);
+		scope_text(dl, hint(), 0, -0.86f, 0.07f);
 		return;
 	}
-	scope_menu_draw(dl, title, lines, n, sel, &page->top, page == APP ? "B BACK   MENU: MAIN MENU" : "A SELECT   B BACK");
+	scope_menu_draw(dl, title, lines, n, sel, &page->top, hint());
 }

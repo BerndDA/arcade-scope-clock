@@ -15,6 +15,7 @@
 #include "calib.h"
 #include "cards.h"
 #include "console.h"
+#include "encoder.h"
 #include "app.h"
 #include "letters.h"
 #include "strokes.h"
@@ -249,7 +250,7 @@ static uint32_t hold_left, hold_right, hold_fire;
 static bool held(uint32_t until) { return (int32_t)(until - ms_now()) > 0; }
 static bool stat_now = true;
 
-/* ---- The menu (menu.c): opened with Menu or Select on the pad, or m */
+/* ---- The menu (menu.c): opened with Menu or Select on the pad, m, or a push on the encoder */
 #define MENU_IDLE_MS 30000   /* closes after 30 s without a key */
 static bool menu_open, wait_release;
 /* The menu is drawn when it changes, else on one pass in MENU_EVERY (the drift, the Wi-Fi state): its
@@ -348,17 +349,39 @@ static bool menu_again(void)
 	return menu_main();
 }
 
-static void menu_input(enum menu_key k)
+static void menu_act(enum menu_action a)
 {
 	menu_t = ms_now();
 	menu_new = true;
-	switch (menu_key(k)) {
+	switch (a) {
 	case MENU_CLOSE: *game_waits = 0; close_menu(); break;
 	case MENU_SCENE: *game_waits = 0; set_scene(menu_scene(), false); close_menu(); break;
 	case MENU_SETTING: save_later(); break;
 	case MENU_CAL: cal_enter(); close_menu(); break;
 	case MENU_GAME: app_game(menu_game()); break;
 	default: break;
+	}
+}
+
+static void menu_input(enum menu_key k) { menu_act(menu_key(k)); }
+
+/* The encoder: only for the menu. Without it a push opens it, in every scene, and turning does nothing: the games
+ * have the pad. Held it is as m: on from the scene's own page to the clock's, back from SETTINGS, or it closes */
+static void knob_poll(uint32_t now)
+{
+	int n = encoder_turned();
+	const enum encoder_event e = encoder_button(now);
+
+	for (; menu_open && n; n += n > 0 ? -1 : 1) menu_act(menu_knob_turn(n));
+	if (e == ENCODER_NONE) return;
+	if (!menu_open) {
+		open_menu();
+		menu_knob();
+	} else if (e == ENCODER_PUSH) menu_act(menu_knob_push());
+	else if (menu_knob_done()) menu_act(MENU_NONE);
+	else if (!menu_again()) {
+		menu_input(MENU_BACK);
+		menu_knob();
 	}
 }
 
@@ -738,6 +761,7 @@ int main(void)
 	lines_start();
 	bool wifi = timesync_init();
 	lines_usb(wifi);
+	encoder_init();
 	if (wifi && settings.ssid[0]) timesync_connect();   /* it joins in the background meanwhile */
 	sleep_ms(1500);     /* time for a serial monitor to attach after the USB reset */
 	if (watchdog_hw->scratch[0] == FAULT_MAGIC) {
@@ -789,6 +813,7 @@ int main(void)
 		struct pad_state pad = pad_get();
 		uint8_t pressed = pad.buttons & (uint8_t)~pad_prev;
 		pad_prev = pad.buttons;
+		knob_poll(now);
 		if (menu_open) {
 			if (pressed & (PAD_MENU | PAD_SELECT)) { if (!menu_again()) close_menu(); }
 			else if (pressed & PAD_A) menu_input(MENU_OK);
@@ -797,7 +822,7 @@ int main(void)
 			if (repeat(&rep_d, pad.down, now)) menu_input(MENU_DOWN);
 			if (repeat(&rep_l, pad.left, now)) menu_input(MENU_LEFT);
 			if (repeat(&rep_r, pad.right, now)) menu_input(MENU_RIGHT);
-			if (menu_open && now - menu_t > MENU_IDLE_MS) close_menu();
+			if (menu_open && (int32_t)(now - menu_t) > MENU_IDLE_MS) close_menu();   /* (signed: a key in this pass is later than now) */
 		} else {
 			const bool gb = gameboy_playing();   /* SELECT and START are the Game Boy's */
 			if (pressed & (PAD_MENU | (scene == SCENE_VECTREX || gb ? 0 : PAD_SELECT))) open_menu();   /* (a Vectrex button there) */

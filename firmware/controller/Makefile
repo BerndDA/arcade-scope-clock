@@ -42,8 +42,9 @@
 #   make preview  the menu, @cal and @strokes as the beam draws them
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc/output -Isrc/sound -Isrc/scenes -Isrc/system -I../common/crazy -I../common/scope
 
-check: build-host/sidkick.so build-host/weather_test build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/snes_wire_test build-host/song.spc build-host/roms_test build-host/times_test build-host/mod_test build-host/menu_test build-host/install_test build-host/brightness_test build-host/stations_test
+check: build-host/sidkick.so build-host/weather_test build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/snes_wire_test build-host/song.spc build-host/roms_test build-host/times_test build-host/mod_test build-host/menu_test build-host/install_test build-host/brightness_test build-host/stations_test build-host/encoder_test
 	build-host/menu_test
+	build-host/encoder_test
 	build-host/weather_test
 	build-host/brightness_test
 	build-host/stations_test tools/radio.m3u
@@ -282,6 +283,10 @@ build-host/weather_test: test/weather_test.c test/svg.h src/scenes/weather_scene
 build-host/brightness_test: test/brightness_test.c src/output/brightness.c src/output/brightness.h src/scenes/menu.c src/scenes/menu.h test/fake/hardware/i2c.h
 	@mkdir -p build-host
 	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/snes -I../common/boot -o $@ test/brightness_test.c src/output/brightness.c src/scenes/menu.c $(wildcard ../common/scope/*.c) -lm
+
+build-host/encoder_test: test/encoder_test.c src/system/encoder.c src/system/encoder.h
+	@mkdir -p build-host
+	cc -std=gnu11 -O2 -Wall -Wextra -Werror -Itest/encoder_sdk -Isrc/system -o $@ test/encoder_test.c
 
 build-host/stations_test: test/stations_test.c src/sound/stations.c src/sound/stations.h
 	@mkdir -p build-host

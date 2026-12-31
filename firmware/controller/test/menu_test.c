@@ -220,6 +220,50 @@ int main(void)
 	menu_key(MENU_OK);
 	menu_key(MENU_OK);
 	if (dac_led_on(DAC_GAMEBOY) || sid_led || dac_led_on(DAC_MOD)) { printf("GAME BOY's LED isn't off\n"); bad++; }
+	/* the encoder: turning chooses; a push on a line with values lets it turn them, the next one starts the game */
+	strcpy(settings.ssid, "home");
+	for (int k = 0; k < ON_SERVER; k++) on_server[k].there = true;
+	shelf_flash("FZERO", "");
+	menu_reset(NULL);
+	menu_knob();
+	#define AT(what) for (int i = 0; i < MENU_LINES_MAX && (menu_lines(&title, l, &sel), strcmp(l[sel].label, what)); i++) menu_knob_turn(1)
+	#define VALUE (menu_lines(&title, l, &sel), l[sel].value)
+	AT("GAMES");
+	if (strcmp(l[sel].label, "GAMES") || l[sel].edit) { printf("encoder: not at GAMES, or arrows already\n"); bad++; }
+	char first[24];
+	snprintf(first, sizeof first, "%s", VALUE);
+	if (menu_knob_push() != MENU_NONE || (menu_lines(&title, l, &sel), !l[sel].edit)) { printf("encoder: GAMES doesn't turn\n"); bad++; }
+	if (menu_knob_turn(1) != MENU_NONE || !strcmp(first, VALUE) || strcmp(l[sel].label, "GAMES")) { printf("encoder: no other game\n"); bad++; }
+	menu_knob_turn(-1);
+	if (strcmp(first, VALUE)) { printf("encoder: not back at the game\n"); bad++; }
+	if (menu_knob_push() != MENU_GAME) { printf("encoder: doesn't start the game\n"); bad++; }
+	menu_knob_push();
+	if (!menu_knob_done() || menu_knob_done() || (menu_lines(&title, l, &sel), l[sel].edit)) { printf("encoder: held doesn't end it\n"); bad++; }
+	/* a line without values: at once */
+	AT("ANALOG CLOCK");
+	if (menu_knob_push() != MENU_SCENE || menu_scene() != SCENE_ANALOG) { printf("encoder: not the analog clock\n"); bad++; }
+	/* a setting: turning changes it, the push keeps it */
+	AT("SETTINGS");
+	menu_knob_push();
+	AT("DRIFT");
+	const bool drift = settings.drift;
+	if (menu_knob_push() != MENU_NONE || settings.drift != drift || menu_knob_turn(1) != MENU_SETTING || settings.drift == drift) { printf("encoder: not the drift\n"); bad++; }
+	if (menu_knob_push() != MENU_NONE || settings.drift == drift) { printf("encoder: the push changes the drift\n"); bad++; }
+	menu_knob_turn(1);
+	if (menu_lines(&title, l, &sel), !strcmp(l[sel].label, "DRIFT")) { printf("encoder: doesn't go on\n"); bad++; }
+	/* the pad takes over: its arrows are there again */
+	menu_knob_turn(-1); menu_knob_push();
+	menu_key(MENU_DOWN); menu_key(MENU_UP);
+	if (menu_lines(&title, l, &sel), !l[sel].edit || menu_knob_done()) { printf("encoder: still on after the pad\n"); bad++; }
+	/* RESET is a button: two pushes, and turning doesn't do it; a help page closes */
+	menu_reset(&help_cal);
+	const int resets = cal_resets;
+	menu_knob_push(); menu_knob_turn(1);
+	if (cal_resets != resets) { printf("encoder: reset by turning\n"); bad++; }
+	menu_knob_push();
+	if (cal_resets != resets + 1) { printf("encoder: no reset\n"); bad++; }
+	menu_reset(&help_letters);
+	if (menu_knob_turn(1) != MENU_NONE || menu_knob_push() != MENU_CLOSE) { printf("encoder: a help page\n"); bad++; }
 	if (!bad) printf("menu_test: ok\n");
 	return bad != 0;
 }

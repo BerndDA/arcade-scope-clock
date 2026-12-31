@@ -27,7 +27,7 @@ static const char *const cal_help[] = {
 	"SETTLE: SMALL, BUT NO STREAKS",
 	"RV1, RV2: THIN DIAGONALS",
 	"UP/DOWN: WHICH   L/R: CHANGE", NULL};
-const struct menu_app help_cal = {.title = "CALIBRATE", .n = 1, .labels = cal_labels, .value = cal_value, .change = cal_change, .opened = cal_opened, .help = cal_help};
+const struct menu_app help_cal = {.title = "CALIBRATE", .n = 1, .labels = cal_labels, .value = cal_value, .change = cal_change, .opened = cal_opened, .help = cal_help, .press = true};
 
 static const char *const letters_help[] = {
 	"LEFT HALF: AS BEFORE",

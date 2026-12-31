@@ -7,6 +7,7 @@
  */
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "calib.h"
 #include "help.h"
@@ -59,7 +60,7 @@ static const char *own_value(int i) { (void)i; return "RANDOM"; }
 int main(void)
 {
 	const int px = 800;
-	for (int s = 0; s < 13; s++) {
+	for (int s = 0; s < 15; s++) {
 		if (s == 1) menu_key(MENU_UP);   /* the first page's last line: SETTINGS */
 		if (s == 2) menu_key(MENU_OK);   /* its page */
 		scope_dl_begin(&dl, 0, 0);
@@ -67,6 +68,16 @@ int main(void)
 		if (s < 3) {
 			menu_draw(&dl);
 			snprintf(name, sizeof name, "build-host/menu-%d.svg", s + 1);
+		} else if (s > 12) {             /* by the encoder: at GAMES, then turning its value */
+			if (s == 13) {
+				struct scope_menu_line l[MENU_LINES_MAX];
+				const char *title;
+				int sel;
+				menu_reset(NULL);
+				while (menu_lines(&title, l, &sel), strcmp(l[sel].label, "GAMES")) menu_knob_turn(1);
+			} else menu_knob_push();
+			menu_draw(&dl);
+			snprintf(name, sizeof name, "build-host/menu-knob-%d.svg", s - 12);
 		} else if (s == 12) {
 			menu_reset(&clock_menu);
 			menu_draw(&dl);

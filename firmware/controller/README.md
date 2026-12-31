@@ -66,6 +66,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | Pad **Start** | next clock face or game (digital, analog, crazy, WEATHER, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS if it is loaded, TRAILER, BUBBLE BOBBLE, VECTREX, FROGGER, BOULDER DASH, THRUST, SNES TUNES if they are loaded, MOD TUNES with a server) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
 | Pad **Menu** or **Select** | the menu, see below |
+| **Encoder** push | the menu, too ([below](#with-the-encoder)) |
 
 `make monitor` ([tools/monitor.py](tools/monitor.py), Python's standard library only) shows the console and passes the keys on, arrows included; Ctrl+C stops it, and after a restart of the Pico (`make flash`) it connects again by itself. `PORT=/dev/cu.usbmodem…` picks the port if more than one Pico is connected. `screen /dev/cu.usbmodem* 115200` works too (leave with Ctrl-A, K, y).
 
@@ -78,6 +79,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | **[src/system/](src/system)** | **the main loop, the settings, Wi-Fi, the pad** |
 | [main.c](src/system/main.c), [app.h](src/system/app.h) | Core 0: the scenes, the menu, the keys and the pad's buttons; draws the scene at 50 Hz into a free display list and hands it over. `app.h`: what the console may see and do |
 | [mode.c](src/system/mode.c), [mode.h](src/system/mode.h), [link/](link) | The modes: scenes with a machine of their own behind one interface, their variables in the same RAM ([below](#the-modes-shared-ram)) |
+| [encoder.c](src/system/encoder.c), [encoder.h](src/system/encoder.h) | The rotary encoder on J2: its clicks by interrupt, its switch pushed or held; its test: [test/encoder_test.c](test/encoder_test.c) |
 | [cards.c](src/system/cards.c), [cards.h](src/system/cards.h) | The pad's cards: each scene's, the menu's, `@cal`'s, `@letters'`, `@strokes'`, `@tilt`'s and `@spiral`'s |
 | [console.c](src/system/console.c), [console.h](src/system/console.h) | The serial console's line after `@` (`@wifi`, `@tz`, `@cal`, `@radio`, ...) and the help |
 | [roms.c](src/system/roms.c), [roms.h](src/system/roms.h) | The games from the server: their list, the choice in the menu, the file into the shared RAM; [crc32.c](src/system/crc32.c) checks it |
@@ -241,6 +243,20 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 The shown scene (not the test pattern, VIDEO, TRAILER or GAME BOY), the web radio's station and what a scene's own menu sets are kept on the [server](#files-from-a-server). The drift, the screen and its edge, the SID chip, the speaker and the circle generator's calibration (`@cal`) are stored in the settings (version 10; older ones are read and kept): when the menu closes, or 5 s after the last Start or key, so stepping through the scenes doesn't write the flash each time (every write darkens the beam for about 50 ms). After a restart the clock shows the same scene again, once the server has said which. The encoder will drive the same menu: turning for up and down, pressing for OK.
 
 ![The menu](docs/menu.png) ![SETTINGS](docs/menu-settings.png)
+
+### With the encoder
+
+The rotary encoder on the controller's J2 works the menu, without the pad. It is only for the menu: the games never get it, and Kart, Doom and the other programs of their own don't read it.
+
+| | Menu closed | Menu open | While a value is changed |
+| --- | --- | --- | --- |
+| Turn | nothing | the line above or below | the value |
+| Push | opens the menu, in every scene | picks the line; on one with values: turning changes the value from now on, arrows stand around it | C64, VECTREX, GAME BOY, GAMES: starts the one shown; a setting: keeps it |
+| Hold (0.6 s) | opens it, too | as `m`: from a scene's own page to the clock's menu, from SETTINGS back, else it closes | ends changing it, without starting anything |
+
+A value changes at once while turning, as with the pad; there is no going back to the one before. The bottom line says what push and hold do.
+
+**Wiring** (a breakout as the KY-040, [J2's picture](../../hardware/controller/controller-J2.png)): CLK to pin 1 (GP10), DT to pin 2 (GP11), SW to pin 3 (GP12), GND to pin 4, and + to 3.3 V, J3's pin 2 ([picture](../../hardware/controller/controller-J3.png)), never to 5 V. If it turns the wrong way, swap CLK and DT. One click is expected to be a whole cycle of both contacts, as on the KY-040 and most EC11; on one that rests in the middle of a cycle, only every second click would count ([encoder.c](src/system/encoder.c)). Without an encoder the inputs are pulled up and nothing happens.
 
 ### A scene's own menu
 
