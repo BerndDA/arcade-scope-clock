@@ -484,6 +484,7 @@ const fly_data *jackfly_make(uint32_t *size)
     d.whole[1] = (uint16_t)numbers.size();
     room(numbers, o, d, 2, { 2, 6 });
     d.whole[2] = (uint16_t)numbers.size();
+    if (numbers.size() > FLY_WHOLE) { fprintf(stderr, "jackfly: FLY_WHOLE is too small for %zu\n", numbers.size()); exit(1); }
     all.resize(sizeof d + boxes.size() * sizeof(fly_box) + o.size() * sizeof(fly_stroke) + numbers.size() * 2);
     memcpy(all.data(), &d, sizeof d);
     memcpy(all.data() + sizeof d, boxes.data(), boxes.size() * sizeof(fly_box));

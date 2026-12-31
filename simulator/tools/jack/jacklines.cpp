@@ -88,8 +88,13 @@ template <typename S, typename P> static void pieces(float x1, float y1, float x
 /* Whether one of two primitives is seen at a point or beside it */
 static bool JACK_HOT near(int x, int y, int one, int two)
 {
-    for (int b = std::max(0, y - 1); b <= std::min(JACK_H - 1, y + 1); b++) for (int a = std::max(0, x - 1); a <= std::min(JACK_W - 1, x + 1); a++)
-        if (jack_ids[b][a] && (jack_ids[b][a] == one || jack_ids[b][a] == two)) return true;
+    const uint16_t *o = &jack_ids[y][x];
+    const auto is = [one, two = two ? two : one](int id) { return id == one || id == two; };
+
+    if (is(*o)) return true;                    /* mostly */
+    if (x > 0 && y > 0 && x < JACK_W - 1 && y < JACK_H - 1)
+        return is(o[-1]) || is(o[1]) || is(o[-JACK_W]) || is(o[JACK_W]) || is(o[-JACK_W - 1]) || is(o[-JACK_W + 1]) || is(o[JACK_W - 1]) || is(o[JACK_W + 1]);
+    for (int b = std::max(0, y - 1); b <= std::min(JACK_H - 1, y + 1); b++) for (int a = std::max(0, x - 1); a <= std::min(JACK_W - 1, x + 1); a++) if (is(jack_ids[b][a])) return true;
     return false;
 }
 
@@ -172,12 +177,16 @@ static void ball(int id, const jack_prim &p)
     if (mask) doomlines_put(DOOMLINES_ELLIPSE, mask, DOOMLINES_THINGS, sx(c.x), sy(c.y), sx(160.0f + rx), sy(100.0f - ry));
 }
 
-/* An edge as one of its two faces has it: from its corner k to the next. The key: its ends in 16ths, the same for both */
-struct half_t { int16_t key[4]; uint16_t face; uint8_t k; };
+/* An edge as one of its two faces has it: from its corner k to the next. a, b: its ends in 16ths, the same for both.
+   corner: face * 256 + k. Three words, so they are sorted quickly */
+struct half_t { uint32_t a, b, corner; };
 static half_t halves[HALVES];
-static uint16_t order[HALVES];
 
-static int16_t sixteenth(float v) { return (int16_t)lrintf(std::clamp(v * 16.0f, -32000.0f, 32000.0f)); }
+static uint32_t sixteenths(const jack_point &p)
+{
+    const auto of = [](float v) { return (uint32_t)(lrintf(std::clamp(v * 16.0f, -32000.0f, 32000.0f)) + 32768); };
+    return of(p.x) << 16 | of(p.y);
+}
 
 /* Jack of the title: his face is what one has to see of him. He is known by his spring, that many lines of its colour; his
    eyes and his mouth have a colour each, which nothing else of him has */
@@ -245,38 +254,38 @@ static void JACK_HOT body(const jack_body &it)
     const bool jack = is_jack(it);
     int n = 0;
 
+    if (std::none_of(&jack_prims[it.from], &jack_prims[it.to], [](const jack_prim &p) { return p.seen; })) return;     /* behind something */
+
     for (int i = it.from; i < it.to; i++) {
         const jack_prim &p = jack_prims[i];
         const jack_point *q = &jack_points[p.first];
 
         if (jack && (p.kind == JACK_BALL || thin_line(p))) continue;
+        if (p.kind != JACK_POLY && !p.seen) continue;
         if (p.kind == JACK_BALL) { ball(i + 1, p); continue; }
         if (p.kind == JACK_LINE) {
             pieces(q[0].x, q[0].y, q[1].x, q[1].y, [&](int x, int y) { return near(x, y, i + 1, i + 1); }, [&](float a, float b, float c, float d) { inside.push_back({ a, b, c, d }); });
             continue;
         }
+        uint32_t to = 0;
         for (int k = 0; k < p.n && n < HALVES; k++) {
             const jack_point &a = q[k], &b = q[(k + 1) % p.n];
-            half_t &h = halves[n];
+            const uint32_t from = k ? to : sixteenths(a);
 
-            h = { { sixteenth(a.x), sixteenth(a.y), sixteenth(b.x), sixteenth(b.y) }, (uint16_t)(i + 1), (uint8_t)k };
-            if (h.key[0] > h.key[2] || (h.key[0] == h.key[2] && h.key[1] > h.key[3])) { std::swap(h.key[0], h.key[2]); std::swap(h.key[1], h.key[3]); }
-            order[n] = (uint16_t)n;
-            n++;
+            to = sixteenths(b);
+            halves[n++] = { std::min(from, to), std::max(from, to), (uint32_t)(i + 1) << 8 | (uint32_t)k };
         }
     }
-    std::sort(order, order + n, [](uint16_t a, uint16_t b) {
-        for (int i = 0; i < 4; i++) if (halves[a].key[i] != halves[b].key[i]) return halves[a].key[i] < halves[b].key[i];
-        return a < b;
-    });
+    std::sort(halves, halves + n, [](const half_t &a, const half_t &b) { return a.a != b.a ? a.a < b.a : a.b != b.b ? a.b < b.b : a.corner < b.corner; });
     for (int i = 0, end; i < n; i = end) {      /* two faces of the body that look this way; one of them missing: its outline */
-        const half_t &h = halves[order[i]];
-        const int one = h.face;
+        const half_t &h = halves[i];
+        const int one = (int)(h.corner >> 8), corner = (int)(h.corner & 255);
         int two = 0;
 
-        for (end = i + 1; end < n && !memcmp(halves[order[end]].key, h.key, sizeof h.key); end++) if (halves[order[end]].face != one) two = halves[order[end]].face;
+        for (end = i + 1; end < n && halves[end].a == h.a && halves[end].b == h.b; end++) if ((int)(halves[end].corner >> 8) != one) two = (int)(halves[end].corner >> 8);
+        if (!jack_prims[one - 1].seen && !(two && jack_prims[two - 1].seen) && !jack) continue;
         const jack_prim &a = jack_prims[one - 1];
-        const jack_point &p = jack_points[a.first + h.k], &q = jack_points[a.first + (h.k + 1) % a.n];
+        const jack_point &p = jack_points[a.first + corner], &q = jack_points[a.first + (corner + 1) % a.n];
 
         if (two) {
             const jack_prim &b = jack_prims[two - 1];

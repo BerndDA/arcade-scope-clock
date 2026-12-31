@@ -30,6 +30,7 @@ struct jack_point { float x, y, z; };           /* the game's pixels; z: from th
 struct jack_prim {
     uint8_t kind, color, material, n;
     uint16_t first;                             /* its n points in jack_points */
+    bool seen;                                  /* after jack_see(): false: it is nowhere in jack_ids */
     float size;                                 /* a ball's radius */
 };
 struct jack_body { int from, to; float top, bottom; };  /* a figure or thing: its primitives; how high it is, its back too */
@@ -50,6 +51,7 @@ extern float jack_nearer;                       /* what comes next is this many 
 /* For a flight (jackfly.cpp): what only hides, from either side, coarser and apart from the bodies: a convex polygon, n at
    most 8. After jack_new(), before jack_see() */
 void jack_wall(const jack_point *p, int n);
+void jack_walls_again(void);                    /* instead of them all: those of the frame before */
 /* What stands before the bodies so far, between l, t and r, b (the game's pixels). mask: its first row, how many, for
    each and one more where its runs begin, then the runs: from x to before x */
 void jack_hide(const uint16_t *mask, int l, int t, int r, int b);

@@ -63,6 +63,7 @@ The strokes themselves are the Mac tool's files: [jackseen.cpp](../../simulator/
 | --- | --- |
 | A frame | 37.9 ms on average over the first 3666, at most 66; in the first room 58 ms, 39 of them the strokes |
 | With the camera behind | 40 ms towards the shop's door, 68 to 80 ms across the whole shop. The game's figures are drawn for that camera only, those out of its sight not at all, and what takes longest (`JACK_HOT`) runs in RAM; before that 73 and 93 to 102 ms. A walk through the shop: median 70, at most 90 ms, 651 orbits. The store room, in the demo: median 42, at most 87 ms, 647 orbits |
+| Faster (2027-01-01), the same strokes | the demo's shop with the camera behind: median 41 ms instead of 62, the worst second and a half 62 instead of 96, the worst picture 72 instead of 112. A face counts only in the bands it reaches, a wall only at the points that are looked at, a line beside the picture is dropped before its divisions, an edge whose faces are nowhere seen isn't followed, and while the camera rests its walls stay. The rows above and below are from before |
 | The demo | to THE END as on the Mac (which has at most 764 orbits), by its log every 3 s; the shop median 40, at most 84 ms, 754 orbits. A frame has 67 ms: the few longer ones make it some seconds longer |
 | The talk with Jack, from close by | at most 43 ms, 477 orbits |
 | A frame of a flight | 68 ms, at most 92: about ten for a flight. Walls 8 ms, figures 14, what hides what 14, outlines 11, the room's strokes 17 |

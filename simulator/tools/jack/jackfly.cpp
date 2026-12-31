@@ -2,6 +2,7 @@
 #include "common.h"
 
 #include <math.h>
+#include <string.h>
 
 #include <algorithm>
 
@@ -60,6 +61,31 @@ static seen_t turn(const float *p)
 static seen_t cut(const seen_t &a, const seen_t &b) { const float t = (NEAR - a.z) / (b.z - a.z); return { a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, NEAR }; }
 static jack_point screen(const seen_t &p) { return { p.x * eye.focal[1] / p.z + 160.0f, p.y * eye.focal[2] / p.z + 100.0f, p.z }; }
 
+/* Whether a box is beside the picture or behind the eye as a whole: known by five planes, each a little outside */
+static struct { float n[3], at; } planes[5];
+static void edges(void)
+{
+    for (int i = 0; i < 5; i++) {
+        const int axis = i >> 1;                /* 0: left, right; 1: above, below; 2: behind */
+        const float far = axis == 0 ? 162.0f : 102.0f, f = axis == 2 ? 0.0f : i & 1 ? -eye.focal[1 + axis] : eye.focal[1 + axis], z = axis == 2 ? 1.0f : far;
+
+        planes[i].at = eye.focal[0] * z - (axis == 2 ? NEAR - 1.0f : 0.0f);
+        for (int k = 0; k < 3; k++) {
+            planes[i].n[k] = eye.m[axis == 2 ? 0 : axis][k] * f + eye.m[2][k] * z;
+            planes[i].at -= planes[i].n[k] * eye.at[k];
+        }
+    }
+}
+static bool JACK_HOT beside(const fly_box &b)
+{
+    for (const auto &p : planes) {
+        float most = p.at;                      /* at its corner farthest inside */
+        for (int k = 0; k < 3; k++) most += p.n[k] * (float)(p.n[k] > 0.0f ? b.b[k] : b.a[k]);
+        if (most < 0.0f) return true;
+    }
+    return false;
+}
+
 /* ---- What hides ---- */
 
 static bool JACK_HOT hides(const fly_data *d, const fly_box &b)
@@ -72,13 +98,27 @@ static bool JACK_HOT hides(const fly_data *d, const fly_box &b)
     return false;                               /* we fly through it */
 }
 
+/* As long as the eye rests: the walls of the frame before, and of the room's strokes only those that were in the picture */
+static uint32_t in_picture[FLY_WHOLE / 32];
+static enum { MOVES, RESTS, KNOWN } still;       /* known: in_picture is, too */
+static bool line_in;                            /* the last line() was in the picture */
+
 static void JACK_HOT walls(const fly_data *d)
 {
+    static decltype(eye) last;
+    static bool any;
+
+    still = any && !memcmp(&last, &eye, sizeof eye) ? still == MOVES ? RESTS : still : MOVES;
+    last = eye;
+    any = true;
+    if (still != MOVES) { jack_walls_again(); return; }
+    edges();
     for (int i = 0; i < d->boxes; i++) {
         const fly_box &b = boxes(d)[i];
 
         if (!(there[i] = hides(d, b))) continue;
         if ((b.b[0] - b.a[0] <= 100) + (b.b[1] - b.a[1] <= 100) + (b.b[2] - b.a[2] <= 100) >= 2) continue;   /* a bar: not worth its time */
+        if (beside(b)) continue;
         for (int k = 0; k < 6; k++) {
             const int axis = k >> 1, u = (axis + 1) % 3, w = (axis + 2) % 3;
             const int16_t *side = k & 1 ? b.b : b.a;
@@ -113,11 +153,14 @@ static float sy(float y) { return (100.0f - y) / 100.0f * 0.975f; }
 
 static void JACK_HOT line(const fly_stroke &s)
 {
+    line_in = false;
     const float pa[3] = { (float)s.a[0], (float)s.a[1], (float)s.a[2] }, pb[3] = { (float)s.b[0], (float)s.b[1], (float)s.b[2] };
     seen_t a = turn(pa), b = turn(pb);
 
     if (a.z < NEAR && b.z < NEAR) return;
     if (a.z < NEAR) a = cut(a, b); else if (b.z < NEAR) b = cut(b, a);
+    const float ax = a.x * eye.focal[1], ay = a.y * eye.focal[2], bx = b.x * eye.focal[1], by = b.y * eye.focal[2];
+    if ((ax < -161.0f * a.z && bx < -161.0f * b.z) || (ax > 161.0f * a.z && bx > 161.0f * b.z) || (ay < -101.0f * a.z && by < -101.0f * b.z) || (ay > 101.0f * a.z && by > 101.0f * b.z)) return;     /* beside the picture, as most are */
     const jack_point p = screen(a), q = screen(b);
     const float dx = q.x - p.x, dy = q.y - p.y, wa = 1.0f / p.z, wb = 1.0f / q.z, k[4] = { -dx, dx, -dy, dy }, l[4] = { p.x, 319.9f - p.x, p.y, 199.9f - p.y };
     float t0 = 0.0f, t1 = 1.0f;
@@ -130,6 +173,7 @@ static void JACK_HOT line(const fly_stroke &s)
     if (t0 >= t1) return;
     const float len = (t1 - t0) * std::max(fabsf(dx), fabsf(dy));
     if (len < (behind.on ? 4.0f : 1.0f)) return;
+    line_in = true;
     const int n = std::max(1, (int)ceilf(len * 0.34f));  /* a look at every third pixel */
     int from = -1, last = -1;
     const auto end = [&]() {
@@ -190,8 +234,15 @@ static void JACK_HOT whole(const fly_data *d, int room)
     const uint16_t *number = (const uint16_t *)(all + d->from[FLY_CAMERAS + 2]);
 
     for (int i = d->whole[room]; i < d->whole[room + 1]; i++) {
+        uint32_t &in = in_picture[i / 32];
+        const uint32_t bit = 1u << i % 32;
+
+        if (still == KNOWN && !(in & bit)) continue;
         const fly_stroke &s = all[number[i]];
-        if (s.kind == FLY_ROUND) ellipse(s); else if (s.kind == FLY_LINE || faces(s)) line(s);
+        if (s.kind == FLY_ROUND) { ellipse(s); in |= bit; continue; }
+        line_in = false;
+        if (s.kind == FLY_LINE || faces(s)) line(s);
+        if (line_in) in |= bit; else in &= ~bit;
     }
 }
 
@@ -210,8 +261,12 @@ bool jackfly_room(void)
     const fly_data *d = jackfly_data();
 
     if (behind.on) {                            /* all the drawings of the shop as one */
+        static int rooms;
+        if (still == KNOWN && behind.rooms != rooms) still = RESTS;
         if (behind.rooms & 1) whole(d, 0);
         if (behind.rooms & 2) whole(d, 1);
+        rooms = behind.rooms;
+        if (still == RESTS) still = KNOWN;
         if (behind.gone < 0.6f) drawing(d, behind.from, 0);
         return true;
     }

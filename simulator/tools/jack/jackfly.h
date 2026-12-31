@@ -18,6 +18,7 @@ enum { FLY_LINE, FLY_ROUND, FLY_EDGE };
 /* A line from a to b; round: an ellipse round a, b its radii at the picture's x and y; an edge: of a box, only if one of its two
    faces is seen (side: 1 and 2: their directions, 4 always, from 8 on the axis along it). too: a bit for each camera whose
    drawing shows it, too. A round one with a side lies on a wall across that axis */
+#define FLY_WHOLE 2048                          /* strokes of the rooms as one, at most */
 #define FLY_BRIGHT 128                          /* in side: brighter than the room */
 struct fly_stroke { int16_t a[3], b[3]; uint8_t kind, too, box, side; };
 struct fly_data {
