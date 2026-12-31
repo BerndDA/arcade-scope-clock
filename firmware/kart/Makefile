@@ -1,7 +1,8 @@
 # Super Mario Kart on the clock's Pico 2 W, a firmware of its own: README.md
 #   make build     build/scope_kart.uf2, the game; build/kart_measure.uf2, its processors alone (the ROM is in both: never in the repo)
 #   make check     on the Mac: the scenes' strokes drawn from our console, stills in build/kart/stills; its sound's notes beside LakeSnes'
-#   make flash     the game into its place beside the clock (../boot), and start it; the clock stays
+#   make flash     the game into its place beside the clock (../boot), and start it; the clock stays. And a copy for the clock's server
+#   make image     only that copy: MARIO KART in the clock's menu loads it
 #   make flash-measure, make measure   the processors alone: times over USB, the checksums compared with the Mac's
 #   make flash PROFILE=1   with src/profile.c: where a picture's time goes
 #   make flash SOUND=SNES  its own sound, for a SIDKick with the firmware of ../sidkick; kept in the build folder, SOUND=SID goes back
@@ -47,6 +48,10 @@ check: $(H)/scene $(H)/sound $(H)/tracks.bin
 $(H)/run: $(wildcard $(SNES)/*.[ch] $(SNES)/test/*.[ch]) $(H)/dsp1.o
 	cc -std=gnu11 -O2 -Wall -Wextra -I $(TOOL) $(SNES)/test/run.c $(SNES)/console.c $(SNES)/w65.c $(SNES)/spc.c $(H)/dsp1.o -lc++ -o $@
 
+image: build
+	@mkdir -p $(ROOT)/server/firmware
+	cp build/scope_kart.bin $(ROOT)/server/firmware/kart.bin.new && mv $(ROOT)/server/firmware/kart.bin.new $(ROOT)/server/firmware/kart.bin
+	python3 ../controller/tools/serve.py --write > /dev/null
 flash: build
 	$(MAKE) -C ../boot load N=2 BIN=$(CURDIR)/build/scope_kart.bin
 	python3 tools/start.py kart
@@ -60,4 +65,4 @@ viewer-check: $(H)/sound
 	python3 tools/viewer.py 15 $(H)/on.sid
 measure: $(H)/run $(H)/ipl.bin
 	python3 tools/measure.py $(H)/run $(H)/kart.sfc $(H)/ipl.bin
-.PHONY: build check viewer viewer-check flash-measure flash measure
+.PHONY: build image check viewer viewer-check flash-measure flash measure
