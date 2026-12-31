@@ -78,13 +78,27 @@ All 11 wires to the socket are the same: **silicone HV wire, AWG 22 (0.35 mm²),
 
 J3, J4 and J6 are all JST VH and take the same contact, SVH-21T-P1.1 (AWG 22–18, 1.7–3.0 mm). An XH contact takes 1.9 mm at most, too little for most 3 kV wire. The plugs have 4, 6 and 2 places, so they can't be mixed up unnoticed. Focus has its own plug because it is up to 335 V above the cathode, and VH is rated for 250 V.
 
+### Measuring points
+
+Named on the board. The ones at high voltage are holes: with the power off and everything discharged, solder in a short insulated wire end and put the clip on that. Never hold a probe on them.
+
+| Point | Net | For |
+| --- | --- | --- |
+| TP5 GND | ground | the meter's black lead, a scope's ground clip |
+| TP2 HT, TP6 ACC, TP8 G5 | +252 V, about +126 V each | the supplies; ACC and G5 with the tube connected, too |
+| TP3 K, TP7 G1 | about −1375 V, down to −1500 V | the cathode, and the grid against it: the tube's cut-off ([below](#brightness-r79-sets-the-ceiling)) |
+| TP4 G_NEG | about −1500 V | the grid rail |
+| TP1 SYNC, TP9 DEFL_OK, TP10 ISO_IN | 0–5 V | the scope's trigger; the monitor and what it does to the blanking (ISO_IN low: beam on) |
+
+Everything else is reached on J3, J4 and J6 while their plugs are off, and on the parts' own pads.
+
 ### Picture size
 
 ±2.5 V at J2 moves the spot 60 mm from the centre on a typical tube, 54 mm (X) and 57 mm (Y) on the least sensitive one. The screen ends at 50 mm in X and 40 mm in Y: a round clock face can be 80 mm across, which is about ±1.7 V at J2, set in the firmware. More than that puts the beam on the tube's inside wall.
 
 ### Adjusting astigmatism, geometry, rotation
 
-1. Before the tube is connected: RV6 so that ACC (TP6) is at the mean of PLATE_Y1 and PLATE_Y2, RV3 so that G5 (J4 pin 4) is at the mean of PLATE_X1 and PLATE_X2, each about 126 V, with no input signal.
+1. Before the tube is connected: RV6 so that ACC (TP6) is at the mean of PLATE_Y1 and PLATE_Y2, RV3 so that G5 (TP8) is at the mean of PLATE_X1 and PLATE_X2, each about 126 V, with no input signal.
 2. RV7 for a level horizontal line; if it gets worse, turn J8's plug round (power off).
 3. RV6 with RV2 (focus) for a round spot, RV3 for straight edges. RV3 shifts the best RV6 a little: go back and forth. RV6 also moves the cathode by the same few volts, so the picture's size stays.
 
@@ -104,7 +118,7 @@ The sheet allows the grid 20 V above the cut-off, averaged over 1 ms, and never 
 
 **100k is only for measuring the tube.** It keeps the 20 V only if the cut-off follows the voltage: the sheet gives −22 to −65 V at 2000 V, which times 0.75 is −49 V, −51.5 V at the highest 1585 V, with just 0.5 V to spare. That scaling is an assumption; the sheet says nothing about 1500 V. And the tubes spread so widely that one in the middle of the range (−33 V) stays dark with 100k. So measure the cut-off in volts, then choose:
 
-1. With the power off and everything discharged, connect a battery-powered meter between G1_OUT and K (J3 pins 1 and 2). **Both, and with them the whole meter, are at −1375 V when the power is on**: leads and clips for at least 2 kV, the meter on an insulating plate away from everything, not touched until the power is off and the capacitors are discharged.
+1. With the power off and everything discharged, connect a battery-powered meter between G1 and K (TP7 and TP3, beside J3, whose pins are under the plug). **Both, and with them the whole meter, are at −1375 V when the power is on**: leads and clips for at least 2 kV, the meter on an insulating plate away from everything, not touched until the power is off and the capacitors are discharged.
 2. Draw a slow circle with the beam never blanked, start at the dimmest setting (DAC at its highest, about −61 V) and turn the brightness up only until the circle just appears. The meter shows the cut-off. Measure ACC to ground and the cathode's voltage too: the cut-off belongs to them.
 3. Nothing visible up to DAC 0 V: fit 62k and start again at 2, then 47k. Each step adds at most 15 V, so a tube that was still dark stays within the 20 V, whatever its cut-off.
 4. Fit the R79 whose line in the table is nearest to the measured cut-off, on the deeper side. That puts the ceiling 15 V above it. The other 5 V are for the eye (a circle appears a little above the cut-off), the meter and drift.
@@ -165,7 +179,7 @@ At power-on with the heater still hot, g1 is above the cut-off for 2.1 ms, befor
 190 × 128 mm, 2 layers, the D13-621GH board's layout. New: ACC's follower between J4 and U11, the rotation sink beside J8 at the front edge, D38 right at the plug.
 
 - **Clearances on the finished copper** (`gaps.py`): all as IPC-2221B asks. 8.0 mm between ground and the cathode side, where 1.58 kV needs 7.9.
-- **Heat** (`heat.py`, still air): 7.6 W in all. The warmest part is Q2, 79 K above the air with 0.9 W assumed for it; the deflection transistors stay at or below 66 K, the plate loads at 60 K, 66 K with the spot held at the edge.
+- **Heat** (`heat.py`, still air): 7.6 W in all. The warmest part is Q2, 80 K above the air with 0.9 W assumed for it; the deflection transistors stay at or below 66 K, the plate loads at 60 K, 66 K with the spot held at the edge.
 - **15 V for PS1** goes round the right of ACC's follower, on the back.
 
 ![Placement and drawn tracks](tube-board-d14-362-placement.png)

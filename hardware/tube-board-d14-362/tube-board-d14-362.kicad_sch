@@ -10930,16 +10930,81 @@
 	)
 	(symbol
 		(lib_id "Connector:TestPoint")
-		(at 264.16 139.7 0)
+		(at 243.84 139.7 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom no)
 		(on_board yes)
 		(dnp no)
 		(uuid "923af404-b2b7-53b7-842e-fce2e0170f19")
-		(property "Reference" "TP2" (at 264.16 132.842 0) (effects (font (size 1.27 1.27))))
-		(property "Value" "HT" (at 264.16 134.62 0) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+		(property "Reference" "TP2" (at 243.84 132.842 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "HT" (at 243.84 134.62 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "TestPoint:TestPoint_THTPad_D2.5mm_Drill1.2mm"
+			(at 248.92 139.7 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
+		(property "Datasheet" "" (at 248.92 139.7 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "test point"
+			(at 243.84 139.7 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
+		(property "LCSC" "" (at 243.84 139.7 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "" (at 243.84 139.7 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "9526f886-71b7-546e-ae1d-04d8778dbbbc"))
+		(instances
+			(project "tube-board-d14-362"
+				(path "/57d41ae4-91e6-5491-99a7-3e7a1dc81deb" (reference "TP2") (unit 1))
+			)
+		)
+	)
+	(label "HT"
+		(at 243.84 139.7 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "a62bb0d0-15fe-5e45-83e5-7c10090e5e69")
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 254 139.7 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp no)
+		(uuid "41e25864-dc66-5d05-a404-6dc120c387aa")
+		(property "Reference" "TP3" (at 254 132.842 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "K" (at 254 134.62 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "TestPoint:TestPoint_THTPad_D2.5mm_Drill1.2mm"
+			(at 259.08 139.7 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
+		(property "Datasheet" "" (at 259.08 139.7 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "test point" (at 254 139.7 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "" (at 254 139.7 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "" (at 254 139.7 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "44e214dc-b8d1-57f6-8fcb-8e8866258f21"))
+		(instances
+			(project "tube-board-d14-362"
+				(path "/57d41ae4-91e6-5491-99a7-3e7a1dc81deb" (reference "TP3") (unit 1))
+			)
+		)
+	)
+	(label "K"
+		(at 254 139.7 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "b5ef853f-eec5-5822-814b-387961952f06")
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 264.16 139.7 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp no)
+		(uuid "8656ef46-cd16-5234-85f2-f2983e0f148d")
+		(property "Reference" "TP4" (at 264.16 132.842 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "G_NEG" (at 264.16 134.62 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "TestPoint:TestPoint_THTPad_D2.5mm_Drill1.2mm"
 			(at 269.24 139.7 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -10950,17 +11015,17 @@
 		)
 		(property "LCSC" "" (at 264.16 139.7 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "MPN" "" (at 264.16 139.7 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(pin "1" (uuid "9526f886-71b7-546e-ae1d-04d8778dbbbc"))
+		(pin "1" (uuid "a4e77e9d-b35a-512c-bec6-fe2735893840"))
 		(instances
 			(project "tube-board-d14-362"
-				(path "/57d41ae4-91e6-5491-99a7-3e7a1dc81deb" (reference "TP2") (unit 1))
+				(path "/57d41ae4-91e6-5491-99a7-3e7a1dc81deb" (reference "TP4") (unit 1))
 			)
 		)
 	)
-	(label "HT"
+	(label "G_NEG"
 		(at 264.16 139.7 270)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "1dadba31-ca6a-53d7-ab59-04a0ca712fc7")
+		(uuid "34dbc737-4506-54dc-ad92-f3392eef7f36")
 	)
 	(symbol
 		(lib_id "Connector:TestPoint")
@@ -10970,10 +11035,10 @@
 		(in_bom no)
 		(on_board yes)
 		(dnp no)
-		(uuid "41e25864-dc66-5d05-a404-6dc120c387aa")
-		(property "Reference" "TP3" (at 274.32 132.842 0) (effects (font (size 1.27 1.27))))
-		(property "Value" "K" (at 274.32 134.62 0) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+		(uuid "350bb803-340c-5268-a4a9-caffd2d97566")
+		(property "Reference" "TP6" (at 274.32 132.842 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "ACC" (at 274.32 134.62 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "TestPoint:TestPoint_THTPad_D2.5mm_Drill1.2mm"
 			(at 279.4 139.7 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -10984,17 +11049,17 @@
 		)
 		(property "LCSC" "" (at 274.32 139.7 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "MPN" "" (at 274.32 139.7 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(pin "1" (uuid "44e214dc-b8d1-57f6-8fcb-8e8866258f21"))
+		(pin "1" (uuid "4508aeec-919e-5a12-b38f-7e11fbeb82f2"))
 		(instances
 			(project "tube-board-d14-362"
-				(path "/57d41ae4-91e6-5491-99a7-3e7a1dc81deb" (reference "TP3") (unit 1))
+				(path "/57d41ae4-91e6-5491-99a7-3e7a1dc81deb" (reference "TP6") (unit 1))
 			)
 		)
 	)
-	(label "K"
+	(label "ACC"
 		(at 274.32 139.7 270)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "3a983b6b-7146-5dd0-adf5-c24bf7327a77")
+		(uuid "3585ac4d-45b2-59e7-b460-a7c8f1bb25d3")
 	)
 	(symbol
 		(lib_id "Connector:TestPoint")
@@ -11004,10 +11069,10 @@
 		(in_bom no)
 		(on_board yes)
 		(dnp no)
-		(uuid "8656ef46-cd16-5234-85f2-f2983e0f148d")
-		(property "Reference" "TP4" (at 284.48 132.842 0) (effects (font (size 1.27 1.27))))
-		(property "Value" "G_NEG" (at 284.48 134.62 0) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+		(uuid "93ace2f8-2b92-5a30-a119-0d807d2e8d8a")
+		(property "Reference" "TP7" (at 284.48 132.842 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "G1_OUT" (at 284.48 134.62 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "TestPoint:TestPoint_THTPad_D2.5mm_Drill1.2mm"
 			(at 289.56 139.7 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -11018,17 +11083,17 @@
 		)
 		(property "LCSC" "" (at 284.48 139.7 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "MPN" "" (at 284.48 139.7 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(pin "1" (uuid "a4e77e9d-b35a-512c-bec6-fe2735893840"))
+		(pin "1" (uuid "e05d4fe7-b638-51b9-aa64-aacc2cb7841b"))
 		(instances
 			(project "tube-board-d14-362"
-				(path "/57d41ae4-91e6-5491-99a7-3e7a1dc81deb" (reference "TP4") (unit 1))
+				(path "/57d41ae4-91e6-5491-99a7-3e7a1dc81deb" (reference "TP7") (unit 1))
 			)
 		)
 	)
-	(label "G_NEG"
+	(label "G1_OUT"
 		(at 284.48 139.7 270)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "c8e06cc6-3638-50e4-981d-4971a5dff424")
+		(uuid "bab4d3c2-82ac-5f64-a9ff-b337b0428b85")
 	)
 	(symbol
 		(lib_id "Connector:TestPoint")
@@ -11038,10 +11103,10 @@
 		(in_bom no)
 		(on_board yes)
 		(dnp no)
-		(uuid "350bb803-340c-5268-a4a9-caffd2d97566")
-		(property "Reference" "TP6" (at 294.64 132.842 0) (effects (font (size 1.27 1.27))))
-		(property "Value" "ACC" (at 294.64 134.62 0) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+		(uuid "c9e3848b-abbb-5b33-b0c8-cbe767009937")
+		(property "Reference" "TP8" (at 294.64 132.842 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "G5" (at 294.64 134.62 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "TestPoint:TestPoint_THTPad_D2.5mm_Drill1.2mm"
 			(at 299.72 139.7 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -11052,17 +11117,85 @@
 		)
 		(property "LCSC" "" (at 294.64 139.7 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "MPN" "" (at 294.64 139.7 0) (effects (font (size 1.27 1.27)) (hide yes)))
-		(pin "1" (uuid "4508aeec-919e-5a12-b38f-7e11fbeb82f2"))
+		(pin "1" (uuid "3950219e-dd40-569b-ba73-79dd1055dfba"))
 		(instances
 			(project "tube-board-d14-362"
-				(path "/57d41ae4-91e6-5491-99a7-3e7a1dc81deb" (reference "TP6") (unit 1))
+				(path "/57d41ae4-91e6-5491-99a7-3e7a1dc81deb" (reference "TP8") (unit 1))
 			)
 		)
 	)
-	(label "ACC"
+	(label "G5"
 		(at 294.64 139.7 270)
 		(effects (font (size 1.27 1.27)) (justify right bottom))
-		(uuid "3bba2186-d220-54e6-b113-2d963281720f")
+		(uuid "efa87f02-c2c6-5516-92f6-43caa87ba9b3")
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 109.22 330.2 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp no)
+		(uuid "92168266-92b8-50e4-b15c-493ee4cc0055")
+		(property "Reference" "TP9" (at 109.22 323.342 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "DEFL_OK" (at 109.22 325.12 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+			(at 114.3 330.2 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
+		(property "Datasheet" "" (at 114.3 330.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "test point"
+			(at 109.22 330.2 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
+		(property "LCSC" "" (at 109.22 330.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "" (at 109.22 330.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "8d5e81b6-8c38-5c03-ac37-38d856715746"))
+		(instances
+			(project "tube-board-d14-362"
+				(path "/57d41ae4-91e6-5491-99a7-3e7a1dc81deb" (reference "TP9") (unit 1))
+			)
+		)
+	)
+	(label "DEFL_OK"
+		(at 109.22 330.2 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "d22806bb-5270-5a21-9332-b6d7ee879d83")
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 109.22 309.88 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp no)
+		(uuid "51fab035-f4c8-54cc-a03b-e0c7d845f5e4")
+		(property "Reference" "TP10" (at 109.22 303.022 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "ISO_IN" (at 109.22 304.8 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+			(at 114.3 309.88 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
+		(property "Datasheet" "" (at 114.3 309.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "test point"
+			(at 109.22 309.88 0)
+			(effects (font (size 1.27 1.27)) (hide yes))
+		)
+		(property "LCSC" "" (at 109.22 309.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "" (at 109.22 309.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "9e93032b-95cc-5157-80e3-8acde6272173"))
+		(instances
+			(project "tube-board-d14-362"
+				(path "/57d41ae4-91e6-5491-99a7-3e7a1dc81deb" (reference "TP10") (unit 1))
+			)
+		)
+	)
+	(label "ISO_IN"
+		(at 109.22 309.88 270)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "4024f807-4d81-5f1f-9722-8847a34cfda9")
 	)
 	(symbol
 		(lib_id "ScopeClock:ISO_DCDC_MGJ6_SIP")

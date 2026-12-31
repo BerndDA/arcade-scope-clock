@@ -3201,6 +3201,12 @@
 (rule "pads of TP6"
   (constraint clearance (min 0.2mm))
   (condition "A.memberOfFootprint('TP6') && B.memberOfFootprint('TP6')"))
+(rule "pads of TP7"
+  (constraint clearance (min 0.2mm))
+  (condition "A.memberOfFootprint('TP7') && B.memberOfFootprint('TP7')"))
+(rule "pads of TP8"
+  (constraint clearance (min 0.2mm))
+  (condition "A.memberOfFootprint('TP8') && B.memberOfFootprint('TP8')"))
 (rule "pads of C22"
   (constraint clearance (min 0.2mm))
   (condition "A.memberOfFootprint('C22') && B.memberOfFootprint('C22')"))

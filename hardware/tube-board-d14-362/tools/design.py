@@ -265,8 +265,14 @@ R("R155", "330k", 94, 56, "F_MID", "K", fp=FP_R1206)
 R("R32", "100k", 100, 46, "F_WIP", "G3_F", fp=FP_R1206)
 C("C48", "100nF 1kV", 106, 48, "G3_F", "K", fp=FP_C1812)
 R("R102", "10k", 110, 44, "G3_F", "G3_OUT", fp=FP_R1206)
-for i, net in enumerate(("HT", "K", "G_NEG", "ACC")):
-    TP(f"TP{(2, 3, 4, 6)[i]}", net, 104 + 4 * i, 55)
+# measuring points. High voltage: holes, for a wire end with a clip on it (flat pads let it slip). G1 with K beside it, and G5, because
+# their plugs cover the pins as soon as the tube is connected: its cut-off and the screen's current are measured then
+FP_TPH = "TestPoint:TestPoint_THTPad_D2.5mm_Drill1.2mm"
+for i, (n, net) in enumerate(((2, "HT"), (3, "K"), (4, "G_NEG"), (6, "ACC"), (7, "G1_OUT"), (8, "G5"))):
+    TP(f"TP{n}", net, 96 + 4 * i, 55, fp=FP_TPH)
+# the monitor's test (../OPEN.md), 0 to 5 V
+TP("TP9", "DEFL_OK", 43, 130)
+TP("TP10", "ISO_IN", 43, 122)
 
 # ================================================================ cathode side (at K)
 part("PS1", "ScopeClock:ISO_DCDC_MGJ6_SIP", "MGJ6D121505SC", FP_MGJ6,

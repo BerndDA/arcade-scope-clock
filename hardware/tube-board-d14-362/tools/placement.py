@@ -204,7 +204,9 @@ PLACE = {
     "R30": (132.5, 31.5, 270), "RV2": (130.0, 39.0, 180), "R31": (141.5, 39.0, 0), "R155": (147.0, 39.0, 0), "R32": (132.54, 44.4, 270),
     "C48": (132.54, 49.9, 270), "R102": (139.0, 45.86, 0), "J6": (150.0, 45.86, 180),
     "R78": (176.0, 26.0, 90), "R19": (176.0, 32.0, 90), "C20": (168.0, 41.0, 0), "D10": (168.0, 46.0, 0),
-    "TP4": (177.0, 40.0, 0), "TP3": (120.0, 55.0, 0),
+    "TP4": (177.0, 40.0, 0),
+    # measuring points: the grid and K side by side right of J3, the shield above J4, the monitor's two between U11 and the slot
+    "TP7": (167.5, 60.0, 0), "TP3": (174.0, 60.0, 0), "TP8": (66.5, 55.5, 0), "TP9": (90.6, 74.0, 0), "TP10": (98.0, 70.0, 0),
     "H1": (3.5, 3.5, 0), "H2": (BOARD_W - 3.5, 3.5, 0), "H3": (3.5, BOARD_H - 3.5, 0), "H4": (BOARD_W - 3.5, BOARD_H - 3.5, 0),
 }
 # the Y amplifier: the X one, 19 mm + Y_DY further down
@@ -450,6 +452,8 @@ def ultor(ctx):
     ctx.via(vx, ay, "/G5", 0.8, 0.4)
     t("/G5", [(vx, ay), (vx, jy - 1.5), (vx + 1.5, jy), (jx, jy)], 0.3, B_Cu)
     ctx.via(vx + 0.1, cy, "/G5")
+    px, py = P("TP8", "1")
+    t("/G5", [(cx, cy), (px - 1.3, cy), (px, py)], 0.3)
 
 
 def rotation(ctx):
@@ -489,6 +493,8 @@ def cathode_hv(ctx):
     t("/G3_F", [P("R32", "2"), P("C48", "1")], 0.4)
     t("/G3_F", [P("R32", "2"), P("R102", "1")], 0.4)
     t("/G3_OUT", [P("R102", "2"), P("J6", "1")], 0.4)
+    (jx, jy), (px, py) = P("J3", "1"), P("TP7", "1")
+    t("/G1_OUT", [(jx, jy), (px - jy + py, jy), (px, py)], 0.3, ctx.pcbnew.B_Cu)     # under V5K's track
     # grid rail: from the last cell round to the zener and its capacitor
     nx = LX + 6.5 * CELL
     t("/N7", [(nx, LN), (P("R78", "2")[0], LN), P("R78", "2")], 0.4)
@@ -653,6 +659,10 @@ ART = [   # text, x, y, size, side, angle
     ("A TRIMMER IS NOT\nA SAFETY FEATURE.\nA RESISTOR IS.", 124.0, 89.5, 1.3, "F", 0),
     ("8 MM OF NOTHING: THE BEST INSULATOR ON THIS BOARD", 148.0, 121.8, 1.3, "F", 0),
     ("EVERYTHING HERE WAS SIMULATED. REALITY IS NEXT.", 148.0, 125.0, 1.3, "F", 0),
+    # the measuring points
+    ("GND", 43.0, 7.7, 1.0, "F", 0), ("SYNC", 30.5, 118.2, 1.0, "F", 0), ("HT", 69.0, 29.0, 1.0, "F", 0), ("ACC", 84.0, 34.8, 1.0, "F", 0),
+    ("G_NEG", 181.0, 40.0, 1.0, "F", 0), ("G1", 167.5, 57.5, 1.0, "F", 0), ("K", 174.0, 57.5, 1.0, "F", 0), ("G5", 66.5, 57.9, 1.0, "F", 0),
+    ("DEFL_OK", 90.6, 75.9, 1.0, "F", 0), ("ISO_IN", 98.0, 71.9, 1.0, "F", 0),
     ("-1375 V", 165.6, 70.0, 1.3, "F", 90),
     ("-1090 V", 148.0, 53.6, 1.3, "F", 0),
     ("NOT A TOUCH SCREEN", 170.5, 85.0, 2.0, "F", 90),
@@ -769,7 +779,7 @@ def customize(board, ctx):
     for fp in board.GetFootprints():
         for p in fp.Pads():
             if p.GetNetname() == "/K":
-                p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+                p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_THERMAL if fp.GetReference() == "TP3" else pcbnew.ZONE_CONNECTION_FULL)
     s = pcbnew.PCB_SHAPE(board)
     s.SetShape(pcbnew.SHAPE_T_RECT)
     s.SetStart(ctx.mm(*SLOT[:2]))
