@@ -53,6 +53,7 @@
 #include "tunes.h"
 #include "vice.h"
 #include "video.h"
+#include "volume.h"
 #include "viewer.h"
 #include "digi_play.h"
 #include "sidtest.h"
@@ -365,13 +366,14 @@ static void menu_act(enum menu_action a)
 
 static void menu_input(enum menu_key k) { menu_act(menu_key(k)); }
 
-/* The encoder: only for the menu. Without it a push opens it, in every scene, and turning does nothing: the games
- * have the pad. Held it is as m: on from the scene's own page to the clock's, back from SETTINGS, or it closes */
+/* The encoder: for the menu and the volume. Without the menu a push opens it, in every scene, and turning changes the
+ * volume: the games have the pad. Held it is as m: on from the scene's own page to the clock's, back from SETTINGS, or it closes */
 static void knob_poll(uint32_t now)
 {
 	int n = encoder_turned();
 	const enum encoder_event e = encoder_button(now);
 
+	if (!menu_open && n) volume_turn(n, now);
 	for (; menu_open && n; n += n > 0 ? -1 : 1) menu_act(menu_knob_turn(n));
 	if (e == ENCODER_NONE) return;
 	if (!menu_open) {
@@ -927,6 +929,7 @@ int main(void)
 			else if (scene == SCENE_TRAILER) trailer_draw(dl);
 			else tunes_draw(dl, dt);
 			if (!menu_open && pad_picture_due()) pad_picture_take(dl);   /* the pad's card */
+			if (!menu_open && volume_shown(now)) volume_draw(dl);   /* before the marks, which leave the list at the outputs' scale */
 			if (scene != SCENE_TEST) radio_mark(dl, pad.connected);   /* after the snapshot: not on the card */
 			list_end(dl);
 		}

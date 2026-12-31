@@ -43,6 +43,7 @@ static uint32_t last_due, writes;
 static uint8_t heard[44100 * 300];
 void sid_bus_flush(void) { dac_mode = false; last_due = time_us_32(); }
 void sid_bus_model(bool b) { (void)b; }
+int sid_bus_volume(void) { return SID_BUS_LOUDEST; }
 static bool lit;
 void sid_bus_dac_led(bool on) { lit = on; }
 void sid_bus_sid_led(bool on) { (void)on; }

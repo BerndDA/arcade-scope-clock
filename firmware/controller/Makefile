@@ -306,9 +306,9 @@ preview: build-host/preview build-host/weather_test
 	rsvg-convert build-host/weather.svg -o docs/weather.png
 	rsvg-convert build-host/weather-icons.svg -o docs/weather-icons.png
 
-build-host/preview: test/preview.c test/svg.h src/scenes/clock_menu.c src/scenes/help.c src/scenes/help.h src/scenes/menu.c src/output/brightness.c src/scenes/menu.h src/output/calib.c src/output/calib.h src/output/strokes.c src/output/strokes.h src/output/spirals.c src/output/spirals.h src/output/stream.c $(wildcard ../common/scope/*.c ../common/scope/*.h)
+build-host/preview: test/preview.c test/svg.h src/scenes/volume.c src/scenes/volume.h src/scenes/clock_menu.c src/scenes/help.c src/scenes/help.h src/scenes/menu.c src/output/brightness.c src/scenes/menu.h src/output/calib.c src/output/calib.h src/output/strokes.c src/output/strokes.h src/output/spirals.c src/output/spirals.h src/output/stream.c $(wildcard ../common/scope/*.c ../common/scope/*.h)
 	@mkdir -p build-host
-	cc $(CFLAGS) -I../common/snes -I../common/boot -o $@ test/preview.c src/scenes/menu.c src/scenes/help.c src/scenes/clock_menu.c -DSID_BUS_PARALLEL src/output/brightness.c src/output/calib.c src/output/strokes.c src/output/spirals.c src/output/stream.c $(wildcard ../common/scope/*.c) -lm
+	cc $(CFLAGS) -I../common/snes -I../common/boot -o $@ test/preview.c src/scenes/volume.c src/scenes/menu.c src/scenes/help.c src/scenes/clock_menu.c -DSID_BUS_PARALLEL src/output/brightness.c src/output/calib.c src/output/strokes.c src/output/spirals.c src/output/stream.c $(wildcard ../common/scope/*.c) -lm
 
 clean:
 	rm -rf build-host build build-sidkick

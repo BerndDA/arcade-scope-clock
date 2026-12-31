@@ -74,7 +74,8 @@ static void to_sid(uint32_t us, uint8_t reg, uint8_t val)
 	viewer_snes(us, reg, val);
 }
 
-static uint8_t faded(int k) { return (uint8_t)(int8_t)(volume[k] * gain / 256); }
+/* The song's, faded at its end, and ours */
+static uint8_t faded(int k) { return (uint8_t)(int8_t)(volume[k] * gain / 256 * sid_bus_volume() / SID_BUS_LOUDEST); }
 static void told(uint32_t at, uint8_t adr, uint8_t val)
 {
 	if ((adr & 0xCF) == 0x0C) {     /* the volumes of all of it, and of the echo */
@@ -184,6 +185,10 @@ static void frame(void)
 	slink_frame(&tx, base_us, STEP_US, spc_dirty);
 	if (state == PLAY) {
 		if (!t) stune_registers(&tune);
+		static int loud;
+		const bool turned = t && loud != sid_bus_volume();
+		loud = sid_bus_volume();
+		if (turned) for (int k = 0; k < 4; k++) slink_dsp(&tx, base_us, (uint8_t)(k << 4 | 0x0C), faded(k));
 		if (t > length()) {
 			const uint32_t gone = t - length(), all = fade();
 			gain = gone >= all ? 0 : (int)(256 - gone / (all / 256 + 1));

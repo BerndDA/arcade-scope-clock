@@ -1,6 +1,6 @@
 /*
  * The rotary encoder with its push switch on J2 (GP10 CLK/A, GP11 DT/B, GP12 SW; closed = low, 10k and 10 nF
- * on the board). Only for the menu (main.c): the games don't get it.
+ * on the board). For the menu and the volume (main.c): the games don't get it.
  */
 #pragma once
 

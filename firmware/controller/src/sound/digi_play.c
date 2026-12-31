@@ -198,6 +198,7 @@ void __not_in_flash_func(digi_update)(void)
 		uint32_t us = now - t0, k = us / 1000000u * rate + (uint32_t)((float)(us % 1000000u) * ((float)rate / 1e6f));
 		i = k > i ? k : i;
 	}
+	const float loud = (float)sid_bus_volume() / SID_BUS_LOUDEST;   /* (the SID's own: by the SIDKick) */
 	for (;; i++) {
 		uint32_t due = due_of(i);
 		if ((int32_t)(due - until) > 0) return;
@@ -219,7 +220,7 @@ void __not_in_flash_func(digi_update)(void)
 		wdue = due;
 		float x = s0 + (s1 - s0) * phase;
 		if (dac) {
-			bus(0x18, digi_next(&enc, x));
+			bus(0x18, digi_next(&enc, x * loud));
 			if (viewer_on()) view(0x18, digi_next(&venc, x));   /* the viewer's SID: no DAC mode */
 		} else {
 			write(0x18, digi_next(&enc, x));

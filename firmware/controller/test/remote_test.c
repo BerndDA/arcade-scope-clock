@@ -59,6 +59,9 @@ bool sid_bus_queue(uint32_t due, uint8_t reg, uint8_t val) { (void)due; (void)re
 void sid_bus_flush(void) {}
 void sid_bus_fade(void) {}
 void sid_bus_model(bool m) { (void)m; }
+static int loud = SID_BUS_LOUDEST;
+int sid_bus_volume(void) { return loud; }
+void sid_bus_set_volume(int v) { loud = v; }
 #include "dac_menu.h"
 static bool led[DAC_SCENES] = {true, true, true};
 bool dac_led_on(enum dac_scene s) { return led[s]; }
@@ -367,6 +370,7 @@ void crazy_sounds(bool on) { crazy_on = on; }
 void sound_set_chimes(bool c) { chimes = c; }
 static void clock_starts(void)
 {
+	loud = SID_BUS_LOUDEST;
 	settings.h12 = crazy_on = false;
 	chimes = led[0] = led[1] = led[2] = true;
 	if (on == SCENE_COMICS) comics_mode.leave();
@@ -461,6 +465,19 @@ static void notes_test(void)
 	CHECK(!in_order && on == SCENE_COMICS && !strcmp(said(stored), "scene COMICS\nstation 4 80s80s Depeche Mode\nhours 24\n"), "stored: %s", stored);
 	app_set_scene(SCENE_ANALOG, true);
 	notes_run(10);
+	/* the volume: back after a start, unless it was turned before the notes are here; the loudest isn't noted */
+	sid_bus_set_volume(6);
+	notes_option(NOTE_VOLUME);
+	notes_run(10);
+	CHECK(strstr(stored, "\nvolume 6\n"), "stored: %s", stored);
+	clock_starts();
+	notes_run(12);
+	CHECK(loud == 6, "the volume after a start: %d", loud);
+	clock_starts();
+	sid_bus_set_volume(SID_BUS_LOUDEST);
+	notes_option(NOTE_VOLUME);
+	notes_run(12);
+	CHECK(loud == SID_BUS_LOUDEST && !strstr(stored, "volume"), "turned before they came: %d, %s", loud, stored);
 	/* a server that doesn't answer at first: nothing is written over what it knows */
 	strcpy(stored, "scene ANALOG\nstation 4 80s80s Depeche Mode\nsnes in order\n");
 	trouble = 100;

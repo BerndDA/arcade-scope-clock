@@ -270,11 +270,21 @@ static bool __not_in_flash_func(listen)(void)
 }
 #endif
 
+static bool chip8580;             /* the chip last asked for, also for the viewer */
+static volatile uint8_t loud = SID_BUS_LOUDEST;
+static volatile bool loud_told;   /* its volume was changed: from then on it goes along with the chip */
+static volatile bool loud_due;    /* it wasn't heard: before the next write */
 static void __not_in_flash_func(send_model)(void)
 {
 	write_reg(SID_BUS_CMD | 0x1F, 0xFF);   /* the config mode */
 	write_reg(SID_BUS_CMD | 0x1E, 0x00);   /* config byte 0: the first SID's type */
-	write_reg(SID_BUS_CMD | 0x1D, model == 1 ? 1 : 0);
+	write_reg(SID_BUS_CMD | 0x1D, model == 1 || (model < 0 && chip8580) ? 1 : 0);
+	if (loud_told) {
+		write_reg(SID_BUS_CMD | 0x1D, 12);     /* 1 and 2, its digi boost and its registers read: as it has them */
+		write_reg(SID_BUS_CMD | 0x1D, 1);
+		write_reg(SID_BUS_CMD | 0x1D, loud);
+		loud_due = false;
+	}
 	write_reg(SID_BUS_CMD | 0x1D, 0xFE);   /* apply, and out of the config mode */
 }
 
@@ -387,7 +397,7 @@ static bool __not_in_flash_func(kick_up)(void)
 			write_reg(SID_BUS_CMD | 0x1F, 0xFA);   /* only for one older than v0.22, which didn't restart */
 			led = -1;
 			send_led(sid_dark);
-			if (model >= 0) send_model();          /* last: it hears nothing while it applies that */
+			if (model >= 0 || (loud_told && !snes)) send_model();   /* last: it hears nothing while it applies that */
 			kick = CHIP_SENT;
 			kick_us = time_us_64() + MODEL_HOLD_US;
 			continue;
@@ -440,6 +450,12 @@ static void __not_in_flash_func(send_due)(void)
 		if (q[h % QSIZE].reg == (SID_BUS_CMD | 0x1F) && q[h % QSIZE].val == 0xFC) {
 			send_led(dac_dark);
 			in_dac = true;
+		}
+		if (loud_due && !in_dac && !held && !snes) {
+			send_model();
+			hold_us = time_us_64() + MODEL_HOLD_US;
+			held = true;
+			continue;
 		}
 		/* Samples whose successor is due, too (the main loop was held up): only the last one goes out. All of them in one
 		 * go, 4 us each, held up the beam's refill on core 1: VIDEO's blocks last 0.5 ms, then the DMA sent what lies behind them */
@@ -714,8 +730,6 @@ void sid_bus_fade(void)
 	unlock(irq);
 }
 
-static bool chip8580;   /* the chip last asked for, for the viewer */
-
 bool sid_bus_8580(void) { return chip8580; }
 
 void sid_bus_model(bool is8580)
@@ -737,6 +751,36 @@ void sid_bus_model(bool is8580)
 	unlock(irq);
 #else
 	(void)is8580;
+#endif
+}
+
+int sid_bus_volume(void)
+{
+#ifdef SID_KICK
+	return loud;
+#else
+	return SID_BUS_LOUDEST;
+#endif
+}
+
+void sid_bus_set_volume(int v)
+{
+#ifdef SID_KICK
+	uint32_t irq = lock();
+	loud = (uint8_t)(v < 0 ? 0 : v > SID_BUS_LOUDEST ? SID_BUS_LOUDEST : v);
+	loud_told = true;
+	if (kick == CHIP_SENT) kick = RESTARTING;   /* once more when it listens again */
+	else if (kick == UP && !in_dac && !snes) {
+		if (held && time_us_64() < hold_us) loud_due = true;   /* it still applies the last one, and hears nothing */
+		else {
+			send_model();
+			hold_us = time_us_64() + MODEL_HOLD_US;
+			held = true;
+		}
+	}   /* in the DAC mode and as the SNES: when it is the SID again */
+	unlock(irq);
+#else
+	(void)v;
 #endif
 }
 

@@ -30,6 +30,7 @@
 #include "lines.h"
 #include "sidtest.h"
 #include "brightness.h"
+#include "sid_bus.h"
 #include "timesync.h"
 #include "snes_tunes.h"
 #include "mod_tunes.h"
@@ -69,6 +70,7 @@ void console_help(void)
 	       "  @  the clock, then enter: @ alone shows it, @18:30[:15] or @2026-12-24 [18:30] sets it\n"
 	       "     @wifi  store a Wi-Fi network (the time comes from NTP, every hour)\n"
 	       "     @sync  connect again now     @tz [POSIX TZ]  show or set the time zone\n"
+	       "     @volume [0-14]  how loud everything is, by the SIDKick; the encoder, too\n"
 	       "     @bright [1-10|code 0-4095]  the tube's brightness, on a tube board that has it over I2C\n"
 	       "     @spot  the spot killer's test: 3 s without SYNC, the picture must go dark\n"
 	       "     @scene [NAME|N]  the scenes, or straight into one (a game at once)\n"
@@ -284,6 +286,28 @@ static void bright_command(const char *a)
 	printf("brightness %d of %d (DAC %d%s)\n", brightness_level(), BRIGHTNESS_MAX, brightness_code(), raw ? ", not saved" : "");
 }
 
+/* @volume: of all sound by the SIDKick, as the encoder turns it (volume.h) */
+static void volume_command(const char *a)
+{
+#ifdef SID_KICK
+	char *end;
+	const long v = strtol(a, &end, 10);
+
+	if (*a && (*end || v < 0 || v > SID_BUS_LOUDEST)) {
+		printf("? @volume, @volume 0 to %d\n", SID_BUS_LOUDEST);
+		return;
+	}
+	if (*a) {
+		sid_bus_set_volume((int)v);
+		notes_option(NOTE_VOLUME);
+	}
+	printf("volume %d of %d\n", sid_bus_volume(), SID_BUS_LOUDEST);
+#else
+	(void)a;
+	printf("volume: only with a SIDKick\n");
+#endif
+}
+
 /* @spot: SYNC held low at the pin for a while, everything else goes on. The picture is still drawn (nothing burns
  * in), so only the circle generator's spot killer can darken it. A timer ends it, whatever the main loop does */
 #define SPOT_MS 3000
@@ -341,6 +365,7 @@ static bool game_command(const char *s)
 static void command(const char *s)
 {
 	if (!strncmp(s, "bright", 6) && (!s[6] || s[6] == ' ')) { bright_command(s[6] ? s + 7 : ""); return; }
+	if (!strncmp(s, "volume", 6) && (!s[6] || s[6] == ' ')) { volume_command(s[6] ? s + 7 : ""); return; }
 	if (!strcmp(s, "spot")) { spot_command(); return; }
 	if (!strcmp(s, "pad files")) { pad_command(); return; }
 	if (!strncmp(s, "server", 6) && (!s[6] || s[6] == ' ')) { server_command(s[6] ? s + 7 : ""); return; }

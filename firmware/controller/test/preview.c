@@ -17,6 +17,7 @@
 #include "sid_bus.h"
 #include "strokes.h"
 #include "timesync.h"
+#include "volume.h"
 
 /* The menu's cartridges */
 #include "../src/system/roms.h"
@@ -55,12 +56,14 @@ void card_scene(enum scene s, bool attract) { (void)s; (void)attract; }
 bool sound_chimes(void) { return true; }
 void sound_set_chimes(bool on) { (void)on; }
 void notes_option(enum note_option o) { (void)o; }
+int sid_bus_volume(void) { return 9; }
+void sid_bus_set_volume(int v) { (void)v; }
 static const char *own_value(int i) { (void)i; return "RANDOM"; }
 
 int main(void)
 {
 	const int px = 800;
-	for (int s = 0; s < 15; s++) {
+	for (int s = 0; s < 16; s++) {
 		if (s == 1) menu_key(MENU_UP);   /* the first page's last line: SETTINGS */
 		if (s == 2) menu_key(MENU_OK);   /* its page */
 		scope_dl_begin(&dl, 0, 0);
@@ -68,6 +71,11 @@ int main(void)
 		if (s < 3) {
 			menu_draw(&dl);
 			snprintf(name, sizeof name, "build-host/menu-%d.svg", s + 1);
+		} else if (s == 15) {            /* the digital clock with the volume's bar */
+			const struct scope_time t = {.year = 2027, .month = 1, .day = 1, .wday = 5, .hour = 18, .min = 30, .sec = 15, .set = true};
+			scope_scene_digital(&dl, &t, false);
+			volume_draw(&dl);
+			snprintf(name, sizeof name, "build-host/volume.svg");
 		} else if (s > 12) {             /* by the encoder: at GAMES, then turning its value */
 			if (s == 13) {
 				struct scope_menu_line l[MENU_LINES_MAX];

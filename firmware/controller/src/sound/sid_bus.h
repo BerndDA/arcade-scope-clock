@@ -73,6 +73,13 @@ void sid_bus_fade(void);
 void sid_bus_model(bool is8580);
 bool sid_bus_8580(void);   /* the chip last asked for (the viewer follows it) */
 
+/* The volume, 0 (silent) to SID_BUS_LOUDEST (the start), in even steps (who keeps it: notes.h). As the SID the
+ * SIDKick does it itself (its config byte 3, applied as the chip is). Who sends samples to its DAC mode, or registers to
+ * the SNES' sound chip, scales them by sid_bus_volume(). Nothing without a SIDKick */
+#define SID_BUS_LOUDEST 14
+void sid_bus_set_volume(int v);
+int sid_bus_volume(void);
+
 /* The SIDKick's RGB LED while it is in its DAC mode, where it flashes with the sound: on (the start) or dark. At once,
  * also while samples play. Nothing without a SIDKick */
 void sid_bus_dac_led(bool on);

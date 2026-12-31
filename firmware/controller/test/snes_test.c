@@ -27,6 +27,7 @@ static uint8_t sid[32], chip_ram[0x10000];
 static bool dac;
 static uint64_t config_us;               /* its config mode, until 25 ms without a write to it */
 static uint8_t config_at, led_byte = 1; /* its LED: config byte 51 */
+static uint8_t loud_byte = 14, loud_now = 14;   /* its volume: config byte 3; applied */
 static uint64_t applies_us;              /* $FE: until then it applies its settings and hears nothing */
 static int config_wrong;                /* other bytes written that aren't what it has (../sidkick/test/led.py: its own code) */
 static uint32_t word, junk;
@@ -80,7 +81,7 @@ static void kick_time(void)
 	}
 }
 static bool deaf_now;
-static void reboot(void) { led_byte = 1; kickp = LOADER; since = fake_us + 3000; word = 0; deaf_now = deaf > 0; if (deaf) deaf--; }
+static void reboot(void) { led_byte = 1; loud_byte = loud_now = 14; kickp = LOADER; since = fake_us + 3000; word = 0; deaf_now = deaf > 0; if (deaf) deaf--; }
 static void kick_hears(uint8_t adr, uint8_t val)
 {
 	kick_time();
@@ -96,9 +97,11 @@ static void kick_hears(uint8_t adr, uint8_t val)
 		if (fake_us < applies_us) break;
 		if (config_us && fake_us - config_us < 25000 && !(adr == 0x1F && (val == 0xFB || val == 0xFF))) {   /* every write is the config's */
 			config_us = 0;
-			if (adr == 0x1D && val == 0xFE) applies_us = fake_us + 8000;
+			if (adr == 0x1D && val == 0xFE) { applies_us = fake_us + 8000; loud_now = loud_byte; }
 			if (adr == 0x1E) { config_at = val >= 224 ? val - 224 : 0; config_us = fake_us; }   /* 64 bytes at a time, else */
 			else if (adr == 0x1D && val < 0xFA) { if (config_at == 51) led_byte = val;
+				else if (config_at == 3) loud_byte = val;
+				else if (config_at == 1 || config_at == 2) config_wrong += val != (config_at == 1 ? 12 : 1);
 				else if (config_at) config_wrong += val != (config_at == 40 || config_at == 48 ? 1 : config_at == 42 ? 0x34 : config_at == 45 ? 0x37 : config_at == 46 ? 0xAA : config_at == 49 ? 0x0A : config_at == 50 ? 0xA0 : 0);
 				config_at++; config_us = fake_us; }
 		}
@@ -563,12 +566,31 @@ int main(int argc, char **argv)
 	sid_bus_model(!sid_bus_8580());
 	passes(0.05f, nothing);
 	sid_bus_dac_led(false);
+	/* the volume: turned fast (one while it applies the last: with the next write), and still there after a restart */
+	CHECK(loud_now == 14, "a volume of %d from the start", loud_now);
+	for (int v = 13; v >= 5; v--) sid_bus_set_volume(v);
+	sid_bus_queue(time_us_32() + 1000, 0x18, 9);
+	passes(0.1f, nothing);
+	CHECK(loud_now == 5 && sid[0x18] == 9 && !config_wrong, "turned to 5: %d, $D418 %d, %d others", loud_now, sid[0x18], config_wrong);
+	sid_bus_restart();
+	passes(1.0f, nothing);
+	CHECK(kickp == SIDS && loud_now == 5, "after a restart: %d", loud_now);
+	sid_bus_queue(time_us_32(), SID_BUS_CMD | 0x1F, 0xFC);
+	passes(0.02f, nothing);
+	sid_bus_set_volume(7);                  /* in the DAC mode it waits */
+	passes(0.02f, nothing);
+	CHECK(dac && loud_now == 5 && !config_us, "sent in the DAC mode");
+	sid_bus_flush();
+	passes(1.0f, nothing);
+	CHECK(!dac && loud_now == 7, "after the DAC mode: %d", loud_now);
 	enter(true);
 
 	/* in and out at random, the radio's DAC mode in between */
 	srand(3);
 	for (int r = 0; r < 300; r++) {
 		const float w = rand() % 3 ? (float)(rand() % 900) / 1000.0f : (float)(rand() % 40) / 1000.0f;
+		const int turned = rand() % 15;
+		if (r % 3 == 0) sid_bus_set_volume(turned);
 		if (state != NONE) leave();
 		else if (rand() & 1) enter(true);
 		else {
@@ -585,6 +607,8 @@ int main(int argc, char **argv)
 			passes(2.2f, nothing);
 			CHECK(kickp == (on ? SNES : SIDS), "round %d: the SIDKick is in state %d, the scene %s", r, kickp, on ? "on" : "off");
 			CHECK(on || led_byte == 1, "round %d: the LED stayed dark", r);
+			CHECK(on || loud_now == sid_bus_volume(), "round %d: the volume is %d, not %d", r, loud_now, sid_bus_volume());
+			for (int k = 0; on && state == PLAY && k < 4; k++) CHECK(tx.reg[k << 4 | 0x0C] == faded(k), "round %d: the SNES' volume %d", r, k);
 			CHECK(on || (sid[0x18] == 0x0F && !dac), "round %d: the SID's volume is %d", r, sid[0x18]);
 			for (int v = 0; !on && v < 0x18; v++) CHECK(!sid[v], "round %d: SID register %d is %d", r, v, sid[v]);
 		}

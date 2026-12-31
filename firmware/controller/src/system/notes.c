@@ -13,6 +13,7 @@
 #include "pico/stdlib.h"
 #include "radio.h"
 #include "settings.h"
+#include "sid_bus.h"
 #include "snes_tunes.h"
 #include "sound.h"
 #include "timesync.h"
@@ -38,7 +39,7 @@ static uint32_t turn;               /* which fetch is ours: a scene that needs o
 static uint64_t at;                 /* not before */
 static int tries, fails[PLACES];
 static bool changed;
-static char text[256], other[256];              /* "notes 1798444800\nscene COMICS\nstation 2 80s80s Depeche Mode\nhours 12\nsnes in order\n" */
+static char text[256], other[256];              /* "notes 1798444800\nscene COMICS\nstation 2 80s80s Depeche Mode\nhours 12\nvolume 7\nsnes in order\n" */
 
 static void change(void)
 {
@@ -76,6 +77,7 @@ static void read_notes(void)
 		if (!strcmp(line, "radio led off") && !(own_options & NOTE_RADIO_LED)) dac_led(DAC_RADIO, false);
 		if (!strcmp(line, "mod led off") && !(own_options & NOTE_MOD_LED)) dac_led(DAC_MOD, false);
 		if (!strcmp(line, "game boy led off") && !(own_options & NOTE_GAMEBOY_LED)) dac_led(DAC_GAMEBOY, false);
+		if (!strncmp(line, "volume ", 7) && !(own_options & NOTE_VOLUME)) sid_bus_set_volume(atoi(line + 7));
 		if (!strncmp(line, "station ", 8) && !own_station) {
 			const int n = atoi(line + 8);
 			const char *name = strchr(line + 8, ' ');   /* (an older clock's note: only the number) */
@@ -202,8 +204,10 @@ void notes_poll(void)
 		changed = false;
 		owed = 1u << PAD | 1u << SERVER;
 		fails[PAD] = fails[SERVER] = 0;
-		snprintf(text, sizeof text, "notes %lu\nscene %s\nstation %d %s\nhours %d\n%s%s%s%s%s%s%s", (unsigned long)number, scene_names[noted], settings.station, radio_station(),
-		         settings.h12 ? 12 : 24, sound_chimes() ? "" : "no chimes\n", crazy_sounds_on() ? "crazy sounds\n" : "", snes_tunes_in_order() ? "snes in order\n" : "", tunes_classics() ? "tunes classics\n" : "", dac_led_on(DAC_RADIO) ? "" : "radio led off\n", dac_led_on(DAC_MOD) ? "" : "mod led off\n", dac_led_on(DAC_GAMEBOY) ? "" : "game boy led off\n");
+		char loud[16] = "";             /* the loudest: not said, as it is the start's */
+		if (sid_bus_volume() != SID_BUS_LOUDEST) snprintf(loud, sizeof loud, "volume %d\n", sid_bus_volume());
+		snprintf(text, sizeof text, "notes %lu\nscene %s\nstation %d %s\nhours %d\n%s%s%s%s%s%s%s%s", (unsigned long)number, scene_names[noted], settings.station, radio_station(),
+		         settings.h12 ? 12 : 24, loud, sound_chimes() ? "" : "no chimes\n", crazy_sounds_on() ? "crazy sounds\n" : "", snes_tunes_in_order() ? "snes in order\n" : "", tunes_classics() ? "tunes classics\n" : "", dac_led_on(DAC_RADIO) ? "" : "radio led off\n", dac_led_on(DAC_MOD) ? "" : "mod led off\n", dac_led_on(DAC_GAMEBOY) ? "" : "game boy led off\n");
 	}
 	at_place = next_owed();
 	if (at_place < 0) return;
