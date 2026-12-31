@@ -17,6 +17,7 @@
 #include "thrust.h"
 #include "vectrex_scene.h"
 #include "video.h"
+#include "weather_scene.h"
 
 static const struct mode *const modes[SCENE_COUNT] = {
 	[SCENE_CORE_GUARD] = &core_guard_mode,
@@ -35,6 +36,7 @@ static const struct mode *const modes[SCENE_COUNT] = {
 	[SCENE_SNES] = &snes_tunes_mode,
 	[SCENE_MOD] = &mod_tunes_mode,
 	[SCENE_CRAZY] = &crazy_mode,
+	[SCENE_WEATHER] = &weather_mode,
 };
 
 /* From link/modes.incl: where a part's variables are, and their initial values in the flash */

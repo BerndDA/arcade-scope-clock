@@ -180,6 +180,35 @@ with tempfile.TemporaryDirectory() as d:
     titles = {"fzero": " F-ZERO", "jack": " JACK IN THE DARK", "newgame8": " A NEW GAME WIT"}
     assert index(disk, "games") == {f"firmware/{n.upper()} {hashlib.sha256(p).hexdigest()}{titles.get(n, '')}": p for n, p in programs.items()}, list(index(disk, "games"))
 
+    # the weather: what the clock reads, and an answer kept for a while; no network here
+    sys.path.insert(0, os.path.dirname(TOOL))
+    import weather
+    answer = {"current": {"temperature_2m": -0.6, "weather_code": 80, "is_day": 0},
+              "daily": {"time": ["2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04"], "weather_code": [80, 80, 3, 71],
+                        "temperature_2m_max": [6.0, 4.5, 3.6, -2.5], "temperature_2m_min": [1.4, 1.0, -0.4, -10.7]}}
+    good = "WEATHER1\nnow -1 80 1\nday 6 80 5 1\nday 0 3 4 0\nday 1 71 -2 -11\n"
+    assert weather.text(answer) == good, weather.text(answer)
+    assert weather.find("52.52, 13.41")[:2] == (52.52, 13.41) and weather.stored(os.path.join(d, "none")) == ""
+    asked = []
+
+    def ask(url, **query):
+        asked.append(query)
+        if answer is None:
+            raise weather.Failed("off")
+        return answer
+    weather.ask = ask
+    w = weather.Weather("52.52 13.41")
+    assert w.get() == w.get() == good and len(asked) == 1 and asked[0]["latitude"] == 52.52
+    answer = None                                     # the service is off: the old one, for two hours
+    w.came, w.tried = w.came - weather.FRESH - 1, w.tried - weather.FRESH - 1
+    assert w.get() == w.get() == good and len(asked) == 2
+    w.came, w.tried = w.came - weather.OLD, w.tried - weather.AGAIN - 1
+    try:
+        w.get()
+        raise AssertionError("an old forecast")
+    except weather.Failed:
+        pass
+
     server = subprocess.Popen([sys.executable, TOOL, "--out", out, "--port", "0", tunes + "/a.sid"], stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, text=True)
     try:

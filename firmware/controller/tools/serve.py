@@ -19,6 +19,7 @@ What the clock asks for:
     /spc/<crc32>         a song of the SNES by itself; its name in the index: GAME/TITLE, a game's one after the other
     /mod/<crc32>         an Amiga module (.mod), or FastTracker's (.xm) as xm.py packs it, up to MOD_MAX bytes
     /radio.txt           the web radio's stations, an M3U playlist: tools/radio.m3u (or a .m3u FILE), without what the clock can't play
+    /weather             now and the next three days (weather.py), for the place in server/weather.txt; 404 without one
     /state/<name>        what the clock wants to find again (its scene, ...): PUT stores up to 4 KB, GET reads it. It
                          is in the folder's state/, the one before as <name>-old; a server without PUT does, the clock then starts with its clock face
 What a file is it tells from its ending and its head, a cartridge's name from its header. The comics come one by one, each as a pack of its own (comic.c reads it
@@ -35,6 +36,7 @@ import struct
 import sys
 import zlib
 
+import weather
 import xm
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -399,7 +401,24 @@ def address():
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
-    """The folder, and PUT for /state/<name>"""
+    """The folder, /weather, and PUT for /state/<name>"""
+    weather = None
+
+    def do_GET(self):
+        if self.path != "/weather":
+            return super().do_GET()
+        if not self.weather:
+            return self.refuse(404)
+        try:
+            data = self.weather.get().encode("ascii")
+        except weather.Failed:
+            return self.refuse(503)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
     def refuse(self, code):
         self.close_connection = True
         self.send_error(code)
@@ -459,6 +478,15 @@ def main():
         os.remove(path)
     if a.write:
         return
+    place = weather.stored()
+    if place:
+        Handler.weather = weather.Weather(place)
+        try:
+            print(f"  weather: {Handler.weather.where()}")
+        except weather.Failed as e:
+            print(f"  weather: {e}")
+    else:
+        print("  weather: no place yet, once: make serve PLACE=Berlin")
     handler = functools.partial(Handler, directory=out)
     with http.server.ThreadingHTTPServer(("", a.port), handler) as server:
         print(f"http://{address()}:{server.server_port}/ (Ctrl+C stops); on the clock, once: "

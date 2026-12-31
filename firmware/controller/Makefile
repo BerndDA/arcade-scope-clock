@@ -8,6 +8,7 @@
 #                 (build-sidkick/scope_clock.uf2; make flash-sidkick loads it). TUBE= as for build
 #   make serve    everything the clock plays, from this Mac over HTTP (tools/serve.py): what is in server/ at the repo's root,
 #                 of its spc/ the songs that tools/snes_songs.txt names; on the clock, once: @server HOST. FILES="a.sid dir" for others
+#                 PLACE=Berlin, once: WEATHER's place, kept in server/weather.txt (or PLACE="52.52 13.41")
 #   make random-tunes  N random tunes from HVSC into server/tunes/random/ (N=20, FROM=MUSICIANS)
 #   make top-tunes     the 100 classics in tools/top_tunes.txt into server/tunes/top/
 #   make comics   the xkcd comics in tools/comics.txt, converted, into server/comics.bin
@@ -41,8 +42,9 @@
 #   make preview  the menu, @cal and @strokes as the beam draws them
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc/output -Isrc/sound -Isrc/scenes -Isrc/system -I../common/crazy -I../common/scope
 
-check: build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/snes_wire_test build-host/song.spc build-host/roms_test build-host/times_test build-host/mod_test build-host/menu_test build-host/install_test build-host/brightness_test build-host/stations_test
+check: build-host/weather_test build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/snes_wire_test build-host/song.spc build-host/roms_test build-host/times_test build-host/mod_test build-host/menu_test build-host/install_test build-host/brightness_test build-host/stations_test
 	build-host/menu_test
+	build-host/weather_test
 	build-host/brightness_test
 	build-host/stations_test tools/radio.m3u
 	build-host/install_test > build-host/install_test.log || { tail -1 build-host/install_test.log; exit 1; }; tail -1 build-host/install_test.log
@@ -173,7 +175,9 @@ viewer:
 
 # Everything from the server; what is new in the folders it finds at its next start
 FILES ?=
+PLACE ?=
 serve:
+	@[ -z "$(PLACE)" ] || printf '%s\n' "$(PLACE)" > ../../server/weather.txt
 	python3 tools/serve.py $(FILES)
 
 # GIANA SISTERS: the state of a C64 that has loaded the game and reached stage 1, taken from our own emulator
@@ -258,6 +262,11 @@ build-host/menu_test: test/menu_test.c src/scenes/dac_menu.c src/scenes/clock_me
 	@mkdir -p build-host
 	cc $(CFLAGS) -I../common/snes -I../common/boot -o $@ test/menu_test.c src/scenes/clock_menu.c src/scenes/help.c src/scenes/menu.c src/system/shelf.c -DSID_BUS_PARALLEL src/output/brightness.c $(wildcard ../common/scope/*.c) -lm
 
+# WEATHER on a simulated fetch
+build-host/weather_test: test/weather_test.c test/svg.h src/scenes/weather_scene.c src/scenes/weather_scene.h src/system/mode.h src/system/fetch.h ../common/scope/weather.c ../common/scope/dlist.c ../common/scope/scope.h
+	@mkdir -p build-host
+	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -Itest/fake $(filter -I%,$(CFLAGS)) -o $@ test/weather_test.c src/scenes/weather_scene.c ../common/scope/weather.c ../common/scope/dlist.c -lm
+
 build-host/brightness_test: test/brightness_test.c src/output/brightness.c src/output/brightness.h src/scenes/menu.c src/scenes/menu.h test/fake/hardware/i2c.h
 	@mkdir -p build-host
 	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/snes -I../common/boot -o $@ test/brightness_test.c src/output/brightness.c src/scenes/menu.c $(wildcard ../common/scope/*.c) -lm
@@ -266,7 +275,7 @@ build-host/stations_test: test/stations_test.c src/sound/stations.c src/sound/st
 	@mkdir -p build-host
 	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra $(filter -I%,$(CFLAGS)) -o $@ test/stations_test.c src/sound/stations.c
 
-preview: build-host/preview
+preview: build-host/preview build-host/weather_test
 	build-host/preview
 	for n in 1 2 3; do rsvg-convert build-host/menu-$$n.svg -o build-host/menu-$$n.png; done
 	cp build-host/menu-2.png docs/menu.png
@@ -276,6 +285,9 @@ preview: build-host/preview
 	rsvg-convert build-host/cal.svg -o docs/cal.png
 	rsvg-convert build-host/strokes.svg -o docs/strokes.png
 	rsvg-convert build-host/snes.svg -o docs/snes-tunes.png
+	build-host/weather_test
+	rsvg-convert build-host/weather.svg -o docs/weather.png
+	rsvg-convert build-host/weather-icons.svg -o docs/weather-icons.png
 
 build-host/preview: test/preview.c test/svg.h src/scenes/clock_menu.c src/scenes/help.c src/scenes/help.h src/scenes/menu.c src/output/brightness.c src/scenes/menu.h src/output/calib.c src/output/calib.h src/output/strokes.c src/output/strokes.h src/output/spirals.c src/output/spirals.h src/output/stream.c $(wildcard ../common/scope/*.c ../common/scope/*.h)
 	@mkdir -p build-host

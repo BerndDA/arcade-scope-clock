@@ -61,7 +61,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | `@tilt` | tilted ellipses, an atom ([below](#tilted-ellipses)): left/right WAIT off/on for the cosine filter, up/down turning or standing; again: the test pattern |
 | `@strokes` | lines lit only near their middle, against OFF and THIN ([below](#strokes-lit-only-where-the-beam-is-fastest)): left/right the window, up/down WINDOW's brightness; again: the test pattern |
 | `?` | help |
-| Pad **Start** | next clock face or game (digital, analog, crazy, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS if it is loaded, TRAILER, BUBBLE BOBBLE, VECTREX, FROGGER, BOULDER DASH, THRUST, SNES TUNES if they are loaded, MOD TUNES with a server) |
+| Pad **Start** | next clock face or game (digital, analog, crazy, WEATHER, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS if it is loaded, TRAILER, BUBBLE BOBBLE, VECTREX, FROGGER, BOULDER DASH, THRUST, SNES TUNES if they are loaded, MOD TUNES with a server) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
 | Pad **Menu** or **Select** | the menu, see below |
 
@@ -117,6 +117,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | [loading.c](src/scenes/loading.c), [loading.h](src/scenes/loading.h) | The picture while a SNES game is loaded: its name, a turning coin, a bar; moved by core 1; the boot loader's, too ([../boot](../boot/README.md)) |
 | [menu.c](src/scenes/menu.c), [menu.h](src/scenes/menu.h) | The menu's lines and what they do; the scenes (drawn by `scope_menu_draw` in [../common/scope](../common/scope/README.md)) |
 | [games.c](src/scenes/games.c), [games.h](src/scenes/games.h) | The clock's own games and KIWI DES SCHICKSALS as modes (the shared picture code does the rest) |
+| [weather_scene.c](src/scenes/weather_scene.c), [weather_scene.h](src/scenes/weather_scene.h) | WEATHER as a mode: fetched from the server every 15 min while it is on (drawn by the shared picture code); its test: [test/weather_test.c](test/weather_test.c) |
 | [comics.c](src/scenes/comics.c), [comics.h](src/scenes/comics.h) | COMICS as a mode: from the server (drawn by the shared picture code) |
 | [giana.c](src/scenes/giana.c), [giana.h](src/scenes/giana.h) | GIANA SISTERS: the C64 game on the shared emulator (`make giana`); [c64load.c](src/scenes/c64load.c) brings its file, and the next four's |
 | [bubble.c](src/scenes/bubble.c), [bubble.h](src/scenes/bubble.h) | BUBBLE BOBBLE, level 1: the same (`make bubble`) |
@@ -136,6 +137,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | [third_party/minimp3](third_party/minimp3/README.md) | The MP3 decoder (public domain), one change: its scratch is static |
 | [tools/serve.py](tools/serve.py) | The tunes, comics and SNES songs with an index, and the notes, over HTTP (`make serve`); its test: [test/serve_test.py](test/serve_test.py) |
 | [tools/mode_ram.py](tools/mode_ram.py) | How much of the shared RAM each mode takes, after every build |
+| [tools/weather.py](tools/weather.py) | The forecast for WEATHER, from Open-Meteo; serve.py serves it. By itself it prints it: `python3 tools/weather.py Berlin` |
 | [tools/pack_comics.js](tools/pack_comics.js), [tools/comics.txt](tools/comics.txt) | Converts and packs the comics in the list (`make comics`) |
 | [test/stream_test.c](test/stream_test.c), [test/vfill_test.c](test/vfill_test.c) | Host tests (`make check`) |
 | [test/preview.c](test/preview.c) | The menu's, `@cal`'s and `@strokes'` pictures on the Mac (`make preview`) |
@@ -207,6 +209,7 @@ Menu or Select on the pad (or `m`) opens it over the picture; the game waits beh
 | --- | --- |
 | DIGITAL CLOCK, ANALOG CLOCK | show it |
 | CRAZY CLOCK | an analog clock that visitors from the games mess with ([../common/crazy](../common/crazy/README.md)), each a Lua script: ten built in, more [from the server](#files-from-a-server). Fire: the next visitor at once; left, right: the one before or after. Behind the menu it waits |
+| WEATHER | the weather now and the next three days ([below](#weather)) |
 | CORE GUARD, BEAM RUNNER, RING DIVER | play it, at once (Start on the pad shows it in attract mode) |
 | KIWI DES SCHICKSALS | a kiwi; fire (A, B or up) asks it: the seeds spin, then a random answer of kiwidesschicksals.de (compiled in) stands for 30 s |
 | C64 | left/right choose the game, GIANA SISTERS, BUBBLE BOBBLE, FROGGER, BOULDER DASH or THRUST, A starts it |
@@ -270,6 +273,7 @@ On the clock's console, once: `@server my-mac.fritz.box` (a name the router know
 ```sh
 make serve                          # everything in the folders below, from this Mac; Ctrl+C stops
 make serve FILES="a.sid folder"     # others
+make serve PLACE=Berlin             # WEATHER's place, only once: it is kept
 python3 tools/serve.py --write --out DIR   # only the folder, for any web server (a NAS)
 ```
 
@@ -283,6 +287,7 @@ python3 tools/serve.py --write --out DIR   # only the folder, for any web server
 | VECTREX | `server/vectrex/bios.bin` and `server/vectrex/carts/*` |
 | GAME BOY | `server/gameboy/*.gb`, up to 128 KB each |
 | CRAZY CLOCK's further visitors | [../common/crazy/more](../common/crazy/more), and `server/acts/*.lua` ([how to write one](../common/crazy/README.md#a-new-act)) |
+| WEATHER | Open-Meteo, for the place in `server/weather.txt` ([below](#weather)) |
 | WEB RADIO's stations | [tools/radio.m3u](tools/radio.m3u) in the repo ([below](#web-radio-radio)) |
 | GAMES: those that aren't in the flash, and the clock after Doom | every `server/firmware/*.bin`: as last flashed, or by `make image` in the game's folder |
 
@@ -493,6 +498,20 @@ Plays the Amiga's `.mod` files, notes and 8-bit samples, usually four channels, 
 **Tested on the Mac** (`make check`): the scene, `digi_play.c` and `remote.c` as they are, with a simulated bus and server: what goes to the DAC is what the player makes, no gaps, 400 times in, out and on at random. `s` on the console shows what the mixing takes of core 0, and gaps in the sound.
 
 **Measured** (2026-12-25, Axel F with 113 KB and 10:37, Stardust Memories with 150 KB): mixing takes 4 to 5 % of core 0; while a song plays no gaps, also behind the menu, no write dropped, at most 1,617 of the queue's 2,048 waiting, 72 µs late at most. The picture has 170 to 330 orbits (625 fit in 20 ms), never late. At a song's start it is silent for some 70 ms, while its length is found.
+
+## WEATHER
+
+![now and the next three days](docs/weather.png)
+
+The weather now, and below it the next three days with their highest and lowest temperature. Pictograms, and text only for temperatures (°C) and weekdays ([../common/scope/weather.c](../common/scope/weather.c)). They move a little: rays turn, rain and snow fall, fog drifts. At night a moon takes the sun's place in the picture for now.
+
+![the pictograms](docs/weather-icons.png)
+
+Clear, partly cloudy, cloudy, fog, drizzle; rain, showers, snow, thunderstorm, and clear and partly cloudy at night.
+
+**From the server** ([how](#files-from-a-server)): `make serve PLACE=Berlin` once, the place is kept in `server/weather.txt`; where a name isn't enough, `PLACE="52.52 13.41"`. At its start the server says which place it found. It asks [Open-Meteo](https://open-meteo.com) (no key, free for private use, CC BY 4.0) when the clock asks, at most every 10 minutes; only the place goes out. The clock asks every 15 minutes while the scene is on, always the server, as the gamepad's card would have an old one. Without an answer it tries again every 10 s and shows the last forecast for up to 3 hours, then why there is none.
+
+The server's answer, `/weather`, is a few lines of text ([tools/weather.py](tools/weather.py)), so the clock needs neither TLS nor JSON.
 
 ## COMICS
 

@@ -82,6 +82,13 @@ void card_scene(enum scene s, bool attract)
 		pad_card_line('S', "by Randall Munroe, xkcd.com (CC BY-NC 2.5)");
 		pad_card_line('H', "LEFT / RIGHT: the comic   A: the next page");
 		break;
+	case SCENE_WEATHER:   /* (once there is a forecast: its own card, with the picture) */
+		pad_picture_none();
+		pad_card_line('K', "WEATHER");
+		pad_card_line('T', "Now and the next three days");
+		pad_card_line('X', "From the server: make serve in firmware/controller on the Mac, with the place in server/weather.txt, and @server here.");
+		pad_card_line('S', "Weather data by Open-Meteo.com (CC BY 4.0)");
+		break;
 	case SCENE_KIWI:
 		pad_card_line('K', "ORACLE");
 		pad_card_line('T', "KIWI DES SCHICKSALS");

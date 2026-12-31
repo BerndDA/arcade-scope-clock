@@ -348,6 +348,21 @@ struct scope_mod {
 };
 void scope_scene_mod(struct scope_dl *dl, const struct scope_mod *s);
 
+/* WEATHER (weather.c): now, and the next days; text only for temperatures and weekdays */
+#define SCOPE_WEATHER_DAYS 3
+#define SCOPE_WEATHER_LOOP 100.0f               /* seconds: t may start again there without a jump */
+enum scope_sky { SCOPE_SKY_CLEAR, SCOPE_SKY_PARTLY, SCOPE_SKY_CLOUDY, SCOPE_SKY_FOG, SCOPE_SKY_DRIZZLE, SCOPE_SKY_RAIN, SCOPE_SKY_SHOWERS,
+                 SCOPE_SKY_SNOW, SCOPE_SKY_THUNDER, SCOPE_SKY_COUNT };
+struct scope_weather {
+	int temp, code;         /* whole degrees; the WMO's weather code, 0..99 */
+	bool night;             /* a moon for the sun; the days always have the sun */
+	struct { int wday, code, high, low; } day[SCOPE_WEATHER_DAYS];   /* wday 0 = Sunday */
+};
+enum scope_sky scope_weather_sky(int code);     /* an unknown one: cloudy */
+/* One pictogram, its middle at x, y, size to each side */
+void scope_weather_icon(struct scope_dl *dl, enum scope_sky sky, bool night, float x, float y, float size, float t);
+void scope_scene_weather(struct scope_dl *dl, const struct scope_weather *w, float t);
+
 /* A menu page (menu.c): the title, up to 9 lines at a time (the list scrolls
  * to keep sel in view; *top, kept by the caller, is the first line shown),
  * the cursor on sel, arrows around sel's value when it can be changed, and a

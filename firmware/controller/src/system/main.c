@@ -138,14 +138,14 @@ static void set_scene(enum scene s, bool attract)
 	if (s != SCENE_TEST && s != SCENE_VIDEO && s != SCENE_TRAILER && s != SCENE_GAMEBOY) notes_scene(s);
 }
 
-/* Start on the pad: the clock faces and the games in turn (the test pattern only by key, GAME BOY only from the
+/* Start on the pad: the clock faces, the weather and the games in turn (the test pattern only by key, GAME BOY only from the
  * menu: Start is the Game Boy's there) */
 static void next_scene(void)
 {
 	enum scene s = scene;
 
-	/* (the crazy clock, the last by number, after the other two) */
-	do s = s == SCENE_TEST || s == SCENE_MOD ? SCENE_DIGITAL : s == SCENE_ANALOG ? SCENE_CRAZY : s == SCENE_CRAZY ? SCENE_CORE_GUARD : (enum scene)(s + 1);
+	/* (the crazy clock and the weather, the last by number, after the other two) */
+	do s = s == SCENE_TEST || s == SCENE_MOD ? SCENE_DIGITAL : s == SCENE_ANALOG ? SCENE_CRAZY : s == SCENE_CRAZY ? SCENE_WEATHER : s == SCENE_WEATHER ? SCENE_CORE_GUARD : (enum scene)(s + 1);
 	while (s == SCENE_GAMEBOY || (vice_active() && needs_sid(s)) || !mode_there(s));
 	set_scene(s, true);
 }
