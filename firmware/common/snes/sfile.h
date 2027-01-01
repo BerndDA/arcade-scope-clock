@@ -1,0 +1,55 @@
+/*
+ * A file from the USB stick on the SIDKick (../../sidkick/src/stick) to the clock: what both say. To the SIDKick over the
+ * SID's bus, back over the wire (sback.h's), up to 3 Mbaud. Both ends without hardware; ../../sidkick/test/stick.c.
+ *
+ * To get there: as to the SNES' sound chip (slink.h). Away: $FC, $F9 to $D41F, as from that.
+ *
+ * A request: a write to SFILE_BEGIN (the command), then the rest to SFILE_MORE, a byte each: a number (another each time),
+ * the length of what follows (2), that, and the crc32 of all from the command on (4). Numbers have their low byte first.
+ *   SFILE_FILE   from where on (4), how fast to answer, in 100,000 baud (1), the name, with its folders
+ * From then on nothing else comes over the wire. The answer, packets:
+ *   SFILE_HEAD, what it is, the request's number, length (2), data, crc32 from "what it is" on
+ *   SFILE_IS     a sfile_result, the file's length (4)
+ *   SFILE_DATA   where in the file (4), then up to SFILE_MOST bytes; one after the other to the file's end
+ * Nobody says that it got one. If one is missing the clock asks anew, from there on: what was on its way has the old number.
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "sload.h"                      /* sload_crc */
+
+enum { SFILE_BEGIN = 0x10, SFILE_MORE = 0x00, SFILE_HEAD = 0xC3, SFILE_FILE = 'F', SFILE_IS = 'I', SFILE_DATA = 'D' };
+enum { SFILE_MOST = 1024, SFILE_NAME = 96, SFILE_ROUND = 9 };     /* ROUND: a packet is that much longer than its data */
+enum sfile_result {
+	SFILE_OK,
+	SFILE_WAIT,                     /* no stick yet, or it isn't read yet: ask again */
+	SFILE_NO_DISK, SFILE_NO_FAT, SFILE_NO_FILE,
+	SFILE_BROKEN                    /* stopped while reading */
+};
+
+static inline uint32_t sfile_get(const uint8_t *b) { return b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24; }
+static inline void sfile_put(uint8_t *b, uint32_t v) { for (int i = 0; i < 4; i++) b[i] = (uint8_t)(v >> 8 * i); }
+
+/* The SIDKick's end: the bus' writes */
+struct sfile_ask { uint8_t number, speed; uint32_t from; char name[SFILE_NAME + 1]; };
+struct sfile_heard { uint32_t n; uint8_t b[4 + 5 + SFILE_NAME + 4]; };
+bool sfile_heard(struct sfile_heard *h, uint8_t adr, uint8_t val, struct sfile_ask *a);         /* true: a request is whole */
+/* A packet, its data already at out + 5 (SFILE_DATA: the place before it). Returns its length */
+uint32_t sfile_pack(uint8_t *out, uint8_t what, uint8_t number, uint32_t len);
+
+/* The clock's end */
+uint32_t sfile_request(uint8_t *out, const struct sfile_ask *a);        /* the first byte to SFILE_BEGIN. 0: the name is too long */
+struct sfile_rx {
+	const uint8_t *ring;
+	uint32_t mask, rd;              /* its size - 1; read so far, counting on */
+	struct sfile_ask ask;
+	uint32_t got, size, crc;        /* crc32 of all there is so far */
+	bool known;                     /* the size is */
+	uint8_t result;
+	uint32_t bad, gaps;             /* packets that weren't whole; missing ones */
+	uint8_t b[SFILE_MOST + 4 + SFILE_ROUND];
+};
+/* Looks at what came, up to wr (counting on). Data go to take. Returns true if the clock has to ask anew, from got on */
+bool sfile_take(struct sfile_rx *r, uint32_t wr, void (*take)(uint32_t at, const uint8_t *d, uint32_t n));

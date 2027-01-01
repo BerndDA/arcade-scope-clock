@@ -57,6 +57,7 @@
 #include "viewer.h"
 #include "digi_play.h"
 #include "sidtest.h"
+#include "stick.h"
 #include "sidkick_card.h"
 #include "radio.h"
 #include "roms.h"
@@ -109,6 +110,7 @@ static void set_scene(enum scene s, bool attract)
 		printf("%s: not while VICE has the SID\n", scene_names[s]);
 		return;
 	}
+	stick_leave();
 	if (updates) {
 		if (sidkick_busy()) {
 			printf("%s: not while the SIDKick is written\n", scene_names[s]);
@@ -572,6 +574,32 @@ void app_sidkick(void)
 	set_scene(SCENE_TEST, true);
 	updates = scene == SCENE_TEST && sidkick_enter();
 }
+/* ---- @stick: a file from the stick on the SIDKick (stick.c), in the test pattern: the modes' RAM is free there */
+static bool sticks;
+static enum scene before_stick;
+void app_stick(const char *args)
+{
+	if (updates || vice_active()) { printf("stick: not now, the SID is taken\n"); return; }
+	if (menu_open) close_menu();
+	if (!sticks || scene != SCENE_TEST) {   /* (else the SIDKick is still there from the file before) */
+		before_stick = scene;
+		sidtest_stop();
+		digi_stop();
+		set_scene(SCENE_TEST, true);
+	}
+	sticks = scene == SCENE_TEST && stick_enter(args);
+	if (!sticks) set_scene(before_stick, true);
+}
+static void stick_look(void)
+{
+	if (!sticks) return;
+	if (scene != SCENE_TEST) { sticks = false; return; }    /* set_scene has ended it */
+	stick_poll();
+	if (stick_busy()) return;
+	sticks = false;
+	set_scene(before_stick, true);
+}
+
 static void updates_poll(void)
 {
 	static enum sidkick_phase was;
@@ -884,7 +912,8 @@ int main(void)
 			set_scene(SCENE_VIDEO, true);
 		}
 		updates_poll();
-		if (!updates) {         /* (no long wait meanwhile) */
+		stick_look();
+		if (!updates && !sticks) {         /* (no long wait meanwhile) */
 			if (!vice_active() && scene != SCENE_VIDEO) roms_poll();
 			if (!menu_open && !vice_active()) notes_poll();
 			if (!vice_active() && scene != SCENE_VIDEO) times_poll();

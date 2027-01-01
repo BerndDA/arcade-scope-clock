@@ -8,6 +8,7 @@
 #include "pins.h"
 
 static bool on;
+static uint32_t speed;
 
 bool back_phi2(void)
 {
@@ -24,15 +25,24 @@ void back_off(void)
 	uart_deinit(uart1);
 }
 
-bool back_ready(void)
+bool back_at(uint32_t baud)
 {
 	if (!back_phi2()) { back_off(); return false; }
 	if (!on) {
-		uart_init(uart1, SBACK_BAUD);
+		uart_init(uart1, baud);
 		gpio_set_function(PIN_A8, GPIO_FUNC_UART);
 		on = true;
+	} else if (baud != speed) {
+		if (uart_get_hw(uart1)->fr & UART_UARTFR_BUSY_BITS) return false;
+		uart_set_baudrate(uart1, baud);
 	}
-	return uart_get_hw(uart1)->fr & UART_UARTFR_TXFE_BITS;  /* the last one is gone: this one has room, nobody waits */
+	speed = baud;
+	return true;
+}
+
+bool back_ready(void)
+{
+	return back_at(SBACK_BAUD) && uart_get_hw(uart1)->fr & UART_UARTFR_TXFE_BITS;  /* the last one is gone: this one has room, nobody waits */
 }
 
 void back_send(const struct sback *s)

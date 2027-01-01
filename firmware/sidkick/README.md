@@ -43,7 +43,7 @@ New firmware without USB and boot mode: the clock sends it over the SID's bus, t
 
 ## Its parts
 
-[src/bus.pio](src/bus.pio) looks at the bus once each PHI2 cycle and hands over what comes with CS# low; [src/bus.c](src/bus.c) gives each write its time. [src/dac.c](src/dac.c) plays 32,000 stereo samples a second. [src/player.c](src/player.c) makes samples of the writes, each heard 4 ms after it came, so that their distances stay; [src/main.c](src/main.c) has it on core 1, bus and USB on core 0. It is silent when no write comes for 0.3 s, and when what comes isn't our protocol but a SID's notes. Both sides play the same, half left, half right, until `m`: only one may be connected. The RGB LED glows with the music, calmer than the SID firmware's ([src/glow.c](src/glow.c)): it wanders through the colours of the SNES' buttons, 12 s each, and swells with the sound over about a second, at most 40 of 255; dark in silence. The PIO sends it ([src/led.c](src/led.c)), so no interrupt waits. Pins: [src/pins.h](src/pins.h), found on the chip. `player.c` also runs in the clock's viewer page, as WebAssembly: after a change, `make` in [../../simulator/wasm](../../simulator/wasm). **Not those of the published source**, which is for another board: it has an output where this one has PHI2.
+[src/bus.pio](src/bus.pio) looks at the bus once each PHI2 cycle and hands over what comes with CS# low; [src/bus.c](src/bus.c) gives each write its time. [src/dac.c](src/dac.c) plays 32,000 stereo samples a second. [src/player.c](src/player.c) makes samples of the writes, each heard 4 ms after it came, so that their distances stay; [src/main.c](src/main.c) has it on core 1, bus and USB on core 0 (from the flash the host for [a stick](#a-usb-stick), from the RAM the keys of `make run`). It is silent when no write comes for 0.3 s, and when what comes isn't our protocol but a SID's notes. Both sides play the same, half left, half right, until `m` (from the RAM): only one may be connected. The RGB LED glows with the music, calmer than the SID firmware's ([src/glow.c](src/glow.c)): it wanders through the colours of the SNES' buttons, 12 s each, and swells with the sound over about a second, at most 40 of 255; dark in silence. The PIO sends it ([src/led.c](src/led.c)), so no interrupt waits. Pins: [src/pins.h](src/pins.h), found on the chip. `player.c` also runs in the clock's viewer page, as WebAssembly: after a change, `make` in [../../simulator/wasm](../../simulator/wasm). **Not those of the published source**, which is for another board: it has an output where this one has PHI2.
 
 ## Commands
 
@@ -58,10 +58,35 @@ New firmware without USB and boot mode: the clock sends it over the SID's bus, t
 | `make look` | Asks the updater the same way what differs; writes nothing |
 | `make unflash` | Out again: only its own firmware left, 0.31 beta or with `SKPICO=0.30` the flash as in the backup |
 | `make tryout` | Loads [src/tryout.c](src/tryout.c) into the SIDKick's RAM (in its boot mode) and starts it; its flash stays untouched, and switched off and on it is the SID again. Over USB, a letter each: `d` and `p` the pins, `w` the bus' writes, `t` a tone on the DAC, `s` the sound chip's speed, `a` and `A` the way back at 1 and 3 Mbaud (the clock: `@sidline`), `5` 1 kHz on `A5/A6`, to find a wire on the wrong pad, `b` back to the boot mode |
-| `make run` | Loads the sound chip into the RAM and starts it, the flash untouched as well; if a firmware of ours is running, it is sent to the boot mode first. Over USB: `s` writes, losses, load, loudest sample since the last `s`; `m` one side or two; `+` `-` the volume; `b`; `?`. From the RAM it ignores the clock's call back to the SID: it would be gone |
+| `make run` | Loads the sound chip into the RAM and starts it, the flash untouched as well; if one from the RAM is running, it is sent to the boot mode first (the one in the flash has no USB to the Mac). Over USB: `s` writes, losses, load, loudest sample since the last `s`; `m` one side or two; `+` `-` the volume; `b`; `?`. From the RAM it ignores the clock's call back to the SID: it would be gone |
+| `make stick-file TO=/Volumes/NAME` | A test file, `SCOPE.BIN`, 1 MB, onto the stick, and its checksum (the clock: `@stick SCOPE.BIN`) |
+| `make check-stick` | Both ends on the Mac, the stick an image: whole files, also with bytes lost or wrong on the wire; no file, no FAT |
 | `make check` | The game in our console, the clock's end ([../kart/src/sound_snes.c](../kart/src/sound_snes.c)), the bus with its times and `player.c`, beside a chip told directly; `WAV=1`: to be heard, `build/player.wav`. The LED's colours: never a flash, dark in silence; the updater's: at most three flashes a second. And the checksum the tryout's `s` must report |
 
 [tools/image.py](tools/image.py) checks the backup first: the right firmware, nothing in the upper half, no hash or signature over the start address.
+
+## A USB stick
+
+Files for the clock from a stick, without the Mac and the gamepad. Our SNES firmware reads it, beside the sound: the SIDKick's own USB is the host there. So far only the clock's `@stick NAME` uses it, a trial: it gets a file and says how long it took.
+
+**On the clock** (2027-01-02, a Samsung stick of 128 GB): 1 MB arrives whole, its checksum right, no packet lost, in 3.6 s at 3 Mbaud (292 KB/s) and in 10.6 s at 1 Mbaud (98 KB/s). The wire is the limit. SNES TUNES with this firmware: a minute, no write lost, the sound never late, core 1 busy 37 to 55 %. Not yet tried: a file while the SNES plays, and the games with its sound.
+
+- **TinyUSB 0.22.0**, not the SDK's 0.18: `make` fetches it into `build/tinyusb`, for this program alone. The older host driver for this chip reads a stick through the "interrupt" endpoints, one packet of 64 bytes a millisecond: 62 KB/s at either baud rate. FatFs is still the SDK's.
+- **The start:** the first byte comes after 2.6 s when the SIDKick is the SID before. 2.06 s of that is the stick itself: with the SIDKick it starts anew, and so long this one takes until it says that it is ready. About 0.3 s are the driver's waits, mostly those USB prescribes. While our firmware runs on, the next file begins after 0.02 s.
+- **Wiring:** a USB-C socket, D+, D− and GND to the SIDKick, VBUS to the SID board's JP4 **pin 3**. The jumper stays on 1–2, so the stick's 5 V comes from the SID board's USB-C (J6) through its own fuse, and nothing of it from the power board. Never a charger in the new socket.
+- **J6 out before the clock goes off:** a stick with power feeds the switched-off SIDKick through D+.
+- **The stick:** FAT32 with an MBR, not exFAT or GPT.
+- **How it goes:** [sfile.h](../common/snes/sfile.h). The clock asks over the SID's bus, from any place in the file on, and the file comes over the wire back in packets of 1 KB with checksums; if one is missing the clock asks again from there. Core 0 reads 8 KB at a time ([src/stick/stick.c](src/stick/stick.c)), the DMA sends; core 1 has the sound and picks the requests out of the writes. Meanwhile the wire says nothing of [the SNES firmware's state](#the-way-back). The clock's end is [stick.c](../controller/src/sound/stick.c).
+
+For 2 s after a request the LED shows the stick, otherwise the music:
+
+| LED | |
+| --- | --- |
+| blue | no stick |
+| violet | something is plugged in but doesn't say what it is; if it stays: D+ and D− swapped, or a bad contact |
+| green | a stick it can read |
+| yellow | a file is on its way |
+| red, flashing | 2 the stick doesn't answer, 3 no FAT |
 
 ## Its own firmware
 

@@ -20,5 +20,6 @@ bool app_tilted(void);           /* @tilt's picture is up */
 void app_tilted_enter(void);
 bool app_spirals(void);          /* @spiral's picture is up */
 void app_spirals_enter(void);
+void app_stick(const char *args); /* @stick: a file from the USB stick on the SIDKick */
 void app_sidkick(void);          /* @sidkick: the SIDKick's updater */
 void app_game(const char *name); /* restart into this program (shelf.h) */

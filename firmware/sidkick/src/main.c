@@ -1,7 +1,8 @@
 /*
  * The SIDKick pico as the SNES' sound chip: core 0 takes the bus' writes and the keys over USB, core 1 calculates the
- * sound (player.c). Keys: s how it goes since the last s, m one side or two, + and - the volume, b the boot mode for
- * picotool, ? who it is.
+ * sound (player.c). From the flash its USB is a host, for a stick with files for the clock (stick/stick.h). From the RAM
+ * (make run) it has keys over USB instead: s how it goes since the last s, m one side or two, + and - the volume, b the
+ * boot mode for picotool, ? who it is.
  */
 #include <stdio.h>
 
@@ -11,7 +12,6 @@
 #include "pico/bootrom.h"
 #include "pico/multicore.h"
 #include "pico/stdlib.h"
-#include "pico/unique_id.h"
 
 #include "back.h"
 #include "bus.h"
@@ -20,6 +20,11 @@
 #include "led.h"
 #include "pins.h"
 #include "player.h"
+#ifdef FROM_RAM
+#include "pico/unique_id.h"
+#else
+#include "stick.h"
+#endif
 
 static struct player player;
 static uint8_t __attribute__((aligned(4))) ram[0x10000];
@@ -36,10 +41,21 @@ static void __not_in_flash_func(put)(uint32_t at, int16_t left, int16_t right)
 	dac_put(at, left, right);
 }
 
+#ifdef FROM_RAM
+#define take bus_take
+#else
+static bool __not_in_flash_func(take)(struct bus_write *w)
+{
+	if (!bus_take(w)) return false;
+	stick_hears(w->adr, w->val);
+	return true;
+}
+#endif
+
 static void sound(void)
 {
 	dac_start();
-	player_start(&player, ram, bus_take, put, dac_played());
+	player_start(&player, ram, take, put, dac_played());
 	begun = true;
 	for (;;) {
 		enum slink_event e;
@@ -52,6 +68,7 @@ static void sound(void)
 	}
 }
 
+#ifdef FROM_RAM
 static void stats(void)
 {
 	static uint32_t from, was_busy;
@@ -66,6 +83,7 @@ static void stats(void)
 	most = 0;
 	player.peak = 0;
 }
+#endif
 
 /* To the clock, for as long as it is there (../../common/snes/sback.h) */
 static void tell(void)
@@ -90,25 +108,70 @@ static void tell(void)
 	back_send(&s);
 }
 
+static void glows(void)
+{
+	static struct glow glow;
+	static uint32_t lit;
+	uint32_t c;
+
+	if (time_us_32() - lit < 1000000 / GLOW_HZ) return;
+	const int m = loudest;
+	loudest = 0;
+	lit = time_us_32();
+	c = glow_next(&glow, m);
+#ifndef FROM_RAM
+	stick_colour(&c);
+#endif
+	led_set(c);
+}
+
+static void __attribute__((noreturn)) to_boot(void)
+{
+	sleep_us(500);
+	led_set(0);
+	back_off();
+	sleep_us(500);
+	reset_usb_boot(0, 0);
+	for (;;) tight_loop_contents();
+}
+
+#ifndef FROM_RAM
+/* What can't wait for a file to end */
+static void beside(void)
+{
+	static uint32_t last;
+
+	glows();
+	if (wanted == SLINK_TO_BOOT) to_boot();
+	if (wanted == SLINK_TO_SID) watchdog_reboot(0, 0, 0);
+	wanted = SLINK_NONE;
+	if (time_us_32() - last < 1000 || stick_has_wire()) return;
+	last = time_us_32();
+	tell();
+}
+#endif
+
 int main(void)
 {
 	/* what isn't ours stays an input */
 	for (uint p = 0; p < 30; p++) { gpio_init(p); gpio_disable_pulls(p); }
 	led_start();
+#ifdef FROM_RAM
 	stdio_init_all();
+#endif
 	bus_start();
 	multicore_launch_core1(sound);
-	static struct glow glow;
-	uint32_t lit = time_us_32();
+#ifndef FROM_RAM
+	stick_start(beside);
+	for (;;) {
+		stick_run();
+		beside();
+	}
+#else
 	for (;;) {
 		const int c = getchar_timeout_us(1000);
 		tell();
-		if (time_us_32() - lit >= 1000000 / GLOW_HZ) {
-			const int m = loudest;
-			loudest = 0;
-			lit += 1000000 / GLOW_HZ;
-			led_set(glow_next(&glow, m));
-		}
+		glows();
 		if (c == 's') stats();
 		if (c == 'm') player.stereo = !player.stereo;
 		if (c == '+' && player.volume < 1024) player.volume += player.volume / 4;
@@ -118,16 +181,8 @@ int main(void)
 			pico_get_unique_board_id_string(id, sizeof id);
 			printf("SIDKick as the SNES' sound chip, %s, %u MHz\n", id, (unsigned)(clock_get_hz(clk_sys) / 1000000));
 		}
-		if (c == 'b' || wanted == SLINK_TO_BOOT) {
-			sleep_us(500);
-			led_set(0);
-			back_off();
-			sleep_us(500);
-			reset_usb_boot(0, 0);
-		}
-#ifndef FROM_RAM        /* (there it would be gone, and the clock says this whenever it starts) */
-		if (wanted == SLINK_TO_SID) watchdog_reboot(0, 0, 0);
-#endif
-		wanted = SLINK_NONE;
+		if (c == 'b' || wanted == SLINK_TO_BOOT) to_boot();
+		wanted = SLINK_NONE;    /* (not back to the SID: from the RAM it would be gone, and the clock says this whenever it starts) */
 	}
+#endif
 }

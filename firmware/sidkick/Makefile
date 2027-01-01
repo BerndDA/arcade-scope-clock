@@ -2,7 +2,8 @@
 #   make loader     the loader, and the original's first 4 KB that lead to it: build/ (from the backup)
 #   make build      the tryout firmware, for the RAM only: build/pico/tryout.uf2
 #   make tryout     loads it into the SIDKick's RAM (in its boot mode) and starts it; its flash stays as it is
-#   make run        the same with the sound chip, build/pico/snes.uf2 (ours or the tryout already in it: sent to boot mode first)
+#   make run        the same with the sound chip, build/pico/snes.uf2 (that or the tryout already in it: sent to boot mode first)
+#   make stick-file TO=/Volumes/NAME   a test file onto the USB stick (the clock: @stick SCOPE.BIN); make check-stick: both ends, on the Mac
 #   make image      build/flash.bin, the whole flash as it shall be: the original, ours, the loader. Nothing is sent
 #   make flash      ours and the loader into the SIDKick's flash (boot mode); make unflash: out again, only its own left
 #                   SKPICO=0.30: with its own firmware as it came, instead of 0.31 beta; both also change the version
@@ -54,6 +55,19 @@ tryout: build
 	$(ENV) cd $(CURDIR) && picotool load -x $(B)/pico/tryout.uf2 --ser $(CHIP)
 run: build
 	$(ENV) cd $(CURDIR) && python3 tools/boot.py && picotool load -x $(B)/pico/snes.uf2 --ser $(CHIP)
+# Ours for the flash, with TinyUSB 0.22.0 as the host for a stick (CMakeLists.txt)
+TINYUSB = $(CURDIR)/$(B)/tinyusb
+TINYUSB_IS = f13b33e5fa944b170e356d1d599fbd494aaba7be
+$(B)/tinyusb/src/tusb.c:
+	git -c advice.detachedHead=false clone -q --depth 1 -b 0.22.0 https://github.com/hathach/tinyusb $(B)/tinyusb
+build-flash: $(B)/tinyusb/src/tusb.c
+	@[ "$$(git -C $(B)/tinyusb rev-parse HEAD)" = $(TINYUSB_IS) ] || { echo "$(B)/tinyusb: not the 0.22.0 we know"; exit 1; }
+	$(ENV) cd $(CURDIR) && unset PICO_BOARD && cmake -S . -B $(B)/pico-flash -G Ninja -DPICO_TINYUSB_PATH=$(TINYUSB) > /dev/null && ninja -C $(B)/pico-flash snes_flash
+# A test file onto a stick, for the clock's @stick; and both ends, on the Mac
+stick-file:
+	python3 tools/stick.py "$(TO)"
+check-stick:
+	@$(ENV) cd $(CURDIR) && test/stick.sh $$PICO_SDK_PATH/lib/tinyusb/lib/fatfs/source
 KART = ../kart
 TOOL = ../../simulator/tools/mario-kart
 ROM = $(ROOT)/build/snes/Super Mario Kart (USA).sfc
@@ -64,8 +78,8 @@ $(B)/player: test/player.c src/player.c $(KART)/src/sound_snes.c $(SNES)/slink.c
 	@$(MAKE) --no-print-directory -s -C $(SNES) $(PARTS:$(SNES)/%=%) theirs
 	@cc -std=gnu11 -O2 -Wall -Wextra -Wdouble-promotion -Isrc -I$(SNES) -I$(SNES)/test -I$(KART)/src -I$(TOOL) $(filter %.c,$^) $(PARTS) -lc++ -lm -o $@
 FORCE:
-image: build $(B)/loader.elf $(BASE) $(OTHER)
-	python3 tools/image.py $(BASE) $(B)/loader.raw $(B) $(B)/pico/snes_flash.bin $(B)/pico/updater.bin
+image: build build-flash $(B)/loader.elf $(BASE) $(OTHER)
+	python3 tools/image.py $(BASE) $(B)/loader.raw $(B) $(B)/pico-flash/snes_flash.bin $(B)/pico/updater.bin
 flash: image check-loader
 	$(ENV) cd $(CURDIR) && python3 tools/flash.py install $(BASE) $(B)/flash.bin $(CHIP) $(OTHER)
 unflash: image
@@ -78,7 +92,7 @@ $(B)/update.so: src/update.c test/light.c src/update.h src/pulse.h $(SNES)/sload
 # its parts don't depend on each other: side by side
 PARTS_LOADER = check-start check-update check-dac check-led $(addprefix check-flash-,$(notdir $(OTHER)))
 # Ours over the SID's bus, by the clock on USB (not the SIDKick's own USB); look: only compares
-update: image check-loader
+update: image check-loader check-stick
 	python3 tools/bus.py snes $(B)/flash.bin
 # The SIDKick's own, 0.31 or with SKPICO=0.30 that; its settings stay, or DEFAULTS=1: those of the file
 update-sid: image check-loader
@@ -99,4 +113,4 @@ check: $(B)/player
 	@cc -std=gnu11 -O2 -Wall -Wextra -Isrc test/pulse.c src/pulse.c -o $(B)/pulse && $(B)/pulse
 	@cc -std=gnu11 -O2 -Wall -Wextra -Isrc -I$(SNES) test/bench.c src/bench.c $(SNES)/schip.c -o $(B)/bench && $(B)/bench
 
-.PHONY: update update-sid look $(PARTS_LOADER) loader build tryout run image flash unflash check-loader check FORCE
+.PHONY: build-flash stick-file check-stick update update-sid look $(PARTS_LOADER) loader build tryout run image flash unflash check-loader check FORCE

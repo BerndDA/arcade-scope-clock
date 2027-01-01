@@ -8,6 +8,8 @@
 bool back_phi2(void);
 /* Again and again: switches the pin on and off with the clock. True: a packet may be sent */
 bool back_ready(void);
+/* The same at another speed than SBACK_BAUD, which back_ready goes back to; for the DMA: it waits only if the speed changes */
+bool back_at(uint32_t baud);
 void back_send(const struct sback *s);
 /* Any bytes, and waits for them; not without the clock */
 void back_bytes(const uint8_t *b, uint32_t n);

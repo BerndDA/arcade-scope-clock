@@ -50,7 +50,7 @@ set_source_files_properties(${COMMON}/crazy/script.c PROPERTIES COMPILE_OPTIONS 
 add_executable(scope_clock
     src/system/main.c src/system/mode.c src/system/cards.c src/system/console.c src/system/settings.c src/system/timesync.c src/system/pad.c src/system/encoder.c src/system/led.c src/system/viewer.c
     src/output/beam.c src/output/lines.c src/output/stream.c src/output/vfill.c src/output/selfcheck.c src/output/calib.c src/output/brightness.c src/output/letters.c src/output/strokes.c src/output/tilted.c src/output/spirals.c
-    src/sound/sound.c src/sound/sid_bus.c src/sound/sidtest.c src/sound/sidkick.c src/sound/digi_play.c src/sound/tunes.c src/sound/radio.c src/sound/stations.c src/sound/vice.c ${COMMON}/vice/vice_link.c
+    src/sound/sound.c src/sound/sid_bus.c src/sound/sidtest.c src/sound/sidkick.c src/sound/stick.c ${COMMON}/snes/sfile.c src/sound/digi_play.c src/sound/tunes.c src/sound/radio.c src/sound/stations.c src/sound/vice.c ${COMMON}/vice/vice_link.c
     src/scenes/menu.c src/scenes/volume.c src/scenes/help.c src/scenes/clock_menu.c src/scenes/dac_menu.c src/scenes/loading.c src/scenes/sidkick_card.c src/scenes/games.c src/scenes/comics.c src/scenes/weather_scene.c src/scenes/video.c
     src/scenes/giana.c ${COMMON}/giana/giana_game.c ${VICE_SRC}/video/scopegame.c
     src/scenes/bubble.c ${COMMON}/bubble/bubble_game.c ${COMMON}/bubble/ember.c

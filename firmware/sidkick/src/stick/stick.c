@@ -1,0 +1,188 @@
+/* stick.h */
+#include "stick.h"
+
+#include "hardware/dma.h"
+#include "hardware/sync.h"
+#include "hardware/uart.h"
+#include "pico/stdlib.h"
+
+#include "tusb.h"
+#include "host/hcd.h"
+#include "ff.h"
+#include "diskio.h"
+
+#include "back.h"
+#include "read.h"
+
+enum { BLUE = 0x000028, VIOLET = 0x200028, YELLOW = 0x281800, GREEN = 0x002800, RED = 0x280000 };
+
+enum state { WAITS, PLUGGED, READY, SENDS, FAILED = 10 };        /* FAILED + sfile_result */
+static uint32_t state;
+static void (*beside)(void);
+
+static struct sfile_ask asked;          /* core 1 writes it, and counts before and after: odd, it is being written */
+static volatile uint32_t asks;
+static uint32_t taken;                  /* the request that is answered */
+static uint32_t asked_us, wire_us;      /* the last request; the last packet */
+#define PIECES 8u
+static struct piece pieces[PIECES];
+static uint32_t head, tail;             /* read from the stick, sent; counting on */
+
+static volatile uint8_t device, stick;  /* their addresses, 0: none */
+static volatile bool busy, good;
+
+void tuh_mount_cb(uint8_t a) { device = a; }
+void tuh_umount_cb(uint8_t a) { if (a == device) device = 0; }
+void tuh_msc_mount_cb(uint8_t a) { stick = a; }
+void tuh_msc_umount_cb(uint8_t a) { if (a == stick) stick = 0; }
+
+static bool done(uint8_t a, tuh_msc_complete_data_t const *d)
+{
+	(void)a;
+	good = d->csw->status == MSC_CSW_STATUS_PASSED;
+	busy = false;
+	return true;
+}
+
+/* ---- The wire: the DMA sends a packet while the next ones are read */
+static int channel;
+static uint8_t out[SFILE_MOST + 4 + SFILE_ROUND];
+
+static void send(void)
+{
+	static uint32_t sent;           /* of the piece */
+
+	if (dma_channel_is_busy((uint)channel)) {
+		if (time_us_32() - wire_us < 100000) return;
+		dma_channel_abort((uint)channel);       /* the clock is gone: a packet takes 10 ms at most */
+	}
+	if (tail == head) return;
+	const struct piece *const p = &pieces[tail % PIECES];
+	if (!back_at(p->speed * 100000u)) return;
+	const uint32_t n = asks == taken && p->number == asked.number ? stick_packet(p, &sent, out) : 0;     /* asked anew: nobody waits for these any more */
+	if (!n) { sent = 0; tail++; return; }
+	wire_us = time_us_32();
+	dma_channel_transfer_from_buffer_now((uint)channel, out, n);
+}
+
+static void waits(void)
+{
+	tuh_task();
+	send();
+	beside();
+}
+
+/* ---- FatFs' disk */
+DSTATUS disk_status(BYTE d) { return d || !stick ? STA_NOINIT | STA_NODISK : STA_PROTECT; }
+DSTATUS disk_initialize(BYTE d) { return disk_status(d); }
+DRESULT disk_read(BYTE d, BYTE *to, LBA_t at, UINT n)
+{
+	const uint8_t a = stick;
+
+	if (d || !a) return RES_NOTRDY;
+	if (tuh_msc_get_block_size(a, 0) != 512) return RES_ERROR;
+	busy = true;
+	good = false;
+	if (!tuh_msc_read10(a, 0, to, at, (uint16_t)n, done, 0)) { busy = false; return RES_ERROR; }
+	const uint32_t from = time_us_32();
+	while (busy && stick == a && time_us_32() - from < 3000000) waits();
+	return !busy && good ? RES_OK : RES_ERROR;
+}
+DRESULT disk_write(BYTE d, const BYTE *from, LBA_t at, UINT n) { (void)d; (void)from; (void)at; (void)n; return RES_WRPRT; }
+DRESULT disk_ioctl(BYTE d, BYTE cmd, void *p) { (void)d; (void)p; return cmd == CTRL_SYNC ? RES_OK : RES_PARERR; }
+
+static struct piece *room(void)
+{
+	while (head - tail >= PIECES) {
+		if (asks != taken || !stick) return NULL;
+		waits();
+	}
+	return asks == taken ? &pieces[head % PIECES] : NULL;
+}
+static void push(void) { head++; }
+
+/* ---- */
+void __not_in_flash_func(stick_hears)(uint8_t adr, uint8_t val)
+{
+	static struct sfile_heard heard;
+	struct sfile_ask a;
+
+	if (!sfile_heard(&heard, adr, val, &a) || !a.speed || a.speed > 30) return;
+	asks++;
+	__dmb();
+	asked = a;
+	__dmb();
+	asks++;
+}
+
+bool stick_has_wire(void)
+{
+	return asks && (asks != taken || head != tail || dma_channel_is_busy((uint)channel) || time_us_32() - asked_us < 200000 || time_us_32() - wire_us < 200000);
+}
+
+bool stick_colour(uint32_t *rgb)
+{
+	const uint32_t now = time_us_32(), ms = now / 1000, st = state;
+	static uint32_t were;
+	static bool on;
+
+	if (were != taken || head != tail) on = true;
+	else if (now - asked_us > 2000000) on = false;
+	were = taken;
+	if (!on) return false;
+	if (st >= FAILED) {             /* n flashes, 0.25 s on and off, then 1.5 s dark */
+		const uint32_t n = st - FAILED, t = ms % (n * 500 + 1500);
+		*rgb = t < n * 500 && t % 500 < 250 ? RED : 0;
+	} else *rgb = st == WAITS ? BLUE : st == PLUGGED ? VIOLET : st == SENDS || head != tail ? YELLOW : GREEN;
+	return true;
+}
+
+void stick_start(void (*f)(void))
+{
+	const tusb_rhport_init_t usb = { .role = TUSB_ROLE_HOST, .speed = TUSB_SPEED_FULL };
+
+	beside = f;
+	channel = dma_claim_unused_channel(true);
+	dma_channel_config c = dma_channel_get_default_config((uint)channel);
+	channel_config_set_transfer_data_size(&c, DMA_SIZE_8);
+	channel_config_set_dreq(&c, uart_get_dreq(uart1, true));
+	dma_channel_configure((uint)channel, &c, &uart_get_hw(uart1)->dr, NULL, 0, false);
+	tusb_init(0, &usb);
+}
+
+void stick_run(void)
+{
+	static enum sfile_result r = SFILE_WAIT;
+	static uint32_t since, next;
+
+	tuh_task();
+	send();
+	const uint32_t now = time_us_32();
+	if (!stick) {
+		r = SFILE_WAIT;
+		since = next = now;
+		state = device || hcd_port_connect_status(0) ? PLUGGED : WAITS;
+	} else if (r != SFILE_OK && (int32_t)(now - next) >= 0) {
+		r = stick_mount();
+		next = time_us_32() + 50000;
+		if (r == SFILE_OK) state = READY;
+		else if (time_us_32() - since < 2000000) r = SFILE_WAIT;        /* some need a moment after they have said what they are */
+		else { state = FAILED + r; next += 1000000; }
+	}
+	const uint32_t k = asks;
+	if (k == taken || k & 1) return;
+	__dmb();
+	const struct sfile_ask a = asked;
+	__dmb();
+	if (asks != k) return;
+	taken = k;
+	asked_us = now;
+	if (r == SFILE_OK) {
+		state = SENDS;
+		stick_serve(&a, room, push);
+		state = READY;
+	} else {
+		struct piece *const p = room();
+		if (p) { stick_says(p, &a, r, 0); push(); }
+	}
+}
