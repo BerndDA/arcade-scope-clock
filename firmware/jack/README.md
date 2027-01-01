@@ -2,7 +2,7 @@
 
 Infogrames' small game of 1993 in the engine of Alone in the Dark, on the clock's own Pico 2 W, the way of [Wolfenstein](../wolfenstein/README.md): the engine without its pixels and [its view as strokes](../../simulator/tools/jack/README.md) on core 0, the beam on core 1, the ODROID-GO gamepad over Bluetooth, music and sounds by the SIDKick's DAC. A program of its own.
 
-**State (2026-12-30): it runs on the clock** ([measured](#on-the-clock-2026-12-30); what is still to be tried: [#24](https://github.com/BerndDA/arcade-scope-clock/issues/24)). On the PC the lean engine draws a walk through the house stroke for stroke as the original does.
+**State (2026-12-30): it runs on the clock** ([measured](#on-the-clock-2026-12-30)). On the PC the lean engine draws a walk through the house stroke for stroke as the original does.
 
 ```
 make check     # on the Mac: a walk, the menus and the demo (with either camera) beside the original engine's, the song beside its exact chip (build-host/song/song.wav)
