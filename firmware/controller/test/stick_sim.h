@@ -4,7 +4,7 @@
 #include "stick.h"
 
 static bool sim_stick, sim_pulled, sim_gone, sim_session, sim_at;
-static uint64_t sim_since;
+static uint64_t sim_since, sim_left;     /* left: the SIDKick starts anew, as a SID */
 static uint8_t *sim_mem, sim_dirt;
 static uint32_t sim_n;
 static int sim_sessions, sim_small;
@@ -17,6 +17,7 @@ void keep_leave(void)
 {
 	if (!sim_session) return;
 	sim_session = false;
+	sim_left = SIM_NOW;
 	if (sim_at && fs == FETCH_BUSY) fs = FETCH_FAILED;
 	sim_mem = NULL;
 }

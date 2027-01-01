@@ -18,7 +18,7 @@
 /* What a C64 game is about, or why there is none. NULL: none of the cartridges */
 static const char *about(const char *game, const char *text)
 {
-	if (!files_any()) return "No server: make serve in firmware/controller on the Mac, and @server here.";
+	if (!files_or_stick()) return "No server: make serve in firmware/controller on the Mac, and @server here.";
 	if (!roms_known() || (game && roms_there(ROM_C64, game))) return text;   /* (not known yet: it will be there) */
 	return "It isn't on the server. firmware/controller/README.md says how to get it there.";
 }

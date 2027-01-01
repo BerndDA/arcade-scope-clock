@@ -30,6 +30,7 @@ const char *timesync_state(void) { return "CONNECTED"; }
 bool files_any(void) { return settings.server[0]; }
 #define SIM_NOW fake_us
 #include "stick_sim.h"
+enum files_from files_from(void) { return sim_at ? FROM_STICK : FROM_SERVER; }
 bool files_or_stick(void) { return files_any() || keep_expected(); }
 uint8_t *mode_ram_list(void) { return NULL; }
 bool files_ready(void) { return settings.server[0] && !strcmp(timesync_state(), "CONNECTED"); }

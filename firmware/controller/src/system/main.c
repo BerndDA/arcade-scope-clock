@@ -618,7 +618,7 @@ static void keep_look_after(void)
 	const bool quiet = (scene == SCENE_DIGITAL || scene == SCENE_ANALOG) && (!menu_open || *game_waits || roms_may_come()) && !vice_active() && !updates && !sticks &&
 	                   !digi_playing() && !sidtest_running() && !sd_tracks();
 	/* and a scene's file, while it waits for that (roms.h, remote.h) */
-	const bool waits = remote_wants_stick() || mod_tunes_by_sidkick(), stick = roms_wants_stick() || waits, file = mode_now() && (roms_waits() || waits) && !vice_active() && !updates && !sticks;
+	const bool waits = remote_wants_stick() || mod_tunes_by_sidkick(), stick = roms_wants_stick() || waits, file = (mode_now() || scene == SCENE_TUNES) && (roms_waits() || waits) && !vice_active() && !updates && !sticks;
 	keep_poll(quiet || file, stick || (!file && (times_want_stick() || (!menu_open && notes_want_stick()))), file);
 }
 

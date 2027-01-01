@@ -375,6 +375,10 @@ bool remote_poll(void)
 			return false;
 		}
 		fetch_stop();   /* free for notes.c */
+		if (by_sessions && !names && files_from() != FROM_STICK) {     /* the stick hasn't got them: no pauses for it */
+			by_sessions = false;
+			keep_leave();
+		}
 		printf("%s: %d from %s\n", part, count, files_name());
 		make_order(shuffled ? want : cur);
 		want = -1;
@@ -427,7 +431,8 @@ bool remote_step(int by)
 {
 	if (!remote_listed()) return false;
 	if (lists && by > 0 && cur + by >= count) {     /* played through: another list */
-		get_list(any_list());
+		if (by_sessions) state = REMOTE_WIFI;   /* in the next session */
+		else get_list(any_list());
 		return false;
 	}
 	cur = (cur + by + count) % count;

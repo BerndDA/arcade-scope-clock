@@ -205,6 +205,7 @@ const char *timesync_state(void) { return "CONNECTED"; }
 /* files.h: here only a server */
 bool files_any(void) { return settings.server[0]; }
 /* no stick here */
+enum files_from files_from(void) { return FROM_SERVER; }
 bool files_or_stick(void) { return files_any(); }
 bool keep_expected(void) { return false; }
 bool keep_ready(void) { return false; }

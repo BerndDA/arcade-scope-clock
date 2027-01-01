@@ -8,7 +8,8 @@
  * moment (sid_bus.c), so the writes come spread as on a C64, not in a burst
  * at frame time. The picture runs those 25 ms ahead of the sound.
  *
- * The tunes are on the server in the settings (@server): remote.c fetches them, in a shuffled order.
+ * The tunes are on the USB stick or the server (@server): remote.c fetches them, in a shuffled order. From the stick
+ * several at once, as the SIDKick is no SID meanwhile: about 4 s of silence every ten tunes.
  */
 #include "tunes.h"
 
@@ -25,6 +26,7 @@
 #include "mode.h"
 #include "sid_bus.h"
 #include "sid_env.h"
+#include "sound.h"
 #include "viewer.h"
 
 #define MAX_VOL      512   /* volume writes per period kept for the digi picture */
@@ -37,6 +39,7 @@ static uint32_t file_size;
 
 static int cur, cur_song = 1;   /* cur: the place in the list */
 static bool playing;
+static bool comes;              /* the tune is here, and starts when the SIDKick is a SID again */
 static struct sid_tune tune;
 static char err[48];             /* shown instead of the author when it won't play */
 static uint32_t clock_hz, period_us;
@@ -177,7 +180,7 @@ static void card_wait(const char *what)
 	pad_card_begin();
 	pad_card_line('K', "SID TUNES");
 	pad_card_line('T', "%s", what);
-	if (files_any()) pad_card_line('X', "The tunes come from %s.", files_name());
+	if (files_or_stick()) pad_card_line('X', "The tunes come from %s.", files_name());
 	else pad_card_line('X', "make serve in firmware/controller on the Mac, and @server here.");
 	pad_card_send();
 }
@@ -188,6 +191,15 @@ static void open_tune(void)
 	cur = remote_place();
 	ntunes = remote_count();
 	file = remote_file(&file_size);
+	playing = false;
+	comes = true;
+}
+
+static void begin(void)
+{
+	if (!comes || !sid_bus_up()) return;
+	comes = false;
+	sound_pause();          /* the session had them on again (keep.c) */
 	start(0);
 }
 
@@ -196,7 +208,7 @@ static void step(int by)
 {
 	if (!remote_listed()) return;
 	sid_bus_fade();
-	playing = false;
+	playing = comes = false;
 	if (remote_step(by)) open_tune();
 }
 
@@ -226,14 +238,15 @@ static void look(void)
 	playing_classics = classics;
 	remote_start("tunes", true, -1, NULL, 0);
 	remote_further(!classics);
-	card_wait(files_any() ? "Looking for the tunes" : "No server");
+	remote_sessions(0);
+	card_wait(files_or_stick() ? "Looking for the tunes" : "No server");
 }
 
 static void poll_server(void)
 {
 	if (classics != playing_classics) {     /* changed in the menu, or the notes came */
 		sid_bus_fade();
-		playing = false;
+		playing = comes = false;
 		remote_stop();
 		look();
 	}
@@ -241,14 +254,14 @@ static void poll_server(void)
 
 	if (remote_poll()) open_tune();
 	if (remote_state() != REMOTE_FAILED || was == REMOTE_FAILED) return;
-	playing = false;
+	playing = comes = false;
 	card_wait(remote_error());
 }
 
 void tunes_enter(void)
 {
 	mode_ram(MODE_C64 | MODE_TUNES | MODE_REMOTE | MODE_REMOTE_BUF);
-	playing = false;
+	playing = comes = false;
 	err[0] = 0;
 	sid_bus_flush();   /* the SIDKick told its chip anew: it may have restarted meanwhile */
 	ntunes = 0;
@@ -258,7 +271,7 @@ void tunes_enter(void)
 void tunes_leave(void)
 {
 	remote_stop();
-	playing = false;
+	playing = comes = false;
 	c64_reset();
 	sid_bus_fade();
 	viewer_sid_reset();
@@ -273,6 +286,7 @@ void tunes_update(struct scope_input in)
 	if (in.right && !prev.right) step(1);
 	if (in.fire && !prev.fire && playing) { sid_bus_fade(); start(cur_song % tune.songs + 1); }
 	prev = in;
+	begin();
 	if (!playing) return;
 	sid_bus_model(tune_8580());   /* changed in the menu: at once, the tune plays on behind it */
 
@@ -294,6 +308,8 @@ void tunes_draw(struct scope_dl *dl, float dt)
 	memset(&snd, 0, sizeof snd);
 	if (remote_state() != REMOTE_READY) {
 		remote_hint(snd.hint, sizeof snd.hint);
+	} else if (comes) {
+		snprintf(snd.hint, sizeof snd.hint, "LOADING");
 	} else if (!playing) {
 		snprintf(snd.hint, sizeof snd.hint, "%.39s", err);
 	} else {

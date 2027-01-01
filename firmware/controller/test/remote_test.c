@@ -103,7 +103,12 @@ static int sessions;
 #define SIM_NOW now_us
 #include "stick_sim.h"
 #undef keep_expected
+bool sid_bus_up(void) { return !sim_session && (!sim_left || now_us > sim_left + 600000); }
+static uint64_t hushed;          /* the clock's own sounds, when; a session's end has them on again */
+void sound_pause(void) { hushed = now_us; }
 bool keep_expected(void) { return comics_stick ? sim_expected() : stick_here; }
+static bool sim_empty;           /* the stick has nothing: the server, if there is one */
+enum files_from files_from(void) { return sim_at && !sim_empty ? FROM_STICK : FROM_SERVER; }
 bool files_or_stick(void) { return files_any() || keep_expected(); }
 uint8_t *mode_ram_list(void) { return own + sizeof own; }
 bool keep_open(void) { return stick_here && opens && now_us >= opens; }
@@ -236,9 +241,12 @@ static void frame(struct scope_input in)
 		now_us += 1000;
 		net_time();
 	}
+	if (comics_stick) sim_pass(remote_wants_stick());
 	tunes_update(in);
+	if (sim_session && playing) CHECK(0, "a tune while the SIDKick is no SID");
 	tunes_draw(NULL, 0.02f);
 	if (!playing) return;
+	CHECK(hushed >= sim_left, "the clock's sounds beside a tune");
 	const int t = order[cur];
 	char name[33];
 	snprintf(name, sizeof name, "TUNE %d", t);
@@ -378,6 +386,99 @@ static void comics_test(void)
 	CHECK(there, "it doesn't come back");
 	comics_mode.leave();
 	comics_stick = false;
+}
+
+/* SID TUNES from the stick: several in a session, further lists, no server; then a bad one, pulled out and in again */
+static void tunes_stick_test(void)
+{
+	char list_[sizeof index_text];
+	snprintf(list_, sizeof list_, "SCOPE1 %d%s", FILES + 1, strchr(index_text, '\n'));
+	strcpy(index_text, list_);
+	char *const was = strdup(index_text);
+	const struct scope_input none = {0}, right = {.right = true}, left = {.left = true};
+
+	for (int lists_ = 0; lists_ < 2; lists_++) {
+		FURTHER = lists_ ? 5 : 0;
+		if (lists_) {
+			char *const rest = strdup(strchr(was, '\n'));
+			snprintf(index_text, sizeof index_text, "SCOPE1 %d %d%s", FILES + 1, FURTHER, rest);
+			free(rest);
+		}
+		strcpy(settings.server, "");
+		wifi = "OFF";
+		trouble = 0;
+		comics_stick = sim_stick = true;
+		sim_pulled = sim_gone = false;
+		tunes_enter();
+		CHECK(until_plays(1000), "nothing from the stick");
+		sim_sessions = 1;
+		const int n = 10 * FILES;
+		for (int i = 0; i < n; i++) {
+			frame(none);
+			const bool near = nkept > 1 && here((cur + 1) % count) && !(lists && cur == count - 1);
+			frame(right);
+			CHECK(playing == near, "the next tune: %d, here %d", playing, near);
+			CHECK(until_plays(1000), "the next doesn't come");
+		}
+		CHECK(sim_sessions < n / 2, "%d sessions for %d tunes", sim_sessions, n);
+		printf("remote_test: %d tunes from the stick in %d sessions\n", n, sim_sessions);
+		for (int i = 0; i < 2 * FILES; i++) { frame(none); frame(left); CHECK(until_plays(1000), "the one before doesn't come"); }
+		tunes_menu.change(0, 1);
+		frame(none);
+		CHECK(!playing, "the old tune plays on");
+		CHECK(until_plays(1000), "no classics from the stick");
+		tunes_menu.change(0, 1);
+		tunes_leave();
+		keep_leave();
+
+		strcpy(settings.server, "mac:8766");
+		wifi = "CONNECTED";
+		trouble = 10;
+		for (int i = 0; i < 200000; i++) {
+			const uint32_t r = rnd(60);
+			if (!rnd(3000)) sim_pulled = !sim_pulled;
+			if (!rnd(3000)) keep_leave();
+			if (!rnd(2000)) wifi = strcmp(wifi, "CONNECTED") ? "CONNECTED" : "RETRY";
+			if (!rnd(3000)) tunes_menu.change(0, 1);
+			if (!rnd(1500)) {
+				tunes_leave();
+				CHECK(fs != FETCH_BUSY, "it writes on after the scene");
+				keep_leave();
+				tunes_enter();
+			}
+			frame((struct scope_input){.left = r == 0, .right = r == 1 || r == 2, .fire = r == 3});
+		}
+		trouble = 0;
+		wifi = "CONNECTED";
+		CHECK(until_plays(2000), "it doesn't come back");
+		if (tunes_classics()) tunes_choose(false);
+		tunes_leave();
+		keep_leave();
+	}
+	/* a stick without tunes beside a server: one session, and then the next is there in time */
+	FURTHER = 0;
+	strcpy(index_text, was);
+	sim_pulled = sim_gone = false;
+	sim_empty = true;
+	sim_sessions = 0;
+	tunes_enter();
+	CHECK(until_plays(1000), "nothing from the server beside the stick");
+	for (int i = 0; i < 2 * FILES; i++) {
+		for (int k = 0; k < 100; k++) frame(none);
+		const bool fits = file_size + sizes[order[(cur + 1) % ntunes]] <= REMOTE_ROOM;
+		frame(right);
+		CHECK(playing == fits, "the next tune from the server");
+		CHECK(until_plays(100), "the next doesn't come");
+	}
+	CHECK(sim_sessions == 1, "%d sessions for nothing", sim_sessions);
+	tunes_leave();
+	sim_empty = false;
+	comics_stick = sim_stick = sim_pulled = sim_gone = false;
+	FURTHER = 0;
+	sim_left = 0;
+	sim_sessions = 0;
+	strcpy(index_text, was);
+	free(was);
 }
 
 /* ---- the notes, beside COMICS, which needs the fetcher itself */
@@ -738,8 +839,10 @@ int main(void)
 	FURTHER = 0;
 	free(rest);
 
-	/* no Wi-Fi, and lists that are none */
 	tunes_leave();
+	tunes_stick_test();
+
+	/* no Wi-Fi, and lists that are none */
 	wifi = "OFF";
 	tunes_enter();
 	frame((struct scope_input){0});
