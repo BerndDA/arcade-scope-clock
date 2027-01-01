@@ -1,6 +1,6 @@
 /*
  * WEATHER as a mode: the weather now and the next three days as pictograms (../common/scope/weather.c), from the
- * server (@server, make serve: GET /weather, tools/weather.py), never from the gamepad's card: it would be old there.
+ * server (@server, make serve: GET /weather, tools/weather.py), never from the USB stick: it would be old there.
  */
 #pragma once
 

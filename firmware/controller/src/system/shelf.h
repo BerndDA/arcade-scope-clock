@@ -1,6 +1,6 @@
 /*
  * The programs beside the clock, by name (../../../common/boot/programs.h): the game that lies in the flash and those on
- * the server or the gamepad's card (roms.h). The menu's GAMES, @NAME and the way there (main.c) know them only from here,
+ * the USB stick or the server (roms.h). The menu's GAMES, @NAME and the way there (main.c) know them only from here,
  * so a new game is there with its file on the server.
  */
 #pragma once

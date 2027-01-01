@@ -1,5 +1,5 @@
 /* What the games keep: the clock's side (src/system/times.c) and the games' (../common/boot/saves.c) in turn, five of them for three places,
- * now the one, now the other, with a USB stick, a server and a gamepad that come and go, crashes and power cuts at random. What was driven gets to
+ * now the one, now the other, with a USB stick and a server that come and go, crashes and power cuts at random. What was driven gets to
  * all that are there; what is there is never lost for times driven without it, and nothing is stored where nobody looked. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,15 +39,14 @@ uint64_t time_us_64(void) { return now - start_at; }
 bool keep_expected(void) { return on[ON_STICK]; }
 bool keep_open(void) { return on[ON_STICK] && opens && now >= opens; }
 const char *timesync_state(void) { return wifi; }
-bool files_pad(void) { return on[ON_PAD]; }
 uint32_t fetch_turn(void) { return turns; }
 uint32_t fetch_size(void) { return size_is; }
 const char *fetch_error(void) { return on[asked_at] ? "the server answered 404" : "no connection (-14)"; }
 void fetch_stop(void) { fs = FETCH_IDLE; turns++; }
 static void begin(const char *u)
 {
-	static const char *const base[PLACES] = {"http://keep/state/", "http://pad/state/", "http://mac:8766/state/"};
-	asked_at = !strncmp(u, base[ON_STICK], strlen(base[ON_STICK])) ? ON_STICK : !strncmp(u, base[ON_PAD], strlen(base[ON_PAD])) ? ON_PAD : ON_SERVER;
+	static const char *const base[PLACES] = {"http://keep/state/", "http://mac:8766/state/"};
+	asked_at = !strncmp(u, base[ON_STICK], strlen(base[ON_STICK])) ? ON_STICK : ON_SERVER;
 	CHECK(asked_at == ON_STICK ? keep_open() : !strcmp(wifi, "CONNECTED"), "asked at %s, which isn't there", place_name[asked_at]);
 	const char *f = u + strlen(base[asked_at]);
 	CHECK(!strncmp(u, base[asked_at], strlen(base[asked_at])), "%s", u);
@@ -138,7 +137,7 @@ int main(void)
 	CHECK(!times_ready("JACK"), "it doesn't wait");
 	times_want("jack");
 	CHECK(find("jack") == 2 && !*keeps[0].name && !*keeps[1].name, "twice, or not where the last is");
-	/* one from before the gamepad had any: without its generation */
+	/* one from before the stick had any: without its generation */
 	memset(stores[ON_SERVER][0].file, 7, stores[ON_SERVER][0].size = CARRY_BYTES);
 	stores[ON_SERVER][0].has = true;
 	power_cut();
@@ -147,10 +146,9 @@ int main(void)
 		G = rand() % (rand() % 2 ? 3 : GAMES);
 		if (offline) offline--;
 		else if (!(rand() % 60)) offline = 12;                     /* a while without both */
-		if (offline) on[ON_STICK] = on[ON_PAD] = on[ON_SERVER] = false;
+		if (offline) on[ON_STICK] = on[ON_SERVER] = false;
 		want_it();
 		if (!offline) on[ON_STICK] = rand() % 3;
-		if (!offline) on[ON_PAD] = rand() % 3;
 		if (!offline) on[ON_SERVER] = rand() % 3;
 		wifi = rand() % 10 ? "CONNECTED" : "RETRY";
 		clock_runs(rand() % 3 ? 90 : rand() % 3);
@@ -199,12 +197,11 @@ int main(void)
 		CHECK(!memcmp(SRAM, want, sizeof want), "lost on the way back");
 		for (int o = 0; o < CARRY_PLACES; o++) if (o != P) CHECK(!memcmp(keeps[o].sram, others[o].sram, CARRY_BYTES) && keeps[o].known == others[o].known && keeps[o].news == others[o].news && keeps[o].gen == others[o].gen, "another game's lost on the way");
 		if (offline || rand() % 2) continue;                                  /* or at once into something else */
-		if (!(rand() % 3)) { on[ON_STICK] = on[ON_PAD] = on[ON_SERVER] = false; clock_runs(40); clock_starts(); }   /* both are late, the clock crashes meanwhile */
+		if (!(rand() % 3)) { on[ON_STICK] = on[ON_SERVER] = false; clock_runs(40); clock_starts(); }   /* both are late, the clock crashes meanwhile */
 		if (n) CHECK(!memcmp(SRAM, want, sizeof want), "lost while both were off");
 		on[ON_STICK] = rand() % 3;
 		wifi = on[ON_STICK] && !(rand() % 4) ? "RETRY" : "CONNECTED";   /* the stick alone */
-		on[ON_PAD] = *wifi == 'C' && rand() % 3;
-		on[ON_SERVER] = *wifi == 'C' && ((!on[ON_PAD] && !on[ON_STICK]) || rand() % 3);
+		on[ON_SERVER] = *wifi == 'C' && (!on[ON_STICK] || rand() % 3);
 		struct store old[PLACES];
 		bool had = false;
 		for (int p = 0; p < PLACES; p++) { old[p] = stores[p][G]; had |= on[p] && old[p].has; }

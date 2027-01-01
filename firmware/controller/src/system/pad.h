@@ -27,15 +27,6 @@ void pad_set_log(bool on);
 /* Off and on again (VIDEO needs the whole radio): disconnect and search no more; then connect anew */
 void pad_sleep(bool on);
 
-#ifdef PAD_FILES
-/* The files on the pad's SD card (firmware/odroid-go-gamepad/src/files.cpp): asked, with the Wi-Fi's login (it only
- * goes out encrypted, ../../../common/pad/padlink.h), the pad joins the network, 2 to 5 s, and serves them at its address
- * (the four bytes in the order of lwIP) for a while. Who uses them: files.h */
-enum pad_files { PAD_FILES_NONE, PAD_FILES_IDLE, PAD_FILES_ASKED, PAD_FILES_SERVES, PAD_FILES_NO_CARD, PAD_FILES_CANT };   /* NONE: no pad, or one without */
-void pad_files_ask(const char *ssid, const char *pass);
-enum pad_files pad_files(uint32_t *ip);      /* the last answer; ip may be NULL */
-#endif
-
 /* A card for the pad's screen (firmware/odroid-go-gamepad/src/screen.cpp has
  * the format): begin, the lines, send. Each line is a tag and its text:
  *   K header   T title   S subtitle   L label\tvalue   X paragraph   H hint

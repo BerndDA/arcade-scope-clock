@@ -192,7 +192,6 @@ void roms_poll(void)
 		fetch_stop();
 		if (!ok || !by_stick) return;        /* (the stations at once: the session may end soon) */
 	}
-	if (files_pad_new()) roms_look_again();   /* its card's games instead */
 	const uint64_t now = time_us_64();
 	if (!stick_since) stick_since = now;
 	/* (the server's list is here, and the stick is, too, for somebody else: its list instead) */

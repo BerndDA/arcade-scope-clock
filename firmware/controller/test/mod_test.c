@@ -34,7 +34,6 @@ enum files_from files_from(void) { return sim_at ? FROM_STICK : FROM_SERVER; }
 bool files_or_stick(void) { return files_any() || keep_expected(); }
 uint8_t *mode_ram_list(void) { return NULL; }
 bool files_ready(void) { return settings.server[0] && !strcmp(timesync_state(), "CONNECTED"); }
-bool files_pad_new(void) { return false; }
 const char *files_name(void) { return settings.server; }
 uint32_t get_rand_32(void) { return 1; }
 void pad_picture_later(uint32_t ms) { (void)ms; }

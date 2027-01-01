@@ -1,11 +1,11 @@
-/* What the games keep, between the USB stick, the server, the gamepad's card and them, see times.h
+/* What the games keep, between the USB stick, the server and them, see times.h
  *
  * Each place keeps a copy, 2048 bytes and a generation behind them (4 bytes, 0 in a file without). Each is looked at
- * before anything is stored there; the newest wins, on the pad's side if they are of the same age. What was just played
+ * before anything is stored there; the newest wins. What was just played
  * is newer than all that is found, unless it was played with nothing known: then what is found is more. The one written
- * over stays beside it as NAME-old (files.cpp, serve.py); on the stick in the other slot (keep.h).
+ * over stays beside it as NAME-old (serve.py); on the stick in the other slot (keep.h).
  * The stick is there only within a session of keep.c: until one was, everybody waits for it. What was just played gets there
- * without waiting for the others, if it goes on from something known: it is in the RAM only. */
+ * without waiting for the server, if it goes on from something known: it is in the RAM only. */
 #include "times.h"
 
 #include <stdio.h>
@@ -24,8 +24,8 @@
 #define ALONE_US 30000000       /* so long after the start the Wi-Fi is waited for */
 #define GEN_SHIFT 2             /* in the carry's flags, which the games hand back */
 
-enum { ON_STICK, ON_PAD, ON_SERVER, PLACES };
-static const char *const place_name[PLACES] = {"the USB stick", "the gamepad", "the server"};
+enum { ON_STICK, ON_SERVER, PLACES };
+static const char *const place_name[PLACES] = {"the USB stick", "the server"};
 static struct keep {
 	char name[CARRY_NAME];          /* whose; "": free */
 	uint8_t sram[FILE_BYTES];       /* the generation behind them for the file */
@@ -51,7 +51,7 @@ static bool online(void) { return !strcmp(timesync_state(), "CONNECTED"); }
 static bool usable(int p)
 {
 	if (p == ON_STICK) return keep_expected();
-	return settings.ssid[0] && (p == ON_PAD ? files_pad() : settings.server[0] != 0);
+	return settings.ssid[0] && settings.server[0];
 }
 static bool now_there(int p) { return p == ON_STICK ? keep_open() : usable(p) && online(); }
 
@@ -168,14 +168,14 @@ static void found(struct keep *k, int p, uint32_t gen)
 		}
 	} else if (k->played && k->known) {
 		if (gen >= k->gen) k->gen = gen + 1;
-	} else if (k->any && k->known && gen <= k->gen && !(gen == k->gen && p == ON_PAD)) {
+	} else if (k->any && k->known && gen <= k->gen) {
 		if (gen == k->gen) k->gen++;            /* others of the same age: ours go there, too */
 	} else {
 		/* played with nothing known: what was there is more */
 		if (k->news) printf("%s: %s has something already, the new is dropped\n", keeps[its].name, place_name[p]);
 		memcpy(k->sram, came, CARRY_BYTES);
 		printf("%s: from %s\n", keeps[its].name, place_name[p]);
-		k->gen = gen + (k->any && k->known && gen == k->gen);
+		k->gen = gen;
 		k->any = k->known = true;
 		k->news = k->played = false;
 		carry_clear(its);
@@ -246,7 +246,6 @@ void times_poll(void)
 	struct keep *const k = &keeps[its];
 	sending = what == 2;
 	if (place == ON_STICK) snprintf(u, sizeof u, KEEP_URL "state/%s", keeps[its].name);
-	else if (place == ON_PAD) snprintf(u, sizeof u, FILES_PAD_URL "state/%s", keeps[its].name);
 	else snprintf(u, sizeof u, "http://%s/state/%s", settings.server, keeps[its].name);
 	put32(k->sram + CARRY_BYTES, k->gen);
 	if (sending) fetch_put(u, k->sram, FILE_BYTES);

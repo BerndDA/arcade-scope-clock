@@ -1,9 +1,9 @@
 /*
  * What the games keep, 2 KB each: Super Mario Kart's best times, F-Zero's records, Super Mario World's three games, and
- * whatever another hands over (../../../common/boot/saves.h). On the USB stick (keep.h), the server and the gamepad's card as /state/<name>,
+ * whatever another hands over (../../../common/boot/saves.h). On the USB stick (keep.h) and the server as /state/<name>,
  * these bytes and how new they are, as the games themselves have no Wi-Fi: this gets them, hands them over
  * (../../../common/boot/carry.h) and sends on what comes back. By the program's name, nobody has a list. Not in the
- * flash. Without any of them they stay in the RAM, until a power cut.
+ * flash. Without either they stay in the RAM, until a power cut.
  */
 #pragma once
 

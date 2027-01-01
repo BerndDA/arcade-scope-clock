@@ -214,7 +214,6 @@ void keep_leave(void) {}
 bool stick_memory(uint8_t *at, uint32_t n) { (void)at; (void)n; return true; }
 uint8_t *mode_ram_list(void) { return NULL; }
 bool files_ready(void) { return settings.server[0] && !strcmp(timesync_state(), "CONNECTED"); }
-bool files_pad_new(void) { return false; }
 const char *files_name(void) { return settings.server; }
 static int noted;
 void notes_option(enum note_option o) { noted += o == NOTE_SNES; }

@@ -47,7 +47,6 @@ const char *timesync_state(void) { return wifi; }
 /* files.h: here only a server */
 bool files_any(void) { return settings.server[0]; }
 bool files_ready(void) { return settings.server[0] && !strcmp(timesync_state(), "CONNECTED"); }
-bool files_pad_new(void) { return false; }
 const char *files_name(void) { return settings.server; }
 const struct mode *mode_now(void) { return NULL; }
 void mode_ram(unsigned parts)
@@ -93,7 +92,7 @@ static uint32_t src_size, src_got;
 static uint64_t next_at;
 static bool will_fail, will_damage;
 static int fetches;
-static char stores[3][256];      /* /state/clock on the pad, on the server and on the stick; "": there is none */
+static char stores[2][256];      /* /state/clock on the stick and on the server; "": there is none */
 static char *stored = stores[1];
 static bool stick_here;
 static bool comics_stick;        /* stick_sim.h: for COMICS; the notes have their own */
@@ -112,14 +111,11 @@ enum files_from files_from(void) { return sim_at && !sim_empty ? FROM_STICK : FR
 bool files_or_stick(void) { return files_any() || keep_expected(); }
 uint8_t *mode_ram_list(void) { return own + sizeof own; }
 bool keep_open(void) { return stick_here && opens && now_us >= opens; }
-static bool pad_here, pad_busy;  /* a pad with a card; it doesn't answer */
 static uint32_t epoch;           /* 0: the clock doesn't know the time */
 uint32_t clock_seconds(void) { return epoch ? epoch + (uint32_t)(now_us / 1000000) : 0; }
-bool files_pad(void) { return pad_here; }
 static int state_place(const char *url)
 {
-	if (!strcmp(url, "http://pad/state/clock")) return 0;
-	if (!strcmp(url, "http://keep/state/clock")) { CHECK(keep_open(), "no session"); return 2; }
+	if (!strcmp(url, "http://keep/state/clock")) { CHECK(keep_open(), "no session"); return 0; }
 	CHECK(!strcmp(url, "http://mac:8766/state/clock"), "%s", url);
 	return 1;
 }
@@ -139,7 +135,7 @@ void fetch_put(const char *url, const uint8_t *data, uint32_t n)
 	src = data;
 	src_size = n;
 	fs = FETCH_BUSY;
-	will_fail = (int)rnd(100) < trouble || (!place_ && pad_busy);
+	will_fail = (int)rnd(100) < trouble;
 	next_at = now_us + 20000 + rnd(200000);
 }
 void fetch_start(const char *url, uint8_t *to, uint32_t max)
@@ -155,7 +151,7 @@ void fetch_start(const char *url, uint8_t *to, uint32_t max)
 		src_got = 0;
 		fs = FETCH_BUSY;
 		will_damage = false;
-		const bool bad = (int)rnd(100) < trouble || (!from && pad_busy);
+		const bool bad = (int)rnd(100) < trouble;
 		missing = !src_size && !bad;
 		will_fail = !src_size || bad;
 		next_at = now_us + 20000 + rnd(200000);
@@ -648,46 +644,6 @@ static void notes_test(void)
 		snprintf(want, sizeof want, "scene %s\n", scene_names[on]);
 		CHECK(!strncmp(said(stored), want, strlen(want)), "round %d: %s instead of %s", i, stored, want);
 	}
-	/* the pad's card, too: both get every change; one that was away then has older notes, and the newer count after a start */
-	for (int known = 0; known < 2; known++) {
-		epoch = known ? 1798444800u : 0;
-		pad_here = true;
-		stores[0][0] = 0;
-		strcpy(stored, "scene COMICS\nstation 4 80s80s\n");        /* an older clock's, without a number */
-		clock_starts();
-		notes_run(12);
-		CHECK(on == SCENE_COMICS && settings.station == 4, "the server's not taken: %d, %d, start %d heard %d got %u none %u asked %u text %s", on, settings.station, (int)note_start, heard, got_places, none_places, asked_places, stored);
-		app_set_scene(SCENE_ANALOG, true);
-		notes_run(10);
-		CHECK(!strcmp(stores[0], stores[1]) && strstr(stored, "scene ANALOG"), "not both: %s, %s", stores[0], stores[1]);
-		pad_busy = true;
-		app_set_scene(SCENE_COMICS, true);
-		notes_run(40);
-		CHECK(strstr(stores[0], "ANALOG") && strstr(stores[1], "COMICS"), "%s, %s", stores[0], stores[1]);
-		pad_busy = false;
-		clock_starts();
-		notes_run(12);
-		CHECK(on == SCENE_COMICS, "the pad's older notes count");
-		app_set_scene(SCENE_DIGITAL, true);
-		notes_run(10);
-		CHECK(!strcmp(stores[0], stores[1]), "not both again: %s, %s", stores[0], stores[1]);
-		/* the server away: the pad's are the newer */
-		pad_here = false;                    /* it comes later */
-		app_set_scene(SCENE_ANALOG, true);
-		notes_run(10);
-		CHECK(strstr(stores[0], "DIGITAL") && strstr(stores[1], "ANALOG"), "%s, %s", stores[0], stores[1]);
-		pad_here = true;
-		notes_run(10);
-		CHECK(!strcmp(stores[0], stores[1]), "the pad came and got nothing: %s, %s", stores[0], stores[1]);
-		/* nobody knows, but one of them doesn't answer: nothing is stored over it */
-		stores[0][0] = 0;
-		strcpy(stored, "notes 5\nscene ANALOG\nsnes in order\n");
-		pad_busy = true;
-		clock_starts();
-		notes_run(12);
-		CHECK(on == SCENE_ANALOG && in_order, "the server's alone");
-		pad_busy = pad_here = false;
-	}
 	/* the stick: alone, without any Wi-Fi; then the server's newer ones count; stored seldom, only from the clock's face */
 	epoch = 0;
 	stick_here = true;
@@ -695,30 +651,30 @@ static void notes_test(void)
 	memset(stores, 0, sizeof stores);
 	clock_starts();
 	notes_run(60);
-	CHECK(!stores[2][0] && heard, "stored without news: %s", stores[2]);
+	CHECK(!stores[0][0] && heard, "stored without news: %s", stores[0]);
 	sid_bus_set_volume(5);
 	notes_option(NOTE_VOLUME);
 	app_set_scene(SCENE_ANALOG, true);
 	notes_run(15);
-	CHECK(!stores[2][0], "too soon");
+	CHECK(!stores[0][0], "too soon");
 	sessions = 0;
 	notes_run(15);
-	CHECK(strstr(stores[2], "scene ANALOG") && strstr(stores[2], "volume 5") && sessions == 1, "not on the stick, %d sessions: %s", sessions, stores[2]);
+	CHECK(strstr(stores[0], "scene ANALOG") && strstr(stores[0], "volume 5") && sessions == 1, "not on the stick, %d sessions: %s", sessions, stores[0]);
 	clock_starts();
 	notes_run(40);
 	CHECK(on == SCENE_ANALOG && loud == 5, "not from the stick: %d, %d", on, loud);
 	app_set_scene(SCENE_COMICS, true);
 	notes_run(60);
-	CHECK(strstr(stores[2], "ANALOG"), "stored while it may sound");
+	CHECK(strstr(stores[0], "ANALOG"), "stored while it may sound");
 	app_set_scene(SCENE_DIGITAL, true);
 	notes_run(60);
-	CHECK(strstr(stores[2], "DIGITAL") && !stored[0], "%s, %s", stores[2], stored);
+	CHECK(strstr(stores[0], "DIGITAL") && !stored[0], "%s, %s", stores[0], stored);
 	wifi = "CONNECTED";
 	notes_run(10);
-	CHECK(!strcmp(stores[1], stores[2]), "not on the server when it came: %s", stored);
+	CHECK(!strcmp(stores[1], stores[0]), "not on the server when it came: %s", stored);
 	app_set_scene(SCENE_COMICS, true);
 	notes_run(10);
-	CHECK(strstr(stored, "COMICS") && strstr(stores[2], "DIGITAL"), "%s, %s", stored, stores[2]);
+	CHECK(strstr(stored, "COMICS") && strstr(stores[0], "DIGITAL"), "%s, %s", stored, stores[0]);
 	clock_starts();
 	notes_run(20);
 	CHECK(on == SCENE_COMICS && loud == 5, "the stick's older notes count: %d", on);

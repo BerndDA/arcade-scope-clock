@@ -44,7 +44,6 @@ enum files_from files_from(void) { return last_from; }
 /* files.h: a server, no pad */
 bool files_any(void) { return settings.server[0]; }
 bool files_ready(void) { return settings.server[0] && !strcmp(timesync_state(), "CONNECTED"); }
-bool files_pad_new(void) { return false; }
 const char *files_name(void) { return settings.server; }
 
 /* ---- the server and the fetcher */

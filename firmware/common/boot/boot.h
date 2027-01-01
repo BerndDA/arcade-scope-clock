@@ -20,7 +20,6 @@
 #define BOOT_TOOK  powman_hw->scratch[6]     /* us from the loader's start to the program's */
 #define BOOT_FAILED powman_hw->scratch[5]    /* the loader could not fetch it, the program that asked starts again: enum boot_failed */
 #define BOOT_LATE powman_hw->scratch[4]      /* its picture: refills of the beam that came late, and in the upper half the longest, us */
-#define BOOT_FROM powman_hw->scratch[3]      /* the gamepad's IPv4 address while it serves its files (common/pad): the loader asks it first; 0: only the server */
 #define BOOT_CALLED(i) powman_hw->scratch[1 + (i)]   /* two: the noted program's name */
 #define BOOT_VOLUME powman_hw->scratch[0]    /* how loud the clock was, for a game: boot_volume */
 #define BOOT_MAGIC 0xB0075C00u              /* the low byte: BOOT_CLOCK, BOOT_GAME, ... */

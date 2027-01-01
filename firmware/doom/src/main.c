@@ -43,19 +43,11 @@ void *lite_zone(int *size) { *size = (int)sizeof zone; return zone; }
 static jmp_buf out;
 static char failed[160];
 void lite_fail(const char *m) { snprintf(failed, sizeof failed, "%s", m); longjmp(out, 1); }
-/* QUIT GAME: back to the clock, which the boot loader fetches from the server (../boot) */
+/* QUIT GAME: back to the clock, which the boot loader fetches from the USB stick or the server (../boot) */
 void lite_quit(void)
 {
     sid_bus_mute(true);
     picture_text("THE CLOCK", "LOADING");
-    /* the gamepad's files first, if it has some: it needs 2 to 5 s to join the Wi-Fi */
-    uint32_t ip = 0;
-    BOOT_FROM = 0;
-    if (settings.ssid[0] && pad_files(NULL) != PAD_FILES_NONE) {
-        pad_files_ask(settings.ssid, settings.pass);
-        for (int i = 0; i < 180 && pad_files(&ip) == PAD_FILES_ASKED; i++) { watchdog_update(); sleep_ms(50); }
-        if (pad_files(&ip) == PAD_FILES_SERVES) BOOT_FROM = ip;
-    }
     pad_sleep(true);                            /* else the pad holds on to this connection for its 4 s */
     sleep_ms(150);
     boot_into(BOOT_CLOCK);

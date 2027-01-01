@@ -5,9 +5,9 @@
 
 Each tune runs for 10 s in the clock's C64 emulator on the Mac (../common/c64, build-host/sid_test); those that stay silent,
 hang or aren't for it (BASIC) are left out. The others go straight into server/www, in LISTS lists with a folder each,
-tunesaa.txt, tunesab.txt ...: the clock has room for one list of 1,024, and a folder on the pad's card shouldn't hold 60,000.
+tunesaa.txt, tunesab.txt ...: the clock has room for one list of 1,024, and a folder on the USB stick shouldn't hold 60,000.
 Which list a tune is in comes from its crc32, so each is a mixture, and a new HVSC changes only what is new in it.
-serve.py leaves them alone and writes their number into tunes.txt: run it afterwards (make serve, make pad).
+serve.py leaves them alone and writes their number into tunes.txt: run it afterwards (make serve, make stick).
 """
 import concurrent.futures
 import os

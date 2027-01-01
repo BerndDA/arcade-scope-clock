@@ -1,5 +1,5 @@
 /*
- * The web radio's stations: a list of its own, until one comes from the server or the gamepad's card (radio.txt, an M3U
+ * The web radio's stations: a list of its own, until one comes from the USB stick or the server (radio.txt, an M3U
  * playlist that tools/serve.py makes of tools/radio.m3u; fetched by roms.c, behind the games' list).
  */
 #pragma once

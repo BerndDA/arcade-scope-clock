@@ -1,6 +1,6 @@
 # Doom on the clock
 
-Doom (the shareware episode) played on the clock's own Pico 2 W: the engine and [its view as strokes](../../simulator/tools/doom/README.md) on core 0, the beam on core 1, the ODROID-GO gamepad over Bluetooth, Doom's sampled sounds and its music, in the manner of a SID, through the SIDKick's DAC mode. A program of its own that takes the place of the clock and Kart: the WAD, even cut, takes 3.3 of the 4 MB. **GAMES, DOOM in the clock's menu** loads it from the clock's server, QUIT GAME brings the clock back from there ([../boot](../boot/README.md)), each in about 25 s. Doom itself has no Wi-Fi: it would take RAM that it needs.
+Doom (the shareware episode) played on the clock's own Pico 2 W: the engine and [its view as strokes](../../simulator/tools/doom/README.md) on core 0, the beam on core 1, the ODROID-GO gamepad over Bluetooth, Doom's sampled sounds and its music, in the manner of a SID, through the SIDKick's DAC mode. A program of its own that takes the place of the clock and Kart: the WAD, even cut, takes 3.3 of the 4 MB. **GAMES, DOOM in the clock's menu** loads it from the USB stick or the clock's server, QUIT GAME brings the clock back from there ([../boot](../boot/README.md)), each in about 25 s. Doom itself has no Wi-Fi: it would take RAM that it needs.
 
 ```
 make image     # Doom for the server, to server/firmware; make serve in ../controller serves it (a running one, too)
@@ -12,7 +12,7 @@ make viewer    # the picture live on the Mac, over USB, in Chrome: the clock's v
 make film      # a demo video in build/doom/film: the strokes and sounds above, drawn as on the tube, on the Mac; WIDE=1: as on a scope
 ```
 
-Needs `make get` in [simulator/tools/doom](../../simulator/tools/doom/README.md) (Doom's source and WAD, never in the repo) and the Pico SDK ([../controller/env.sh](../controller/env.sh)). `make image` is also what [the gamepad's card](../controller/README.md#from-the-gamepad) gets by `make pad` there; at QUIT GAME Doom asks the pad for its files first. Doom uses the clock's settings (calibration, tube or scope, speaker), at 0x3FC000 in the flash, and changes only one of them: SPEAKER, in Doom's options. Without the server the clock comes back over USB: `make flash` in [../controller](../controller) and [../kart](../kart).
+Needs `make get` in [simulator/tools/doom](../../simulator/tools/doom/README.md) (Doom's source and WAD, never in the repo) and the Pico SDK ([../controller/env.sh](../controller/env.sh)). What `make image` makes gets onto [the USB stick](../controller/README.md#from-a-usb-stick) by `@fill` or `make stick` there. Doom uses the clock's settings (calibration, tube or scope, speaker), at 0x3FC000 in the flash, and changes only one of them: SPEAKER, in Doom's options. Without either the clock comes back over USB: `make flash` in [../controller](../controller) and [../kart](../kart).
 
 | Button | In the game | In a menu |
 | --- | --- | --- |

@@ -77,7 +77,6 @@ void console_help(void)
 	       "     @scene [NAME|N]  the scenes, or straight into one (a game at once)\n"
 	       "     @NAME  a program of its own by its name, as GAMES in the menu: @kart, @fzero, @doom, ... @games lists them\n"
 	       "     @server [HOST[:PORT]|off]  where the games, tunes and comics come from (make serve on the Mac)\n"
-	       "     @pad files  the gamepad's SD card first, if it has them: its Wi-Fi on, and its address (make pad)\n"
 	       "     @fetch URL  a file from the server (make serve on the Mac) into RAM, and how fast it came\n"
 	       "     @vectrex [NAME|N]  the Vectrex's cartridges, or VECTREX with one at once\n"
 	       "     @snes N  SNES TUNES with song N of the server's list\n"
@@ -255,21 +254,6 @@ static void server_command(const char *a)
 	else printf("no server: no games, tunes and comics (make serve on the Mac)\n");
 }
 
-/* @pad files: the gamepad's Wi-Fi on, and its address, for tools/pad_files.py */
-static void pad_command(void)
-{
-	char host[32];
-	enum files_find f;
-
-	if (strcmp(timesync_state(), "CONNECTED") || !files_pad()) { printf("pad files: none (%s)\n", !files_pad() ? files_pad_why() : timesync_state()); return; }
-	while ((f = files_pad_find(host, sizeof host)) == FILES_WAIT) {
-		watchdog_update();
-		sleep_ms(20);
-	}
-	if (f == FILES_AT) printf("pad files: http://%s/\n", host);
-	else printf("pad files: none (%s)\n", files_pad_why());
-}
-
 /* @bright: what the tube board's DAC holds; N: a level, saved; code N: the DAC's own value, not saved */
 static void bright_command(const char *a)
 {
@@ -371,7 +355,6 @@ static void command(const char *s)
 	keep_leave();   /* it may want the SID */
 	if (!strncmp(s, "bright", 6) && (!s[6] || s[6] == ' ')) { bright_command(s[6] ? s + 7 : ""); return; }
 	if (!strcmp(s, "spot")) { spot_command(); return; }
-	if (!strcmp(s, "pad files")) { pad_command(); return; }
 	if (!strncmp(s, "server", 6) && (!s[6] || s[6] == ' ')) { server_command(s[6] ? s + 7 : ""); return; }
 	if (!strncmp(s, "snes", 4) && (!s[4] || s[4] == ' ')) { snes_command(s[4] ? s + 5 : ""); return; }
 	if (!strncmp(s, "mod", 3) && (!s[3] || s[3] == ' ')) { mod_command(s[3] ? s + 4 : ""); return; }

@@ -159,13 +159,9 @@ build:
 flash: build
 	$(MAKE) -C ../boot load N=1 BIN=$(CURDIR)/build/scope_clock.bin
 
-# The gamepad's SD card filled with what make serve serves (PAD=its address, without the clock on USB; CARD=/Volumes/NAME, the card in this Mac)
-pad:
-	python3 tools/pad_files.py $(if $(PAD),--at $(PAD)) $(if $(CARD),--card "$(CARD)")
-
-# The USB stick for the SIDKick, in this Mac (make stick STICK=/Volumes/NAME), with the same; ONLY=games: only that list
+# The USB stick for the SIDKick, in this Mac (make stick STICK=/Volumes/NAME), with what make serve serves; ONLY=games: only that list
 stick:
-	python3 tools/pad_files.py --stick "$(STICK)" $(if $(ONLY),--only $(ONLY))
+	python3 tools/stick_files.py "$(STICK)" $(if $(ONLY),--only $(ONLY))
 
 # A bare Pico 2 W with a SIDKick pico on its pins, no 595s (src/sound/sid_bus.c): its own build folder
 sidkick:
@@ -327,4 +323,4 @@ build-host/preview: test/preview.c test/svg.h src/scenes/volume.c src/scenes/vol
 clean:
 	rm -rf build-host build build-sidkick
 
-.PHONY: sidkick-stills serve pad stick ard zdf play check build flash sidkick flash-sidkick size comics giana bubble frogger boulder thrust clip random-tunes hvsc top-tunes monitor viewer preview clean snes-still mod-still xm-same
+.PHONY: sidkick-stills serve stick ard zdf play check build flash sidkick flash-sidkick size comics giana bubble frogger boulder thrust clip random-tunes hvsc top-tunes monitor viewer preview clean snes-still mod-still xm-same

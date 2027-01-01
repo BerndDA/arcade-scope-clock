@@ -1,5 +1,5 @@
-/* The boot loader, main.c and load.c as they are: a flash that only a sector's erase sets back to ones, a server and a
- * gamepad that come and go and whose lines break, notes by name and the old numbers, crashes, and power cuts between any
+/* The boot loader, main.c and load.c as they are: a flash that only a sector's erase sets back to ones, a stick and a
+ * server that come and go and whose lines break, notes by name and the old numbers, crashes, and power cuts between any
  * two writes. What starts is always whole; with the server there and nothing in the way it is what was wanted. Each start
  * is a process of its own, as nothing but the flash and the registers outlasts one */
 #include <stdio.h>
@@ -32,7 +32,7 @@ uint64_t fake_us;
 struct settings settings = {.ssid = "home", .server = "mac:8766"};
 int cyw43_state;
 static int round_no, cut_in;
-static bool wifi, on[2];        /* the server, the gamepad */
+static bool wifi, on;           /* the server */
 static enum { NO_SIDKICK, NO_STICK, EMPTY, FULL } stick; /* FULL: a stick with all the server has */
 static int breaks;              /* one connection in so many breaks */
 enum { STARTED = 10, USB, AGAIN, CUT, STUCK };
@@ -115,7 +115,6 @@ static struct tcp_pcb { bool used; } the_pcb;
 static err_t (*recv_f)(void *, struct tcp_pcb *, struct pbuf *, err_t);
 static err_t (*connected_f)(void *, struct tcp_pcb *, err_t);
 static void (*err_f)(void *, err_t);
-static int host;
 static char head[256], list_text[2048];
 static const uint8_t *body;
 static uint32_t head_n, body_n, given, window, stops_at;
@@ -127,7 +126,7 @@ void tcp_err(struct tcp_pcb *p, void (*f)(void *, err_t)) { (void)p; err_f = f; 
 void tcp_abort(struct tcp_pcb *p) { p->used = false; }
 void tcp_recved(struct tcp_pcb *p, u16_t n) { (void)p; window += n; CHECK(window <= TCP_WND, "the window"); }
 void tcp_output(struct tcp_pcb *p) { (void)p; }
-err_t tcp_connect(struct tcp_pcb *p, const ip_addr_t *ip, u16_t port, err_t (*f)(void *, struct tcp_pcb *, err_t)) { (void)p; CHECK(port == 8766, "port"); host = (int)ip->addr - 1; connected_f = f; return ERR_OK; }
+err_t tcp_connect(struct tcp_pcb *p, const ip_addr_t *ip, u16_t port, err_t (*f)(void *, struct tcp_pcb *, err_t)) { (void)p; CHECK(port == 8766, "port"); CHECK(ip->addr == 1, "whom?"); connected_f = f; return ERR_OK; }
 err_t dns_gethostbyname(const char *h, ip_addr_t *ip, void (*f)(const char *, const ip_addr_t *, void *), void *arg) { (void)f; (void)arg; CHECK(!strcmp(h, "mac"), "%s", h); ip->addr = 1; return ERR_OK; }
 static void serve(const char *path)
 {
@@ -200,7 +199,7 @@ void cyw43_arch_poll(void)
 	static uint8_t some[1460];
 	fake_us += 100;
 	if (!the_pcb.used || !connected_f) return;
-	if (!on[host] || (body && given >= stops_at)) { the_pcb.used = false; connected_f = NULL; err_f(NULL, ERR_CONN); return; }
+	if (!on || (body && given >= stops_at)) { the_pcb.used = false; connected_f = NULL; err_f(NULL, ERR_CONN); return; }
 	if (!body) { connected_f(NULL, &the_pcb, ERR_OK); return; }
 	struct pbuf b = {NULL, some, 0, 0};
 	if (head_n) {
@@ -300,7 +299,7 @@ int main(int argc, char **argv)
 	wifi = true;
 	note("JACK"); RUNS("CLOCK");
 	CHECK(BOOT_FAILED == BOOT_NO_SERVER, "why: %u", BOOT_FAILED);
-	on[0] = true;
+	on = true;
 	note("NOTHERE"); RUNS("CLOCK");
 	CHECK(BOOT_FAILED == BOOT_NO_FILE, "why: %u", BOOT_FAILED);
 	note("TOOLARGE"); RUNS("CLOCK");
@@ -350,12 +349,10 @@ int main(int argc, char **argv)
 		if (!(rand() % 8)) { usb("CLOCK"); if (rand() % 2) usb("KART"); }
 		stick = rand() % 4;
 		wifi = (calm && stick != FULL) || rand() % 6;
-		on[0] = (calm && stick != FULL) || rand() % 3;
-		on[1] = rand() % 2;
+		on = (calm && stick != FULL) || rand() % 3;
 		breaks = calm ? 0 : rand() % 3 ? 1 + rand() % 6 : 0;
 		memset(powman_hw, 0, sizeof *powman_hw);
 		note(want);
-		if (on[1]) BOOT_FROM = 2;
 		const char *r = power_on(!calm);
 		if (calm) {
 			const bool begun = !r || strcmp(r, want);

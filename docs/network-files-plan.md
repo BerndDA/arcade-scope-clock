@@ -70,6 +70,6 @@ Each is useful by itself.
 
 ## Looked at and put aside
 
-- **SD card at the clock:** GP0, GP1, GP9 and GP13 are free (J5 on the SID board): enough for SPI by PIO. The owner has no reader yet. The same pins take an SPI flash module (W25Q128). Still possible if the clock must work without a server.
-- **SD card in the ODROID-GO:** over BLE slow, over its own Wi-Fi the clock would lose the home network, and the pad's firmware grows.
+- **SD card at the clock:** GP0, GP1, GP9 and GP13 are free (J5 on the SID board): enough for SPI by PIO. The owner has no reader yet. The same pins take an SPI flash module (W25Q128). Not needed any more: the USB stick on the SIDKick works without a server.
+- **SD card in the ODROID-GO:** built (2026-12-27), the pad serving it in the home network over Wi-Fi at 250 to 280 KB/s, and taken out again (2027-01-02): the [USB stick on the SIDKick](../firmware/controller/README.md#from-a-usb-stick) does the same without Wi-Fi and without the pad.
 - **Bluetooth Classic:** a second Bluetooth stack on the pad, no smaller loader.

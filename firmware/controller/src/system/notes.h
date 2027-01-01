@@ -1,6 +1,6 @@
 /*
  * What changes often and may be lost: the scene, the radio's station and what a scene's own menu sets (SNES TUNES' order, SID TUNES' choice, the clock's 12 hours, chimes and crazy sounds, the SIDKick's LED in three scenes), and the volume. Not in the flash (settings.h) but on the
- * USB stick (only from the clock's face, where nobody misses the SID for 3 s: keep.h), the pad's card and the server (@server; tools/serve.py: PUT and GET /state/clock), as text, numbered by the time: the newer
+ * USB stick (only from the clock's face, where nobody misses the SID for 3 s: keep.h) and the server (@server; tools/serve.py: PUT and GET /state/clock), as text, numbered by the time: the newer
  * ones count, should one of them have been away. After the start they are asked for once the
  * Wi-Fi is there, also if something was chosen meanwhile: that stays, the rest comes from them; until then, without a server, or if nobody knows them: the digital clock.
  */

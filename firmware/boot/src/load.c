@@ -1,4 +1,4 @@
-/* See load.h. The stick first (stick.c), else the gamepad or the server over Wi-Fi. Core 0 only (core 1 has the picture, show.c), no interrupts of ours: lwIP and the radio run in idle(), and wait while the flash is written */
+/* See load.h. The stick first (stick.c), else the server over Wi-Fi. Core 0 only (core 1 has the picture, show.c), no interrupts of ours: lwIP and the radio run in idle(), and wait while the flash is written */
 #include "load.h"
 
 #include <stdio.h>
@@ -87,11 +87,11 @@ static struct {
 	const char *path;
 } web;
 
-/* Who has the files: the USB stick on the SIDKick (stick.h), which needs no Wi-Fi; the gamepad, if the clock left its
- * address (it serves the same as the server: ../../common/pad); the server. In this order, and when one fails, the next */
-static enum { STICK, PAD, SERVER, PLACES } from;
+/* Who has the files: the USB stick on the SIDKick (stick.h), which needs no Wi-Fi, else the server; when one
+ * fails, the other */
+static enum { STICK, SERVER, PLACES } from;
 static bool stick_up, missing;   /* the SIDKick can be asked for it; it has one, without that file */
-static bool has(int p) { return p == STICK ? stick_up : p == PAD ? BOOT_FROM != 0 : settings.server[0] != 0; }
+static bool has(int p) { return p == STICK ? stick_up : settings.server[0] != 0; }
 static bool ready(void) { return has(from) && (from == STICK || online()); }
 static void swap(void)
 {
@@ -228,7 +228,6 @@ static void on_dns(const char *name, const ip_addr_t *ip, void *arg)
 static void ask(const char *path)
 {
 	static char host[sizeof settings.server];
-	const bool pad = from == PAD;
 
 	hang_up();
 	memset(&web, 0, sizeof web);
@@ -241,12 +240,10 @@ static void ask(const char *path)
 		return;
 	}
 	web.state = NAME;
-	strcpy(host, pad ? "" : settings.server);
+	strcpy(host, settings.server);
 	char *colon = strchr(host, ':');
 	if (colon) *colon = 0;
-	err_t e = ERR_OK;
-	if (pad) ip_addr_set_ip4_u32(&web.ip, BOOT_FROM);
-	else e = dns_gethostbyname(host, &web.ip, on_dns, NULL);
+	const err_t e = dns_gethostbyname(host, &web.ip, on_dns, NULL);
 	if (e == ERR_OK) web.state = OPEN;
 	else if (e != ERR_INPROGRESS) web.state = BROKEN;
 	while (web.state == NAME && ms() - web.heard < QUIET_MS) idle();

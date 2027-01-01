@@ -23,14 +23,14 @@
 #define QUIET_US 3000000   /* stepping through the scenes sends one note, not each */
 #define AGAIN_US 5000000
 #define TRIES 3
-#define ALONE_US 25000000  /* so long the stick's notes wait for the others', if the Wi-Fi isn't there */
+#define ALONE_US 25000000  /* so long the stick's notes wait for the server's, if the Wi-Fi isn't there */
 #define LATER_US 20000000  /* after the last change, to the stick: for that the clock is silent for 3 s */
 
 static enum { WAITS, ASKS, KNOWS } start;   /* the notes from before the start: still to ask, on their way, over */
 static bool running, sending;
-/* Three places, and each may be away or busy for a while: all are written, and the notes with the higher number are the newer ones */
-enum { STICK, PAD, SERVER, PLACES };
-static const char *const place_name[PLACES] = {"stick", "gamepad", "server"};
+/* Two places, and each may be away or busy for a while: both are written, and the notes with the higher number are the newer ones */
+enum { STICK, SERVER, PLACES };
+static const char *const place_name[PLACES] = {"stick", "server"};
 static int newest;                     /* whose notes are in text */
 static int at_place;                   /* the one that is asked or written now */
 static unsigned owed;               /* a bit for each that hasn't got the text yet */
@@ -100,12 +100,11 @@ static void read_notes(void)
 }
 
 static bool online(void) { return !strcmp(timesync_state(), "CONNECTED"); }
-static bool usable(int p) { return p == STICK ? keep_open() : online() && (p == PAD ? files_pad() : settings.server[0] != 0); }
+static bool usable(int p) { return p == STICK ? keep_open() : online() && settings.server[0]; }
 static const char *url(int p)
 {
 	static char u[80];
 	if (p == STICK) return KEEP_URL "state/clock";
-	if (p == PAD) return FILES_PAD_URL "state/clock";
 	snprintf(u, sizeof u, "http://%s/state/clock", settings.server);
 	return u;
 }
@@ -129,7 +128,7 @@ static void ask_again(void)
 	if (!(got &= asked)) text[0] = 0;
 }
 
-/* All have been asked. If none sent notes, each has to say that it has none: the one that didn't answer may have them */
+/* Both have been asked. If none sent notes, each has to say that it has none: the one that didn't answer may have them */
 static void asked_all(void)
 {
 	heard = got || none == asked;
@@ -150,24 +149,22 @@ static void asked_all(void)
 	read_notes();
 }
 
-/* The next one to ask. First the stick: the clock has it after 3 s, the Wi-Fi later. Its notes wait for the others', which may
+/* The next one to ask. First the stick: the clock has it after 3 s, the Wi-Fi later. Its notes wait for the server's, which may
  * be newer, but not for a Wi-Fi that doesn't come */
 static void asks(void)
 {
 	static uint64_t since;
-	const bool others = settings.server[0] || files_pad();
 
 	if (!asked) since = time_us_64();
 	if (keep_expected() && !(asked & 1u << STICK)) {
 		if (usable(STICK)) ask(STICK);
 		return;
 	}
-	for (int p = PAD; p < PLACES; p++) {
-		if (asked & 1u << p || !usable(p)) continue;
-		ask(p);
+	if (!(asked & 1u << SERVER) && usable(SERVER)) {
+		ask(SERVER);
 		return;
 	}
-	if (asked && (online() || !others || !settings.ssid[0] || time_us_64() - since > ALONE_US)) asked_all();
+	if (asked && (online() || !settings.server[0] || !settings.ssid[0] || time_us_64() - since > ALONE_US)) asked_all();
 }
 
 /* Ours is over, one way or the other */
@@ -206,7 +203,7 @@ static void ended(bool ok)
 	fetch_stop();
 }
 
-/* The next one that is owed the text and there now; a pad that isn't gets it when it comes */
+/* The next one that is owed the text and there now; one that isn't gets it when it comes */
 static int next_owed(void)
 {
 	for (int p = 0; p < PLACES; p++) if (owed & 1u << p && usable(p)) return p;
@@ -246,7 +243,7 @@ void notes_poll(void)
 		const uint32_t now = clock_seconds();
 		number = now > number ? now : number + 1;
 		changed = false;
-		owed = 1u << STICK | 1u << PAD | 1u << SERVER;
+		owed = 1u << STICK | 1u << SERVER;
 		memset(fails, 0, sizeof fails);
 		char loud[16] = "";             /* the loudest: not said, as it is the start's */
 		if (sid_bus_volume() != SID_BUS_LOUDEST) snprintf(loud, sizeof loud, "volume %d\n", sid_bus_volume());

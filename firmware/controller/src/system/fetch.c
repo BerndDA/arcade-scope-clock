@@ -45,8 +45,8 @@ static uint32_t hlen;
 static int code;                /* the status; 0: its line is still to come */
 static bool in_body, has_size;
 static bool at_stick, at_keep;   /* the stick reads it, no connection; what is kept there */
-static enum { GIVEN, FILES, PAD, STICK, KEEP } where;   /* the url names a server, or files.h's */
-static bool finding, no_pad, at_pad;       /* still to be connected; this one not from the pad; it is */
+static enum { GIVEN, FILES, STICK, KEEP } where;   /* the url names a server, or files.h's */
+static bool finding;             /* still to be connected */
 
 static uint32_t ms_now(void) { return to_ms_since_boot(get_absolute_time()); }
 
@@ -67,16 +67,6 @@ static bool drop(void)
 
 static bool fail(const char *why)
 {
-	/* The pad hasn't got it: the server may. Else it broke off: not from the pad for a while */
-	if (at_pad) {
-		const bool has_not = code / 100 == 4;
-		at_pad = false;
-		if (!has_not) files_pad_failed(why);
-		if (where == FILES && !got && settings.server[0]) {
-			finding = no_pad = true;
-			return drop();
-		}
-	}
 	snprintf(error, sizeof error, "%s", why);
 	state = FETCH_FAILED;
 	return drop();
@@ -251,10 +241,10 @@ static bool parse(const char *u)
 	return true;
 }
 
-/* "http://files/...", "http://pad/...": from where. The pad may first have to join the Wi-Fi */
+/* "http://files/...", "http://stick/...": from where. The SIDKick may still be starting */
 static void find(void)
 {
-	char h[sizeof host + 8], u[sizeof h + sizeof path + 8], p[sizeof path];
+	char u[sizeof settings.server + sizeof path + 8], p[sizeof path];
 	ip_addr_t addr;
 
 	heard_at = ms_now();
@@ -269,21 +259,18 @@ static void find(void)
 		}
 		where = FILES;
 	}
-	const enum files_find f = no_pad ? FILES_NOWHERE : files_pad_find(h, sizeof h);
-	if (f == FILES_WAIT) return;
 	finding = false;
-	if (f == FILES_NOWHERE && (where == PAD || !settings.server[0])) {
-		fail(where == PAD || files_any() ? "nothing from the gamepad" : "no server");
+	if (!settings.server[0]) {
+		fail("no server");
 		return;
 	}
-	at_pad = f == FILES_AT;
-	files_came_from(at_pad ? FROM_PAD : FROM_SERVER);
+	files_came_from(FROM_SERVER);
 	hlen = owed = 0;
 	code = 0;
 	in_body = has_size = false;
 	size = 0;
 	strcpy(p, path);
-	snprintf(u, sizeof u, "http://%s%s", at_pad ? h : settings.server, p);
+	snprintf(u, sizeof u, "http://%s%s", settings.server, p);
 	if (!parse(u)) {
 		fail("an odd server");
 		return;
@@ -316,7 +303,7 @@ static void begin(const char *url, uint8_t *to, uint32_t max, bool round, const 
 	got = size = hlen = used = owed = 0;
 	code = 0;
 	in_body = has_size = false;
-	finding = no_pad = at_pad = false;
+	finding = false;
 	where = GIVEN;
 	heard_at = ms_now();
 	state = FETCH_BUSY;
@@ -330,8 +317,8 @@ static void begin(const char *url, uint8_t *to, uint32_t max, bool round, const 
 			if (data) keep_put(path, data, n);
 			else keep_get(path, to, max);
 		}
-	} else if (!strcmp(host, "files") || !strcmp(host, "pad") || !strcmp(host, "stick")) {
-		where = host[0] == 'f' ? FILES : host[0] == 'p' ? PAD : STICK;
+	} else if (!strcmp(host, "files") || !strcmp(host, "stick")) {
+		where = host[0] == 'f' ? FILES : STICK;
 		finding = true;
 		find();
 	} else {
@@ -347,7 +334,7 @@ void fetch_stream(const char *url, uint8_t *to, uint32_t n) { begin(url, to, n, 
 void fetch_put(const char *url, const uint8_t *data, uint32_t n) { begin(url, NULL, 0, false, data, n); }
 uint32_t fetch_turn(void) { return (uint32_t)turn; }
 
-/* The stick's answer. Hasn't it got the file, or is there none: the others */
+/* The stick's answer. Hasn't it got the file, or is there none: the server */
 static void poll_stick(void)
 {
 	const enum stick_state s = stick_poll();
@@ -403,7 +390,6 @@ enum fetch_state fetch_poll(void)
 	if (state == FETCH_BUSY && finding) find();
 	else if (state == FETCH_BUSY && ms_now() - heard_at > QUIET_MS) fail("the server doesn't answer");
 	const enum fetch_state s = state;
-	if (at_pad && (s == FETCH_DONE || got)) files_pad_used();
 	cyw43_arch_lwip_end();
 	return s;
 }
