@@ -25,8 +25,9 @@ int getchar_timeout_us(uint32_t us);
 #define listen sidkick_listen
 #define last sidkick_last
 #include "../src/sound/sidkick.c"
-#undef printf
 #undef last
+#include "../src/sound/sidkick_server.c"
+#undef printf
 #include "../../sidkick/src/update.h"
 
 uint64_t fake_us = 1000;
@@ -138,7 +139,74 @@ int getchar_timeout_us(uint32_t us)
 	return -1;
 }
 
+/* ---- The server: 1 MB/s, in the background, as far as there is room */
+struct settings settings = { .server = "mac:8766" };
+static char list_[128];
+static uint8_t file_[SECTORS * SLOAD_SECTOR];
+static uint32_t file_n, came, used, breaks, room_, turns_;
+static uint64_t net_us;
+static const uint8_t *from_;
+static uint32_t from_n;
+static uint8_t *dest;
+static bool goes_round;
+static int broken;                      /* how many fetches of the file break off, at a third of it; -1: all, after as many as good_ */
+static int good_;
+static enum fetch_state fs;
+static void begin(const char *url, uint8_t *to, uint32_t k, bool r)
+{
+	char name[64];
+	snprintf(name, sizeof name, "http://mac:8766/sidkick/%08x", crc32(file_, file_n));
+	from_ = !strcmp(url, "http://mac:8766/sidkick.txt") && *list_ ? (const uint8_t *)list_ : !strcmp(url, name) || r ? file_ : NULL;
+	from_n = from_ == file_ ? file_n : (uint32_t)strlen(list_);
+	dest = to; room_ = k; goes_round = r; came = used = 0;
+	breaks = UINT32_MAX;
+	if (r) { turns_++; if (good_) good_--; else if (broken) { breaks = broken < 0 ? 0 : file_n / 3; if (broken > 0) broken--; } }
+	net_us = fake_us + 5000;
+	fs = FETCH_BUSY;
+}
+static void net(void)
+{
+	while (fs == FETCH_BUSY && fake_us >= net_us) {
+		if (!from_ || came >= breaks) {         /* it notices only after a while */
+			if (fake_us > net_us + (from_ ? 5000000 : 0)) fs = FETCH_FAILED;
+			return;
+		}
+		if (goes_round && came - used >= room_) { net_us = fake_us; return; }
+		dest[goes_round ? came % room_ : came] = from_[came];
+		if (++came == from_n) fs = FETCH_DONE;
+		net_us++;
+	}
+}
+void fetch_start(const char *url, uint8_t *to, uint32_t k) { begin(url, to, k, false); }
+void fetch_stream(const char *url, uint8_t *to, uint32_t k) { begin(url, to, k, true); }
+void fetch_used(uint32_t k) { used += k; if (used > came) abort(); }
+void fetch_stop(void) { fs = FETCH_IDLE; }
+uint32_t fetch_got(void) { net(); return came; }
+uint32_t fetch_size(void) { return came ? from_n : 0; }
+const char *fetch_error(void) { return from_ ? "the server doesn't answer" : "the server answered 404"; }
+enum fetch_state fetch_poll(void) { net(); return fs; }
+/* (remote.c's two) */
+bool remote_index(const char **p)
+{
+	if (strncmp(*p, "SCOPE1 ", 7)) return false;
+	*p += strcspn(*p, "\n");
+	*p += **p == '\n';
+	return true;
+}
+bool remote_next(const char **p, struct remote_line *l)
+{
+	char *end;
+	l->size = (uint32_t)strtoul(*p, &end, 10);
+	if (end == *p || *end != ' ') return false;
+	l->crc = (uint32_t)strtoul(end + 1, &end, 16);
+	return true;
+}
+
 /* ---- For the test */
+void t_server(const char *l, const uint8_t *d, uint32_t k, int good, int breaking) { snprintf(list_, sizeof list_, "%s", l); memcpy(file_, d, file_n = k); good_ = good; broken = breaking; turns_ = 0; }
+static uint8_t __attribute__((aligned(8))) ram_[183136];
+int t_from_server(void) { memset(ram_, 0xA5, sizeof ram_); return sidkick_server_enter(ram_, sizeof ram_); }
+void t_leave(void) { sidkick_leave(); }
 static uint32_t keys, effects;
 void t_start(const uint8_t *image, int cut_at, uint32_t lose_one_of, int running)
 {
@@ -182,6 +250,9 @@ int t_look(int what)
 	case 6: return (int)lost;
 	case 7: return sid_bus_up();
 	case 8: return sidkick_over();
+	case 10: return sidkick_busy();
+	case 11: return fs == FETCH_BUSY;
+	case 12: return (int)turns_;
 	default: return (int)heard_sid;
 	}
 }

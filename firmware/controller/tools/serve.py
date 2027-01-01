@@ -18,7 +18,8 @@ What the clock asks for:
                          menu and the boot loader (../../boot): its file's name, and the title from its description in CMake
     /spc/<crc32>         a song of the SNES by itself; its name in the index: GAME/TITLE, a game's one after the other
     /mod/<crc32>         an Amiga module (.mod), or FastTracker's (.xm) as xm.py packs it, up to MOD_MAX bytes
-    /lists.txt           all these lists, as files in a list: bytes, crc32, the kind. For @fill (src/system/fill.h)
+    /sidkick/<crc32>     the SIDKick's firmware, one file (make server in ../sidkick), for SIDKICK in the menu (src/sound/sidkick_server.h)
+    /lists.txt           all these lists but the SIDKick's, as files in a list: bytes, crc32, the kind. For @fill (src/system/fill.h)
     /radio.txt           the web radio's stations, an M3U playlist: tools/radio.m3u (or a .m3u FILE), without what the clock can't play
     /weather             now and the next three days (weather.py), for the place in server/weather.txt; 404 without one
     /state/<name>        what the clock wants to find again (its scene, ...): PUT stores up to 4 KB, GET reads it. It
@@ -47,7 +48,7 @@ OUT = os.path.join(SERVER, "www")
 C64_GAMES = ("giana", "bubble", "frogger", "boulder", "thrust")
 DEFAULT = [os.path.join(SERVER, "tunes"), os.path.join(SERVER, "comics.bin"),
            *(os.path.join(SERVER, "c64", g + ".c64") for g in C64_GAMES),
-           os.path.join(SERVER, "firmware"),
+           os.path.join(SERVER, "firmware"), os.path.join(SERVER, "sidkick.bin"),
            os.path.join(SERVER, "vectrex", "bios.bin"), os.path.join(SERVER, "vectrex", "carts"), os.path.join(SERVER, "gameboy"), os.path.join(SERVER, "mod"),
            os.path.join(CONTROLLER, "..", "common", "crazy", "more"), os.path.join(SERVER, "acts")]
 SPC = os.path.join(SERVER, "spc")
@@ -65,6 +66,8 @@ MOD_MAX = 162 * 1024        # MOD_ROOM in src/scenes/mod_tunes.c
 ACT_MAX = 24 * 1024         # a script for CRAZY CLOCK (../common/crazy)
 PROGRAM_NAME, PROGRAM_LABEL = 8, 22     # a program's name, and that with its title (ROMS_NAME, too)
 TITLES = {"KART": "MARIO KART", "FZERO": "F-ZERO", "MWORLD": "MARIO WORLD", "WOLF": "WOLFENSTEIN"}  # of builds from before they had their own
+SIDKICK_AT, SIDKICK_MAX, SIDKICK_SECTOR = 0x10100000, 0xF0000, 4096     # its place in the SIDKick's flash (../common/snes/sload.h)
+OFF_STICK = ("lists", "sidkick")       # lists that aren't for the stick
 MINE_STORM = "vectrex/MINE STORM"      # the BIOS, with this game in it: always there, always first
 
 
@@ -215,6 +218,11 @@ def name_of(path, data):
         return "games", MINE_STORM
     if ext == ".vec" or os.path.basename(os.path.dirname(os.path.abspath(path))) == "carts":
         return "games", "vectrex/" + vectrex_name(data, path)[:LABEL_MAX]
+    if base == "sidkick.bin":
+        start = struct.unpack_from("<I", data, 4)[0] if len(data) >= SIDKICK_SECTOR else 0
+        if len(data) % SIDKICK_SECTOR or len(data) > SIDKICK_MAX or b"SIDKick SNES" not in data or not start & 1 or not SIDKICK_AT < start < SIDKICK_AT + len(data):
+            raise Failed("not our firmware for the SIDKick (make server in firmware/sidkick)")
+        return "sidkick", "OURS"
     if ext == ".bin":
         return "games", program_label(path, data)
     raise Failed("what kind of file?")
@@ -393,7 +401,7 @@ def write(out, kinds):
 
 def lists(out):
     """lists.txt, for the clock that fills the stick (src/system/fill.h): every list there, tunes.txt after the further ones"""
-    names = sorted((f[:-4] for f in os.listdir(out) if re.fullmatch(r"[a-z]{1,12}\.txt", f) and f != "lists.txt"),
+    names = sorted((f[:-4] for f in os.listdir(out) if re.fullmatch(r"[a-z]{1,12}\.txt", f) and f[:-4] not in OFF_STICK),
                    key=lambda k: ("tunes", k == "tunes", k) if k.startswith("tunes") else (k, False, k))
     text = f"{MAGIC} {len(names)}\n"
     for k in names:

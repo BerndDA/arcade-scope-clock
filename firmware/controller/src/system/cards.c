@@ -266,9 +266,11 @@ void card_sidkick(void)
 	else if (v->phase == SIDKICK_FAILED) {
 		sidkick_line(s, sizeof s, v);
 		pad_card_line('S', "%s", s);
-		pad_card_line('X', "%s", v->whole & 1 ? "Just once more: make update in firmware/sidkick on the Mac." :
+		if (v->self) pad_card_line('X', "Just once more: SIDKICK in SETTINGS, with make serve on the Mac.");
+		else pad_card_line('X', "%s", v->whole & 1 ? "Just once more: make update in firmware/sidkick on the Mac." :
 		              "Once more: make update in firmware/sidkick on the Mac. If it isn't heard any more: make flash there, over its USB.");
 	} else if (v->phase == SIDKICK_DONE) pad_card_line('X', "The SIDKick starts anew.");
+	else if (v->self) pad_card_line('X', "It comes from the clock's server.");
 	else pad_card_line('X', "It comes from the Mac over USB: make update in firmware/sidkick.");
 	pad_card_send();
 }

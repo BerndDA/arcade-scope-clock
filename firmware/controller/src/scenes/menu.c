@@ -16,7 +16,7 @@ const char *const scene_names[SCENE_COUNT] = {"test pattern", "digital clock", "
                                               "CORE GUARD", "BEAM RUNNER", "RING DIVER", "SID TUNES", "WEB RADIO", "COMICS",
                                               "KIWI DES SCHICKSALS", "VIDEO", "GIANA SISTERS", "TRAILER", "BUBBLE BOBBLE", "VECTREX", "GAME BOY", "FROGGER", "BOULDER DASH", "THRUST", "SNES TUNES", "MOD TUNES", "crazy clock", "WEATHER"};
 
-enum kind { SCENE, C64GAME, VXCART, GBCART, PROGRAM, DRIFT, SCREEN, EDGE, SIDCHIP, SOUND, SPEAKER, WIFI, CAL, SUB, BRIGHT, STICK };
+enum kind { SCENE, C64GAME, VXCART, GBCART, PROGRAM, DRIFT, SCREEN, EDGE, SIDCHIP, SOUND, SPEAKER, WIFI, CAL, SUB, BRIGHT, STICK, KICK };
 struct item {
 	const char *label;
 	enum kind kind;
@@ -57,6 +57,7 @@ static const struct item settings_items[] = {
 	{"SCREEN EDGE", EDGE, 0},
 	{"WI-FI", WIFI, 0},
 	{"USB STICK", STICK, 0},              /* filled from the server */
+	{"SIDKICK", KICK, 0},                 /* its firmware from the server */
 };
 /* The C64's games, each a scene of its own */
 static const struct { const char *name; enum scene scene; } c64_games[] = {
@@ -191,6 +192,7 @@ static enum menu_action press(enum menu_key k)
 		if (it->kind == SCENE || it->kind == VXCART || it->kind == GBCART) { picked = it->scene; return MENU_SCENE; }
 		if (it->kind == CAL) return MENU_CAL;
 		if (it->kind == STICK) return settings.server[0] && sid_bus_wired() ? MENU_FILL : MENU_NONE;
+		if (it->kind == KICK) return settings.server[0] && sid_bus_wired() ? MENU_SIDKICK : MENU_NONE;
 		if (it->kind == BRIGHT) {
 			if (brightness_there()) brightness_set(brightness_level() % BRIGHTNESS_MAX + 1);
 			else brightness_look();   /* perhaps it has come */
@@ -264,7 +266,7 @@ static int page_lines(const char **title, struct scope_menu_line *lines, int *se
 			else snprintf(v, 16, "NO I2C");
 			break;
 		case WIFI: snprintf(v, 16, "%s", timesync_state()); edit = false; break;
-		case STICK: snprintf(v, 16, "%s", !sid_bus_wired() ? "NO SIDKICK" : settings.server[0] ? "UPDATE" : "NO SERVER"); edit = false; break;
+		case STICK: case KICK: snprintf(v, 16, "%s", !sid_bus_wired() ? "NO SIDKICK" : settings.server[0] ? "UPDATE" : "NO SERVER"); edit = false; break;
 		default: v[0] = 0; edit = false; break;
 		}
 		lines[i] = (struct scope_menu_line){page->items[i].label, v, edit};

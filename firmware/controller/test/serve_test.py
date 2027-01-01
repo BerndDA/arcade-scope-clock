@@ -69,6 +69,13 @@ with tempfile.TemporaryDirectory() as d:
         size, crc, kind = line.split()
         assert len(disk(kind + ".txt")) == int(size) and f"{zlib.crc32(disk(kind + '.txt')):08x}" == crc
     assert disk("lists.txt").startswith(b"SCOPE1 2\n")
+    # the SIDKick's firmware: a list of its own, not for the stick
+    ours = struct.pack("<II", 0x20081000, 0x10100101) + b"SIDKick SNES" + bytes(8192 - 20)
+    with open(os.path.join(d, "sidkick.bin"), "wb") as f: f.write(ours)
+    write(tunes, comics, f.name)
+    assert index(disk, "sidkick") == {"OURS": ours} and disk("lists.txt").startswith(b"SCOPE1 2\n") and b"sidkick" not in disk("lists.txt")
+    with open(f.name, "wb") as f: f.write(ours[:-1])
+    assert "sidkick.bin: not our firmware" in write(tunes, comics, f.name) and not os.path.exists(os.path.join(out, "sidkick.txt"))
     got = index(disk, "tunes")
     assert list(got) == ["a.sid", "B tune.sid"] and got["a.sid"] == a and got["B tune.sid"] == b
     got = index(disk, "comics")

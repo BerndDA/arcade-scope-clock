@@ -256,6 +256,8 @@ int main(void)
 	strcpy(settings.server, "mac");
 	menu_lines(&title, l, &sel);
 	if (strcmp(l[stick].value, "UPDATE") || menu_knob_push() != MENU_FILL) { printf("the stick's update\n"); bad++; }
+	AT("SIDKICK");
+	if (menu_lines(&title, l, &sel), strcmp(l[sel].value, "UPDATE") || menu_knob_push() != MENU_SIDKICK) { printf("the SIDKick's update\n"); bad++; }
 	AT("DRIFT");
 	const bool drift = settings.drift;
 	if (menu_knob_push() != MENU_NONE || settings.drift != drift || menu_knob_turn(1) != MENU_SETTING || settings.drift == drift) { printf("encoder: not the drift\n"); bad++; }

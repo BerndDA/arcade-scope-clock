@@ -62,6 +62,7 @@
 #include "sidtest.h"
 #include "stick.h"
 #include "sidkick_card.h"
+#include "sidkick_server.h"
 #include "fill_card.h"
 #include "radio.h"
 #include "remote.h"
@@ -125,6 +126,7 @@ static void set_scene(enum scene s, bool attract)
 			printf("%s: not while the SIDKick is written\n", scene_names[s]);
 			return;
 		}
+		roms_forget();          /* their memory had the file, if it came from the server */
 		sidkick_leave();
 		updates = false;
 	}
@@ -376,6 +378,7 @@ static void menu_act(enum menu_action a)
 	case MENU_SETTING: save_later(); break;
 	case MENU_CAL: cal_enter(); close_menu(); break;
 	case MENU_FILL: close_menu(); app_fill(); break;
+	case MENU_SIDKICK: close_menu(); app_sidkick_server(); break;
 	case MENU_GAME: app_game(menu_game()); break;
 	default: break;
 	}
@@ -588,6 +591,21 @@ void app_sidkick(void)
 	digi_stop();
 	set_scene(SCENE_TEST, true);
 	updates = scene == SCENE_TEST && sidkick_enter();
+}
+/* The same without the Mac: from the server (sidkick_server.c) */
+void app_sidkick_server(void)
+{
+	if (fills || vice_active() || (updates && sidkick_look()->phase != SIDKICK_FAILED)) { printf("sidkick: failed, not now, the SID is taken\n"); return; }
+	if (menu_open) close_menu();
+	const enum scene before = updates ? before_updates : scene;
+	sidtest_stop();
+	digi_stop();
+	set_scene(SCENE_TEST, true);
+	before_updates = before;
+	size_t n;
+	uint8_t *const ram = mode_ram_rest(0, &n);
+	updates = scene == SCENE_TEST && sidkick_server_enter(ram, n);
+	if (!updates) set_scene(before_updates, true);
 }
 /* ---- @fill: the stick on the SIDKick from the server (fill.c). Another scene ends it */
 void app_fill(void)

@@ -23,4 +23,5 @@ void app_spirals_enter(void);
 void app_stick(const char *args); /* @stick: a file from the USB stick on the SIDKick */
 void app_fill(void);             /* @fill: the USB stick from the server */
 void app_sidkick(void);          /* @sidkick: the SIDKick's updater */
+void app_sidkick_server(void);   /* @sidkick server: new firmware for it from there */
 void app_game(const char *name); /* restart into this program (shelf.h) */

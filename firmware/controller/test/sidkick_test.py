@@ -13,7 +13,7 @@ import bus                                                      # noqa: E402
 lib = c.CDLL(sys.argv[1])
 lib.t_now.restype = c.c_double
 flash = Path(sys.argv[2]).read_bytes()
-OFF, CALLS, READY, WRITES, DONE, FAILED = range(6)
+OFF, FETCHES, CALLS, READY, WRITES, DONE, FAILED = range(7)
 rnd = random.Random(27)
 new = bytearray(flash); new[0x104000:0x10C000] = rnd.randbytes(0x8000); new = bytes(new)
 
@@ -120,6 +120,67 @@ assert look(0) == FAILED and look(3) == 3, "the updater doesn't wait"
 bus.run(p, "snes", new, quiet); assert chip()[0x100000:0x1F0000] == new[0x100000:0x1F0000]
 bus.run(p, "sid", flash, quiet, known); assert chip()[:0x100000] == with_settings(flash, saved)[:0x100000]; ends("the SID again")
 print("its own firmware: settings kept, an unknown one left alone, cut off, the Mac gone: right")
+# ---- From the server, without the Mac (sidkick_server.c)
+def file_of(b): d = b[0x100000:0x1F0000].rstrip(b"\xff"); return d.ljust(-(-len(d) // 4096) * 4096, b"\xff")
+def served(d, good=0, broken=0, line=None):
+    lib.t_server((line or f"SCOPE1 1\n{len(d)} {zlib.crc32(d):08x} OURS\n").encode(), d, len(d), good, broken)
+def load(phase=DONE):
+    """Until it ends; what the clock says about it"""
+    lib.t_said(c.create_string_buffer(1 << 20), 1 << 20)
+    assert lib.t_from_server()
+    t = lib.t_now()
+    while look(0) not in (DONE, FAILED):
+        lib.t_frame(); assert lib.t_now() - t < 120, f"it hangs in phase {look(0)}"
+    b = c.create_string_buffer(1 << 20); k = lib.t_said(b, len(b)); text = b.raw[:k].decode()
+    assert look(0) == phase, text
+    return lib.t_now() - t, text
+new = bytearray(new); new[0x100008:0x100010] = rnd.randbytes(8); new[0x127000] ^= 1; new = bytes(new)      # the first sector, too, the last that is written; and one far behind
+served(file_of(new)); start(flash); took, text = load()
+assert chip() == new and look(1) == look(2) == 10 and not look(5) and "written and compared" in text, text; ends("from the server")
+print(f"from the server: {len(file_of(new)) // 1024} KB, {look(1)} sectors differ, {took:.1f} s, by {look(12)} fetches")
+took, text = load(); assert chip() == new and "nothing written" in text and look(12) == 3 and not look(1); ends("nothing new"); print(f"  nothing new: {took:.1f} s")
+start(flash, running=1); load(); assert chip() == new; ends("from the SNES")
+# much longer than before, and back: what is behind it is empty again
+long = bytearray(new); long[0x100000 + len(file_of(new)):0x1F0000] = rnd.randbytes(0xF0000 - len(file_of(new))); long = bytes(long)
+served(file_of(long)); start(flash); took, _ = load(); assert chip() == long; ends("960 KB"); print(f"  960 KB: {took:.1f} s")
+served(file_of(new)); load(); assert chip() == new; ends("shorter again")
+p = start(flash, lose=5000); load(); assert chip() == new and look(6); ends("a bad bus")
+# a network that breaks off, in the first time and in the second; one that stays away
+for good, broken in ((0, 2), (1, 2), (0, 5)):
+    served(file_of(new), good, broken); start(flash); took, text = load(); assert chip() == new, text; assert look(12) == 2 + broken, look(12); ends("a bad network"); print(f"  {broken} of the fetches after {good} broken off: {took:.1f} s")
+served(file_of(new), 0, -1); start(flash); was = look(9); _, text = load(FAILED); assert chip() == flash and "THE SERVER IS GONE" in text; assert look(7) and look(3) == 0; wait(13); assert look(8)
+served(file_of(new), 1, -1); start(flash); _, text = load(FAILED); assert "THE SERVER IS GONE" in text; half = chip(); ends("the server is gone", FAILED)
+assert half[:0x100000] == flash[:0x100000] and half[0x1F2000:0x1F2010] == b"\xff" * 16, "half written, and called whole"
+served(file_of(new)); load(); assert chip() == new; ends("and back")
+# files that aren't right: nothing is written, the SIDKick isn't even called
+d = file_of(new); bad = d[:9000] + b"?" + d[9001:]
+for what, line, data in (("404", "", d), ("no list", "hello", d), ("another crc32", f"SCOPE1 1\n{len(d)} {zlib.crc32(d):08x} OURS\n", bad), ("another size", f"SCOPE1 1\n{len(d) - 4096} {zlib.crc32(d):08x} OURS\n", d),
+                         ("half a sector", None, d[:-100]), ("too long", f"SCOPE1 1\n{0xF1000} {zlib.crc32(d):08x} OURS\n", d), ("not for its place", None, flash[:0x8000])):
+    served(data, line=line) if line != "" else lib.t_server(b"", data, len(data), 0, 0)
+    start(flash); _, text = load(FAILED); assert chip() == flash and look(3) == 0 and look(7), what
+    print(f"  {what}: {text.strip().splitlines()[-1]}")
+# cut off at every step, then once more
+served(file_of(new)); n = 0
+for cut in range(1, 400):
+    start(flash, cut)
+    assert lib.t_from_server(); t = lib.t_now()
+    while look(0) not in (DONE, FAILED) and lib.t_now() - t < 60: lib.t_frame()
+    if look(0) == DONE: break
+    half = chip(); assert half[:0x100000] == flash[:0x100000] and half[0x1F0000:0x1F2000] == flash[0x1F0000:0x1F2000]
+    assert half[0x1F2000:0x1F2010] == b"\xff" * 16 or half == flash or half == new, f"cut at {cut}: it says it is whole"
+    if cut % 10 == 1: start(half); load(); assert chip() == new, f"once more after a cut at {cut}"
+    n += 1
+assert n > 100 and chip() == new; print(f"  cut off at {n} places: never called whole, once more: right")
+# left while it fetches; not while it writes. Packets of the Mac meanwhile go nowhere; the Mac can take over
+start(flash); assert lib.t_from_server(); lib.t_frame(); lib.t_frame(); assert look(0) == FETCHES and not look(10) and look(11)
+lib.t_leave(); assert not look(11) and look(0) == OFF and chip() == flash
+p = start(flash); assert lib.t_from_server()
+while look(0) != WRITES: lib.t_frame(); assert look(0) in (FETCHES, CALLS) or look(10)
+b = b"W\1" + struct.pack("<H", 4100) + b"m" * 4100; p.write(b"\x10" + b + struct.pack("<I", zlib.crc32(b)))
+while look(0) == WRITES: lib.t_frame()
+assert look(0) == DONE and chip() == new; ends("the Mac meanwhile")
+bus.run(p, "snes", flash, quiet); assert chip() == flash; ends("the Mac again")
+print("from the server: right")
 # no updater in the chip, the loader's first version: it says so, and the SID is back
 p = start(flash[:0x1F0000] + b"\xff" * 0x10000)
 try: bus.run(p, "snes", new, quiet); sys.exit("an answer from nobody")

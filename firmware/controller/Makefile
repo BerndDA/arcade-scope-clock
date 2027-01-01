@@ -75,9 +75,9 @@ build-host/snes_wire_test: test/snes_test.c src/system/viewer.c src/system/viewe
 	@mkdir -p build-host
 	cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -Wdouble-promotion -DSPC_DIRTY -Itest/fake $(filter -I%,$(CFLAGS)) -I$(SNES) '-DMODE_VAR(x)=' -DSID_BUS_WIRE -o $@ test/snes_test.c src/system/viewer.c ../common/scope/dlist.c src/system/remote.c src/system/crc32.c $(addprefix $(SNES)/,stune.c sdsp.c slink.c schip.c spc.c svoices.c) -lm
 # an update of the SIDKick over the bus: the Mac's tool, the clock's end and the updater's (test/sidkick_test.py)
-build-host/sidkick.so: test/sidkick_host.c test/fake/fake.h src/sound/sidkick.c src/sound/sidkick.h src/sound/sid_bus.c src/sound/sid_bus.h ../sidkick/src/update.c ../sidkick/src/update.h ../sidkick/src/pulse.h $(SNES)/sload.h $(SNES)/slink.h
+build-host/sidkick.so: test/sidkick_host.c test/fake/fake.h src/sound/sidkick.c src/sound/sidkick.h src/sound/sidkick_server.c src/sound/sidkick_server.h src/sound/sid_bus.c src/sound/sid_bus.h ../sidkick/src/update.c ../sidkick/src/update.h ../sidkick/src/pulse.h $(SNES)/sload.h $(SNES)/slink.h
 	@mkdir -p build-host
-	cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -Wno-unused-function -shared -fPIC -Itest/fake $(filter -I%,$(CFLAGS)) -I$(SNES) -o $@ test/sidkick_host.c ../sidkick/src/update.c
+	cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -Wno-unused-function -shared -fPIC -Itest/fake $(filter -I%,$(CFLAGS)) -I$(SNES) -o $@ test/sidkick_host.c ../sidkick/src/update.c src/system/crc32.c
 # the update card: build-host/sidkick.png
 sidkick-stills:
 	@mkdir -p build-host

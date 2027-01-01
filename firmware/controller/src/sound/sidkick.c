@@ -4,8 +4,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "fetch.h"
 #include "pico/stdlib.h"
 #include "sid_bus.h"
+#include "sidkick_server.h"
 #include "slink.h"
 #include "sload.h"
 
@@ -27,10 +29,13 @@ static bool waiting, quiet;     /* for an answer; it is for us, not for the Mac 
 static uint8_t command, number;
 static uint32_t asked;
 static uint8_t in[5 + 1 + 256 + 4];     /* an answer: 64 sums or 256 bytes at most */
-static uint32_t n;
+static uint32_t n, n_told;      /* of it; what it tells behind its result */
+static struct sload_info info;
+static struct { uint8_t head[12]; uint32_t nhead; const uint8_t *data; uint32_t n; int tries; bool on; } own;    /* sidkick_ask's */
+#define TRIES 10
 
 const struct sidkick_view *sidkick_look(void) { return &v; }
-bool sidkick_busy(void) { return v.phase == SIDKICK_CALLS || v.phase == SIDKICK_WRITES; }
+bool sidkick_busy(void) { return v.phase == SIDKICK_CALLS || v.phase == SIDKICK_WRITES || (v.self && v.phase == SIDKICK_READY); }
 bool sidkick_over(void)
 {
 	return (v.phase == SIDKICK_DONE && !taken && time_us_32() - since > SHOWN_US) || (v.phase == SIDKICK_FAILED && time_us_32() - since > WHY_US);
@@ -40,7 +45,8 @@ static void phase(enum sidkick_phase p) { v.phase = p; since = time_us_32(); }
 static void give(void)
 {
 	if (taken) sid_bus_give();
-	taken = waiting = false;
+	if (v.self && v.phase != SIDKICK_OFF) fetch_stop();
+	taken = waiting = own.on = false;
 }
 static void fail(const char *why)
 {
@@ -50,7 +56,7 @@ static void fail(const char *why)
 	phase(SIDKICK_FAILED);
 }
 
-bool sidkick_enter(void)
+static bool enter(bool self)
 {
 	if (!sid_bus_wired()) {
 		printf("sidkick: failed, not with this build: a SIDKick in the SID board's socket (SID=SIDKICK) and its wire back\n");
@@ -58,10 +64,14 @@ bool sidkick_enter(void)
 	}
 	give();
 	v = (struct sidkick_view){ 0 };
+	v.self = self;
 	tries = 3;
-	phase(SIDKICK_CALLS);
+	phase(self ? SIDKICK_FETCHES : SIDKICK_CALLS);
 	return true;
 }
+bool sidkick_enter(void) { return enter(false); }
+bool sidkick_enter_self(void) { return enter(true); }
+void sidkick_calls(void) { phase(SIDKICK_CALLS); }
 void sidkick_leave(void)
 {
 	give();
@@ -73,13 +83,18 @@ static void answered(void)
 	const bool ok = in[5] == SLOAD_OK;
 
 	waiting = false;
-	if (quiet) {
-		if (ok && command == SLOAD_INFO) v.whole = in[7];
+	if (v.phase == SIDKICK_CALLS) {
+		if (ok && command == SLOAD_INFO && n == 6 + sizeof info + 4) { memcpy(&info, in + 6, sizeof info); v.whole = info.whole; }
 		return;
 	}
 	if (ok && command == SLOAD_OPEN && v.phase == SIDKICK_READY) phase(SIDKICK_WRITES);
 	if (ok && command == SLOAD_WRITE) v.done++;
 	if (ok && command == SLOAD_LEAVE) phase(SIDKICK_DONE);
+	if (quiet) {
+		own.on = false;
+		if (!ok) fail(in[5] == SLOAD_BROKEN ? "ITS FLASH IS BROKEN" : "IT REFUSES THAT");
+		return;
+	}
 	printf("sidkick> ");
 	for (uint32_t i = 0; i < n; i++) printf("%02x", in[i]);
 	printf("\n");
@@ -99,6 +114,7 @@ static void listen(void)
 		if (n < 5 + len + 4) continue;
 		const uint32_t crc = sload_crc(0, in + 1, 4 + len);
 		const uint8_t *const s = in + 5 + len;
+		n_told = len - 1;
 		if (in[1] == command && in[2] == number && crc == (s[0] | (uint32_t)s[1] << 8 | (uint32_t)s[2] << 16 | (uint32_t)s[3] << 24)) answered();
 		n = 0;
 	}
@@ -120,7 +136,59 @@ static void begins(uint8_t c, uint8_t k, bool ours)
 	number = k;
 	quiet = ours;
 }
-static void sent(void) { waiting = true; asked = last = time_us_32(); }
+static void sent(void)
+{
+	waiting = true;
+	asked = last = time_us_32();
+	if (v.phase != SIDKICK_CALLS && (command == SLOAD_INFO || command == SLOAD_SUMS || command == SLOAD_READ)) listen_for(ASKED_US);
+}
+
+/* ---- Without the Mac */
+static void says_own(void)
+{
+	const uint32_t len = own.nhead + own.n;
+	uint8_t *const h = own.head;
+
+	h[1]++;
+	h[2] = (uint8_t)len;
+	h[3] = (uint8_t)(len >> 8);
+	const uint32_t c = sload_crc(sload_crc(0, h, 4 + own.nhead), own.data, own.n);
+	begins(h[0], h[1], true);
+	sid_bus_raw(SLOAD_BEGIN, h[0]);
+	for (uint32_t i = 1; i < 4 + own.nhead; i++) sid_bus_raw(SLOAD_MORE, h[i]);
+	for (uint32_t i = 0; i < own.n; i++) sid_bus_raw(SLOAD_MORE, own.data[i]);
+	for (int i = 0; i < 4; i++) sid_bus_raw(SLOAD_MORE, (uint8_t)(c >> 8 * i));
+	sent();
+}
+void sidkick_ask(uint8_t c, const uint8_t *head, uint32_t nhead, const uint8_t *data, uint32_t many)
+{
+	own.head[0] = c;
+	for (uint32_t i = 0; i < nhead; i++) own.head[4 + i] = head[i];
+	own.nhead = nhead;
+	own.data = data;
+	own.n = many;
+	own.tries = 1;
+	own.on = true;
+	says_own();
+}
+bool sidkick_told(void)
+{
+	if (own.on && waiting) listen();
+	if (own.on && time_us_32() - asked > SLOAD_WAIT_US) {
+		if (++own.tries > TRIES) fail("IT IS SILENT");
+		else says_own();
+	}
+	return !own.on && v.phase != SIDKICK_FAILED;
+}
+const uint8_t *sidkick_answer(uint32_t *k) { *k = n_told; return in + 6; }
+const struct sload_info *sidkick_info(void) { return &info; }
+void sidkick_sends(int sectors, const char *what)
+{
+	v.total = (uint16_t)sectors;
+	v.done = 0;
+	snprintf(v.text, sizeof v.text, "%s", what);
+}
+void sidkick_fails(const char *why) { fail(why); }
 
 /* The updater, called as the SNES' sound chip is (sid_bus.c), and asked until it answers */
 static bool call(void)
@@ -181,7 +249,7 @@ static void says(const uint8_t head[4], uint32_t len)
 bool sidkick_byte(int c)
 {
 	uint8_t head[4];
-	const bool on = v.phase == SIDKICK_READY || v.phase == SIDKICK_WRITES;
+	const bool on = !v.self && (v.phase == SIDKICK_READY || v.phase == SIDKICK_WRITES);
 
 	if (c != SLOAD_BEGIN) return false;
 	for (int i = 0; i < 4; i++) {
@@ -202,7 +270,6 @@ bool sidkick_byte(int c)
 	}
 	if (!on) return true;
 	sent();
-	if (command == SLOAD_INFO || command == SLOAD_SUMS || command == SLOAD_READ) listen_for(ASKED_US);
 	return true;
 }
 
@@ -222,8 +289,10 @@ void sidkick_poll(void)
 			fail("NO ANSWER");
 		}
 		break;
+	case SIDKICK_FETCHES: sidkick_server_poll(); break;
 	case SIDKICK_READY:
 	case SIDKICK_WRITES:
+		if (v.self) { sidkick_server_poll(); break; }
 		listen();
 		if (waiting && now - asked > SLOAD_WAIT_US) {
 			waiting = false;

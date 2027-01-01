@@ -9,8 +9,9 @@ void sidkick_line(char *s, int size, const struct sidkick_view *v)
 	const size_t n = (size_t)size;
 
 	switch (v->phase) {
+	case SIDKICK_FETCHES: snprintf(s, n, "FROM THE SERVER"); break;
 	case SIDKICK_CALLS: snprintf(s, n, "CALLING THE UPDATER"); break;
-	case SIDKICK_READY: snprintf(s, n, v->total ? "COMPARING" : v->whole & 1 ? "WAITING FOR THE MAC" : "THE SID IS MISSING"); break;
+	case SIDKICK_READY: snprintf(s, n, v->total || v->self ? "COMPARING" : v->whole & 1 ? "WAITING FOR THE MAC" : "THE SID IS MISSING"); break;
 	case SIDKICK_WRITES: snprintf(s, n, "%d OF %d KB", 4 * v->done, 4 * v->total); break;
 	case SIDKICK_DONE: snprintf(s, n, v->done ? "DONE" : "NOTHING NEW"); break;
 	case SIDKICK_FAILED: snprintf(s, n, "%s", v->text); break;
