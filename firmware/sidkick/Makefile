@@ -3,6 +3,7 @@
 #   make build      the tryout firmware, for the RAM only: build/pico/tryout.uf2
 #   make tryout     loads it into the SIDKick's RAM (in its boot mode) and starts it; its flash stays as it is
 #   make run        the same with the sound chip, build/pico/snes.uf2 (that or the tryout already in it: sent to boot mode first)
+#   make sidtest    the same with the SID's code, to measure it (#33): then tools/sidtest.py
 #   make stick-file TO=/Volumes/NAME   a test file onto the USB stick (the clock: @stick SCOPE.BIN); make check-stick: both ends, on the Mac
 #   make image      build/flash.bin, the whole flash as it shall be: the original, ours, the loader. Nothing is sent
 #   make flash      ours and the loader into the SIDKick's flash (boot mode); make unflash: out again, only its own left
@@ -56,6 +57,8 @@ tryout: build
 	$(ENV) cd $(CURDIR) && picotool load -x $(B)/pico/tryout.uf2 --ser $(CHIP)
 run: build
 	$(ENV) cd $(CURDIR) && python3 tools/boot.py && picotool load -x $(B)/pico/snes.uf2 --ser $(CHIP)
+sidtest: build
+	$(ENV) cd $(CURDIR) && python3 tools/boot.py && picotool load -x $(B)/pico/sidtest.uf2 --ser $(CHIP)
 # Ours for the flash, with TinyUSB 0.22.0 as the host for a stick (CMakeLists.txt)
 TINYUSB = $(CURDIR)/$(B)/tinyusb
 TINYUSB_IS = f13b33e5fa944b170e356d1d599fbd494aaba7be
@@ -122,4 +125,4 @@ check-tracker:
 	@cc -std=gnu11 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Wdouble-promotion -Wno-unused-function -Isrc -I$(MOD) -I../common/scope -I$(SNES) test/tracker.c src/tracker.c src/player.c \
 	  $(addprefix $(MOD)/,song.c mod.c xmc.c told.c) $(addprefix $(SNES)/,sfile.c slink.c schip.c) -lm -o $(B)/tracker && $(B)/tracker $(MOD)/build-host/song.mod $(MOD)/build-host/song8.mod $(MOD)/build-host/song.xmc
 
-.PHONY: check-tracker build-flash stick-file check-stick update update-sid look $(PARTS_LOADER) loader build tryout run image flash unflash check-loader check FORCE
+.PHONY: check-tracker build-flash stick-file check-stick update update-sid look $(PARTS_LOADER) loader build tryout run sidtest image flash unflash check-loader check FORCE

@@ -59,6 +59,7 @@ New firmware without USB and boot mode: the clock sends it over the SID's bus, t
 | `make unflash` | Out again: only its own firmware left, 0.31 beta or with `SKPICO=0.30` the flash as in the backup |
 | `make tryout` | Loads [src/tryout.c](src/tryout.c) into the SIDKick's RAM (in its boot mode) and starts it; its flash stays untouched, and switched off and on it is the SID again. Over USB, a letter each: `d` and `p` the pins, `w` the bus' writes, `t` a tone on the DAC, `s` the sound chip's speed, `a` and `A` the way back at 1 and 3 Mbaud (the clock: `@sidline`), `5` 1 kHz on `A5/A6`, to find a wire on the wrong pad, `b` back to the boot mode |
 | `make run` | Loads the sound chip into the RAM and starts it, the flash untouched as well; if one from the RAM is running, it is sent to the boot mode first (the one in the flash has no USB to the Mac). Over USB: `s` writes, losses, load, loudest sample since the last `s`; `m` one side or two; `+` `-` the volume; `b`; `?`. From the RAM it ignores the clock's call back to the SID: it would be gone |
+| `make sidtest` | Is it fast enough for the SID beside ours ([#33](https://github.com/BerndDA/arcade-scope-clock/issues/33))? Loads [src/sidtest.c](src/sidtest.c) into the RAM, the flash untouched: the SID of our [fork](../sidkick-pico/README.md) behind [sidchip.h](src/sidchip.h). `tools/sidtest.py FILE.reg ...` times pieces of tunes at any clock, its tables in the RAM or the flash, and compares the samples with the Mac's; `--say "l 1 4"`: live, what the clock plays. [test/sidtest.py](test/sidtest.py): the same code in an emulated processor, without the SIDKick |
 | `make stick-file TO=/Volumes/NAME` | A test file, `SCOPE.BIN`, 1 MB, onto the stick, and its checksum (the clock: `@stick SCOPE.BIN`) |
 | `make check-stick` | Both ends on the Mac, the stick an image: whole files, also with bytes lost or wrong on the wire; no file, no FAT; writing: in place, nothing elsewhere, and the Mac finds the file system whole |
 | `make check-tracker` | [Songs and samples](#songs-and-samples); part of `make check` and `make update` |
@@ -112,8 +113,26 @@ For 2 s after a request the LED shows the stick, otherwise the music:
 - **Its settings were the defaults** when 0.31 came, its sector empty; it has saved its own there since. On 2027-01-01 they were those of the backup in all that is known of them, 7 and 11 among them: so these seem to be its defaults on this board, not the published source's 3 and 12. What follows here was written before. The chip came with 6581 and with bus timings of its own (7 and 11, the defaults are 3 and 12), which are in the backup: should it misread the bus, those can be tried, but with care: since 0.31 with the defaults the web radio crackles less on high tones (by ear, 2026-12-25). Why isn't known: the timings, or the DAC's other data clock in 0.31 (samples skipped or repeated less often). To find out: 7 and 11 in 0.31.
 - **Back to 0.30:** `make flash SKPICO=0.30`, boot mode as always. While one version replaces the other the first sector is empty: cut off there, the chip comes up in its boot mode, and the same command goes on.
 
+## Is there time for the SID?
+
+One firmware instead of two ([#33](https://github.com/BerndDA/arcade-scope-clock/issues/33)) needs the SID of [our fork](../sidkick-pico/README.md) beside ours. Measured on the chip from its RAM (`make sidtest`, 2027-01-02), on both models, one SID, core 0 doing the rest:
+
+| clk_sys | steps of 4 cycles | of 5 | of 8 |
+| --- | --- | --- | --- |
+| 150 MHz (ours today) | 165 % of the time, 183 at most | | 101 %, 113 at most |
+| 200 MHz | 124 %, 137 | | 76 %, 85 |
+| 300 MHz, 1.30 V (as its own firmware) | 84 %, 94 | 73 %, 82 | 52 %, 56 |
+
+(On average, then the worst tune. Steps of 4 and 5 at 300 MHz: 35 tunes; the rest: four each. 300 MHz with `-O3`, which saves 3 %.)
+
+- **So 300 MHz, and only there.** Steps of 5 leave a fifth of the core at worst. A step costs about the same however long it is (850 to 1000 cycles), so after a delay longer steps catch up.
+- **The combined waveforms' tables stay in the flash** (60 KB): no difference in time, also with tunes that use them all the while. They were read where its own 0.31 has the same ones.
+- **The samples are the Mac's:** the sums of each 10 ms are equal.
+- **RAM:** about 50 KB for the SID, 8 of it a table that can be calculated, beside the 124 KB of ours, of 520.
+- **Live**, SID TUNES on the clock: no write lost, no sample late, at most 24 us behind.
+
 ## Backup and boot mode
 
-The whole flash as it came (SKpico 0.30, whose source isn't published) is in `build/sidkick/sidkick-original.bin`, not in the repo. **Boot mode:** the BOOT jumper on when the SID board gets its power, the SIDKick on USB (its 5 V pin stays open); afterwards jumper off, power off and on. Without the jumper: SNES TUNES on the clock (`@snes 1`), then `python3 tools/boot.py`; back with `picotool reboot --ser FE07A113D0193951`. It is in the chip's ROM, so no firmware can lock it. The SID firmware itself doesn't use USB.
+The whole flash as it came (SKpico 0.30, whose source isn't published) is in `build/sidkick/sidkick-original.bin`, not in the repo. **Boot mode:** the BOOT jumper on when the SID board gets its power, the SIDKick on USB (its 5 V pin stays open); afterwards jumper off, power off and on. Without the jumper only from a program in the RAM (`python3 tools/boot.py`): ours in the flash has no USB to the Mac, and the clock doesn't send the command yet (`SLINK_BOOT`). Back with `picotool reboot --ser FE07A113D0193951`. It is in the chip's ROM, so no firmware can lock it. The SID firmware itself doesn't use USB.
 
 Always name the chip to picotool, since the clock is a Pico, too, and never `-f`: `picotool load -v build/sidkick/sidkick-original.bin -t bin -o 0x10000000 --ser FE07A113D0193951` writes everything back.

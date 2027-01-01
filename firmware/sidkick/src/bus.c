@@ -1,6 +1,7 @@
 /* bus.h */
 #include "bus.h"
 
+#include "hardware/clocks.h"
 #include "hardware/gpio.h"
 #include "hardware/irq.h"
 #include "hardware/pio.h"
@@ -41,6 +42,9 @@ bool __not_in_flash_func(bus_take)(struct bus_write *w)
 }
 
 struct bus_stats bus_stats(void) { return (struct bus_stats){ stats.writes, stats.reads, stats.lost, stats.late }; }
+
+/* bus.pio waits in steps of 1/150 us */
+void bus_clock(void) { pio_sm_set_clkdiv_int_frac8(pio0, sm, clock_get_hz(clk_sys) / 150000000, 0); }
 
 void bus_start(void)
 {
