@@ -64,5 +64,6 @@ void bus_start(void)
 	irq_set_exclusive_handler(PIO0_IRQ_0, arrived);
 	irq_set_priority(PIO0_IRQ_0, PICO_HIGHEST_IRQ_PRIORITY);
 	irq_set_enabled(PIO0_IRQ_0, true);
+	bus_clock();
 	pio_sm_set_enabled(pio0, sm, true);
 }

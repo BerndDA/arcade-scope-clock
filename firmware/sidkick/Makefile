@@ -114,10 +114,16 @@ check: $(B)/player
 	@$(B)/player "$(ROM)" $(THEIRS)/theirs.bin 6000 $(if $(WAV),$(B)/player.pcm)
 	@$(if $(WAV),python3 -c "import wave; w = wave.open('$(B)/player.wav', 'wb'); w.setparams((2, 2, 32000, 0, 'NONE', '')); w.writeframes(open('$(B)/player.pcm', 'rb').read())")
 	@cc -std=gnu11 -O2 -Wall -Wextra -Wdouble-promotion -Isrc test/glow.c src/glow.c -lm -o $(B)/glow && $(B)/glow
-	@$(MAKE) --no-print-directory check-tracker
+	@$(MAKE) --no-print-directory check-tracker check-sid
 	@cc -std=gnu11 -O2 -Wall -Wextra -Isrc test/pulse.c src/pulse.c -o $(B)/pulse && $(B)/pulse
 	@cc -std=gnu11 -O2 -Wall -Wextra -Isrc -I$(SNES) test/bench.c src/bench.c $(SNES)/schip.c -o $(B)/bench && $(B)/bench
 
+# the SID mode (src/sidplay.c), with the clock's commands
+RESID = ../sidkick-pico/Source/reSID16
+check-sid:
+	@mkdir -p $(B)
+	@clang -c -O2 -Wall -Wextra -Isrc -Itest/shim -I$(SNES) src/sidplay.c -o $(B)/sidplay.o && clang -c -O2 -Wall -Wextra -Isrc test/sidplay.c -o $(B)/sidplay-test.o
+	@clang++ -std=gnu++17 -O2 -w -DVERSION='"0.16"' -Itest/shim -Isrc -I$(RESID)/.. -I$(RESID) src/sidchip.cc $(addprefix $(RESID)/,sid.cc voice.cc wave.cc envelope.cc filter.cc extfilt.cc pot.cc version.cc) $(B)/sidplay.o $(B)/sidplay-test.o -o $(B)/sidplay && $(B)/sidplay
 # trackers' songs (src/tracker.c) and samples by the bus (SFILE_DAC), through player.c
 MOD = ../common/mod
 check-tracker:
@@ -125,4 +131,4 @@ check-tracker:
 	@cc -std=gnu11 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Wdouble-promotion -Wno-unused-function -Isrc -I$(MOD) -I../common/scope -I$(SNES) test/tracker.c src/tracker.c src/player.c \
 	  $(addprefix $(MOD)/,song.c mod.c xmc.c told.c) $(addprefix $(SNES)/,sfile.c slink.c schip.c) -lm -o $(B)/tracker && $(B)/tracker $(MOD)/build-host/song.mod $(MOD)/build-host/song8.mod $(MOD)/build-host/song.xmc
 
-.PHONY: check-tracker build-flash stick-file check-stick update update-sid look $(PARTS_LOADER) loader build tryout run sidtest image flash unflash check-loader check FORCE
+.PHONY: check-tracker check-sid build-flash stick-file check-stick update update-sid look $(PARTS_LOADER) loader build tryout run sidtest image flash unflash check-loader check FORCE

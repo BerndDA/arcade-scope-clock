@@ -128,8 +128,19 @@ One firmware instead of two ([#33](https://github.com/BerndDA/arcade-scope-clock
 - **So 300 MHz, and only there.** Steps of 5 leave a fifth of the core at worst. A step costs about the same however long it is (850 to 1000 cycles), so after a delay longer steps catch up.
 - **The combined waveforms' tables stay in the flash** (60 KB): no difference in time, also with tunes that use them all the while. They were read where its own 0.31 has the same ones.
 - **The samples are the Mac's:** the sums of each 10 ms are equal.
-- **RAM:** about 50 KB for the SID, 8 of it a table that can be calculated, beside the 124 KB of ours, of 520.
+- **RAM:** about 50 KB for the SID, 8 of it a table that can be calculated. All in one firmware: 481 of 520 KB, 240 of them the room for a tracker's song. The SNES' sound RAM (64 KB) is the end of that room, as the two never sound together.
 - **Live**, SID TUNES on the clock: no write lost, no sample late, at most 24 us behind.
+
+## The SID in our firmware
+
+Our firmware is the SID, too ([#33](https://github.com/BerndDA/arcade-scope-clock/issues/33)): [src/sidplay.c](src/sidplay.c) gives the bus' writes to the SID at their cycle, 0.4 ms later, on core 1, where the SNES' sound is otherwise. It is one of the two at a time. **In the flash** since 2027-01-02, beside 0.31. That one is the SID from power on until the clock first asks for the SNES, a song or the stick; from then on ours is both, until the power goes.
+
+- **The clock needn't know.** It says what starts the other firmware when there are two (`SNES` to `$19`-`$1C`; `$FC`, `$F9` to `$1F`), and ours only changes what it is. Also for its model, volume, LED and 8-bit samples the SID mode obeys the commands of the SIDKick's own firmware, as far as the clock uses them. `UPDT` starts the chip anew, for the loader.
+- **On the clock:** SID TUNES and SNES TUNES in turn, also faster than they start, and web radio by the 8-bit samples: no write lost, no sample late; core 1 busy 63 to 76 % as the SID, 20 to 60 % as the SNES.
+- **With the stick:** 1 MB in 3.5 s at 3 Mbaud, as before; SNES TUNES, MOD TUNES, web radio in 11 bits and SID TUNES in turn, their files from the stick.
+- **300 MHz and 1.30 V** from the start, for all it does ([src/fast.c](src/fast.c)); the bus is looked at as long after PHI2's edge as before.
+- **Left out** of its own firmware: a second SID, FM, digi detection, the config tool, paddles, reading registers.
+- `make check-sid`: a tune beside the SID told directly, and the clock's commands, on the Mac.
 
 ## Backup and boot mode
 

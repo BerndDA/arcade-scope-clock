@@ -103,7 +103,7 @@ static bool dac_run(struct player *p, uint32_t now, uint32_t played, enum slink_
 		p->good = p->fade = 0;
 		p->heard = now - PLAYER_GONE;
 		for (p->dac_times = 1; p->dac_is && p->dac_is * p->dac_times < PLAYER_DAC_SLOW && p->dac_times < 4;) p->dac_times++;
-		p->rate(p->dac_is ? p->dac_is * p->dac_times : 32000, 0);
+		p->rate(p->dac_is ? p->dac_is * p->dac_times : PLAYER_RATE, 0);
 		if (!p->dac_is) return true;
 		hold(p, played + PLAYER_DAC_LEAD);
 		p->dac_fill = PLAYER_DAC_LEAD * 256;
@@ -148,6 +148,7 @@ static bool dac_run(struct player *p, uint32_t now, uint32_t played, enum slink_
 bool player_run(struct player *p, uint32_t now, uint32_t played, enum slink_event *event)
 {
 	*event = SLINK_NONE;
+	if (p->still) { schip_reset(&p->chip, p->chip.ram); p->still = false; }
 	const bool other = p->other_on && p->other_on();
 	if (other ? p->dac_is && !p->dac : p->dac || p->dac_is) return dac_run(p, now, played, event);
 	if (p->was_other && !other) p->made = played + PLAYER_STEP;     /* what was ahead is silence */

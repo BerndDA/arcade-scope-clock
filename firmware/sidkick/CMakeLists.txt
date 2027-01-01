@@ -7,15 +7,22 @@ set(CMAKE_C_STANDARD 11)
 pico_sdk_init()
 set(SNES ${CMAKE_CURRENT_LIST_DIR}/../common/snes)
 set(MOD ${CMAKE_CURRENT_LIST_DIR}/../common/mod)
+# The SID: the code of our fork, as it is there. Its large tables may stay in the flash
+set(RESID ${CMAKE_CURRENT_LIST_DIR}/../sidkick-pico/Source/reSID16)
+set(RESID_ALL)
+foreach(it sid voice envelope filter extfilt pot version wave)
+    list(APPEND RESID_ALL ${RESID}/${it}.cc)
+endforeach()
+set_source_files_properties(${RESID_ALL} PROPERTIES COMPILE_OPTIONS "-w;-O3")
 # The sound chip, for now only for the RAM: the flash stays as it is
-add_executable(snes src/main.c src/player.c src/bus.c src/back.c src/dac.c src/led.c src/glow.c ${SNES}/schip.c ${SNES}/slink.c)
-target_compile_definitions(snes PRIVATE FROM_RAM USBD_PRODUCT="SIDKick SNES")
+add_executable(snes src/main.c src/player.c src/bus.c src/back.c src/dac.c src/led.c src/glow.c src/fast.c src/sidplay.c src/sidchip.cc ${RESID_ALL} ${SNES}/schip.c ${SNES}/slink.c)
+target_include_directories(snes PRIVATE ${RESID} ${RESID}/..)
+target_compile_definitions(snes PRIVATE FROM_RAM VERSION="0.16" USBD_PRODUCT="SIDKick SNES")
 # The first look: runs from the RAM alone, the flash stays as it is
 add_executable(tryout src/tryout.c src/bus.c src/back.c src/dac.c src/bench.c ${SNES}/schip.c)
 target_compile_definitions(tryout PRIVATE USBD_PRODUCT="SIDKick tryout")
 # Is it fast enough for the SID beside ours (#33)? From the RAM alone. The combined waveforms' tables from there or from
 # its flash, for that one place of the fork's wave.cc asks sidtest.c
-set(RESID ${CMAKE_CURRENT_LIST_DIR}/../sidkick-pico/Source/reSID16)
 file(READ ${RESID}/wave.cc WAVE)
 string(REPLACE "wave8 = model_wave8[ sid_model == MOS6581 ? 0 : 1 ][ i ]" "wave8 = sid_table( model_wave8[ sid_model == MOS6581 ? 0 : 1 ][ i ], sid_model == MOS6581 ? 0 : 1, i )" ASKS "${WAVE}")
 string(REPLACE "wave8_low = model_wave8[ 2 ][ i ]" "wave8_low = sid_table( model_wave8[ 2 ][ i ], 2, i )" ASKS "${ASKS}")
@@ -31,8 +38,7 @@ add_executable(sidtest src/sidtest.c src/sidbench.c src/sidchip.cc src/bus.c src
     ${RESID}/sid.cc ${RESID}/voice.cc ${RESID}/envelope.cc ${RESID}/filter.cc ${RESID}/extfilt.cc ${RESID}/pot.cc ${RESID}/version.cc)
 target_compile_definitions(sidtest PRIVATE USBD_PRODUCT="SIDKick sidtest" VERSION="0.16")
 target_include_directories(sidtest PRIVATE ${RESID} ${RESID}/..)
-set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/wave_asks.cc ${RESID}/sid.cc ${RESID}/voice.cc ${RESID}/envelope.cc
-    ${RESID}/filter.cc ${RESID}/extfilt.cc ${RESID}/pot.cc ${RESID}/version.cc PROPERTIES COMPILE_OPTIONS "-w;-O3")
+set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/wave_asks.cc PROPERTIES COMPILE_OPTIONS "-w;-O3")
 pico_set_binary_type(snes no_flash)
 pico_set_binary_type(sidtest no_flash)
 pico_set_binary_type(tryout no_flash)
@@ -66,15 +72,15 @@ pico_add_extra_outputs(updater)
 # stick at 64 bytes a millisecond at most
 if(PICO_TINYUSB_PATH MATCHES "sidkick/build/tinyusb")
 set(FATFS ${PICO_SDK_PATH}/lib/tinyusb/lib/fatfs/source)
-add_executable(snes_flash src/main.c src/player.c src/bus.c src/back.c src/dac.c src/led.c src/glow.c ${SNES}/schip.c ${SNES}/slink.c
+add_executable(snes_flash src/main.c src/player.c src/bus.c src/back.c src/dac.c src/led.c src/glow.c src/fast.c src/sidplay.c src/sidchip.cc ${RESID_ALL} ${SNES}/schip.c ${SNES}/slink.c
     src/tracker.c ${MOD}/song.c ${MOD}/mod.c ${MOD}/xmc.c ${MOD}/told.c src/stick/stick.c src/stick/read.c ${SNES}/sfile.c ${FATFS}/ff.c ${FATFS}/ffsystem.c ${FATFS}/ffunicode.c)
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/ours/pico_flash_region.ld "FLASH(rx) : ORIGIN = 0x10100000, LENGTH = 960k\n")
 pico_add_linker_script_override_path(snes_flash ${CMAKE_CURRENT_BINARY_DIR}/ours FILES pico_flash_region.ld)
 pico_set_binary_type(snes_flash copy_to_ram)
 pico_set_program_description(snes_flash "SIDKick SNES")     # tools/image.py and bus.py know it by that
 pico_generate_pio_header(snes_flash ${CMAKE_CURRENT_LIST_DIR}/src/bus.pio)
-target_include_directories(snes_flash PRIVATE src/stick src ${SNES} ${MOD} ${MOD}/../scope ${FATFS})
-target_compile_definitions(snes_flash PRIVATE PICO_FLASH_SIZE_BYTES=2097152)
+target_include_directories(snes_flash PRIVATE ${RESID} ${RESID}/.. src/stick src ${SNES} ${MOD} ${MOD}/../scope ${FATFS})
+target_compile_definitions(snes_flash PRIVATE SID_TABLES_IN_FLASH VERSION="0.16" PICO_FLASH_SIZE_BYTES=2097152)
 target_compile_options(snes_flash PRIVATE -O2 -Wall)
 target_link_libraries(snes_flash pico_stdlib pico_multicore hardware_pio hardware_dma hardware_irq hardware_clocks hardware_watchdog hardware_uart tinyusb_host)
 target_link_options(snes_flash PRIVATE -Wl,--print-memory-usage)

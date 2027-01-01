@@ -8,6 +8,7 @@
 #include "schip.h"
 #include "slink.h"
 
+#define PLAYER_RATE 32000       /* samples a second, but for those by the bus */
 #define PLAYER_LEAD 128         /* samples calculated ahead, 4 ms: so late is a write heard */
 #define PLAYER_STEP 32          /* calculated at once, 1 ms */
 #define PLAYER_GONE 300000      /* us without a write: the clock is gone, or silent */
@@ -41,6 +42,7 @@ struct player {
 	bool (*other_on)(void);
 	void (*other)(int16_t *s, int n);
 	bool was_other, dac_dry;
+	volatile bool still;        /* set: the SNES' chip reset, so that it writes no echo; its RAM stays as it is */
 	/* the samples by the bus: so many a second, 0: none. rate: the DAC's (dac_rate); volatile as core 0 ends it, too */
 	volatile uint32_t dac;
 	void (*rate)(uint32_t hz, int faster);

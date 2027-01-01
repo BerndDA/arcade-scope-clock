@@ -28,9 +28,11 @@ static uint32_t divider(uint32_t hz) { return (uint32_t)(((uint64_t)clock_get_hz
 
 void dac_rate(uint32_t hz, int faster)
 {
-	const uint32_t div = divider(hz) - (uint32_t)faster;
+	const uint32_t div = divider(hz) - (uint32_t)(faster * (int)(clock_get_hz(clk_sys) / 150000000));
 	pio_sm_set_clkdiv_int_frac8(pio1, sm, div >> 8, (uint8_t)div);
 }
+
+uint32_t dac_hz256(uint32_t hz) { return (uint32_t)((uint64_t)clock_get_hz(clk_sys) * 1024 / divider(hz)); }
 
 void dac_start(void)
 {
