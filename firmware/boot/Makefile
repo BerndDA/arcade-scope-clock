@@ -39,8 +39,8 @@ load-doom:
 	$(PICO) picotool load build/record.bin -t bin -o 0x10017000 --ignore-partitions -v $(CLOCK) && picotool reboot $(CLOCK)
 
 check: build-host/boot_test
-	build-host/boot_test
-build-host/boot_test: test/boot_test.c test/fake/sdk.h src/main.c src/load.c src/load.h src/show.h ../common/boot/boot.h ../common/boot/programs.h
+	@for s in 1 2 3 4 5 6 7 8; do { build-host/boot_test $$s > build-host/$$s.log || echo failed >> build-host/$$s.log; } & done; wait; tail -qn 2 build-host/[1-8].log; ! grep -l failed build-host/[1-8].log
+build-host/boot_test: test/boot_test.c test/fake/sdk.h src/main.c src/load.c src/load.h src/show.h src/stick.h ../common/boot/boot.h ../common/boot/programs.h
 	@mkdir -p build-host
 	cc -std=gnu11 -O2 -g -fsanitize=undefined -fno-sanitize-recover -Wall -Wextra -Wno-return-type -Dmain=loader -Itest/fake -I../controller/test/fake -I../common/boot -I../controller/src/system -Isrc -c -o build-host/main.o src/main.c
 	cc -std=gnu11 -O2 -g -fsanitize=undefined -fno-sanitize-recover -Wall -Wextra -Itest/fake -I../controller/test/fake -I../common/boot -I../controller/src/system -Isrc -o $@ test/boot_test.c build-host/main.o src/load.c

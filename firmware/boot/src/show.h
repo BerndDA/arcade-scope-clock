@@ -6,7 +6,7 @@
 
 #include <stdint.h>
 
-enum show { SHOW_WIFI, SHOW_LOADS, SHOW_SERVER };
+enum show { SHOW_WIFI, SHOW_LOADS, SHOW_SERVER, SHOW_STICK };
 
 void show_start(const char *name);          /* core 1 and the beam, by the settings: after settings_load() */
 void show_name(const char *name);           /* another; seen with the next show() */

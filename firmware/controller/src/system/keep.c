@@ -14,7 +14,7 @@
 #define HEAD 16u
 #define START_US 4000000u       /* so long the SIDKick may start */
 #define IDLE_US 200000u         /* nothing more to do: over */
-#define LONG_US 15000000u       /* it takes too long: over, and not again for REST_US */
+#define LONG_US 20000000u       /* it takes too long: over, and not again for REST_US */
 #define REST_US 60000000u
 #define BREAK_US 2000000u       /* between two: the SID needs half a second */
 

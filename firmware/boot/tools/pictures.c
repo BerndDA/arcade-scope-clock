@@ -22,7 +22,7 @@ int main(int argc, char **argv)
 {
 	if (argc != 2 || !(out = fopen(argv[1], "w"))) return 1;
 	/* as enum show (../src/show.h) */
-	static const char *const texts[] = {"CONNECTING TO WIFI", "LOADING", "WAITING FOR THE SERVER"};
+	static const char *const texts[] = {"CONNECTING TO WIFI", "LOADING", "WAITING FOR THE SERVER", "LOOKING FOR THE STICK"};
 	static const char font[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 !?.:'-";
 	const float h = .16f, codes = 2047.5f;           /* the names' height (loading_name); a unit's codes */
 	int end[8 + sizeof font], k = 0, n = 0;

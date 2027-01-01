@@ -5,6 +5,9 @@ files from the pad and needs no server:
     pad_files.py             what is new in server/www (written afresh first, as serve.py --write does); away with what
                              no list there names any more. The clock switches the pad's Wi-Fi on (@pad files over USB)
     pad_files.py --at HOST   without the clock on USB: the pad's address, as its serial log says it
+    pad_files.py --stick DIR the USB stick for the SIDKick (/Volumes/NAME), its folder scope-clock; what is kept in state/
+                             as the clock has it there (src/system/keep.h), and never over what is there already
+    pad_files.py --only games   only this list (with --stick or --card, or over Wi-Fi)
     pad_files.py --card DIR  the card in this Mac's reader (/Volumes/NAME): much quicker for HVSC's 60,000 files
     --check                  only say what is missing
 
@@ -20,6 +23,7 @@ import http.client
 import io
 import os
 import re
+import struct
 import subprocess
 import sys
 import time
@@ -105,6 +109,12 @@ def on_card(root, what, path, data=None):
         return 507, b""
 
 
+def slots(data):
+    """A file as src/system/keep.c has it on the stick: two slots, the first with this"""
+    head = b"KEPT" + struct.pack("<II", 1, len(data))
+    return (head + struct.pack("<I", zlib.crc32(head + data)) + data).ljust(5120, b"\0")
+
+
 def names(text):
     """The crc32s in a list, with their sizes"""
     return {m[2].decode(): int(m[1]) for m in re.finditer(rb"^(\d+) ([0-9a-f]{8}) ", text, re.M)}
@@ -128,8 +138,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--at")
     p.add_argument("--card")
+    p.add_argument("--stick")
+    p.add_argument("--only")
     p.add_argument("--check", action="store_true")
     a = p.parse_args()
+    a.card = a.stick or a.card
     if subprocess.run([sys.executable, os.path.join(HERE, "serve.py"), "--write"], stdout=subprocess.DEVNULL).returncode:
         sys.exit("serve.py --write failed")
     if a.card and not os.path.isdir(a.card):
@@ -138,6 +151,10 @@ def main():
     ask = on_card if a.card else over_wifi
     # tunes.txt after the further lists it speaks of (tunesaa ...)
     kinds = sorted((f[:-4] for f in os.listdir(WWW) if re.fullmatch(r"[a-z]{1,12}\.txt", f)), key=lambda k: ("tunes", k == "tunes", k) if k.startswith("tunes") else (k, False, k))
+    if a.only:
+        kinds = [k for k in kinds if k == a.only]
+        if not kinds:
+            sys.exit(f"{a.only}: no such list")
     sent, files, t0 = 0, 0, time.time()
     for kind in kinds:
         new = read(os.path.join(WWW, kind + ".txt"))
@@ -166,7 +183,8 @@ def main():
     state = os.path.join(WWW, "state")
     for name in sorted(os.listdir(state)) if os.path.isdir(state) and not a.check else ():
         if not name.endswith("-old") and re.fullmatch(r"[a-z0-9-]{1,32}", name) and ask(host, "GET", f"/state/{name}")[0] == 404:
-            stored(ask(host, "PUT", f"/state/{name}", read(os.path.join(state, name)))[0], f"/state/{name}")
+            data = read(os.path.join(state, name))
+            stored(ask(host, "PUT", f"/state/{name}", slots(data) if a.stick else data)[0], f"/state/{name}")
             print(f"state/{name}: copied")
     if files:
         s = time.time() - t0

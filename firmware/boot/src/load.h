@@ -1,5 +1,5 @@
 /*
- * A program from the clock's server (controller/tools/serve.py) into the flash, by its name: the clock, a game into its
+ * A program from the USB stick on the SIDKick, else from the clock's server (controller/tools/serve.py) into the flash, by its name: the clock, a game into its
  * place, and then the clock stays, or what is too large for that over both. The server's list, games.txt, has each as
  * firmware/NAME with its SHA-256 and its title.
  * First everything is looked for, for a large one the clock, too: without it there would be no way back. Until then

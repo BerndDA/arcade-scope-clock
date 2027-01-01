@@ -12,6 +12,7 @@
 #include "settings.h"
 #include "show.h"
 #include "load.h"
+#include "stick.h"
 #include "sdk.h"
 
 #ifndef ROUNDS
@@ -32,6 +33,7 @@ struct settings settings = {.ssid = "home", .server = "mac:8766"};
 int cyw43_state;
 static int round_no, cut_in;
 static bool wifi, on[2];        /* the server, the gamepad */
+static enum { NO_SIDKICK, NO_STICK, EMPTY, FULL } stick; /* FULL: a stick with all the server has */
 static int breaks;              /* one connection in so many breaks */
 enum { STARTED = 10, USB, AGAIN, CUT, STUCK };
 
@@ -127,11 +129,8 @@ void tcp_recved(struct tcp_pcb *p, u16_t n) { (void)p; window += n; CHECK(window
 void tcp_output(struct tcp_pcb *p) { (void)p; }
 err_t tcp_connect(struct tcp_pcb *p, const ip_addr_t *ip, u16_t port, err_t (*f)(void *, struct tcp_pcb *, err_t)) { (void)p; CHECK(port == 8766, "port"); host = (int)ip->addr - 1; connected_f = f; return ERR_OK; }
 err_t dns_gethostbyname(const char *h, ip_addr_t *ip, void (*f)(const char *, const ip_addr_t *, void *), void *arg) { (void)f; (void)arg; CHECK(!strcmp(h, "mac"), "%s", h); ip->addr = 1; return ERR_OK; }
-err_t tcp_write(struct tcp_pcb *p, const void *d, u16_t n, int flags)
+static void serve(const char *path)
 {
-	(void)p; (void)n; (void)flags;
-	char path[64] = "";
-	sscanf(d, "GET %63s", path);
 	list_text[0] = 0;
 	if (!strcmp(path, "/games.txt")) {
 		int k = sprintf(list_text, "SCOPE1 9\n66692 00000001 c64/GIANA\n");
@@ -156,7 +155,45 @@ err_t tcp_write(struct tcp_pcb *p, const void *d, u16_t n, int flags)
 	}
 	head_n = (uint32_t)sprintf(head, "HTTP/1.0 200 OK\r\nContent-Length: %u\r\n\r\n", body_n);
 	stops_at = breaks && !(rand() % breaks) ? (uint32_t)rand() % body_n : ~0u;
+}
+err_t tcp_write(struct tcp_pcb *p, const void *d, u16_t n, int flags)
+{
+	(void)p; (void)n; (void)flags;
+	char path[64] = "";
+	sscanf(d, "GET %63s", path);
+	serve(path);
 	return ERR_OK;
+}
+
+/* The stick: what comes while nobody looks for 0.4 s is lost, and asked for anew */
+static uint64_t seen;
+static uint32_t stick_got;
+static bool stick_open;
+bool stick_start(void) { stick_open = false; fake_us += stick == NO_SIDKICK ? 1300000 : 100000; return stick != NO_SIDKICK; }
+void stick_off(void) { stick_open = false; }
+void stick_ask(const char *path)
+{
+	CHECK(stick != NO_SIDKICK, "asks the stick without a SIDKick");
+	if (stick == FULL) serve(path);
+	stick_open = true;
+	stick_got = 0;
+	seen = fake_us + 2500000;
+}
+uint32_t stick_size(void) { return stick == FULL && fake_us >= seen - 20000 && stick_got ? body_n : 0; }
+enum stick_look stick_look(uint32_t most, void (*take)(uint32_t at, const uint8_t *d, uint32_t n))
+{
+	CHECK(stick_open, "looks without having asked");
+	if (fake_us < seen) return STICK_COMES;
+	if (stick != FULL) return stick == EMPTY ? STICK_NOT_THERE : STICK_NO_STICK;
+	if (stick_got >= stops_at) return STICK_NO_STICK;
+	uint32_t n = (uint32_t)((fake_us - seen) * 290 / 1000);
+	seen = fake_us;
+	if (n > 0x20000) return STICK_COMES;
+	if (n > most) n = most;
+	if (n > body_n - stick_got) n = body_n - stick_got;
+	if (n) take(stick_got, body + stick_got, n);
+	stick_got += n;
+	return STICK_COMES;
 }
 void cyw43_arch_poll(void)
 {
@@ -228,11 +265,11 @@ static void note(const char *name)              /* boot_into_name() without its 
 }
 #define RUNS(name) do { const char *r = power_on(false); CHECK(r && !strcmp(r, name), "%s runs, not %s", r ? *r ? r : "the USB drive" : "nothing", name); } while (0)
 
-int main(void)
+int main(int argc, char **argv)
 {
 	int ran = 0, came = 0, waits = 0;
 
-	srand(1);
+	srand(argc > 1 ? (unsigned)atoi(argv[1]) : 1);
 	mmap(fake_flash, FLASH, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
 	shared = mmap(NULL, sizeof *shared, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
 	powman_hw = &shared->regs;
@@ -286,13 +323,34 @@ int main(void)
 	note("KART"); RUNS("KART");                                     /* by way of the clock */
 	RUNS("CLOCK");
 
+	/* the stick: alone, and before the others */
+	wifi = false;
+	stick = FULL;
+	note("DOOM"); RUNS("DOOM");
+	note("CLOCK"); RUNS("CLOCK");
+	note("JACK"); RUNS("JACK");
+	note("NOTHERE"); RUNS("CLOCK");
+	CHECK(BOOT_FAILED == BOOT_NO_WIFI || BOOT_FAILED == BOOT_NO_FILE, "why: %u", BOOT_FAILED);
+	wifi = true;
+	stick = EMPTY;
+	note("KART"); RUNS("KART");
+	stick = NO_STICK;
+	note("DOOM"); RUNS("DOOM");
+	stick = FULL;
+	settings.server[0] = 0;                                         /* nobody else */
+	note("CLOCK"); RUNS("CLOCK");
+	note("NOTHERE"); RUNS("CLOCK");
+	CHECK(BOOT_FAILED == BOOT_NO_FILE, "why: %u", BOOT_FAILED);
+	strcpy(settings.server, "mac:8766");
+
 	/* and all of it at random */
 	for (round_no = 1; round_no <= ROUNDS; round_no++) {
 		const char *const want = images[rand() % (N - 1)].name;
 		const bool calm = !(rand() % 3);
 		if (!(rand() % 8)) { usb("CLOCK"); if (rand() % 2) usb("KART"); }
-		wifi = calm || rand() % 6;
-		on[0] = calm || rand() % 3;
+		stick = rand() % 4;
+		wifi = (calm && stick != FULL) || rand() % 6;
+		on[0] = (calm && stick != FULL) || rand() % 3;
 		on[1] = rand() % 2;
 		breaks = calm ? 0 : rand() % 3 ? 1 + rand() % 6 : 0;
 		memset(powman_hw, 0, sizeof *powman_hw);

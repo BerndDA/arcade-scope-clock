@@ -53,8 +53,8 @@ int main(void)
 		called(want, record[0] & 255, record[1], record[2]);
 		whole = record[64] == 0;
 		if (whole) strcpy(there, want);         /* else it is begun, and goes on, whatever is noted */
-	} else if (boot_has(BOOT_CLOCK_AT)) {
-		strcpy(there, "CLOCK");
+	} else if (boot_has(BOOT_CLOCK_AT)) {           /* by its own name: the power may have gone just after the record of what lay over both was erased */
+		program_name((const uint8_t *)(XIP_NOCACHE_NOALLOC_NOTRANSLATE_BASE + BOOT_CLOCK_AT), BOOT_KART_END - BOOT_CLOCK_AT, there);
 		strcpy(want, there);
 	}
 	boot_game(game);

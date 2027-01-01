@@ -75,7 +75,7 @@ void show_start(const char *n)
 	beam_animate(loading_tick);
 	beam_start(&cfg);       /* before the Wi-Fi: it claims its PIO and DMA */
 	started = true;
-	show(SHOW_WIFI);
+	show(SHOW_STICK);
 }
 
 void show_mark(uint32_t done, uint32_t next, uint32_t of, uint32_t us)

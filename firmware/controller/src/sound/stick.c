@@ -14,7 +14,8 @@
 #include "sound.h"
 
 #define WAIT_US 50000u          /* the stick isn't read yet: asked again so soon */
-#define NONE_US 3500000u        /* there is none: one that starts with the SIDKick took 2.1 s */
+#define NONE_US 2500000u        /* there is none */
+#define SLOW_US 12000000u       /* there is one, and it starts: 2.1 s, on other days over 3.5 */
 #define STILL_US 300000u        /* nothing came: once more */
 #define DEAF_US 1200000u        /* never anything: a SIDKick without this firmware */
 #define WRITE_US 1000000u       /* the same when it writes: a new file, with its folder */
@@ -167,7 +168,7 @@ enum stick_state stick_poll(void)
 		stick_stop();
 		return state = STICK_DONE;
 	}
-	if (rx->result > SFILE_WAIT && rx->result <= SFILE_NOT_WRITTEN) {
+	if (rx->result > SFILE_WAIT && rx->result != SFILE_STARTS && rx->result <= SFILE_NOT_WRITTEN) {
 		has_not = rx->result == SFILE_NO_FILE;
 		no_stick = rx->result <= SFILE_NO_FAT;
 		fail(why[rx->result]);
@@ -178,14 +179,15 @@ enum stick_state stick_poll(void)
 		if (now - began > GIVE_UP_US) fail("the SID's bus is busy");
 		return state;
 	}
-	const bool waits = rx->result == SFILE_WAIT;
-	static bool heard;
-	if (asks == 1) heard = false;
+	const bool waits = rx->result == SFILE_WAIT || rx->result == SFILE_STARTS;
+	static bool heard, starts;
+	if (asks == 1) heard = starts = false;
 	heard |= waits;
+	starts |= rx->result == SFILE_STARTS;
 	const bool write = rx->ask.write;
-	if (rx->known ? now - moved > GIVE_UP_US : now - began > (write ? GIVE_UP_US : heard ? NONE_US : DEAF_US)) {
+	if (rx->known ? now - moved > GIVE_UP_US : now - began > (starts ? SLOW_US : write ? GIVE_UP_US : heard ? NONE_US : DEAF_US)) {
 		no_stick = !rx->known && !write;
-		fail(rx->known || write ? "the stick stopped" : heard ? why[SFILE_WAIT] : "the SIDKick knows no stick (make update in firmware/sidkick)");
+		fail(rx->known || write ? "the stick stopped" : starts ? "the stick doesn't start" : heard ? why[SFILE_WAIT] : "the SIDKick knows no stick (make update in firmware/sidkick)");
 		return state;
 	}
 	if (again || (now - asked > (waits ? WAIT_US : write ? WRITE_US : STILL_US) && (!rx->known || now - moved > STILL_US))) ask();

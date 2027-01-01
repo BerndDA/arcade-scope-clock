@@ -159,6 +159,10 @@ flash: build
 pad:
 	python3 tools/pad_files.py $(if $(PAD),--at $(PAD)) $(if $(CARD),--card "$(CARD)")
 
+# The USB stick for the SIDKick, in this Mac (make stick STICK=/Volumes/NAME), with the same; ONLY=games: only that list
+stick:
+	python3 tools/pad_files.py --stick "$(STICK)" $(if $(ONLY),--only $(ONLY))
+
 # A bare Pico 2 W with a SIDKick pico on its pins, no 595s (src/sound/sid_bus.c): its own build folder
 sidkick:
 	. ./env.sh && { [ -f build-sidkick/build.ninja ] && [ -z "$(TUBE)$(CLIP)$(WINDOW)$(WINDOW_BRIGHT)" ] || cmake -B build-sidkick -DSID_BUS=PARALLEL $(if $(TUBE),-DTUBE=$(TUBE)) $(if $(CLIP),-DCLIP=$(CLIP)) $(if $(WINDOW),-DWINDOW=$(WINDOW)) $(if $(WINDOW_BRIGHT),-DWINDOW_BRIGHT=$(WINDOW_BRIGHT)); } && ninja -C build-sidkick
@@ -319,4 +323,4 @@ build-host/preview: test/preview.c test/svg.h src/scenes/volume.c src/scenes/vol
 clean:
 	rm -rf build-host build build-sidkick
 
-.PHONY: sidkick-stills serve pad ard zdf play check build flash sidkick flash-sidkick size comics giana bubble frogger boulder thrust clip random-tunes hvsc top-tunes monitor viewer preview clean snes-still mod-still xm-same
+.PHONY: sidkick-stills serve pad stick ard zdf play check build flash sidkick flash-sidkick size comics giana bubble frogger boulder thrust clip random-tunes hvsc top-tunes monitor viewer preview clean snes-still mod-still xm-same

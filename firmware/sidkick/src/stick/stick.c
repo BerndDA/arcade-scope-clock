@@ -189,11 +189,12 @@ void stick_run(void)
 		r = SFILE_WAIT;
 		since = next = now;
 		state = device || hcd_port_connect_status(0) ? PLUGGED : WAITS;
+		/* (PLUGGED until it can be read) */
 	} else if (r != SFILE_OK && (int32_t)(now - next) >= 0) {
 		r = stick_mount();
 		next = time_us_32() + 50000;
 		if (r == SFILE_OK) state = READY;
-		else if (time_us_32() - since < 2000000) r = SFILE_WAIT;        /* some need a moment after they have said what they are */
+		else if (time_us_32() - since < 5000000) r = SFILE_WAIT;        /* some need a moment after they have said what they are */
 		else { state = FAILED + r; next += 1000000; }
 	}
 	const uint32_t k = asks;
@@ -213,6 +214,6 @@ void stick_run(void)
 		state = READY;
 	} else {
 		struct piece *const p = room();
-		if (p) { stick_says(p, &a, r, 0); push(); }
+		if (p) { stick_says(p, &a, r == SFILE_WAIT && state == PLUGGED ? SFILE_STARTS : r, 0); push(); }
 	}
 }

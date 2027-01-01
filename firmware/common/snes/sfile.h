@@ -29,10 +29,11 @@ enum { SFILE_MOST = 1024, SFILE_NAME = 96, SFILE_ROUND = 9, SFILE_BYTES = 2560, 
 #define SFILE_REQUEST (4 + 10 + SFILE_NAME + SFILE_BYTES + 4)
 enum sfile_result {
 	SFILE_OK,
-	SFILE_WAIT,                     /* no stick yet, or it isn't read yet: ask again */
+	SFILE_WAIT,                     /* no stick yet: ask again */
 	SFILE_NO_DISK, SFILE_NO_FAT, SFILE_NO_FILE,
 	SFILE_BROKEN,                   /* stopped while reading */
-	SFILE_NOT_WRITTEN
+	SFILE_NOT_WRITTEN,
+	SFILE_STARTS                    /* as SFILE_WAIT, but there is one: it is worth waiting */
 };
 
 static inline uint32_t sfile_get(const uint8_t *b) { return b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24; }

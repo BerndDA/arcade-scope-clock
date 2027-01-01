@@ -1,4 +1,4 @@
-/* See load.h. Core 0 only (core 1 has the picture, show.c), no interrupts of ours: lwIP and the radio run in idle(), and wait while the flash is written */
+/* See load.h. The stick first (stick.c), else the gamepad or the server over Wi-Fi. Core 0 only (core 1 has the picture, show.c), no interrupts of ours: lwIP and the radio run in idle(), and wait while the flash is written */
 #include "load.h"
 
 #include <stdio.h>
@@ -16,10 +16,12 @@
 
 #include "settings.h"
 #include "show.h"
+#include "stick.h"
 
 #define PORT "8766"
 #define LOOK_MS 45000                /* so long for the Wi-Fi and the list, then back */
 #define GAME_MS 90000                /* a game: so long from the first byte on, then the clock */
+#define TURN_MS 15000                /* no Wi-Fi: the stick again */
 #define QUIET_MS 6000                /* the server says nothing */
 #define RING 0x20000u                /* what came and isn't in the flash yet */
 #define BLOCK 0x10000u               /* erased and written at once */
@@ -55,6 +57,8 @@ static void rest(uint32_t t) { for (const uint32_t from = ms(); ms() - from < t;
 static bool online(void) { return cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) == CYW43_LINK_UP; }
 static void join(void)
 {
+	if (!settings.ssid[0]) return;
+
 	static uint32_t asked;
 	static bool once;
 	const int s = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);
@@ -68,7 +72,6 @@ static void join(void)
 	cyw43_arch_wifi_connect_async(settings.ssid, settings.pass[0] ? settings.pass : NULL, settings.pass[0] ? CYW43_AUTH_WPA2_MIXED_PSK : CYW43_AUTH_OPEN);
 }
 
-static void again(void) { led = AGAIN; show(online() ? SHOW_SERVER : SHOW_WIFI); }
 
 /* ---- A file over HTTP into the ring; the server may only go on when there is room */
 static uint8_t __attribute__((aligned(4))) ring[RING];
@@ -84,9 +87,67 @@ static struct {
 	const char *path;
 } web;
 
+/* Who has the files: the USB stick on the SIDKick (stick.h), which needs no Wi-Fi; the gamepad, if the clock left its
+ * address (it serves the same as the server: ../../common/pad); the server. In this order, and when one fails, the next */
+static enum { STICK, PAD, SERVER, PLACES } from;
+static bool stick_up, missing;   /* the SIDKick can be asked for it; it has one, without that file */
+static bool has(int p) { return p == STICK ? stick_up : p == PAD ? BOOT_FROM != 0 : settings.server[0] != 0; }
+static bool ready(void) { return has(from) && (from == STICK || online()); }
+static void swap(void)
+{
+	stick_off();
+	for (int i = 0; i < PLACES; i++) {
+		from = (from + 1) % PLACES;
+		/* its turn again: the SIDKick may have been without power, or the stick out */
+		if (from == STICK) stick_up = stick_start();
+		if (has(from)) return;
+	}
+}
+static void looks(void) { show(from == STICK && stick_up ? SHOW_STICK : online() ? SHOW_SERVER : SHOW_WIFI); }
+static void again(void) { led = AGAIN; looks(); }
+/* Can one be asked? Call again and again. Without a Wi-Fi for a while: the stick once more */
+static bool waits(void)
+{
+	static uint32_t since;
+
+	join();
+	idle();
+	if (!since || ready()) since = ms();
+	if (ready()) return true;
+	if (ms() - since > TURN_MS) { from = SERVER; swap(); since = ms(); }
+	looks();
+	return false;
+}
+static void take(uint32_t at, const uint8_t *d, uint32_t n)
+{
+	(void)at;                    /* they come in turn */
+	for (uint32_t k = 0; k < n; k++) ring[(web.got + k) % RING] = d[k];
+	web.got += n;
+	web.heard = ms();
+}
+static void pump(void)
+{
+	if (from != STICK || web.state != OPEN) return;
+	const enum stick_look s = stick_look(RING - (web.got - web.used), take);
+	if (s != STICK_COMES) {
+		if (s == STICK_NO_STICK) stick_up = false;       /* not until its next turn */
+		missing = s == STICK_NOT_THERE;
+		web.state = BROKEN;
+		return;
+	}
+	if (!web.body && stick_size()) {
+		web.size = stick_size();
+		web.body = true;
+	}
+	if (!web.body) web.heard = ms();   /* (until then stick.c says when it is too long) */
+	if (web.body && web.got == web.size) web.state = OVER;
+}
+
 static void hang_up(void)
 {
 	struct tcp_pcb *p = web.pcb;
+
+	stick_off();
 
 	web.pcb = NULL;
 	if (!p) return;
@@ -163,21 +224,22 @@ static void on_dns(const char *name, const ip_addr_t *ip, void *arg)
 	if (ip) { web.ip = *ip; web.state = OPEN; }
 	else web.state = BROKEN;
 }
-/* The gamepad serves the same files as the server (../../common/pad): it first, if the clock left its address; when
- * one of the two fails, the other */
-static bool other;
-static bool from_pad(void) { return BOOT_FROM && (!other || !settings.server[0]); }
-static void swap(void) { other = !other; }
 /* Asks; then get() until it says no */
 static void ask(const char *path)
 {
 	static char host[sizeof settings.server];
-	const bool pad = from_pad();
+	const bool pad = from == PAD;
 
 	hang_up();
 	memset(&web, 0, sizeof web);
 	web.path = path;
 	web.heard = ms();
+	if (from == STICK) {
+		web.state = OPEN;
+		missing = false;
+		stick_ask(path);
+		return;
+	}
 	web.state = NAME;
 	strcpy(host, pad ? "" : settings.server);
 	char *colon = strchr(host, ':');
@@ -200,6 +262,7 @@ static bool wait_for(uint32_t n)
 	for (;;) {
 		idle();
 		room();
+		pump();
 		if (web.state == BROKEN) return false;
 		if (web.body && web.got - web.used >= (n < web.size - web.used ? n : web.size - web.used)) return true;
 		if (web.state == OVER || ms() - web.heard > QUIET_MS) return false;
@@ -234,7 +297,7 @@ static enum boot_failed list(void)
 
 	file.there = clock_there = false;
 	ask("/games.txt");
-	if (!wait_for(sizeof text)) return BOOT_NO_SERVER;
+	if (!wait_for(sizeof text)) return from == STICK && missing ? BOOT_NO_FILE : BOOT_NO_SERVER;
 	if (web.size >= sizeof text) return BOOT_NO_FILE;
 	memcpy(text, ring, web.size);
 	text[web.size] = 0;
@@ -301,7 +364,7 @@ static bool fetch(bool last)
 			else program(at + k, page, FLASH_PAGE_SIZE);
 			web.used += m;
 			room();
-			if (k % 4096 == 0) idle();
+			if (k % 4096 == 0) { idle(); pump(); }
 		}
 		at += n;
 	}
@@ -329,44 +392,54 @@ static bool fetch(bool last)
 /* A game into its place; the record stays: the clock is whole */
 static enum boot_failed load_game(void)
 {
-	const uint32_t from = ms();
+	const uint32_t start = ms();
 	enum boot_failed e = BOOT_OK;
 
 	for (;;) {
-		if (!e && is_game() && fetch(true)) { BOOT_TOOK = ms() - from; return BOOT_OK; }
+		if (!e && is_game() && fetch(true)) { BOOT_TOOK = ms() - start; return BOOT_OK; }
 		hang_up();
 		if (!e) swap();
 		again();
-		if (ms() - from > GAME_MS) return e ? e : BOOT_NO_SERVER;
+		if (ms() - start > GAME_MS) return e ? e : BOOT_NO_SERVER;
 		rest(2000);
 		join();
-		e = online() ? look() : BOOT_NO_WIFI;          /* the list may have changed */
+		e = BOOT_NO_WIFI;
+		if (ready()) e = look();         /* the list may have changed */
+		else swap();
 		if (!e) loads();
 	}
 }
 
 enum boot_failed load(const char *name, bool stay)
 {
-	enum boot_failed e = BOOT_NO_WIFI;
-
 	file.name = name;
 	stdio_init_all();                                /* with TALK=1 */
 	settings_load();
 	show_start(name);
 	watchdog_enable(8000, true);
+	from = STICK;
+	stick_up = stick_start();
+	if (!stick_up) { swap(); looks(); }
 	if (cyw43_arch_init()) return BOOT_NO_WIFI;      /* (stay: started again, it tries once more) */
 	cyw43_arch_enable_sta_mode();
-	const uint32_t from = ms();
-	while (e) {
-		if (!stay && ms() - from > LOOK_MS) return e;
-		join();
-		idle();
-		if (online()) {
-			e = settings.server[0] || BOOT_FROM ? look() : BOOT_NO_SERVER;
-			LOG("list: %d\n", e);
-			if (e == BOOT_NO_FILE || e == BOOT_TOO_LARGE) { if (!stay && (!other || !BOOT_FROM || !settings.server[0])) return e; }
-			if (e) { show(SHOW_SERVER); if (stay) led = AGAIN; rest(2000); }
-		}
+	const uint32_t start = ms();
+	enum boot_failed why = BOOT_NO_WIFI;
+	unsigned no = 0;                                 /* a bit for each that answered, and hasn't got it */
+	for (;;) {
+		if (!stay && ms() - start > LOOK_MS) return why;
+		if (!waits()) continue;
+		const int p = from;
+		const enum boot_failed e = look();
+		LOG("list: %d, from %d\n", e, p);
+		if (!e) break;
+		if (e == BOOT_NO_FILE || e == BOOT_TOO_LARGE) no |= 1u << p;
+		if (p != STICK || no & 1u << STICK) why = e;     /* (no stick at all: that isn't why) */
+		bool all = no != 0;
+		for (int q = 0; q < PLACES; q++) all &= !has(q) || no >> q & 1;
+		if (all && !stay) return why;
+		if (stay) led = AGAIN;
+		looks();
+		if (p != STICK) rest(2000);
 	}
 	show_name(file.title);
 	loads();
@@ -375,8 +448,11 @@ enum boot_failed load(const char *name, bool stay)
 	memset(page, 0xFF, sizeof page);
 	*(uint32_t *)page = BOOT_MAGIC | (strcmp(name, "CLOCK") ? BOOT_WHOLE : BOOT_CLOCK);
 	strncpy((char *)page + 4, name, 8);
-	erase(BOOT_RECORD_AT, FLASH_SECTOR_SIZE);        /* from here on what was there is gone */
-	program(BOOT_RECORD_AT, page, sizeof page);
+	/* from here on what was there is gone. Begun before: the record stays, without it what is half there would count */
+	if (memcmp(flash(BOOT_RECORD_AT), page, 12) || !flash(BOOT_RECORD_AT)[FLASH_PAGE_SIZE]) {
+		erase(BOOT_RECORD_AT, FLASH_SECTOR_SIZE);
+		program(BOOT_RECORD_AT, page, sizeof page);
+	}
 	erase(BOOT_KART_AT, FLASH_SECTOR_SIZE);          /* the game, too */
 	while (file.at != place || !fetch(false)) {
 		LOG("%s: failed at %lu of %lu, state %d\n", name, (unsigned long)web.got, (unsigned long)file.size, web.state);
@@ -384,7 +460,7 @@ enum boot_failed load(const char *name, bool stay)
 		swap();
 		again();
 		rest(2000);
-		while (!online()) { join(); idle(); }
+		while (!waits()) {}
 		if (list()) swap();                      /* it may have changed */
 		loads();
 	}

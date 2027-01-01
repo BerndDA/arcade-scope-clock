@@ -329,14 +329,21 @@ What is new in them the server finds at its next start, and the clock when its m
 
 ### From a USB stick
 
-SNES TUNES asks the USB stick on the SIDKick first ([../sidkick](../sidkick/README.md#a-usb-stick); [stick.c](src/sound/stick.c)): there the SIDKick runs the firmware that can read it. Its folder `scope-clock` holds what the server serves, lists and files under the same names. What it hasn't got comes from the gamepad or the server; without a stick, or if it fails, it isn't asked for a minute. The stick needs no Wi-Fi. So far on the clock only `@stick` and the way past a stick without that folder are tried, no song from it yet.
+SNES TUNES asks the USB stick on the SIDKick first ([../sidkick](../sidkick/README.md#a-usb-stick); [stick.c](src/sound/stick.c)): there the SIDKick runs the firmware that can read it. Its folder `scope-clock` holds what the server serves, lists and files under the same names. What it hasn't got comes from the gamepad or the server; without a stick, or if it fails, it isn't asked for a minute. The stick needs no Wi-Fi. Tried on the clock (2027-01-02), with neither gamepad nor server: the list and three songs. The games' list isn't read from it yet, so without the other two the menu offers no game that isn't in the flash.
+
+```sh
+make stick STICK=/Volumes/NAME               # the stick in the Mac (FAT32, MBR): all that make serve serves, only what is new
+make stick STICK=/Volumes/NAME ONLY=games    # only that list: the programs and the games' files
+```
+
+The [boot loader](../boot/README.md#from-the-usb-stick) asks the stick first, too: for Doom, and for the clock after it. So fill it again after `make flash`.
 
 **What the clock and the games keep** is there, too, in `scope-clock/state` ([keep.c](src/system/keep.c)): the notes (`clock`) and each game's 2 KB (`kart`, ...), beside the server's and the gamepad's; the newest counts.
 
-- **Silence:** for the stick the SIDKick has to be the SNES' sound chip, about 3 s without the SID. So it is done on the digital or the analog clock's face only, while nothing sounds and the menu is closed: right after the start, 20 s after the last change of the scene, the volume or a menu's value, and when a game comes back. A game that is chosen waits for its saves (LOADING), if they aren't here yet; the scene goes to the clock for it. Whoever opens the menu or chooses a scene meanwhile ends it at once; the rest follows later.
+- **Silence:** for the stick the SIDKick has to be the SNES' sound chip, 3 to 4 s without the SID. So it is done on the digital or the analog clock's face only, while nothing sounds and the menu is closed: right after the start, 20 s after the last change of the scene, the volume or a menu's value, and when a game comes back. A game that is chosen waits for its saves (LOADING), if they aren't here yet; the scene goes to the clock for it. Whoever opens the menu or chooses a scene meanwhile ends it at once; the rest follows later.
 - **The scene without a server:** it gets to the stick only from a clock's face. If the clock is switched off in COMICS, and neither server nor gamepad has it, it comes back with the clock.
 - **Power cuts:** a file has two slots of 2560 bytes, written in turn, with a counter and a checksum, and its size never changes. So a cut can only hit the older copy, and the stick's file table isn't touched after the file was made once. The test cuts the power 7,000 times, at any sector.
-- **No stick:** found out at the start and when a game is chosen, 3 to 4 s of silence; not asked again in between.
+- **No stick:** found out at the start and when a game is chosen, about 3 s of silence; not asked again in between.
 - **Tried** (2027-01-02): Mario Kart's times and the notes stored and read again after a restart of the clock.
 
 ### From the gamepad
