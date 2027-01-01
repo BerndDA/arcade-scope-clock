@@ -222,7 +222,7 @@ void osystem_playSample(char *p, int size)
 
 #define PART 32
 #define MUSIC 26.0f                             /* a voice of the song at its loudest, of 127: Wolfenstein's */
-static bool mix(uint8_t *out, int n)
+static bool mix(int16_t *out, int n)
 {
     static bool on;
     float music[PART] = {};
@@ -230,7 +230,7 @@ static bool mix(uint8_t *out, int n)
 
     for (auto &v : voices) any |= v.at != NULL;
     if (!any && !on) return false;
-    const float loud = MUSIC * lean_music_gain();
+    const float loud = 256.0f * MUSIC * lean_music_gain();
     const int sounds = (int)(256.0f * lean_sound_gain());
     for (int i = 0; i < n; i++) {
         int s = 0;
@@ -242,18 +242,18 @@ static bool mix(uint8_t *out, int n)
             v.part &= 0xffff;
             v.at = p + 1 < v.end ? p : NULL;
         }
-        out[i] = (uint8_t)std::clamp(((s * sounds) >> 8) + (int)lrintf(music[i] * loud) + 128, 0, 255);
+        out[i] = (int16_t)std::clamp(s * sounds + (int)lrintf(music[i] * loud), -32768, 32767);
     }
     on = any;                                   /* once more after the last: silence */
     return true;
 }
-bool lean_sound(uint8_t *out, int n)
+int lean_sound(int16_t *out, int n)
 {
     bool any = false;
 
     for (int k; n > 0; out += k, n -= k) {
         k = std::min(n, PART);
-        if (mix(out, k)) any = true; else memset(out, 128, (size_t)k);
+        if (mix(out, k)) any = true; else std::fill_n(out, k, 0);
     }
     return any;
 }

@@ -42,7 +42,7 @@ The strokes themselves are the Mac tool's files: [jackseen.cpp](../../simulator/
 - **What hides what** needs the number of the polygon at each point, 320 x 200 (128 KB; the Mac tool has 640 x 400), but how near it is only for 20 rows at a time.
 - **One polygon at a time** goes from the engine to the strokes, without its table of 500.
 - **Slower than 5 frames a second** the game itself goes slower: a step would be too long.
-- **Music:** the game has one song, for the AdLib. The engine's own player plays it, 58.8 steps a second, on [Wolfenstein's chip](../wolfenstein/engine/adlib.cpp), mixed with the sounds by their interrupt. Two things that the engine leaves out are there: the fade, and the next song when one is over (the game asks for the same again).
+- **Music:** the game has one song, for the AdLib. The engine's own player plays it, 58.8 steps a second, on [Wolfenstein's chip](../wolfenstein/engine/adlib.cpp), mixed with the sounds by their interrupt, and sent to the SIDKick in 11 bits, as loud as the clock was ([as Doom's](../doom/README.md)). Two things that the engine leaves out are there: the fade, and the next song when one is over (the game asks for the same again).
 - **Not there:** saving and loading ([#25](https://github.com/BerndDA/arcade-scope-clock/issues/25)), the menu's other settings, the pictures' own small animations.
 
 ## Checked on the PC (2026-12-29)

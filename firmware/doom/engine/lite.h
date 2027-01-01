@@ -10,7 +10,7 @@ void lite_quit(void);                           /* I_Quit: the end of a demo ask
 
 #define LITE_SOUND_HZ 11025
 /* The sounds' next n samples (lite_sound.c); false: silence. (0 or 1: doomtype.h's boolean isn't known here) */
-unsigned int lite_sound_mix(uint8_t *out, int n);
+int lite_sound_mix(int16_t *out, int n);
 
 /* A level as tools/cutwad.py lays it out in the flash, in the lump of its name (E1M1): what never changes, as the
    engine has it in memory. Its pointers into the walls, sides and sectors count on lite_pool's address */

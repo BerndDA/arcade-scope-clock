@@ -53,10 +53,12 @@ int measure_strokes(int *orbits)                /* once a frame (measure_frame) 
 {
     static doomlines_shape_t s[DOOMLINES_MAX];
     uint8_t sound[SAMPLES];
+    int16_t s16[SAMPLES];
     const int n = doomlines_frame(s, DOOMLINES_MAX);
 
     *orbits = 0;
-    lite_sound_mix(sound, SAMPLES);
+    lite_sound_mix(s16, SAMPLES);
+    for (int i = 0; i < SAMPLES; i++) sound[i] = (uint8_t)((s16[i] >> 8) + 128);
     if (!on) return n;
     const uint32_t shapes = n < 0 ? 0 : (uint32_t)n;
     fwrite(&shapes, 4, 1, out);

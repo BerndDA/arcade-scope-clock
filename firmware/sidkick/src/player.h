@@ -16,6 +16,7 @@
 /* Samples by the bus (SFILE_DAC): played so much later; so few left: none came, silence again for as long; the DAC's speed
  * follows the clock's by how many there are */
 #define PLAYER_DAC_LEAD 440
+#define PLAYER_DAC_SLOW 32000   /* fewer a second: some more in even steps between two. The lead stays short, and the DAC isn't made for so few */
 #define PLAYER_DAC_LEAST 48
 #define PLAYER_DAC_TRIM 4       /* steps of the DAC's divider at most, to each side */
 
@@ -43,7 +44,7 @@ struct player {
 	/* the samples by the bus: so many a second, 0: none. rate: the DAC's (dac_rate); volatile as core 0 ends it, too */
 	volatile uint32_t dac;
 	void (*rate)(uint32_t hz, int faster);
-	uint32_t dac_is, dac_looked;
+	uint32_t dac_is, dac_looked, dac_times;
 	int32_t dac_fill;           /* how many there are, smoothed, by 256 */
 	int dac_trim;
 	int16_t dac_last;

@@ -102,7 +102,8 @@ static bool dac_run(struct player *p, uint32_t now, uint32_t played, enum slink_
 		p->on = false;
 		p->good = p->fade = 0;
 		p->heard = now - PLAYER_GONE;
-		p->rate(p->dac_is ? p->dac_is : 32000, 0);
+		for (p->dac_times = 1; p->dac_is && p->dac_is * p->dac_times < PLAYER_DAC_SLOW && p->dac_times < 4;) p->dac_times++;
+		p->rate(p->dac_is ? p->dac_is * p->dac_times : 32000, 0);
 		if (!p->dac_is) return true;
 		hold(p, played + PLAYER_DAC_LEAD);
 		p->dac_fill = PLAYER_DAC_LEAD * 256;
@@ -121,8 +122,11 @@ static bool dac_run(struct player *p, uint32_t now, uint32_t played, enum slink_
 		p->heard = now;
 		p->dac_dry = false;
 		if (p->made - played >= DAC_RING - 2 * PLAYER_STEP) continue;    /* full: this one is lost */
-		p->dac_last = (int16_t)(((adr & 7) << 8 | p->next.val) * 32 - 32768);
-		emit(p, p->dac_last, p->dac_last);
+		const int32_t was = p->dac_last, step = ((adr & 7) << 8 | p->next.val) * 32 - 32768 - was, times = (int32_t)p->dac_times;
+		for (int32_t i = 1; i <= times; i++) {
+			p->dac_last = (int16_t)(was + step * i / times);
+			emit(p, p->dac_last, p->dac_last);
+		}
 	}
 	if ((int32_t)(p->made - played) < PLAYER_DAC_LEAST) {
 		if (!p->dac_dry) p->late++;             /* (also where they end) */
@@ -136,7 +140,7 @@ static bool dac_run(struct player *p, uint32_t now, uint32_t played, enum slink_
 		p->dac_fill += ((int32_t)(p->made - played) * 256 - p->dac_fill) / 64;
 		int t = (p->dac_fill / 256 - PLAYER_DAC_LEAD) / 16;
 		t = t > PLAYER_DAC_TRIM ? PLAYER_DAC_TRIM : t < -PLAYER_DAC_TRIM ? -PLAYER_DAC_TRIM : t;
-		if (t != p->dac_trim) p->rate(p->dac_is, p->dac_trim = t);
+		if (t != p->dac_trim) p->rate(p->dac_is * p->dac_times, p->dac_trim = t);
 	}
 	return did;
 }

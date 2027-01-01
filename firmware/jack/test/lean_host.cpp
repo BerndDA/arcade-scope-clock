@@ -51,6 +51,18 @@ static void end(const char *why)
     _Exit(0);
 }
 
+/* The next samples into a file, 8 bits a sample */
+static bool heard(FILE *f, int n)
+{
+    int16_t s[256];
+    uint8_t b[256];
+    const bool is = lean_sound(s, n);
+
+    for (int i = 0; i < n; i++) b[i] = (uint8_t)(is ? (s[i] >> 8) + 128 : 128);
+    fwrite(b, 1, (size_t)n, f);
+    return is;
+}
+
 unsigned lean_frame(void)
 {
     static doomlines_shape_t s[DOOMLINES_MAX];
@@ -58,10 +70,9 @@ unsigned lean_frame(void)
     static bool idle;
 
     if (!strcmp(keys, "song")) {
-        uint8_t b[256];
         playMusic(-1);
         playMusic(0);
-        for (int i = 0; i < 600 * LEAN_SOUND_HZ / 256 && lean_sound(b, sizeof b); i++) fwrite(b, 1, sizeof b, file);
+        for (int i = 0; i < 600 * LEAN_SOUND_HZ / 256 && heard(file, 256); i++) ;
         fclose(file);
         _Exit(0);
     }
@@ -71,7 +82,7 @@ unsigned lean_frame(void)
     fwrite(s, sizeof s[0], n, file);
     lean_most();
     heap = std::max(heap, in_use());
-    if (sound) { uint8_t b[LEAN_SOUND_HZ / 60]; if (!lean_sound(b, sizeof b)) memset(b, 128, sizeof b); fwrite(b, 1, sizeof b, sound); }
+    if (sound) heard(sound, LEAN_SOUND_HZ / 60);
     if (lean_demo_on()) return 1;
     if (jackfly_on()) until++;                                  /* the game waits, and so do the keys */
     else if (frame >= until) {

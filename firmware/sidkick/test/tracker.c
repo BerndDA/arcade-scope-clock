@@ -220,8 +220,9 @@ static int samples(uint32_t a_rate, double crystal)
 	dac(a_rate, 0);
 	write(now, 0x1B, 0);
 	run(30000);
-	MUST(player.dac == a_rate && hz == a_rate);
-	record(a_rate * (uint32_t)(seconds + 2));
+	const uint32_t times = a_rate >= 32000 ? 1 : a_rate >= 16000 ? 2 : a_rate >= 10667 ? 3 : 4;      /* the DAC's, for each of ours */
+	MUST(player.dac == a_rate && hz == a_rate * times);
+	record(a_rate * times * (uint32_t)(seconds + 2));
 	due = now;
 	const uint32_t late = player.late;
 	for (int s = 0; s < seconds * 10; s++) {
@@ -235,18 +236,21 @@ static int samples(uint32_t a_rate, double crystal)
 	}
 	/* each sample once, one behind the other */
 	uint32_t at = 0, i;
-	while (at < most && (heard[at + 1] != (int16_t)(value(1) * 32 - 32768) || heard[at + 2] != (int16_t)(value(2) * 32 - 32768))) at++;
-	for (i = 0; i < k - 2000; i++) if (heard[at + i] != (int16_t)(value(i) * 32 - 32768)) break;
+	while (at < most && (heard[at + times] != (int16_t)(value(1) * 32 - 32768) || heard[at + 2 * times] != (int16_t)(value(2) * 32 - 32768))) at++;
+	for (i = 0; i < k - 2000; i++) {
+		if (heard[at + i * times] != (int16_t)(value(i) * 32 - 32768)) break;
+		for (uint32_t m = 1; m < times; m++) MUST(abs(heard[at + i * times + m] - (value(i) * 32 - 32768) - (int)m * (value(i + 1) - value(i)) * 32 / (int)times) <= 1);
+	}
 	MUST(i == k - 2000 && player.late == late && !events);
 	const double fill = made - played;
 	const int steps = trim;
 	MUST(fill > PLAYER_DAC_LEAD - 150 && fill < PLAYER_DAC_LEAD + 150);
 	/* half as loud, in the middle of them: 1024 and 32 * 500 above it */
 	write(now, 0x1F, SLINK_LOUD | 7);
-	record(4000);
+	record(4000 * times);
 	for (i = 0; i < 2000; i++) write(now + (uint32_t)(i * 1e6 / a_rate), (uint8_t)(SFILE_SAMPLE | 1524 >> 8), (uint8_t)1524);
 	run((uint32_t)(1900 * 1e6 / a_rate));
-	MUST(player.rx.volume == 7 && heard[1800] == 500 * 32 / 2);
+	MUST(player.rx.volume == 7 && heard[1800 * times] == 500 * 32 / 2);
 	run(60000);
 	write(now, 0x1F, SLINK_LOUD | SLINK_LOUDEST);
 	const uint32_t late2 = player.late;
@@ -275,6 +279,6 @@ int main(int argc, char **argv)
 	player.other = tracker_samples;
 	player.other_on = tracker_on;
 	for (int i = 1; i < argc; i++) if (plays(argv[i])) return 1;
-	if (samples(44100, 1 + 120e-6) || samples(44100, 1 - 120e-6) || samples(22050, 1) || samples(32000, 1 + 50e-6)) return 1;
+	if (samples(44100, 1 + 120e-6) || samples(44100, 1 - 120e-6) || samples(22050, 1) || samples(11025, 1 - 50e-6) || samples(14084, 1 + 50e-6) || samples(32000, 1 + 50e-6)) return 1;
 	return argc > 1 ? plays(argv[1]) : 0;
 }

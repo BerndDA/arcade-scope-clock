@@ -39,7 +39,7 @@ Needs `make get` in [simulator/tools/wolfenstein](../../simulator/tools/wolfenst
 
 - **RAM: 262 of 512 KB, flash: 1.7 of 2.0 MB** in Kart's place. No pixels are kept: of the pictures the flash has only the fonts' widths and the sprites' traces.
 - **The rays stay.** The engine still follows its 320 rays a frame, as they decide what the player sees and who sees him; only the drawing is cut.
-- **Sound:** one stream of bytes, 14084 a second, twice the rate of the game's own samples, to the SIDKick in its DAC mode, mixed by an interrupt every 5 ms. The AdLib is our own, in float, at twice that rate with a filter behind it, else harsh sounds fold back (up to 5 dB more). Beside the engine's exact one all songs and effects are within 2.6 dB in each of three bands, `make check` allows 3.
+- **Sound:** one stream, 14084 samples a second, twice the rate of the game's own, to the SIDKick in 11 bits, as loud as the clock was ([as Doom's](../doom/README.md)), mixed by an interrupt every 5 ms. The AdLib is our own, in float, at twice that rate with a filter behind it, else harsh sounds fold back (up to 5 dB more). Beside the engine's exact one all songs and effects are within 2.6 dB in each of three bands, `make check` allows 3.
 - **Not there:** saving and loading ([#22](https://github.com/BerndDA/arcade-scope-clock/issues/22)), the choice of keys and of the view's size (all grey in the menu); the high scores are forgotten at the end ([#23](https://github.com/BerndDA/arcade-scope-clock/issues/23)). The story text at the episode's end has no strokes ([#21](https://github.com/BerndDA/arcade-scope-clock/issues/21)).
 
 ## Measured

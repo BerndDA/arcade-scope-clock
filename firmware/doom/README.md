@@ -1,6 +1,6 @@
 # Doom on the clock
 
-Doom (the shareware episode) played on the clock's own Pico 2 W: the engine and [its view as strokes](../../simulator/tools/doom/README.md) on core 0, the beam on core 1, the ODROID-GO gamepad over Bluetooth, Doom's sampled sounds and its music, in the manner of a SID, through the SIDKick's DAC mode. A program of its own that takes the place of the clock and Kart: the WAD, even cut, takes 3.3 of the 4 MB. **GAMES, DOOM in the clock's menu** loads it from the USB stick or the clock's server, QUIT GAME brings the clock back from there ([../boot](../boot/README.md)), each in about 25 s. Doom itself has no Wi-Fi: it would take RAM that it needs.
+Doom (the shareware episode) played on the clock's own Pico 2 W: the engine and [its view as strokes](../../simulator/tools/doom/README.md) on core 0, the beam on core 1, the ODROID-GO gamepad over Bluetooth, Doom's sampled sounds and its music, in the manner of a SID, through the SIDKick's DAC. A program of its own that takes the place of the clock and Kart: the WAD, even cut, takes 3.3 of the 4 MB. **GAMES, DOOM in the clock's menu** loads it from the USB stick or the clock's server, QUIT GAME brings the clock back from there ([../boot](../boot/README.md)), each in about 25 s. Doom itself has no Wi-Fi: it would take RAM that it needs.
 
 ```
 make image     # Doom for the server, to server/firmware; make serve in ../controller serves it (a running one, too)
@@ -65,7 +65,9 @@ A frame has at most 850 orbits (892 fit): fuller ones are drawn a little darker.
 
 **A scope's screen:** with the clock's menu on SCREEN: SCOPE the picture is 10 × 8 cm wide instead of round, health, keys and ammunition in the lower corners. Set the scope as in [setup 12](../../docs/hm412/12-scope-screen-corners.svg): 0.5 V/cm on both channels, the centre knobs at C. `W` and `R` on the console switch between the two until the next start.
 
-**Music:** mixed into the samples for the DAC, because the SIDKick's SID is off in that mode. An interrupt below all others mixes every 5 ms, 15 ms ahead, so a slow frame or a level's loading leaves no hole. Mixing takes 7 to 9 % of the time. `cutwad.py` thins the songs from 245 to 201 KB: E1M8 alone has 15,000 volume steps.
+**Sound:** one stream of 11,025 samples a second to our firmware on the SIDKick ([samples.c](../controller/src/sound/samples.c), for Wolfenstein and Jack in the Dark as well): 11 bits, and as loud as the clock was. If it doesn't say within 1.5 s that it takes them, its own firmware's DAC mode gets them in 8 bits, made quieter here.
+
+**Music:** mixed into the samples, because the SIDKick's SID is off meanwhile. An interrupt below all others mixes every 5 ms, 15 ms ahead, so a slow frame or a level's loading leaves no hole. Mixing takes 7 to 9 % of the time. `cutwad.py` thins the songs from 245 to 201 KB: E1M8 alone has 15,000 volume steps.
 
 **The picture over USB** goes out in the format of the clock's viewer, in small pieces straight from the display list, as there is no RAM for a copy: 35 frames a second; in the fullest fights (over 600 shapes) one is left out now and then.
 

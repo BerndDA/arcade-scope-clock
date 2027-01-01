@@ -25,7 +25,7 @@ file(GLOB LEAN CONFIGURE_DEPENDS engine/*.cpp)
 set(STROKES ${SIM}/wolflines.cpp ${SIM}/wolfart.cpp ${SIM}/wolfscreen.cpp)
 set(OURS src/main.c src/picture.c src/keys.c src/shapes.cpp ${LEAN} ${STROKES} ${DOOMSIM}/doomtext.c)
 set(CLOCKS ${CLOCK}/output/beam.c ${CLOCK}/output/stream.c ${CLOCK}/output/vfill.c ${CLOCK}/output/calib.c ${CLOCK}/output/spirals.c
-    ${CLOCK}/system/settings.c ${CLOCK}/system/pad.c ${CLOCK}/sound/sid_bus.c)
+    ${CLOCK}/system/settings.c ${CLOCK}/system/pad.c ${CLOCK}/sound/sid_bus.c ${CLOCK}/sound/samples.c ${COMMON}/snes/sfile.c)
 add_executable(scope_wolf ${OURS} src/data.S ${DOOM}/usbview.c ${CLOCKS} ${ENGINE})
 # The clock, its server and the boot loader know it by the target's name (../common/boot/programs.h), people by this
 pico_set_program_description(scope_wolf "WOLFENSTEIN")
@@ -35,7 +35,7 @@ target_include_directories(scope_wolf PRIVATE src engine ${CMAKE_CURRENT_BINARY_
 target_include_directories(scope_wolf SYSTEM PRIVATE ${WOLF})
 # No video, no picture on the pad: their buffers small
 target_compile_definitions(scope_wolf PRIVATE STACK_KB=16 PICO_USE_STACK_GUARDS=0 USBD_PRODUCT="Arcade Scope Wolfenstein" DOOMLINES_DIRECT
-    SCOPE_DL_MAX=1100 VIDEO_CHUNK=4 PIC_SHAPES=1 QSIZE=512 CFG_TUD_CDC_TX_BUFSIZE=1024 SID_KICK SID_KICK_SOCKET
+    SCOPE_DL_MAX=1100 VIDEO_CHUNK=4 PIC_SHAPES=1 QSIZE=512 CFG_TUD_CDC_TX_BUFSIZE=1024 SID_KICK SID_KICK_SOCKET SID_BUS_SNES=true
     PROJECT_NAME="Wolfenstein" PROJECT_VERSION="scope-clock" PROJECT_STRING="Wolfenstein" PROJECT_LOWERNAME="wolf" ARTSEXTERN DEMOSEXTERN PLAYDEMOLIKEORIGINAL)
 # The clock's hardware, as it is built: see ../controller/CMakeLists.txt
 set(TUBE "DG7-74A" CACHE STRING "The tube: DG7-74A or DG7-32")

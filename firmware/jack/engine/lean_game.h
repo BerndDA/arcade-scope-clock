@@ -28,9 +28,9 @@ int lean_faces(const struct sBody *b);          /* its faces to jackseen.cpp, fr
 extern bool lean_running;                        /* a step forward is a run, without the double tap */
 const int *lean_most(void);                     /* the fullest frame's faces and lines, their points, bodies; left out */
 const char *lean_where(void);
-/* The sampled sounds as one stream, LEAN_SOUND_HZ, 8 bits, 128 the middle; false: silence. May interrupt the rest */
+/* The sampled sounds as one stream, LEAN_SOUND_HZ; 0: silence. May interrupt the rest */
 #define LEAN_SOUND_HZ 14084
-bool lean_sound(uint8_t *out, int n);
+int lean_sound(int16_t *out, int n);
 
 /* From the program: */
 unsigned lean_frame(void);                      /* a frame is there; returns the ticks since the last, 60 a second, at least 1 */

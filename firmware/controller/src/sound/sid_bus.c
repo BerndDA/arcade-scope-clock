@@ -625,7 +625,8 @@ void sid_bus_snes(bool on)
 #ifdef SID_BUS_WIRE
 	tries = SNES_TRIES;
 #endif
-	if (kick == UP && snes != on) {   /* (else kick_up does it) */
+	if (alarm < 0) snes = on;         /* before sid_bus_init: that starts it so */
+	else if (kick == UP && snes != on) {   /* (else kick_up does it) */
 		alarm_cancel();
 		q_head = q_tail;
 		snes = on;
@@ -822,7 +823,8 @@ void sid_bus_set_volume(int v)
 	uint32_t irq = lock();
 	loud = (uint8_t)(v < 0 ? 0 : v > SID_BUS_LOUDEST ? SID_BUS_LOUDEST : v);
 	loud_told = true;
-	if (kick == CHIP_SENT) kick = RESTARTING;   /* once more when it listens again */
+	if (alarm < 0) {}                           /* before sid_bus_init: a write would wait for ever */
+	else if (kick == CHIP_SENT) kick = RESTARTING;   /* once more when it listens again */
 	else if (kick == UP && !in_dac && !snes) {
 		if (held && time_us_64() < hold_us) loud_due = true;   /* it still applies the last one, and hears nothing */
 		else {

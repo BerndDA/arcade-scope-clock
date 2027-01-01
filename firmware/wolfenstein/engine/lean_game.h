@@ -10,7 +10,7 @@ extern "C" {
 
 void lean_run(const void *data);                /* the game; it ends in lean_quit() or lean_stop() */
 void lean_key(int key, bool down);              /* an SDLK_ (SDL3/SDL.h) */
-int lean_sound(uint8_t *out, int n);            /* the next samples, LEAN_SOUND_HZ, 128 the middle; 0: all is silent. May interrupt the rest */
+int lean_sound(int16_t *out, int n);            /* the next samples, LEAN_SOUND_HZ; 0: all is silent. May interrupt the rest */
 int lean_level(void);                           /* 1 to 10; 0: no game */
 #define LEAN_SOUND_HZ 14084                     /* twice that of the game's own sounds */
 

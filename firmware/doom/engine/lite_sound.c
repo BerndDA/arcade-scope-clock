@@ -1,5 +1,5 @@
 /*
- * Doom's sampled sounds, mixed to one stream of bytes for the SIDKick's DAC mode (the platform sends them:
+ * Doom's sampled sounds, mixed to one stream for the SIDKick's DAC (the platform sends them:
  * src/main.c), and its music (lite_music.c): instead of i_sound.c. GPL-2.0-or-later, as Doom.
  * lite_sound_mix may interrupt the rest (on the Pico it does): so what it reads is switched off first and on last.
  */
@@ -24,12 +24,12 @@ static struct { const uint8_t *at, *end; int step, vol; } voice[VOICES];
 static volatile int music_volume, music_paused;
 
 #define PART 32
-static boolean mix(uint8_t *out, int n)
+static boolean mix(int16_t *out, int n)
 {
     boolean any = false;
     float music[PART] = { 0 };
     const boolean song = !music_paused && music_mix(music, n);
-    const float gain = (float)music_volume * (60.0f / 64);
+    const float gain = (float)music_volume * (60.0f / 64) * 256.0f;
 
     for (int i = 0; i < VOICES; i++) any |= voice[i].at != NULL;
     for (int k = 0; k < n; k++) {
@@ -41,14 +41,14 @@ static boolean mix(uint8_t *out, int n)
             voice[i].at += voice[i].step;
             if (voice[i].at >= voice[i].end) voice[i].at = NULL;
         }
-        s = s / 127 + 128 + (int)lrintf(music[k] * gain);
-        out[k] = (uint8_t)(s < 0 ? 0 : s > 255 ? 255 : s);
+        s = s * 256 / 127 + (int)lrintf(music[k] * gain);
+        out[k] = (int16_t)(s < -32768 ? -32768 : s > 32767 ? 32767 : s);
     }
     return any || song;
 }
 
-/* The next n samples, unsigned; false: all is silent, and they are as well */
-boolean lite_sound_mix(uint8_t *out, int n)
+/* The next n samples; 0: all is silent, and they are as well */
+int lite_sound_mix(int16_t *out, int n)
 {
     boolean any = false;
 

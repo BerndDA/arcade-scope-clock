@@ -36,7 +36,7 @@ set(CLOCK ${CMAKE_CURRENT_LIST_DIR}/../controller/src)
 set(COMMON ${CMAKE_CURRENT_LIST_DIR}/../common)
 set(OURS src/main.c src/measure.c src/picture.c src/keys.c src/usbview.c ${LITE} ${SIM}/doomlines.c ${SIM}/doomscreen.c ${SIM}/doomtext.c)
 set(CLOCKS ${CLOCK}/output/beam.c ${CLOCK}/output/stream.c ${CLOCK}/output/vfill.c ${CLOCK}/output/calib.c ${CLOCK}/output/spirals.c
-    ${CLOCK}/system/settings.c ${CLOCK}/system/pad.c ${CLOCK}/sound/sid_bus.c)
+    ${CLOCK}/system/settings.c ${CLOCK}/system/pad.c ${CLOCK}/sound/sid_bus.c ${CLOCK}/sound/samples.c ${COMMON}/snes/sfile.c)
 list(REMOVE_ITEM NAMES ${DOOM}/am_map.c)     # doommap.c includes it
 add_executable(scope_doom ${OURS} ${CLOCKS} ${SIM}/doommap.c ${NAMES} ${ANGLES})
 # The clock, its server and the boot loader know it by the target's name (../common/boot/programs.h), people by this
@@ -55,7 +55,7 @@ set(TUBE "DG7-74A" CACHE STRING "The tube: DG7-74A or DG7-32")
 if(TUBE STREQUAL "DG7-74A")
     target_compile_definitions(scope_doom PRIVATE SCOPE_TUBE_DG7_74A)
 endif()
-target_compile_definitions(scope_doom PRIVATE SID_KICK SID_KICK_SOCKET)
+target_compile_definitions(scope_doom PRIVATE SID_KICK SID_KICK_SOCKET SID_BUS_SNES=true)
 set_source_files_properties(${OURS} PROPERTIES COMPILE_OPTIONS "-O2;-Wall;-Wextra;-Wno-unused-parameter;-Wdouble-promotion")
 set_source_files_properties(${SIM}/doommap.c PROPERTIES COMPILE_OPTIONS "-O2;-w" COMPILE_DEFINITIONS AM_Drawer=dropped_AM_Drawer)
 set_source_files_properties(engine/lite_render.c PROPERTIES OBJECT_DEPENDS ${ANGLES})

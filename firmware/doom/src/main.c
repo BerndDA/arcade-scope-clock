@@ -1,6 +1,6 @@
 /*
  * Doom on the clock's Pico 2 W: the engine and its strokes on core 0, the beam on core 1, the gamepad over Bluetooth,
- * its sounds by the SIDKick's DAC mode. The beam, the pad, the SID's bus and the clock's settings are the clock's own
+ * its sounds by the SIDKick's DAC. The beam, the pad, the SID's bus and the clock's settings are the clock's own
  * code (../controller/src). Over USB: README.md has the keys. GPL-2.0-or-later, as Doom.
  */
 #include <setjmp.h>
@@ -11,10 +11,10 @@
 #include "calib.h"
 #include "pad.h"
 #include "settings.h"
+#include "samples.h"
 #include "sid_bus.h"
 
 #include "hardware/clocks.h"
-#include "hardware/irq.h"
 #include "hardware/watchdog.h"
 #include "pico/cyw43_arch.h"
 #include "pico/stdlib.h"
@@ -46,7 +46,7 @@ void lite_fail(const char *m) { snprintf(failed, sizeof failed, "%s", m); longjm
 /* QUIT GAME: back to the clock, which the boot loader fetches from the USB stick or the server (../boot) */
 void lite_quit(void)
 {
-    sid_bus_mute(true);
+    samples_mute(true);
     picture_text("THE CLOCK", "LOADING");
     pad_sleep(true);                            /* else the pad holds on to this connection for its 4 s */
     sleep_ms(150);
@@ -59,55 +59,6 @@ void doom_early_free(void *p) { (void)p; }
 /* No files: newlib asks for these two (rename, remove in g_game.c) */
 int _link(const char *a, const char *b) { (void)a; (void)b; return -1; }
 int _unlink(const char *a) { (void)a; return -1; }
-
-/* ------------------------------------------------------------------ sound */
-
-#define LEAD_US 15000           /* mixed ahead */
-
-/* Every 5 ms, by an interrupt of its own below all others, so music goes on while a frame or a level takes its time:
-   what is due in the next LEAD_US, to the queue of the SID's bus */
-static uint32_t mix_most, mix_sum, mix_since;
-static void sound_mix(void)
-{
-    static uint32_t due, part;                  /* the next sample's time, and 1/11025 us of it */
-    static bool on;
-    const uint32_t a = time_us_32();
-    uint8_t s[32];
-
-    if (!on) due = time_us_32() + 1000;         /* silence: nothing is sent, the DAC keeps its middle */
-    if ((int32_t)(due - time_us_32()) < 0) due = time_us_32();      /* behind: a level was loaded */
-    while ((int32_t)(due - time_us_32()) < LEAD_US) {
-        on = lite_sound_mix(s, sizeof s);
-        if (!on) break;
-        for (size_t i = 0; i < sizeof s; i++) {
-            sid_bus_queue(due, 0x18, s[i]);
-            part += 1000000;
-            due += part / LITE_SOUND_HZ;
-            part %= LITE_SOUND_HZ;
-        }
-    }
-    const uint32_t us = time_us_32() - a;
-    if (us > mix_most) mix_most = us;
-    mix_sum += us;
-}
-static uint mix_irq;
-static bool sound_tick(repeating_timer_t *t) { (void)t; irq_set_pending(mix_irq); return true; }
-
-static void sound_start(void)
-{
-    sid_bus_mute(settings.sound_off);
-    sid_bus_speaker(!settings.speaker_off);
-    sid_bus_init();
-    sid_bus_queue(time_us_32(), SID_BUS_CMD | 0x1F, 0xFC);      /* the DAC mode: $D418 is the sample */
-    sid_bus_queue(time_us_32(), 0x18, 128);
-    static repeating_timer_t timer;
-    mix_irq = (uint)user_irq_claim_unused(true);
-    irq_set_exclusive_handler(mix_irq, sound_mix);
-    irq_set_priority(mix_irq, PICO_LOWEST_IRQ_PRIORITY);
-    irq_set_enabled(mix_irq, true);
-    mix_since = time_us_32();
-    add_repeating_timer_ms(-5, sound_tick, NULL, &timer);
-}
 
 /* ------------------------------------------------------------------- Doom */
 
@@ -189,20 +140,16 @@ static struct { uint32_t frames, us, most; } work;
 static void stats(void)
 {
     struct beam_stats b;
-    struct sid_bus_stats s;
     size_t i = 0;
     const uint32_t n = work.frames ? work.frames : 1;
 
     while (stack[i] == UNUSED) i++;
     if (fault[0]) printf("started again after a crash: pc %08x, lr %08x\n", (unsigned)fault[0], (unsigned)fault[1]);
     beam_get_stats(&b, 1);
-    sid_bus_get_stats(&s, true);
-    printf("frames %u, %.1f ms each, most %.1f | orbits %d, frames made darker %d | refill %u us, late %u | sound late %u us, dropped %u | stack %u of %u | pad %s\n",
+    printf("frames %u, %.1f ms each, most %.1f | orbits %d, frames made darker %d | refill %u us, late %u | stack %u of %u | pad %s\n",
            (unsigned)work.frames, (double)((float)work.us / (float)n / 1000.0f), (double)((float)work.most / 1000.0f), picture_orbits(), picture_crowded(),
-           (unsigned)b.fill_us, (unsigned)b.late, (unsigned)s.late_max, (unsigned)s.dropped, (unsigned)(sizeof stack - 4 * i), (unsigned)sizeof stack, pad_get().connected ? "there" : "not there");
-    printf("sound: %.1f %% of the time, most %u us at once, queued at most %u\n", (double)(100.0f * (float)mix_sum / (float)(time_us_32() - mix_since)), (unsigned)mix_most, (unsigned)s.queued_max);
-    mix_most = mix_sum = 0;
-    mix_since = time_us_32();
+           (unsigned)b.fill_us, (unsigned)b.late, (unsigned)(sizeof stack - 4 * i), (unsigned)sizeof stack, pad_get().connected ? "there" : "not there");
+    samples_stats();
     printf("picture for %s, the clock is set to %s\n", doomlines_wide ? "a scope" : "the tube", settings.round ? "TUBE" : "SCOPE");
     uint32_t sent, skipped, cut;
     usbview_stats(&sent, &skipped, &cut);
@@ -309,7 +256,10 @@ int main(void)
     doomlines_wide = !settings.round;           /* the menu's SCREEN: TUBE or SCOPE */
     beam_start(&cfg);
     picture_text("DOOM", "LOADING");
-    sound_start();
+    samples_mute(settings.sound_off);
+    sid_bus_speaker(!settings.speaker_off);
+    samples_init();
+    samples_start(LITE_SOUND_HZ, lite_sound_mix);
     if (cyw43_arch_init()) printf("no radio\n");
     else { pad_init(); card(); }
     printf("doom: %u MHz, settings %s\n", (unsigned)(clock_get_hz(clk_sys) / 1000000), stored ? "from the flash" : "default");

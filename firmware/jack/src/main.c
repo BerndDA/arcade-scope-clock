@@ -13,10 +13,10 @@
 #include "pad.h"
 #include "saves.h"
 #include "settings.h"
+#include "samples.h"
 #include "sid_bus.h"
 
 #include "hardware/clocks.h"
-#include "hardware/irq.h"
 #include "hardware/watchdog.h"
 #include "pico/cyw43_arch.h"
 #include "pico/stdlib.h"
@@ -30,59 +30,6 @@
 #include "usbview.h"
 
 extern const uint8_t jack_data[];               /* data.S */
-
-/* ------------------------------------------------------------------ sound */
-
-#define LEAD_US 15000           /* mixed ahead */
-
-/* Every 5 ms, by an interrupt of its own below all others, so a sound goes on while a frame takes its time:
-   what is due in the next LEAD_US, to the queue of the SID's bus */
-static uint32_t mix_most, mix_sum, mix_since;
-static void sound_mix(void)
-{
-    static uint32_t due, part;                  /* the next sample's time, and 1/LEAN_SOUND_HZ us of it */
-    static bool on;
-    const uint32_t a = time_us_32();
-    uint8_t s[32];
-
-    if (!on) due = time_us_32() + 1000;         /* silence: nothing is sent, the DAC keeps its middle */
-    if ((int32_t)(due - time_us_32()) < 0) due = time_us_32();
-    while ((int32_t)(due - time_us_32()) < LEAD_US) {
-        on = lean_sound(s, sizeof s);
-        if (!on) break;
-        for (size_t i = 0; i < sizeof s; i++) {
-            sid_bus_queue(due, 0x18, s[i]);
-            part += 1000000;
-            due += part / LEAN_SOUND_HZ;
-            part %= LEAN_SOUND_HZ;
-        }
-    }
-    const uint32_t us = time_us_32() - a;
-    if (us > mix_most) mix_most = us;
-    mix_sum += us;
-}
-static uint mix_irq;
-static bool sound_tick(repeating_timer_t *t) { (void)t; irq_set_pending(mix_irq); return true; }
-
-static void sound_start(void)
-{
-    sid_bus_mute(settings.sound_off);
-    sid_bus_speaker(!settings.speaker_off);
-    sid_bus_init();
-    sid_bus_queue(time_us_32(), SID_BUS_CMD | 0x1F, 0xFC);      /* the DAC mode: $D418 is the sample */
-    sid_bus_queue(time_us_32(), 0x18, 128);
-}
-static void sound_run(void)                     /* once the engine is there */
-{
-    static repeating_timer_t timer;
-
-    mix_irq = (uint)user_irq_claim_unused(true);
-    irq_set_exclusive_handler(mix_irq, sound_mix);
-    irq_set_priority(mix_irq, PICO_LOWEST_IRQ_PRIORITY);
-    irq_set_enabled(mix_irq, true);
-    mix_since = time_us_32();
-    add_repeating_timer_ms(-5, sound_tick, NULL, &timer);
-}
 
 /* ------------------------------------------------- what the engine wants */
 
@@ -111,7 +58,6 @@ static struct { uint32_t frames, draw, draw_most, us, most, flown, fly, fly_most
 static void stats(void)
 {
     struct beam_stats b;
-    struct sid_bus_stats s;
     size_t i = 0;
     const float n = work.frames ? (float)work.frames : 1.0f;
     const int *m = lean_most();
@@ -121,16 +67,12 @@ static void stats(void)
     while (stack[i] == UNUSED) i++;
     if (fault[0]) printf("started again after a crash: pc %08x, lr %08x\n", (unsigned)fault[0], (unsigned)fault[1]);
     beam_get_stats(&b, 1);
-    sid_bus_get_stats(&s, true);
     printf("%s; frames %u: %.1f ms each, most %.1f, of it strokes %.1f, most %.1f\n", lean_where(), (unsigned)work.frames, (double)((float)work.us / n / 1000.0f),
            (double)((float)work.most / 1000.0f), (double)((float)work.draw / n / 1000.0f), (double)((float)work.draw_most / 1000.0f));
     if (work.flown) printf("flights: %u frames, %.1f ms each, most %.1f\n", (unsigned)work.flown, (double)((float)work.fly / (float)work.flown / 1000.0f), (double)((float)work.fly_most / 1000.0f));
     printf("most: strokes %d, orbits %d, frames made darker %d; faces %d, points %d, bodies %d, left out %d | heap %u\n", work.strokes, work.orbits, picture_crowded(), m[0], m[1], m[2], m[3], (unsigned)heap.uordblks);
-    printf("refill %u us, late %u | sound late %u us, dropped %u | stack %u of %u | pad %s\n", (unsigned)b.fill_us, (unsigned)b.late, (unsigned)s.late_max, (unsigned)s.dropped,
-           (unsigned)(sizeof stack - 4 * i), (unsigned)sizeof stack, pad_get().connected ? "there" : "not there");
-    printf("sound: %.1f %% of the time, most %u us at once, queued at most %u\n", (double)(100.0f * (float)mix_sum / (float)(time_us_32() - mix_since)), (unsigned)mix_most, (unsigned)s.queued_max);
-    mix_most = mix_sum = 0;
-    mix_since = time_us_32();
+    printf("refill %u us, late %u | stack %u of %u | pad %s\n", (unsigned)b.fill_us, (unsigned)b.late, (unsigned)(sizeof stack - 4 * i), (unsigned)sizeof stack, pad_get().connected ? "there" : "not there");
+    samples_stats();
     usbview_stats(&sent, &skipped, &cut);
     printf("viewer: frames sent %u, skipped %u, hurried %u\n", (unsigned)sent, (unsigned)skipped, (unsigned)cut);
     memset(&work, 0, sizeof work);
@@ -167,7 +109,7 @@ static void keys(void)
     lean_running = b;
     lean_keys((p.up || usb == 'U') | (p.down || usb == 'D') << 1 | (p.left || usb == 'L') << 2 | (p.right || usb == 'R') << 3, p.buttons & PAD_A || usb == 'A',
               p.buttons & PAD_MENU || usb == 'E' ? 0x1b : p.buttons & PAD_START || usb == 'N' ? 0x1c : b ? 1 : 0);
-    if (v && !volume) sid_bus_mute(mute = !mute);
+    if (v && !volume) samples_mute(mute = !mute);
     volume = v;
 }
 
@@ -226,7 +168,7 @@ unsigned lean_frame(void)
 void lean_quit(void)
 {
     for (int i = 0; i < 200 && !saves_done(); i++) saves_frame(kept);
-    sid_bus_mute(true);
+    samples_mute(true);
     pad_sleep(true);                            /* else the pad holds on to this connection for its 4 s and takes no new one */
     sleep_ms(150);
     boot_into(BOOT_CLOCK);
@@ -250,7 +192,7 @@ static bool demo;
 static void play(void)
 {
     watchdog_enable(8000, true);
-    sound_run();
+    samples_start(LEAN_SOUND_HZ, lean_sound);
     saves_load(kept);
     lean_options_load(kept);
     if (demo) lean_demo_start();
@@ -287,7 +229,9 @@ int main(void)
     saves_begin();
     beam_start(&cfg);
     picture_text("JACK IN THE DARK", "LOADING");
-    sound_start();
+    samples_mute(settings.sound_off);
+    sid_bus_speaker(!settings.speaker_off);
+    samples_init();
     if (cyw43_arch_init()) printf("no radio\n");
     else { pad_init(); card(); }
     printf("jack: %u MHz, settings %s\n", (unsigned)(clock_get_hz(clk_sys) / 1000000), stored ? "from the flash" : "default");

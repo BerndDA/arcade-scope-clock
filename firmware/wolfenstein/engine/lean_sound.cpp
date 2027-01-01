@@ -1,5 +1,5 @@
 /*
- * The engine's sound (id_sd.cpp) for one stream of bytes, the SIDKick's DAC mode: its sampled sounds, eight at a time,
+ * The engine's sound (id_sd.cpp) for one stream, the SIDKick's DAC: its sampled sounds, eight at a time,
  * read in place, and AdLib's effects and songs by adlib.cpp, the notes 700 steps a second as in the original.
  * lean_sound() may interrupt the rest (on the Pico it does): what it reads is switched off first and on last.
  * No stereo: the clock has one speaker. GPL-2.0, as Intenseflow.
@@ -64,7 +64,7 @@ static void tick(void)
 
 #define PART 32
 #define MUSIC 26.0f                             /* a voice at its loudest, of 127; the engine has 16 */
-extern "C" int lean_sound(uint8_t *out, int n)
+extern "C" int lean_sound(int16_t *out, int n)
 {
     static int part;                            /* of the next tick */
     static float slow;                          /* silence after the last note: the chip rests */
@@ -95,8 +95,8 @@ extern "C" int lean_sound(uint8_t *out, int n)
             }
             const float m = music[i] * MUSIC;
             if (m > 0.4f || m < -0.4f) slow = 0.0f; else slow += 1.0f;
-            s = s / 256 + (int)lrintf(m) + 128;
-            out[i] = (uint8_t)(s < 0 ? 0 : s > 255 ? 255 : s);
+            s += (int)lrintf(m * 256.0f);
+            out[i] = (int16_t)(s < -32768 ? -32768 : s > 32767 ? 32767 : s);
         }
     }
     return any || slow < 2000.0f;
