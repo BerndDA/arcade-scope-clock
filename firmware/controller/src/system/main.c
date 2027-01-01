@@ -644,7 +644,9 @@ void app_stick(const char *args)
 		digi_stop();
 		set_scene(SCENE_TEST, true);
 	}
-	sticks = scene == SCENE_TEST && stick_command(args);
+	size_t n;
+	uint8_t *const ram = mode_ram_rest(0, &n);
+	sticks = scene == SCENE_TEST && stick_command(args, ram, (uint32_t)n);
 	keep_again();
 	if (!sticks) set_scene(before_stick, true);
 }

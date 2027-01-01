@@ -46,6 +46,8 @@ static const char *error = "";
 static bool singing, sang, new_told;      /* a song: it said something; just now */
 static struct told *telling;
 static uint32_t told_us;
+static uint32_t looked, longest;        /* us: the last look at the ring; the longest time without one */
+static uint32_t ris;                     /* the UART's errors since the request */
 
 _Static_assert(STICK_MEM >= (1 << RING_BITS) + 2 * (sizeof(struct side) + 8), "room for the ring and what belongs to it");
 _Static_assert(STICK_LEAST >= 2 * 2048 + SIDE_LEAST + 16, "room for the smallest ring");
@@ -170,7 +172,8 @@ static void begin(const char *name, uint8_t *to, uint32_t max, struct sfile_ask 
 	rx->ask = a;
 	rx->ask.speed = speed;
 	strcpy(rx->ask.name, name);
-	began = moved = time_us_32();
+	began = moved = looked = time_us_32();
+	longest = ris = 0;
 	state = STICK_BUSY;
 	ask();
 }
@@ -201,6 +204,9 @@ enum stick_state stick_poll(void)
 	wr += (at - wr) & rx->mask;
 	const bool again = sfile_take(rx, wr, take);
 	const uint32_t now = time_us_32();
+	if (now - looked > longest) longest = now - looked;
+	looked = now;
+	ris |= uart_get_hw(uart0)->ris;
 	got = rx->got;
 	if (rx->known && !first) {
 		first = moved = now;
@@ -296,24 +302,26 @@ void stick_command_leave(void)
 {
 	if (phase == OFF) return;
 	stick_stop();
+	stick_memory(NULL, 0);
 	sid_bus_snes(false);
 	sound_resume();
 	phase = OFF;
 }
 
-bool stick_command(const char *args)
+bool stick_command(const char *args, uint8_t *ram, uint32_t n)
 {
 	char *end;
 	const unsigned long baud = strtoul(args, &end, 10);
 	const bool given = end != args && *end == ' ';
-	const uint8_t s = (uint8_t)(given && baud <= 3000000 ? baud / 100000 : given ? 0 : 30);
+	const uint8_t s = (uint8_t)(given && baud <= SFILE_FASTEST * 100000ul ? baud / 100000 : given ? 0 : FASTEST);
 
 	if (!sid_bus_wired()) { printf("stick: not with this build: a SIDKick in the SID board's socket (SID=SIDKICK) and its wire back\n"); return false; }
 	if (given) args = end + 1;
-	if (!s || !*args || strlen(args) > SFILE_NAME) { printf("? @stick [BAUD] NAME, 100000 to 3000000, that unless said\n"); return false; }
+	if (!s || !*args || strlen(args) > SFILE_NAME) { printf("? @stick [BAUD] NAME, 100000 to %d, %d unless said\n", SFILE_FASTEST * 100000, FASTEST * 100000); return false; }
 	speed = s;
 	strcpy(file, args);
 	stick_stop();
+	lent = place(ram, n, RING_BITS + 1, sizeof(struct side));       /* larger than else, for the faster ones: 32 KB, the most the DMA goes round in */
 	if (phase == OFF) {
 		sound_pause();
 		sid_bus_snes(true);
@@ -345,6 +353,8 @@ void stick_command_poll(void)
 			       (unsigned long)size, (unsigned long)rx->crc, (unsigned long)((uint64_t)size * 1000 / (us ? us : 1)), speed * 100000u, (unsigned long)((first - told) / 1000),
 			       (unsigned long)(us / 1000), (unsigned long)asks, (unsigned long)rx->bad, (unsigned long)rx->gaps);
 		}
+		printf("stick: the ring of %u KB was looked at after %lu ms at the latest; the UART: %s%s\n", 1u << (bits - 10), (unsigned long)(longest / 1000),
+		       ris & (UART_UARTRIS_FERIS_BITS | UART_UARTRIS_BERIS_BITS) ? "wrong stop bits " : "", ris & UART_UARTRIS_OERIS_BITS ? "overrun" : ris & (UART_UARTRIS_FERIS_BITS | UART_UARTRIS_BERIS_BITS) ? "" : "fine");
 		stick_stop();
 		speed = FASTEST;
 		told = now;

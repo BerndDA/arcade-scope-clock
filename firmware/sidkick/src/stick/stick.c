@@ -176,7 +176,7 @@ void __not_in_flash_func(stick_hears)(uint8_t adr, uint8_t val)
 		if (a.from & 0xFFFF) song.tells = false;
 		return;
 	}
-	if (!a.speed || a.speed > 30) return;
+	if (!a.speed || a.speed > SFILE_FASTEST) return;
 	asks++;
 	__dmb();
 	asked = a;

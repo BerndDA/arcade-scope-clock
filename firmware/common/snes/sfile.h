@@ -1,6 +1,6 @@
 /*
  * A file from the USB stick on the SIDKick (../../sidkick/src/stick) to the clock: what both say. To the SIDKick over the
- * SID's bus, back over the wire (sback.h's), up to 3 Mbaud. Both ends without hardware; ../../sidkick/test/stick.c.
+ * SID's bus, back over the wire (sback.h's), up to SFILE_FASTEST. Both ends without hardware; ../../sidkick/test/stick.c.
  *
  * To get there: as to the SNES' sound chip (slink.h). Away: $FC, $F9 to $D41F, as from that.
  *
@@ -38,6 +38,7 @@
 
 enum { SFILE_BEGIN = 0x10, SFILE_MORE = 0x00, SFILE_HEAD = 0xC3, SFILE_FILE = 'F', SFILE_WRITE = 'W', SFILE_IS = 'I', SFILE_DATA = 'D', SFILE_SONG = 'M', SFILE_DAC = 'S',
        SFILE_PART = 'P', SFILE_WHOLE = 'E', SFILE_AWAY = 'X' };
+#define SFILE_FASTEST 94                /* 9.375 Mbaud: both UARTs run with 150 MHz. What the clock asks for: stick.c there */
 #define SFILE_SAMPLE 0x08               /* where the samples go */
 enum { SFILE_PAUSED = 1, SFILE_DARK = 2 };
 enum { SFILE_MOST = 1024, SFILE_NAME = 96, SFILE_ROUND = 9, SFILE_BYTES = 2560, SFILE_LARGEST = 65536 };     /* ROUND: a packet is that much longer than its data; BYTES: written at once; LARGEST: a file that is made */

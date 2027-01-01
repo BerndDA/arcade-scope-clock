@@ -24,4 +24,6 @@ void fast_start(void)
 	vreg_set_voltage(VREG_VOLTAGE_1_30);
 	sleep_ms(2);
 	set_sys_clock_khz(300000, true);
+	/* the SDK has left the UART 48 MHz, 3 Mbaud at most; with these, as many as the clock's has, 9.4 */
+	clock_configure_int_divider(clk_peri, 0, CLOCKS_CLK_PERI_CTRL_AUXSRC_VALUE_CLK_SYS, 300000000, 2);
 }

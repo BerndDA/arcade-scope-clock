@@ -42,8 +42,9 @@ bool stick_has_not(void);               /* after FAILED: the stick is there, the
 bool stick_none(void);                  /* after FAILED: there is no stick that can be read */
 
 /* @stick [BAUD] NAME: a file, its crc32 and how long it took; it isn't kept. In the test pattern, where the modes' RAM is
- * free. The SIDKick is the SNES' sound chip for it, and for 4 s after: the next file begins at once */
-bool stick_command(const char *args);   /* false: it says why */
+ * free. The SIDKick is the SNES' sound chip for it, and for 4 s after: the next file begins at once.
+ * ram: for a ring of 32 KB, aligned to that, and STICK_MEM's rest; if it doesn't fit, its own */
+bool stick_command(const char *args, uint8_t *ram, uint32_t n);   /* false: it says why */
 void stick_command_poll(void);          /* every frame */
 bool stick_command_busy(void);
 void stick_command_leave(void);         /* the SID again; also in the middle */
