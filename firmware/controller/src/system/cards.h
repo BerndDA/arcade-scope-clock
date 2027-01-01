@@ -11,5 +11,6 @@ void card_cal(void);       /* the calibration picture */
 void card_letters(void);   /* @letters */
 void card_strokes(void);   /* @strokes */
 void card_tilted(void);
+void card_fill(void);       /* the stick is filled */
 void card_sidkick(void);    /* @tilt */
 void card_spirals(void);   /* @spiral */

@@ -42,7 +42,7 @@
 #   make preview  the menu, @cal and @strokes as the beam draws them
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Wdouble-promotion -Werror -Isrc/output -Isrc/sound -Isrc/scenes -Isrc/system -I../common/crazy -I../common/scope
 
-check: build-host/sidkick.so build-host/weather_test build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/snes_wire_test build-host/song.spc build-host/roms_test build-host/times_test build-host/keep_test build-host/mod_test build-host/menu_test build-host/install_test build-host/brightness_test build-host/stations_test build-host/encoder_test
+check: build-host/sidkick.so build-host/weather_test build-host/remote_test build-host/stream_test build-host/vfill_test build-host/snes_test build-host/snes_wire_test build-host/song.spc build-host/roms_test build-host/fill_test build-host/times_test build-host/keep_test build-host/mod_test build-host/menu_test build-host/install_test build-host/brightness_test build-host/stations_test build-host/encoder_test
 	build-host/menu_test
 	build-host/encoder_test
 	build-host/weather_test
@@ -58,6 +58,7 @@ check: build-host/sidkick.so build-host/weather_test build-host/remote_test buil
 	node ../../simulator/tools/snes-check.js build-host/snes-view
 	build-host/roms_test > build-host/roms_test.log || { tail -3 build-host/roms_test.log; exit 1; }; tail -1 build-host/roms_test.log
 	build-host/times_test
+	build-host/fill_test > build-host/fill_test.log || { tail -2 build-host/fill_test.log; exit 1; }; tail -1 build-host/fill_test.log
 	build-host/keep_test
 	[ ! -f ../sidkick/build/flash.bin ] || python3 test/sidkick_test.py build-host/sidkick.so ../sidkick/build/flash.bin ../sidkick/build/skpico-0.31.bin ../../build/sidkick/sidkick-original.bin
 	python3 test/serve_test.py
@@ -113,6 +114,9 @@ build-host/mod_still: test/mod_still.c test/svg.h $(wildcard ../common/mod/*.c .
 	cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -I../common/mod -I../common/scope -o $@ test/mod_still.c $(addprefix ../common/mod/,mod.c xmc.c song.c) $(wildcard ../common/scope/*.c) -lm
 
 # The games from the server, on a simulated network
+build-host/fill_test: test/fill_test.c src/system/fill.c src/system/fill.h src/system/remote.c src/system/remote.h src/sound/stick.h ../common/snes/sfile.h ../common/snes/sback.h
+	@mkdir -p build-host
+	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/snes '-DMODE_VAR(x)=' -o $@ test/fill_test.c src/system/crc32.c
 build-host/roms_test: test/roms_test.c src/system/roms.c src/system/roms.h src/system/remote.c src/system/remote.h src/system/crc32.c src/system/fetch.h src/system/spare.h src/system/mode.h src/system/keep.h
 	@mkdir -p build-host
 	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -Itest/fake $(filter -I%,$(CFLAGS)) '-DMODE_VAR(x)=' -o $@ test/roms_test.c src/system/remote.c src/system/crc32.c

@@ -17,6 +17,8 @@ void stick_get(const char *name, uint8_t *to, uint32_t max);
 /* n bytes (SFILE_BYTES at most) into a file below SFILE_OURS, from `at` on: in place; if there is none yet it is made, size bytes
  * long. data stays until it is over. Written twice if its answer got lost */
 void stick_put(const char *name, uint32_t at, const uint8_t *data, uint32_t n, uint32_t size);
+/* As the clock fills it (fill.h): SFILE_PART, _WHOLE or _AWAY, see sfile.h. data stays until it is over */
+void stick_fill(uint8_t what, const char *name, uint32_t at, const uint8_t *data, uint32_t n, uint32_t size);
 /* A tracker's song that the SIDKick reads and plays itself (SFILE_SONG), and what it tells about it. Every frame, with the
  * same `which` as long as it shall not start anew; volume: sid_bus_volume(); how: SFILE_PAUSED, SFILE_DARK. news: *t is new, it may be that often. FAILED
  * (stick_error): it hears nothing, or not any more. Its memory first (stick_memory). Over by stick_stop */
@@ -27,6 +29,8 @@ enum stick_state stick_song(const char *name, uint8_t which, uint8_t volume, uin
 /* Other memory for the next files: a ring as large as fits into these n bytes, a small one with a slower wire; from STICK_MEM on it is the
  * whole speed. false: too small. NULL: its own again. Not while a file comes, and then nothing that is kept (stick_spare) */
 bool stick_memory(uint8_t *at, uint32_t n);
+/* Its whole own memory elsewhere: STICK_MEM bytes, also for writing */
+void stick_memory_whole(uint8_t *at);
 #define STICK_SPARE 5120u
 uint8_t *stick_spare(void);             /* so much of its memory for who asks, until the modes' RAM is another's */
 enum stick_state stick_poll(void);      /* every frame */

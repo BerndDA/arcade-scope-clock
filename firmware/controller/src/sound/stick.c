@@ -21,6 +21,7 @@
 #define STILL_US 300000u        /* nothing came: once more */
 #define DEAF_US 1200000u        /* never anything: a SIDKick without this firmware */
 #define WRITE_US 1000000u       /* the same when it writes: a new file, with its folder */
+#define PART_US 200000u         /* the same when it is filled: twice does no harm */
 #define GIVE_UP_US 5000000u     /* in the middle of a file */
 #define RING_BITS 14            /* at most; a loop that takes 40 ms is no gap with any of them (stick_memory) */
 static uint8_t own[STICK_MEM] MODE_VAR(spc);    /* the DMA's ring, wherever it fits, and rx */
@@ -97,6 +98,11 @@ bool stick_memory(uint8_t *at, uint32_t n)
 		return lent = true;
 	}
 	return false;
+}
+void stick_memory_whole(uint8_t *at)
+{
+	speed = FASTEST;
+	lent = place(at, STICK_MEM, RING_BITS, sizeof(struct side));
 }
 uint8_t *stick_spare(void) { places(); return side->spare; }
 
@@ -176,6 +182,12 @@ void stick_put(const char *name, uint32_t at, const uint8_t *data, uint32_t n, u
 	begin(name, NULL, 0, (struct sfile_ask){.write = true, .from = at, .data = data, .n = n, .size = made});
 }
 
+void stick_fill(uint8_t what, const char *name, uint32_t at, const uint8_t *data, uint32_t n, uint32_t all)
+{
+	if (!n || n > SFILE_BYTES) { fail("too much at once"); return; }
+	begin(name, NULL, 0, (struct sfile_ask){.write = true, .fill = what, .from = at, .data = data, .n = n, .size = all});
+}
+
 static void take(uint32_t at, const uint8_t *d, uint32_t n) { if (dest && at + n <= room) memcpy(dest + at, d, n); }
 
 enum stick_state stick_poll(void)
@@ -223,7 +235,7 @@ enum stick_state stick_poll(void)
 		fail(rx->known || write ? "the stick stopped" : starts ? "the stick doesn't start" : heard ? why[SFILE_WAIT] : "the SIDKick knows no stick (make update in firmware/sidkick)");
 		return state;
 	}
-	if (again || (now - asked > (waits ? WAIT_US : write ? WRITE_US : STILL_US) && (!rx->known || now - moved > STILL_US))) ask();
+	if (again || (now - asked > (waits ? WAIT_US : write ? rx->ask.fill ? PART_US : WRITE_US : STILL_US) && (!rx->known || now - moved > STILL_US))) ask();
 	return state;
 }
 

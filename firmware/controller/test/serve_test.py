@@ -65,6 +65,10 @@ with tempfile.TemporaryDirectory() as d:
     tunes = os.path.join(d, "in")
 
     assert "no.sid: not a SID tune, left out" in write(tunes, comics)
+    for line in disk("lists.txt").decode().splitlines()[1:]:
+        size, crc, kind = line.split()
+        assert len(disk(kind + ".txt")) == int(size) and f"{zlib.crc32(disk(kind + '.txt')):08x}" == crc
+    assert disk("lists.txt").startswith(b"SCOPE1 2\n")
     got = index(disk, "tunes")
     assert list(got) == ["a.sid", "B tune.sid"] and got["a.sid"] == a and got["B tune.sid"] == b
     got = index(disk, "comics")

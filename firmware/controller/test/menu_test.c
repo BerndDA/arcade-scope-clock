@@ -25,6 +25,8 @@ static int entry_of(const char *name) { for (int k = 0; k < ON_SERVER; k++) if (
 
 const char *roms_label(enum rom_kind k) { (void)k; return ""; }
 void roms_step(enum rom_kind k, int dir) { (void)k; (void)dir; }
+static bool kick;
+bool sid_bus_wired(void) { return kick; }
 void sid_bus_mute(bool on) { (void)on; }
 void sid_bus_speaker(bool on) { (void)on; }
 bool roms_firmware(const char *name) { return entry_of(name) >= 0; }
@@ -246,6 +248,14 @@ int main(void)
 	/* a setting: turning changes it, the push keeps it */
 	AT("SETTINGS");
 	menu_knob_push();
+	AT("USB STICK");
+	const int stick = sel;
+	menu_lines(&title, l, &sel);
+	if (strcmp(l[stick].value, "NO SIDKICK") || menu_knob_push() != MENU_NONE) { printf("the stick without a SIDKick\n"); bad++; }
+	kick = true;
+	strcpy(settings.server, "mac");
+	menu_lines(&title, l, &sel);
+	if (strcmp(l[stick].value, "UPDATE") || menu_knob_push() != MENU_FILL) { printf("the stick's update\n"); bad++; }
 	AT("DRIFT");
 	const bool drift = settings.drift;
 	if (menu_knob_push() != MENU_NONE || settings.drift != drift || menu_knob_turn(1) != MENU_SETTING || settings.drift == drift) { printf("encoder: not the drift\n"); bad++; }

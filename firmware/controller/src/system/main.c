@@ -62,6 +62,7 @@
 #include "sidtest.h"
 #include "stick.h"
 #include "sidkick_card.h"
+#include "fill_card.h"
 #include "radio.h"
 #include "remote.h"
 #include "roms.h"
@@ -84,6 +85,8 @@ static bool updates;   /* @sidkick: the SIDKick's updater */
 static enum scene scene = SCENE_DIGITAL;
 static enum scene before_video = SCENE_DIGITAL;   /* back there when the stream ends */
 static enum scene before_updates = SCENE_DIGITAL;
+static bool fills;     /* the stick is filled (fill.h), in the test pattern */
+static enum scene before_fill;
 static enum scene before_trailer = SCENE_DIGITAL; /* and there when the trailer is over */
 
 static uint32_t ms_now(void) { return to_ms_since_boot(get_absolute_time()); }
@@ -116,6 +119,7 @@ static void set_scene(enum scene s, bool attract)
 	}
 	stick_command_leave();
 	keep_leave();
+	if (fills) { fill_stop(); fills = false; roms_forget(); }
 	if (updates) {
 		if (sidkick_busy()) {
 			printf("%s: not while the SIDKick is written\n", scene_names[s]);
@@ -281,7 +285,7 @@ static const struct menu_app *own_menu(void)
 
 static void open_menu(void)
 {
-	if (updates && sidkick_busy()) return;
+	if ((updates && sidkick_busy()) || (fills && fill_look()->phase < FILL_DONE)) return;
 	menu_open = menu_new = true;
 	brightness_look();
 	menu_reset(own_menu());   /* opens on the scene's own page, or else on the first */
@@ -372,6 +376,7 @@ static void menu_act(enum menu_action a)
 	case MENU_SCENE: *game_waits = 0; set_scene(menu_scene(), false); close_menu(); break;
 	case MENU_SETTING: save_later(); break;
 	case MENU_CAL: cal_enter(); close_menu(); break;
+	case MENU_FILL: close_menu(); app_fill(); break;
 	case MENU_GAME: app_game(menu_game()); break;
 	default: break;
 	}
@@ -585,12 +590,36 @@ void app_sidkick(void)
 	set_scene(SCENE_TEST, true);
 	updates = scene == SCENE_TEST && sidkick_enter();
 }
+/* ---- @fill: the stick on the SIDKick from the server (fill.c). Another scene ends it */
+void app_fill(void)
+{
+	if (updates || vice_active()) { printf("fill: not now, the SID is taken\n"); return; }
+	if (fills && fill_busy()) return;
+	if (menu_open) close_menu();
+	before_fill = scene;
+	sidtest_stop();
+	digi_stop();
+	set_scene(SCENE_TEST, true);
+	size_t n;
+	uint8_t *const ram = mode_ram_rest(0, &n);
+	fills = scene == SCENE_TEST && fill_start(ram, n);
+	if (!fills) set_scene(before_fill, true);
+}
+static void fill_see(void)
+{
+	static enum fill_phase was;
+
+	if (!fills) { was = FILL_OFF; return; }
+	fill_poll();
+	if (fill_look()->phase != was) { was = fill_look()->phase; card_fill(); }
+	if (!fill_busy()) set_scene(before_fill, true);
+}
 /* ---- @stick: a file from the stick on the SIDKick (stick.c), in the test pattern: the modes' RAM is free there */
 static bool sticks;
 static enum scene before_stick;
 void app_stick(const char *args)
 {
-	if (updates || vice_active()) { printf("stick: not now, the SID is taken\n"); return; }
+	if (updates || fills || vice_active()) { printf("stick: not now, the SID is taken\n"); return; }
 	if (menu_open) close_menu();
 	if (!sticks || scene != SCENE_TEST) {   /* (else the SIDKick is still there from the file before) */
 		before_stick = scene;
@@ -615,10 +644,10 @@ static void stick_look(void)
 /* What is kept on the stick: while nothing sounds, nobody is at the menu and the modes' RAM is free */
 static void keep_look_after(void)
 {
-	const bool quiet = (scene == SCENE_DIGITAL || scene == SCENE_ANALOG) && (!menu_open || *game_waits || roms_may_come()) && !vice_active() && !updates && !sticks &&
+	const bool quiet = (scene == SCENE_DIGITAL || scene == SCENE_ANALOG) && (!menu_open || *game_waits || roms_may_come()) && !vice_active() && !updates && !sticks && !fills &&
 	                   !digi_playing() && !sidtest_running() && !sd_tracks();
 	/* and a scene's file, while it waits for that (roms.h, remote.h) */
-	const bool waits = remote_wants_stick() || mod_tunes_by_sidkick(), stick = roms_wants_stick() || waits, file = (mode_now() || scene == SCENE_TUNES) && (roms_waits() || waits) && !vice_active() && !updates && !sticks;
+	const bool waits = remote_wants_stick() || mod_tunes_by_sidkick(), stick = roms_wants_stick() || waits, file = (mode_now() || scene == SCENE_TUNES) && (roms_waits() || waits) && !vice_active() && !updates && !sticks && !fills;
 	keep_poll(quiet || file, stick || (!file && (times_want_stick() || (!menu_open && notes_want_stick()))), file);
 }
 
@@ -936,8 +965,9 @@ int main(void)
 		}
 		updates_poll();
 		stick_look();
+		fill_see();
 		keep_look_after();
-		if (!updates && !sticks) {         /* (no long wait meanwhile) */
+		if (!updates && !sticks && !fills) {         /* (no long wait meanwhile) */
 			if (!vice_active() && scene != SCENE_VIDEO) roms_poll();
 			if ((!menu_open || *game_waits) && !vice_active()) notes_poll();
 			if (!vice_active() && scene != SCENE_VIDEO) times_poll();
@@ -969,6 +999,7 @@ int main(void)
 				card_menu();
 			}
 			else if (updates) sidkick_draw(dl, sidkick_look(), (float)(now % 60000) / 1000.0f);
+			else if (fills) fill_draw(dl, fill_look(), (float)(now % 60000) / 1000.0f);
 			else if (scene == SCENE_TEST && cal) calib_draw(dl);
 			else if (scene == SCENE_TEST && letters) letters_draw(dl);
 			else if (scene == SCENE_TEST && strokes) strokes_draw(dl);

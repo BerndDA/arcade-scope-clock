@@ -23,6 +23,7 @@ enum menu_action {
 	MENU_SCENE,     /* show menu_scene() (and close) */
 	MENU_SETTING,   /* a setting changed: save when the menu closes */
 	MENU_CAL,       /* CALIBRATE: the circle generator's calibration picture (and close) */
+	MENU_FILL,      /* USB STICK: fill it from the server (and close) */
 	MENU_GAME,      /* GAMES: restart into menu_game(), which comes from the server if it isn't in the flash */
 };
 

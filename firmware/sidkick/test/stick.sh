@@ -19,6 +19,7 @@ $d/stick $d/files.cdr none.spc 4
 $d/stick $d/empty.cdr SCOPE.BIN 3
 cp $d/files.cdr $d/written.cdr
 $d/stick $d/written.cdr write
+$d/stick $d/written.cdr fill
 $d/stick $d/written.cdr SCOPE.BIN 0 $crc
 # the file system as it was? (only looks)
 disk=$(hdiutil attach -nomount -readonly -imagekey diskimage-class=CRawDiskImage $d/written.cdr | awk '/FAT/ { print $1 }')

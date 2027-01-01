@@ -13,6 +13,7 @@
 struct settings settings;
 const char *roms_label(enum rom_kind k) { (void)k; return ""; }
 void roms_step(enum rom_kind k, int dir) { (void)k; (void)dir; }
+bool sid_bus_wired(void) { return false; }
 void sid_bus_mute(bool on) { (void)on; }
 void sid_bus_speaker(bool on) { (void)on; }
 bool roms_known(void) { return false; }

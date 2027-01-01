@@ -8,6 +8,7 @@
 #include <stdio.h>
 
 #include "files.h"
+#include "fill_card.h"
 #include "mode.h"
 #include "pad.h"
 #include "roms.h"
@@ -237,6 +238,21 @@ void card_tilted(void)
 }
 
 /* @sidkick: at each new phase */
+void card_fill(void)
+{
+	const struct fill_view *const v = fill_look();
+	char s[48];
+
+	pad_picture_later(0);
+	pad_card_begin();
+	pad_card_line('K', "USB STICK");
+	pad_card_line('T', "%s", v->phase == FILL_DONE ? "Done" : v->phase == FILL_FAILED ? "It didn't work" : "From the server");
+	fill_line(s, sizeof s, v);
+	if (v->phase >= FILL_DONE) pad_card_line('S', "%s", s);
+	else pad_card_line('X', "What is new goes to the stick on the SIDKick. Don't switch anything off.");
+	pad_card_send();
+}
+
 void card_sidkick(void)
 {
 	const struct sidkick_view *const v = sidkick_look();

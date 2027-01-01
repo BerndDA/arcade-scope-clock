@@ -18,6 +18,7 @@ What the clock asks for:
                          menu and the boot loader (../../boot): its file's name, and the title from its description in CMake
     /spc/<crc32>         a song of the SNES by itself; its name in the index: GAME/TITLE, a game's one after the other
     /mod/<crc32>         an Amiga module (.mod), or FastTracker's (.xm) as xm.py packs it, up to MOD_MAX bytes
+    /lists.txt           all these lists, as files in a list: bytes, crc32, the kind. For @fill (src/system/fill.h)
     /radio.txt           the web radio's stations, an M3U playlist: tools/radio.m3u (or a .m3u FILE), without what the clock can't play
     /weather             now and the next three days (weather.py), for the place in server/weather.txt; 404 without one
     /state/<name>        what the clock wants to find again (its scene, ...): PUT stores up to 4 KB, GET reads it. It
@@ -390,6 +391,18 @@ def write(out, kinds):
                 os.remove(os.path.join(folder, old))
 
 
+def lists(out):
+    """lists.txt, for the clock that fills the stick (src/system/fill.h): every list there, tunes.txt after the further ones"""
+    names = sorted((f[:-4] for f in os.listdir(out) if re.fullmatch(r"[a-z]{1,12}\.txt", f) and f != "lists.txt"),
+                   key=lambda k: ("tunes", k == "tunes", k) if k.startswith("tunes") else (k, False, k))
+    text = f"{MAGIC} {len(names)}\n"
+    for k in names:
+        with open(os.path.join(out, k + ".txt"), "rb") as f:
+            data = f.read()
+        text += f"{len(data)} {zlib.crc32(data):08x} {k}\n"
+    replace(os.path.join(out, "lists.txt"), text.encode("ascii"))
+
+
 def address():
     """This computer's in the home network; nothing is sent"""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
@@ -462,9 +475,9 @@ def main():
         paths += listed([SPC], SONGS)
     if not paths:
         raise Failed("no files: .sid files in server/tunes/, make comics, make giana D64=..., or name some")
-    lists = [f for f in paths if f.lower().endswith(".m3u")] or ([] if a.files else [RADIO])
-    radio = stations(lists[0]) if lists else None
-    kinds = collect([f for f in paths if f not in lists])
+    playlists = [f for f in paths if f.lower().endswith(".m3u")] or ([] if a.files else [RADIO])
+    radio = stations(playlists[0]) if playlists else None
+    kinds = collect([f for f in paths if f not in playlists])
     if not kinds and not radio:
         raise Failed("no file to serve")
     out = os.path.realpath(a.out)
@@ -476,6 +489,7 @@ def main():
         print(f"  radio: {radio.count(b'#EXTINF')} stations")
     elif os.path.exists(path):
         os.remove(path)
+    lists(out)
     if a.write:
         return
     place = weather.stored()

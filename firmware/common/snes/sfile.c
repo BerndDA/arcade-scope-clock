@@ -3,6 +3,8 @@
 
 #include <string.h>
 
+static bool fills(uint8_t what) { return what == SFILE_PART || what == SFILE_WHOLE || what == SFILE_AWAY; }
+
 bool sfile_heard(struct sfile_heard *h, uint8_t adr, uint8_t val, struct sfile_ask *a)
 {
 	if (adr == SFILE_BEGIN) { h->b[0] = val; h->n = 1; return false; }
@@ -10,7 +12,7 @@ bool sfile_heard(struct sfile_heard *h, uint8_t adr, uint8_t val, struct sfile_a
 	h->b[h->n++] = val;
 	if (h->n < 4) return false;
 	const uint32_t len = h->b[2] | (uint32_t)h->b[3] << 8;
-	const bool write = h->b[0] == SFILE_WRITE;
+	const bool write = h->b[0] == SFILE_WRITE || fills(h->b[0]);
 	const bool song = h->b[0] == SFILE_SONG, dac = h->b[0] == SFILE_DAC;
 	if ((h->b[0] != SFILE_FILE && !write && !song && !dac) || len < (write ? 12 : dac ? 5 : 6) || len > (write ? 10 + SFILE_NAME + SFILE_BYTES : 5 + SFILE_NAME)) { h->n = 0; return false; }
 	if (h->n < 4 + len + 4) return false;
@@ -20,6 +22,7 @@ bool sfile_heard(struct sfile_heard *h, uint8_t adr, uint8_t val, struct sfile_a
 	if (!name != dac || name > SFILE_NAME || at + name > 4 + len) return false;
 	a->number = h->b[1];
 	a->write = write;
+	a->fill = fills(h->b[0]) ? h->b[0] : 0;
 	a->song = song;
 	a->dac = dac;
 	a->from = sfile_get(h->b + 4);
@@ -45,7 +48,7 @@ uint32_t sfile_request(uint8_t *out, const struct sfile_ask *a)
 	const uint32_t n = (uint32_t)strlen(a->name), at = a->write ? 14 : 9, len = at - 4 + n + (a->write ? a->n : 0);
 
 	if (!n != a->dac || n > SFILE_NAME || (a->write && (!a->n || a->n > SFILE_BYTES))) return 0;
-	out[0] = a->write ? SFILE_WRITE : a->song ? SFILE_SONG : a->dac ? SFILE_DAC : SFILE_FILE; out[1] = a->number; out[2] = (uint8_t)len; out[3] = (uint8_t)(len >> 8);
+	out[0] = a->write ? a->fill ? a->fill : SFILE_WRITE : a->song ? SFILE_SONG : a->dac ? SFILE_DAC : SFILE_FILE; out[1] = a->number; out[2] = (uint8_t)len; out[3] = (uint8_t)(len >> 8);
 	sfile_put(out + 4, a->from);
 	out[8] = a->speed;
 	if (a->write) {

@@ -150,7 +150,7 @@ def main():
     host = a.card or a.at or address()
     ask = on_card if a.card else over_wifi
     # tunes.txt after the further lists it speaks of (tunesaa ...)
-    kinds = sorted((f[:-4] for f in os.listdir(WWW) if re.fullmatch(r"[a-z]{1,12}\.txt", f)), key=lambda k: ("tunes", k == "tunes", k) if k.startswith("tunes") else (k, False, k))
+    kinds = sorted((f[:-4] for f in os.listdir(WWW) if re.fullmatch(r"[a-z]{1,12}\.txt", f) and f != "lists.txt"), key=lambda k: ("tunes", k == "tunes", k) if k.startswith("tunes") else (k, False, k))
     if a.only:
         kinds = [k for k in kinds if k == a.only]
         if not kinds:
@@ -180,6 +180,9 @@ def main():
         stored(ask(host, "PUT", f"/{kind}.txt", new)[0], f"/{kind}.txt")
         for c in gone:
             ask(host, "DELETE", f"/{kind}/{c}")
+    # last of all: now the lists there are these (src/system/fill.h)
+    if a.stick and not a.only and not a.check:
+        stored(ask(host, "PUT", "/lists.txt", read(os.path.join(WWW, "lists.txt")))[0], "/lists.txt")
     state = os.path.join(WWW, "state")
     for name in sorted(os.listdir(state)) if os.path.isdir(state) and not a.check else ():
         if not name.endswith("-old") and re.fullmatch(r"[a-z0-9-]{1,32}", name) and ask(host, "GET", f"/state/{name}")[0] == 404:

@@ -123,7 +123,7 @@ static void tell(void)
 	s.on = player.on;
 	s.volume = player.rx.volume + 1;
 #ifndef FROM_RAM
-	s.more = true;
+	s.more = s.fills = true;
 	s.dac = player.dac != 0;
 #endif
 	s.up_ms = (uint32_t)(time_us_64() / 1000);

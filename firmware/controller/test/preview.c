@@ -23,6 +23,7 @@
 #include "../src/system/roms.h"
 const char *roms_label(enum rom_kind k) { return k == ROM_VECTREX ? "MINE STORM" : "TETRIS"; }
 void roms_step(enum rom_kind k, int dir) { (void)k; (void)dir; }
+bool sid_bus_wired(void) { return false; }
 void sid_bus_mute(bool on) { (void)on; }
 
 struct settings settings = {.drift = true, .round = true};

@@ -1,6 +1,7 @@
 /* src/stick/read.c and ../common/snes/sfile.c, both ends, on the Mac; the stick is an image:
  *   stick IMAGE NAME RESULT [CRC32 LOSS]   LOSS: of so many bytes on the wire one is lost or wrong, 0: none
- *   stick IMAGE write              what the clock keeps, written to the image (a copy) */
+ *   stick IMAGE write              what the clock keeps, written to the image (a copy)
+ *   stick IMAGE fill               the clock fills it (a copy) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -110,9 +111,93 @@ static int writing(void)
 	return 0;
 }
 
+/* As the clock fills it: whole files in parts, some said twice or not at all */
+static bool same(const char *name, const uint8_t *d, uint32_t size)
+{
+	static uint8_t b[300000];
+	FIL f;
+	UINT n = 0;
+	const bool ok = f_open(&f, name, FA_READ) == FR_OK && f_size(&f) == size && f_read(&f, b, sizeof b, &n) == FR_OK && n == size && !memcmp(b, d, size);
+	f_close(&f);
+	return ok;
+}
+static uint8_t big[300000];
+static int part(struct sfile_ask *q, uint32_t at, uint32_t size)
+{
+	q->fill = SFILE_PART;
+	q->from = at;
+	q->n = size - at < SFILE_BYTES ? size - at : SFILE_BYTES;
+	q->data = big + at;
+	q->size = size;
+	return request(q);
+}
+static int whole(struct sfile_ask *q, uint32_t size, uint32_t crc)
+{
+	static uint8_t c[4];
+	sfile_put(c, crc);
+	q->fill = SFILE_WHOLE;
+	q->from = 0;
+	q->size = size;
+	q->data = c;
+	q->n = 4;
+	return request(q);
+}
+static int filling(void)
+{
+	static const char *const odd[] = { "SCOPE.BIN", "scope-clock/state/kart", "scope-clock/STATE/kart", "scope-clock//state/kart", "scope-clock/../SCOPE.BIN", "scope-clock/new.tmp", "scope-clock\\state\\kart" };
+	struct sfile_ask q = { .write = true };
+	FILINFO info;
+
+	may_write = true;
+	MUST(stick_mount() == SFILE_OK);
+	for (int k = 0; k < 60; k++) {
+		const uint32_t size = k == 1 ? SFILE_BYTES : k == 2 ? 1 : 1 + (uint32_t)rand() % (k % 10 ? 9000 : sizeof big - 1);
+		for (uint32_t i = 0; i < size; i++) big[i] = (uint8_t)rand();
+		snprintf(q.name, sizeof q.name, "scope-clock/%s/%08x", k & 1 ? "games" : "tunesaa", k % 7);     /* some are there already */
+		if (!(k % 5)) { MUST(part(&q, 0, sizeof big) == SFILE_OK); if (k & 1) MUST(part(&q, SFILE_BYTES, sizeof big) == SFILE_OK); big[0]++; }  /* one that broke off */
+		for (uint32_t at = 0; at < size; at += q.n) {
+			MUST(part(&q, at, size) == SFILE_OK && says_size == at + q.n);
+			if (!(rand() % 4)) MUST(part(&q, at, size) == SFILE_OK && says_size == at + q.n);      /* its answer got lost */
+			if (at + 2 * SFILE_BYTES < size && !(rand() % 4)) { MUST(part(&q, at + 2 * SFILE_BYTES, size) == SFILE_NOT_WRITTEN && says_size == at + SFILE_BYTES); q.n = SFILE_BYTES; }
+		}
+		const uint32_t crc = sload_crc(0, big, size);
+		MUST(whole(&q, size, crc ^ 1) == SFILE_NOT_WRITTEN);
+		MUST(whole(&q, size + 1, crc) == SFILE_NOT_WRITTEN);
+		MUST(whole(&q, size, crc) == SFILE_OK && whole(&q, size, crc) == SFILE_OK);
+		MUST(whole(&q, size, crc ^ 1) == SFILE_NOT_WRITTEN);
+		MUST(same(q.name, big, size) && f_stat(SFILE_NEW, &info) == FR_NO_FILE);
+	}
+	q.fill = SFILE_AWAY;
+	q.n = 1;
+	MUST(request(&q) == SFILE_OK && f_stat(q.name, &info) == FR_NO_FILE && request(&q) == SFILE_OK);
+	for (unsigned k = 0; k < sizeof odd / sizeof *odd; k++) {
+		strcpy(q.name, odd[k]);
+		MUST(part(&q, 0, 100) == SFILE_NOT_WRITTEN && whole(&q, 100, 0) == SFILE_NOT_WRITTEN);
+		q.fill = SFILE_AWAY;
+		MUST(request(&q) == SFILE_NOT_WRITTEN);
+	}
+	/* full */
+	strcpy(q.name, "scope-clock/full");
+	uint32_t at = 0;
+	int r = SFILE_OK;
+	FIL f;
+	UINT n;
+	MUST(f_open(&f, "fills", FA_WRITE | FA_CREATE_NEW) == FR_OK);
+	while (f_write(&f, big, sizeof big, &n) == FR_OK && n == sizeof big) {}
+	f_lseek(&f, f_size(&f) - 50000); f_truncate(&f); f_close(&f);
+	for (; at < sizeof big && r == SFILE_OK; at += q.n) r = part(&q, at, sizeof big);
+	MUST(r == SFILE_NOT_WRITTEN && at > 40000 && f_stat(SFILE_NEW, &info) == FR_NO_FILE && f_stat(q.name, &info) == FR_NO_FILE);
+	f_unlink("fills");
+	MUST(part(&q, 0, 100) == SFILE_OK && whole(&q, 100, sload_crc(0, big, 100)) == SFILE_OK && same(q.name, big, 100));
+	fflush(img);
+	printf("stick: filling: whole files in parts, over others, broken off, a full stick: ok\n");
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
 	if (argc == 3 && !strcmp(argv[2], "write")) return !(img = fopen(argv[1], "r+b")) ? 2 : writing();
+	if (argc == 3 && !strcmp(argv[2], "fill")) return !(img = fopen(argv[1], "r+b")) ? 2 : filling();
 	struct sfile_heard h = { 0 };
 	struct sfile_ask a;
 	uint8_t q[16 + SFILE_NAME];
