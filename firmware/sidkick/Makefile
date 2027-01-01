@@ -6,6 +6,7 @@
 #   make sidtest    the same with the SID's code, to measure it (#33): then tools/sidtest.py
 #   make stick-file TO=/Volumes/NAME   a test file onto the USB stick (the clock: @stick SCOPE.BIN); make check-stick: both ends, on the Mac
 #   make image      build/flash.bin, the whole flash as it shall be: the original, ours, the loader. Nothing is sent
+#   make server     ours for the clock's server (server/sidkick.bin): SIDKICK in the clock's menu takes it from there. make update: by the Mac over the clock's USB
 #   make flash      ours and the loader into the SIDKick's flash (boot mode); make unflash: out again, only its own left
 #                   SKPICO=0.30: with its own firmware as it came, instead of 0.31 beta; both also change the version
 #   make check-loader   the loader's code and the SIDKick's DAC mode in an emulated processor; flash.py against a file
@@ -95,6 +96,12 @@ $(B)/update.so: src/update.c test/light.c src/update.h src/pulse.h $(SNES)/sload
 	cc -std=gnu11 -O2 -Wall -Wextra -fsanitize=undefined -fno-sanitize-recover=all -shared -fPIC -Isrc -I$(SNES) $< test/light.c -o $@
 # its parts don't depend on each other: side by side
 PARTS_LOADER = check-start check-update check-dac check-led $(addprefix check-flash-,$(notdir $(OTHER)))
+# ours for the clock's server, from where SIDKICK in its menu takes it (../controller/src/sound/sidkick_server.h)
+server: image check-loader check-stick check-tracker
+	@python3 -c "d = open('$(B)/flash.bin', 'rb').read()[0x100000:0x1F0000].rstrip(b'\xff'); open('../../server/sidkick.bin.new', 'wb').write(d.ljust(-len(d) % 4096 + len(d), b'\xff'))"
+	mv ../../server/sidkick.bin.new ../../server/sidkick.bin
+	python3 ../controller/tools/serve.py --write > /dev/null
+	@echo "on the clock: SETTINGS, SIDKICK"
 # Ours over the SID's bus, by the clock on USB (not the SIDKick's own USB); look: only compares
 update: image check-loader check-stick check-tracker
 	python3 tools/bus.py snes $(B)/flash.bin
@@ -131,4 +138,4 @@ check-tracker:
 	@cc -std=gnu11 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Wdouble-promotion -Wno-unused-function -Isrc -I$(MOD) -I../common/scope -I$(SNES) test/tracker.c src/tracker.c src/player.c \
 	  $(addprefix $(MOD)/,song.c mod.c xmc.c told.c) $(addprefix $(SNES)/,sfile.c slink.c schip.c) -lm -o $(B)/tracker && $(B)/tracker $(MOD)/build-host/song.mod $(MOD)/build-host/song8.mod $(MOD)/build-host/song.xmc
 
-.PHONY: check-tracker check-sid build-flash stick-file check-stick update update-sid look $(PARTS_LOADER) loader build tryout run sidtest image flash unflash check-loader check FORCE
+.PHONY: server check-tracker check-sid build-flash stick-file check-stick update update-sid look $(PARTS_LOADER) loader build tryout run sidtest image flash unflash check-loader check FORCE

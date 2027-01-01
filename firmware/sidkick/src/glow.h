@@ -12,5 +12,13 @@ struct glow {
 	float at;                   /* which colour, 0 to 4 */
 	float rest[3];
 };
-/* The loudest sample since the last time. Returns red, green, blue: 0xRRGGBB */
+/* How far a sample is from where the sound rests, for the loudest: at rest the SID puts out a constant, 179 to 293, that nobody hears.
+ * rest: 0 to begin with; it follows within 0.1 s, at 44,100 samples a second */
+static inline int glow_from_rest(int32_t *rest, int sample)
+{
+	*rest += (sample * 256 - *rest) / 4096;
+	const int d = sample - *rest / 256;
+	return d < 0 ? -d : d;
+}
+/* The loudest of these since the last time. Returns red, green, blue: 0xRRGGBB */
 uint32_t glow_next(struct glow *g, int loudest);

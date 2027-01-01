@@ -54,7 +54,8 @@ static volatile int loudest;            /* since the LED last looked */
 
 static void __not_in_flash_func(put)(uint32_t at, int16_t left, int16_t right)
 {
-	const int l = left < 0 ? -left : left, r = right < 0 ? -right : right, m = l > r ? l : r;
+	static int32_t rest[2];
+	const int l = glow_from_rest(&rest[0], left), r = glow_from_rest(&rest[1], right), m = l > r ? l : r;
 
 	if (m > loudest) loudest = m;
 	dac_put(at, left, right);

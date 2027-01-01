@@ -55,6 +55,16 @@ int main(void)
 		for (int i = 0; i < 60; i++) tenth(&g, nothing, &t, is);
 		must(is[0] + is[1] + is[2] == 0.0f, "not dark in silence");
 	}
+	/* the SID's rest isn't a sound, the quietest tone is one; each sample as main.c takes it */
+	for (int at = -293; at <= 293; at += 293) for (int tone = 0; tone <= 60; tone += 60) {
+		int32_t rest = 0;
+		int m = 0;
+		for (int i = 0; i < 88200; i++) {
+			const int a = glow_from_rest(&rest, at + (i / 220 % 2 ? tone : -tone));         /* 100 Hz */
+			if (i > 66150 && a > m) m = a;
+		}
+		must(tone ? m > 50 : m <= 24, "a level taken for a sound, or a sound for silence");
+	}
 	if (!fail) puts("glow: ok");
 	return fail;
 }
