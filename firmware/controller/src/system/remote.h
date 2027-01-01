@@ -40,6 +40,7 @@ bool remote_step(int by);
 void remote_sessions(uint32_t behind);
 /* After that: only the list, no file: READY without one (remote_file: NULL). Without a stick as without this call */
 void remote_names(void);
+bool remote_by_stick(void);            /* the list and the files are from there */
 bool remote_wants_stick(void);         /* for keep_poll(): it waits for a file from there */
 /* Right after remote_start: false: only the kind's first list, not the further ones */
 void remote_further(bool on);

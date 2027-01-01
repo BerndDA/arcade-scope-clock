@@ -12,7 +12,7 @@
 #include "script.h"
 #include "timesync.h"
 
-#define LOOK_US  600000000ull   /* the server's list again, */
+#define LOOK_US  600000000ull   /* the server's list again (the stick's isn't read twice), */
 #define AGAIN_US 120000000ull   /* and if it wasn't to be had */
 
 static uint64_t look_at;        /* 0: the list is on its way, or here */
@@ -20,10 +20,12 @@ static bool looking;
 static int asked, said, sorry;  /* the act that is fetched, -1: none; the acts whose names, whose mistakes were printed */
 static uint32_t slowest, start; /* us: an update with its draw; the start of an act */
 
-static void look(void)
+/* stick: it is asked first, once a visit: 4 s without the SID, and nobody changes what is on it meanwhile */
+static void look(bool stick)
 {
 	mode_ram(MODE_REMOTE | MODE_REMOTE_BUF);
 	remote_start("acts", false, 0, NULL, 0);
+	if (stick) remote_sessions(0);
 	looking = true;
 	asked = -1;
 	look_at = time_us_64() + LOOK_US;
@@ -35,7 +37,7 @@ static void enter(bool attract)
 	crazy_reset();
 	said = sorry = 0;
 	slowest = start = 0;
-	look();
+	look(true);
 }
 static void leave(void)
 {
@@ -62,9 +64,9 @@ static void further(void)
 			look_at = time_us_64() + AGAIN_US;
 		}
 	}
-	if (time_us_64() >= look_at && crazy_wanted() < 0 && files_any()) {
+	if (time_us_64() >= look_at && crazy_wanted() < 0 && files_any() && !remote_by_stick()) {
 		remote_stop();
-		look();
+		look(false);
 	}
 	crazy_more(remote_listed() ? remote_count() : 0);
 	const int want = crazy_wanted();
@@ -134,10 +136,10 @@ static void draw(struct scope_dl *dl)
 
 static const char *stats(void)
 {
-	static char s[120];
+	static char s[200];
 	int steps, bytes;
 	script_cost(&steps, &bytes);
-	snprintf(s, sizeof s, "%d acts from the server; slowest frame %lu us, the act's start %lu us, %d steps, %d bytes, stack %d", remote_listed() ? remote_count() : 0,
+	snprintf(s, sizeof s, "%d acts from %s; slowest frame %lu us, the act's start %lu us, %d steps, %d bytes, stack %d", remote_listed() ? remote_count() : 0, files_name(),
 	         (unsigned long)slowest, (unsigned long)start, steps, bytes, script_stack());
 	slowest = 0;
 	return s;

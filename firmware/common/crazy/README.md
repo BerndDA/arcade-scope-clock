@@ -27,7 +27,7 @@ Each visit is an **act**: a small Lua script. Ten are built in, others come from
 | [fishing](more/fishing.lua) | Giana fishes from the top: an old boot, the 6, and then something very big |
 | [countdown](more/countdown.lua) | The numerals jump one by one, and the 12 takes off as a rocket |
 
-Every second visitor is one from the server, if it has any. Fire calls the next one at once, left and right the one before or after in this list. The sounds are the games' effects ([../scope/sfx.c](../scope/sfx.c)), off at the start: a clock on a shelf shouldn't bang all day.
+Every second visitor is one from [the USB stick or the server](../../controller/README.md#from-a-usb-stick), if it has any. Fire calls the next one at once, left and right the one before or after in this list. The sounds are the games' effects ([../scope/sfx.c](../scope/sfx.c)), off at the start: a clock on a shelf shouldn't bang all day.
 
 ## A new act
 

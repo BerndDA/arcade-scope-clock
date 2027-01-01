@@ -300,6 +300,7 @@ void remote_sessions(uint32_t behind)
 	by_sessions = keep_expected();
 }
 void remote_names(void) { names = by_sessions; }
+bool remote_by_stick(void) { return by_sessions && remote_listed(); }
 bool remote_wants_stick(void)
 {
 	return by_sessions && (state == REMOTE_WIFI || state == REMOTE_INDEX || state == REMOTE_FILE);
