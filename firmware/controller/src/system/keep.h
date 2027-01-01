@@ -21,6 +21,7 @@
  * do. quiet no longer: the session ends, in the middle or not. files: it is for a game's file (roms.c), in a scene that waits
  * for it: nothing that is kept meanwhile, the RAM isn't free */
 void keep_poll(bool quiet, bool wants, bool files);
+void keep_goes_on(void);        /* every frame: it may last, it is no file (MOD TUNES: the SIDKick plays its song itself) */
 void keep_leave(void);          /* the SID again, at once. Nothing without a session */
 bool keep_open(void);           /* a file may be asked for: one that is kept, */
 bool keep_ready(void);          /* or another, by FILES_STICK_URL (files.h) */

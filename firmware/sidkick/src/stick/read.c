@@ -63,6 +63,29 @@ static enum sfile_result store(const struct sfile_ask *a, uint32_t *size)
 	return f_close(&file) == FR_OK && ok ? SFILE_OK : SFILE_NOT_WRITTEN;
 }
 
+static enum sfile_result opened(const char *name)
+{
+	const FRESULT o = f_open(&file, name, FA_READ);
+	if (o == FR_NO_FILE || o == FR_NO_PATH || o == FR_INVALID_NAME || o == FR_DENIED) return SFILE_NO_FILE;
+	return o == FR_OK ? SFILE_OK : SFILE_BROKEN;
+}
+
+enum sfile_result stick_read(const char *name, uint8_t *to, uint32_t max, uint32_t *size, bool (*go)(void))
+{
+	*size = 0;
+	const enum sfile_result r = opened(name);
+	if (r != SFILE_OK) return r;
+	const uint32_t all = *size = (uint32_t)f_size(&file);
+	bool ok = true;
+	for (uint32_t at = 0; ok && all <= max && at < all; at += PIECE) {
+		const UINT n = all - at < PIECE ? all - at : PIECE;
+		UINT got = 0;
+		ok = go() && f_read(&file, to + at, n, &got) == FR_OK && got == n;
+	}
+	f_close(&file);
+	return ok ? SFILE_OK : SFILE_BROKEN;
+}
+
 void stick_serve(const struct sfile_ask *a, struct piece *(*room)(void), void (*push)(void))
 {
 	struct piece *p = room();
@@ -76,9 +99,7 @@ void stick_serve(const struct sfile_ask *a, struct piece *(*room)(void), void (*
 		push();
 		return;
 	}
-	const FRESULT o = f_open(&file, a->name, FA_READ);
-	if (o == FR_NO_FILE || o == FR_NO_PATH || o == FR_INVALID_NAME || o == FR_DENIED) r = SFILE_NO_FILE;
-	else if (o != FR_OK) r = SFILE_BROKEN;
+	r = opened(a->name);
 	const uint32_t size = r == SFILE_OK ? (uint32_t)f_size(&file) : 0;
 	stick_says(p, a, r, size);
 	push();

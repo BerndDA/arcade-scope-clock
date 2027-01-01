@@ -43,6 +43,12 @@ static uint32_t rec_n, rec_max;
 static uint8_t fifo[32];
 static uint32_t fifo_n;
 static uint64_t told_us;
+#ifdef SID_BUS_WIRE
+#define WIRED 1
+#else
+#define WIRED 0                         /* without the wire back nobody knows, and who sends scales */
+#endif
+static bool knows = true;               /* the volume (SLINK_LOUD): an older firmware of ours doesn't */
 static uint32_t lose, lost_n;           /* one of so many writes, */
 bool uart_is_readable(int u) { (void)u; return fifo_n; }
 struct fake_uart *uart_get_hw(int u)
@@ -58,7 +64,7 @@ static void kick_tells(void)
 	uint8_t b[SBACK_SIZE];
 	if (fake_us - told_us < SBACK_EVERY_US) return;
 	told_us = fake_us;
-	sback_pack(b, &(struct sback){ .on = true, .busy = 50, .up_ms = (uint32_t)((fake_us - since) / 1000), .gaps = (uint16_t)rx.gaps });
+	sback_pack(b, &(struct sback){ .on = true, .busy = 50, .up_ms = (uint32_t)((fake_us - since) / 1000), .gaps = (uint16_t)rx.gaps, .volume = knows ? rx.volume + 1 : 0 });
 	for (int i = 0; i < SBACK_SIZE; i++) if (fifo_n < sizeof fifo) fifo[fifo_n++] = b[i];
 }
 
@@ -92,6 +98,7 @@ static void kick_hears(uint8_t adr, uint8_t val)
 		if (!deaf_now && fake_us >= since && slink_word(&word, adr, val)) { kickp = STARTS_SNES; since = fake_us; } break;
 	case SNES:
 		if (lose && rand() % lose == 0) { lost_n++; break; }
+		if (!knows && adr == 0x1F && (val & 0xF0) == SLINK_LOUD) { rx.gaps++; break; }
 		if (slink_heard(&rx, adr, val) == SLINK_TO_SID) reboot(); break;
 	case SIDS:
 		if (fake_us < applies_us) break;
@@ -601,7 +608,7 @@ int main(int argc, char **argv)
 		const int turned = rand() % 15;
 		if (r % 3 == 0) sid_bus_set_volume(turned);
 		if (state != NONE) leave();
-		else if (rand() & 1) enter(true);
+		else if (rand() & 1) { if (kickp != SNES) knows = r % 5; enter(true); }
 		else {
 			sid_bus_flush();
 			sid_bus_queue(time_us_32(), SID_BUS_CMD | 0x1F, 0xFC);
@@ -617,6 +624,7 @@ int main(int argc, char **argv)
 			CHECK(kickp == (on ? SNES : SIDS), "round %d: the SIDKick is in state %d, the scene %s", r, kickp, on ? "on" : "off");
 			CHECK(on || led_byte == 1, "round %d: the LED stayed dark", r);
 			CHECK(on || loud_now == sid_bus_volume(), "round %d: the volume is %d, not %d", r, loud_now, sid_bus_volume());
+			CHECK(!on || (knows && WIRED ? rx.volume == sid_bus_volume() && sid_bus_gain() == 14 : sid_bus_gain() == sid_bus_volume()), "round %d: as the SNES a volume of %d, not %d, gain %d, it %s", r, rx.volume, sid_bus_volume(), sid_bus_gain(), knows ? "knows" : "doesn't");
 			for (int k = 0; on && state == PLAY && k < 4; k++) CHECK(tx.reg[k << 4 | 0x0C] == faded(k), "round %d: the SNES' volume %d", r, k);
 			CHECK(on || (sid[0x18] == 0x0F && !dac), "round %d: the SID's volume is %d", r, sid[0x18]);
 			for (int v = 0; !on && v < 0x18; v++) CHECK(!sid[v], "round %d: SID register %d is %d", r, v, sid[v]);

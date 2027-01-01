@@ -10,6 +10,10 @@
  * On the SIDKick (make sidkick) it plays through the SIDKick's DAC mode
  * by default ("sid": on its SID as above): each write to $D418 an 8-bit sample, no SID levels. The Mac
  * viewer, whose SID has no such mode, gets the SID's digis meanwhile.
+ *
+ * "fine": our own firmware on the SIDKick takes them instead (SFILE_DAC in ../../../common/snes/sfile.h): 11 bits, also one a write, and a lost or late one
+ * is only that. The SIDKick is started anew for it and afterwards, about a second each, unless it is that already.
+ * If it can't (an older one), its DAC mode as above.
  */
 #pragma once
 
@@ -28,13 +32,14 @@ struct digi_opts {
 	uint32_t rate;   /* writes per second */
 	int order;       /* noise shaping */
 	bool dac;        /* the SIDKick's DAC mode (make sidkick only) */
+	bool fine;       /* then: 11 bits by our firmware */
 	bool dark;       /* its LED off meanwhile (dac_menu.h); digi_opts_parse: on */
 	uint32_t lead_us;   /* queued ahead: longer than the slowest pass of the main loop, or the sound has
 	                     * gaps; the bus's queue holds 46 ms at 44.1 kHz */
 };
 /* The defaults (the menu's SID chip, 32 kHz, second order), or changed by
  * words in args: "6581" "8580" "16" "22" "32" "s0" "s1" "s2", and with make
- * sidkick "dac" (its default) or "sid". False on any other word. */
+ * sidkick "dac" (its default), "fine" or "sid". False on any other word. */
 bool digi_opts_parse(struct digi_opts *o, const char *args);
 /* What plays it, for the console: the chip's levels or the DAC */
 const char *digi_opts_name(const struct digi_opts *o);

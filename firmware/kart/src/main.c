@@ -274,6 +274,7 @@ int main(void)
 	sid_bus_mute(settings.sound_off);
 	sid_bus_speaker(!settings.speaker_off);
 	sid_bus_init();                         /* the SIDKick starts anew, half a second */
+	sid_bus_set_volume(boot_volume(SID_BUS_LOUDEST));
 	usbview_sid_chip(settings.sid_auto || settings.sid8580);
 	sid_bus_model(settings.sid_auto || settings.sid8580);   /* AUTO: smksid.c is written for the 8580 */
 	if (cyw43_arch_init()) printf("no radio\n");

@@ -12,6 +12,13 @@
 #define PLAYER_STEP 32          /* calculated at once, 1 ms */
 #define PLAYER_GONE 300000      /* us without a write: the clock is gone, or silent */
 
+#define PLAYER_FAR 512          /* ahead for a tracker's song: its rows and its picture take longer, and it has time */
+/* Samples by the bus (SFILE_DAC): played so much later; so few left: none came, silence again for as long; the DAC's speed
+ * follows the clock's by how many there are */
+#define PLAYER_DAC_LEAD 440
+#define PLAYER_DAC_LEAST 48
+#define PLAYER_DAC_TRIM 4       /* steps of the DAC's divider at most, to each side */
+
 struct player {
 	struct schip chip;
 	struct slink_rx rx;
@@ -24,9 +31,22 @@ struct player {
 	uint32_t made, heard, now;  /* samples so far; the last write's time */
 	int32_t fade;               /* 0 to 256 */
 	volatile bool stereo;       /* else both sides the same: only one may be connected */
-	volatile int32_t volume;    /* 256: as the SNES */
+	volatile int32_t volume;    /* of the SNES, 256: as it is */
+	int32_t gain;               /* of all, on its way to the clock's volume (rx.volume), 32768: as it is */
 	volatile uint32_t late;     /* times the DAC was faster */
 	volatile int32_t peak;
+	volatile uint32_t resets;   /* SLINK_RESET: the clock begins with the SNES */
+	/* another source instead of the SNES, for as long as it says so (tracker.h); NULL: none. Set after player_start */
+	bool (*other_on)(void);
+	void (*other)(int16_t *s, int n);
+	bool was_other, dac_dry;
+	/* the samples by the bus: so many a second, 0: none. rate: the DAC's (dac_rate); volatile as core 0 ends it, too */
+	volatile uint32_t dac;
+	void (*rate)(uint32_t hz, int faster);
+	uint32_t dac_is, dac_looked;
+	int32_t dac_fill;           /* how many there are, smoothed, by 256 */
+	int dac_trim;
+	int16_t dac_last;
 };
 void player_start(struct player *p, uint8_t *ram, bool (*take)(struct bus_write *), void (*put)(uint32_t, int16_t, int16_t), uint32_t played);
 /* Again and again: the time, the sample being played. False: nothing to do yet. *event: what the clock wants besides */

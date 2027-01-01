@@ -41,7 +41,7 @@ static bool tried;               /* the next one was asked for: not again until 
 
 /* From the stick (remote_sessions) */
 #define KEPT 32
-static bool by_sessions;
+static bool by_sessions, names;  /* names: no files */
 static bool had;                 /* there was one with files, once */
 static uint8_t *limit;           /* so far its memory may go */
 static struct { uint16_t i; uint32_t at; } kept[KEPT];   /* the files that are here: which of the list, where in the arena */
@@ -200,6 +200,10 @@ static bool open_file(bool again)
 {
 	const bool is_ahead = ahead == cur && !again;
 
+	if (names) {
+		state = REMOTE_READY;
+		return true;
+	}
 	if (by_sessions) {
 		const uint8_t *const f = again ? NULL : here(cur);
 		if (getting >= 0 && (f || getting != cur)) {
@@ -232,7 +236,7 @@ static void no_stick(void)
 {
 	fetch_stop();
 	keep_leave();
-	by_sessions = false;
+	by_sessions = names = false;
 	nkept = 0;
 	getting = -1;
 	state = REMOTE_WIFI;
@@ -295,6 +299,7 @@ void remote_sessions(uint32_t behind)
 	if (had) keep_again();                  /* it was pulled out, perhaps */
 	by_sessions = keep_expected();
 }
+void remote_names(void) { names = by_sessions; }
 bool remote_wants_stick(void)
 {
 	return by_sessions && (state == REMOTE_WIFI || state == REMOTE_INDEX || state == REMOTE_FILE);
@@ -302,7 +307,7 @@ bool remote_wants_stick(void)
 
 void remote_start(const char *k, bool s, int place, uint8_t *to, uint32_t bytes)
 {
-	by_sessions = false;
+	by_sessions = names = false;
 	nkept = 0;
 	dir = 1;
 	arena = to ? to : own;
@@ -373,8 +378,7 @@ bool remote_poll(void)
 		printf("%s: %d from %s\n", part, count, files_name());
 		make_order(shuffled ? want : cur);
 		want = -1;
-		open_file(false);
-		return false;
+		return open_file(false) && names;
 	case REMOTE_FILE:
 		if (by_sessions) {
 			if (!collect(s)) return false;

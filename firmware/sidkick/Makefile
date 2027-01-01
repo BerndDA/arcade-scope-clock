@@ -8,6 +8,7 @@
 #   make flash      ours and the loader into the SIDKick's flash (boot mode); make unflash: out again, only its own left
 #                   SKPICO=0.30: with its own firmware as it came, instead of 0.31 beta; both also change the version
 #   make check-loader   the loader's code and the SIDKick's DAC mode in an emulated processor; flash.py against a file
+#   make check-tracker   trackers' songs and samples by the bus (part of make check)
 #   make check      the game's sound over the bus and through player.c beside a chip told directly (WAV=1: build/player.wav); what the tryout's `s` must say
 SHELL = /bin/bash
 ROOT = $(abspath ../..)
@@ -92,7 +93,7 @@ $(B)/update.so: src/update.c test/light.c src/update.h src/pulse.h $(SNES)/sload
 # its parts don't depend on each other: side by side
 PARTS_LOADER = check-start check-update check-dac check-led $(addprefix check-flash-,$(notdir $(OTHER)))
 # Ours over the SID's bus, by the clock on USB (not the SIDKick's own USB); look: only compares
-update: image check-loader check-stick
+update: image check-loader check-stick check-tracker
 	python3 tools/bus.py snes $(B)/flash.bin
 # The SIDKick's own, 0.31 or with SKPICO=0.30 that; its settings stay, or DEFAULTS=1: those of the file
 update-sid: image check-loader
@@ -110,7 +111,15 @@ check: $(B)/player
 	@$(B)/player "$(ROM)" $(THEIRS)/theirs.bin 6000 $(if $(WAV),$(B)/player.pcm)
 	@$(if $(WAV),python3 -c "import wave; w = wave.open('$(B)/player.wav', 'wb'); w.setparams((2, 2, 32000, 0, 'NONE', '')); w.writeframes(open('$(B)/player.pcm', 'rb').read())")
 	@cc -std=gnu11 -O2 -Wall -Wextra -Wdouble-promotion -Isrc test/glow.c src/glow.c -lm -o $(B)/glow && $(B)/glow
+	@$(MAKE) --no-print-directory check-tracker
 	@cc -std=gnu11 -O2 -Wall -Wextra -Isrc test/pulse.c src/pulse.c -o $(B)/pulse && $(B)/pulse
 	@cc -std=gnu11 -O2 -Wall -Wextra -Isrc -I$(SNES) test/bench.c src/bench.c $(SNES)/schip.c -o $(B)/bench && $(B)/bench
 
-.PHONY: build-flash stick-file check-stick update update-sid look $(PARTS_LOADER) loader build tryout run image flash unflash check-loader check FORCE
+# trackers' songs (src/tracker.c) and samples by the bus (SFILE_DAC), through player.c
+MOD = ../common/mod
+check-tracker:
+	@mkdir -p $(B); $(MAKE) --no-print-directory -s -C $(MOD) build-host/song.mod build-host/song8.mod build-host/song.xmc
+	@cc -std=gnu11 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Wdouble-promotion -Wno-unused-function -Isrc -I$(MOD) -I../common/scope -I$(SNES) test/tracker.c src/tracker.c src/player.c \
+	  $(addprefix $(MOD)/,song.c mod.c xmc.c told.c) $(addprefix $(SNES)/,sfile.c slink.c schip.c) -lm -o $(B)/tracker && $(B)/tracker $(MOD)/build-host/song.mod $(MOD)/build-host/song8.mod $(MOD)/build-host/song.xmc
+
+.PHONY: check-tracker build-flash stick-file check-stick update update-sid look $(PARTS_LOADER) loader build tryout run image flash unflash check-loader check FORCE

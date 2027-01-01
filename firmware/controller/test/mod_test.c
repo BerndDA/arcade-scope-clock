@@ -42,6 +42,88 @@ void pad_card_begin(void) {}
 void pad_card_line(char k, const char *f, ...) { (void)k; (void)f; }
 void pad_card_send(void) {}
 
+/* ---- our firmware on the SIDKick: samples of 11 bits (SFILE_DAC). Started in 0.7 s */
+static bool sim_snes, sim_more, sim_deaf, fine_mode, fine_dark;
+static uint64_t sim_up;
+static uint32_t tolds;
+static uint16_t fine_heard[44100 * 60];
+static uint32_t fines;
+static enum sid_bus_does sim_does;
+void sid_bus_snes(bool o) { if (o == sim_snes) return; sim_snes = o; sim_up = fake_us + 700000; fine_mode = false; sim_does = SID_BUS_CHIP; }
+bool sid_bus_up(void) { return fake_us >= sim_up; }
+bool sid_bus_is_snes(void) { return sim_snes; }
+bool sid_bus_wired(void) { return true; }
+bool sid_bus_more(void) { return sim_more; }
+void sid_bus_does(enum sid_bus_does d) { sim_does = d; }
+bool sid_bus_back(struct sback *b) { *b = (struct sback){ .more = !sim_deaf, .dac = fine_mode }; return sim_snes && sid_bus_up(); }
+static bool ours(uint8_t reg, uint8_t val)
+{
+	static struct sfile_heard h;
+	struct sfile_ask a;
+	if (!sim_snes) return false;
+	CHECK(sid_bus_up(), "it isn't up yet");
+	CHECK(reg & SID_BUS_CMD, "a SID's register to our firmware");
+	if (sfile_heard(&h, reg & 31, val, &a) && !sim_deaf) {
+		CHECK(a.dac, "another request");
+		fine_mode = a.from & 0xFFFF;
+		fine_dark = a.from >> 16 & SFILE_DARK;
+		CHECK(!fine_mode || (a.from & 0xFFFF) == 44100, "another rate");
+		tolds++;
+	}
+	if ((reg & 0x18) == SFILE_SAMPLE) {
+		CHECK(sim_deaf || fine_mode, "a sample before the request");
+		CHECK(sim_does == SID_BUS_SAMPLES, "late ones aren't left out");
+		if (fine_mode && fines < sizeof fine_heard / 2) fine_heard[fines++] = (uint16_t)((reg & 7) << 8 | val);
+	}
+	return true;
+}
+
+/* ---- and a song that it plays itself (stick.c) */
+static bool sim_old = true, sim_gone_song;
+static uint32_t sim_songs, sim_changes;
+static uint8_t sim_how, sim_volume;
+static uint64_t song_since, told_last;
+static char song_name[99];
+static int song_which = -1;
+static float song_at;
+#define SONG_LASTS 20.0f
+enum stick_state stick_song(const char *name, uint8_t w, uint8_t volume, uint8_t how, struct told *t, bool *news)
+{
+	CHECK(keep_ready(), "no session");
+	CHECK((uint8_t *)t == room && sim_mem >= (uint8_t *)(t + 1) && sim_mem + sim_n <= room + sizeof room && sim_n == STICK_MEM, "the memory");
+	*news = false;
+	if (song_which != w || strcmp(name, song_name)) {
+		song_which = w;
+		snprintf(song_name, sizeof song_name, "%s", name);
+		song_since = told_last = fake_us;
+		song_at = 0;
+		sim_songs++;
+	}
+	if (how != sim_how || volume != sim_volume) sim_changes++;
+	sim_how = how;
+	sim_volume = volume;
+	memset(sim_mem, ++sim_dirt, sim_n);
+	if (sim_old) return fake_us - song_since > 1200000 ? STICK_FAILED : STICK_BUSY;
+	if (fake_us - told_last < 20000) return STICK_BUSY;
+	const float gone = (float)(fake_us - told_last) / 1e6f;
+	told_last = fake_us;
+	*news = true;
+	memset(t, 0, sizeof *t);
+	strcpy(t->title, strrchr(name, '/') + 1);
+	if (sim_pulled) { t->state = TOLD_LOADS; t->result = SFILE_WAIT; return STICK_BUSY; }
+	if (sim_gone_song) { t->state = TOLD_NOT; t->result = SFILE_NO_FILE; return STICK_BUSY; }
+	if (fake_us - song_since < 400000) return STICK_BUSY;
+	if (!(how & SFILE_PAUSED)) song_at += gone;
+	t->state = song_at > SONG_LASTS ? TOLD_ENDED : how & SFILE_PAUSED ? TOLD_WAITS : TOLD_PLAYS;
+	t->s = (struct scope_mod){ .channels = 4, .rows = 64, .row = 3, .seconds = (int)song_at, .length = (int)SONG_LASTS };
+	t->s.title = t->title;
+	return STICK_BUSY;
+}
+void stick_stop(void) { song_which = -1; }
+const char *stick_error(void) { return "the SIDKick plays no songs"; }
+void keep_goes_on(void) { CHECK(keep_ready(), "no session"); }
+void keep_none(void) { sim_gone = true; }
+
 /* ---- the bus: the DAC's samples as they are due */
 static bool dac_mode;
 static uint32_t last_due, writes;
@@ -49,8 +131,10 @@ static uint8_t heard[44100 * 300];
 void sid_bus_flush(void) { dac_mode = false; last_due = time_us_32(); }
 void sid_bus_model(bool b) { (void)b; }
 int sid_bus_volume(void) { return SID_BUS_LOUDEST; }
+int sid_bus_gain(void) { return SID_BUS_LOUDEST; }
 static bool lit;
 void sid_bus_dac_led(bool on) { lit = on; }
+bool sid_bus_dac_lit(void) { return lit; }
 void sid_bus_sid_led(bool on) { (void)on; }
 enum scene app_scene(void) { return SCENE_MOD; }
 void notes_option(enum note_option o) { (void)o; }
@@ -59,6 +143,7 @@ bool sid_bus_queue(uint32_t due, uint8_t reg, uint8_t val)
 {
 	CHECK((int32_t)(due - last_due) >= 0, "back in time");
 	last_due = due;
+	if (ours(reg, val)) return true;
 	if (reg == (SID_BUS_CMD | 0x1F) && val == 0xFC) dac_mode = true;
 	else if (reg == 0x18) {
 		CHECK(dac_mode, "a sample for the SID");
@@ -83,6 +168,7 @@ void fetch_start(const char *url, uint8_t *to, uint32_t max)
 	come = NULL;
 	if (!strcmp(url, "http://stick/mod.txt")) { come = server_list; come_n = (uint32_t)strlen(server_list); }
 	for (int i = 0; i < SONGS; i++) if (!strncmp(url, "http://stick/mod/", 17) && strtoul(url + 17, NULL, 16) == server_crc[i]) { come = server_file[i]; come_n = server_size[i]; }
+	CHECK(!by_sidkick || come == server_list, "a file, though the SIDKick plays");
 	CHECK(come && come_n <= max && to >= room && to + come_n <= room + sizeof room, "%s", url);
 	sim_at = keep_ready();
 	CHECK(sim_at || files_ready(), "nobody to ask");
@@ -111,7 +197,7 @@ static void passes(float seconds, struct scope_input in)
 {
 	for (const uint64_t end = fake_us + (uint64_t)(seconds * 1e6f); fake_us < end; fake_us += 20000) {
 		update(false, in, (struct pad_state){0});
-		sim_pass(remote_wants_stick());
+		sim_pass(remote_wants_stick() || mod_tunes_by_sidkick());
 		digi_update();
 		if (state == NONE) continue;
 		scope_dl_begin(&dl, 0, 0);
@@ -249,13 +335,80 @@ int main(int argc, char **argv)
 	dead = false;
 	passes(6, nothing);
 	until_plays(cur);
+	/* ---- the SIDKick plays them itself: no file comes here */
+	leave();
+	settings.server[0] = 0;
+	sim_old = sim_pulled = false;
+	sim_songs = 0;
+	cur = 0;
+	sim_gone = false;
+	enter(true);
+	until_plays(0);
+	int had_sessions = sim_sessions;
+	char want[40];
+	passes(2, nothing);
+	snprintf(want, sizeof want, "scope-clock/mod/%08x", server_crc[0]);
+	CHECK(by_sidkick && sim_songs == 1 && !strcmp(song_name, want) && !on, "not by the SIDKick: %s", song_name);
+	CHECK(sim_volume == SID_BUS_LOUDEST && sim_how == SFILE_DARK, "how %d, volume %d", sim_how, sim_volume);
+	press(right); CHECK(state == FETCH, "it plays at once"); passes(0.5f, nothing);
+	CHECK(state == PLAY && cur == 1 && sim_songs == 2 && sim_sessions == had_sessions && sim_session, "the next one: no pause");
+	press(fire); passes(0.5f, nothing); CHECK(state == PLAY && cur == 1 && sim_songs == 3, "from its start");
+	dac_led(DAC_MOD, true); passes(0.1f, nothing); CHECK(!sim_how && sim_songs == 3, "the LED");
+	settings.sound_off = true; passes(3, nothing); CHECK(sim_how == SFILE_PAUSED && sim_songs == 3 && song_at < 1.0f, "it plays on without sound");
+	settings.sound_off = false; passes(SONG_LASTS - song_at - 0.5f, nothing);
+	CHECK(cur == 1 && !sim_how, "over too soon");
+	passes(1.5f, nothing); CHECK(cur == 2 && sim_songs == 4 && state == PLAY && sim_sessions == had_sessions, "the end: the next one (%d, %u)", cur, sim_songs);
+	passes(40, nothing); CHECK(sim_sessions == had_sessions, "the session ended");
+	/* a song that isn't there: nothing else has it; then, with a server, it comes from there, in 11 bits */
+	strcpy(settings.server, "mac:8766");
+	sim_pulled = sim_more = true;
+	press(right);
+	fines = 0;
+	until_plays(cur);
+	passes(3, nothing);
+	CHECK(!by_sidkick && on && fine_mode && !sim_session, "not from the server in 11 bits");
+	passes(5, nothing);
+	song_load(&ref, server_file[cur], server_size[cur], 44100);
+	song_run(&ref, a, 44100 * 3);
+	g = LOUD;
+	off = 0;
+	float e = 0;
+	for (int i = 0; i < 44100 * 3; i++) {
+		if (fabsf(a[i]) * g > 1.0f) g = 1.0f / fabsf(a[i]);
+		off += fabsf((float)fine_heard[i + 1] - (a[i] * g * 1023.0f + 1024.0f)) > 1.6f;
+		e += (float)fine_heard[i + 1] - (a[i] * g * 1023.0f + 1024.0f);
+	}
+	CHECK(!off && fabsf(e) < 3.0f, "%d samples of 3 s are others, together %f", off, e);
+	CHECK(tolds > 10, "told its rate only %u times", tolds);
+	dac_led(DAC_MOD, false); passes(0.1f, nothing); CHECK(fine_dark, "the LED of the fine one");
+	digi_get_stats(&ds); passes(2, nothing); digi_get_stats(&ds); CHECK(!ds.gaps, "%u gaps", ds.gaps);
+	leave();
+	CHECK(!sim_snes && !paused, "it isn't the SID again");
+	/* it takes no samples: its own DAC mode */
+	sim_deaf = true;
+	enter(true);
+	until_plays(cur);
+	passes(6, nothing);
+	CHECK(on && !fine_mode && dac_mode && !sim_snes, "not by its own DAC");
+	sim_deaf = sim_more = sim_pulled = false;
+	leave();
+	/* the SIDKick doesn't find the file that is in the list */
+	enter(true);
+	sim_gone_song = true;
+	until_plays(cur);
+	CHECK(!by_sidkick, "by whom?");
+	sim_gone_song = false;
 	/* in and out at random */
 	srand(2);
 	for (int r = 0; r < 400; r++) {
-		if (state != NONE && rand() % 3 == 0) { leave(); CHECK(!digi_playing() && !dac_mode && !paused, "it has the SID still"); }
+		if (state != NONE && rand() % 3 == 0) { leave(); CHECK(!digi_playing() && !dac_mode && !sim_snes && !paused, "it has the SID still"); passes(0.02f, nothing); CHECK(!sim_session, "a session still"); }
 		else if (state == NONE) enter(true);
 		else press(rand() & 1 ? right : rand() & 1 ? left : fire);
 		passes((float)(rand() % 900) / 1000.0f, nothing);
+		if (rand() % 30 == 0) sim_pulled = !sim_pulled;
+		if (rand() % 30 == 0) sim_old = !sim_old;
+		if (rand() % 30 == 0) sim_more = !sim_more;
+		if (rand() % 30 == 0) sim_deaf = !sim_deaf;
 	}
 	if (state == NONE) enter(true);
 	until_plays(cur);

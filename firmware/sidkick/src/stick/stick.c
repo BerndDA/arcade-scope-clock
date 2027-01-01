@@ -14,12 +14,15 @@
 
 #include "back.h"
 #include "read.h"
+#include "tracker.h"
 
 enum { BLUE = 0x000028, VIOLET = 0x200028, YELLOW = 0x281800, GREEN = 0x002800, RED = 0x280000 };
 
 enum state { WAITS, PLUGGED, READY, SENDS, FAILED = 10 };        /* FAILED + sfile_result */
 static uint32_t state;
 static void (*beside)(void);
+static void (*samples)(uint32_t rate, bool dark);
+static void (*loud)(uint8_t volume);
 
 static uint8_t asked_data[SFILE_BYTES];
 static struct sfile_ask asked;          /* core 1 writes it, and counts before and after: odd, it is being written */
@@ -28,6 +31,11 @@ static uint32_t taken;                  /* the request that is answered */
 static uint32_t asked_us, wire_us;      /* the last request; the last packet */
 #define PIECES 8u
 static struct piece pieces[PIECES];
+/* A tracker's song (SFILE_SONG). tells: it was the last request, so the wire is its */
+static struct { bool tells, is, todo, dark; uint8_t which, number, speed, state, result; uint32_t told_us; char name[SFILE_NAME + 1]; } song;
+static uint8_t load_busy, load_late;
+void stick_load(uint8_t busy, uint8_t late) { load_busy = busy; load_late = late; }
+static uint32_t shown;                  /* requests for the LED */
 static uint32_t head, tail;             /* read from the stick, sent; counting on */
 
 static volatile uint8_t device, stick;  /* their addresses, 0: none */
@@ -50,6 +58,28 @@ static bool done(uint8_t a, tuh_msc_complete_data_t const *d)
 static int channel;
 static uint8_t out[SFILE_MOST + 4 + SFILE_ROUND];
 
+/* What there is to say about the song, each 20 ms. 0: nothing now */
+static uint32_t song_packet(void)
+{
+	const uint32_t now = time_us_32();
+	uint32_t n = 0;
+
+	if (!song.tells || asks != taken || now - song.told_us < TOLD_EVERY_US) return 0;
+	if (song.state == TOLD_PLAYS) {
+		n = tracker_tells(out + 5);
+		if (!n && now - song.told_us < 4 * TOLD_EVERY_US) return 0;     /* core 1 makes it just now */
+	}
+	if (!n) {
+		static struct told t;           /* (1 KB, half the stack) */
+		t.state = song.state == TOLD_PLAYS ? TOLD_LOADS : song.state;
+		t.result = song.result;
+		n = told_pack(out + 5, &t);
+	}
+	told_load(out + 5, load_busy, load_late);
+	song.told_us = now;
+	return sfile_pack(out, SFILE_SONG, song.number, n);
+}
+
 static void send(void)
 {
 	static uint32_t sent;           /* of the piece */
@@ -58,7 +88,14 @@ static void send(void)
 		if (time_us_32() - wire_us < 100000) return;
 		dma_channel_abort((uint)channel);       /* the clock is gone: a packet takes 10 ms at most */
 	}
-	if (tail == head) return;
+	if (tail == head) {
+		if (!song.tells || !back_at(song.speed * 100000u)) return;
+		const uint32_t n = song_packet();
+		if (!n) return;
+		wire_us = time_us_32();
+		dma_channel_transfer_from_buffer_now((uint)channel, out, n);
+		return;
+	}
 	const struct piece *const p = &pieces[tail % PIECES];
 	if (!back_at(p->speed * 100000u)) return;
 	const uint32_t n = asks == taken && p->number == asked.number ? stick_packet(p, &sent, out) : 0;     /* asked anew: nobody waits for these any more */
@@ -133,7 +170,13 @@ void __not_in_flash_func(stick_hears)(uint8_t adr, uint8_t val)
 	static struct sfile_heard heard;
 	struct sfile_ask a;
 
-	if (!sfile_heard(&heard, adr, val, &a) || !a.speed || a.speed > 30) return;
+	if (!sfile_heard(&heard, adr, val, &a)) return;
+	if (a.dac) {
+		samples(a.from & 0xFFFF, a.from >> 16 & SFILE_DARK);
+		if (a.from & 0xFFFF) song.tells = false;
+		return;
+	}
+	if (!a.speed || a.speed > 30) return;
 	asks++;
 	__dmb();
 	asked = a;
@@ -144,7 +187,7 @@ void __not_in_flash_func(stick_hears)(uint8_t adr, uint8_t val)
 
 bool stick_has_wire(void)
 {
-	return asks && (asks != taken || head != tail || dma_channel_is_busy((uint)channel) || time_us_32() - asked_us < 200000 || time_us_32() - wire_us < 200000);
+	return song.tells || (asks && (asks != taken || head != tail || dma_channel_is_busy((uint)channel) || time_us_32() - asked_us < 200000 || time_us_32() - wire_us < 200000));
 }
 
 bool stick_colour(uint32_t *rgb)
@@ -153,9 +196,9 @@ bool stick_colour(uint32_t *rgb)
 	static uint32_t were;
 	static bool on;
 
-	if (were != taken || head != tail) on = true;
+	if (were != shown || head != tail || song.todo) on = true;
 	else if (now - asked_us > 2000000) on = false;
-	were = taken;
+	were = shown;
 	if (!on) return false;
 	if (st >= FAILED) {             /* n flashes, 0.25 s on and off, then 1.5 s dark */
 		const uint32_t n = st - FAILED, t = ms % (n * 500 + 1500);
@@ -164,11 +207,92 @@ bool stick_colour(uint32_t *rgb)
 	return true;
 }
 
-void stick_start(void (*f)(void))
+/* ---- A tracker's song */
+void stick_song_ends(void)
+{
+	song.tells = song.is = song.todo = false;
+	tracker_stop();
+}
+bool stick_dark(void) { return song.is && song.dark; }
+
+/* A request that came, complete (core 1 may write the next one just now: false) */
+static bool heard(struct sfile_ask *a, uint32_t k)
+{
+	if (k & 1) return false;
+	__dmb();
+	*a = asked;
+	__dmb();
+	return asks == k;
+}
+
+/* The request is a song's. The same one that plays, or comes: only how it sounds */
+static bool same_song(const struct sfile_ask *a) { return song.is && song.which == (uint8_t)a->from && !strcmp(song.name, a->name); }
+static void song_asked(const struct sfile_ask *a)
+{
+	const bool same = same_song(a);
+
+	song.number = a->number;
+	song.speed = a->speed;
+	song.dark = a->from >> 16 & SFILE_DARK;
+	tracker_pause(a->from >> 16 & SFILE_PAUSED);
+	loud((uint8_t)(a->from >> 8));
+	if (!same) {
+		samples(0, false);
+		tracker_stop();
+		song.which = (uint8_t)a->from;
+		strcpy(song.name, a->name);
+		song.state = TOLD_LOADS;
+		song.result = SFILE_OK;
+		song.todo = song.is = true;
+		shown++;
+	}
+	song.tells = true;
+}
+
+/* While it is read: another request that only changes how it sounds is no reason to stop */
+static bool song_goes(void)
+{
+	struct sfile_ask a;
+	const uint32_t k = asks;
+
+	if (!stick || !song.is) return false;
+	if (k == taken) return true;
+	if (!heard(&a, k)) return true;
+	if (!a.song || !same_song(&a)) return false;
+	taken = k;
+	song_asked(&a);
+	return true;
+}
+
+static void song_loads(void)
+{
+	uint32_t size;
+
+	while (!tracker_silent()) {             /* (8 ms) */
+		waits();
+		if (!song_goes()) return;
+	}
+	state = SENDS;
+	const enum sfile_result r = stick_read(song.name, tracker_room(), TRACKER_ROOM, &size, song_goes);
+	state = READY;
+	if (!song.is) return;
+	if (r == SFILE_BROKEN && (asks != taken || !stick)) {
+		if (asks != taken) song.is = song.todo = false;         /* something else is wanted; else once more with the next stick */
+		return;
+	}
+	song.todo = false;
+	song.result = r;
+	if (r != SFILE_OK) song.state = TOLD_NOT;
+	else song.state = tracker_begin(size) ? TOLD_PLAYS : TOLD_NO_SONG;
+}
+
+void stick_start(void (*f)(void), void (*s)(uint32_t rate, bool dark), void (*l)(uint8_t volume))
 {
 	const tusb_rhport_init_t usb = { .role = TUSB_ROLE_HOST, .speed = TUSB_SPEED_FULL };
 
 	beside = f;
+	samples = s;
+	loud = l;
 	channel = dma_claim_unused_channel(true);
 	dma_channel_config c = dma_channel_get_default_config((uint)channel);
 	channel_config_set_transfer_data_size(&c, DMA_SIZE_8);
@@ -197,8 +321,16 @@ void stick_run(void)
 		else if (time_us_32() - since < 5000000) r = SFILE_WAIT;        /* some need a moment after they have said what they are */
 		else { state = FAILED + r; next += 1000000; }
 	}
+	if (song.todo) {
+		song.state = r == SFILE_OK || r == SFILE_WAIT ? TOLD_LOADS : TOLD_NOT;
+		song.result = r == SFILE_WAIT && state == PLUGGED ? SFILE_STARTS : r;
+	}
 	const uint32_t k = asks;
-	if (k == taken || k & 1) return;
+	if (k == taken) {
+		if (song.todo && r == SFILE_OK) song_loads();
+		return;
+	}
+	if (k & 1) return;
 	__dmb();
 	static uint8_t data[SFILE_BYTES];       /* ours: the next request may come while it is written */
 	struct sfile_ask a = asked;
@@ -208,6 +340,12 @@ void stick_run(void)
 	if (asks != k) return;
 	taken = k;
 	asked_us = now;
+	if (a.song) {
+		song_asked(&a);
+		return;
+	}
+	song.tells = false;
+	shown++;
 	if (r == SFILE_OK) {
 		state = SENDS;
 		stick_serve(&a, room, push);

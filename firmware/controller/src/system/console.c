@@ -40,7 +40,7 @@
 #include <stdlib.h>
 
 #ifdef SID_KICK
-#define DIGI_DAC " [dac|sid]"   /* the SIDKick's DAC mode (the default) or its SID */
+#define DIGI_DAC " [dac|fine|sid]"   /* the SIDKick's DAC mode (the default), our firmware's, or its SID */
 #else
 #define DIGI_DAC ""
 #endif
@@ -366,9 +366,9 @@ static bool game_command(const char *s)
 }
 static void command(const char *s)
 {
+	if (!strncmp(s, "volume", 6) && (!s[6] || s[6] == ' ')) { volume_command(s[6] ? s + 7 : ""); return; }
 	keep_leave();   /* it may want the SID */
 	if (!strncmp(s, "bright", 6) && (!s[6] || s[6] == ' ')) { bright_command(s[6] ? s + 7 : ""); return; }
-	if (!strncmp(s, "volume", 6) && (!s[6] || s[6] == ' ')) { volume_command(s[6] ? s + 7 : ""); return; }
 	if (!strcmp(s, "spot")) { spot_command(); return; }
 	if (!strcmp(s, "pad files")) { pad_command(); return; }
 	if (!strncmp(s, "server", 6) && (!s[6] || s[6] == ' ')) { server_command(s[6] ? s + 7 : ""); return; }

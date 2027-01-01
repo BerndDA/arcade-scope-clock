@@ -22,6 +22,7 @@
 #define BOOT_LATE powman_hw->scratch[4]      /* its picture: refills of the beam that came late, and in the upper half the longest, us */
 #define BOOT_FROM powman_hw->scratch[3]      /* the gamepad's IPv4 address while it serves its files (common/pad): the loader asks it first; 0: only the server */
 #define BOOT_CALLED(i) powman_hw->scratch[1 + (i)]   /* two: the noted program's name */
+#define BOOT_VOLUME powman_hw->scratch[0]    /* how loud the clock was, for a game: boot_volume */
 #define BOOT_MAGIC 0xB0075C00u              /* the low byte: BOOT_CLOCK, BOOT_GAME, ... */
 
 enum boot_failed { BOOT_OK, BOOT_NO_WIFI, BOOT_NO_SERVER, BOOT_NO_FILE, BOOT_TOO_LARGE };
@@ -42,6 +43,14 @@ static inline void __attribute__((noreturn)) boot_again(void)
 {
 	watchdog_reboot(0, 0, 0);
 	for (;;) __asm volatile("nop");
+}
+/* The clock's volume (sid_bus.h), for the games: from the clock's first start on until a power cut; else the loudest */
+#define BOOT_LOUD 0x564F4C00u
+static inline void boot_set_volume(int v) { BOOT_VOLUME = BOOT_LOUD | (uint32_t)v; }
+static inline int boot_volume(int loudest)
+{
+	const uint32_t v = BOOT_VOLUME;
+	return (v & ~0xFFu) == BOOT_LOUD && (int)(v & 0xFF) < loudest ? (int)(v & 0xFF) : loudest;
 }
 /* Restart into it */
 static inline void boot_into(unsigned which)

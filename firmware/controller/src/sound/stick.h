@@ -17,6 +17,11 @@ void stick_get(const char *name, uint8_t *to, uint32_t max);
 /* n bytes (SFILE_BYTES at most) into a file below SFILE_OURS, from `at` on: in place; if there is none yet it is made, size bytes
  * long. data stays until it is over. Written twice if its answer got lost */
 void stick_put(const char *name, uint32_t at, const uint8_t *data, uint32_t n, uint32_t size);
+/* A tracker's song that the SIDKick reads and plays itself (SFILE_SONG), and what it tells about it. Every frame, with the
+ * same `which` as long as it shall not start anew; volume: sid_bus_volume(); how: SFILE_PAUSED, SFILE_DARK. news: *t is new, it may be that often. FAILED
+ * (stick_error): it hears nothing, or not any more. Its memory first (stick_memory). Over by stick_stop */
+struct told;
+enum stick_state stick_song(const char *name, uint8_t which, uint8_t volume, uint8_t how, struct told *t, bool *news);
 #define STICK_MEM (2u * 16384 + 2048)
 #define STICK_LEAST 5632u               /* works anywhere: 2 KB of it the ring */
 /* Other memory for the next files: a ring as large as fits into these n bytes, a small one with a slower wire; from STICK_MEM on it is the

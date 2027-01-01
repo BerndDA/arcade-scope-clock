@@ -2,7 +2,8 @@
  * The SIDKick pico as the SNES' sound chip: core 0 takes the bus' writes and the keys over USB, core 1 calculates the
  * sound (player.c). From the flash its USB is a host, for a stick with files for the clock (stick/stick.h). From the RAM
  * (make run) it has keys over USB instead: s how it goes since the last s, m one side or two, + and - the volume, b the
- * boot mode for picotool, ? who it is.
+ * boot mode for picotool, ? who it is. From the flash it also plays trackers' songs from the stick by itself (tracker.h), and samples that
+ * the clock sends (SFILE_DAC in ../../common/snes/sfile.h).
  */
 #include <stdio.h>
 
@@ -24,6 +25,7 @@
 #include "pico/unique_id.h"
 #else
 #include "stick.h"
+#include "tracker.h"
 #endif
 
 static struct player player;
@@ -44,6 +46,15 @@ static void __not_in_flash_func(put)(uint32_t at, int16_t left, int16_t right)
 #ifdef FROM_RAM
 #define take bus_take
 #else
+static volatile bool dac_dark;
+/* The clock sends samples from now on, 0: no longer (core 1, or core 0 before a song) */
+static void __not_in_flash_func(samples)(uint32_t rate, bool dark)
+{
+	dac_dark = dark;
+	if (rate && rate != player.dac) tracker_stop();
+	player.dac = rate;
+}
+static void loud(uint8_t v) { if (v <= SLINK_LOUDEST) player.rx.volume = v; }
 static bool __not_in_flash_func(take)(struct bus_write *w)
 {
 	if (!bus_take(w)) return false;
@@ -56,6 +67,11 @@ static void sound(void)
 {
 	dac_start();
 	player_start(&player, ram, take, put, dac_played());
+#ifndef FROM_RAM
+	player.rate = dac_rate;
+	player.other = tracker_samples;
+	player.other_on = tracker_on;
+#endif
 	begun = true;
 	for (;;) {
 		enum slink_event e;
@@ -92,15 +108,24 @@ static void tell(void)
 	static struct sback s;
 	const uint32_t now = time_us_32(), b = busy;
 
-	if (!back_ready() || !begun || now - last < SBACK_EVERY_US) return;
-	last = now;
 	if (now - from >= 500000) {
 		s.busy = (uint8_t)((uint64_t)(b - was_busy) * 100 / (now - from));
 		from = now;
 		was_busy = b;
 	}
+#ifndef FROM_RAM
+	stick_load(s.busy, (uint8_t)player.late);
+	if (stick_has_wire()) return;
+#endif
+	if (!back_ready() || !begun || now - last < SBACK_EVERY_US) return;
+	last = now;
 	const struct bus_stats bus = bus_stats();
 	s.on = player.on;
+	s.volume = player.rx.volume + 1;
+#ifndef FROM_RAM
+	s.more = true;
+	s.dac = player.dac != 0;
+#endif
 	s.up_ms = (uint32_t)(time_us_64() / 1000);
 	s.gaps = (uint16_t)player.rx.gaps;
 	s.lost = (uint16_t)(bus.lost + bus.late);
@@ -120,7 +145,8 @@ static void glows(void)
 	lit = time_us_32();
 	c = glow_next(&glow, m);
 #ifndef FROM_RAM
-	stick_colour(&c);
+	if (player.dac ? dac_dark : stick_dark()) c = 0;
+	else stick_colour(&c);
 #endif
 	led_set(c);
 }
@@ -139,13 +165,14 @@ static void __attribute__((noreturn)) to_boot(void)
 /* What can't wait for a file to end */
 static void beside(void)
 {
-	static uint32_t last;
+	static uint32_t last, resets;
 
 	glows();
+	if (player.resets != resets) { resets = player.resets; stick_song_ends(); }
 	if (wanted == SLINK_TO_BOOT) to_boot();
 	if (wanted == SLINK_TO_SID) watchdog_reboot(0, 0, 0);
 	wanted = SLINK_NONE;
-	if (time_us_32() - last < 1000 || stick_has_wire()) return;
+	if (time_us_32() - last < 1000) return;
 	last = time_us_32();
 	tell();
 }
@@ -162,7 +189,7 @@ int main(void)
 	bus_start();
 	multicore_launch_core1(sound);
 #ifndef FROM_RAM
-	stick_start(beside);
+	stick_start(beside, samples, loud);
 	for (;;) {
 		stick_run();
 		beside();

@@ -75,7 +75,7 @@ static void to_sid(uint32_t us, uint8_t reg, uint8_t val)
 }
 
 /* The song's, faded at its end, and ours */
-static uint8_t faded(int k) { return (uint8_t)(int8_t)(volume[k] * gain / 256 * sid_bus_volume() / SID_BUS_LOUDEST); }
+static uint8_t faded(int k) { return (uint8_t)(int8_t)(volume[k] * gain / 256 * sid_bus_gain() / SID_BUS_LOUDEST); }
 static void told(uint32_t at, uint8_t adr, uint8_t val)
 {
 	if ((adr & 0xCF) == 0x0C) {     /* the volumes of all of it, and of the echo */
@@ -186,8 +186,8 @@ static void frame(void)
 	if (state == PLAY) {
 		if (!t) stune_registers(&tune);
 		static int loud;
-		const bool turned = t && loud != sid_bus_volume();
-		loud = sid_bus_volume();
+		const bool turned = t && loud != sid_bus_gain();
+		loud = sid_bus_gain();
 		if (turned) for (int k = 0; k < 4; k++) slink_dsp(&tx, base_us, (uint8_t)(k << 4 | 0x0C), faded(k));
 		if (t > length()) {
 			const uint32_t gone = t - length(), all = fade();
@@ -323,7 +323,7 @@ static const char *stats(void)
 	         (unsigned long)(took.n ? took.sum / took.n : 0), (unsigned long)took.max, STEP_US, (unsigned long)took.slips,
 	         (unsigned long)sb.writes, (unsigned long)sb.late_max, (unsigned long)sb.queued_max, (unsigned long)sb.dropped);
 	const size_t n = strlen(s);
-	if (sid_bus_back(&b)) snprintf(s + n, sizeof s - n, "; the SIDKick: up for %lu s, core 1 busy %u %%, gaps %u, lost %u, late %u", (unsigned long)(b.up_ms / 1000), b.busy, b.gaps, b.lost, b.late);
+	if (sid_bus_back(&b)) snprintf(s + n, sizeof s - n, "; the SIDKick: up for %lu s, core 1 busy %u %%, gaps %u, lost %u, late %u, volume %d", (unsigned long)(b.up_ms / 1000), b.busy, b.gaps, b.lost, b.late, b.volume - 1);
 	else snprintf(s + n, sizeof s - n, "; the SIDKick says nothing");
 	memset(&took, 0, sizeof took);
 	return s;

@@ -24,6 +24,9 @@
 #include "schip.h"
 
 enum { SLINK_RESET = 0x81, SLINK_BOOT = 0x83 };     /* commands: silent, its RAM empty; the boot mode for USB */
+/* How loud all of it is, whatever it plays (songs and samples of sfile.h, too): SLINK_LOUD | 0 to 14 to $1F, in even steps, the loudest at its start. A
+ * write of its own: it may come between any others, isn't counted, and no other one is like it. sback.h says what it has */
+enum { SLINK_LOUD = 0xA0, SLINK_LOUDEST = 14 };
 #define SLINK_WRITE_US 6                            /* a write on the bus, and a little */
 #define SLINK_MOST 700                              /* writes for the RAM in a frame: 2.2 frames of them wait in the clock's queue (2048) */
 
@@ -64,6 +67,7 @@ void slink_command(struct slink_tx *x, uint32_t us, uint8_t command);
 enum slink_event { SLINK_NONE, SLINK_IS_RESET, SLINK_TO_BOOT, SLINK_TO_SID };
 struct slink_rx {
 	struct schip *chip;
+	volatile uint8_t volume;        /* 0 to SLINK_LOUDEST: of all it plays */
 	uint8_t seq, sel, page;
 	bool begun, has_sel, has_page;
 	uint8_t last_adr, last_val;

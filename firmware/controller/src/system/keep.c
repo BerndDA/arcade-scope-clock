@@ -46,6 +46,8 @@ void keep_leave(void)
 	since = time_us_32();
 }
 
+void keep_goes_on(void) { if (session == OPEN) since = time_us_32(); }
+
 void keep_poll(bool quiet, bool wants, bool files)
 {
 	const uint32_t now = time_us_32();

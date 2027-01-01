@@ -42,6 +42,8 @@
  * $F9 leaves it as it is.
  */
 #include "sid_bus.h"
+#include "sfile.h"
+#include "slink.h"
 
 #include <string.h>
 
@@ -241,6 +243,7 @@ static volatile int model = -1;   /* the chip it was told to emulate; unknown: s
 static volatile bool snes = SID_BUS_SNES, want_snes = SID_BUS_SNES;   /* what it was started as; what it shall be */
 static volatile enum { UP, RESTARTING, CHIP_SENT, TAKEN } kick;    /* TAKEN: sid_bus_take */
 static volatile uint64_t kick_us; /* when the next step is due */
+static volatile enum sid_bus_does does;
 static volatile bool in_dac;      /* it got $FC */
 static volatile bool image_dac;   /* the DAC mode is wanted again */
 static uint8_t image[0x19];
@@ -251,9 +254,14 @@ static bool snes_too;             /* the SNES' sound chip hasn't been told to re
 #ifdef SID_BUS_WIRE
 static struct sback_rx back_rx;
 static struct sback back;         /* what it said last, */
+static bool more;                 /* its firmware has songs and samples */
 static uint64_t back_us;          /* and when; 0: nothing since its restart */
 #define SNES_TRIES 3              /* so often it is started anew if it doesn't say it is the SNES' sound chip */
 static uint8_t tries = SNES_TRIES;
+
+static volatile uint8_t loud = SID_BUS_LOUDEST;
+_Static_assert(SID_BUS_LOUDEST == SLINK_LOUDEST, "the same steps");
+static void __not_in_flash_func(send_loud)(void) { write_reg(SID_BUS_CMD | 0x1F, (uint8_t)(SLINK_LOUD | loud)); }
 
 /* What came on the wire back (locked). True: it said something */
 static bool __not_in_flash_func(listen)(void)
@@ -265,13 +273,19 @@ static bool __not_in_flash_func(listen)(void)
 		if (c & (UART_UARTDR_FE_BITS | UART_UARTDR_BE_BITS)) continue;
 		if (sback_heard(&back_rx, (uint8_t)c, &back)) said = true;
 	}
-	if (said) back_us = time_us_64();
+	if (said) {
+		back_us = time_us_64();
+		more = back.more;
+		if (snes && kick == UP && back.volume && back.volume != loud + 1) send_loud();   /* it got lost, or it started anew */
+	}
 	return said;
 }
 #endif
 
 static bool chip8580;             /* the chip last asked for, also for the viewer */
+#ifndef SID_BUS_WIRE
 static volatile uint8_t loud = SID_BUS_LOUDEST;
+#endif
 static volatile bool loud_told;   /* its volume was changed: from then on it goes along with the chip */
 static volatile bool loud_due;    /* it wasn't heard: before the next write */
 static void __not_in_flash_func(send_model)(void)
@@ -419,6 +433,9 @@ static bool __not_in_flash_func(kick_up)(void)
 			write_all(image);
 		}
 		kick = UP;
+#ifdef SID_BUS_WIRE
+		if (snes) send_loud();
+#endif
 	}
 	return true;
 }
@@ -460,7 +477,8 @@ static void __not_in_flash_func(send_due)(void)
 		/* Samples whose successor is due, too (the main loop was held up): only the last one goes out. All of them in one
 		 * go, 4 us each, held up the beam's refill on core 1: VIDEO's blocks last 0.5 ms, then the DMA sent what lies behind them */
 		const uint32_t nx = h + 1;
-		const bool stale = in_dac && q[h % QSIZE].reg == 0x18 && nx != q_tail && q[nx % QSIZE].reg == 0x18 && (int32_t)(q[nx % QSIZE].due - now) <= 0;
+		const uint8_t sample = does == SID_BUS_SAMPLES ? SID_BUS_CMD | SFILE_SAMPLE : 0;
+		const bool stale = sample ? (q[h % QSIZE].reg & 0xF8) == sample && nx != q_tail && (q[nx % QSIZE].reg & 0xF8) == sample && (int32_t)(now - q[nx % QSIZE].due) > 1000 : in_dac && q[h % QSIZE].reg == 0x18 && nx != q_tail && q[nx % QSIZE].reg == 0x18 && (int32_t)(q[nx % QSIZE].due - now) <= 0;
 		if (!in_dac && !held) send_led(sid_dark);   /* (not heard while it applied its chip; mostly nothing to do) */
 		if (!stale)
 #endif
@@ -568,7 +586,7 @@ void sid_bus_flush(void)
 		unlock(irq);
 		return;
 	}
-	for (uint8_t r = 0; r <= 0x18; r++) write_reg(r, 0);   /* no reset line: all registers 0, silent */
+	if (!snes) for (uint8_t r = 0; r <= 0x18; r++) write_reg(r, 0);   /* no reset line: all registers 0, silent */
 #ifdef SID_KICK_SOCKET
 	model = -1;          /* the board has its own supply: the SIDKick may have started anew meanwhile */
 #endif
@@ -603,6 +621,7 @@ void sid_bus_snes(bool on)
 #ifdef SID_KICK
 	uint32_t irq = lock();
 	want_snes = on;
+	does = SID_BUS_CHIP;
 #ifdef SID_BUS_WIRE
 	tries = SNES_TRIES;
 #endif
@@ -624,6 +643,23 @@ bool sid_bus_up(void)
 	return kick == UP && snes == want_snes;
 #else
 	return true;
+#endif
+}
+
+void sid_bus_does(enum sid_bus_does d)
+{
+#ifdef SID_KICK
+	does = d;
+#else
+	(void)d;
+#endif
+}
+bool sid_bus_more(void)
+{
+#ifdef SID_BUS_WIRE
+	return more;
+#else
+	return false;
 #endif
 }
 
@@ -772,6 +808,14 @@ int sid_bus_volume(void)
 #endif
 }
 
+int sid_bus_gain(void)
+{
+#ifdef SID_BUS_WIRE
+	if (snes && back.volume) return SID_BUS_LOUDEST;
+#endif
+	return sid_bus_volume();
+}
+
 void sid_bus_set_volume(int v)
 {
 #ifdef SID_KICK
@@ -786,7 +830,10 @@ void sid_bus_set_volume(int v)
 			hold_us = time_us_64() + MODEL_HOLD_US;
 			held = true;
 		}
-	}   /* in the DAC mode and as the SNES: when it is the SID again */
+	}   /* in the DAC mode: when it is the SID again; as the SNES our firmware has its own command, and then the same */
+#ifdef SID_BUS_WIRE
+	else if (kick == UP && snes) send_loud();
+#endif
 	unlock(irq);
 #else
 	(void)v;
@@ -801,6 +848,7 @@ void sid_bus_dac_led(bool on)
 	if (kick == UP && in_dac) send_led(dac_dark);   /* else when it goes into the DAC mode */
 	unlock(irq);
 }
+bool sid_bus_dac_lit(void) { return !dac_dark; }
 void sid_bus_sid_led(bool on)
 {
 	uint32_t irq = lock();
@@ -811,6 +859,7 @@ void sid_bus_sid_led(bool on)
 }
 #else
 void sid_bus_dac_led(bool on) { (void)on; }
+bool sid_bus_dac_lit(void) { return true; }
 void sid_bus_sid_led(bool on) { (void)on; }
 #endif
 
@@ -969,7 +1018,8 @@ void sid_bus_mute(bool on)
 		muted = false;
 #ifdef SID_KICK
 		/* It may have been started anew meanwhile: its chip or DAC mode again, then what it missed */
-		if (kick == UP) {
+		if (kick == UP && does != SID_BUS_CHIP) amplifier();
+		else if (kick == UP) {
 			const bool dac = in_dac;
 			uint8_t now[0x19];
 

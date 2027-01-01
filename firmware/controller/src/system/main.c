@@ -37,6 +37,7 @@
 #include "dac_menu.h"
 #include "help.h"
 #include "menu.h"
+#include "mod_tunes.h"
 #include "mode.h"
 #include "notes.h"
 #include "times.h"
@@ -311,6 +312,7 @@ static void leave_for(const char *name)
 	if (save_pending) settings_save();
 	brightness_save();
 	BOOT_FROM = files_pad_ip();
+	boot_set_volume(sid_bus_volume());
 	sid_bus_mute(true);
 	pad_sleep(true);   /* else the pad holds on to this connection for its 4 s and takes no new one */
 	sleep_ms(150);
@@ -616,7 +618,7 @@ static void keep_look_after(void)
 	const bool quiet = (scene == SCENE_DIGITAL || scene == SCENE_ANALOG) && (!menu_open || *game_waits || roms_may_come()) && !vice_active() && !updates && !sticks &&
 	                   !digi_playing() && !sidtest_running() && !sd_tracks();
 	/* and a scene's file, while it waits for that (roms.h, remote.h) */
-	const bool stick = roms_wants_stick() || remote_wants_stick(), file = mode_now() && (roms_waits() || remote_wants_stick()) && !vice_active() && !updates && !sticks;
+	const bool waits = remote_wants_stick() || mod_tunes_by_sidkick(), stick = roms_wants_stick() || waits, file = mode_now() && (roms_waits() || waits) && !vice_active() && !updates && !sticks;
 	keep_poll(quiet || file, stick || (!file && (times_want_stick() || (!menu_open && notes_want_stick()))), file);
 }
 

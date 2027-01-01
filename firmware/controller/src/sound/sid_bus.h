@@ -44,6 +44,12 @@ void sid_bus_restart(void);
  * as soon as it says so, a fraction of that; without, whether it has that firmware isn't known. A real SID: nothing */
 void sid_bus_snes(bool on);
 bool sid_bus_up(void);
+/* What it does as that, for who sends it. SAMPLES, one a write (SFILE_DAC): those far too late are left out. SONG, by itself: like SAMPLES it
+ * isn't started anew when the sound comes on again. At each sid_bus_snes: CHIP */
+enum sid_bus_does { SID_BUS_CHIP, SID_BUS_SAMPLES, SID_BUS_SONG };
+void sid_bus_does(enum sid_bus_does d);
+/* Our firmware there has those two: known once it has been the SNES' sound chip */
+bool sid_bus_more(void);
 bool sid_bus_is_snes(void);      /* it is, or is becoming it */
 /* As the SNES' sound chip, by the wire back: did it say something in the last 0.1 s, and what (or NULL)? */
 bool sid_bus_back(struct sback *b);
@@ -75,15 +81,18 @@ void sid_bus_model(bool is8580);
 bool sid_bus_8580(void);   /* the chip last asked for (the viewer follows it) */
 
 /* The volume, 0 (silent) to SID_BUS_LOUDEST (the start), in even steps (who keeps it: notes.h). As the SID the
- * SIDKick does it itself (its config byte 3, applied as the chip is). Who sends samples to its DAC mode, or registers to
- * the SNES' sound chip, scales them by sid_bus_volume(). Nothing without a SIDKick */
+ * SIDKick does it itself (its config byte 3, applied as the chip is). As the SNES' sound chip
+ * our firmware there does it, whatever it plays (SLINK_LOUD); if it is an older one, who sends scales: by sid_bus_gain(), which is the
+ * loudest if it needn't. So does who sends samples to its own DAC mode, by sid_bus_volume(). Nothing without a SIDKick */
 #define SID_BUS_LOUDEST 14
 void sid_bus_set_volume(int v);
 int sid_bus_volume(void);
+int sid_bus_gain(void);
 
 /* The SIDKick's RGB LED while it is in its DAC mode, where it flashes with the sound: on (the start) or dark. At once,
  * also while samples play. Nothing without a SIDKick */
 void sid_bus_dac_led(bool on);
+bool sid_bus_dac_lit(void);
 /* The same while it is the SID, where its three voices are red, green and blue, all together white. Who turns it off
  * turns it on again */
 void sid_bus_sid_led(bool on);

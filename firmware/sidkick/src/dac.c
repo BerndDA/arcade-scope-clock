@@ -12,6 +12,7 @@
 
 static uint32_t __attribute__((aligned(4 * DAC_RING))) ring[DAC_RING];
 static int channel;
+static uint sm;
 static uint32_t played;
 
 void __not_in_flash_func(dac_put)(uint32_t at, int16_t left, int16_t right) { ring[at % DAC_RING] = (uint32_t)(uint16_t)right << 16 | (uint16_t)left; }
@@ -23,15 +24,24 @@ uint32_t __not_in_flash_func(dac_played)(void)
 	return played;
 }
 
+static uint32_t divider(uint32_t hz) { return (uint32_t)(((uint64_t)clock_get_hz(clk_sys) * 256 + hz * 32) / (hz * 64)); }
+
+void dac_rate(uint32_t hz, int faster)
+{
+	const uint32_t div = divider(hz) - (uint32_t)faster;
+	pio_sm_set_clkdiv_int_frac8(pio1, sm, div >> 8, (uint8_t)div);
+}
+
 void dac_start(void)
 {
-	const uint sm = (uint)pio_claim_unused_sm(pio1, true), at = (uint)pio_add_program(pio1, &i2s_program);
+	sm = (uint)pio_claim_unused_sm(pio1, true);
+	const uint at = (uint)pio_add_program(pio1, &i2s_program);
 	pio_sm_config c = i2s_program_get_default_config(at);
 	sm_config_set_out_pins(&c, PIN_DIN, 1);
 	sm_config_set_sideset_pins(&c, PIN_BCK);
 	sm_config_set_out_shift(&c, false, true, 32);
 	sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX);
-	const uint32_t div = (uint32_t)(((uint64_t)clock_get_hz(clk_sys) * 256 + 32000 * 32) / (32000 * 64));
+	const uint32_t div = divider(32000);
 	sm_config_set_clkdiv_int_frac8(&c, div >> 8, (uint8_t)div);
 	pio_gpio_init(pio1, PIN_DIN);
 	pio_gpio_init(pio1, PIN_BCK);

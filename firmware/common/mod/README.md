@@ -1,6 +1,6 @@
 # The trackers' songs: .mod and .xm
 
-Two players for MOD TUNES on the clock ([../../controller](../../controller/README.md#mod-tunes)): ProTracker's modules ([mod.h](mod.h), [mod.c](mod.c)) and FastTracker 2's songs ([xmc.h](xmc.h), [xmc.c](xmc.c)). [song.h](song.h) is both behind one door, with what the picture shows. They read the song where the file lies in the RAM and mix its channels to mono samples, linearly interpolated. Plain C, single-precision float, no platform code.
+Two players for MOD TUNES on the clock ([../../controller](../../controller/README.md#mod-tunes)): ProTracker's modules ([mod.h](mod.h), [mod.c](mod.c)) and FastTracker 2's songs ([xmc.h](xmc.h), [xmc.c](xmc.c)). [song.h](song.h) is both behind one door, with what the picture shows. They read the song where the file lies in the RAM and mix its channels to mono samples, linearly interpolated. Plain C, single-precision float, no platform code. They run on the clock and on the SIDKick ([../../sidkick](../../sidkick/README.md#songs-and-samples)); [told.h](told.h) is what the SIDKick tells the clock for the picture.
 
 ## .mod
 

@@ -498,7 +498,7 @@ static void on_digi_stop(void)
 }
 
 #ifdef SID_KICK
-#define DAC_OPT " [dac|sid]"
+#define DAC_OPT " [dac|fine|sid]"
 #else
 #define DAC_OPT ""
 #endif

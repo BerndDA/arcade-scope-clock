@@ -155,6 +155,7 @@ void slink_listen(struct slink_rx *r, struct schip *chip)
 	memset(r, 0, sizeof *r);
 	r->chip = chip;
 	r->at = NOWHERE;
+	r->volume = SLINK_LOUDEST;
 }
 
 enum slink_event slink_heard(struct slink_rx *r, uint8_t adr, uint8_t val)
@@ -163,6 +164,7 @@ enum slink_event slink_heard(struct slink_rx *r, uint8_t adr, uint8_t val)
 
 	adr &= 31;
 	r->writes++;
+	if (adr == 0x1F && val >= SLINK_LOUD && val <= SLINK_LOUD + SLINK_LOUDEST) { r->volume = val - SLINK_LOUD; return SLINK_NONE; }
 	r->last_adr = adr;
 	r->last_val = val;
 	if (adr == 0x1F && val == 0xF9 && was_adr == 0x1F && was_val == 0xFC) return SLINK_TO_SID;

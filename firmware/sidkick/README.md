@@ -61,6 +61,7 @@ New firmware without USB and boot mode: the clock sends it over the SID's bus, t
 | `make run` | Loads the sound chip into the RAM and starts it, the flash untouched as well; if one from the RAM is running, it is sent to the boot mode first (the one in the flash has no USB to the Mac). Over USB: `s` writes, losses, load, loudest sample since the last `s`; `m` one side or two; `+` `-` the volume; `b`; `?`. From the RAM it ignores the clock's call back to the SID: it would be gone |
 | `make stick-file TO=/Volumes/NAME` | A test file, `SCOPE.BIN`, 1 MB, onto the stick, and its checksum (the clock: `@stick SCOPE.BIN`) |
 | `make check-stick` | Both ends on the Mac, the stick an image: whole files, also with bytes lost or wrong on the wire; no file, no FAT; writing: in place, nothing elsewhere, and the Mac finds the file system whole |
+| `make check-tracker` | [Songs and samples](#songs-and-samples); part of `make check` and `make update` |
 | `make check` | The game in our console, the clock's end ([../kart/src/sound_snes.c](../kart/src/sound_snes.c)), the bus with its times and `player.c`, beside a chip told directly; `WAV=1`: to be heard, `build/player.wav`. The LED's colours: never a flash, dark in silence; the updater's: at most three flashes a second. And the checksum the tryout's `s` must report |
 
 [tools/image.py](tools/image.py) checks the backup first: the right firmware, nothing in the upper half, no hash or signature over the start address.
@@ -78,6 +79,17 @@ Files for the clock from a stick, without the Mac and the gamepad. Our SNES firm
 - **The stick:** FAT32 with an MBR, not exFAT or GPT.
 - **It writes** only what the clock keeps, in `scope-clock/state` ([why two slots](../controller/README.md#from-a-usb-stick)): a file is made once, at its full size; after that only its own sectors and its line in the folder change. Everything else on the stick is only read.
 - **How it goes:** [sfile.h](../common/snes/sfile.h). The clock asks over the SID's bus, from any place in the file on, and the file comes over the wire back in packets of 1 KB with checksums; if one is missing the clock asks again from there. Core 0 reads 8 KB at a time ([src/stick/stick.c](src/stick/stick.c)), the DMA sends; core 1 has the sound and picks the requests out of the writes. Meanwhile the wire says nothing of [the SNES firmware's state](#the-way-back). The clock's end is [stick.c](../controller/src/sound/stick.c).
+
+## Songs and samples
+
+Besides the SNES' sound our firmware plays two other things, for the clock's [MOD TUNES](../controller/README.md#mod-tunes) and its sampled sound. Both are requests like those for a file ([sfile.h](../common/snes/sfile.h)); the wire back says that the firmware has them.
+
+- **Trackers' songs** (`SFILE_SONG`, [src/tracker.c](src/tracker.c)): core 0 reads the file into 240 KB of the RAM, core 1 mixes it with [../common/mod](../common/mod/README.md), 512 samples ahead instead of 128. The request is complete, song, volume, pause and LED, and the same song again only changes how it sounds; so a lost one doesn't matter. Every 20 ms the clock gets what the picture shows, how busy core 1 is and how often the sound was late.
+- **Samples by the bus** (`SFILE_DAC`, `dac_run` in [src/player.c](src/player.c)): each write to `$08`-`$0F` is a sample of 11 bits, at any rate. They go straight into the DAC's ring and are heard 10 ms later. The two chips' clocks are never quite the same: the DAC's divider follows by steps of 73 ppm, by how many samples are waiting, so each sample is played once and none is made up. Its own firmware's DAC mode takes 8 bits and holds each until the next write.
+
+- **The volume** of all it plays, the SNES' sound, too, is its own: in 16 bits right before the DAC, by 15 even steps, gliding over 8 ms. One write to `$D41F` says it, which fits between any others (`SLINK_LOUD` in [slink.h](../common/snes/slink.h)). The wire back says what it has, so the clock repeats a lost one within about 20 ms, and it knows an older firmware, which has no volume: then who sends scales, as before. As the SID it is its own firmware's volume.
+
+`make check-tracker` has both with the bus and the DAC simulated: three songs, the same as the player's own output to half a step of 16 bits, at half volume to one; samples for 90 s, each once, with the clocks up to 120 ppm apart, requests in between, a pause, noise on the bus, and both ways out.
 
 For 2 s after a request the LED shows the stick, otherwise the music:
 

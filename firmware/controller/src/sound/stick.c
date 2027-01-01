@@ -13,6 +13,7 @@
 #include "sfile.h"
 #include "sid_bus.h"
 #include "sound.h"
+#include "told.h"
 
 #define WAIT_US 50000u          /* the stick isn't read yet: asked again so soon */
 #define NONE_US 2500000u        /* there is none */
@@ -41,6 +42,9 @@ static uint8_t speed = FASTEST; /* in 100,000 baud */
 static uint8_t number;          /* of the last request, also of the file before */
 static bool has_not, no_stick;
 static const char *error = "";
+static bool singing, sang, new_told;      /* a song: it said something; just now */
+static struct told *telling;
+static uint32_t told_us;
 
 _Static_assert(STICK_MEM >= (1 << RING_BITS) + 2 * (sizeof(struct side) + 8), "room for the ring and what belongs to it");
 _Static_assert(STICK_LEAST >= 2 * 2048 + SIDE_LEAST + 16, "room for the smallest ring");
@@ -55,6 +59,7 @@ void stick_stop(void)
 		uart_init(uart0, SBACK_BAUD);   /* as sid_bus.c has it */
 	}
 	state = STICK_IDLE;
+	singing = false;
 }
 static void fail(const char *why)
 {
@@ -132,7 +137,7 @@ static void ask(void)
 	uint32_t due = time_us_32(), before;
 
 	rx->ask.number = ++number;
-	if (!rx->ask.write) rx->ask.from = rx->got;
+	if (!rx->ask.write && !rx->ask.song) rx->ask.from = rx->got;
 	rx->result = SFILE_OK;
 	/* behind what is queued: the end of a song */
 	if (sid_bus_queued()) {
@@ -219,6 +224,43 @@ enum stick_state stick_poll(void)
 		return state;
 	}
 	if (again || (now - asked > (waits ? WAIT_US : write ? WRITE_US : STILL_US) && (!rx->known || now - moved > STILL_US))) ask();
+	return state;
+}
+
+/* ---- A song */
+static void song_told(const uint8_t *d, uint32_t n) { if (told_read(telling, d, n)) new_told = true; }
+
+enum stick_state stick_song(const char *name, uint8_t which, uint8_t volume, uint8_t how, struct told *t, bool *news)
+{
+	const uint32_t sounds = sfile_sounds(which, volume, how), now = time_us_32();
+
+	*news = new_told = false;
+	telling = t;
+	if (!singing) {
+		if (speed > 10) speed = 10;     /* 43 KB/s at most: the ring is never full */
+		begin(name, NULL, 0, (struct sfile_ask){.song = true, .from = sounds});
+		if (state != STICK_BUSY) return state;
+		rx->song = song_told;
+		singing = true;
+		sang = false;
+		told_us = now;
+		return state;
+	}
+	const uint32_t at = (uint32_t)(dma_channel_hw_addr((uint)channel)->write_addr - (uintptr_t)ring);
+	wr += (at - wr) & rx->mask;
+	if (q_at == q_n && (rx->ask.from != sounds || strcmp(rx->ask.name, name))) {    /* first: what is here already is about the song before */
+		rx->ask.from = sounds;
+		snprintf(rx->ask.name, sizeof rx->ask.name, "%s", name);
+		ask();
+		told_us = now;
+	}
+	sfile_take(rx, wr, NULL);
+	if (new_told && rx->ask.from != sounds) new_told = false;
+	if (new_told) { sang = true; told_us = now; }
+	*news = new_told;
+	if (q_at < q_n) { queue(); return state; }
+	if (now - told_us > (sang ? GIVE_UP_US : DEAF_US)) fail(sang ? "the SIDKick says nothing any more" : "the SIDKick plays no songs (make update in firmware/sidkick)");
+	else if (now - asked > STILL_US && now - told_us > STILL_US) ask();
 	return state;
 }
 

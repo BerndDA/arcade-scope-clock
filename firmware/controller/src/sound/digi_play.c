@@ -5,7 +5,7 @@
  * are resampled to the write rate by linear interpolation.
  *
  * The DAC mode uses the same encoder, with 256 even levels as its "chip":
- * noise shaping works as on the SID.
+ * noise shaping works as on the SID. The fine one has an encoder of its own: 2048 even levels.
  */
 #include "digi_play.h"
 
@@ -15,6 +15,7 @@
 
 #include "pico/stdlib.h"
 #include "settings.h"
+#include "sfile.h"
 #include "sid_bus.h"
 #include "sound.h"
 #include "viewer.h"
@@ -23,9 +24,17 @@
 #define LEAD_US   25000   /* the samples queued ahead, unless the source asks for more */
 #define SETTLE_US 30000   /* after the setup: the envelopes at their sustain */
 #define BEHIND_US 10000   /* further behind (a slow frame): skip ahead */
+#define AGAIN_US  500000  /* the fine one is told its rate again: whatever happened to it, it goes on */
+#define DEAF_US   1500000 /* it doesn't say that it takes samples */
 #define SRC_MAX   512     /* source samples fetched at a time */
 
 static bool on, dac;
+/* fine: waits until the SIDKick is up, then told its rate at told_us */
+static bool fine, ready, was_snes, lit;
+static uint32_t told_us, heard_us;
+static float fe1, fe2;
+static int fine_order;
+static struct digi_opts fine_opts;
 static struct digi enc, venc;   /* venc: the viewer's, in the DAC mode */
 static struct digi_chip dac_chip;
 static digi_source src;
@@ -64,11 +73,81 @@ static uint32_t __not_in_flash_func(due_of)(uint32_t k)
 
 uint32_t __not_in_flash_func(digi_due_us)(void) { return due_of(i); }
 
+/* So many samples a second from now on, 0: no more */
+static void tell(uint32_t hz)
+{
+	uint8_t b[32];
+	const struct sfile_ask a = {.dac = true, .from = sfile_sounds(0, 0, 0) | hz | (uint32_t)(sid_bus_dac_lit() ? 0 : SFILE_DARK) << 16};
+	const uint32_t n = sfile_request(b, &a);
+
+	for (uint32_t k = 0; k < n; k++) bus(SID_BUS_CMD | (k ? SFILE_MORE : SFILE_BEGIN), b[k]);
+	bus(SID_BUS_CMD | 0x1B, 0);     /* (should it not have heard it: nothing half told for the SNES' sound chip) */
+	told_us = time_us_32();
+	lit = sid_bus_dac_lit();
+}
+static void fine_ends(void)
+{
+	if (!fine) return;
+	fine = false;
+	if (sid_bus_up()) {
+		sid_bus_flush();
+		wdue = time_us_32();
+		tell(0);
+	}
+	if (!was_snes) sid_bus_snes(false);
+	else sid_bus_does(SID_BUS_CHIP);
+}
+
+/* Every pass: may samples go to it? */
+static bool fine_goes(void)
+{
+	const uint32_t now = time_us_32();
+	struct sback b;
+
+	if (!sid_bus_up()) { ready = false; return false; }
+	wdue = now;
+	if (!ready) {
+		ready = true;
+		sid_bus_flush();
+		tell(rate);
+		heard_us = now;
+		wdue = t0 = now + 1000;
+		i = 0;
+		last_update = now;
+	}
+	if (sid_bus_back(&b) && b.dac) heard_us = now;
+	if (now - heard_us < DEAF_US) return true;
+	printf("digi: the SIDKick takes no samples in our way (make update in firmware/sidkick): by its own DAC mode\n");
+	struct digi_opts o = fine_opts;
+	void (*const cb)(void) = stop_cb;
+	stop_cb = NULL;
+	o.fine = false;
+	digi_play(src, &o, cb);
+	return false;
+}
+
+/* x: -1..1, to 11 bits */
+static void fine_sample(float x)
+{
+	float w = 1024.0f + 1023.0f * x;
+
+	if (fine_order == 1) w -= fe1;
+	else if (fine_order == 2) w -= 2.0f * fe1 - fe2;
+	int v = (int)(w + 0.5f);
+	v = w < 0.0f ? 0 : v > 2047 ? 2047 : v;
+	float e = (float)v - w;
+	e = e > 1.0f ? 1.0f : e < -1.0f ? -1.0f : e;
+	fe2 = fe1;
+	fe1 = e;
+	bus((uint8_t)(SID_BUS_CMD | SFILE_SAMPLE | v >> 8), (uint8_t)v);
+}
+
 void digi_stop(void)
 {
 	if (!on) return;
 	on = false;
-	sid_bus_flush();   /* due times never go back: the sounds start from an empty queue; out of the DAC mode */
+	if (fine) fine_ends();
+	else sid_bus_flush();   /* due times never go back: the sounds start from an empty queue; out of the DAC mode */
 	viewer_sid_reset();
 	sound_resume();
 	void (*cb)(void) = stop_cb;
@@ -82,7 +161,7 @@ bool digi_opts_parse(struct digi_opts *o, const char *args)
 	int khz = -1, order = -1;
 
 	o->lead_us = LEAD_US;
-	o->dark = false;
+	o->dark = o->fine = false;
 	o->chip = settings.sid8580 ? &digi_sim8580 : &digi_sim6581;
 #ifdef SID_KICK
 	o->dac = true;   /* the SIDKick: its DAC by default, far less noise ("sid" for the SID's digis) */
@@ -98,21 +177,22 @@ bool digi_opts_parse(struct digi_opts *o, const char *args)
 		else if (!strcmp(t, "16") || !strcmp(t, "22") || !strcmp(t, "32") || !strcmp(t, "44")) khz = atoi(t);
 #ifdef SID_KICK
 		else if (!strcmp(t, "dac")) o->dac = true;
-		else if (!strcmp(t, "sid")) o->dac = false;
+		else if (!strcmp(t, "fine")) o->dac = o->fine = true;
+		else if (!strcmp(t, "sid")) o->dac = o->fine = false;
 #endif
 		else return false;
 	}
 	/* The defaults, by ear: the SID's 16 levels at 32 kHz with second-order noise shaping;
 	 * the SIDKick's 8-bit DAC at 44.1 kHz (the MP3's rate) without, as its noise is low already */
 	if (khz < 0) khz = o->dac ? 44 : 32;
-	o->order = order >= 0 ? order : o->dac ? 0 : khz == 16 ? 1 : 2;
+	o->order = order >= 0 ? order : o->fine ? 1 : o->dac ? 0 : khz == 16 ? 1 : 2;
 	o->rate = khz == 22 ? 22050 : khz == 44 ? 44100 : (uint32_t)khz * 1000;   /* 44: the MP3's own rate, no resampling */
 	return true;
 }
 
 const char *digi_opts_name(const struct digi_opts *o)
 {
-	return o->dac ? "the SIDKick's DAC, 8 bits" : o->chip->name;
+	return o->fine ? "the SIDKick's DAC, 11 bits" : o->dac ? "the SIDKick's DAC, 8 bits" : o->chip->name;
 }
 
 void digi_play(digi_source source, const struct digi_opts *o, void (*on_stop)(void))
@@ -123,7 +203,19 @@ void digi_play(digi_source source, const struct digi_opts *o, void (*on_stop)(vo
 	viewer_sid_reset();
 	wdue = time_us_32();
 	dac = o->dac;
-	if (dac) {
+	fine = o->fine && sid_bus_wired();
+	if (fine) {
+		fine_opts = *o;
+		fine_order = o->order;
+		fe1 = fe2 = 0.0f;
+		ready = false;
+		was_snes = sid_bus_is_snes();
+		sid_bus_dac_led(!o->dark);
+		sid_bus_snes(true);
+		sid_bus_does(SID_BUS_SAMPLES);
+		digi_setup(o->chip, view);
+		digi_begin(&venc, o->chip, o->order);
+	} else if (dac) {
 		if (!dac_chip.n) {
 			dac_chip.name = "DAC";
 			dac_chip.n = 256;
@@ -183,7 +275,7 @@ static float __not_in_flash_func(next_src)(void)
 
 void __not_in_flash_func(digi_update)(void)
 {
-	if (!on) return;
+	if (!on || (fine && !fine_goes())) return;
 	uint32_t now = time_us_32(), until = now + lead;
 	int32_t dry = (int32_t)(now - due_of(i));
 
@@ -198,7 +290,7 @@ void __not_in_flash_func(digi_update)(void)
 		uint32_t us = now - t0, k = us / 1000000u * rate + (uint32_t)((float)(us % 1000000u) * ((float)rate / 1e6f));
 		i = k > i ? k : i;
 	}
-	const float loud = (float)sid_bus_volume() / SID_BUS_LOUDEST;   /* (the SID's own: by the SIDKick) */
+	const float loud = fine && settings.sound_off ? 0.0f : (float)(fine ? sid_bus_gain() : sid_bus_volume()) / SID_BUS_LOUDEST;   /* (the SID's own, and mostly the fine one's: by the SIDKick) */
 	for (;; i++) {
 		uint32_t due = due_of(i);
 		if ((int32_t)(due - until) > 0) return;
@@ -219,7 +311,11 @@ void __not_in_flash_func(digi_update)(void)
 		}
 		wdue = due;
 		float x = s0 + (s1 - s0) * phase;
-		if (dac) {
+		if (fine) {
+			if ((int32_t)(now - told_us) > AGAIN_US || lit != sid_bus_dac_lit()) tell(rate);
+			fine_sample(x * loud);
+			if (viewer_on()) view(0x18, digi_next(&venc, x));
+		} else if (dac) {
 			bus(0x18, digi_next(&enc, x * loud));
 			if (viewer_on()) view(0x18, digi_next(&venc, x));   /* the viewer's SID: no DAC mode */
 		} else {
@@ -264,7 +360,7 @@ void digi_command(const char *args)
 
 	if (!digi_opts_parse(&o, args)) {
 #ifdef SID_KICK
-		printf("digi: [6581|8580] [16|22|32|44] [s0|s1|s2] [dac|sid]\n");
+		printf("digi: [6581|8580] [16|22|32|44] [s0|s1|s2] [dac|fine|sid]\n");
 #else
 		printf("digi: [6581|8580] [16|22|32|44] [s0|s1|s2]\n");
 #endif

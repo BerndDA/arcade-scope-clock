@@ -11,14 +11,17 @@ bool sfile_heard(struct sfile_heard *h, uint8_t adr, uint8_t val, struct sfile_a
 	if (h->n < 4) return false;
 	const uint32_t len = h->b[2] | (uint32_t)h->b[3] << 8;
 	const bool write = h->b[0] == SFILE_WRITE;
-	if ((h->b[0] != SFILE_FILE && !write) || len < (write ? 12 : 6) || len > (write ? 10 + SFILE_NAME + SFILE_BYTES : 5 + SFILE_NAME)) { h->n = 0; return false; }
+	const bool song = h->b[0] == SFILE_SONG, dac = h->b[0] == SFILE_DAC;
+	if ((h->b[0] != SFILE_FILE && !write && !song && !dac) || len < (write ? 12 : dac ? 5 : 6) || len > (write ? 10 + SFILE_NAME + SFILE_BYTES : 5 + SFILE_NAME)) { h->n = 0; return false; }
 	if (h->n < 4 + len + 4) return false;
 	h->n = 0;
 	if (sload_crc(0, h->b, 4 + len) != sfile_get(h->b + 4 + len)) return false;
 	const uint32_t at = write ? 14 : 9, name = write ? h->b[13] : len - 5;
-	if (!name || name > SFILE_NAME || at + name > 4 + len) return false;
+	if (!name != dac || name > SFILE_NAME || at + name > 4 + len) return false;
 	a->number = h->b[1];
 	a->write = write;
+	a->song = song;
+	a->dac = dac;
 	a->from = sfile_get(h->b + 4);
 	a->speed = h->b[8];
 	memcpy(a->name, h->b + at, name);
@@ -41,8 +44,8 @@ uint32_t sfile_request(uint8_t *out, const struct sfile_ask *a)
 {
 	const uint32_t n = (uint32_t)strlen(a->name), at = a->write ? 14 : 9, len = at - 4 + n + (a->write ? a->n : 0);
 
-	if (!n || n > SFILE_NAME || (a->write && (!a->n || a->n > SFILE_BYTES))) return 0;
-	out[0] = a->write ? SFILE_WRITE : SFILE_FILE; out[1] = a->number; out[2] = (uint8_t)len; out[3] = (uint8_t)(len >> 8);
+	if (!n != a->dac || n > SFILE_NAME || (a->write && (!a->n || a->n > SFILE_BYTES))) return 0;
+	out[0] = a->write ? SFILE_WRITE : a->song ? SFILE_SONG : a->dac ? SFILE_DAC : SFILE_FILE; out[1] = a->number; out[2] = (uint8_t)len; out[3] = (uint8_t)(len >> 8);
 	sfile_put(out + 4, a->from);
 	out[8] = a->speed;
 	if (a->write) {
@@ -63,11 +66,15 @@ bool sfile_take(struct sfile_rx *r, uint32_t wr, void (*take)(uint32_t at, const
 	while (wr - r->rd >= SFILE_ROUND) {
 		for (uint32_t i = 0; i < 5; i++) b[i] = r->ring[(r->rd + i) & r->mask];
 		const uint32_t len = b[3] | (uint32_t)b[4] << 8;
-		if (b[0] != SFILE_HEAD || (b[1] != SFILE_IS && b[1] != SFILE_DATA) || b[2] != r->ask.number || len < 5 || len > SFILE_MOST + 4) { r->rd++; continue; }
+		if (b[0] != SFILE_HEAD || (b[1] != SFILE_IS && b[1] != SFILE_DATA && b[1] != SFILE_SONG) || b[2] != r->ask.number || len < 5 || len > SFILE_MOST + 4) { r->rd++; continue; }
 		if (wr - r->rd < len + SFILE_ROUND) return false;
 		for (uint32_t i = 5; i < len + SFILE_ROUND; i++) b[i] = r->ring[(r->rd + i) & r->mask];
 		if (sload_crc(0, b + 1, 4 + len) != sfile_get(b + 5 + len)) { r->rd++; r->bad++; continue; }
 		r->rd += len + SFILE_ROUND;
+		if (b[1] == SFILE_SONG) {
+			if (r->song) r->song(b + 5, len);
+			continue;
+		}
 		if (b[1] == SFILE_IS) {
 			r->result = b[5];
 			if (r->result == SFILE_OK && !r->known) { r->size = sfile_get(b + 6); r->known = true; }

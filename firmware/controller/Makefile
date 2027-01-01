@@ -91,7 +91,7 @@ build-host/song.spc: $(SNES)/test/song.py
 # MOD TUNES from the server to the bus, and its picture (build-host/song.*.svg)
 build-host/mod_test: test/mod_test.c test/stick_sim.h src/system/keep.h src/sound/stick.h test/svg.h src/scenes/mod_tunes.c src/scenes/mod_tunes.h src/scenes/dac_menu.c src/scenes/dac_menu.h src/sound/digi_play.c src/sound/digi_play.h src/system/remote.c src/system/remote.h $(wildcard ../common/mod/*.c ../common/mod/*.h) ../common/scope/tracker.c ../common/scope/scope.h
 	@mkdir -p build-host
-	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -DSID_KICK -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/mod -I../common/snes -I../common/sound '-DMODE_VAR(x)=' -o $@ test/mod_test.c src/scenes/dac_menu.c src/sound/digi_play.c src/system/remote.c src/system/crc32.c $(addprefix ../common/mod/,mod.c xmc.c song.c) ../common/sound/digi.c ../common/sound/digi_levels.c $(wildcard ../common/scope/*.c) -lm
+	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -DSID_KICK -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/mod -I../common/snes -I../common/sound '-DMODE_VAR(x)=' -o $@ test/mod_test.c src/scenes/dac_menu.c src/sound/digi_play.c src/system/remote.c src/system/crc32.c $(addprefix ../common/mod/,mod.c xmc.c song.c told.c) ../common/snes/sfile.c ../common/sound/digi.c ../common/sound/digi_levels.c $(wildcard ../common/scope/*.c) -lm
 
 # tools/xm.py: do the songs in XM (a folder) sound the same after it? (brew install libxmp)
 XM ?= ../../server/mod/xm
