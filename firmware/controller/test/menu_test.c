@@ -36,6 +36,7 @@ bool files_any(void) { return true; }
 static bool known;
 bool roms_known(void) { return known; }
 bool roms_reached(void) { return reached; }
+bool roms_may_come(void) { return !known; }
 const char *timesync_state(void) { return "CONNECTED"; }
 bool app_game_waits(const char *name) { return *name && !strcmp(waits, name); }
 

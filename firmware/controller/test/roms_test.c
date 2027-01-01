@@ -17,7 +17,30 @@ static uint32_t rnd(uint32_t n) { return get_rand_32() % n; }
 static const char *wifi = "CONNECTED";
 const char *timesync_state(void) { return wifi; }
 
-/* files.h: here only a server */
+/* ---- the stick: what the session and the modes' RAM are for it (keep.h, mode.h) */
+#include "../src/system/spare.h"
+#define ROOM 90000
+static uint8_t mem[ROOM + 16] __attribute__((aligned(8)));
+#define PART_A 20000                    /* the scene's variables: with values, then zeros; the file's place behind them */
+#define PART_B 47000
+static uint8_t shared[PART_B + ROOM] __attribute__((aligned(8)));
+static uint8_t values[PART_A];
+static struct mode_ram_part part = {1, shared, values, shared + PART_A, shared + PART_B};
+static bool wired, gone, session, in_mode, no_session;
+static uint64_t session_at;
+static uint8_t *stick_mem;
+static int sessions;
+bool keep_expected(void) { return wired && !gone; }
+bool keep_ready(void) { return session && !gone && now_us - session_at > 3000000; }
+void keep_again(void) { gone = false; }
+const struct mode *mode_now(void) { return in_mode ? (const struct mode *)&part : NULL; }
+uint8_t *mode_ram_spare(const uint8_t *at, uint32_t size, uint32_t n) { return spare_find(shared, shared + PART_B, shared + sizeof shared, at, size, n); }
+void mode_ram_again(uint8_t *from, uint32_t n) { spare_again(&part, 1, 1, from, n); }
+void stick_memory(uint8_t *at) { stick_mem = at; }
+static enum files_from last_from;
+enum files_from files_from(void) { return last_from; }
+
+/* files.h: a server, no pad */
 bool files_any(void) { return settings.server[0]; }
 bool files_ready(void) { return settings.server[0] && !strcmp(timesync_state(), "CONNECTED"); }
 bool files_pad_new(void) { return false; }
@@ -27,6 +50,9 @@ const char *files_name(void) { return settings.server; }
 #define GAMES 12
 static struct { char name[40]; uint8_t *data; uint32_t size, crc; bool there; } game[GAMES];
 static char index_text[2000];
+static char stick_text[2000];           /* the stick's list; "": it has none */
+static bool plugged = true, at_stick;
+static uint8_t stick_dirt;
 static int trouble, fetches;
 #define STATIONS "#EXTM3U\nhttp://a.de/\n"
 static bool radio_there = true;
@@ -53,8 +79,24 @@ static void make_index(void)
 	for (int i = 0; i < GAMES; i++) if (game[i].there) n += sprintf(index_text + n, "%u %08x %s\n", game[i].size, game[i].crc, game[i].name);
 }
 uint32_t fetch_turn(void) { return turns; }
+static void mess(void)                 /* its ring, all the time */
+{
+	if (!at_stick || !stick_mem || fs != FETCH_BUSY) return;
+	CHECK(stick_mem + STICK_MEM <= shared + sizeof shared && !((uintptr_t)stick_mem & 7), "the stick's memory");
+	memset(stick_mem, ++stick_dirt, STICK_MEM);
+}
 void fetch_start(const char *url, uint8_t *to, uint32_t max)
 {
+	static char u[96];
+	at_stick = !strncmp(url, "http://stick/", 13);
+	last_from = at_stick ? FROM_STICK : FROM_SERVER;
+	if (at_stick) {
+		CHECK(keep_ready(), "the stick without a session");
+		CHECK(!in_mode == !stick_mem, "the stick's memory in the scene's");
+		snprintf(u, sizeof u, "http://files/%s", url + 13);
+		url = u;
+	}
+	const bool nobody = !at_stick && (!settings.server[0] || strcmp(wifi, "CONNECTED"));
 	turns++;
 	fetches++;
 	src = NULL;
@@ -66,8 +108,9 @@ void fetch_start(const char *url, uint8_t *to, uint32_t max)
 		src_size = sizeof STATIONS - 1;
 		radio_asks++;
 	} else if (!strcmp(url, "http://files/games.txt")) {
-		src = (const uint8_t *)index_text;
-		src_size = (uint32_t)strlen(index_text);
+		const char *const l = at_stick ? stick_text : index_text;
+		src = *l ? (const uint8_t *)l : NULL;
+		src_size = (uint32_t)strlen(l);
 		CHECK(to == (uint8_t *)text && max < sizeof text, "the list goes elsewhere");
 	} else {
 		CHECK(!strncmp(url, "http://files/games/", 19), "%s", url);
@@ -77,6 +120,7 @@ void fetch_start(const char *url, uint8_t *to, uint32_t max)
 	}
 	will_fail = !src || src_size > max || (int)rnd(100) < trouble;
 	if (!src) { src = (const uint8_t *)""; src_size = 0; }
+	if ((at_stick && !plugged) || nobody) will_fail = true;
 	will_damage = !will_fail && dst != (uint8_t *)text && (int)rnd(100) < trouble;
 	fs = FETCH_BUSY;
 	next_at = now_us + 20000 + rnd(200000);
@@ -95,8 +139,19 @@ static void net_time(void)
 		}
 	}
 }
-enum fetch_state fetch_poll(void) { return fs; }
+enum fetch_state fetch_poll(void)
+{
+	if (fs == FETCH_FAILED && at_stick && !plugged) gone = true;
+	return fs;
+}
 void fetch_stop(void) { fs = FETCH_IDLE; turns++; }
+void keep_leave(void)
+{
+	if (!session) return;
+	session = false;
+	if (at_stick && fs == FETCH_BUSY) fs = FETCH_FAILED;
+	stick_mem = NULL;
+}
 uint32_t fetch_size(void) { return src_size; }
 const char *fetch_error(void) { return "the server hung up"; }
 
@@ -106,8 +161,14 @@ static bool frame(void)
 	for (int k = 0; k < 20; k++) {
 		now_us += 1000;
 		net_time();
+		mess();
 	}
 	const bool come = roms_loaded();
+	/* as main.c and keep.c: a session when it is wanted and may be */
+	const bool wants = !no_session && roms_wants_stick() && (!in_mode || roms_waits());
+	if (come) {}    /* (the scene takes it first, and may ask for another) */
+	else if (session && (!wants || gone)) keep_leave();
+	else if (!session && wants && keep_expected()) { session = true; session_at = now_us; sessions++; }
 	roms_poll();
 	return come;
 }
@@ -121,18 +182,34 @@ static void whole(int g)
 	CHECK(p && n == game[g].size && !memcmp(p, game[g].data, n), "%s isn't whole", game[g].name);
 }
 
-#define ROOM 90000
-static uint8_t mem[ROOM + 16] __attribute__((aligned(8)));
-static void lend(uint32_t n) { memset(mem, 0x55, sizeof mem); lent = mem; lent_size = n; }
+static void lend_mem(uint32_t n) { memset(mem, 0x55, sizeof mem); lent = mem; lent_size = n; }
+/* A scene with its file behind its parts, and what it must find there when it runs */
+static void scene(void)
+{
+	memcpy(shared, values, PART_A);
+	memset(shared + PART_A, 0, sizeof shared - PART_A);
+	lent = shared + PART_B;
+	lent_size = ROOM;
+	in_mode = true;
+}
+static void fresh(void)
+{
+	CHECK(!memcmp(shared, values, PART_A), "the scene's values");
+	for (int i = PART_A; i < PART_B; i++) CHECK(!shared[i], "the scene's zeros");
+}
 static void leave(void)
 {
+	keep_leave();
 	roms_stop();
+	in_mode = false;
+	spare = NULL;
 	CHECK(fs != FETCH_BUSY || dst == (uint8_t *)text, "it writes on after the scene");
 	lent = NULL;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+	if (argc > 1) seed = (uint32_t)atoi(argv[1]);
 	static const char *const names[GAMES] = {"vectrex/MINE STORM", "c64/BOULDER", "c64/GIANA", "gameboy/A", "gameboy/B GAME",
 	                                         "gameboy/A NAME OF 23 LETTERS XY", "vectrex/CLEAN SWEEP", "vectrex/RIP-OFF", "other/KIND", "gameboy/TOO LARGE", "gameboy/ODD", "c64/THRUST"};
 	for (int i = 0; i < GAMES; i++) {
@@ -148,7 +225,7 @@ int main(void)
 	char s[48];
 
 	/* no server, no Wi-Fi */
-	lend(ROOM);
+	lend_mem(ROOM);
 	roms_load(ROM_C64, "GIANA", 0, mem, ROOM, false);
 	CHECK(!comes(500) && !fetches, "from where?");
 	roms_hint(s, sizeof s);
@@ -183,7 +260,7 @@ int main(void)
 	radio_there = true;
 
 	/* at the end of the memory, 8-byte aligned */
-	lend(ROOM);
+	lend_mem(ROOM);
 	roms_load(ROM_GAMEBOY, NULL, 4, mem, ROOM, true);
 	CHECK(comes(200), "it doesn't come");
 	whole(10);
@@ -192,13 +269,13 @@ int main(void)
 	leave();
 
 	/* too large, and one that isn't there */
-	lend(ROOM);
+	lend_mem(ROOM);
 	roms_load(ROM_GAMEBOY, "TOO LARGE", 0, mem, ROOM, false);
 	CHECK(!comes(600), "too large, and it comes");
 	roms_hint(s, sizeof s);
 	CHECK(!strcmp(s, "TOO LARGE FOR THE CLOCK"), "%s", s);
 	leave();
-	lend(ROOM);
+	lend_mem(ROOM);
 	roms_load(ROM_C64, "THRUST", 0, mem, ROOM, false);
 	CHECK(!comes(200), "from where?");
 	roms_hint(s, sizeof s);
@@ -213,7 +290,7 @@ int main(void)
 	game[2].data[5] ^= 1;
 	game[2].crc = crc32(game[2].data, game[2].size);
 	make_index();
-	lend(ROOM);
+	lend_mem(ROOM);
 	roms_load(ROM_C64, "GIANA", 0, mem, ROOM, false);
 	CHECK(comes(600), "the changed one doesn't come");
 	whole(2);
@@ -273,32 +350,124 @@ int main(void)
 	CHECK(!roms_reached(), "no Wi-Fi");
 	wifi = "CONNECTED";
 
+	/* ---- the stick: its list first, without any server */
+	for (int i = 0; i < PART_A; i++) values[i] = (uint8_t)rnd(256);
+	strcpy(stick_text, index_text);
+	strcpy(settings.server, "");
+	wifi = "OFF";
+	wired = true;
+	roms_forget();
+	CHECK(roms_may_come() && !roms_from_stick(), "may it come?");
+	radio_asks = radio_came = 0;
+	comes(300);
+	CHECK(roms_known() && roms_from_stick() && roms_reached() && radio_came == 1 && !session, "its list");
+	was = fetches;
+	roms_look_again();
+	comes(3000);
+	CHECK(fetches == was && !session, "it asks again and again");
+	for (int k = 0; k < 2; k++) {           /* the file at the start of its place, at its end */
+		sessions = 0;
+		scene();
+		roms_load(ROM_GAMEBOY, NULL, 1, lent, lent_size, k);
+		CHECK(comes(300), "no file from the stick");
+		uint32_t m;
+		const uint8_t *const f = roms_file(&m);
+		CHECK(f && crc32(f, m) == list[getting].crc && sessions == 1, "not whole");
+		CHECK(session, "no second file in the same session");
+		fresh();
+		roms_all_here();
+		CHECK(!session, "the SID isn't back");
+		leave();
+	}
+	/* as large as its place: the stick's memory among the scene's variables */
+	scene();
+	lent_size = game[2].size;
+	roms_load(ROM_C64, "GIANA", 0, lent, lent_size, false);
+	CHECK(comes(300), "GIANA from the stick");
+	whole(2);
+	fresh();
+	leave();
+	/* pulled out: no file; back again: with the next scene */
+	plugged = false;
+	scene();
+	roms_load(ROM_C64, "GIANA", 0, lent, lent_size, false);
+	CHECK(!comes(2000) && !session, "from where?");
+	leave();
+	plugged = true;
+	scene();
+	roms_load(ROM_C64, "GIANA", 0, lent, lent_size, false);
+	CHECK(comes(1000), "it isn't back");
+	whole(2);
+	leave();
+	/* pulled out with a server there: from that, without waiting for the stick every time */
+	plugged = false;
+	strcpy(settings.server, "mac:8766");
+	wifi = "CONNECTED";
+	scene();
+	roms_load(ROM_C64, "GIANA", 0, lent, lent_size, false);
+	CHECK(comes(1000), "not from the server either");
+	whole(2);
+	CHECK(!roms_from_stick() && roms_reached(), "the server's list");
+	leave();
+	/* a stick without a list: the server's */
+	plugged = true;
+	stick_text[0] = 0;
+	roms_forget();
+	comes(300);
+	CHECK(roms_known() && !roms_from_stick(), "a stick without games");
+	/* nobody lets it at the stick: the server's list after a while, and the stick's when there is a session for something else */
+	strcpy(stick_text, index_text);
+	no_session = true;
+	roms_forget();
+	comes(500);
+	CHECK(!roms_known(), "it doesn't wait for the stick");
+	comes(1000);
+	CHECK(roms_known() && !roms_from_stick(), "it waits for the stick forever");
+	session = true;
+	session_at = 0;
+	for (int i = 0; i < 300 && !roms_from_stick(); i++) { for (int k = 0; k < 20; k++) { now_us += 1000; net_time(); } roms_poll(); }
+	CHECK(roms_from_stick(), "not the stick's list after all");
+	keep_leave();
+	no_session = false;
+
 	/* everything at random */
-	int loads = 0, come = 0;
+	int loads = 0, come = 0, sticks = 0;
 	trouble = 15;
-	for (int i = 0; i < 300000; i++) {
-		if (!rnd(200)) {
+	for (int i = 0; i < 600000; i++) {
+		if (!rnd(wired ? 800 : 200)) {
 			if (lent) leave();
-			lend(ROOM);
+			if (wired) scene();
+			else lend_mem(ROOM);
 			const enum rom_kind k = rnd(ROM_FIRMWARE);      /* those the boot loader fetches */
 			const int c = roms_count(k);
-			roms_load(k, NULL, c ? (int)rnd((uint32_t)c) : 0, mem, ROOM, rnd(2));
+			roms_load(k, NULL, c ? (int)rnd((uint32_t)c) : 0, lent, ROOM, rnd(2));
 			loads++;
-		} else if (!rnd(700) && lent) leave();
+		} else if (!rnd(wired ? 2500 : 700) && lent) leave();
 		if (!rnd(300)) roms_look_again();
 		if (!rnd(3000)) roms_forget();
 		if (!rnd(2000)) wifi = strcmp(wifi, "CONNECTED") ? "CONNECTED" : "RETRY";
 		if (!rnd(2000)) { game[3 + rnd(9)].there ^= 1; make_index(); }
 		if (!rnd(400) && fs == FETCH_BUSY) fetch_stop();     /* somebody else takes the fetcher */
+		if (!rnd(4000)) plugged = !plugged;
+		if (!rnd(20000)) { leave(); wired = !wired; }
+		if (!rnd(3000)) strcpy(stick_text, index_text);
+		if (!rnd(1500)) keep_leave();
 		if (frame()) {
 			come++;
+			sticks += last_from == FROM_STICK;
+			if (in_mode) fresh();
+			uint32_t m;
+			const uint8_t *const f = roms_file(&m);
+			CHECK(f && crc32(f, m) == list[getting].crc, "not what the list says");
+			if (rnd(2)) roms_all_here();
 			char full[40];
 			snprintf(full, sizeof full, "%s%s", prefix[want.kind], list[getting].name);
-			if (list[getting].kind == want.kind && game_of(full) >= 0) whole(game_of(full));
+			if (last_from == FROM_SERVER && list[getting].kind == want.kind && game_of(full) >= 0) whole(game_of(full));
 		}
 		if (!lent) for (int k = 0; k < 8; k++) CHECK(state == OFF, "it still loads");
 	}
 	CHECK(come > loads / 4, "only %d of %d came", come, loads);
-	printf("roms_test: ok (%d of %d games came with a bad network, %d fetches)\n", come, loads, fetches);
+	CHECK(sticks > 30, "only %d of %d from the stick", sticks, come);
+	printf("roms_test: ok (%d of %d games came with a bad network and a stick that comes and goes, %d from that, %d fetches)\n", come, loads, sticks, fetches);
 	return 0;
 }

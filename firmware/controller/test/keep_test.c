@@ -18,6 +18,9 @@ void sid_bus_snes(bool on) { snes = on; snes_at = now; }
 bool sid_bus_up(void) { return starts && now - snes_at > 300000; }
 void sound_pause(void) { paused = true; }
 void sound_resume(void) { paused = false; }
+void files_stick_again(void) {}
+static uint8_t *memory;
+void stick_memory(uint8_t *at) { memory = at; }
 
 /* ---- the stick */
 static uint8_t disk[2 * SLOT], spare[STICK_SPARE];
@@ -61,7 +64,7 @@ enum stick_state stick_poll(void)
 static enum stick_state runs(void)
 {
 	enum stick_state s;
-	while ((s = keep_look()) == STICK_BUSY) { now += 20000; keep_poll(true, true); }
+	while ((s = keep_look()) == STICK_BUSY) { now += 20000; keep_poll(true, true, false); }
 	return s;
 }
 
@@ -71,16 +74,16 @@ int main(void)
 	int cuts = 0;
 
 	/* a session: only when it is quiet and wanted */
-	keep_poll(false, true); keep_poll(true, false);
+	keep_poll(false, true, false); keep_poll(true, false, false);
 	CHECK(!snes && !paused, "nobody asked for it");
-	for (int i = 0; i < 100 && !keep_open(); i++) { keep_poll(true, true); now += 20000; }
+	for (int i = 0; i < 100 && !keep_open(); i++) { keep_poll(true, true, false); now += 20000; }
 	CHECK(keep_open() && paused, "no session");
 	keep_get("/state/kart", got, sizeof got);
 	CHECK(runs() == STICK_FAILED && strstr(keep_error(), "404") && keep_expected(), "a file from nowhere");
 	for (int i = 0; i < 20000; i++) {
 		const uint32_t n = i % 2 ? sizeof was : 1 + (uint32_t)rand() % (uint32_t)sizeof was;
 		for (uint32_t k = 0; k < sizeof is_now; k++) is_now[k] = (uint8_t)rand();
-		if (!(i % 10)) { keep_leave(); now += 3000000; for (int k = 0; k < 100 && !keep_open(); k++) { keep_poll(true, true); now += 20000; } }
+		if (!(i % 10)) { keep_leave(); now += 3000000; for (int k = 0; k < 100 && !keep_open(); k++) { keep_poll(true, true, false); now += 20000; } }
 		const bool cut = i && !(rand() % 3);
 		dies = cut ? rand() % 5 : -1;
 		static uint32_t was_n;
@@ -98,24 +101,32 @@ int main(void)
 	keep_get("/state/kart", got, 1);
 	CHECK(runs() == STICK_FAILED, "no room");
 	/* over as soon as there is nothing to do, or somebody is at the clock */
-	for (int i = 0; i < 20; i++) { keep_poll(true, false); now += 20000; }
+	for (int i = 0; i < 20; i++) { keep_poll(true, false, false); now += 20000; }
 	CHECK(!snes && !paused && !keep_open(), "it stays");
 	now += 3000000;
-	keep_poll(true, true);
+	keep_poll(true, true, false);
 	CHECK(snes && paused, "not again");
-	keep_poll(false, true);
+	keep_poll(false, true, false);
 	CHECK(!snes && !paused, "not at once");
+	/* for a game's file: nothing that is kept meanwhile, and its memory is given back at the end */
+	now += 3000000;
+	for (int i = 0; i < 100 && !keep_ready(); i++) { keep_poll(true, true, true); now += 20000; }
+	CHECK(keep_ready() && !keep_open(), "a session for files");
+	stick_memory(spare);
+	is = STICK_BUSY;
+	keep_leave();
+	CHECK(!memory && is == STICK_IDLE && !snes && !paused, "the stick goes on writing");
 	/* no stick: once, then not until somebody asks */
 	plugged = false;
 	now += 3000000;
-	for (int i = 0; i < 100 && !keep_open(); i++) { keep_poll(true, true); now += 20000; }
+	for (int i = 0; i < 100 && !keep_open(); i++) { keep_poll(true, true, false); now += 20000; }
 	keep_get("/state/kart", got, sizeof got);
 	CHECK(runs() == STICK_FAILED || !snes, "no stick");
-	for (int i = 0; i < 500; i++) { keep_poll(true, true); now += 20000; CHECK(!snes, "again and again"); }
+	for (int i = 0; i < 500; i++) { keep_poll(true, true, false); now += 20000; CHECK(!snes, "again and again"); }
 	CHECK(!keep_expected(), "still expected");
 	plugged = true; starts = false;
 	keep_again();
-	for (int i = 0; i < 500; i++) { keep_poll(true, true); now += 20000; }
+	for (int i = 0; i < 500; i++) { keep_poll(true, true, false); now += 20000; }
 	CHECK(!keep_expected() && !snes && !paused, "a SIDKick that doesn't start");
 	printf("kept on the stick: 20000 times stored, %d power cuts: ok\n", cuts);
 	return 0;

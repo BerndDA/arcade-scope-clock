@@ -18,12 +18,15 @@
 #define KEEP_URL "http://keep/"
 
 /* From the main loop, before those who ask. quiet: now it may be (the modes' RAM is free, too); wants: there is something to
- * do. quiet no longer: the session ends, in the middle or not */
-void keep_poll(bool quiet, bool wants);
+ * do. quiet no longer: the session ends, in the middle or not. files: it is for a game's file (roms.c), in a scene that waits
+ * for it: nothing that is kept meanwhile, the RAM isn't free */
+void keep_poll(bool quiet, bool wants, bool files);
 void keep_leave(void);          /* the SID again, at once. Nothing without a session */
-bool keep_open(void);           /* a file may be asked for */
+bool keep_open(void);           /* a file may be asked for: one that is kept, */
+bool keep_ready(void);          /* or another, by FILES_STICK_URL (files.h) */
 bool keep_expected(void);       /* there may be a stick: not without the SIDKick and its wire, nor after none was found */
 void keep_again(void);          /* then look once more */
+void keep_none(void);           /* another found out that there is none */
 
 /* For fetch.c, with keep_open(). One at a time; path: "/state/NAME" */
 void keep_get(const char *path, uint8_t *to, uint32_t max);

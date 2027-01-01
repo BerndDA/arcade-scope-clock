@@ -356,6 +356,10 @@ static void poll_stick(void)
 	size = stick_size();
 	if (s == STICK_BUSY) return;
 	at_stick = false;
+	if (s == STICK_IDLE) {          /* keep.c ended it */
+		fail("the session with the stick is over");
+		return;
+	}
 	if (s == STICK_DONE) {
 		files_came_from(FROM_STICK);
 		keep_again();
@@ -363,6 +367,7 @@ static void poll_stick(void)
 		return;
 	}
 	stick_stop();
+	if (stick_none()) keep_none();
 	if (!stick_has_not()) files_stick_failed(stick_error());
 	got = size = 0;
 	where = FILES;

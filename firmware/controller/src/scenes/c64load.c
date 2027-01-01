@@ -23,6 +23,7 @@ const struct c64_state *c64_load_poll(uint32_t extra)
 	uint32_t size;
 
 	if (!roms_loaded()) return NULL;
+	roms_all_here();
 	const struct c64_state *s = (const struct c64_state *)(const void *)roms_file(&size);
 	wrong = size < sizeof *s + 0x10000 + extra || memcmp(s->magic, "C64GAME2", 8);
 	if (wrong) printf("games: not a C64's state of this version\n");

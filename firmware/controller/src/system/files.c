@@ -28,6 +28,7 @@ void files_stick_failed(const char *why)
 	printf("files: %s; not asked for a minute\n", why);
 	stick_skip = time_us_64() + SKIP_US;
 }
+void files_stick_again(void) { stick_skip = 0; }
 bool files_any(void) { return settings.server[0] || connected() || files_stick(); }
 bool files_ready(void) { return files_stick() || ((settings.server[0] || connected()) && !strcmp(timesync_state(), "CONNECTED")); }
 bool files_pad(void) { return connected() && settings.ssid[0] && time_us_64() >= skip; }
@@ -96,8 +97,9 @@ uint32_t files_pad_ip(void)
 }
 
 void files_came_from(enum files_from f) { came = f; any_yet = true; }
+enum files_from files_from(void) { return came; }
 const char *files_name(void)
 {
-	if (files_stick() && (!any_yet || came == FROM_STICK)) return "the USB stick";
+	if (any_yet ? came == FROM_STICK : files_stick()) return "the USB stick";
 	return (any_yet ? came == FROM_PAD : files_pad()) || !settings.server[0] ? "the gamepad" : settings.server;
 }

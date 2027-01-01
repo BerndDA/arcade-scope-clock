@@ -12,11 +12,13 @@
 
 enum stick_state { STICK_IDLE, STICK_BUSY, STICK_DONE, STICK_FAILED };
 
-/* name: with its folders. At most max bytes to `to`. Its memory is in SNES TUNES' part of the shared RAM. What comes over the wire the DMA takes, 55 ms of it at most */
+/* name: with its folders. At most max bytes to `to`. Its memory is in SNES TUNES' part of the shared RAM, or where stick_memory() says. What comes over the wire the DMA takes, 55 ms of it at most */
 void stick_get(const char *name, uint8_t *to, uint32_t max);
 /* n bytes (SFILE_BYTES at most) into a file below SFILE_OURS, from `at` on: in place; if there is none yet it is made, size bytes
  * long. data stays until it is over. Written twice if its answer got lost */
 void stick_put(const char *name, uint32_t at, const uint8_t *data, uint32_t n, uint32_t size);
+#define STICK_MEM (2u * 16384 + 2048)
+void stick_memory(uint8_t *at);         /* STICK_MEM bytes, 8-byte aligned, for the next files; NULL: its own again. Not while one comes */
 #define STICK_SPARE 5120u
 uint8_t *stick_spare(void);             /* so much of its memory for who asks, until the modes' RAM is another's */
 enum stick_state stick_poll(void);      /* every frame */

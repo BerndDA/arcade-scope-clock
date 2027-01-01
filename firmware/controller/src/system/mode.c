@@ -1,5 +1,6 @@
 /* The modes and their shared RAM, see mode.h */
 #include "mode.h"
+#include "spare.h"
 
 #include <string.h>
 
@@ -64,7 +65,7 @@ PART(remote_buf);
 extern uint8_t __modes_end[];
 
 #define ROW(bit, n) {bit, __mode_##n##_data, __mode_##n##_load, __mode_##n##_zero, __mode_##n##_end}
-static const struct { unsigned part; uint8_t *data; const uint8_t *load; uint8_t *zero, *end; } ram[] = {
+static const struct mode_ram_part ram[] = {
 	ROW(MODE_C64, c64),
 	ROW(MODE_SPRITES, sprites),
 	ROW(MODE_GIANA, giana),
@@ -112,6 +113,20 @@ void *mode_ram_rest(unsigned parts, size_t *size)
 		if ((parts & ram[i].part) && ram[i].end > at) at = ram[i].end;
 	*size = (size_t)(__modes_end - at);
 	return at;
+}
+
+uint8_t *mode_ram_spare(const uint8_t *at, uint32_t size, uint32_t n)
+{
+	size_t left;
+	uint8_t *const rest = mode_ram_rest(now ? now->parts : 0, &left);
+	return spare_find(ram[0].data, rest, __modes_end, at, size, n);
+}
+
+void mode_ram_again(uint8_t *from, uint32_t n)
+{
+	if (now) spare_again(ram, (int)(sizeof ram / sizeof ram[0]), now->parts, from, n);
+	__dsb();   /* as above */
+	__isb();
 }
 
 void mode_enter(enum scene s, bool attract)

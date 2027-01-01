@@ -336,8 +336,10 @@ static void game_poll(void)
 			if (!shelf_here(game_waits)) load_game(game_waits);   /* if it didn't work, the boot loader tries it */
 			leave_for(game_waits);
 		}
+	} else if (roms_may_come() && keep_expected() && scene != SCENE_DIGITAL && scene != SCENE_ANALOG) {
+		set_scene(SCENE_DIGITAL, true);   /* the stick's list */
 	} else if (roms_reached() || t > LIST_WAIT_MS) {
-		printf("%s: neither in the flash nor on the server%s\n", game_waits, roms_reached() ? "" : ", which doesn't answer");
+		printf("%s: neither in the flash nor on the stick or the server%s\n", game_waits, roms_reached() ? "" : ", no answer");
 		*game_waits = 0;
 		menu_new = true;
 	}
@@ -610,9 +612,11 @@ static void stick_look(void)
 /* What is kept on the stick: while nothing sounds, nobody is at the menu and the modes' RAM is free */
 static void keep_look_after(void)
 {
-	const bool quiet = (scene == SCENE_DIGITAL || scene == SCENE_ANALOG) && (!menu_open || *game_waits) && !vice_active() && !updates && !sticks &&
+	const bool quiet = (scene == SCENE_DIGITAL || scene == SCENE_ANALOG) && (!menu_open || *game_waits || roms_may_come()) && !vice_active() && !updates && !sticks &&
 	                   !digi_playing() && !sidtest_running() && !sd_tracks();
-	keep_poll(quiet, times_want_stick() || (!menu_open && notes_want_stick()));
+	/* and a scene's file, while it waits for that (roms.h) */
+	const bool stick = roms_wants_stick(), file = mode_now() && roms_waits() && !vice_active() && !updates && !sticks;
+	keep_poll(quiet || file, stick || (!file && (times_want_stick() || (!menu_open && notes_want_stick()))), file);
 }
 
 static void updates_poll(void)
@@ -706,6 +710,7 @@ static void load_game(const char *name)
 	char url[96];
 
 	if (vice_active() || !roms_program(name, &size, &crc)) return;
+	if (roms_from_stick()) return;   /* the boot loader reads that itself, and needs no Wi-Fi for it */
 	set_scene(SCENE_DIGITAL, true);   /* nobody has the shared RAM or the SID */
 	sidtest_stop();
 	digi_stop();

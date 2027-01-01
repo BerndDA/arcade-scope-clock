@@ -1,8 +1,11 @@
 /*
- * The games from the server in the settings (@server; tools/serve.py): the C64's (a state of the machine each), the
+ * The games from the USB stick on the SIDKick, or from the server in the settings (@server; tools/serve.py): the C64's (a state of the machine each), the
  * Vectrex's and the Game Boy's cartridges. Their list, /games.txt, is kept, so the menu has the names; the file of
  * the one that is played is fetched into the modes' shared RAM when its scene starts, and stays there while it plays.
  * With the list or the file missing it tries again by itself, every few seconds.
+ * The stick comes first: its list holds as long as the clock runs, and the files come from it, in a session of keep.h: 4 s
+ * without the SID. The stick's memory lies in the shared RAM meanwhile, beside the file's place. The server is asked without a
+ * stick, or if that has no list, or wasn't there for it within STICK_US (somebody plays).
  */
 #pragma once
 
@@ -21,7 +24,14 @@ void roms_look_again(void);    /* the list may have changed (the menu opens): fe
 void roms_forget(void);        /* another server */
 
 bool roms_known(void);         /* the list is here */
-bool roms_reached(void);       /* and the server answered when it was last asked */
+bool roms_reached(void);       /* and the server answered when it was last asked, or it is the stick's */
+bool roms_from_stick(void);    /* the list is the stick's, and that is still there */
+bool roms_may_come(void);      /* no list yet, but there is somebody to ask */
+/* For keep_poll(): there is something to get from the stick; and the scene waits for its file, the SID isn't used */
+bool roms_wants_stick(void);
+bool roms_waits(void);
+/* The scene has all its files: the SID again, before its first sound (nothing if no stick was used) */
+void roms_all_here(void);
 int roms_count(enum rom_kind k);
 const char *roms_name(enum rom_kind k, int i);          /* "" if there is none */
 bool roms_there(enum rom_kind k, const char *name);

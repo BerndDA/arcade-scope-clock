@@ -348,7 +348,7 @@ static void games_command(void)
 {
 	const char *const first = shelf_next("", 1), *n = first;
 
-	if (!*first) { printf("no game in the flash, none on the server%s\n", roms_reached() ? " (make image in its folder, make serve)" : ", which doesn't answer"); return; }
+	if (!*first) { printf("no game in the flash, none on the stick or the server%s\n", roms_reached() ? " (make image in its folder, then make stick or make serve)" : roms_may_come() ? ": not asked yet, or no answer" : ", no answer"); return; }
 	do printf("  %-8s  %s%s\n", n, shelf_title(n), shelf_here(n) ? " (in the flash)" : shelf_whole(n) ? " (over the clock)" : ""); while (strcmp(n = shelf_next(n, 1), first));
 }
 /* @jack; false: there is none of that name */

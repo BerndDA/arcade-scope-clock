@@ -30,7 +30,7 @@ bool shelf_there(const char *name)
 	/* (what lies over the clock needs one for the way back) */
 	return shelf_here(name) || (*name && strcmp(name, "CLOCK") && roms_reached() && roms_firmware(name) && (!shelf_whole(name) || roms_firmware("CLOCK")));
 }
-bool shelf_coming(void) { return !roms_known() && files_any() && settings.ssid[0]; }
+bool shelf_coming(void) { return roms_may_come() && (settings.ssid[0] || !files_any()); }
 
 const char *shelf_title(const char *name)
 {

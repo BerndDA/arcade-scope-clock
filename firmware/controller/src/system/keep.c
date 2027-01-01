@@ -20,29 +20,37 @@
 
 _Static_assert(2 * SLOT <= STICK_SPARE, "a file fits");
 
+static enum stick_state state;          /* of a file that is kept */
+
 /* ---- The session */
 static enum { OFF, STARTS, OPEN } session;
 static uint32_t since, last, rest;      /* us */
 static bool gone;                       /* there is no stick */
+static bool for_files;
 
 bool keep_expected(void) { return sid_bus_wired() && !gone; }
-bool keep_open(void) { return session == OPEN && !gone; }
-void keep_again(void) { gone = false; rest = 0; }
+bool keep_ready(void) { return session == OPEN && !gone; }
+bool keep_open(void) { return keep_ready() && !for_files; }
+void keep_none(void) { gone = true; }
+void keep_again(void) { gone = false; rest = 0; files_stick_again(); }
 
 void keep_leave(void)
 {
 	if (session == OFF) return;
-	keep_stop();
+	state = STICK_IDLE;
+	stick_stop();                           /* whoever asked */
+	stick_memory(NULL);
 	sid_bus_snes(false);
 	sound_resume();
 	session = OFF;
 	since = time_us_32();
 }
 
-void keep_poll(bool quiet, bool wants)
+void keep_poll(bool quiet, bool wants, bool files)
 {
 	const uint32_t now = time_us_32();
 
+	for_files = files;
 	if (session == OFF) {
 		if (!quiet || !wants || !keep_expected() || (rest && now - since < rest)) return;
 		sound_pause();
@@ -68,7 +76,6 @@ void keep_poll(bool quiet, bool wants)
 }
 
 /* ---- A file */
-static enum stick_state state;
 static enum { READS, WRITES } step;
 static uint8_t *dest;
 static const uint8_t *data;             /* NULL: it is asked for */

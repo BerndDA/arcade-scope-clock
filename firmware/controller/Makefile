@@ -113,7 +113,7 @@ build-host/mod_still: test/mod_still.c test/svg.h $(wildcard ../common/mod/*.c .
 	cc -std=gnu11 -O2 -Wall -Wextra -Wno-gnu -I../common/mod -I../common/scope -o $@ test/mod_still.c $(addprefix ../common/mod/,mod.c xmc.c song.c) $(wildcard ../common/scope/*.c) -lm
 
 # The games from the server, on a simulated network
-build-host/roms_test: test/roms_test.c src/system/roms.c src/system/roms.h src/system/remote.c src/system/remote.h src/system/crc32.c src/system/fetch.h
+build-host/roms_test: test/roms_test.c src/system/roms.c src/system/roms.h src/system/remote.c src/system/remote.h src/system/crc32.c src/system/fetch.h src/system/spare.h src/system/mode.h src/system/keep.h
 	@mkdir -p build-host
 	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -Itest/fake $(filter -I%,$(CFLAGS)) '-DMODE_VAR(x)=' -o $@ test/roms_test.c src/system/remote.c src/system/crc32.c
 

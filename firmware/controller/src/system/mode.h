@@ -54,3 +54,7 @@ bool mode_there(enum scene s);            /* false: a mode without its game */
 void mode_ram(unsigned parts);
 /* The rest of it, behind the highest of these parts */
 void *mode_ram_rest(unsigned parts, size_t *size);
+/* For a mode that waits for its file: n bytes, 8-byte aligned, that aren't the file's place (at, size): behind its parts if they fit there, else
+   among them. NULL: nowhere. Afterwards mode_ram_again() sets up anew what was used of the parts */
+uint8_t *mode_ram_spare(const uint8_t *at, uint32_t size, uint32_t n);
+void mode_ram_again(uint8_t *from, uint32_t n);

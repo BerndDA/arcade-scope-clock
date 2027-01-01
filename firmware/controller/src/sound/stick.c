@@ -21,8 +21,8 @@
 #define WRITE_US 1000000u       /* the same when it writes: a new file, with its folder */
 #define GIVE_UP_US 5000000u     /* in the middle of a file */
 #define RING_BITS 14
-#define STICK_MEM (2u * 16384 + 2048)
-static uint8_t mem[STICK_MEM] MODE_VAR(spc);    /* the DMA's ring, wherever it fits, and rx */
+static uint8_t own[STICK_MEM] MODE_VAR(spc);    /* the DMA's ring, wherever it fits, and rx */
+static uint8_t *mem = own;
 
 static enum stick_state state;
 static uint8_t *ring, *dest;
@@ -65,6 +65,7 @@ static void places(void)
 	side = (struct side *)(void *)(before + sizeof *side <= ring ? before : ring + (1u << RING_BITS));
 	rx = &side->rx;
 }
+void stick_memory(uint8_t *at) { mem = at ? at : own; }
 uint8_t *stick_spare(void) { places(); return side->spare; }
 
 static bool listen(void)

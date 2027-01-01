@@ -84,7 +84,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | [encoder.c](src/system/encoder.c), [encoder.h](src/system/encoder.h) | The rotary encoder on J2: its clicks by interrupt, its switch pushed or held; its test: [test/encoder_test.c](test/encoder_test.c) |
 | [cards.c](src/system/cards.c), [cards.h](src/system/cards.h) | The pad's cards: each scene's, the menu's, `@cal`'s, `@letters'`, `@strokes'`, `@tilt`'s and `@spiral`'s |
 | [console.c](src/system/console.c), [console.h](src/system/console.h) | The serial console's line after `@` (`@wifi`, `@tz`, `@cal`, `@radio`, ...) and the help |
-| [roms.c](src/system/roms.c), [roms.h](src/system/roms.h) | The games from the server: their list, the choice in the menu, the file into the shared RAM; [crc32.c](src/system/crc32.c) checks it |
+| [roms.c](src/system/roms.c), [roms.h](src/system/roms.h) | The games from the USB stick or the server: their list, the choice in the menu, the file into the shared RAM; its test: [test/roms_test.c](test/roms_test.c); [crc32.c](src/system/crc32.c) checks it |
 | [install.c](src/system/install.c), [install.h](src/system/install.h) | A SNES game from the server into the flash while the picture goes on ([below](#another-snes-game-into-the-flash), [test/install_test.c](test/install_test.c)) |
 | [fetch.c](src/system/fetch.c), [fetch.h](src/system/fetch.h) | A file from a server in the home network into RAM, over HTTP; `@fetch` ([below](#files-from-a-server)) |
 | [remote.c](src/system/remote.c), [remote.h](src/system/remote.h) | One kind of files from the server: its list, the chosen file and the next one ahead, trying again; for SID TUNES, SNES TUNES, MOD TUNES and COMICS ([test/remote_test.c](test/remote_test.c)) |
@@ -317,7 +317,7 @@ python3 tools/serve.py --write --out DIR   # only the folder, for any web server
 | WEB RADIO's stations | [tools/radio.m3u](tools/radio.m3u) in the repo ([below](#web-radio-radio)) |
 | GAMES: those that aren't in the flash, and the clock after Doom | every `server/firmware/*.bin`: as last flashed, or by `make image` in the game's folder |
 
-What is new in them the server finds at its next start, and the clock when its menu opens.
+What is new in them the server finds at its next start, and the clock when its menu opens (unless it has the games' list from [the USB stick](#from-a-usb-stick)).
 
 - **What goes out** is only `server/www`, which `make serve` writes anew from the folders above. The clock's notes, Mario Kart's best times, F-Zero's records and Mario World's saves are in its `state/`: the one thing there that can't be made again. In it for each kind an index, `tunes.txt`: `SCOPE1 <files>`, then a line for each file with its bytes, crc32 and name (`SCOPE1 <files> <lists>` in `tunes.txt`: there are further lists, HVSC's; `make serve` leaves those as they are). The file is at `tunes/<crc32>`, so a changed file has another address. A comic is a pack of its own; a SNES song's name is `GAME/TITLE`, a game's songs one after the other.
 - **The games** have one list, `games.txt` (`c64/GIANA`, `vectrex/MINE STORM`, which is the BIOS, `gameboy/TETRIS`): the clock keeps it, up to 64 names, so the menu can show the cartridges ([roms.c](src/system/roms.c)). The chosen one's file goes behind the mode's own part of the [shared RAM](#the-modes-shared-ram) and stays there while it plays, so a new game starts at once. The programs beside the clock are in this list, too: `firmware/JACK`, the SHA-256 for the [boot loader](../boot/README.md), and the title for the menu.
@@ -329,7 +329,14 @@ What is new in them the server finds at its next start, and the clock when its m
 
 ### From a USB stick
 
-SNES TUNES asks the USB stick on the SIDKick first ([../sidkick](../sidkick/README.md#a-usb-stick); [stick.c](src/sound/stick.c)): there the SIDKick runs the firmware that can read it. Its folder `scope-clock` holds what the server serves, lists and files under the same names. What it hasn't got comes from the gamepad or the server; without a stick, or if it fails, it isn't asked for a minute. The stick needs no Wi-Fi. Tried on the clock (2027-01-02), with neither gamepad nor server: the list and three songs. The games' list isn't read from it yet, so without the other two the menu offers no game that isn't in the flash.
+SNES TUNES asks the USB stick on the SIDKick first ([../sidkick](../sidkick/README.md#a-usb-stick); [stick.c](src/sound/stick.c)): there the SIDKick runs the firmware that can read it. Its folder `scope-clock` holds what the server serves, lists and files under the same names. What it hasn't got comes from the gamepad or the server; without a stick, or if it fails, it isn't asked for a minute. The stick needs no Wi-Fi.
+
+**The games** come from it, too ([roms.c](src/system/roms.c)), first of all places:
+
+- **Their list** and the radio's stations are read right after the start, before the Wi-Fi is there. From then on the stick's list counts, not the server's: a game that only the server has isn't in the menu then. A changed stick is noticed after a restart of the clock. Without a stick, or without a list on it, the server's or the gamepad's list is taken; also if the stick couldn't be asked for 20 s because somebody plays.
+- **A game's file** (the C64's games, VECTREX, GAME BOY) is fetched when its scene starts, about 4 s, nearly all of it the SIDKick's change to the SNES' sound chip and back; from the server it was 0.1 to 0.9 s. The stick's ring of 34 KB lies beside the file's place in the [shared RAM](#the-modes-shared-ram), for the largest in the scene's own variables, which get their initial values again afterwards ([spare.h](src/system/spare.h)).
+- **The programs** (Jack in the Dark, Doom, ...) the boot loader reads from the stick itself: the clock only needs the list, and doesn't load them into the flash as it does with the server's.
+- **Tried** (2027-01-02) with neither gamepad nor server: the list 3.2 s after the clock's USB was there; GIANA SISTERS, BOULDER DASH, THRUST, two cartridges and Super Mario Land after 3.7 to 4.1 s, FROGGER after 5.6 s, chosen right after other scenes; scenes changed in the middle of loading; Jack in the Dark running 18 s after it was chosen, and back; Doom; for SNES TUNES the list and three songs.
 
 ```sh
 make stick STICK=/Volumes/NAME               # the stick in the Mac (FAT32, MBR): all that make serve serves, only what is new
@@ -340,7 +347,7 @@ The [boot loader](../boot/README.md#from-the-usb-stick) asks the stick first, to
 
 **What the clock and the games keep** is there, too, in `scope-clock/state` ([keep.c](src/system/keep.c)): the notes (`clock`) and each game's 2 KB (`kart`, ...), beside the server's and the gamepad's; the newest counts.
 
-- **Silence:** for the stick the SIDKick has to be the SNES' sound chip, 3 to 4 s without the SID. So it is done on the digital or the analog clock's face only, while nothing sounds and the menu is closed: right after the start, 20 s after the last change of the scene, the volume or a menu's value, and when a game comes back. A game that is chosen waits for its saves (LOADING), if they aren't here yet; the scene goes to the clock for it. Whoever opens the menu or chooses a scene meanwhile ends it at once; the rest follows later.
+- **Silence:** for the stick the SIDKick has to be the SNES' sound chip, 3 to 4 s without the SID. So, but for a game's file, it is done on the digital or the analog clock's face only, while nothing sounds and the menu is closed: right after the start, 20 s after the last change of the scene, the volume or a menu's value, and when a game comes back. A game that is chosen waits for its saves (LOADING), if they aren't here yet; the scene goes to the clock for it. Whoever opens the menu or chooses a scene meanwhile ends it at once; the rest follows later.
 - **The scene without a server:** it gets to the stick only from a clock's face. If the clock is switched off in COMICS, and neither server nor gamepad has it, it comes back with the clock.
 - **Power cuts:** a file has two slots of 2560 bytes, written in turn, with a counter and a checksum, and its size never changes. So a cut can only hit the older copy, and the stick's file table isn't touched after the file was made once. The test cuts the power 7,000 times, at any sector.
 - **No stick:** found out at the start and when a game is chosen, about 3 s of silence; not asked again in between.

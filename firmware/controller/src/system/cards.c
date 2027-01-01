@@ -132,7 +132,7 @@ void card_scene(enum scene s, bool attract)
 		pad_card_line('K', "GAME");
 		pad_card_line('T', "VECTREX");
 		if (roms_count(ROM_VECTREX)) pad_card_line('X', "%s on the clock's own Vectrex. Another cartridge: VECTREX in the menu, left / right.", roms_label(ROM_VECTREX));
-		else pad_card_line('X', "%s", about(NULL, "The cartridges come from the server."));
+		else pad_card_line('X', "%s", about(NULL, "The cartridges come from the stick or the server."));
 		pad_card_line('H', "D-PAD: the joystick   SELECT VOLUME B A: buttons 1 2 3 4");
 		pad_card_line('H', "START: next scene   MENU: the menu");
 		pad_card_send();
@@ -144,7 +144,7 @@ void card_scene(enum scene s, bool attract)
 			pad_card_line('S', "%s", roms_label(ROM_GAMEBOY));
 			pad_card_line('X', "Without sound. Saved games are lost when you leave. Another cartridge: GAME BOY in the menu, left / right.");
 		} else {
-			pad_card_line('X', "%s", about(NULL, "The cartridges come from the server."));
+			pad_card_line('X', "%s", about(NULL, "The cartridges come from the stick or the server."));
 		}
 		pad_card_line('H', "D-PAD, A, B, SELECT, START: the Game Boy's   MENU: the menu");
 		pad_card_send();

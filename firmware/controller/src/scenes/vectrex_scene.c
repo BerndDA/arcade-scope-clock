@@ -227,6 +227,7 @@ static bool load(void)
 		size = 0;
 	}
 	loading = NOTHING;
+	roms_all_here();
 	run(data, size);
 	return true;
 }

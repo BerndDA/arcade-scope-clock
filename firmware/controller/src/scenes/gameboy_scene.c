@@ -155,6 +155,7 @@ static void enter(bool attract)
 static void run(void)
 {
 	loading = false;
+	roms_all_here();
 	rom = roms_file(&rom_size);
 	const size_t room = (size_t)(rom - mem) < sizeof mem ? (size_t)(rom - mem) : sizeof mem;
 	why = gameboy_init(mem, room, rom, rom_size, line);
