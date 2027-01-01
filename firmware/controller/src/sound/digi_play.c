@@ -31,6 +31,7 @@
 static bool on, dac;
 /* fine: waits until the SIDKick is up, then told its rate at told_us */
 static bool fine, ready, was_snes, lit;
+static bool cant;       /* it didn't take them */
 static uint32_t told_us, heard_us;
 static float fe1, fe2;
 static int fine_order;
@@ -52,6 +53,7 @@ static float s0, s1, phase, step;
 static bool s_end;
 
 bool digi_playing(void) { return on; }
+bool digi_fine(void) { return sid_bus_wired() && (!cant || sid_bus_more()); }
 
 static void __not_in_flash_func(bus)(uint8_t reg, uint8_t val) { sid_bus_queue(wdue, reg, val); }
 static void view(uint8_t reg, uint8_t val) { viewer_sid(wdue, reg, val, PAL_HZ); }
@@ -121,7 +123,9 @@ static bool fine_goes(void)
 	struct digi_opts o = fine_opts;
 	void (*const cb)(void) = stop_cb;
 	stop_cb = NULL;
-	o.fine = false;
+	o.fine = was_snes = false;      /* (not as the SNES' sound chip, whoever wanted that) */
+	o.order = 0;
+	cant = true;
 	digi_play(src, &o, cb);
 	return false;
 }
@@ -203,7 +207,7 @@ void digi_play(digi_source source, const struct digi_opts *o, void (*on_stop)(vo
 	viewer_sid_reset();
 	wdue = time_us_32();
 	dac = o->dac;
-	fine = o->fine && sid_bus_wired();
+	fine = o->fine && digi_fine();
 	if (fine) {
 		fine_opts = *o;
 		fine_order = o->order;

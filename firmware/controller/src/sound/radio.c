@@ -42,6 +42,7 @@
 #include "files.h"
 #include "roms.h"
 #include "settings.h"
+#include "sid_bus.h"
 #include "stations.h"
 #include "timesync.h"
 
@@ -510,6 +511,27 @@ static void list(void)
 	if (st != OFF) printf("radio: %s, %s\n", st_name[st], url);
 }
 
+/* The digi options, here with 11 bits if the SIDKick can and nothing else is said */
+static bool options(const char *args)
+{
+	if (!digi_opts_parse(&opts, args)) return false;
+	char buf[48];
+	snprintf(buf, sizeof buf, " %.45s ", args);
+	if (opts.fine || !opts.dac || strstr(buf, " dac ") || !digi_fine()) return true;
+	snprintf(buf, sizeof buf, "fine %.40s", args);
+	return digi_opts_parse(&opts, buf);
+}
+
+/* In the scene the SIDKick stays ours from one station to the next: each change takes it half a second and more */
+static bool held;
+static void hold(bool on)
+{
+	on = on && opts.fine && digi_fine();
+	if (on == held) return;
+	held = on;
+	sid_bus_snes(on);
+}
+
 /* Play an address (idx: its place in the list, or -1); false without Wi-Fi */
 static bool play(int idx, const char *u)
 {
@@ -536,6 +558,7 @@ static bool play(int idx, const char *u)
 	if (st == OFF) return true;
 	opts.lead_us = LEAD_US;
 	opts.dark = !dac_led_on(DAC_RADIO);
+	hold(in_scene);
 	digi_play(radio_read, &opts, on_digi_stop);
 	printf("radio: %s at %lu Hz, %s, noise shaping %d\n", idx >= 0 ? stations_name(idx) : u,
 	       (unsigned long)opts.rate, digi_opts_name(&opts), opts.order);
@@ -561,7 +584,7 @@ void radio_command(const char *args)
 	if (wl >= sizeof what) wl = sizeof what - 1;
 	memcpy(what, args, wl);
 	what[wl] = 0;
-	if (!digi_opts_parse(&opts, rest ? rest + 1 : "")) {
+	if (!options(rest ? rest + 1 : "")) {
 		list();
 		return;
 	}
@@ -595,7 +618,7 @@ void radio_want(int n, const char *name)
 }
 
 /* It isn't in the list, but the server's may have it */
-static bool list_to_come(void) { return wanted[0] && files_any() && !roms_radio_asked(); }
+static bool list_to_come(void) { return wanted[0] && !held && files_any() && !roms_radio_asked(); }
 
 void radio_stations(const char *m3u)
 {
@@ -617,13 +640,14 @@ void radio_enter(void)
 	in_scene = true;
 	paused = false;
 	pad_picture_later(1000);   /* the card with a second of the scene */
-	digi_opts_parse(&opts, "");   /* the defaults */
+	options("");   /* the defaults */
 }
 
 void radio_leave(void)
 {
 	in_scene = false;
 	digi_stop();
+	hold(false);
 }
 
 bool radio_update(struct scope_input in)
@@ -704,6 +728,7 @@ static void card(void)
 void radio_poll(void)
 {
 	if (in_scene) card();
+	if (held) hold(!paused);
 
 	uint32_t now = ms_now();
 

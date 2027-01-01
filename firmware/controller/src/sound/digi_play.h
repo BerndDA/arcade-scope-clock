@@ -13,7 +13,7 @@
  *
  * "fine": our own firmware on the SIDKick takes them instead (SFILE_DAC in ../../../common/snes/sfile.h): 11 bits, also one a write, and a lost or late one
  * is only that. The SIDKick is started anew for it and afterwards, about a second each, unless it is that already.
- * If it can't (an older one), its DAC mode as above.
+ * If it can't (an older one), its DAC mode as above, and from then on at once, until it says that it can.
  */
 #pragma once
 
@@ -49,6 +49,7 @@ const char *digi_opts_name(const struct digi_opts *o);
 void digi_play(digi_source src, const struct digi_opts *o, void (*on_stop)(void));
 void digi_stop(void);
 bool digi_playing(void);
+bool digi_fine(void);       /* "fine" is worth a try: the wire is there, and it wasn't in vain */
 /* Every frame: the samples due in the next lead_us */
 void digi_update(void);
 /* Since the last call: how often the queue had run dry before digi_update came (a gap in the sound),
