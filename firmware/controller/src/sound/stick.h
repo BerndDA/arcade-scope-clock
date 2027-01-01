@@ -18,7 +18,10 @@ void stick_get(const char *name, uint8_t *to, uint32_t max);
  * long. data stays until it is over. Written twice if its answer got lost */
 void stick_put(const char *name, uint32_t at, const uint8_t *data, uint32_t n, uint32_t size);
 #define STICK_MEM (2u * 16384 + 2048)
-void stick_memory(uint8_t *at);         /* STICK_MEM bytes, 8-byte aligned, for the next files; NULL: its own again. Not while one comes */
+#define STICK_LEAST 5632u               /* works anywhere: 2 KB of it the ring */
+/* Other memory for the next files: a ring as large as fits into these n bytes, a small one with a slower wire; from STICK_MEM on it is the
+ * whole speed. false: too small. NULL: its own again. Not while a file comes, and then nothing that is kept (stick_spare) */
+bool stick_memory(uint8_t *at, uint32_t n);
 #define STICK_SPARE 5120u
 uint8_t *stick_spare(void);             /* so much of its memory for who asks, until the modes' RAM is another's */
 enum stick_state stick_poll(void);      /* every frame */

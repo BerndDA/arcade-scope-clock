@@ -39,7 +39,7 @@ void keep_leave(void)
 	if (session == OFF) return;
 	state = STICK_IDLE;
 	stick_stop();                           /* whoever asked */
-	stick_memory(NULL);
+	stick_memory(NULL, 0);
 	sid_bus_snes(false);
 	sound_resume();
 	session = OFF;

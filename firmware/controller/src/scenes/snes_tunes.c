@@ -152,7 +152,7 @@ static void card_wait(const char *what)
 	pad_card_begin();
 	pad_card_line('K', "SNES TUNES");
 	pad_card_line('T', "%s", what);
-	if (files_any()) pad_card_line('X', "The songs come from %s.", files_name());
+	if (files_or_stick()) pad_card_line('X', "The songs come from %s.", files_name());
 	else pad_card_line('X', "make serve in firmware/controller on the Mac, and @server here.");
 	pad_card_send();
 }
@@ -217,7 +217,7 @@ static void enter(bool attract)
 	state = FETCH;
 	remote_start("spc", !in_order, in_order || wanted ? cur : -1, file, sizeof file);
 	wanted = false;
-	card_wait(files_any() ? "Looking for the songs" : "No server");
+	card_wait(files_or_stick() ? "Looking for the songs" : "No server");
 }
 
 static void leave(void)

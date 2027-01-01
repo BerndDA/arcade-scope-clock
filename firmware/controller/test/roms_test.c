@@ -36,7 +36,8 @@ void keep_again(void) { gone = false; }
 const struct mode *mode_now(void) { return in_mode ? (const struct mode *)&part : NULL; }
 uint8_t *mode_ram_spare(const uint8_t *at, uint32_t size, uint32_t n) { return spare_find(shared, shared + PART_B, shared + sizeof shared, at, size, n); }
 void mode_ram_again(uint8_t *from, uint32_t n) { spare_again(&part, 1, 1, from, n); }
-void stick_memory(uint8_t *at) { stick_mem = at; }
+bool stick_memory(uint8_t *at, uint32_t n) { (void)n; stick_mem = at; return true; }
+uint8_t *mode_ram_list(void) { return NULL; }
 static enum files_from last_from;
 enum files_from files_from(void) { return last_from; }
 

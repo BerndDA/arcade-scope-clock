@@ -58,3 +58,4 @@ void *mode_ram_rest(unsigned parts, size_t *size);
    among them. NULL: nowhere. Afterwards mode_ram_again() sets up anew what was used of the parts */
 uint8_t *mode_ram_spare(const uint8_t *at, uint32_t size, uint32_t n);
 void mode_ram_again(uint8_t *from, uint32_t n);
+uint8_t *mode_ram_list(void);             /* where MODE_REMOTE begins: between MODE_REMOTE_BUF and that there is nothing */

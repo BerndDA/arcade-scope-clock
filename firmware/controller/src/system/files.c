@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "keep.h"
 #include "pad.h"
 #include "padlink.h"
 #include "pico/stdlib.h"
@@ -30,6 +31,7 @@ void files_stick_failed(const char *why)
 }
 void files_stick_again(void) { stick_skip = 0; }
 bool files_any(void) { return settings.server[0] || connected() || files_stick(); }
+bool files_or_stick(void) { return files_any() || keep_expected(); }
 bool files_ready(void) { return files_stick() || ((settings.server[0] || connected()) && !strcmp(timesync_state(), "CONNECTED")); }
 bool files_pad(void) { return connected() && settings.ssid[0] && time_us_64() >= skip; }
 

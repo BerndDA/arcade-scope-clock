@@ -23,6 +23,7 @@ void files_stick_failed(const char *why);  /* not from it, for a minute */
 void files_stick_again(void);        /* but now */
 bool files_ready(void);              /* something can be asked now: the stick, or the Wi-Fi is there and a server or a pad */
 bool files_any(void);                /* there is a server, a pad with files, or the stick: worth a try */
+bool files_or_stick(void);           /* the same, or a stick for which the SIDKick has to change first (keep.h): SNES TUNES, MOD TUNES, COMICS */
 bool files_pad(void);                /* the pad may be asked now: connected, and it didn't fail within the last minute */
 bool files_pad_new(void);            /* once for each pad that connects */
 /* Its address, "192.168.178.50:8766". WAIT: it was asked and joins the Wi-Fi; again soon. NOWHERE: not from it */

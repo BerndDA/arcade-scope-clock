@@ -1,6 +1,7 @@
 /* See stick.h */
 #include "stick.h"
 
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,24 +21,29 @@
 #define DEAF_US 1200000u        /* never anything: a SIDKick without this firmware */
 #define WRITE_US 1000000u       /* the same when it writes: a new file, with its folder */
 #define GIVE_UP_US 5000000u     /* in the middle of a file */
-#define RING_BITS 14
+#define RING_BITS 14            /* at most; a loop that takes 40 ms is no gap with any of them (stick_memory) */
 static uint8_t own[STICK_MEM] MODE_VAR(spc);    /* the DMA's ring, wherever it fits, and rx */
-static uint8_t *mem = own;
 
 static enum stick_state state;
+#define ASK_BYTES (SFILE_REQUEST - SFILE_BYTES) /* a request that writes nothing */
 static uint8_t *ring, *dest;
-static struct side { struct sfile_rx rx; uint8_t q[SFILE_REQUEST], spare[STICK_SPARE]; } *side;
+static struct side { struct sfile_rx rx; uint8_t q[SFILE_REQUEST], spare[STICK_SPARE]; } *side;  /* only its own memory has all of it */
+#define SIDE_LEAST ((uint32_t)offsetof(struct side, q) + ASK_BYTES)
 static struct sfile_rx *rx;
+static uint8_t bits = RING_BITS;        /* the ring's */
+static bool lent;                       /* it isn't its own */
 static uint32_t q_n, q_at, q_due;       /* the request on its way to the bus: its bytes, queued so far; the last one's time */
 #define Q_MOST 1200u                    /* a frame: the bus' queue takes 2048 */
 static int channel = -1;
 static uint32_t wr, asks, began, asked, moved, had, first, last, room, size, got;      /* us: the start, the last request, the last news; its bytes then; the first answer, the end */
-static uint8_t speed = 30;      /* in 100,000 baud */
+#define FASTEST 30
+static uint8_t speed = FASTEST; /* in 100,000 baud */
 static uint8_t number;          /* of the last request, also of the file before */
 static bool has_not, no_stick;
 static const char *error = "";
 
 _Static_assert(STICK_MEM >= (1 << RING_BITS) + 2 * (sizeof(struct side) + 8), "room for the ring and what belongs to it");
+_Static_assert(STICK_LEAST >= 2 * 2048 + SIDE_LEAST + 16, "room for the smallest ring");
 
 /* The DMA away, the wire as it was */
 void stick_stop(void)
@@ -58,14 +64,35 @@ static void fail(const char *why)
 }
 
 /* What belongs to the ring goes before it or behind it: on one side there is room */
-static void places(void)
+static bool place(uint8_t *mem, uint32_t n, uint8_t b, uint32_t beside)
 {
-	ring = (uint8_t *)(((uintptr_t)mem + (1u << RING_BITS) - 1) & ~(uintptr_t)((1u << RING_BITS) - 1));
-	uint8_t *const before = (uint8_t *)(((uintptr_t)mem + 7) & ~(uintptr_t)7);
-	side = (struct side *)(void *)(before + sizeof *side <= ring ? before : ring + (1u << RING_BITS));
-	rx = &side->rx;
+	const uintptr_t size = (uintptr_t)1 << b, from = ((uintptr_t)mem + 7) & ~(uintptr_t)7, to = (uintptr_t)mem + n;
+
+	for (uintptr_t r = (from + size - 1) & ~(size - 1); r + size <= to; r += size) {
+		if (from + beside > r && r + size + beside > to) continue;
+		ring = (uint8_t *)r;
+		side = (struct side *)(from + beside <= r ? from : r + size);
+		rx = &side->rx;
+		bits = b;
+		return true;
+	}
+	return false;
 }
-void stick_memory(uint8_t *at) { mem = at ? at : own; }
+static void places(void) { if (!lent) place(own, sizeof own, RING_BITS, sizeof(struct side)); }
+bool stick_memory(uint8_t *at, uint32_t n)
+{
+	static const uint8_t baud[] = {FASTEST, 20, 10, 5};     /* 55 ms, then 41 */
+
+	lent = false;
+	speed = FASTEST;
+	if (!at) return true;
+	for (int k = 0; k < 4; k++) {
+		if (!place(at, n, (uint8_t)(RING_BITS - k), SIDE_LEAST)) continue;
+		speed = baud[k];
+		return lent = true;
+	}
+	return false;
+}
 uint8_t *stick_spare(void) { places(); return side->spare; }
 
 static bool listen(void)
@@ -75,13 +102,13 @@ static bool listen(void)
 	places();
 	memset(rx, 0, sizeof *rx);
 	rx->ring = ring;
-	rx->mask = (1u << RING_BITS) - 1;
+	rx->mask = (1u << bits) - 1;
 	uart_init(uart0, speed * 100000u);
 	dma_channel_config c = dma_channel_get_default_config((uint)channel);
 	channel_config_set_transfer_data_size(&c, DMA_SIZE_8);
 	channel_config_set_read_increment(&c, false);
 	channel_config_set_write_increment(&c, true);
-	channel_config_set_ring(&c, true, RING_BITS);
+	channel_config_set_ring(&c, true, bits);
 	channel_config_set_dreq(&c, uart_get_dreq(uart0, false));
 	dma_channel_configure((uint)channel, &c, ring, &uart_get_hw(uart0)->dr, dma_encode_endless_transfer_count(), true);
 	return true;
@@ -265,7 +292,7 @@ void stick_command_poll(void)
 			       (unsigned long)(us / 1000), (unsigned long)asks, (unsigned long)rx->bad, (unsigned long)rx->gaps);
 		}
 		stick_stop();
-		speed = 30;
+		speed = FASTEST;
 		told = now;
 		phase = KEEPS;
 	} else if (phase == KEEPS && now - told > KEEP_US) stick_command_leave();

@@ -34,6 +34,11 @@ bool remote_poll(void);
 /* The next one (1) or the one before (-1). True: it is here already; else the old one is gone, too, and remote_poll()
  * says when it is here. 0: the same one again, as it is there. Nothing without a list */
 bool remote_step(int by);
+/* Right after remote_start: first from the USB stick, in sessions of keep.h: the scene is silent while it waits for a file.
+ * In one session it gets the files that come next, too, as many as fit. The stick's memory lies behind them, also in the `behind` bytes that
+ * follow `to` and are the scene's: they are lost whenever it waits. Without a stick, or if that hasn't got them: as without this call */
+void remote_sessions(uint32_t behind);
+bool remote_wants_stick(void);         /* for keep_poll(): it waits for a file from there */
 /* Right after remote_start: false: only the kind's first list, not the further ones */
 void remote_further(bool on);
 /* The other order from now on; the chosen file stays */

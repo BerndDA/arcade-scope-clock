@@ -20,7 +20,7 @@ void sound_pause(void) { paused = true; }
 void sound_resume(void) { paused = false; }
 void files_stick_again(void) {}
 static uint8_t *memory;
-void stick_memory(uint8_t *at) { memory = at; }
+bool stick_memory(uint8_t *at, uint32_t n) { (void)n; memory = at; return true; }
 
 /* ---- the stick */
 static uint8_t disk[2 * SLOT], spare[STICK_SPARE];
@@ -112,7 +112,7 @@ int main(void)
 	now += 3000000;
 	for (int i = 0; i < 100 && !keep_ready(); i++) { keep_poll(true, true, true); now += 20000; }
 	CHECK(keep_ready() && !keep_open(), "a session for files");
-	stick_memory(spare);
+	stick_memory(spare, sizeof spare);
 	is = STICK_BUSY;
 	keep_leave();
 	CHECK(!memory && is == STICK_IDLE && !snes && !paused, "the stick goes on writing");

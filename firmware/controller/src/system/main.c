@@ -62,6 +62,7 @@
 #include "stick.h"
 #include "sidkick_card.h"
 #include "radio.h"
+#include "remote.h"
 #include "roms.h"
 
 /* Octant 0 (the circle's leftmost point) starts three quarters into the
@@ -614,8 +615,8 @@ static void keep_look_after(void)
 {
 	const bool quiet = (scene == SCENE_DIGITAL || scene == SCENE_ANALOG) && (!menu_open || *game_waits || roms_may_come()) && !vice_active() && !updates && !sticks &&
 	                   !digi_playing() && !sidtest_running() && !sd_tracks();
-	/* and a scene's file, while it waits for that (roms.h) */
-	const bool stick = roms_wants_stick(), file = mode_now() && roms_waits() && !vice_active() && !updates && !sticks;
+	/* and a scene's file, while it waits for that (roms.h, remote.h) */
+	const bool stick = roms_wants_stick() || remote_wants_stick(), file = mode_now() && (roms_waits() || remote_wants_stick()) && !vice_active() && !updates && !sticks;
 	keep_poll(quiet || file, stick || (!file && (times_want_stick() || (!menu_open && notes_want_stick()))), file);
 }
 

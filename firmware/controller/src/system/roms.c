@@ -53,7 +53,7 @@ static bool any(void) { return files_any() || keep_expected(); }
 static bool lend(const uint8_t *to, uint32_t n)
 {
 	spare = mode_now() ? mode_ram_spare(to, n, STICK_MEM) : NULL;
-	stick_memory(spare);
+	stick_memory(spare, STICK_MEM);
 	return spare || !mode_now();
 }
 static void give_back(void)
@@ -61,6 +61,8 @@ static void give_back(void)
 	if (spare) mode_ram_again(spare, STICK_MEM);
 	spare = NULL;
 }
+/* A session, and not one of remote.c's for its scene */
+static bool ready(void) { return keep_ready() && (!mode_now() || state != OFF); }
 static bool list_from_stick(void) { return old && !stick_said && keep_expected() && time_us_64() >= list_at; }
 
 bool roms_from_stick(void) { return known && from_stick && keep_expected(); }
@@ -194,10 +196,10 @@ void roms_poll(void)
 	const uint64_t now = time_us_64();
 	if (!stick_since) stick_since = now;
 	/* (the server's list is here, and the stick is, too, for somebody else: its list instead) */
-	const bool wants = (old && now >= list_at) || (!stick_said && keep_ready());
+	const bool wants = (old && now >= list_at) || (!stick_said && ready());
 	if (!wants && !radio_next) return;
 	if (fetch_poll() != FETCH_IDLE) return;
-	by_stick = keep_ready() && (wants ? !stick_said : from_stick) && lend(NULL, 0);
+	by_stick = ready() && (wants ? !stick_said : from_stick) && lend(NULL, 0);
 	if (!by_stick) {
 		if (wants && list_from_stick() && now - stick_since < STICK_US) return;
 		if (!files_any() || strcmp(timesync_state(), "CONNECTED")) return;

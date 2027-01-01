@@ -197,6 +197,14 @@ const char *timesync_state(void) { return "CONNECTED"; }
 
 /* files.h: here only a server */
 bool files_any(void) { return settings.server[0]; }
+/* no stick here */
+bool files_or_stick(void) { return files_any(); }
+bool keep_expected(void) { return false; }
+bool keep_ready(void) { return false; }
+void keep_again(void) {}
+void keep_leave(void) {}
+bool stick_memory(uint8_t *at, uint32_t n) { (void)at; (void)n; return true; }
+uint8_t *mode_ram_list(void) { return NULL; }
 bool files_ready(void) { return settings.server[0] && !strcmp(timesync_state(), "CONNECTED"); }
 bool files_pad_new(void) { return false; }
 const char *files_name(void) { return settings.server; }

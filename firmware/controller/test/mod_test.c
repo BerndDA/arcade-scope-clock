@@ -28,6 +28,10 @@ const char *timesync_state(void) { return "CONNECTED"; }
 
 /* files.h: here only a server */
 bool files_any(void) { return settings.server[0]; }
+#define SIM_NOW fake_us
+#include "stick_sim.h"
+bool files_or_stick(void) { return files_any() || keep_expected(); }
+uint8_t *mode_ram_list(void) { return NULL; }
 bool files_ready(void) { return settings.server[0] && !strcmp(timesync_state(), "CONNECTED"); }
 bool files_pad_new(void) { return false; }
 const char *files_name(void) { return settings.server; }
@@ -69,7 +73,6 @@ bool sid_bus_queue(uint32_t due, uint8_t reg, uint8_t val)
 static uint8_t server_file[SONGS][MOD_ROOM];
 static uint32_t server_size[SONGS], server_crc[SONGS];
 static char server_list[300];
-static enum fetch_state fs;
 static uint64_t come_at;
 static const void *come;
 static uint32_t come_n;
@@ -81,6 +84,11 @@ void fetch_start(const char *url, uint8_t *to, uint32_t max)
 	if (!strcmp(url, "http://stick/mod.txt")) { come = server_list; come_n = (uint32_t)strlen(server_list); }
 	for (int i = 0; i < SONGS; i++) if (!strncmp(url, "http://stick/mod/", 17) && strtoul(url + 17, NULL, 16) == server_crc[i]) { come = server_file[i]; come_n = server_size[i]; }
 	CHECK(come && come_n <= max && to >= room && to + come_n <= room + sizeof room, "%s", url);
+	sim_at = keep_ready();
+	CHECK(sim_at || files_ready(), "nobody to ask");
+	CHECK(!sim_at || (!on && !dac_mode), "the DAC still plays");
+	CHECK(!sim_at || to + come_n <= sim_mem, "the stick's memory in the file's place");
+	CHECK(!sim_at || sim_mem + sim_n <= (uint8_t *)(&mem + 1), "the stick's memory outside");
 	come_to = to;
 	come_at = fake_us + 330000;
 	fs = FETCH_BUSY;
@@ -103,6 +111,7 @@ static void passes(float seconds, struct scope_input in)
 {
 	for (const uint64_t end = fake_us + (uint64_t)(seconds * 1e6f); fake_us < end; fake_us += 20000) {
 		update(false, in, (struct pad_state){0});
+		sim_pass(remote_wants_stick());
 		digi_update();
 		if (state == NONE) continue;
 		scope_dl_begin(&dl, 0, 0);
@@ -115,7 +124,7 @@ static const struct scope_input nothing, right = {.right = true}, left = {.left 
 static void press(struct scope_input in) { passes(0.02f, in); passes(0.02f, nothing); }
 static void until_plays(int i)
 {
-	for (int p = 0; state != PLAY && p < 200; p++) passes(0.02f, nothing);
+	for (int p = 0; state != PLAY && p < 400; p++) passes(0.02f, nothing);
 	CHECK(state == PLAY && cur == i, "song %d in state %d instead of %d", cur, state, i);
 }
 /* The last second of what was heard: how loud */
@@ -164,17 +173,17 @@ int main(int argc, char **argv)
 
 	passes(8, nothing);
 	CHECK(svg_list(argv[2], &dl, 800), "%s", argv[2]);
-	press(right); until_plays(1); CHECK(song_title(&song)[0] == '2', "the title of another");
+	press(right); until_plays(1); CHECK(song_title(&mem.song)[0] == '2', "the title of another");
 	passes(2, nothing);
 	press(left); until_plays(0);
 	press(left); until_plays(2);
 	press(right); until_plays(0);
-	press(fire); CHECK(song_played(&song) < 44100 / 5, "not from its start");
+	press(fire); CHECK(song_played(&mem.song) < 44100 / 5, "not from its start");
 	/* in the middle of a fetch */
 	press(right); press(right); press(left); until_plays(1);
 	/* the end: the next one */
 	passes((float)length / 44100.0f + 1.0f, nothing);
-	CHECK(cur == 1 && song_played(&song) > length, "it doesn't fade");
+	CHECK(cur == 1 && song_played(&mem.song) > length, "it doesn't fade");
 	passes(FADE + 1, nothing);
 	until_plays(2);
 	/* the LED: MOD TUNES' own value, at once and at each start; the radio's is none of ours */
@@ -186,12 +195,51 @@ int main(int argc, char **argv)
 	/* sound off and on: it goes on where it was */
 	settings.sound_off = true;
 	passes(0.1f, nothing);
-	const uint32_t at = song_played(&song);
+	const uint32_t at = song_played(&mem.song);
 	passes(2, nothing);
-	CHECK(!on && !dac_mode && song_played(&song) == at, "it plays on without sound");
+	CHECK(!on && !dac_mode && song_played(&mem.song) == at, "it plays on without sound");
 	settings.sound_off = false;
 	passes(0.5f, nothing);
-	CHECK(on && song_played(&song) > at, "it doesn't go on");
+	CHECK(on && song_played(&mem.song) > at, "it doesn't go on");
+	/* ---- from the USB stick, no server: as many songs at once as fit, the largest alone beside a small memory for the stick */
+	leave();
+	settings.server[0] = 0;
+	sim_stick = true;
+	cur = 0;
+	enter(true);
+	until_plays(0);
+	passes(1, nothing);
+	const int first = sim_sessions;
+	CHECK(first == 1 && !sim_session, "%d sessions", first);
+	press(right); until_plays(1);
+	CHECK(sim_small && sim_sessions == first + 1 && !memcmp(room, server_file[1], MOD_ROOM), "the largest isn't whole");
+	passes(2, nothing);
+	CHECK(level() > 10, "silent");
+	press(right); until_plays(2);
+	CHECK(!memcmp(room, server_file[2], size), "not whole");
+	passes(1, nothing);
+	const int had_ = sim_sessions;
+	press(right); CHECK(state == PLAY && cur == 0 && sim_sessions == had_, "the next one should be here");
+	passes(1, nothing);
+	press(left); CHECK(state == PLAY && cur == 2 && sim_sessions == had_, "and the one before");
+	press(left); press(left); press(right); until_plays(1);
+	/* pulled out: nothing; back again, with the scene */
+	sim_pulled = true;
+	press(right);
+	passes(10, nothing);
+	CHECK(state == FETCH && !sim_session, "from where?");
+	leave();
+	sim_pulled = false;
+	enter(true);
+	until_plays(2);
+	leave();
+	/* pulled out, and a server */
+	strcpy(settings.server, "mac:8766");
+	sim_pulled = true;
+	enter(true);
+	until_plays(2);
+	passes(1, nothing);
+	CHECK(!sim_session, "the stick again");
 	dead = true;
 	press(right); press(right);
 	passes(2, nothing);

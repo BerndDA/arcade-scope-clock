@@ -90,16 +90,22 @@ static int trouble;              /* in 100 fetches */
 static const uint8_t *src;
 static uint8_t *dst;
 static uint32_t src_size, src_got;
-static enum fetch_state fs;
 static uint64_t next_at;
 static bool will_fail, will_damage;
 static int fetches;
 static char stores[3][256];      /* /state/clock on the pad, on the server and on the stick; "": there is none */
 static char *stored = stores[1];
 static bool stick_here;
+static bool comics_stick;        /* stick_sim.h: for COMICS; the notes have their own */
 static uint64_t opens;           /* the stick's session, 0: none */
 static int sessions;
-bool keep_expected(void) { return stick_here; }
+#define keep_expected sim_expected
+#define SIM_NOW now_us
+#include "stick_sim.h"
+#undef keep_expected
+bool keep_expected(void) { return comics_stick ? sim_expected() : stick_here; }
+bool files_or_stick(void) { return files_any() || keep_expected(); }
+uint8_t *mode_ram_list(void) { return own + sizeof own; }
 bool keep_open(void) { return stick_here && opens && now_us >= opens; }
 static bool pad_here, pad_busy;  /* a pad with a card; it doesn't answer */
 static uint32_t epoch;           /* 0: the clock doesn't know the time */
@@ -162,6 +168,9 @@ void fetch_start(const char *url, uint8_t *to, uint32_t max)
 	else CHECK(which == at_list, "a file of list %d, not %d", which, at_list);
 	at_list = which;
 	CHECK(to >= arena && to + max <= arena + room, "a fetch outside the arena");
+	sim_at = keep_ready();
+	const bool nobody = !sim_at && !files_ready();
+	CHECK(!sim_at || (to + max <= sim_mem && sim_mem + sim_n <= own + sizeof own), "the stick's memory");
 	CHECK(!file || to + max <= file || to >= file + list[order[cur]].size, "a fetch over the file in use");
 	fetches++;
 	src = NULL;
@@ -177,7 +186,7 @@ void fetch_start(const char *url, uint8_t *to, uint32_t max)
 	CHECK(src, "no such file: %s", url);
 	CHECK(src_size <= max, "no room for it");
 	fs = FETCH_BUSY;
-	will_fail = (int)rnd(100) < trouble;
+	will_fail = (int)rnd(100) < trouble || nobody;
 	will_damage = !will_fail && src != (const uint8_t *)index_text && (int)rnd(100) < trouble;
 	next_at = now_us + 20000 + rnd(200000);
 }
@@ -283,6 +292,7 @@ static void comic_frame(struct scope_input in, bool paused)
 		net_time();
 	}
 	comics_mode.update(paused, in, (struct pad_state){0});
+	if (comics_stick) sim_pass(remote_wants_stick());
 	seen = -1;
 	static struct scope_dl dl;
 	comics_mode.draw(&dl);
@@ -332,9 +342,27 @@ static void comics_test(void)
 	for (int k = 0; k < 2000; k++) comic_frame(none, true);
 	CHECK(place == at, "it went on behind the menu");
 
+	/* from the stick, no server: all in one session */
+	comics_mode.leave();
+	strcpy(settings.server, "");
+	comics_stick = sim_stick = true;
+	comics_mode.enter(false);
+	for (int k = 0; k < 2000 && !there; k++) comic_frame(none, false);
+	CHECK(there && place == at && nkept == KEPT, "%d from the stick", nkept);
+	for (int k = 0; k < KEPT - 1; k++) { comic_frame((struct scope_input){.right = true}, false); CHECK(there, "not at once"); comic_frame(none, false); }
+	CHECK(sim_sessions == 1, "%d sessions", sim_sessions);
+	comic_frame((struct scope_input){.right = true}, false);        /* (one more than it notes) */
+	CHECK(!there, "from where?");
+	for (int k = 0; k < 2000 && !there; k++) comic_frame(none, false);
+	CHECK(there && sim_sessions == 2, "the next ones");
+	strcpy(settings.server, "mac:8766");
+
 	trouble = 10;
-	for (int i = 0; i < 150000; i++) {
+	for (int i = 0; i < 300000; i++) {
 		const uint32_t r = rnd(60);
+		if (!rnd(3000)) sim_pulled = !sim_pulled;
+		if (!rnd(3000)) keep_leave();
+		if (!rnd(50000)) { comics_mode.leave(); keep_leave(); comics_stick = !comics_stick; comics_mode.enter(false); }
 		if (!rnd(2000)) wifi = strcmp(wifi, "CONNECTED") ? "CONNECTED" : "RETRY";
 		if (!rnd(1500)) {
 			comics_mode.leave();
@@ -349,6 +377,7 @@ static void comics_test(void)
 	for (int k = 0; k < 1000 && !there; k++) comic_frame(none, false);
 	CHECK(there, "it doesn't come back");
 	comics_mode.leave();
+	comics_stick = false;
 }
 
 /* ---- the notes, beside COMICS, which needs the fetcher itself */

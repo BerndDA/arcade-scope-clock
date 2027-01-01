@@ -15,6 +15,7 @@
 #include "settings.h"
 #include "sid_bus.h"
 #include "song.h"
+#include "stick.h"
 
 #define MOD_ROOM (162 * 1024)   /* the largest file; tools/serve.py knows it, too */
 #define LEAD_US 40000           /* as the radio: a pass with the menu takes up to 28 ms */
@@ -24,8 +25,9 @@
 static int cur;                 /* the song: its place in the list */
 static enum { NONE, FETCH, BAD, PLAY } state;
 static bool on;                 /* digi_play has our samples */
-static struct song song MODE_VAR(mod);
-static uint8_t room[MOD_ROOM] MODE_VAR(mod);
+static struct { uint8_t room[MOD_ROOM] __attribute__((aligned(8))); struct song song; } mem MODE_VAR(mod);      /* (the USB stick's memory goes behind a file) */
+#define room mem.room
+_Static_assert(sizeof mem.song >= STICK_LEAST, "no room for the stick's memory beside the largest file");
 static float loud;
 static uint32_t length;         /* samples; the fading begins there */
 static struct digi_opts opts;
@@ -38,9 +40,9 @@ static int samples(float *buf, int max, uint32_t *hz)
 	*hz = opts.rate;
 	if (state != PLAY) return 0;
 	const uint32_t from = time_us_32();
-	song_run(&song, buf, max);
+	song_run(&mem.song, buf, max);
 	float gain = loud;
-	const uint32_t played = song_played(&song);
+	const uint32_t played = song_played(&mem.song);
 	if (played > length) {
 		const float gone = (float)(played - length) / (float)(FADE * opts.rate);
 		gain *= gone < 1.0f ? 1.0f - gone : 0.0f;
@@ -66,8 +68,8 @@ static void card(void)
 	pad_picture_later(500);
 	pad_card_begin();
 	pad_card_line('K', "MOD TUNES   %d of %d", cur + 1, remote_count());
-	pad_card_line('T', "%s", song_title(&song)[0] ? song_title(&song) : "?");
-	pad_card_line('L', "Channels\t%d", song_channels(&song));
+	pad_card_line('T', "%s", song_title(&mem.song)[0] ? song_title(&mem.song) : "?");
+	pad_card_line('L', "Channels\t%d", song_channels(&mem.song));
 	pad_card_line('L', "Length\t%lu:%02lu", (unsigned long)(length / opts.rate / 60), (unsigned long)(length / opts.rate % 60));
 	pad_card_line('H', "LEFT / RIGHT: the song   A: from its start");
 	pad_card_line('H', "START: next scene   MENU or SELECT: the menu");
@@ -81,7 +83,7 @@ static void card_wait(const char *what)
 	pad_card_begin();
 	pad_card_line('K', "MOD TUNES");
 	pad_card_line('T', "%s", what);
-	if (files_any()) pad_card_line('X', "The songs come from %s.", files_name());
+	if (files_or_stick()) pad_card_line('X', "The songs come from %s.", files_name());
 	else pad_card_line('X', "make serve in firmware/controller on the Mac, and @server here.");
 	pad_card_send();
 }
@@ -93,17 +95,17 @@ static void begin(void)
 	const uint8_t *const file = remote_file(&size);
 
 	cur = remote_place();
-	if (!song_load(&song, file, size, opts.rate)) {
+	if (!song_load(&mem.song, file, size, opts.rate)) {
 		state = BAD;                    /* until another is chosen */
 		printf("mod: %d/%d isn't a song\n", cur + 1, remote_count());
 		card_wait("Not a song");
 		return;
 	}
-	length = song_length(&song);
+	length = song_length(&mem.song);
 	loud = LOUD;
 	state = PLAY;
 	card();
-	printf("mod: %d/%d: %s, %d channels, %lu s, %lu KB\n", cur + 1, remote_count(), song_title(&song), song_channels(&song), (unsigned long)(length / opts.rate), (unsigned long)(size / 1024));
+	printf("mod: %d/%d: %s, %d channels, %lu s, %lu KB\n", cur + 1, remote_count(), song_title(&mem.song), song_channels(&mem.song), (unsigned long)(length / opts.rate), (unsigned long)(size / 1024));
 }
 
 static void step(int by)
@@ -135,7 +137,8 @@ static void enter(bool attract)
 	state = FETCH;
 	on = false;
 	remote_start("mod", false, cur, room, sizeof room);
-	card_wait(files_any() ? "Looking for the songs" : "No server");
+	remote_sessions(sizeof mem.song);
+	card_wait(files_or_stick() ? "Looking for the songs" : "No server");
 }
 
 static void leave(void)
@@ -155,11 +158,12 @@ static void update(bool paused, struct scope_input in, struct pad_state pad)
 	if (in.left && !prev.left) step(-1);
 	else if (in.right && !prev.right) step(1);
 	else if (in.fire && !prev.fire && state == PLAY) begin();
-	else if (state == PLAY && song_played(&song) >= length + FADE * opts.rate) {
+	else if (state == PLAY && song_played(&mem.song) >= length + FADE * opts.rate) {
 		if (remote_count() > 1) step(1);
 		else begin();
 	}
 	prev = in;
+	if (on && remote_wants_stick()) digi_stop();    /* the SIDKick is for that now */
 	if (settings.sound_off) {                       /* the song waits */
 		if (on) digi_stop();
 	} else if (state == PLAY && !on) {
@@ -182,12 +186,12 @@ static void draw(struct scope_dl *dl)
 	}
 	else if (state == BAD) s.state = "NOT A SONG";
 	else if (settings.sound_off) s.state = "SOUND OFF";
-	s.title = state == PLAY ? song_title(&song)[0] ? song_title(&song) : "?" : "";
+	s.title = state == PLAY ? song_title(&mem.song)[0] ? song_title(&mem.song) : "?" : "";
 	s.index = cur + 1;
 	s.count = remote_count();
 	if (state == PLAY) {
-		song_picture(&song, &s);
-		s.seconds = (int)(song_played(&song) / opts.rate);
+		song_picture(&mem.song, &s);
+		s.seconds = (int)(song_played(&mem.song) / opts.rate);
 		s.length = (int)(length / opts.rate) + FADE;
 	}
 	scope_scene_mod(dl, &s);
@@ -210,7 +214,7 @@ static const char *stats(void)
 	return s;
 }
 
-static bool there(void) { return files_any(); }
+static bool there(void) { return files_or_stick(); }
 
 const struct mode mod_tunes_mode = {
 	.parts = MODE_MOD | MODE_REMOTE,

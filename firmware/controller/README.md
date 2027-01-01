@@ -65,7 +65,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | `@tilt` | tilted ellipses, an atom ([below](#tilted-ellipses)): left/right WAIT off/on for the cosine filter, up/down turning or standing; again: the test pattern |
 | `@strokes` | lines lit only near their middle, against OFF and THIN ([below](#strokes-lit-only-where-the-beam-is-fastest)): left/right the window, up/down WINDOW's brightness; again: the test pattern |
 | `?` | help |
-| Pad **Start** | next clock face or game (digital, analog, crazy, WEATHER, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS if it is loaded, TRAILER, BUBBLE BOBBLE, VECTREX, FROGGER, BOULDER DASH, THRUST, SNES TUNES if they are loaded, MOD TUNES with a server) |
+| Pad **Start** | next clock face or game (digital, analog, crazy, WEATHER, CORE GUARD, BEAM RUNNER, RING DIVER, SID TUNES, WEB RADIO, COMICS, KIWI DES SCHICKSALS, VIDEO, GIANA SISTERS if it is loaded, TRAILER, BUBBLE BOBBLE, VECTREX, FROGGER, BOULDER DASH, THRUST, SNES TUNES if they are loaded, MOD TUNES with a server or a stick) |
 | Pad d-pad left/right, **A**, **B** or up | play: left, right, fire (jump) |
 | Pad **Menu** or **Select** | the menu, see below |
 | **Encoder** | turned: the volume; pushed: the menu ([below](#with-the-encoder)) |
@@ -329,14 +329,15 @@ What is new in them the server finds at its next start, and the clock when its m
 
 ### From a USB stick
 
-SNES TUNES asks the USB stick on the SIDKick first ([../sidkick](../sidkick/README.md#a-usb-stick); [stick.c](src/sound/stick.c)): there the SIDKick runs the firmware that can read it. Its folder `scope-clock` holds what the server serves, lists and files under the same names. What it hasn't got comes from the gamepad or the server; without a stick, or if it fails, it isn't asked for a minute. The stick needs no Wi-Fi.
+SNES TUNES, MOD TUNES, COMICS and the games ask the USB stick on the SIDKick first ([../sidkick](../sidkick/README.md#a-usb-stick); [stick.c](src/sound/stick.c)): there the SIDKick runs the firmware that can read it. Its folder `scope-clock` holds what the server serves, lists and files under the same names. What it hasn't got comes from the gamepad or the server; without a stick, or if it fails, it isn't asked for a minute. The stick needs no Wi-Fi.
 
 **The games** come from it, too ([roms.c](src/system/roms.c)), first of all places:
 
 - **Their list** and the radio's stations are read right after the start, before the Wi-Fi is there. From then on the stick's list counts, not the server's: a game that only the server has isn't in the menu then. A changed stick is noticed after a restart of the clock. Without a stick, or without a list on it, the server's or the gamepad's list is taken; also if the stick couldn't be asked for 20 s because somebody plays.
 - **A game's file** (the C64's games, VECTREX, GAME BOY) is fetched when its scene starts, about 4 s, nearly all of it the SIDKick's change to the SNES' sound chip and back; from the server it was 0.1 to 0.9 s. The stick's ring of 34 KB lies beside the file's place in the [shared RAM](#the-modes-shared-ram), for the largest in the scene's own variables, which get their initial values again afterwards ([spare.h](src/system/spare.h)).
 - **The programs** (Jack in the Dark, Doom, ...) the boot loader reads from the stick itself: the clock only needs the list, and doesn't load them into the flash as it does with the server's.
-- **Tried** (2027-01-02) with neither gamepad nor server: the list 3.2 s after the clock's USB was there; GIANA SISTERS, BOULDER DASH, THRUST, two cartridges and Super Mario Land after 3.7 to 4.1 s, FROGGER after 5.6 s, chosen right after other scenes; scenes changed in the middle of loading; Jack in the Dark running 18 s after it was chosen, and back; Doom; for SNES TUNES the list and three songs.
+- **MOD TUNES and COMICS** ([remote.c](src/system/remote.c), `remote_sessions`): every time the stick is read costs 4 s without the SID, so as many files are fetched at once as fit, in the direction somebody steps: all 31 comics, and of the songs the next ones if they are small. Changing to one that is here takes no time; for another the song stops, and LOADING is shown. The stick's ring lies behind the files. Beside the largest songs (162 KB) only 5.7 KB are left: then it has 2 KB instead of 16, and the wire 500,000 baud instead of 3,000,000 ([stick.c](src/sound/stick.c), `stick_memory`).
+- **Tried** (2027-01-02) with neither gamepad nor server: MOD TUNES' songs 4.2 to 4.9 s after they were chosen, one of 162 KB 8 s; the 31 comics after 5.4 s; the games' list 3.2 s after the clock's USB was there; GIANA SISTERS, BOULDER DASH, THRUST, two cartridges and Super Mario Land after 3.7 to 4.1 s, FROGGER after 5.6 s, chosen right after other scenes; scenes changed in the middle of loading; Jack in the Dark running 18 s after it was chosen, and back; Doom; for SNES TUNES the list and three songs.
 
 ```sh
 make stick STICK=/Volumes/NAME               # the stick in the Mac (FAT32, MBR): all that make serve serves, only what is new

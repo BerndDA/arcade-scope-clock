@@ -89,7 +89,7 @@ build-host/song.spc: $(SNES)/test/song.py
 	python3 $< $@
 
 # MOD TUNES from the server to the bus, and its picture (build-host/song.*.svg)
-build-host/mod_test: test/mod_test.c test/svg.h src/scenes/mod_tunes.c src/scenes/mod_tunes.h src/scenes/dac_menu.c src/scenes/dac_menu.h src/sound/digi_play.c src/sound/digi_play.h src/system/remote.c src/system/remote.h $(wildcard ../common/mod/*.c ../common/mod/*.h) ../common/scope/tracker.c ../common/scope/scope.h
+build-host/mod_test: test/mod_test.c test/stick_sim.h src/system/keep.h src/sound/stick.h test/svg.h src/scenes/mod_tunes.c src/scenes/mod_tunes.h src/scenes/dac_menu.c src/scenes/dac_menu.h src/sound/digi_play.c src/sound/digi_play.h src/system/remote.c src/system/remote.h $(wildcard ../common/mod/*.c ../common/mod/*.h) ../common/scope/tracker.c ../common/scope/scope.h
 	@mkdir -p build-host
 	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -DSID_KICK -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/mod -I../common/snes -I../common/sound '-DMODE_VAR(x)=' -o $@ test/mod_test.c src/scenes/dac_menu.c src/sound/digi_play.c src/system/remote.c src/system/crc32.c $(addprefix ../common/mod/,mod.c xmc.c song.c) ../common/sound/digi.c ../common/sound/digi_levels.c $(wildcard ../common/scope/*.c) -lm
 
@@ -128,7 +128,7 @@ build-host/keep_test: test/keep_test.c src/system/keep.c src/system/keep.h ../co
 	cc -std=gnu11 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/snes -o $@ test/keep_test.c
 
 # SID TUNES, COMICS and the notes from the server, on a simulated network
-build-host/remote_test: test/remote_test.c src/sound/tunes.c src/scenes/comics.c src/scenes/comics.h src/system/remote.c src/system/remote.h src/system/notes.c src/system/notes.h src/system/fetch.h src/system/settings.h ../common/scope/comic.c ../common/c64/c64.c ../common/c64/cpu6502.c
+build-host/remote_test: test/remote_test.c test/stick_sim.h src/system/keep.h src/sound/stick.h src/sound/tunes.c src/scenes/comics.c src/scenes/comics.h src/system/remote.c src/system/remote.h src/system/notes.c src/system/notes.h src/system/fetch.h src/system/settings.h ../common/scope/comic.c ../common/c64/c64.c ../common/c64/cpu6502.c
 	@mkdir -p build-host
 	cc -std=gnu11 -O2 -g -fsanitize=address,undefined -fno-sanitize-recover -Wall -Wextra -Wno-gnu -Wno-initializer-overrides -Itest/fake $(filter -I%,$(CFLAGS)) -I../common/c64 -I../common/snes -I../common/sound -o $@ test/remote_test.c src/system/crc32.c ../common/c64/c64.c ../common/sound/sid_env.c ../common/scope/comic.c -lm
 

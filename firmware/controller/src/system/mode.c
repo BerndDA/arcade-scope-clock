@@ -129,6 +129,8 @@ void mode_ram_again(uint8_t *from, uint32_t n)
 	__isb();
 }
 
+uint8_t *mode_ram_list(void) { return __mode_remote_data; }
+
 void mode_enter(enum scene s, bool attract)
 {
 	now = mode_of(s);

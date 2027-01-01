@@ -8,9 +8,11 @@
 #include "crc32.h"
 #include "fetch.h"
 #include "files.h"
+#include "keep.h"
 #include "mode.h"
 #include "pico/rand.h"
 #include "pico/stdlib.h"
+#include "stick.h"
 #include "timesync.h"
 
 #define RETRY_US 5000000
@@ -36,6 +38,15 @@ static const uint8_t *file;      /* the chosen one */
 static int getting, ahead;       /* places in order[]: on its way, here before its time; -1: none */
 static uint8_t *getting_at, *ahead_at;
 static bool tried;               /* the next one was asked for: not again until another is chosen */
+
+/* From the stick (remote_sessions) */
+#define KEPT 32
+static bool by_sessions;
+static bool had;                 /* there was one with files, once */
+static uint8_t *limit;           /* so far its memory may go */
+static struct { uint16_t i; uint32_t at; } kept[KEPT];   /* the files that are here: which of the list, where in the arena */
+static int nkept;
+static int dir = 1;              /* the way through the order */
 
 /* first: a file's number in the list, chosen now; -1: any */
 static void make_order(int first)
@@ -79,16 +90,27 @@ static void get_list(int n)
 
 	if (n) snprintf(part, sizeof part, "%.12s%c%c", kind, 'a' + (n - 1) / 26, 'a' + (n - 1) % 26);
 	else snprintf(part, sizeof part, "%.12s", kind);
+	nkept = 0;
+	const uint32_t most = by_sessions && (uint32_t)(limit - arena) < room + STICK_MEM ? (uint32_t)(limit - arena) - STICK_MEM : room;
+	if (by_sessions) stick_memory(arena + most, (uint32_t)(limit - arena) - most);
 	snprintf(url, sizeof url, FILES_STICK_URL "%s.txt", part);
 	getting = ahead = -1;
 	file = NULL;
 	count = 0;
-	fetch_start(url, arena, room - 1);
+	fetch_start(url, arena, most - 1);
 	state = REMOTE_INDEX;
 }
 
 /* One of them all, at random */
 static int any_list(void) { return (int)(get_rand_32() % (uint32_t)(lists + 1)); }
+
+static const uint8_t *here(int place)
+{
+	for (int k = 0; k < nkept; k++) if (kept[k].i == order[place]) return arena + kept[k].at;
+	return NULL;
+}
+/* Behind the last one */
+static uint32_t filled(void) { return nkept ? (kept[nkept - 1].at + list[kept[nkept - 1].i].size + 7) & ~7u : 0; }
 
 static void get(int place, uint8_t *at)
 {
@@ -176,10 +198,26 @@ static void ready(const uint8_t *at)
 /* The chosen one: here already, on its way, or to fetch */
 static bool open_file(bool again)
 {
-	const bool here = ahead == cur && !again;
+	const bool is_ahead = ahead == cur && !again;
 
+	if (by_sessions) {
+		const uint8_t *const f = again ? NULL : here(cur);
+		if (getting >= 0 && (f || getting != cur)) {
+			fetch_stop();
+			getting = -1;
+		}
+		if (f) {
+			keep_leave();
+			ready(f);
+			return true;
+		}
+		if (getting < 0) nkept = 0;
+		file = NULL;
+		state = REMOTE_FILE;
+		return false;
+	}
 	ahead = -1;
-	if (here) {
+	if (is_ahead) {
 		ready(ahead_at);
 		return true;
 	}
@@ -189,8 +227,84 @@ static bool open_file(bool again)
 	return false;
 }
 
+/* The stick can't help: as if there were none, until the scene starts again */
+static void no_stick(void)
+{
+	fetch_stop();
+	keep_leave();
+	by_sessions = false;
+	nkept = 0;
+	getting = -1;
+	state = REMOTE_WIFI;
+}
+/* A fetch failed. True: only since the session ended, so in the next one */
+static bool once_more(void)
+{
+	getting = -1;
+	if (keep_ready() || !keep_expected()) {
+		printf("%s: the stick: %s\n", part, fetch_error());
+		no_stick();
+		return false;
+	}
+	fetch_stop();
+	return true;
+}
+
+/* The chosen file and the next ones, as long as there is room, one after the other. True: all are here */
+static bool collect(enum fetch_state s)
+{
+	if (getting >= 0) {
+		if (s == FETCH_FAILED) once_more();
+		if (s != FETCH_DONE) return false;
+		if (!got_it()) {
+			printf("%s: a damaged file on the stick\n", part);
+			no_stick();
+			return false;
+		}
+		kept[nkept].i = order[getting];
+		kept[nkept++].at = (uint32_t)(getting_at - arena);
+		getting = -1;
+		fetch_stop();
+	}
+	if (!keep_ready()) {
+		if (!keep_expected()) no_stick();
+		return false;
+	}
+	int p = cur;
+	for (int n = 0; n < count && here(p); n++) {
+		p += dir;
+		if (lists && (p < 0 || p >= count)) return true;        /* (another list comes then) */
+		p = (p + count) % count;
+	}
+	if (here(p) || nkept == KEPT) return true;
+	uint8_t *const at = arena + filled(), *const end = at + ((list[order[p]].size + 7) & ~7u);
+	/* the chosen one with what room there is, the others only beside a large ring */
+	if (nkept && (filled() + list[order[p]].size > room || end + STICK_MEM > limit)) return true;
+	if (end > limit || !stick_memory(end, (uint32_t)(limit - end))) {
+		printf("%s: no room for the stick's memory beside a file\n", part);
+		no_stick();
+		return false;
+	}
+	get(p, at);
+	return false;
+}
+
+void remote_sessions(uint32_t behind)
+{
+	limit = arena == own ? mode_ram_list() : arena + room + behind;
+	if (had) keep_again();                  /* it was pulled out, perhaps */
+	by_sessions = keep_expected();
+}
+bool remote_wants_stick(void)
+{
+	return by_sessions && (state == REMOTE_WIFI || state == REMOTE_INDEX || state == REMOTE_FILE);
+}
+
 void remote_start(const char *k, bool s, int place, uint8_t *to, uint32_t bytes)
 {
+	by_sessions = false;
+	nkept = 0;
+	dir = 1;
 	arena = to ? to : own;
 	room = to ? bytes : sizeof own;
 	kind = k;
@@ -220,17 +334,26 @@ bool remote_poll(void)
 	if (state == REMOTE_INDEX || (state != REMOTE_OFF && getting >= 0)) s = fetch_poll();
 	switch (state) {
 	case REMOTE_WIFI: {
-		if (!files_ready()) return false;
+		if (by_sessions && !keep_expected()) no_stick();
+		if (by_sessions ? !keep_ready() : !files_ready()) return false;
 		chosen = false;
 		get_list(0);
 		return false;
 	}
 	case REMOTE_INDEX:
+		if (s == FETCH_FAILED && by_sessions) {
+			if (once_more()) state = REMOTE_WIFI;
+			return false;
+		}
 		if (s == FETCH_FAILED) fail(fetch_error());
 		if (s != FETCH_DONE) return false;
 		arena[fetch_size()] = 0;
 		if (!read_index((const char *)arena)) {
 			count = 0;
+			if (by_sessions) {
+				no_stick();
+				return false;
+			}
 			fail("no list of files there");
 			return false;
 		}
@@ -253,6 +376,14 @@ bool remote_poll(void)
 		open_file(false);
 		return false;
 	case REMOTE_FILE:
+		if (by_sessions) {
+			if (!collect(s)) return false;
+			had = true;
+			printf("%s: %d files, %lu bytes from the stick\n", part, nkept, (unsigned long)filled());
+			keep_leave();
+			ready(here(cur));
+			return true;
+		}
 		if (s == FETCH_FAILED) fail(fetch_error());
 		if (s != FETCH_DONE) return false;
 		if (!got_it()) {
@@ -264,6 +395,7 @@ bool remote_poll(void)
 		ready(getting_at);
 		return true;
 	case REMOTE_READY:
+		if (by_sessions) return false;
 		if (s == FETCH_DONE && got_it()) {
 			ahead = getting;
 			ahead_at = getting_at;
@@ -295,6 +427,7 @@ bool remote_step(int by)
 		return false;
 	}
 	cur = (cur + by + count) % count;
+	dir = by < 0 ? -1 : 1;
 	return open_file(!by);
 }
 
@@ -356,5 +489,6 @@ void remote_waits(char *s, size_t n)
 void remote_hint(char *s, size_t n)
 {
 	if (state == REMOTE_FAILED) snprintf(s, n, "%s", error);
+	else if (by_sessions) snprintf(s, n, "LOADING");
 	else remote_waits(s, n);
 }

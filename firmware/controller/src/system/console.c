@@ -207,7 +207,7 @@ static void gameboy_command(const char *a)
 /* @snes N: SNES TUNES with that song of the server's list */
 static void snes_command(const char *a)
 {
-	if (!files_any()) { printf("snes: no server (@server)\n"); return; }
+	if (!files_or_stick()) { printf("snes: no server (@server)\n"); return; }
 	if (atoi(a) < 1) { printf("snes: @snes N plays song N of the list (spc.txt)\n"); return; }
 	if (app_scene() == SCENE_SNES) app_set_scene(SCENE_DIGITAL, true);   /* it keeps its own place */
 	snes_tunes_choose(atoi(a) - 1);
@@ -217,7 +217,7 @@ static void snes_command(const char *a)
 /* @mod N: the same for MOD TUNES */
 static void mod_command(const char *a)
 {
-	if (!files_any()) { printf("mod: no server (@server)\n"); return; }
+	if (!files_or_stick()) { printf("mod: no server (@server)\n"); return; }
 	if (atoi(a) < 1) { printf("mod: @mod N plays song N of the list (mod.txt)\n"); return; }
 	if (app_scene() == SCENE_MOD) app_set_scene(SCENE_DIGITAL, true);
 	mod_tunes_choose(atoi(a) - 1);

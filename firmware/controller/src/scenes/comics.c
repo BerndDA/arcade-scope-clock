@@ -18,7 +18,7 @@ static void card(const char *what)
 	pad_card_begin();
 	pad_card_line('K', "COMICS");
 	pad_card_line('T', "xkcd on the scope");
-	if (what && !files_any()) pad_card_line('X', "make serve in firmware/controller on the Mac, and @server here.");
+	if (what && !files_or_stick()) pad_card_line('X', "make serve in firmware/controller on the Mac, and @server here.");
 	else if (what) pad_card_line('X', "%s. The comics come from %s.", what, files_name());
 	else pad_card_line('L', "Comics\t%d", remote_count());
 	pad_card_line('S', "by Randall Munroe, xkcd.com (CC BY-NC 2.5)");
@@ -45,7 +45,8 @@ static void enter(bool attract)
 	there = carded = false;
 	comic_pack(NULL, 0);
 	remote_start("comics", false, place, NULL, 0);
-	if (!files_any()) card("");
+	remote_sessions(0);
+	if (!files_or_stick()) card("");
 	comic_reset();
 }
 
