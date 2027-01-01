@@ -594,6 +594,7 @@ The simulator plays the same pack: its Comics scene, `server/comics.bin` loaded 
 **From the server:** `make server` in [../sidkick](../sidkick/README.md#updates-over-the-bus) tests our firmware and puts it beside the games; then SIDKICK in the menu's SETTINGS, or `@sidkick server`, and `make serve` running. The clock decides by itself what to write ([sidkick_server.c](src/sound/sidkick_server.c)):
 
 - **The file comes twice.** First only to be checked, while the SIDKick is still the SID, and each sector's checksum is noted; then the updater is asked for its own, and only what differs is written out of the second time. So it needs 45 KB of RAM whatever the file's size, and nothing is changed before the whole file has been here once, right.
+- **Right after the clock's start** it waits for the Wi-Fi, 40 s at most.
 - **If the network goes meanwhile** it asks six times. If it stays away, ours isn't whole and the SIDKick's own firmware is the SID until the same is done once more. The server has only our firmware, never the SIDKick's own: that is the way out.
 - **It isn't for the stick:** the SIDKick's list is left out of `lists.txt`.
 - **Tested on the Mac** (`make check`): the same simulated SIDKick as below, with a network that breaks off, wrong files, lost writes, and the power cut at each of some 150 steps; 168 KB with 10 new sectors in 1.7 s, nothing new 0.6 s. On the clock (2027-01-02): 27 sectors, 108 KB, written and compared at the first try; once more: nothing written.

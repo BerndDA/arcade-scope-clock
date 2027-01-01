@@ -152,6 +152,13 @@ served(file_of(new), 0, -1); start(flash); was = look(9); _, text = load(FAILED)
 served(file_of(new), 1, -1); start(flash); _, text = load(FAILED); assert "THE SERVER IS GONE" in text; half = chip(); ends("the server is gone", FAILED)
 assert half[:0x100000] == flash[:0x100000] and half[0x1F2000:0x1F2010] == b"\xff" * 16, "half written, and called whole"
 served(file_of(new)); load(); assert chip() == new; ends("and back")
+# the clock has just started: no Wi-Fi yet, or nothing gets through at first; there is none
+lib.t_wifi.argtypes = c.c_double, c.c_int, c.c_int
+for wifi, mute in ((12, 0), (0, 2), (25, 1)):
+    start(flash); lib.t_wifi(wifi, 0, mute); took, text = load(); assert chip() == new and took > wifi, text; ends("waits for the Wi-Fi"); print(f"  the Wi-Fi after {wifi} s, {mute} lists without an answer: {took:.1f} s")
+for wifi, off, mute, why in ((60, 0, 0, "NO WI-FI"), (0, 1, 0, "NO WI-FI"), (0, 0, 3, "NO SERVER")):
+    start(flash); lib.t_wifi(wifi, off, mute); took, text = load(FAILED); assert chip() == flash and why in text and took < 45, text; wait(70)
+lib.t_wifi(0, 0, 0)
 # files that aren't right: nothing is written, the SIDKick isn't even called
 d = file_of(new); bad = d[:9000] + b"?" + d[9001:]
 for what, line, data in (("404", "", d), ("no list", "hello", d), ("another crc32", f"SCOPE1 1\n{len(d)} {zlib.crc32(d):08x} OURS\n", bad), ("another size", f"SCOPE1 1\n{len(d) - 4096} {zlib.crc32(d):08x} OURS\n", d),

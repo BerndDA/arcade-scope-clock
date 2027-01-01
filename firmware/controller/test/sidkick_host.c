@@ -152,6 +152,11 @@ static bool goes_round;
 static int broken;                      /* how many fetches of the file break off, at a third of it; -1: all, after as many as good_ */
 static int good_;
 static enum fetch_state fs;
+static uint64_t wifi_at;
+static bool wifi_off;
+static int mute;                        /* so many fetches of the list stay without an answer */
+const char *timesync_state(void) { return wifi_off ? "OFF" : fake_us < wifi_at ? "CONNECTING" : "CONNECTED"; }
+void t_wifi(double in, int off, int quiet) { wifi_at = fake_us + (uint64_t)(in * 1e6); wifi_off = off; mute = quiet; }
 static void begin(const char *url, uint8_t *to, uint32_t k, bool r)
 {
 	char name[64];
@@ -160,6 +165,8 @@ static void begin(const char *url, uint8_t *to, uint32_t k, bool r)
 	from_n = from_ == file_ ? file_n : (uint32_t)strlen(list_);
 	dest = to; room_ = k; goes_round = r; came = used = 0;
 	breaks = UINT32_MAX;
+	if (strcmp(timesync_state(), "CONNECTED")) abort();
+	if (from_ == (const uint8_t *)list_ && mute) { mute--; breaks = 0; }
 	if (r) { turns_++; if (good_) good_--; else if (broken) { breaks = broken < 0 ? 0 : file_n / 3; if (broken > 0) broken--; } }
 	net_us = fake_us + 5000;
 	fs = FETCH_BUSY;

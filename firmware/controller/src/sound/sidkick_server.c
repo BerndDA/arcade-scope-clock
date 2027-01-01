@@ -11,6 +11,7 @@
 #include "settings.h"
 #include "sidkick.h"
 #include "sload.h"
+#include "timesync.h"
 
 #define KIND "sidkick"
 #define SECTORS ((SLOAD_AT_LOADER - SLOAD_AT_SNES) / SLOAD_SECTOR)
@@ -19,6 +20,8 @@
 #define ONCE 64                         /* sums in an answer, as many as sidkick.c keeps */
 #define STAY_US 8000u
 #define FETCHES 6                       /* for the file */
+#define WIFI_US 40000000u               /* so long for the Wi-Fi: it may be that the clock has just started */
+#define LISTS 3                         /* and the list so often: the first time it is sometimes not through yet */
 #define AWAKE_US 3000000u               /* while the server is slow the updater hears something: after SLOAD_IDLE_US it would go */
 
 static uint8_t *ring, *first, *blank;
@@ -30,7 +33,7 @@ static uint8_t differs[SECTORS];
 static bool second, flowing;            /* compared after writing; the file is on its way */
 static uint32_t spoke;
 
-static enum step { LIST, LOOKS, CALLED, COMPARES, OPENS, WRITES, LAST, CLOSES, LEAVES, OVER } step;
+static enum step { WIFI, LIST, LOOKS, CALLED, COMPARES, OPENS, WRITES, LAST, CLOSES, LEAVES, OVER } step;
 
 static void ask(uint8_t command, const void *head, uint32_t k, const uint8_t *data, uint32_t len)
 {
@@ -66,6 +69,26 @@ static const uint8_t *sector(int s)
 	}
 }
 
+static void get_list(void)
+{
+	char url[96];
+	snprintf(url, sizeof url, "http://%s/" KIND ".txt", settings.server);
+	fetch_start(url, (uint8_t *)text, TEXT - 1);
+	step = LIST;
+}
+static bool wifi(void)
+{
+	const char *const w = timesync_state();
+
+	if (!strcmp(w, "CONNECTED")) {
+		sidkick_sends(0, "");
+		get_list();
+		return true;
+	}
+	if (!strcmp(w, "OFF") || !strcmp(w, "NO CHIP") || time_us_32() - spoke > WIFI_US) failed("NO WI-FI");
+	return false;
+}
+
 static void listed(void)
 {
 	const enum fetch_state f = fetch_poll();
@@ -75,8 +98,10 @@ static void listed(void)
 	if (f == FETCH_BUSY) return;
 	if (f != FETCH_DONE) {
 		const bool none = !strcmp(fetch_error(), "the server answered 404");
-		printf("sidkick: %s\n", fetch_error());
-		failed(none ? "NONE ON THE SERVER" : "NO SERVER");
+		const bool more = !none && ++breaks_off < LISTS;
+		printf("sidkick: %s%s\n", fetch_error(), more ? ", once more" : "");
+		if (more) get_list();
+		else failed(none ? "NONE ON THE SERVER" : "NO SERVER");
 		return;
 	}
 	text[fetch_size()] = 0;
@@ -190,6 +215,7 @@ static bool go(void)            /* false: there is nothing more to do now */
 		return false;
 	}
 	switch (step) {
+	case WIFI: return wifi();
 	case LIST: listed(); return step == LOOKS;
 	case LOOKS: return looks();
 	case CALLED:
@@ -222,8 +248,6 @@ void sidkick_server_poll(void)
 
 bool sidkick_server_enter(uint8_t *ram, size_t room)
 {
-	char url[96];
-
 	if (!settings.server[0]) { printf("sidkick: failed, no server (@server)\n"); return false; }
 	if (room < RING + 2 * SLOAD_SECTOR + TEXT + SECTORS * sizeof *want) { printf("sidkick: failed, no memory\n"); return false; }
 	if (!sidkick_enter_self()) return false;
@@ -232,8 +256,9 @@ bool sidkick_server_enter(uint8_t *ram, size_t room)
 	blank = first + SLOAD_SECTOR;
 	want = (uint32_t *)(void *)(blank + SLOAD_SECTOR);
 	text = (char *)(want + SECTORS);
-	step = LIST;
-	snprintf(url, sizeof url, "http://%s/" KIND ".txt", settings.server);
-	fetch_start(url, (uint8_t *)text, TEXT - 1);
+	step = WIFI;
+	breaks_off = 0;
+	spoke = time_us_32();
+	sidkick_sends(0, "WAITING FOR WI-FI");
 	return true;
 }
