@@ -61,6 +61,9 @@ bool sid_bus_take(void);
 void sid_bus_raw(uint8_t reg, uint8_t val);
 int sid_bus_heard(void);
 void sid_bus_give(void);
+/* The SIDKick's own firmware as the SID instead of ours (../../../sidkick, "Which one starts"), to compare the two, until its power goes or something
+ * asks for the SNES, songs or the stick. 0.7 s, silent; what plays goes on. False: not now, as sid_bus_take */
+bool sid_bus_own(void);
 /* Once a frame: did it miss a write since the last call? The writer then repeats sooner (slink_again) */
 bool sid_bus_missed(void);
 /* Between tunes, without the click of a flush: drop what is queued, the

@@ -109,7 +109,7 @@ def starts(image, want, where):
     key = (head[:8], image[LOAD:])
     if key not in tried: tried[key] = loader.run(0, lambda us: (0, 0), image)[1]
     sid = struct.unpack_from("<I", image, NOTES + 4)[0]
-    got = "the updater" if tried[key] == loader.updater[1] else "the SID" if tried[key] == sid else hex(tried[key] or 0)
+    got = "the updater" if tried[key] == loader.updater[1] else "the SID" if tried[key] == sid else "ours" if tried[key] == loader.ours[1] else hex(tried[key] or 0)
     assert got in want, f"{where}: {got} starts"
     return got
 
@@ -135,6 +135,7 @@ def cuts(name, part, have, want, start, may):
         seen[got] = seen.get(got, 0) + 1
         if got == "the SID" and part == 0: assert half[:SNES] in (have[:SNES], want[:SNES]), f"{name}, cut at {cut}: half a SID starts"
         if loader_snes(half): assert half[SNES:LOAD] in (have[SNES:LOAD], want[SNES:LOAD]), f"{name}, cut at {cut}: half of ours would start"
+        if got == "ours": assert loader_snes(half), f"{name}, cut at {cut}: ours starts without its note"
         if got == "boot mode": continue         # over USB only: flash.py
         k = Sidkick(half); update(k, part, want, start)
         assert k.image() == want, f"{name}: once more after a cut at {cut}: not as it shall be"
@@ -144,11 +145,11 @@ def cuts(name, part, have, want, start, may):
 def loader_snes(b): return struct.unpack_from("<I", b, NOTES + SECTOR)[0] == 0x45544F4E and b[NOTES + SECTOR:NOTES + SECTOR + 16] == note(struct.unpack_from("<I", b, NOTES + SECTOR + 4)[0])
 
 
-cuts("our firmware anew", 1, flash, bytes(new_snes), snes_start, ("the SID",))
+cuts("our firmware anew", 1, flash, bytes(new_snes), snes_start, ("the SID", "ours"))
 for path in others[:1]:
     o = open(path, "rb").read()
     other = start_sector(o) + o[SECTOR:SNES] + flash[SNES:NOTES] + note(sid_start(o)).ljust(SECTOR, b"\xff") + flash[NOTES + SECTOR:]
-    cuts("another version of its own", 0, other, flash, sid_start(base), ("the SID", "the updater", "boot mode"))
+    cuts("another version of its own", 0, other, flash, sid_start(base), ("ours", "boot mode"))
     k = Sidkick(flash); update(k, 0, other, sid_start(o), keep=(0x3000,))
     assert k.image()[0x3000:0x4000] == flash[0x3000:0x4000] and k.image()[0x4000:] == other[0x4000:], "its settings weren't kept"
 

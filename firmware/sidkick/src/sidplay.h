@@ -7,7 +7,8 @@
  *                      to $1F but $FB ends it; also 25 ms
  *   $FC to $1F         samples: $18 is one, 8 bits, held until the next. $F9: the SID again, from the beginning; $FA: as it was
  *   $A0 | 0 to 14      to $1F: the volume (slink.h)
- *   SNES, UPDT         to $19-$1C: another firmware is wanted */
+ *   SNES               to $19-$1C: that is wanted; UPDT, OWNS: the updater, the SIDKick's own firmware: the chip anew, the loader
+ *                      hears the rest of it */
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -19,13 +20,14 @@
 #define SIDPLAY_STEP 5          /* cycles at once; up to 8 to catch up */
 #define SIDPLAY_GONE 20000      /* so far behind: not to be caught up, go on from now */
 
-enum sidplay_event { SIDPLAY_NONE, SIDPLAY_TO_SNES, SIDPLAY_TO_UPDATER };
+enum sidplay_event { SIDPLAY_NONE, SIDPLAY_TO_SNES, SIDPLAY_ANEW };
 struct sidplay {
 	bool (*take)(struct bus_write *w);
 	void (*put)(uint32_t at, int16_t left, int16_t right);
 	struct bus_write next;
-	bool have, is8580, config, samples, begun;
+	bool have, is8580, config, samples;
 	uint8_t at;                 /* the config byte */
+	const char *says;           /* the word that is being said */
 	uint8_t new_type;
 	uint32_t config_us, word;
 	int16_t held;

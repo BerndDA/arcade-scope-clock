@@ -93,6 +93,7 @@ void console_help(void)
 	       "     @stick [BAUD] NAME  a file from the USB stick on the SIDKick, and how fast\n"
 	       "     @fill  what is new on the server to the USB stick on the SIDKick\n"
 	       "     @sidkick  new firmware for the SIDKick over the SID's bus: make update in firmware/sidkick says it\n"
+	       "     @sidkick own  the SIDKick's own firmware as the SID instead of ours, to compare them\n"
 	       "     @cal  calibrate the circle generator: arrows up/down choose SIZE, Y/X, PHASE or SETTLE,\n"
 	       "           left/right change it (stored); @cal again: the test pattern; @cal reset\n"
 	       "     @letters  the letters' brightness: left/right THIN (short strokes on fewer passes), up/down the\n"
@@ -366,6 +367,7 @@ static void command(const char *s)
 	if (!strcmp(s, "wifi")) { ask(LINE_SSID, "Wi-Fi network (SSID; empty forgets it): "); return; }
 	if (!strcmp(s, "sidpower") || !strcmp(s, "sidpower on")) { lines_command(s[8] ? s + 9 : ""); return; }
 	if (!strncmp(s, "sidline", 7) && (!s[7] || s[7] == ' ')) { sidline_command(s[7] ? (unsigned)atoi(s + 8) : 0); return; }
+	if (!strcmp(s, "sidkick own")) { printf(sid_bus_own() ? "sidkick: its own firmware is the SID, until the SNES, a song or the stick is wanted\n" : "sidkick: not now\n"); return; }
 	if (!strcmp(s, "sidkick") || !strcmp(s, "sidkick update")) { app_sidkick(); return; }
 	if (!strcmp(s, "fill")) { app_fill(); return; }
 	if (!strncmp(s, "stick", 5) && (!s[5] || s[5] == ' ')) { app_stick(s[5] ? s + 6 : ""); return; }

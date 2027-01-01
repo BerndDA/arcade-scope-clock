@@ -68,29 +68,36 @@ def must(name, got, start, vtor):
 
 
 say = lambda us: (0x19 + us // 500 % 4, b"SNES"[us // 500 % 4])
+owns = lambda us: (0x19 + us // 500 % 4, b"OWNS"[us // 500 % 4])
 updt = lambda us: (0x19 + us // 500 % 4, b"UPDT"[us // 500 % 4])
 blank = lambda at, b=flash: b[:at] + b"\xff" * 4096 + b[at + 4096:]
 
 
 def main():
     snes = FLASH + OURS
-    must("power on, the bus says SNES", run(0, say), original, 0)
+    must("power on, the bus says nothing", run(0, lambda us: (0, 0)), ours, snes)
+    must("power on, ours isn't whole", run(0, say, blank(NOTES + 4096)), original, 0)
+    must("ours hung", run(1, lambda us: (0x18, 15)), original, 0)
+    must("ours hung, SNES", run(1, say), ours, snes)
+    must("started anew, OWNS", run(2, owns), original, 0)
+    must("started anew, OWNS, but the SID isn't whole", run(2, owns, blank(NOTES)), updater, FLASH + UPDATER)
     must("started anew, SNES", run(1, say), ours, snes)
     must("started anew, SNES from the third letter on", run(2, lambda us: say(us + 1200)), ours, snes)
     must("started anew, SNES only after 40 ms", run(1, lambda us: say(us) if us > 40000 else (0x18, 0)), ours, snes)
-    must("started anew, nothing", run(1, lambda us: (0x1F, 0xF9)), original, 0)
-    must("started anew, a SID's notes", run(1, lambda us: (us // 7 % 25, us * 37 % 251)), original, 0)
+    must("started anew, nothing", run(2, lambda us: (0x1F, 0xF9)), ours, snes)
+    must("started anew, a SID's notes", run(2, lambda us: (us // 7 % 25, us * 37 % 251)), ours, snes)
     must("started anew, SNES, but ours isn't whole", run(1, say, blank(NOTES + 4096)), original, 0)
     upd = FLASH + UPDATER
     must("started anew, UPDT", run(1, updt), updater, upd)
-    must("power on, the bus says UPDT", run(0, updt), original, 0)
+    must("power on, the bus says UPDT", run(0, updt), ours, snes)
     must("started anew, UPDT, and nothing is whole", run(1, updt, blank(NOTES, blank(NOTES + 4096))), updater, upd)
-    must("power on, the SID isn't whole", run(0, lambda us: (0, 0), blank(NOTES)), updater, upd)
-    must("started anew, the SID isn't whole", run(1, lambda us: (0, 0), blank(NOTES)), updater, upd)
+    must("power on, the SID isn't whole", run(0, lambda us: (0, 0), blank(NOTES)), ours, snes)
+    must("power on, nothing is whole", run(0, lambda us: (0, 0), blank(NOTES, blank(NOTES + 4096))), updater, upd)
+    must("ours hung, the SID isn't whole", run(1, lambda us: (0, 0), blank(NOTES)), updater, upd)
     must("started anew, the SID isn't whole, SNES", run(1, say, blank(NOTES)), ours, snes)
     for i in range(16):
         torn = bytearray(flash); torn[NOTES + i:NOTES + 16] = b"\xff" * (16 - i)
-        got = run(0, lambda us: (0, 0), bytes(torn))
+        got = run(0, lambda us: (0, 0), blank(NOTES + 4096, bytes(torn)))
         if got[1] != updater[1]: must(f"the SID's note cut off after {i} bytes", got, updater, upd)
     sys.exit(fail)
 

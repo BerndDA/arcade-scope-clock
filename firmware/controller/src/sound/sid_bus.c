@@ -731,12 +731,27 @@ void sid_bus_give(void)
 	}
 	unlock(irq);
 }
+bool sid_bus_own(void)
+{
+	if (!sid_bus_take()) return false;
+	const uint32_t t0 = time_us_32();
+	sid_bus_raw(0x1F, 0xFF);                /* the own one starts the chip anew at this, ours at the word */
+	sid_bus_raw(0x1F, 0xFB);
+	for (uint32_t i = 0; time_us_32() - t0 < 100000; i++) {
+		busy_wait_us(500);
+		sid_bus_raw((uint8_t)(0x19 + i % 4), (uint8_t)SLINK_OWN[i % 4]);
+	}
+	busy_wait_us(50000);                    /* it is setting itself up, and doesn't hear what comes with give */
+	sid_bus_give();
+	return true;
+}
 #else
 bool sid_bus_wired(void) { return false; }
 bool sid_bus_take(void) { return false; }
 void sid_bus_raw(uint8_t reg, uint8_t val) { (void)reg; (void)val; }
 int sid_bus_heard(void) { return -1; }
 void sid_bus_give(void) {}
+bool sid_bus_own(void) { return false; }
 #endif
 
 bool sid_bus_missed(void)

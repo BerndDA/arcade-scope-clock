@@ -112,11 +112,11 @@ int main(void)
 	say(now + 10, 0x1F, 0xF9); until(now + 12000); IS(!s.samples && loudest(s.made - 100, 100) < 200);
 	/* the other firmware's calls: the chip anew, then the word, a letter each half millisecond */
 	IS(event == SIDPLAY_NONE);
-	for (int which = 0; which < 2; which++) {
+	for (int which = 0; which < 3; which++) {
 		say(now + 10, 0x1F, 0xFF); say(now + 16, 0x1F, 0xFB);
-		for (uint32_t i = 0; i < 8; i++) say(now + 500 + i * 500, (uint8_t)(0x19 + i % 4), (uint8_t)(which ? "UPDT" : "SNES")[i % 4]);
+		for (uint32_t i = 0; i < 8; i++) say(now + 500 + i * 500, (uint8_t)(0x19 + i % 4), (uint8_t)(which == 2 ? "OWNS" : which ? "UPDT" : "SNES")[i % 4]);
 		event = SIDPLAY_NONE; until(now + 2450);
-		IS(event == (which ? SIDPLAY_TO_UPDATER : SIDPLAY_TO_SNES));
+		IS(event == (which ? SIDPLAY_ANEW : SIDPLAY_TO_SNES));
 		until(now + 30000);
 	}
 	IS(!bad);

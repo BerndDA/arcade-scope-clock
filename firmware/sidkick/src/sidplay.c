@@ -19,6 +19,7 @@ void sidplay_start(struct sidplay *s, uint32_t now, uint32_t played, uint32_t hz
 	s->have = s->config = s->samples = false;
 	s->new_type = 1;
 	s->word = 0;
+	s->says = "SNES";
 	s->held = 0;
 	s->late = 0;
 	s->cycle = now - SIDPLAY_LAG;
@@ -59,9 +60,9 @@ static enum sidplay_event heard(struct sidplay *s, const struct bus_write *w)
 		if (val == 0xF9 && s->samples) { s->samples = false; s->new_type = 1; anew(s); }
 		if (val >= SLINK_LOUD && val <= SLINK_LOUD + SLINK_LOUDEST) s->volume = val & 15;
 	}
-	/* two words, told apart at their first letter */
-	if (adr == 0x19) s->begun = val == 'U';
-	if (slink_said(s->begun ? SLINK_UPDATER : "SNES", &s->word, adr, val)) { s->word = 0; return s->begun ? SIDPLAY_TO_UPDATER : SIDPLAY_TO_SNES; }
+	/* the words, told apart at their first letter */
+	if (adr == 0x19) s->says = val == SLINK_UPDATER[0] ? SLINK_UPDATER : val == SLINK_OWN[0] ? SLINK_OWN : "SNES";
+	if (slink_said(s->says, &s->word, adr, val)) { s->word = 0; return s->says[0] == 'S' ? SIDPLAY_TO_SNES : SIDPLAY_ANEW; }
 	return SIDPLAY_NONE;
 }
 

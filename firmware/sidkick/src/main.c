@@ -1,7 +1,7 @@
 /*
  * The SIDKick pico as all the clock wants: the SID (sidplay.c) and the SNES' sound chip, songs and samples (player.c). It is one
  * of the two at a time, and changes when the clock says what starts the other firmware with two of them (#33): SNES to
- * $19-$1C, $FC, $F9 to $1F. From the flash it begins as the SNES, for the loader has just heard that; from the RAM as the SID. Core 0 takes the bus' writes and the keys over USB, core 1 calculates the
+ * $19-$1C, $FC, $F9 to $1F. It begins as the SID: the clock says the word again and again. Core 0 takes the bus' writes and the keys over USB, core 1 calculates the
  * sound (player.c). From the flash its USB is a host, for a stick with files for the clock (stick/stick.h). From the RAM
  * (make run) it has keys over USB instead: s how it goes since the last s, m one side or two, + and - the volume, b the
  * boot mode for picotool, ? who it is. From the flash it also plays trackers' songs from the stick by itself (tracker.h), and samples that
@@ -34,14 +34,10 @@
 
 static struct player player;
 static struct sidplay sid;
-#ifdef FROM_RAM
-#define BEGINS_AS_SID true
-#else
-#define BEGINS_AS_SID false
-#endif
-static volatile bool is_sid = BEGINS_AS_SID;
+static volatile bool is_sid = true;
 static volatile uint32_t since;         /* when it became that; us */
 static volatile uint32_t changes;
+#define HANGS_MS 8000
 #define WORD_MORE 8000                  /* us: the clock's $FC, $F9 so soon after the word are meant for a firmware from before it (sid_bus.c) */
 #ifdef FROM_RAM
 static uint8_t __attribute__((aligned(4))) ram[0x10000];
@@ -52,6 +48,7 @@ static uint8_t __attribute__((aligned(4))) ram[0x10000];
 #endif
 static volatile enum slink_event wanted;
 static volatile uint32_t busy, most;    /* us */
+static volatile uint32_t beats;          /* core 1 is at it */
 static volatile bool begun;             /* core 1 takes the writes */
 static volatile int loudest;            /* since the LED last looked */
 
@@ -126,6 +123,7 @@ static void sound(void)
 	for (;;) {
 		enum slink_event e = SLINK_NONE;
 		enum sidplay_event f = SIDPLAY_NONE;
+		beats++;
 		const uint32_t a = time_us_32();
 		if (is_sid ? !sidplay_run(&sid, a, dac_played(), &f) : !player_run(&player, a, dac_played(), &e)) continue;
 		const uint32_t took = time_us_32() - a;
@@ -134,7 +132,7 @@ static void sound(void)
 		if (e == SLINK_TO_BOOT) wanted = e;
 		if (e == SLINK_TO_SID && a - since > WORD_MORE) change(true);
 		if (f == SIDPLAY_TO_SNES) change(false);
-		if (f == SIDPLAY_TO_UPDATER) wanted = SLINK_TO_SID;     /* the chip anew: the loader hears the rest of it */
+		if (f == SIDPLAY_ANEW) wanted = SLINK_TO_SID;     /* the chip anew: the loader hears the rest of it */
 	}
 }
 
@@ -217,6 +215,7 @@ static void __attribute__((noreturn)) to_boot(void)
 	led_set(0);
 	back_off();
 	sleep_us(500);
+	watchdog_disable();
 	reset_usb_boot(0, 0);
 	for (;;) tight_loop_contents();
 }
@@ -225,8 +224,9 @@ static void __attribute__((noreturn)) to_boot(void)
 /* What can't wait for a file to end */
 static void beside(void)
 {
-	static uint32_t last, resets, were;
+	static uint32_t last, resets, were, beat;
 
+	if (beats != beat) { beat = beats; watchdog_update(); }
 	glows();
 	if (player.resets != resets || changes != were) { resets = player.resets; were = changes; stick_song_ends(); }
 	if (wanted == SLINK_TO_BOOT) to_boot();
@@ -250,6 +250,8 @@ int main(void)
 	bus_start();
 	multicore_launch_core1(sound);
 #ifndef FROM_RAM
+	/* one of the cores hangs for so long: the loader starts the SIDKick's own firmware */
+	watchdog_enable(HANGS_MS, false);
 	stick_start(beside, samples, loud);
 	for (;;) {
 		stick_run();

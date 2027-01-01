@@ -66,7 +66,7 @@ if saved != base[SETTINGS:SETTINGS + SECTOR] and saved[0] != 0xFF and saved[256:
         print("its own settings stay")
 swap = have[:SECTOR] == BLANK       # another version was being written, and cut off
 # an update over the bus, cut off: its loader is there, the SID's note isn't
-cut = have[LOADER:LOADER + 12] == b"SKLOADER" + bytes([2, 0, 0, 0]) and have[NOTES:NOTES + SECTOR] == BLANK
+cut = have[LOADER:LOADER + 12] in (b"SKLOADER" + bytes([v, 0, 0, 0]) for v in (2, 3)) and have[NOTES:NOTES + SECTOR] == BLANK
 if cut and not is_it(base): swap = True
 elif swap:
     if have[SECTOR:3 * SECTOR] != base[SECTOR:3 * SECTOR]: sys.exit("its first 4 KB are empty, and the rest isn't a SIDKick's: nothing written")

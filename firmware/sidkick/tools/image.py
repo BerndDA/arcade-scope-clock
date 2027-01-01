@@ -67,7 +67,7 @@ def build(backup, loader):
     for at, types in blocks(backup):
         # 0x42: what kind of image; 0x7E: nothing. Others: another start address, a hash, a signature, a partition table
         must(not set(types) - {0x42, 0x7E}, f"the block at {at:#x} has items {[hex(t) for t in types]}: the start address may be protected")
-    must(loader[:16] == b"SKLOADER" + struct.pack("<II", 2, 0) and len(loader) <= SECTOR, "not the loader")
+    must(loader[:16] == b"SKLOADER" + struct.pack("<II", 3, 0) and len(loader) <= SECTOR, "not the loader")
     return start_sector(backup), loader.ljust(SECTOR, b"\xff"), start
 
 

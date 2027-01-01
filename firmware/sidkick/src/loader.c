@@ -2,9 +2,10 @@
  * The SIDKick pico's loader: which of its firmwares starts. It sits in the upper, empty half of the flash; the
  * original's start address is bent to it (tools/image.py), all else of the original stays as and where it was.
  *
- * After power on: the original, at once. After a restart (the clock's $FF, $FB to $D41F makes the original start
+ * After power on: ours, at once, which is the SID until the clock wants the SNES. Without ours, or if it hung (its
+ * watchdog's timer ran out): the original. After a restart (the clock's $FF, $FB to $D41F makes the original start
  * the chip anew, $FC, $F9 ours, ../common/snes/slink.h): it looks at the SID's bus for LISTEN_US, and if the clock says SNES there, ours,
- * if it says UPDT, the updater (updater.c).
+ * if it says UPDT, the updater (updater.c), if OWNS, the original.
  * It can take its time: the SID board's 595s keep a write's address and data on the lines until the next.
  * A firmware is started only if its note says that it is whole (../common/snes/sload.h); without the original's: the updater.
  * What it needs of the chip it puts back as the boot ROM left it. No SDK, no RAM but the stack.
@@ -36,12 +37,12 @@
 #define FUNC(p) REG(IO_BANK0_BASE + IO_BANK0_GPIO0_CTRL_OFFSET + 8u * (p))
 #define USED (RESETS_RESET_IO_BANK0_BITS | RESETS_RESET_PADS_BANK0_BITS | RESETS_RESET_TIMER0_BITS)
 
-/* Its name and version; it starts right behind them (SLOAD_ENTRY). Version 1 had the original's start address here */
+/* Its name and version; it starts right behind them (SLOAD_ENTRY). Version 1 had the original's start address here, 2 started the original when nothing was said */
 struct name { char is[8]; uint32_t version, none; };
-const struct name __attribute__((section(".where"), used)) name = { { 'S', 'K', 'L', 'O', 'A', 'D', 'E', 'R' }, 2, 0 };
+const struct name __attribute__((section(".where"), used)) name = { { 'S', 'K', 'L', 'O', 'A', 'D', 'E', 'R' }, 3, 0 };
 #define NOTE(part) ((const volatile struct sload_note *)(SLOAD_XIP + SLOAD_AT_NOTES + (part) * SLOAD_SECTOR))
 
-enum heard { NOTHING, SNES, UPDATER };
+enum heard { NOTHING, SNES, UPDATER, OWN };
 
 static void crystal(void)
 {
@@ -61,7 +62,7 @@ static enum heard listen(void)
 {
 	const uint32_t held = REG(RESETS_BASE + RESETS_RESET_OFFSET) & USED;
 	const uint32_t ref = REG(CLOCKS_BASE + CLOCKS_CLK_REF_CTRL_OFFSET);
-	uint32_t pad[END], func[END], snes = 0, updater = 0;
+	uint32_t pad[END], func[END], snes = 0, updater = 0, own = 0;
 	enum heard said = NOTHING;
 
 	REG(RESETS_BASE + REG_ALIAS_CLR_BITS + RESETS_RESET_OFFSET) = USED;
@@ -84,6 +85,7 @@ static enum heard listen(void)
 		if (in == was) {                        /* twice the same: not in the middle of a change */
 			if (slink_word(&snes, in >> ADR0, in & 0xFF)) said = SNES;
 			if (slink_said(SLINK_UPDATER, &updater, in >> ADR0, in & 0xFF)) said = UPDATER;
+			if (slink_said(SLINK_OWN, &own, in >> ADR0, in & 0xFF)) said = OWN;
 		}
 		was = in;
 	}
@@ -111,8 +113,10 @@ static void __attribute__((noreturn)) go_to(uint32_t at)
 
 void __attribute__((noreturn, section(".entry"))) loader(void)
 {
-	const enum heard said = REG(WATCHDOG_BASE + WATCHDOG_REASON_OFFSET) ? listen() : NOTHING;
+	const uint32_t reason = REG(WATCHDOG_BASE + WATCHDOG_REASON_OFFSET);
+	enum heard said = reason ? listen() : NOTHING;
 
+	if (said == NOTHING) said = reason & WATCHDOG_REASON_TIMER_BITS ? OWN : SNES;
 	if (said == SNES && sload_whole(NOTE(SLOAD_SNES))) go_to(SLOAD_AT_SNES);
 	if (said == UPDATER || !sload_whole(NOTE(SLOAD_SID))) go_to(SLOAD_AT_UPDATER);
 	go(*(const volatile uint32_t *)XIP_BASE, NOTE(SLOAD_SID)->start);

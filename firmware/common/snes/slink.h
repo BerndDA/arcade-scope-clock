@@ -13,6 +13,7 @@
  * ($FA on to $D41F): no address byte is above $7F. $FC and then $F9 to $D41F, with which the clock starts that firmware
  * anew (sid_bus.c), leads back to it from here, too: the clock's own firmware needn't know about us.
  *
+ * (Our firmware is the SID, too, since 2027: then it changes at the word alone, and back at $FC, $F9; ../../sidkick/src/sidplay.h.)
  * To get here: $FF and then $FB to $D41F start the whole chip anew (the other two only its firmware), and a loader (firmware/sidkick) looks at the bus
  * for a moment: S, N, E, S to $D419-$D41C, again and again, starts ours.
  */
@@ -89,4 +90,5 @@ static inline bool slink_said(const char *word, uint32_t *state, uint32_t adr, u
 	return false;
 }
 static inline bool slink_word(uint32_t *state, uint32_t adr, uint32_t val) { return slink_said("SNES", state, adr, val); }
-#define SLINK_UPDATER "UPDT"            /* the other word: the updater (sload.h) */
+#define SLINK_UPDATER "UPDT"            /* another word: the updater (sload.h) */
+#define SLINK_OWN "OWNS"                /* and one more: the SIDKick's own firmware, until the power goes or the SNES is wanted */
