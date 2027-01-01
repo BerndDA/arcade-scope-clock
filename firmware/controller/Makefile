@@ -85,6 +85,13 @@ sidkick-stills:
 	build-host/sidkick_still
 	(echo "<svg xmlns='http://www.w3.org/2000/svg' width='1920' height='480'>"; for n in 1 2 3 4; do echo "<g transform='translate($$((n * 480 - 480)) 0)'>"; cat build-host/sidkick-$$n.svg; echo "</g>"; done; echo "</svg>") > build-host/sidkick.svg
 	rsvg-convert build-host/sidkick.svg -o build-host/sidkick.png
+# the card of the copy to the USB stick: build-host/fill.png
+fill-stills:
+	@mkdir -p build-host
+	cc $(CFLAGS) -o build-host/fill_still test/fill_still.c src/scenes/fill_card.c $(wildcard ../common/scope/*.c) -lm
+	build-host/fill_still
+	(echo "<svg xmlns='http://www.w3.org/2000/svg' width='1440' height='960'>"; for n in 0 1 2 3 4 5; do echo "<g transform='translate($$((n % 3 * 480)) $$((n / 3 * 480)))'>"; cat build-host/fill-$$n.svg; echo "</g>"; done; echo "</svg>") > build-host/fill.svg
+	rsvg-convert build-host/fill.svg -o build-host/fill.png
 build-host/song.spc: $(SNES)/test/song.py
 	@mkdir -p build-host
 	python3 $< $@
@@ -323,4 +330,4 @@ build-host/preview: test/preview.c test/svg.h src/scenes/volume.c src/scenes/vol
 clean:
 	rm -rf build-host build build-sidkick
 
-.PHONY: sidkick-stills serve stick ard zdf play check build flash sidkick flash-sidkick size comics giana bubble frogger boulder thrust clip random-tunes hvsc top-tunes monitor viewer preview clean snes-still mod-still xm-same
+.PHONY: sidkick-stills fill-stills serve stick ard zdf play check build flash sidkick flash-sidkick size comics giana bubble frogger boulder thrust clip random-tunes hvsc top-tunes monitor viewer preview clean snes-still mod-still xm-same

@@ -245,7 +245,7 @@ void card_fill(void)
 
 	pad_picture_later(0);
 	pad_card_begin();
-	pad_card_line('K', "USB STICK");
+	pad_card_line('K', "STORAGE");
 	pad_card_line('T', "%s", v->phase == FILL_DONE ? "Done" : v->phase == FILL_FAILED ? "It didn't work" : "From the server");
 	fill_line(s, sizeof s, v);
 	if (v->phase >= FILL_DONE) pad_card_line('S', "%s", s);

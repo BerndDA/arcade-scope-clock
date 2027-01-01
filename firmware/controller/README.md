@@ -118,7 +118,7 @@ By hand: `. ./env.sh`, then `cmake -B build && ninja -C build` and `make flash`.
 | [sid_bus.c](src/sound/sid_bus.c), [sid_bus.h](src/sound/sid_bus.h) | The SID board's bus (PHI2, the 595s on SPI1, CS#, OE#) and the timed queue of writes |
 | [samples.c](src/sound/samples.c), [samples.h](src/sound/samples.h) | Not the clock's: a game's mixed sound (Doom, Wolfenstein, Jack in the Dark) to the SIDKick, in 11 bits by our firmware there, else in 8 by its own; its volume |
 | [sidkick.c](src/sound/sidkick.c), [sidkick.h](src/sound/sidkick.h), [sidkick_card.c](src/scenes/sidkick_card.c) | `@sidkick`: new firmware for the SIDKick from USB to the SID's bus, and the card that shows it |
-| [fill.c](src/system/fill.c), [fill.h](src/system/fill.h), [fill_card.c](src/scenes/fill_card.c) | `@fill`: the USB stick filled from the server, and the card |
+| [fill.c](src/system/fill.c), [fill.h](src/system/fill.h), [fill_card.c](src/scenes/fill_card.c) | `@fill`: the USB stick filled from the server, and the card: an old hard disk, its heads writing (`make fill-stills`) |
 | [sidtest.c](src/sound/sidtest.c), [sidtest.h](src/sound/sidtest.h) | `@sidtest`: voices, data bits and volume in turn, to find a bad bus line |
 | [tunes.c](src/sound/tunes.c), [tunes.h](src/sound/tunes.h) | SID TUNES: the tunes from the server, the C64 emulator's play calls, the Sound scene's input |
 | [digi_play.c](src/sound/digi_play.c), [digi_play.h](src/sound/digi_play.h), [digi_clip.S](src/sound/digi_clip.S), [digi/clip.raw](digi/clip.raw) | Sampled sound on the SID, for the radio and `@digi`: the test clip, played from the flash (`CLIP=1`) |
