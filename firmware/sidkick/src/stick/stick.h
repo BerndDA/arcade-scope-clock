@@ -1,5 +1,6 @@
 /* A USB stick on the SIDKick's own USB, its files for the clock (../../../common/snes/sfile.h), beside the sound of the SNES:
- * all of it on core 0, which only has the bus' interrupt and the LED besides. Reads only, never writes to the stick */
+ * all of it on core 0, which only has the bus' interrupt and the LED besides. It writes only for SFILE_WRITE,
+ * into files of the clock's own folder */
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

@@ -5,6 +5,7 @@
 #include "hardware/sync.h"
 #include "hardware/uart.h"
 #include "pico/stdlib.h"
+#include <string.h>
 
 #include "tusb.h"
 #include "host/hcd.h"
@@ -20,6 +21,7 @@ enum state { WAITS, PLUGGED, READY, SENDS, FAILED = 10 };        /* FAILED + sfi
 static uint32_t state;
 static void (*beside)(void);
 
+static uint8_t asked_data[SFILE_BYTES];
 static struct sfile_ask asked;          /* core 1 writes it, and counts before and after: odd, it is being written */
 static volatile uint32_t asks;
 static uint32_t taken;                  /* the request that is answered */
@@ -73,23 +75,47 @@ static void waits(void)
 }
 
 /* ---- FatFs' disk */
-DSTATUS disk_status(BYTE d) { return d || !stick ? STA_NOINIT | STA_NODISK : STA_PROTECT; }
+DSTATUS disk_status(BYTE d) { return d || !stick ? STA_NOINIT | STA_NODISK : 0; }
 DSTATUS disk_initialize(BYTE d) { return disk_status(d); }
+static void begins(void) { busy = true; good = false; }
+static DRESULT ends(bool sent, uint8_t a)
+{
+	const uint32_t from = time_us_32();
+
+	if (!sent) { busy = false; return RES_ERROR; }
+	while (busy && stick == a && time_us_32() - from < 3000000) waits();
+	return !busy && good ? RES_OK : RES_ERROR;
+}
 DRESULT disk_read(BYTE d, BYTE *to, LBA_t at, UINT n)
 {
 	const uint8_t a = stick;
 
 	if (d || !a) return RES_NOTRDY;
 	if (tuh_msc_get_block_size(a, 0) != 512) return RES_ERROR;
-	busy = true;
-	good = false;
-	if (!tuh_msc_read10(a, 0, to, at, (uint16_t)n, done, 0)) { busy = false; return RES_ERROR; }
-	const uint32_t from = time_us_32();
-	while (busy && stick == a && time_us_32() - from < 3000000) waits();
-	return !busy && good ? RES_OK : RES_ERROR;
+	begins();
+	return ends(tuh_msc_read10(a, 0, to, at, (uint16_t)n, done, 0), a);
 }
-DRESULT disk_write(BYTE d, const BYTE *from, LBA_t at, UINT n) { (void)d; (void)from; (void)at; (void)n; return RES_WRPRT; }
-DRESULT disk_ioctl(BYTE d, BYTE cmd, void *p) { (void)d; (void)p; return cmd == CTRL_SYNC ? RES_OK : RES_PARERR; }
+DRESULT disk_write(BYTE d, const BYTE *from, LBA_t at, UINT n)
+{
+	const uint8_t a = stick;
+
+	if (d || !a) return RES_NOTRDY;
+	begins();
+	return ends(tuh_msc_write10(a, 0, from, at, (uint16_t)n, done, 0), a);
+}
+/* What the stick still has in its memory to its flash. Many don't know that command: then they write at once */
+DRESULT disk_ioctl(BYTE d, BYTE cmd, void *p)
+{
+	const uint8_t a = stick;
+	msc_cbw_t c = { .signature = MSC_CBW_SIGNATURE, .tag = 0x53594E43, .lun = 0, .cmd_len = 10, .command = { 0x35 } };
+
+	(void)p;
+	if (d || !a) return RES_NOTRDY;
+	if (cmd != CTRL_SYNC) return RES_PARERR;
+	begins();
+	ends(tuh_msc_scsi_command(a, &c, NULL, done, 0), a);
+	return stick == a ? RES_OK : RES_NOTRDY;
+}
 
 static struct piece *room(void)
 {
@@ -111,6 +137,7 @@ void __not_in_flash_func(stick_hears)(uint8_t adr, uint8_t val)
 	asks++;
 	__dmb();
 	asked = a;
+	if (a.write) memcpy(asked_data, a.data, a.n);
 	__dmb();
 	asks++;
 }
@@ -172,7 +199,10 @@ void stick_run(void)
 	const uint32_t k = asks;
 	if (k == taken || k & 1) return;
 	__dmb();
-	const struct sfile_ask a = asked;
+	static uint8_t data[SFILE_BYTES];       /* ours: the next request may come while it is written */
+	struct sfile_ask a = asked;
+	if (a.write) memcpy(data, asked_data, sizeof data);
+	a.data = data;
 	__dmb();
 	if (asks != k) return;
 	taken = k;

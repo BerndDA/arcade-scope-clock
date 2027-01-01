@@ -23,12 +23,59 @@ void stick_says(struct piece *p, const struct sfile_ask *a, enum sfile_result r,
 	p->len = r;
 }
 
+/* Folders on the way to it, as far as they are missing */
+static void folders(const char *name)
+{
+	char part[SFILE_NAME + 1];
+
+	for (uint32_t i = 0; name[i]; i++) {
+		if (name[i] != '/' || !i) continue;
+		memcpy(part, name, i);
+		part[i] = 0;
+		f_mkdir(part);          /* (it says so if it is there) */
+	}
+}
+
+/* See sfile.h: a file is made once, full of zeros; then only its bytes change */
+static enum sfile_result store(const struct sfile_ask *a, uint32_t *size)
+{
+	static const uint8_t none[512];
+	UINT n;
+
+	*size = 0;
+	if (strncmp(a->name, SFILE_OURS, sizeof SFILE_OURS - 1) || strstr(a->name, "..") || a->size > SFILE_LARGEST) return SFILE_NOT_WRITTEN;
+	FRESULT o = f_open(&file, a->name, FA_READ | FA_WRITE);
+	if (o == FR_NO_FILE || o == FR_NO_PATH) {
+		if (!a->size) return SFILE_NO_FILE;
+		folders(a->name);
+		o = f_open(&file, a->name, FA_READ | FA_WRITE | FA_CREATE_NEW);
+		for (uint32_t at = 0; o == FR_OK && at < a->size; at += n) {
+			const UINT m = a->size - at < sizeof none ? a->size - at : sizeof none;
+			o = f_write(&file, none, m, &n);
+			if (n != m) { f_close(&file); f_unlink(a->name); return SFILE_NOT_WRITTEN; }   /* full */
+		}
+		if (o == FR_OK) o = f_sync(&file);
+	}
+	if (o != FR_OK) return SFILE_NOT_WRITTEN;
+	*size = (uint32_t)f_size(&file);
+	bool ok = a->from <= *size && a->n <= *size - a->from && f_lseek(&file, a->from) == FR_OK;
+	ok = ok && f_write(&file, a->data, a->n, &n) == FR_OK && n == a->n;
+	return f_close(&file) == FR_OK && ok ? SFILE_OK : SFILE_NOT_WRITTEN;
+}
+
 void stick_serve(const struct sfile_ask *a, struct piece *(*room)(void), void (*push)(void))
 {
 	struct piece *p = room();
 	enum sfile_result r = SFILE_OK;
 
 	if (!p) return;
+	if (a->write) {
+		uint32_t has;
+		r = store(a, &has);
+		stick_says(p, a, r, has);
+		push();
+		return;
+	}
 	const FRESULT o = f_open(&file, a->name, FA_READ);
 	if (o == FR_NO_FILE || o == FR_NO_PATH || o == FR_INVALID_NAME || o == FR_DENIED) r = SFILE_NO_FILE;
 	else if (o != FR_OK) r = SFILE_BROKEN;

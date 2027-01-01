@@ -1,5 +1,6 @@
 /* src/stick/read.c and ../common/snes/sfile.c, both ends, on the Mac; the stick is an image:
- *   stick IMAGE NAME RESULT [CRC32 LOSS]   LOSS: of so many bytes on the wire one is lost or wrong, 0: none */
+ *   stick IMAGE NAME RESULT [CRC32 LOSS]   LOSS: of so many bytes on the wire one is lost or wrong, 0: none
+ *   stick IMAGE write              what the clock keeps, written to the image (a copy) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,10 +10,19 @@
 #include "read.h"
 
 static FILE *img;
-DSTATUS disk_status(BYTE d) { return d ? STA_NOINIT : STA_PROTECT; }
+static bool may_write;
+static uint32_t writes, lowest = UINT32_MAX;    /* sectors */
+DSTATUS disk_status(BYTE d) { return d ? STA_NOINIT : may_write ? 0 : STA_PROTECT; }
 DSTATUS disk_initialize(BYTE d) { return disk_status(d); }
-DRESULT disk_read(BYTE d, BYTE *to, LBA_t at, UINT n) { (void)d; return !fseek(img, (long)at * 512, SEEK_SET) && fread(to, 512, n, img) == n ? RES_OK : RES_ERROR; }
-DRESULT disk_write(BYTE d, const BYTE *from, LBA_t at, UINT n) { (void)d; (void)from; (void)at; (void)n; printf("stick: it writes\n"); exit(1); }
+DRESULT disk_read(BYTE d, BYTE *to, LBA_t at, UINT n) { (void)d; return !fflush(img) && !fseek(img, (long)at * 512, SEEK_SET) && fread(to, 512, n, img) == n ? RES_OK : RES_ERROR; }
+DRESULT disk_write(BYTE d, const BYTE *from, LBA_t at, UINT n) 
+{
+	(void)d;
+	if (!may_write) { printf("stick: it writes\n"); exit(1); }
+	for (UINT i = 0; i < n; i++) if (at + i < lowest) lowest = (uint32_t)(at + i);
+	writes += n;
+	return !fseek(img, (long)at * 512, SEEK_SET) && fwrite(from, 512, n, img) == n ? RES_OK : RES_ERROR;
+}
 DRESULT disk_ioctl(BYTE d, BYTE cmd, void *p) { (void)d; (void)cmd; (void)p; return RES_OK; }
 
 static uint8_t ring[32768], *file;
@@ -38,8 +48,71 @@ static void push(void)
 	}
 }
 
+/* One request, over the bus and back. Returns the result */
+static int says;
+static uint32_t says_size;
+static void pushed(void) { says = (int)piece.len; says_size = piece.at; }
+static int request(struct sfile_ask *q)
+{
+	static struct sfile_heard h;
+	static uint8_t b[SFILE_REQUEST];
+	struct sfile_ask a;
+	bool whole = false;
+
+	q->speed = 30;
+	q->number++;
+	const uint32_t n = sfile_request(b, q);
+	for (uint32_t i = 0; i < n; i++) whole = sfile_heard(&h, i ? SFILE_MORE : SFILE_BEGIN, b[i], &a);
+	if (!whole) return -1;
+	says = -2;
+	stick_serve(&a, room, pushed);
+	return says;
+}
+#define MUST(c) do { if (!(c)) { printf("stick: writing: line %d\n", __LINE__); return 1; } } while (0)
+static int writing(void)
+{
+	static uint8_t d[SFILE_BYTES], back[2 * SFILE_BYTES + 1], want[2 * SFILE_BYTES];
+	struct sfile_ask q = { .write = true, .data = d, .n = 2084, .size = 2 * SFILE_BYTES };
+	FIL f;
+	UINT n;
+
+	may_write = true;
+	MUST(stick_mount() == SFILE_OK);
+	strcpy(q.name, "scope-clock/state/kart");
+	for (int k = 0; k < 200; k++) {
+		const uint32_t slot = (uint32_t)k & 1, was = writes;
+		for (uint32_t i = 0; i < q.n; i++) d[i] = (uint8_t)rand();
+		q.from = slot * SFILE_BYTES;
+		memcpy(want + q.from, d, q.n);
+		lowest = UINT32_MAX;
+		const int said = request(&q);
+		if (said != SFILE_OK || says_size != sizeof want) printf("stick: writing: round %d: %d, %u bytes\n", k, said, says_size);
+		MUST(said == SFILE_OK && says_size == sizeof want);
+		/* after the first: its sectors and the folder's line with the date, nothing else */
+		MUST(f_open(&f, q.name, FA_READ) == FR_OK && f_read(&f, back, sizeof back, &n) == FR_OK && n == sizeof want && !memcmp(back, want, n));
+		if (k) MUST(writes - was <= 7 && lowest >= f.obj.fs->database);
+		f_close(&f);
+	}
+	const uint32_t was = writes;
+	q.from = SFILE_BYTES + 1000; MUST(request(&q) == SFILE_NOT_WRITTEN);    /* behind its end */
+	q.from = 0xFFFFFFFF; MUST(request(&q) == SFILE_NOT_WRITTEN);
+	q.from = 0;
+	strcpy(q.name, "SCOPE.BIN"); MUST(request(&q) == SFILE_NOT_WRITTEN);
+	strcpy(q.name, "scope-clock/state/../../SCOPE.BIN"); MUST(request(&q) == SFILE_NOT_WRITTEN);
+	strcpy(q.name, "scope-clock/state/other"); q.size = SFILE_LARGEST + 1; MUST(request(&q) == SFILE_NOT_WRITTEN);
+	q.size = 0; MUST(request(&q) == SFILE_NO_FILE);
+	MUST(writes - was <= 2);
+	q.n = SFILE_BYTES + 1; MUST(request(&q) == -1);
+	q.n = SFILE_BYTES; q.size = SFILE_BYTES; MUST(request(&q) == SFILE_OK);
+	q.data = (const uint8_t *)"x"; q.n = 1; q.from = 5; MUST(request(&q) == SFILE_OK);
+	fflush(img);
+	printf("stick: writing: 200 times in place, nothing elsewhere: ok\n");
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
+	if (argc == 3 && !strcmp(argv[2], "write")) return !(img = fopen(argv[1], "r+b")) ? 2 : writing();
 	struct sfile_heard h = { 0 };
 	struct sfile_ask a;
 	uint8_t q[16 + SFILE_NAME];

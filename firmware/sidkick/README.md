@@ -60,14 +60,14 @@ New firmware without USB and boot mode: the clock sends it over the SID's bus, t
 | `make tryout` | Loads [src/tryout.c](src/tryout.c) into the SIDKick's RAM (in its boot mode) and starts it; its flash stays untouched, and switched off and on it is the SID again. Over USB, a letter each: `d` and `p` the pins, `w` the bus' writes, `t` a tone on the DAC, `s` the sound chip's speed, `a` and `A` the way back at 1 and 3 Mbaud (the clock: `@sidline`), `5` 1 kHz on `A5/A6`, to find a wire on the wrong pad, `b` back to the boot mode |
 | `make run` | Loads the sound chip into the RAM and starts it, the flash untouched as well; if one from the RAM is running, it is sent to the boot mode first (the one in the flash has no USB to the Mac). Over USB: `s` writes, losses, load, loudest sample since the last `s`; `m` one side or two; `+` `-` the volume; `b`; `?`. From the RAM it ignores the clock's call back to the SID: it would be gone |
 | `make stick-file TO=/Volumes/NAME` | A test file, `SCOPE.BIN`, 1 MB, onto the stick, and its checksum (the clock: `@stick SCOPE.BIN`) |
-| `make check-stick` | Both ends on the Mac, the stick an image: whole files, also with bytes lost or wrong on the wire; no file, no FAT |
+| `make check-stick` | Both ends on the Mac, the stick an image: whole files, also with bytes lost or wrong on the wire; no file, no FAT; writing: in place, nothing elsewhere, and the Mac finds the file system whole |
 | `make check` | The game in our console, the clock's end ([../kart/src/sound_snes.c](../kart/src/sound_snes.c)), the bus with its times and `player.c`, beside a chip told directly; `WAV=1`: to be heard, `build/player.wav`. The LED's colours: never a flash, dark in silence; the updater's: at most three flashes a second. And the checksum the tryout's `s` must report |
 
 [tools/image.py](tools/image.py) checks the backup first: the right firmware, nothing in the upper half, no hash or signature over the start address.
 
 ## A USB stick
 
-Files for the clock from a stick, without the Mac and the gamepad. Our SNES firmware reads it, beside the sound: the SIDKick's own USB is the host there. So far only the clock's `@stick NAME` uses it, a trial: it gets a file and says how long it took.
+Files for the clock from a stick, without the Mac and the gamepad. Our SNES firmware reads it, beside the sound: the SIDKick's own USB is the host there. The clock's SNES TUNES asks it for its songs ([how](../controller/README.md#from-a-usb-stick)), and `@stick NAME` gets any file and says how long it took.
 
 **On the clock** (2027-01-02, a Samsung stick of 128 GB): 1 MB arrives whole, its checksum right, no packet lost, in 3.6 s at 3 Mbaud (292 KB/s) and in 10.6 s at 1 Mbaud (98 KB/s). The wire is the limit. SNES TUNES with this firmware: a minute, no write lost, the sound never late, core 1 busy 37 to 55 %. Not yet tried: a file while the SNES plays, and the games with its sound.
 
@@ -76,6 +76,7 @@ Files for the clock from a stick, without the Mac and the gamepad. Our SNES firm
 - **Wiring:** a USB-C socket, D+, D− and GND to the SIDKick, VBUS to the SID board's JP4 **pin 3**. The jumper stays on 1–2, so the stick's 5 V comes from the SID board's USB-C (J6) through its own fuse, and nothing of it from the power board. Never a charger in the new socket.
 - **J6 out before the clock goes off:** a stick with power feeds the switched-off SIDKick through D+.
 - **The stick:** FAT32 with an MBR, not exFAT or GPT.
+- **It writes** only what the clock keeps, in `scope-clock/state` ([why two slots](../controller/README.md#from-a-usb-stick)): a file is made once, at its full size; after that only its own sectors and its line in the folder change. Everything else on the stick is only read.
 - **How it goes:** [sfile.h](../common/snes/sfile.h). The clock asks over the SID's bus, from any place in the file on, and the file comes over the wire back in packets of 1 KB with checksums; if one is missing the clock asks again from there. Core 0 reads 8 KB at a time ([src/stick/stick.c](src/stick/stick.c)), the DMA sends; core 1 has the sound and picks the requests out of the writes. Meanwhile the wire says nothing of [the SNES firmware's state](#the-way-back). The clock's end is [stick.c](../controller/src/sound/stick.c).
 
 For 2 s after a request the LED shows the stick, otherwise the music:

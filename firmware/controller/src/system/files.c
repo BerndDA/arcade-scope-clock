@@ -2,22 +2,34 @@
 #include "files.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "pad.h"
 #include "padlink.h"
 #include "pico/stdlib.h"
 #include "settings.h"
+#include "sid_bus.h"
+#include "timesync.h"
 
 #define SURE_US 60000000ull          /* its Wi-Fi goes off 2 minutes after the last use: before that, ask again */
 #define WAIT_US 9000000ull           /* for it to join */
 #define SKIP_US 60000000ull
 
 static uint64_t asked, used, skip;   /* skip: not before */
-static bool was_there, was_pad, any_yet;
+static uint64_t stick_skip;
+static bool was_there, any_yet;
+static enum files_from came;
 static char failed[48];              /* why, the last time */
 
 static bool connected(void) { return pad_files(NULL) != PAD_FILES_NONE; }
-bool files_any(void) { return settings.server[0] || connected(); }
+bool files_stick(void) { return sid_bus_is_snes() && time_us_64() >= stick_skip; }
+void files_stick_failed(const char *why)
+{
+	printf("files: %s; not asked for a minute\n", why);
+	stick_skip = time_us_64() + SKIP_US;
+}
+bool files_any(void) { return settings.server[0] || connected() || files_stick(); }
+bool files_ready(void) { return files_stick() || ((settings.server[0] || connected()) && !strcmp(timesync_state(), "CONNECTED")); }
 bool files_pad(void) { return connected() && settings.ssid[0] && time_us_64() >= skip; }
 
 bool files_pad_new(void)
@@ -83,5 +95,9 @@ uint32_t files_pad_ip(void)
 	return files_pad() && sure(&ip) ? ip : 0;
 }
 
-void files_came_from(bool pad) { was_pad = pad; any_yet = true; }
-const char *files_name(void) { return (any_yet ? was_pad : files_pad()) || !settings.server[0] ? "the gamepad" : settings.server; }
+void files_came_from(enum files_from f) { came = f; any_yet = true; }
+const char *files_name(void)
+{
+	if (files_stick() && (!any_yet || came == FROM_STICK)) return "the USB stick";
+	return (any_yet ? came == FROM_PAD : files_pad()) || !settings.server[0] ? "the gamepad" : settings.server;
+}

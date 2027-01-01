@@ -197,6 +197,7 @@ const char *timesync_state(void) { return "CONNECTED"; }
 
 /* files.h: here only a server */
 bool files_any(void) { return settings.server[0]; }
+bool files_ready(void) { return settings.server[0] && !strcmp(timesync_state(), "CONNECTED"); }
 bool files_pad_new(void) { return false; }
 const char *files_name(void) { return settings.server; }
 static int noted;
@@ -207,9 +208,9 @@ void fetch_start(const char *url, uint8_t *to, uint32_t max)
 {
 	turns++;
 	come = NULL;
-	if (!strcmp(url, "http://files/spc.txt")) { come = server_list; come_n = (uint32_t)strlen(server_list); }
+	if (!strcmp(url, "http://stick/spc.txt")) { come = server_list; come_n = (uint32_t)strlen(server_list); }
 	for (int i = 0; i < SONGS; i++)
-		if (!strncmp(url, "http://files/spc/", 17) && strtoul(url + 17, NULL, 16) == server_crc[i]) { come = server_file[i]; come_n = STUNE_FILE; }
+		if (!strncmp(url, "http://stick/spc/", 17) && strtoul(url + 17, NULL, 16) == server_crc[i]) { come = server_file[i]; come_n = STUNE_FILE; }
 	CHECK(come && come_n <= max, "%s", url);
 	come_to = to;
 	come_at = fake_us + 330000;

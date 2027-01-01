@@ -332,7 +332,7 @@ static const char *stats(void)
 static bool there(void)
 {
 #ifdef SID_KICK
-	return files_any();
+	return files_any() || sid_bus_wired();   /* or a stick, which only then can be asked */
 #else
 	return false;           /* a real SID can't be a SNES */
 #endif

@@ -60,7 +60,7 @@ add_executable(scope_clock
     src/scenes/vectrex_scene.c ${COMMON}/vectrex/vectrex.c ${COMMON}/vectrex/e6809.c ${COMMON}/vectrex/ay2sid.c
     src/scenes/snes_tunes.c ${COMMON}/snes/stune.c ${COMMON}/snes/spc.c ${COMMON}/snes/sdsp.c ${COMMON}/snes/slink.c ${COMMON}/snes/svoices.c
     src/scenes/mod_tunes.c ${COMMON}/mod/mod.c ${COMMON}/mod/xmc.c ${COMMON}/mod/song.c
-    src/system/crc32.c src/system/fetch.c src/system/files.c ${COMMON}/pad/padlink.c src/system/remote.c src/system/roms.c src/system/shelf.c src/scenes/c64load.c src/system/notes.c src/system/times.c src/system/install.c
+    src/system/crc32.c src/system/fetch.c src/system/files.c ${COMMON}/pad/padlink.c src/system/remote.c src/system/roms.c src/system/shelf.c src/scenes/c64load.c src/system/keep.c src/system/notes.c src/system/times.c src/system/install.c
     src/scenes/gameboy_scene.c ${COMMON}/gameboy/gameboy.c ${COMMON}/gameboy/gb2sid.c ${COMMON}/gameboy/gbraster.c ${COMMON}/marioland/marioland.c
     ${COMMON}/c64/c64.c ${COMMON}/sound/sid_env.c ${COMMON}/sound/sid_driver.c ${COMMON}/sound/digi.c ${COMMON}/sound/digi_levels.c
     src/scenes/crazy_scene.c ${COMMON}/crazy/crazy.c ${COMMON}/crazy/sounds.c ${COMMON}/crazy/script.c ${COMMON}/crazy/acts.c ${LUA_SRC} ${COMMON}/crazy/figures.c ${COMMON}/../../simulator/tools/mario-kart/smkdrivers.c ${COMMON}/../../simulator/tools/mario-world/smwhero.c   # the crazy clock and its visitors

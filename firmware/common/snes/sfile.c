@@ -10,15 +10,22 @@ bool sfile_heard(struct sfile_heard *h, uint8_t adr, uint8_t val, struct sfile_a
 	h->b[h->n++] = val;
 	if (h->n < 4) return false;
 	const uint32_t len = h->b[2] | (uint32_t)h->b[3] << 8;
-	if (h->b[0] != SFILE_FILE || len < 6 || len > 5 + SFILE_NAME) { h->n = 0; return false; }
+	const bool write = h->b[0] == SFILE_WRITE;
+	if ((h->b[0] != SFILE_FILE && !write) || len < (write ? 12 : 6) || len > (write ? 10 + SFILE_NAME + SFILE_BYTES : 5 + SFILE_NAME)) { h->n = 0; return false; }
 	if (h->n < 4 + len + 4) return false;
 	h->n = 0;
 	if (sload_crc(0, h->b, 4 + len) != sfile_get(h->b + 4 + len)) return false;
+	const uint32_t at = write ? 14 : 9, name = write ? h->b[13] : len - 5;
+	if (!name || name > SFILE_NAME || at + name > 4 + len) return false;
 	a->number = h->b[1];
+	a->write = write;
 	a->from = sfile_get(h->b + 4);
 	a->speed = h->b[8];
-	memcpy(a->name, h->b + 9, len - 5);
-	a->name[len - 5] = 0;
+	memcpy(a->name, h->b + at, name);
+	a->name[name] = 0;
+	a->size = write ? sfile_get(h->b + 9) : 0;
+	a->data = h->b + at + name;
+	a->n = 4 + len - at - name;
 	return true;
 }
 
@@ -32,13 +39,18 @@ uint32_t sfile_pack(uint8_t *out, uint8_t what, uint8_t number, uint32_t len)
 
 uint32_t sfile_request(uint8_t *out, const struct sfile_ask *a)
 {
-	const uint32_t n = (uint32_t)strlen(a->name), len = 5 + n;
+	const uint32_t n = (uint32_t)strlen(a->name), at = a->write ? 14 : 9, len = at - 4 + n + (a->write ? a->n : 0);
 
-	if (!n || n > SFILE_NAME) return 0;
-	out[0] = SFILE_FILE; out[1] = a->number; out[2] = (uint8_t)len; out[3] = 0;
+	if (!n || n > SFILE_NAME || (a->write && (!a->n || a->n > SFILE_BYTES))) return 0;
+	out[0] = a->write ? SFILE_WRITE : SFILE_FILE; out[1] = a->number; out[2] = (uint8_t)len; out[3] = (uint8_t)(len >> 8);
 	sfile_put(out + 4, a->from);
 	out[8] = a->speed;
-	memcpy(out + 9, a->name, n);
+	if (a->write) {
+		sfile_put(out + 9, a->size);
+		out[13] = (uint8_t)n;
+		memcpy(out + at + n, a->data, a->n);
+	}
+	memcpy(out + at, a->name, n);
 	sfile_put(out + 4 + len, sload_crc(0, out, 4 + len));
 	return 4 + len + 4;
 }

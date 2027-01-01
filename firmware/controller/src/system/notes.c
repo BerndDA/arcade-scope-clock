@@ -10,6 +10,7 @@
 #include "dac_menu.h"
 #include "fetch.h"
 #include "files.h"
+#include "keep.h"
 #include "pico/stdlib.h"
 #include "radio.h"
 #include "settings.h"
@@ -22,11 +23,15 @@
 #define QUIET_US 3000000   /* stepping through the scenes sends one note, not each */
 #define AGAIN_US 5000000
 #define TRIES 3
+#define ALONE_US 25000000  /* so long the stick's notes wait for the others', if the Wi-Fi isn't there */
+#define LATER_US 20000000  /* after the last change, to the stick: for that the clock is silent for 3 s */
 
 static enum { WAITS, ASKS, KNOWS } start;   /* the notes from before the start: still to ask, on their way, over */
 static bool running, sending;
-/* Two places, and either may be away or busy for a while: both are written, and the notes with the higher number are the newer ones */
-enum { PAD, SERVER, PLACES };
+/* Three places, and each may be away or busy for a while: all are written, and the notes with the higher number are the newer ones */
+enum { STICK, PAD, SERVER, PLACES };
+static const char *const place_name[PLACES] = {"stick", "gamepad", "server"};
+static int newest;                     /* whose notes are in text */
 static int at_place;                   /* the one that is asked or written now */
 static unsigned owed;               /* a bit for each that hasn't got the text yet */
 static unsigned asked, got, none;   /* asking: a bit for each that was, that sent notes, that said it has none */
@@ -37,17 +42,20 @@ static unsigned own_options;        /* NOTE_..., the same */
 static enum scene noted = SCENE_DIGITAL;
 static uint32_t turn;               /* which fetch is ours: a scene that needs one takes it from us */
 static uint64_t at;                 /* not before */
+static uint64_t changed_at;
 static int tries, fails[PLACES];
 static bool changed;
 static char text[256], other[256];              /* "notes 1798444800\nscene COMICS\nstation 2 80s80s Depeche Mode\nhours 12\nvolume 7\nsnes in order\n" */
 
+static void ask_again(void);
 static void change(void)
 {
 	if (!running) return;
 	changed = true;
-	if (!heard && start == KNOWS) start = WAITS;    /* it didn't answer then */
+	if (!heard && start == KNOWS) ask_again();      /* it didn't answer then */
 	tries = 0;
-	at = time_us_64() + QUIET_US;
+	changed_at = time_us_64();
+	at = changed_at + QUIET_US;
 }
 
 void notes_start(void) { running = true; }
@@ -91,10 +99,12 @@ static void read_notes(void)
 	app_set_scene(s, true);
 }
 
-static bool usable(int p) { return p == PAD ? files_pad() : settings.server[0] != 0; }
+static bool online(void) { return !strcmp(timesync_state(), "CONNECTED"); }
+static bool usable(int p) { return p == STICK ? keep_open() : online() && (p == PAD ? files_pad() : settings.server[0] != 0); }
 static const char *url(int p)
 {
 	static char u[80];
+	if (p == STICK) return KEEP_URL "state/clock";
 	if (p == PAD) return FILES_PAD_URL "state/clock";
 	snprintf(u, sizeof u, "http://%s/state/clock", settings.server);
 	return u;
@@ -103,18 +113,20 @@ static uint32_t number_of(const char *t) { return strncmp(t, "notes ", 6) ? 0 : 
 
 static void ask(int p)
 {
+	start = ASKS;
 	at_place = p;
 	asked |= 1u << p;
 	fetch_start(url(p), (uint8_t *)other, sizeof other - 1);
 	turn = fetch_turn();
 }
-static void begin_asking(void)
+/* From the start, or once more: but what the stick said still holds */
+static void ask_again(void)
 {
-	start = ASKS;
-	asked = got = none = 0;
+	start = WAITS;
 	heard = false;
-	text[0] = 0;
-	ask(usable(PAD) ? PAD : SERVER);
+	asked &= (got | none) & 1u << STICK;
+	none &= asked;
+	if (!(got &= asked)) text[0] = 0;
 }
 
 /* All have been asked. If none sent notes, each has to say that it has none: the one that didn't answer may have them */
@@ -122,7 +134,8 @@ static void asked_all(void)
 {
 	heard = got || none == asked;
 	if (!heard && ++tries < TRIES) {
-		start = WAITS;
+		at = time_us_64() + AGAIN_US;
+		ask_again();
 		return;
 	}
 	start = KNOWS;
@@ -132,8 +145,29 @@ static void asked_all(void)
 		printf("notes: not stored: %s\n", fetch_error());
 	}
 	if (!got) return;
+	printf("notes: from the %s\n", place_name[newest]);
 	number = number_of(text);
 	read_notes();
+}
+
+/* The next one to ask. First the stick: the clock has it after 3 s, the Wi-Fi later. Its notes wait for the others', which may
+ * be newer, but not for a Wi-Fi that doesn't come */
+static void asks(void)
+{
+	static uint64_t since;
+	const bool others = settings.server[0] || files_pad();
+
+	if (!asked) since = time_us_64();
+	if (keep_expected() && !(asked & 1u << STICK)) {
+		if (usable(STICK)) ask(STICK);
+		return;
+	}
+	for (int p = PAD; p < PLACES; p++) {
+		if (asked & 1u << p || !usable(p)) continue;
+		ask(p);
+		return;
+	}
+	if (asked && (online() || !others || !settings.ssid[0] || time_us_64() - since > ALONE_US)) asked_all();
 }
 
 /* Ours is over, one way or the other */
@@ -148,7 +182,7 @@ static void ended(bool ok)
 		} else {
 			at += AGAIN_US;
 			if (++fails[at_place] >= TRIES) {
-				printf("notes: not stored on the %s: %s\n", at_place == PAD ? "gamepad" : "server", fetch_error());
+				printf("notes: not stored on the %s: %s\n", place_name[at_place], fetch_error());
 				owed &= ~(1u << at_place);        /* with the next change again */
 				fails[at_place] = 0;
 			}
@@ -156,20 +190,19 @@ static void ended(bool ok)
 		fetch_stop();
 		return;
 	}
+	start = WAITS;
 	if (ok && fetch_size()) {
 		other[fetch_size()] = 0;
-		if (!got || number_of(other) > number_of(text)) strcpy(text, other);
+		if (!got || number_of(other) > number_of(text)) {
+			strcpy(text, other);
+			newest = at_place;
+		}
 		got |= 1u << at_place;
-	} else if (ok || !strcmp(fetch_error(), "the server answered 404")) {
+	} else if (ok || strstr(fetch_error(), "404")) {
 		none |= 1u << at_place;
+	} else if (at_place == STICK && !keep_expected()) {
+		asked &= ~(1u << STICK);        /* there is no stick */
 	}
-	if (at_place == PAD && usable(SERVER)) {
-		fetch_stop();
-		ask(SERVER);
-		return;
-	}
-	at += AGAIN_US;
-	asked_all();
 	fetch_stop();
 }
 
@@ -180,11 +213,22 @@ static int next_owed(void)
 	return -1;
 }
 
+bool notes_want_stick(void)
+{
+	if (!running || !keep_expected()) return false;
+	if (sending || start == ASKS) return at_place == STICK;
+	if (start == WAITS) return !(asked & 1u << STICK) && time_us_64() >= at;
+	return heard && !changed && owed & 1u << STICK && time_us_64() >= at && time_us_64() - changed_at > LATER_US;
+}
+
 void notes_poll(void)
 {
 	if (sending || start == ASKS) {
 		if (fetch_turn() != turn) {   /* the scene took it: again when that is done */
-			if (!sending) start = WAITS;
+			if (!sending) {
+				start = WAITS;
+				asked &= ~(1u << at_place);
+			}
 			sending = false;
 			return;
 		}
@@ -192,18 +236,18 @@ void notes_poll(void)
 		if (s != FETCH_BUSY) ended(s == FETCH_DONE);
 		return;
 	}
-	if (!running || !files_any() || (start == KNOWS && !changed && next_owed() < 0)) return;
-	if (time_us_64() < at || strcmp(timesync_state(), "CONNECTED") || fetch_poll() != FETCH_IDLE) return;
+	if (!running || (start == KNOWS && !changed && next_owed() < 0)) return;
+	if (time_us_64() < at || fetch_poll() != FETCH_IDLE) return;
 	if (start == WAITS) {
-		if (usable(PAD) || usable(SERVER)) begin_asking();
+		asks();
 		return;
 	}
 	if (changed) {                    /* (a new one meanwhile sets it again) */
 		const uint32_t now = clock_seconds();
 		number = now > number ? now : number + 1;
 		changed = false;
-		owed = 1u << PAD | 1u << SERVER;
-		fails[PAD] = fails[SERVER] = 0;
+		owed = 1u << STICK | 1u << PAD | 1u << SERVER;
+		memset(fails, 0, sizeof fails);
 		char loud[16] = "";             /* the loudest: not said, as it is the start's */
 		if (sid_bus_volume() != SID_BUS_LOUDEST) snprintf(loud, sizeof loud, "volume %d\n", sid_bus_volume());
 		snprintf(text, sizeof text, "notes %lu\nscene %s\nstation %d %s\nhours %d\n%s%s%s%s%s%s%s%s", (unsigned long)number, scene_names[noted], settings.station, radio_station(),

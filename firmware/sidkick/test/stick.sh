@@ -17,3 +17,10 @@ $d/stick $d/files.cdr "Some folder/A long name.spc" 0 $long
 $d/stick $d/files.cdr "Some folder/A long name.spc" 0 $long 3000
 $d/stick $d/files.cdr none.spc 4
 $d/stick $d/empty.cdr SCOPE.BIN 3
+cp $d/files.cdr $d/written.cdr
+$d/stick $d/written.cdr write
+$d/stick $d/written.cdr SCOPE.BIN 0 $crc
+# the file system as it was? (only looks)
+disk=$(hdiutil attach -nomount -readonly -imagekey diskimage-class=CRawDiskImage $d/written.cdr | awk '/FAT/ { print $1 }')
+fsck_msdos -n $disk > $d/fsck.log || { cat $d/fsck.log; hdiutil detach -quiet $disk; exit 1; }
+hdiutil detach -quiet ${disk%s*}

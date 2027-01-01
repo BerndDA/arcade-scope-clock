@@ -12,14 +12,17 @@
 #include "digi_play.h"
 #include "files.h"
 #include "hardware/watchdog.h"
+#include "keep.h"
 #include "lwip/dns.h"
 #include "lwip/tcp.h"
 #include "mode.h"
 #include "pico/cyw43_arch.h"
 #include "pico/stdlib.h"
 #include "settings.h"
+#include "sid_bus.h"
 #include "sidtest.h"
 #include "sound.h"
+#include "stick.h"
 #include "timesync.h"
 
 #define QUIET_MS 5000
@@ -41,7 +44,8 @@ static char hline[128];         /* a header line; a longer one is cut */
 static uint32_t hlen;
 static int code;                /* the status; 0: its line is still to come */
 static bool in_body, has_size;
-static enum { GIVEN, FILES, PAD } where;   /* the url names a server, or files.h's */
+static bool at_stick, at_keep;   /* the stick reads it, no connection; what is kept there */
+static enum { GIVEN, FILES, PAD, STICK, KEEP } where;   /* the url names a server, or files.h's */
 static bool finding, no_pad, at_pad;       /* still to be connected; this one not from the pad; it is */
 
 static uint32_t ms_now(void) { return to_ms_since_boot(get_absolute_time()); }
@@ -254,6 +258,17 @@ static void find(void)
 	ip_addr_t addr;
 
 	heard_at = ms_now();
+	if (where == STICK) {
+		if (files_stick()) {
+			if (!sid_bus_up()) return;      /* it starts */
+			snprintf(u, sizeof u, FILES_STICK_FOLDER "%s", path);
+			stick_get(u, dest, room);
+			finding = false;
+			at_stick = true;
+			return;
+		}
+		where = FILES;
+	}
 	const enum files_find f = no_pad ? FILES_NOWHERE : files_pad_find(h, sizeof h);
 	if (f == FILES_WAIT) return;
 	finding = false;
@@ -262,7 +277,7 @@ static void find(void)
 		return;
 	}
 	at_pad = f == FILES_AT;
-	files_came_from(at_pad);
+	files_came_from(at_pad ? FROM_PAD : FROM_SERVER);
 	hlen = owed = 0;
 	code = 0;
 	in_body = has_size = false;
@@ -278,12 +293,20 @@ static void find(void)
 	else if (e != ERR_INPROGRESS) fail("can't look up the server");
 }
 
+static void stick_off(void)
+{
+	if (at_stick) stick_stop();
+	if (at_keep) keep_stop();
+	at_stick = at_keep = false;
+}
+
 static void begin(const char *url, uint8_t *to, uint32_t max, bool round, const uint8_t *data, uint32_t n)
 {
 	ip_addr_t addr;
 
 	cyw43_arch_lwip_begin();
 	drop();
+	stick_off();
 	turn++;
 	dest = to;
 	body = data;
@@ -299,8 +322,16 @@ static void begin(const char *url, uint8_t *to, uint32_t max, bool round, const 
 	state = FETCH_BUSY;
 	if (!parse(url)) {
 		fail("not an address like http://server:8766/file");
-	} else if (!strcmp(host, "files") || !strcmp(host, "pad")) {
-		where = host[0] == 'f' ? FILES : PAD;
+	} else if (!strcmp(host, "keep")) {
+		where = KEEP;
+		if (!keep_open()) fail("the stick isn't there now");
+		else {
+			at_keep = true;
+			if (data) keep_put(path, data, n);
+			else keep_get(path, to, max);
+		}
+	} else if (!strcmp(host, "files") || !strcmp(host, "pad") || !strcmp(host, "stick")) {
+		where = host[0] == 'f' ? FILES : host[0] == 'p' ? PAD : STICK;
 		finding = true;
 		find();
 	} else {
@@ -316,9 +347,54 @@ void fetch_stream(const char *url, uint8_t *to, uint32_t n) { begin(url, to, n, 
 void fetch_put(const char *url, const uint8_t *data, uint32_t n) { begin(url, NULL, 0, false, data, n); }
 uint32_t fetch_turn(void) { return (uint32_t)turn; }
 
+/* The stick's answer. Hasn't it got the file, or is there none: the others */
+static void poll_stick(void)
+{
+	const enum stick_state s = stick_poll();
+
+	got = stick_got();
+	size = stick_size();
+	if (s == STICK_BUSY) return;
+	at_stick = false;
+	if (s == STICK_DONE) {
+		files_came_from(FROM_STICK);
+		keep_again();
+		state = FETCH_DONE;
+		return;
+	}
+	stick_stop();
+	if (!stick_has_not()) files_stick_failed(stick_error());
+	got = size = 0;
+	where = FILES;
+	if (!files_ready()) fail(stick_error());
+	else finding = true;
+}
+
+static void poll_keep(void)
+{
+	const enum stick_state s = keep_look();
+
+	if (s == STICK_BUSY) return;
+	at_keep = false;
+	if (s == STICK_DONE) {
+		got = size = keep_size();
+		state = FETCH_DONE;
+	} else fail(s == STICK_FAILED ? keep_error() : "the session with the stick is over");
+}
+
 enum fetch_state fetch_poll(void)
 {
 	cyw43_arch_lwip_begin();
+	if (state == FETCH_BUSY && at_keep) {
+		poll_keep();
+		cyw43_arch_lwip_end();
+		return state;
+	}
+	if (state == FETCH_BUSY && at_stick) {
+		poll_stick();
+		cyw43_arch_lwip_end();
+		return state;
+	}
 	if (state == FETCH_BUSY && finding) find();
 	else if (state == FETCH_BUSY && ms_now() - heard_at > QUIET_MS) fail("the server doesn't answer");
 	const enum fetch_state s = state;
@@ -331,6 +407,7 @@ void fetch_stop(void)
 {
 	cyw43_arch_lwip_begin();
 	drop();
+	stick_off();
 	turn++;
 	state = FETCH_IDLE;
 	cyw43_arch_lwip_end();

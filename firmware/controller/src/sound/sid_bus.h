@@ -44,6 +44,7 @@ void sid_bus_restart(void);
  * as soon as it says so, a fraction of that; without, whether it has that firmware isn't known. A real SID: nothing */
 void sid_bus_snes(bool on);
 bool sid_bus_up(void);
+bool sid_bus_is_snes(void);      /* it is, or is becoming it */
 /* As the SNES' sound chip, by the wire back: did it say something in the last 0.1 s, and what (or NULL)? */
 bool sid_bus_back(struct sback *b);
 /* The bus for who brings the SIDKick new firmware (sidkick.h). wired: this build has one, with a wire back. take: nothing

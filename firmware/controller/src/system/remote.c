@@ -79,7 +79,7 @@ static void get_list(int n)
 
 	if (n) snprintf(part, sizeof part, "%.12s%c%c", kind, 'a' + (n - 1) / 26, 'a' + (n - 1) % 26);
 	else snprintf(part, sizeof part, "%.12s", kind);
-	snprintf(url, sizeof url, FILES_URL "%s.txt", part);
+	snprintf(url, sizeof url, FILES_STICK_URL "%s.txt", part);
 	getting = ahead = -1;
 	file = NULL;
 	count = 0;
@@ -94,7 +94,7 @@ static void get(int place, uint8_t *at)
 {
 	char url[96];
 
-	snprintf(url, sizeof url, FILES_URL "%s/%08lx", part, (unsigned long)list[order[place]].crc);
+	snprintf(url, sizeof url, FILES_STICK_URL "%s/%08lx", part, (unsigned long)list[order[place]].crc);
 	getting = place;
 	getting_at = at;
 	fetch_start(url, at, list[order[place]].size);
@@ -220,7 +220,7 @@ bool remote_poll(void)
 	if (state == REMOTE_INDEX || (state != REMOTE_OFF && getting >= 0)) s = fetch_poll();
 	switch (state) {
 	case REMOTE_WIFI: {
-		if (!files_any() || strcmp(timesync_state(), "CONNECTED")) return false;
+		if (!files_ready()) return false;
 		chosen = false;
 		get_list(0);
 		return false;
@@ -349,7 +349,7 @@ void remote_waits(char *s, size_t n)
 	const char *w = timesync_state();
 
 	if (!files_any()) snprintf(s, n, "NO SERVER: @SERVER");
-	else if (!strcmp(w, "CONNECTED")) snprintf(s, n, "LOADING");
+	else if (files_ready()) snprintf(s, n, "LOADING");
 	else snprintf(s, n, strcmp(w, "OFF") ? "WI-FI %s" : "NO WI-FI: @WIFI", w);
 }
 

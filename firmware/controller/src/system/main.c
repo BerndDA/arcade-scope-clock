@@ -30,6 +30,7 @@
 #include "led.h"
 #include "files.h"
 #include "install.h"
+#include "keep.h"
 #include "loading.h"
 #include "brightness.h"
 #include "clock_menu.h"
@@ -47,6 +48,7 @@
 #include "settings.h"
 #include "shelf.h"
 #include "sid_bus.h"
+#include "sid_driver.h"
 #include "sound.h"
 #include "timesync.h"
 #include "thrust.h"
@@ -110,7 +112,8 @@ static void set_scene(enum scene s, bool attract)
 		printf("%s: not while VICE has the SID\n", scene_names[s]);
 		return;
 	}
-	stick_leave();
+	stick_command_leave();
+	keep_leave();
 	if (updates) {
 		if (sidkick_busy()) {
 			printf("%s: not while the SIDKick is written\n", scene_names[s]);
@@ -171,6 +174,7 @@ static enum scene before_vice = SCENE_COUNT;   /* SCENE_COUNT: it could stay */
 
 static void vice_takes(void)
 {
+	keep_leave();
 	before_vice = SCENE_COUNT;
 	if (needs_sid(scene)) {
 		before_vice = scene;
@@ -326,6 +330,8 @@ static void game_poll(void)
 	if (shelf_there(game_waits)) {
 		if (shelf_whole(game_waits)) leave_for(game_waits);
 		times_want(game_waits);
+		/* (the stick is read on the clock's face) */
+		if (!times_ready(game_waits) && keep_expected() && scene != SCENE_DIGITAL && scene != SCENE_ANALOG) set_scene(SCENE_DIGITAL, true);
 		if (times_ready(game_waits) || t > GAME_WAIT_MS) {
 			if (!shelf_here(game_waits)) load_game(game_waits);   /* if it didn't work, the boot loader tries it */
 			leave_for(game_waits);
@@ -338,7 +344,7 @@ static void game_poll(void)
 }
 void app_game(const char *name)
 {
-	if (!*game_waits) game_from = ms_now();
+	if (!*game_waits) { game_from = ms_now(); keep_again(); }
 	snprintf(game_waits, sizeof game_waits, "%s", name);
 	game_poll();
 }
@@ -587,17 +593,26 @@ void app_stick(const char *args)
 		digi_stop();
 		set_scene(SCENE_TEST, true);
 	}
-	sticks = scene == SCENE_TEST && stick_enter(args);
+	sticks = scene == SCENE_TEST && stick_command(args);
+	keep_again();
 	if (!sticks) set_scene(before_stick, true);
 }
 static void stick_look(void)
 {
 	if (!sticks) return;
 	if (scene != SCENE_TEST) { sticks = false; return; }    /* set_scene has ended it */
-	stick_poll();
-	if (stick_busy()) return;
+	stick_command_poll();
+	if (stick_command_busy()) return;
 	sticks = false;
 	set_scene(before_stick, true);
+}
+
+/* What is kept on the stick: while nothing sounds, nobody is at the menu and the modes' RAM is free */
+static void keep_look_after(void)
+{
+	const bool quiet = (scene == SCENE_DIGITAL || scene == SCENE_ANALOG) && (!menu_open || *game_waits) && !vice_active() && !updates && !sticks &&
+	                   !digi_playing() && !sidtest_running() && !sd_tracks();
+	keep_poll(quiet, times_want_stick() || (!menu_open && notes_want_stick()));
 }
 
 static void updates_poll(void)
@@ -913,9 +928,10 @@ int main(void)
 		}
 		updates_poll();
 		stick_look();
+		keep_look_after();
 		if (!updates && !sticks) {         /* (no long wait meanwhile) */
 			if (!vice_active() && scene != SCENE_VIDEO) roms_poll();
-			if (!menu_open && !vice_active()) notes_poll();
+			if ((!menu_open || *game_waits) && !vice_active()) notes_poll();
 			if (!vice_active() && scene != SCENE_VIDEO) times_poll();
 			game_poll();
 		}

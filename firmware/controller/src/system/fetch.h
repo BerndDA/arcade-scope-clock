@@ -10,7 +10,7 @@
 
 enum fetch_state { FETCH_IDLE, FETCH_BUSY, FETCH_DONE, FETCH_FAILED };
 
-/* url: http://host[:port]/path; host "files": the gamepad's card, else the server; "pad": only the gamepad (files.h). At most max bytes; the server has to say the length. Stops one that still runs */
+/* url: http://host[:port]/path; host "stick": the stick, if files.h has one now, else as "files": the gamepad's card, else the server; "pad": only the gamepad (files.h); "keep": only the stick's slots, within a session (keep.h). At most max bytes; the server has to say the length. Stops one that still runs */
 void fetch_start(const char *url, uint8_t *to, uint32_t max);
 /* One larger than its memory: its bytes go round in n bytes (at least 16 KB) of it, the i-th to ring[i % n]. The server waits
  * when that is full, until fetch_used() says how many more aren't needed any longer */

@@ -20,6 +20,7 @@
 #include "hardware/gpio.h"
 #include "hardware/watchdog.h"
 #include "mode.h"
+#include "keep.h"
 #include "notes.h"
 #include "pico/stdlib.h"
 #include "pad.h"
@@ -365,6 +366,7 @@ static bool game_command(const char *s)
 }
 static void command(const char *s)
 {
+	keep_leave();   /* it may want the SID */
 	if (!strncmp(s, "bright", 6) && (!s[6] || s[6] == ' ')) { bright_command(s[6] ? s + 7 : ""); return; }
 	if (!strncmp(s, "volume", 6) && (!s[6] || s[6] == ' ')) { volume_command(s[6] ? s + 7 : ""); return; }
 	if (!strcmp(s, "spot")) { spot_command(); return; }

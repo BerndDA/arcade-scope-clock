@@ -627,6 +627,15 @@ bool sid_bus_up(void)
 #endif
 }
 
+bool sid_bus_is_snes(void)
+{
+#ifdef SID_BUS_WIRE
+	return want_snes;
+#else
+	return false;           /* or it can't say anything */
+#endif
+}
+
 bool sid_bus_back(struct sback *b)
 {
 #ifdef SID_BUS_WIRE

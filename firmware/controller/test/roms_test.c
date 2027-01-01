@@ -19,6 +19,7 @@ const char *timesync_state(void) { return wifi; }
 
 /* files.h: here only a server */
 bool files_any(void) { return settings.server[0]; }
+bool files_ready(void) { return settings.server[0] && !strcmp(timesync_state(), "CONNECTED"); }
 bool files_pad_new(void) { return false; }
 const char *files_name(void) { return settings.server; }
 

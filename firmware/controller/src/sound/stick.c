@@ -7,187 +7,263 @@
 
 #include "hardware/dma.h"
 #include "hardware/uart.h"
+#include "mode.h"
 #include "pico/stdlib.h"
 #include "sfile.h"
 #include "sid_bus.h"
+#include "sound.h"
 
-#define BUS_US 3000000u         /* so long the SIDKick may still be starting */
-#define WORD_US 100000u         /* the loader listens for 60 ms, after a few to start */
-#define ASK_US 500000u          /* nothing came: once more */
-#define STILL_US 300000u        /* the same in the middle of a file */
-#define WAIT_US 50000u          /* the stick isn't read yet */
-#define GIVE_UP_US 8000000u     /* nothing new for so long */
-#define KEEP_US 4000000u        /* so long after a file the SIDKick isn't the SID again: the next one begins at once */
-#define RING 32768u             /* (the DMA's largest) */
+#define WAIT_US 50000u          /* the stick isn't read yet: asked again so soon */
+#define NONE_US 3500000u        /* there is none: one that starts with the SIDKick took 2.1 s */
+#define STILL_US 300000u        /* nothing came: once more */
+#define DEAF_US 1200000u        /* never anything: a SIDKick without this firmware */
+#define WRITE_US 1000000u       /* the same when it writes: a new file, with its folder */
+#define GIVE_UP_US 5000000u     /* in the middle of a file */
+#define RING_BITS 14
+#define STICK_MEM (2u * 16384 + 2048)
+static uint8_t mem[STICK_MEM] MODE_VAR(spc);    /* the DMA's ring, wherever it fits, and rx */
 
-/* In the modes' RAM (link/modes.incl), which is free: the ring, and what belongs to it behind */
-extern uint8_t __modes_start[], __modes_end[];
-static uint8_t *ring;
+static enum stick_state state;
+static uint8_t *ring, *dest;
+static struct side { struct sfile_rx rx; uint8_t q[SFILE_REQUEST], spare[STICK_SPARE]; } *side;
 static struct sfile_rx *rx;
-
-static enum { OFF, TAKE, CALLS, RUNS, KEEPS } phase;
-static bool taken;
+static uint32_t q_n, q_at, q_due;       /* the request on its way to the bus: its bytes, queued so far; the last one's time */
+#define Q_MOST 1200u                    /* a frame: the bus' queue takes 2048 */
 static int channel = -1;
-static uint32_t wr, asks, began, asked, moved, had, first;      /* us: the command, the last request, the last news; its bytes then; the first answer */
-static uint8_t speed;
-static char name[SFILE_NAME + 1];
+static uint32_t wr, asks, began, asked, moved, had, first, last, room, size, got;      /* us: the start, the last request, the last news; its bytes then; the first answer, the end */
+static uint8_t speed = 30;      /* in 100,000 baud */
+static uint8_t number;          /* of the last request, also of the file before */
+static bool has_not, no_stick;
+static const char *error = "";
 
-bool stick_busy(void) { return phase != OFF; }
+_Static_assert(STICK_MEM >= (1 << RING_BITS) + 2 * (sizeof(struct side) + 8), "room for the ring and what belongs to it");
 
 /* The DMA away, the wire as it was */
-static void deaf(void)
+void stick_stop(void)
 {
-	if (channel < 0) return;
-	dma_channel_abort((uint)channel);
-	dma_channel_unclaim((uint)channel);
-	channel = -1;
-	uart_init(uart0, SBACK_BAUD);   /* as sid_bus.c has it */
-}
-void stick_leave(void)
-{
-	deaf();
-	if (taken) sid_bus_give();
-	taken = false;
-	phase = OFF;
-}
-/* The SIDKick stays as it is, for the next file */
-static void keep(void)
-{
-	deaf();
-	moved = time_us_32();
-	phase = KEEPS;
+	if (channel >= 0) {
+		dma_channel_abort((uint)channel);
+		dma_channel_unclaim((uint)channel);
+		channel = -1;
+		uart_init(uart0, SBACK_BAUD);   /* as sid_bus.c has it */
+	}
+	state = STICK_IDLE;
 }
 static void fail(const char *why)
 {
-	printf("stick: failed, %s\n", why);
-	stick_leave();
+	stick_stop();
+	error = why;
+	state = STICK_FAILED;
 }
 
-static bool listen(void);
-static void ask(void);
-static void begin(void)
+/* What belongs to the ring goes before it or behind it: on one side there is room */
+static void places(void)
 {
-	if (!listen()) { fail("no room for what comes"); return; }
-	moved = time_us_32();
-	ask();
-	phase = RUNS;
+	ring = (uint8_t *)(((uintptr_t)mem + (1u << RING_BITS) - 1) & ~(uintptr_t)((1u << RING_BITS) - 1));
+	uint8_t *const before = (uint8_t *)(((uintptr_t)mem + 7) & ~(uintptr_t)7);
+	side = (struct side *)(void *)(before + sizeof *side <= ring ? before : ring + (1u << RING_BITS));
+	rx = &side->rx;
 }
-
-bool stick_enter(const char *args)
-{
-	char *end;
-	const unsigned long baud = strtoul(args, &end, 10);
-	const bool given = end != args && *end == ' ';
-
-	const bool there = phase == KEEPS;
-	if (!there) stick_leave();
-	if (!sid_bus_wired()) { printf("stick: not with this build: a SIDKick in the SID board's socket (SID=SIDKICK) and its wire back\n"); return false; }
-	if (given) args = end + 1;
-	speed = (uint8_t)(given && baud <= 3000000 ? baud / 100000 : given ? 0 : 30);
-	if (!speed || !*args || strlen(args) > SFILE_NAME) { printf("? @stick [BAUD] NAME, 100000 to 3000000, that unless said\n"); return false; }
-	strcpy(name, args);
-	began = time_us_32();
-	phase = TAKE;
-	if (there) begin();
-	return true;
-}
-
-/* As sid_bus.c calls the SNES' sound chip */
-static void call(void)
-{
-	const uint32_t t0 = time_us_32();
-	bool too = false;
-
-	sid_bus_raw(0x1F, 0xFF);
-	sid_bus_raw(0x1F, 0xFB);
-	for (uint32_t i = 0; time_us_32() - t0 < WORD_US; i++) {
-		busy_wait_us(500);
-		if (!too && time_us_32() - t0 > 5000) {         /* ours, should it run already */
-			too = true;
-			sid_bus_raw(0x1F, 0xFC);
-			sid_bus_raw(0x1F, 0xF9);
-		}
-		sid_bus_raw((uint8_t)(0x19 + i % 4), (uint8_t)"SNES"[i % 4]);
-	}
-}
+uint8_t *stick_spare(void) { places(); return side->spare; }
 
 static bool listen(void)
 {
 	channel = dma_claim_unused_channel(false);
 	if (channel < 0) return false;
-	ring = (uint8_t *)(((uintptr_t)__modes_start + RING - 1) & ~(uintptr_t)(RING - 1));
-	rx = (struct sfile_rx *)(void *)(ring + RING);
-	if ((uint8_t *)(rx + 1) > __modes_end) return false;
-	*rx = (struct sfile_rx){ .ring = ring, .mask = RING - 1 };
-	rx->ask.speed = speed;
-	strcpy(rx->ask.name, name);
-	wr = asks = first = had = 0;
+	places();
+	memset(rx, 0, sizeof *rx);
+	rx->ring = ring;
+	rx->mask = (1u << RING_BITS) - 1;
 	uart_init(uart0, speed * 100000u);
 	dma_channel_config c = dma_channel_get_default_config((uint)channel);
 	channel_config_set_transfer_data_size(&c, DMA_SIZE_8);
 	channel_config_set_read_increment(&c, false);
 	channel_config_set_write_increment(&c, true);
-	channel_config_set_ring(&c, true, 15);
+	channel_config_set_ring(&c, true, RING_BITS);
 	channel_config_set_dreq(&c, uart_get_dreq(uart0, false));
 	dma_channel_configure((uint)channel, &c, ring, &uart_get_hw(uart0)->dr, dma_encode_endless_transfer_count(), true);
 	return true;
 }
 
+static void queue(void)
+{
+	const uint32_t now = time_us_32();
+
+	if ((int32_t)(now - q_due) > 0) q_due = now;
+	for (uint32_t k = 0; q_at < q_n && k < Q_MOST; k++, q_at++) {
+		if (!sid_bus_queue(q_due, SID_BUS_CMD | (q_at ? SFILE_MORE : SFILE_BEGIN), side->q[q_at])) break;
+		if (q_n > Q_MOST) q_due += 8;   /* (not 5 ms of them in one go) */
+	}
+	if (q_at == q_n) asked = now;
+}
+
 static void ask(void)
 {
-	uint8_t q[16 + SFILE_NAME];
+	uint8_t reg, val;
+	uint32_t due = time_us_32(), before;
 
-	rx->ask.number++;
-	rx->ask.from = rx->got;
+	rx->ask.number = ++number;
+	if (!rx->ask.write) rx->ask.from = rx->got;
 	rx->result = SFILE_OK;
-	sid_bus_raw(0x1B, 0);           /* to the SNES' sound chip (slink.h): what follows belongs nowhere in its RAM */
-	const uint32_t n = sfile_request(q, &rx->ask);
-	for (uint32_t i = 0; i < n; i++) sid_bus_raw(i ? SFILE_MORE : SFILE_BEGIN, q[i]);
+	/* behind what is queued: the end of a song */
+	if (sid_bus_queued()) {
+		sid_bus_look(sid_bus_queued() - 1, &before, &reg, &val);
+		if ((int32_t)(before - due) > 0 && before - due < 100000) due = before;
+	}
+	sid_bus_queue(due, SID_BUS_CMD | 0x1B, 0);      /* to the SNES' sound chip (slink.h): what follows belongs nowhere in its RAM */
+	q_n = sfile_request(side->q, &rx->ask);
+	q_at = 0;
+	q_due = due;
+	queue();
 	asks++;
-	asked = time_us_32();
 }
 
-static void runs(void)
+static void begin(const char *name, uint8_t *to, uint32_t max, struct sfile_ask a)
 {
-	static const char *const why[] = { [SFILE_WAIT] = "no stick", [SFILE_NO_DISK] = "the stick doesn't answer", [SFILE_NO_FAT] = "no FAT on the stick (FAT32, MBR)",
-		[SFILE_NO_FILE] = "no such file", [SFILE_BROKEN] = "the stick stopped while reading" };
+	stick_stop();
+	has_not = no_stick = false;
+	size = got = wr = asks = first = had = 0;
+	dest = to;
+	room = max;
+	if (!*name || strlen(name) > SFILE_NAME) { fail("too long a name"); return; }
+	if (!listen()) { fail("no DMA for the stick"); return; }
+	rx->ask = a;
+	rx->ask.speed = speed;
+	strcpy(rx->ask.name, name);
+	began = moved = time_us_32();
+	state = STICK_BUSY;
+	ask();
+}
+
+void stick_get(const char *name, uint8_t *to, uint32_t max) { begin(name, to, max, (struct sfile_ask){0}); }
+void stick_put(const char *name, uint32_t at, const uint8_t *data, uint32_t n, uint32_t made)
+{
+	if (!n || n > SFILE_BYTES) { fail("too much at once"); return; }
+	begin(name, NULL, 0, (struct sfile_ask){.write = true, .from = at, .data = data, .n = n, .size = made});
+}
+
+static void take(uint32_t at, const uint8_t *d, uint32_t n) { if (dest && at + n <= room) memcpy(dest + at, d, n); }
+
+enum stick_state stick_poll(void)
+{
+	static const char *const why[] = { [SFILE_WAIT] = "no USB stick", [SFILE_NO_DISK] = "the stick doesn't answer", [SFILE_NO_FAT] = "no FAT on the stick (FAT32, MBR)",
+		[SFILE_NO_FILE] = "not on the stick", [SFILE_BROKEN] = "the stick stopped while reading", [SFILE_NOT_WRITTEN] = "the stick doesn't take it (full, or locked?)" };
+
+	if (state != STICK_BUSY) return state;
 	const uint32_t at = (uint32_t)(dma_channel_hw_addr((uint)channel)->write_addr - (uintptr_t)ring);
 
-	wr += (at - wr) & (RING - 1);
-	const bool again = sfile_take(rx, wr, NULL);
+	wr += (at - wr) & rx->mask;
+	const bool again = sfile_take(rx, wr, take);
 	const uint32_t now = time_us_32();
-	if (rx->known && !first) { first = now; moved = now; }
-	if (rx->got != had) { had = rx->got; moved = now; }
-	if (rx->known && rx->got >= rx->size) {
-		const uint32_t us = now - first;
-		printf("stick: %s, %lu bytes, crc32 %08lx, %lu KB/s at %u baud: begins after %lu ms, %lu ms on its way; asked %lu times, %lu packets broken, %lu gaps\n", name,
-		       (unsigned long)rx->size, (unsigned long)rx->crc, (unsigned long)((uint64_t)rx->size * 1000 / (us ? us : 1)), speed * 100000u, (unsigned long)((first - began) / 1000),
-		       (unsigned long)(us / 1000), (unsigned long)asks, (unsigned long)rx->bad, (unsigned long)rx->gaps);
-		keep();
-		return;
+	got = rx->got;
+	if (rx->known && !first) {
+		first = moved = now;
+		size = rx->size;
+		if (dest && size > room) { fail("too large a file"); return state; }
 	}
-	if (rx->result > SFILE_WAIT && rx->result <= SFILE_BROKEN) { fail(why[rx->result]); return; }
-	if (now - moved > GIVE_UP_US) { fail(rx->known ? "nothing more came" : rx->result == SFILE_WAIT ? why[SFILE_WAIT] : "the SIDKick doesn't answer (make update in firmware/sidkick?)"); return; }
-	const bool still = rx->known ? now - moved > STILL_US && now - asked > STILL_US : now - asked > (rx->result == SFILE_WAIT ? WAIT_US : ASK_US);
-	if (again || still) ask();
+	if (got != had) { had = got; moved = now; }
+	if (rx->known && (rx->ask.write || got >= size)) {
+		last = now;
+		stick_stop();
+		return state = STICK_DONE;
+	}
+	if (rx->result > SFILE_WAIT && rx->result <= SFILE_NOT_WRITTEN) {
+		has_not = rx->result == SFILE_NO_FILE;
+		no_stick = rx->result <= SFILE_NO_FAT;
+		fail(why[rx->result]);
+		return state;
+	}
+	if (q_at < q_n) {
+		queue();
+		if (now - began > GIVE_UP_US) fail("the SID's bus is busy");
+		return state;
+	}
+	const bool waits = rx->result == SFILE_WAIT;
+	static bool heard;
+	if (asks == 1) heard = false;
+	heard |= waits;
+	const bool write = rx->ask.write;
+	if (rx->known ? now - moved > GIVE_UP_US : now - began > (write ? GIVE_UP_US : heard ? NONE_US : DEAF_US)) {
+		no_stick = !rx->known && !write;
+		fail(rx->known || write ? "the stick stopped" : heard ? why[SFILE_WAIT] : "the SIDKick knows no stick (make update in firmware/sidkick)");
+		return state;
+	}
+	if (again || (now - asked > (waits ? WAIT_US : write ? WRITE_US : STILL_US) && (!rx->known || now - moved > STILL_US))) ask();
+	return state;
 }
 
-void stick_poll(void)
+uint32_t stick_got(void) { return got; }
+uint32_t stick_size(void) { return size; }
+const char *stick_error(void) { return error; }
+bool stick_has_not(void) { return has_not; }
+bool stick_none(void) { return no_stick; }
+
+/* ---- @stick */
+#define START_US 4000000u       /* so long the SIDKick may start */
+#define KEEP_US 4000000u
+
+static enum { OFF, STARTS, RUNS, KEEPS } phase;
+static uint32_t told;           /* us: the command, or the last file's end */
+static char file[SFILE_NAME + 1];
+
+bool stick_command_busy(void) { return phase != OFF; }
+
+void stick_command_leave(void)
 {
-	switch (phase) {
-	case TAKE:
-		taken = sid_bus_take();
-		if (taken) phase = CALLS;
-		else if (time_us_32() - began > BUS_US) fail("the SIDKick doesn't start");
-		break;
-	case CALLS:
-		call();
-		begin();
-		break;
-	case RUNS: runs(); break;
-	case KEEPS:
-		if (time_us_32() - moved > KEEP_US) stick_leave();
-		break;
-	default: break;
+	if (phase == OFF) return;
+	stick_stop();
+	sid_bus_snes(false);
+	sound_resume();
+	phase = OFF;
+}
+
+bool stick_command(const char *args)
+{
+	char *end;
+	const unsigned long baud = strtoul(args, &end, 10);
+	const bool given = end != args && *end == ' ';
+	const uint8_t s = (uint8_t)(given && baud <= 3000000 ? baud / 100000 : given ? 0 : 30);
+
+	if (!sid_bus_wired()) { printf("stick: not with this build: a SIDKick in the SID board's socket (SID=SIDKICK) and its wire back\n"); return false; }
+	if (given) args = end + 1;
+	if (!s || !*args || strlen(args) > SFILE_NAME) { printf("? @stick [BAUD] NAME, 100000 to 3000000, that unless said\n"); return false; }
+	speed = s;
+	strcpy(file, args);
+	stick_stop();
+	if (phase == OFF) {
+		sound_pause();
+		sid_bus_snes(true);
 	}
+	phase = STARTS;
+	told = time_us_32();
+	return true;
+}
+
+void stick_command_poll(void)
+{
+	const uint32_t now = time_us_32();
+
+	if (phase == STARTS) {
+		if (sid_bus_up()) {
+			stick_get(file, NULL, 0);
+			phase = RUNS;
+		} else if (now - told > START_US) {
+			printf("stick: failed, the SIDKick doesn't start\n");
+			stick_command_leave();
+		}
+	} else if (phase == RUNS) {
+		const enum stick_state s = stick_poll();
+		if (s == STICK_BUSY) return;
+		if (s == STICK_FAILED) printf("stick: failed, %s\n", error);
+		else {
+			const uint32_t us = last - first;
+			printf("stick: %s, %lu bytes, crc32 %08lx, %lu KB/s at %u baud: begins after %lu ms, %lu ms on its way; asked %lu times, %lu packets broken, %lu gaps\n", file,
+			       (unsigned long)size, (unsigned long)rx->crc, (unsigned long)((uint64_t)size * 1000 / (us ? us : 1)), speed * 100000u, (unsigned long)((first - told) / 1000),
+			       (unsigned long)(us / 1000), (unsigned long)asks, (unsigned long)rx->bad, (unsigned long)rx->gaps);
+		}
+		stick_stop();
+		speed = 30;
+		told = now;
+		phase = KEEPS;
+	} else if (phase == KEEPS && now - told > KEEP_US) stick_command_leave();
 }

@@ -1,6 +1,6 @@
 /* What the games keep: the clock's side (src/system/times.c) and the games' (../common/boot/saves.c) in turn, five of them for three places,
- * now the one, now the other, with a server and a gamepad that come and go, crashes and power cuts at random. What was driven gets to
- * both that are there; what is there is never lost for times driven without it, and nothing is stored where nobody looked. */
+ * now the one, now the other, with a USB stick, a server and a gamepad that come and go, crashes and power cuts at random. What was driven gets to
+ * all that are there; what is there is never lost for times driven without it, and nothing is stored where nobody looked. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,7 +20,8 @@ static int lies;       /* the one in the flash */
 struct carry carry_ram[CARRY_PLACES];
 struct settings settings;
 static int round_no;
-static uint64_t now;
+static uint64_t now, start_at;
+static uint64_t opens;          /* the stick's session, 0: none */
 static const char *wifi = "CONNECTED";
 static struct store { uint8_t file[FILE_BYTES]; uint32_t size; bool has, seen; } stores[PLACES][GAMES];
 static uint8_t want[CARRY_BYTES], got_put[FILE_BYTES];
@@ -34,7 +35,9 @@ static enum fetch_state fs;
 static uint8_t *to;
 static uint64_t done_at;
 
-uint64_t time_us_64(void) { return now; }
+uint64_t time_us_64(void) { return now - start_at; }
+bool keep_expected(void) { return on[ON_STICK]; }
+bool keep_open(void) { return on[ON_STICK] && opens && now >= opens; }
 const char *timesync_state(void) { return wifi; }
 bool files_pad(void) { return on[ON_PAD]; }
 uint32_t fetch_turn(void) { return turns; }
@@ -43,8 +46,9 @@ const char *fetch_error(void) { return on[asked_at] ? "the server answered 404" 
 void fetch_stop(void) { fs = FETCH_IDLE; turns++; }
 static void begin(const char *u)
 {
-	static const char *const base[PLACES] = {"http://pad/state/", "http://mac:8766/state/"};
-	asked_at = strncmp(u, base[ON_PAD], strlen(base[ON_PAD])) ? ON_SERVER : ON_PAD;
+	static const char *const base[PLACES] = {"http://keep/state/", "http://pad/state/", "http://mac:8766/state/"};
+	asked_at = !strncmp(u, base[ON_STICK], strlen(base[ON_STICK])) ? ON_STICK : !strncmp(u, base[ON_PAD], strlen(base[ON_PAD])) ? ON_PAD : ON_SERVER;
+	CHECK(asked_at == ON_STICK ? keep_open() : !strcmp(wifi, "CONNECTED"), "asked at %s, which isn't there", place_name[asked_at]);
 	const char *f = u + strlen(base[asked_at]);
 	CHECK(!strncmp(u, base[asked_at], strlen(base[asked_at])), "%s", u);
 	for (asked = 0; asked < GAMES && strcmp(f, names[asked]); asked++) ;
@@ -78,6 +82,7 @@ static void clock_starts(void)
 	running = sending = false;
 	for (int p = 0; p < PLACES; p++) for (int g = 0; g < GAMES; g++) stores[p][g].seen = false;
 	fs = FETCH_IDLE; turns++;
+	start_at = now; opens = 0;
 	times_take();
 	int news = 0;
 	for (int i = 0; i < CARRY_PLACES; i++) news += keeps[i].news;
@@ -111,6 +116,8 @@ static void clock_runs(int seconds)
 	for (int i = 0; i < seconds * 50; i++) {
 		now += 20000;
 		if (!(rand() % 3000)) fetch_stop();        /* a scene takes the fetcher */
+		if (!on[ON_STICK] || !times_want_stick() || !(rand() % 2000)) opens = 0;   /* (somebody is at the menu) */
+		else if (!opens) opens = now + 2500000;
 		times_poll();
 	}
 }
@@ -140,8 +147,9 @@ int main(void)
 		G = rand() % (rand() % 2 ? 3 : GAMES);
 		if (offline) offline--;
 		else if (!(rand() % 60)) offline = 12;                     /* a while without both */
-		if (offline) on[0] = on[1] = false;
+		if (offline) on[ON_STICK] = on[ON_PAD] = on[ON_SERVER] = false;
 		want_it();
+		if (!offline) on[ON_STICK] = rand() % 3;
 		if (!offline) on[ON_PAD] = rand() % 3;
 		if (!offline) on[ON_SERVER] = rand() % 3;
 		wifi = rand() % 10 ? "CONNECTED" : "RETRY";
@@ -191,11 +199,12 @@ int main(void)
 		CHECK(!memcmp(SRAM, want, sizeof want), "lost on the way back");
 		for (int o = 0; o < CARRY_PLACES; o++) if (o != P) CHECK(!memcmp(keeps[o].sram, others[o].sram, CARRY_BYTES) && keeps[o].known == others[o].known && keeps[o].news == others[o].news && keeps[o].gen == others[o].gen, "another game's lost on the way");
 		if (offline || rand() % 2) continue;                                  /* or at once into something else */
-		if (!(rand() % 3)) { on[0] = on[1] = false; clock_runs(40); clock_starts(); }   /* both are late, the clock crashes meanwhile */
+		if (!(rand() % 3)) { on[ON_STICK] = on[ON_PAD] = on[ON_SERVER] = false; clock_runs(40); clock_starts(); }   /* both are late, the clock crashes meanwhile */
 		if (n) CHECK(!memcmp(SRAM, want, sizeof want), "lost while both were off");
-		on[ON_PAD] = rand() % 3;
-		on[ON_SERVER] = !on[ON_PAD] || rand() % 3;
-		wifi = "CONNECTED";
+		on[ON_STICK] = rand() % 3;
+		wifi = on[ON_STICK] && !(rand() % 4) ? "RETRY" : "CONNECTED";   /* the stick alone */
+		on[ON_PAD] = *wifi == 'C' && rand() % 3;
+		on[ON_SERVER] = *wifi == 'C' && ((!on[ON_PAD] && !on[ON_STICK]) || rand() % 3);
 		struct store old[PLACES];
 		bool had = false;
 		for (int p = 0; p < PLACES; p++) { old[p] = stores[p][G]; had |= on[p] && old[p].has; }
@@ -203,7 +212,9 @@ int main(void)
 		CHECK(KNOWN && !NEWS, "not there after two minutes");
 		if (n && (based || !had)) CHECK(!memcmp(SRAM, want, sizeof want), "what was driven is gone");
 		if (n && !based && had) {
-			CHECK((on[0] && old[0].has && !memcmp(SRAM, old[0].file, CARRY_BYTES)) || (on[1] && old[1].has && !memcmp(SRAM, old[1].file, CARRY_BYTES)), "written over for ones driven without it");
+			bool is = false;
+			for (int p = 0; p < PLACES; p++) is |= on[p] && old[p].has && !memcmp(SRAM, old[p].file, CARRY_BYTES);
+			CHECK(is, "written over for ones driven without it");
 			kept_back++;
 		}
 		for (int p = 0; p < PLACES; p++) {
